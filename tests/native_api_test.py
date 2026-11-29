@@ -205,8 +205,21 @@ def propose_checks(client: TestClient, auth: dict) -> dict:
                      ({"kind": "nope"}, "an unknown kind"), ({"kind": "trim", "week": "x"}, "a week that isn't one")):
         r = client.post("/app/api/v1/plan/propose", headers=auth, json=bad)
         check(f"{why} is refused in words", r.status_code == 400 and r.json().get("error"), r.text[:120])
-    check("proposals are kept in a bounded cache", isinstance(native._PROPOSALS, BoundedDict)
-          and native._PROPOSALS.limit <= 2000 and len(native._PROPOSALS) >= 3)
+    mine = next(iter(native._PROPOSALS.values()), None)
+    check("proposals are kept in a bounded cache, a few for each person", isinstance(native._PROPOSALS, BoundedDict)
+          and native._PROPOSALS.limit * native.PROPOSALS_EACH <= 5000 and isinstance(mine, BoundedDict)
+          and mine.limit == native.PROPOSALS_EACH and len(mine) >= 3)
+    # Someone else proposing over and over pushes out only their own proposals, never this person's.
+    person = next(iter(native._PROPOSALS))
+    kept = dict(native._PROPOSALS[person])
+    stub = type("P", (), {"by_id": lambda self, sid: None})()
+    for i in range(native._PROPOSALS.limit * native.PROPOSALS_EACH + 50):
+        native._keep("someone-else", f"easier-{i}", {"ops": []}, stub)
+    check("one busy account can't push out other people's proposals",
+          all(native._issued(person, pid) for pid in kept)
+          and len(native._PROPOSALS["someone-else"]) == native.PROPOSALS_EACH
+          and native._issued("someone-else", "easier-0") is None, str(len(native._PROPOSALS)))
+    native._PROPOSALS.pop("someone-else", None)
     return out
 
 

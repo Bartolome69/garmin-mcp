@@ -14,7 +14,8 @@ What is kept here, and why:
     native_watch_ops  one row per watch operation the person confirmed, keyed by
                       the app's id, so a retried send never writes twice
     native_prefs      source priority, pairs kept apart, devices asked for
-    _PROPOSALS        proposals issued in the last hour, bounded in memory, so a
+    _PROPOSALS        proposals issued in the last hour, bounded in memory (a few
+                      a person, so one busy account only pushes out its own), so a
                       replace sent back can be checked against what was shown
     _READINESS        the day's readiness inputs, bounded in memory
     _SYNCED           the watch's last sync, for five minutes, bounded
@@ -85,7 +86,10 @@ LEVELS = ("new", "regular", "exp")
 
 # Each bounded, whoever uses the app: at most a few tens of MB between them.
 PROPOSAL_TTL = 3600
-_PROPOSALS: dict[tuple[str, str], dict[str, Any]] = BoundedDict(2000)      # a few KB each
+# person -> their last few proposals (pid -> what was shown), a few KB each. Each person
+# holds at most PROPOSALS_EACH, so proposing over and over only pushes out your own.
+PROPOSALS_EACH = 10
+_PROPOSALS: dict[str, BoundedDict] = BoundedDict(400)                      # <= 4,000 proposals
 READINESS_TTL = 3600
 _READINESS: dict[tuple[str, str], dict[str, Any]] = BoundedDict(1000)      # ~120 numbers each
 SYNC_TTL = 300
@@ -1061,13 +1065,15 @@ def _keep(person: str, pid: str, view: Mapping[str, Any], plan: Plan) -> None:
         if s:
             sessions[op["sessionId"]] = {k: s.get(k) for k in ("workout_id", "schedule_id", "label", "source", "type")}
     now = time.time()
-    for key in [k for k, v in list(_PROPOSALS.items()) if v["at"] < now - PROPOSAL_TTL]:
-        _PROPOSALS.pop(key, None)
-    _PROPOSALS[(person, pid)] = {"at": now, "ops": [dict(o) for o in view.get("ops") or []], "sessions": sessions}
+    mine = _PROPOSALS.pop(person, None) or BoundedDict(PROPOSALS_EACH)
+    for key in [k for k, v in list(mine.items()) if v["at"] < now - PROPOSAL_TTL]:
+        mine.pop(key, None)
+    mine[pid] = {"at": now, "ops": [dict(o) for o in view.get("ops") or []], "sessions": sessions}
+    _PROPOSALS[person] = mine   # written again, so the people proposing now are the last to go
 
 
 def _issued(person: str, pid: str) -> dict[str, Any] | None:
-    found = _PROPOSALS.get((person, pid))
+    found = (_PROPOSALS.get(person) or {}).get(pid)
     if not found or found["at"] < time.time() - PROPOSAL_TTL:
         return None
     return found
