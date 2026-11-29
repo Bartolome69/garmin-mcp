@@ -393,12 +393,19 @@ onboarding, postrun, connections). No model behind any of it.
 
 Kept on disk: the onboarding plan (one row a person, so weeks 2 onward show
 as not on the watch without being written to Garmin), each watch operation
-by its id for 30 days, and a small preferences row (`store.native_*`). Kept in
-memory, bounded: proposals issued in the last hour, the day's readiness
-inputs, the watch's last sync for five minutes. Errors: 401 signed out, 409
+by its id for 30 days, with each write (workout made, scheduled) recorded as
+Garmin takes it so a retried operation carries on and never writes twice, and
+a small preferences row (`store.native_*`). Kept in memory, bounded:
+proposals issued in the last hour (ten a person), the day's readiness inputs,
+the watch's last sync for five minutes. Once a plan made in the app has weeks
+on Garmin, the stored plan still gives its weeks, phases and race day. A
+device request counts in analytics only as a maker from a fixed list; the
+words typed stay in the person's preferences. Errors: 401 signed out, 409
 `{code: "reconnect_needed", provider: "Garmin"}`, a readable `{error}`
 otherwise. Not built yet: the Coach's lines, Plus and purchases, push,
-widgets, profile, crew and memory; the app shows its own states for those.
+widgets, profile, crew and memory, Easier/Harder on a session (Plan sends
+`adjustable: false`), and Race moved with a new date (without one it answers
+that nothing needs to change); the app shows its own states for those.
 
 ## Running it locally
 
