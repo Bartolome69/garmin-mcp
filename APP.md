@@ -329,12 +329,21 @@ Code in `garmin_mcp/chat_pilot.py`; the tab in `app.js` under "Chat (pilot)".
   a by-hand runner's id, the raw page token, app links or beacons. A crew
   change is checked before any card (`_crew_problem`: a join needs a code or a
   start, one crew at a time, only the starter renames, sets the club run,
-  removes someone or changes the page, the page alone in its own call), and
-  its card says what Confirm will do: start a crew called X, join with code Y,
-  each detail changed, turn the page on (and who can see what), leave (and
-  whether the crew goes too). `update_crew` and `leave_crew` take no confirm
-  from the model: the card's Confirm is that yes, so the stored call carries
-  it (`crew_confirm`; `update_crew` only for a page going on).
+  removes someone or changes the page, the page alone in its own call, names
+  no longer than the crew keeps (40 for a crew, 24 for a person), and a code
+  is looked up first: no card for a code no crew has, a full crew or a name
+  already taken there), and its card says what Confirm will do, with names as
+  the crew will keep them: start a crew called X, join “Crew” (code Y), each
+  detail changed, turn the page on (and who can see what), leave (and whether
+  the crew goes too). `update_crew` and `leave_crew` take no confirm from the
+  model: the card's Confirm is that yes, so the stored call carries it
+  (`crew_confirm`; `update_crew` only for a page going on; a blank code is
+  dropped so a start is stored as a start). The stored call also carries the
+  crew it was proposed for (`crew_pin`), checked again on Confirm
+  (`crew_still`): a card waits up to a day, so if the person has since left,
+  joined or switched crews, or a leave card's "takes it over" / "deleted too"
+  no longer holds, or the code now names another crew, nothing runs and the
+  card says "Ask again".
 - **The prompt** is short: today in Europe/London, this week's and next
   week's sessions (with their ids), the last six activities, today's readiness.
   The model is told to be brief, use tools for figures, propose changes rather
