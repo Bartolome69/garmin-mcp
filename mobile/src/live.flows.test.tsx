@@ -78,9 +78,14 @@ import { ThemeProvider } from './theme/ThemeProvider';
 
 type Call = { method: string; path: string; auth: string | undefined; body: string | undefined };
 let calls: Call[] = [];
-type Server = { importAnswer: unknown; planAnswer: unknown; plan: PlanVM; adjusted: unknown[]; refuseAdjust: string | null };
-const fresh = (): Server => ({ importAnswer: CASES.import, planAnswer: CASES.reveal, plan: PERSONA_PLAN, adjusted: [], refuseAdjust: null });
+type Server = { importAnswer: unknown; planAnswer: unknown; plan: PlanVM; adjusted: unknown[]; refuseAdjust: string | null;
+  /** The plan the server answers with lags behind a change it took (not caught up yet). */
+  lagPlan: boolean; /** A /watch/ops call that hasn't answered yet: the op stays sending. */ holdOps: boolean };
+const fresh = (): Server => ({ importAnswer: CASES.import, planAnswer: CASES.reveal, plan: PERSONA_PLAN, adjusted: [], refuseAdjust: null,
+  lagPlan: false, holdOps: false });
 let server: Server = fresh();
+/** /watch/ops calls held unanswered (holdOps), to answer when the test says. */
+let held: Array<() => void> = [];
 
 // The server's Easier / Harder (garmin_mcp/native.py): only an adjust:<sid>:<step> replace for that
 // session, on its day, step ±1 to ±3, with no workout (the server re-steps the targets itself), for
@@ -102,6 +107,7 @@ function adjustOp(body: { id: string; kind: string; session_id: string; date: st
   const made: PlanRow = { ...s, id: 'g9001', title: `${s.title}, ${2 * Math.abs(step)}% ${step < 0 ? 'easier' : 'harder'}`,
     watch: { state: 'changed_pending_sync', at: null }, detail: { ...s.detail, steps: restep(s.detail.steps), adjustable: false } };
   server.adjusted.push(body);
+  if (server.lagPlan) return { synced: false };
   server.plan = { ...server.plan, weeks: server.plan.weeks.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d,
     sessions: d.sessions.map((x) => (x.id === s.id ? made : x)) })) })) };
   return { synced: false };
@@ -125,6 +131,7 @@ function liveApi(url: string, init: RequestInit = {}) {
   if (method === 'POST' && path === '/app/api/v1/onboarding/plan') return json(server.planAnswer);
   if (method === 'POST' && path === '/app/api/v1/watch/ops') {
     const body = JSON.parse(String(init.body));
+    if (server.holdOps) return new Promise<Response>((done) => { held.push(() => { done(json(adjustOp(body))); }); });
     return json(String(body.id).startsWith('adjust:') ? adjustOp(body) : { synced: false });
   }
   if (method === 'POST' && path === '/app/api/v1/watch/synced') return json({ synced: JSON.parse(String(init.body)).ids });
@@ -371,5 +378,39 @@ describe('Easier on a session, against the live API', () => {
     await pump();
     expect(ops()).toHaveLength(1);
     expect(server.adjusted).toHaveLength(0);
+    // A refusal ends that change: Easier / Harder are there again.
+    expect(screen.getByTestId('adjust')).toBeTruthy();
+  });
+
+  it.each([
+    ['while the first is still sending', { holdOps: true }],
+    ['once it went through, before the plan has the new version', { lagPlan: true }],
+  ])('one Easier / Harder at a time: no second one %s', async (_why, how) => {
+    signedIn();
+    held = [];
+    Object.assign(server, how);
+    await openSession();
+    await press('button-Easier');
+    await press('button-Send to watch');
+    await fireEvent.press(within(await screen.findByTestId('confirm-sheet')).getByTestId('button-Confirm and send'));
+    // Held: the queue's send is under way and Garmin hasn't answered.
+    let sending: Promise<void> | null = null;
+    if (server.holdOps) { sending = queue!.pump(); await act(async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); }); }
+    else await pump();
+    expect(held).toHaveLength(server.holdOps ? 1 : 0);
+    // Still the old session on screen, and nothing to step or send again.
+    expect(await screen.findByText('10 × 400 m')).toBeTruthy();
+    expect(screen.queryByTestId('adjust')).toBeNull();
+    expect(screen.queryByTestId('button-Easier')).toBeNull();
+    expect(screen.queryByTestId('button-Harder')).toBeNull();
+    expect(screen.queryByTestId('button-Send changes')).toBeNull();
+    if (sending) {
+      expect(screen.getByText(/^Sending to /)).toBeTruthy();
+      // Garmin answers the one change.
+      await act(async () => { held.forEach((f) => f()); await sending; });
+    }
+    await pump();
+    expect(server.adjusted).toHaveLength(1);
+    expect(api('/app/api/v1/watch/ops').filter((c) => JSON.parse(c.body!).id.startsWith('adjust:'))).toHaveLength(1);
   });
 });

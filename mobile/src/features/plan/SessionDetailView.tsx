@@ -36,12 +36,15 @@ export type SessionActions = {
   ask?: () => void;
 };
 
-export function SessionDetailView({ session, basis, coach, step, onStep, device = null, error = null, retrying = false, brand = true, actions }: {
+export function SessionDetailView({ session, basis, coach, step, onStep, adjusting = false, device = null, error = null, retrying = false, brand = true, actions }: {
   session: PlanSession;
   basis: Basis | null;
   coach: boolean;
   step: number;
   onStep: (step: number) => void;
+  /** New targets for this session are on their way, or through and the plan hasn't caught up:
+   *  no Easier / Harder until then, so a second change can't follow the first. */
+  adjusting?: boolean;
   /** The watch by name, when Garmin says which: "Forerunner 965". */
   device?: string | null;
   /** The last send's failure in words, from the watch queue. */
@@ -66,7 +69,7 @@ export function SessionDetailView({ session, basis, coach, step, onStep, device 
       </View>
       {d ? <StructureBar parts={d.structure} type={session.type} legend={d.legend} /> : null}
       {d ? <StepsCard steps={d.steps} type={session.type} basis={basis} step={step} /> : null}
-      {d?.adjustable && basis ? (
+      {d?.adjustable && basis && !adjusting ? (
         <View testID="adjust" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, paddingLeft: 12, borderRadius: 12,
           backgroundColor: colors.sunken, flexWrap: 'wrap' }}>
           <Text variant="footnote" style={{ flex: 1, minWidth: 160 }} numeric>

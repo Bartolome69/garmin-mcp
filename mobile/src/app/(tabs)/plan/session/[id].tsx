@@ -34,6 +34,11 @@ export default function SessionScreen() {
   const confirm = (p: Parameters<typeof watch.stage>[0]) => { watch.stage(p); router.push({ pathname: '/watch/confirm', params: { id: p.id } }); };
   // New targets, once sent, are what's on the watch: the steps go back to as planned.
   useEffect(() => { if (op?.batch.startsWith('adjust:')) setStep(0); }, [op?.batch]);
+  // One Easier / Harder at a time: while one is sending or waiting to retry, and once it's through
+  // until the plan has the server's new version (a new id, not adjustable), there's no second
+  // one to send. A refusal ends it, and the row comes back.
+  const adjusting = watch.ops.some((o) => o.sessionId === sid && o.batch.startsWith('adjust:')
+    && (o.state !== 'failed' || o.nextAttemptAt != null));
 
   // The builder reads running sessions: not a recorded run, a rest day or strength.
   const editable = !!session && !session.done && session.type !== 'rest' && session.type !== 'strength'
@@ -57,6 +62,7 @@ export default function SessionScreen() {
         coach={flags.coach_enabled}
         step={step}
         onStep={setStep}
+        adjusting={adjusting}
         device={watch.connection.device}
         error={op?.state === 'failed' ? op.error : null}
         retrying={op?.state === 'failed' && op.nextAttemptAt != null}
