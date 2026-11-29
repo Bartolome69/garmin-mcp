@@ -305,6 +305,78 @@ def watch_checks(client: TestClient, auth: dict, rest: dict) -> None:
         r = client.post("/app/api/v1/watch/ops", headers=auth, json={
             "id": f"{shown['id']}@1:5", "kind": "replace", "session_id": "g424242", "date": line["date"]})
         check("a session the proposal didn't name is refused", r.json().get("refused") == native.EXPIRED, r.text[:120])
+    replace_retry_checks(client, auth)
+
+
+def _replace_line(client: TestClient, auth: dict) -> tuple[dict, dict | None]:
+    shown = client.post("/app/api/v1/plan/propose", headers=auth, json={"kind": "life", "reason": "unwell",
+                                                                        "since": TODAY.isoformat()}).json()
+    line = next((o for o in shown.get("ops") or [] if o["kind"] == "replace" and (o["after"] or {}).get("distanceKm")), None)
+    return shown, line
+
+
+def replace_retry_checks(client: TestClient, auth: dict) -> None:
+    """A replace is two writes: each is kept as it lands, so a retry carries on rather than starting again."""
+    # The old one won't come off the first time (Garmin times out): the retry takes it off and makes nothing new.
+    shown, line = _replace_line(client, auth)
+    check("a fresh proposal has a session to replace", line is not None, json.dumps(shown.get("ops"))[:200])
+    if not line:
+        return
+    real, tries = DEMO.unschedule_workout, {"n": 0}
+
+    def flaky(sid):
+        tries["n"] += 1
+        if tries["n"] == 1:
+            raise ConnectionError("Garmin timed out")
+        return real(sid)
+
+    DEMO.unschedule_workout = flaky
+    old = int(line["sessionId"][1:])
+    uploads = len(DEMO.uploaded)
+    body = {"id": f"{shown['id']}@1:0", "kind": "replace", "session_id": line["sessionId"], "date": line["date"]}
+    try:
+        r = client.post("/app/api/v1/watch/ops", headers=auth, json=body)
+        check("the old session not coming off is a retryable 502", r.status_code == 502 and r.json().get("watch_failed"),
+              f"{r.status_code} {r.text[:120]}")
+        r = client.post("/app/api/v1/watch/ops", headers=auth, json=body)
+        on_day = [s for s in DEMO.scheduled if s["date"] == line["date"]]
+        check("the retry takes the old one off and makes no second workout",
+              r.status_code == 200 and len(DEMO.uploaded) == uploads + 1 and old not in [s["id"] for s in on_day]
+              and sum(1 for s in on_day if s["title"].startswith(line["after"]["title"])) == 1,
+              f"{r.text[:80]} uploads={len(DEMO.uploaded) - uploads} day={[(s['id'], s['title']) for s in on_day]}")
+    finally:
+        DEMO.unschedule_workout = real
+
+    # Garmin won't take the old one off at all: the new one comes back off, so the day is as it was.
+    shown, line = _replace_line(client, auth)
+    if not line:
+        check("a third proposal has a session to replace", False, json.dumps(shown.get("ops"))[:200])
+        return
+    old = int(line["sessionId"][1:])
+    real_tool, said_no = server_mod.unschedule_workout, {"n": 0}
+
+    async def locked(*a, **k):
+        if int(k.get("schedule_id") or 0) == old:
+            said_no["n"] += 1
+            return {"error": "That calendar entry can't be changed."}
+        return await real_tool(*a, **k)
+
+    server_mod.unschedule_workout = locked
+    uploads = len(DEMO.uploaded)
+    before = sorted((s["id"], s["title"]) for s in DEMO.scheduled if s["date"] == line["date"])
+    body = {"id": f"{shown['id']}@1:0", "kind": "replace", "session_id": line["sessionId"], "date": line["date"]}
+    try:
+        r = client.post("/app/api/v1/watch/ops", headers=auth, json=body)
+        after = sorted((s["id"], s["title"]) for s in DEMO.scheduled if s["date"] == line["date"])
+        check("a replace Garmin refuses leaves the day as it was, said plainly",
+              r.status_code == 200 and "nothing changed" in str(r.json().get("refused")) and after == before,
+              f"{r.status_code} {r.text[:160]} before={before} after={after}")
+        r2 = client.post("/app/api/v1/watch/ops", headers=auth, json=body)
+        check("and sent again it answers the same, writing nothing more",
+              r2.json() == r.json() and len(DEMO.uploaded) == uploads + 1 and said_no["n"] == 1,
+              f"{r2.text[:80]} uploads={len(DEMO.uploaded) - uploads} tries={said_no['n']}")
+    finally:
+        server_mod.unschedule_workout = real_tool
 
 
 def onboarding_checks(client: TestClient, auth: dict) -> None:

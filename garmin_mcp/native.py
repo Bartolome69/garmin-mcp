@@ -1156,21 +1156,35 @@ def _write_failed(result: Mapping[str, Any]) -> Exception:
     return Refused(text or "Garmin didn't take that.")
 
 
-async def _make(op: Mapping[str, Any], name: str, steps: list, description: str | None, day: str,
-                person: str, made_before: Any) -> tuple[Any, Any]:
-    """A new workout on the day: (workout id, schedule id). A retry reuses one made before."""
-    if made_before:
-        scheduled = await server_mod.schedule_workout(made_before, day)
-        if isinstance(scheduled, dict) and scheduled.get("error"):
-            raise _write_failed(scheduled)
-        return made_before, scheduled.get("schedule_id")
-    made = await server_mod.create_workout(name=name[:80], steps=steps, sport="running", description=description, date=day)
-    if not isinstance(made, dict) or made.get("error"):
-        raise _write_failed(made if isinstance(made, dict) else {})
-    if made.get("schedule_error"):
-        store.native_op_made(person, op["id"], made["workout_id"])
-        raise _write_failed(made)
-    return made["workout_id"], (made.get("scheduled") or {}).get("schedule_id")
+async def _make(op_id: str, name: str, steps: list, description: str | None, day: str,
+                person: str, made: Mapping[str, Any]) -> tuple[Any, Any]:
+    """A new workout on the day: (workout id, schedule id).
+
+    Each write is kept on the operation's row the moment Garmin takes it, so a
+    retry of the same id carries on from there: a workout already made is
+    scheduled rather than made again, and one already scheduled is left alone.
+    """
+    if made.get("workout_id") and made.get("schedule_id"):
+        return made["workout_id"], made["schedule_id"]
+    if made.get("workout_id"):
+        return made["workout_id"], await _schedule(op_id, made["workout_id"], day, person)
+    created = await server_mod.create_workout(name=name[:80], steps=steps, sport="running", description=description, date=day)
+    if not isinstance(created, dict) or created.get("error"):
+        raise _write_failed(created if isinstance(created, dict) else {})
+    schedule_id = None if created.get("schedule_error") else (created.get("scheduled") or {}).get("schedule_id")
+    store.native_op_made(person, op_id, created["workout_id"], schedule_id)
+    if created.get("schedule_error"):
+        raise _write_failed(created)
+    return created["workout_id"], schedule_id
+
+
+async def _schedule(op_id: str, workout_id: Any, day: str, person: str) -> Any:
+    """A workout that exists put on the day, kept on the operation's row at once."""
+    scheduled = await server_mod.schedule_workout(workout_id, day)
+    if not isinstance(scheduled, dict) or scheduled.get("error"):
+        raise _write_failed(scheduled if isinstance(scheduled, dict) else {})
+    store.native_op_made(person, op_id, workout_id, scheduled.get("schedule_id"))
+    return scheduled.get("schedule_id")
 
 
 async def _unschedule(schedule_id: Any) -> None:
@@ -1218,10 +1232,11 @@ async def watch_op(body: Mapping[str, Any], today: date) -> tuple[dict[str, Any]
     if not store.claim_native_op(person, op_id, kind, sid, day):
         # Another request is sending it now: the queue tries the same id again shortly.
         return {"error": "Still sending. Daash will check again shortly.", "watch_failed": True}, 503
-    made_before = (store.native_op(person, op_id) or {}).get("workout_id")
+    row = store.native_op(person, op_id) or {}
+    made = {"workout_id": row.get("workout_id"), "schedule_id": row.get("schedule_id")}
     try:
         result, workout_id, schedule_id = await _carry_out(person, op_id, kind, sid, when.isoformat(), workout,
-                                                           made_before, today)
+                                                           made, today)
     except GarminFailed as exc:
         store.release_native_op(person, op_id)
         log.info("watch op failed, retryable (%s)", str(exc)[:120])
@@ -1240,10 +1255,17 @@ async def watch_op(body: Mapping[str, Any], today: date) -> tuple[dict[str, Any]
 
 
 async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, workout: Mapping[str, Any] | None,
-                     made_before: Any, today: date) -> tuple[dict[str, Any], Any, Any]:
+                     made: Mapping[str, Any], today: date) -> tuple[dict[str, Any], Any, Any]:
     plan = await _plan(today)
     s = plan.by_id(sid)
     stored = plan.stored
+    already_on = kind != "remove" and bool(made.get("workout_id") and made.get("schedule_id"))
+    if already_on and (s is None or s["source"] == "stored"):
+        # A retry of an add or replace whose new workout is already on the day, with nothing
+        # of the old session left on Garmin to take off: done, nothing written again.
+        if s is not None and kind == "replace":
+            _drop_stored(person, stored, sid)
+        return {"synced": False}, made["workout_id"], made["schedule_id"]
     if s is None and sid.startswith("g"):
         # Taken off the calendar by an earlier step of the same change (a move is a remove, then an add).
         gone = store.native_last_removed(person, sid)
@@ -1275,21 +1297,20 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
                 if workout.get("steps") != issued["steps"]:
                     raise Refused("This workout doesn't match your plan. Make the plan again, then send it.")
             name = training_plan.tagged(str(workout["name"]), label) if label else str(workout["name"])
-            wid, sched = await _make({"id": op_id}, name, workout["steps"], workout.get("description"), day, person, made_before)
+            wid, sched = await _make(op_id, name, workout["steps"], workout.get("description"), day, person, made)
             return {"synced": False}, wid, sched
         if s is None:
             raise Refused(EXPIRED, 200)
         if s["source"] == "stored":
             w = s["workout"]
-            wid, sched = await _make({"id": op_id}, training_plan.tagged(w["name"], label), w["steps"], None, day,
-                                     person, made_before)
+            wid, sched = await _make(op_id, training_plan.tagged(w["name"], label), w["steps"], None, day,
+                                     person, made)
             return {"synced": False}, wid, sched
         if not s.get("workout_id"):
             raise Refused("That session has no workout to send.")
-        scheduled = await server_mod.schedule_workout(s["workout_id"], day)
-        if isinstance(scheduled, dict) and scheduled.get("error"):
-            raise _write_failed(scheduled)
-        return {"synced": False}, s["workout_id"], scheduled.get("schedule_id")
+        if made.get("schedule_id"):
+            return {"synced": False}, s["workout_id"], made["schedule_id"]
+        return {"synced": False}, s["workout_id"], await _schedule(op_id, s["workout_id"], day, person)
 
     # replace: a new version of the session on its day, then the old one off.
     if s is None:
@@ -1300,7 +1321,10 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
             label = training_plan.label_of(str((await app_mod._workout(s["workout_id"]) or {}).get("workoutName") or ""))
         except Exception:  # noqa: BLE001 - untagged is still the right workout
             label = None
-    if workout is not None:
+    if already_on:
+        # The new version went on in an earlier try: only the old one is left to take off.
+        name, steps, description = "", [], None
+    elif workout is not None:
         name, steps, description = str(workout["name"]), workout["steps"], workout.get("description")
     else:
         issued = _issued(person, op_id.split("@")[0])
@@ -1321,10 +1345,30 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
         name, steps, description = str(after.get("title") or "Easy run"), _easy_steps(after, pace), None
     if label:
         name = training_plan.tagged(name, label)
-    wid, sched = await _make({"id": op_id}, name, steps, description, day, person, made_before)
-    if s["source"] == "garmin" and s.get("schedule_id"):
-        await _unschedule(s["schedule_id"])
+    wid, sched = await _make(op_id, name, steps, description, day, person, made)
+    if s["source"] == "stored":
+        _drop_stored(person, stored, sid)
+    elif s.get("schedule_id"):
+        try:
+            await _unschedule(s["schedule_id"])
+        except Refused as exc:
+            # Garmin won't take the old one off: take the new one back off too, so the
+            # calendar is as it was rather than holding both.
+            await _undo(sched, str(exc))
+            raise Refused(f"Garmin didn't take the old session off, so nothing changed. {exc}", 200) from None
     return {"synced": False}, wid, sched
+
+
+async def _undo(schedule_id: Any, why: str) -> None:
+    """Take a workout this operation scheduled back off. Worth retrying if Garmin hiccups."""
+    if not schedule_id:
+        return
+    try:
+        await _unschedule(schedule_id)
+    except Refused:
+        log.warning("watch op: the new version stayed on next to the old one (%s)", why[:120])
+        raise Refused("Garmin added the new version but didn't take the old session off. "
+                      "Remove the one you don't want in Garmin Connect.", 200) from None
 
 
 async def watch_synced(body: Mapping[str, Any]) -> dict[str, Any]:

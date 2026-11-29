@@ -2463,11 +2463,16 @@ def claim_native_op(person: str, op_id: str, kind: str, session_id: str, day: st
                             (now, person, op_id, now - NATIVE_CLAIM_STALE)).rowcount > 0
 
 
-def native_op_made(person: str, op_id: str, workout_id: Any) -> None:
-    """A workout made for an operation not finished yet: a retry schedules it rather than making another."""
+def native_op_made(person: str, op_id: str, workout_id: Any, schedule_id: Any = None) -> None:
+    """A write done for an operation not finished yet, kept the moment Garmin takes it.
+
+    A workout made: a retry schedules it rather than making another. Scheduled
+    too: a retry leaves it where it is and carries on from the next step.
+    """
     with _connect() as conn:
-        conn.execute("UPDATE native_watch_ops SET workout_id = ? WHERE person = ? AND op_id = ?",
-                     (int(workout_id), person, op_id))
+        conn.execute("UPDATE native_watch_ops SET workout_id = ?, schedule_id = COALESCE(?, schedule_id) "
+                     "WHERE person = ? AND op_id = ?",
+                     (int(workout_id), int(schedule_id) if schedule_id is not None else None, person, op_id))
 
 
 def finish_native_op(person: str, op_id: str, result: dict[str, Any], *, accepted: bool,
@@ -2482,10 +2487,16 @@ def finish_native_op(person: str, op_id: str, result: dict[str, Any], *, accepte
 
 
 def release_native_op(person: str, op_id: str) -> None:
-    """A send that failed in a way worth retrying: the same id may try again straight away."""
+    """A send that failed in a way worth retrying: the same id may try again straight away.
+
+    Marked as a claim just gone stale, not as claimed at 0: the 30-day purge in
+    claim_native_op would take a row claimed at 0, and with it the workout the
+    first try already made, so the retry would make a second one.
+    """
+    stale = int(time.time()) - NATIVE_CLAIM_STALE - 1
     with _connect() as conn:
-        conn.execute("UPDATE native_watch_ops SET claimed_at = 0 WHERE person = ? AND op_id = ? AND result IS NULL",
-                     (person, op_id))
+        conn.execute("UPDATE native_watch_ops SET claimed_at = ? WHERE person = ? AND op_id = ? AND result IS NULL",
+                     (stale, person, op_id))
 
 
 def native_ops_accepted(person: str, op_ids: list[str]) -> dict[str, int]:
