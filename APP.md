@@ -100,6 +100,14 @@ ways in, the first two without Garmin:
    its own callback skip the consent page. Any other client pointing at the
    same callback still gets consent.
 
+   The iOS and Android app (mobile/) is the same client, with a second
+   callback on its own scheme, `daash://oauth/callback` (`oauth.NATIVE_CALLBACK`).
+   It opens `/authorize` in the phone's browser sheet with PKCE; the password
+   route and Garmin's own page both hand straight back to the scheme, Garmin's
+   page after an email step (Continue, no consent wording) when no email is
+   on file. No other client may register the `daash` scheme, whatever
+   `GARMIN_MCP_STRICT_REDIRECTS` says.
+
 All three issue the same tokens as Claude's connector, against the same
 account (`_finish` keeps one identity per email), and a refresh token lasts a
 year, so a phone signs in once. Existing connections in Claude and ChatGPT
@@ -362,6 +370,35 @@ tools through the real endpoint as the allowlisted account and prints tools,
 tokens, latency and cost per request; proposed changes are declined unless
 `--confirm`, and name dates ten weeks out. Locally:
 `DEMO_CHAT=1 CHAT_API_KEY=... .venv/bin/python scripts/app_dev.py`.
+
+## The native app's API (/app/api/v1/*)
+
+`native.py`: the iOS and Android app's screens, behind the same bearer check
+as `/app/api/*`, registered before the web app's own files. Built from the
+same tool functions and Garmin reads, worked into numbers by the engines in
+`garmin_mcp/domain/` (readiness, load, paces, predict, adjust, proposal,
+onboarding, postrun, connections). No model behind any of it.
+
+| Route | What |
+|---|---|
+| `GET v1/today` | readiness from sleep, HRV and load, the next session this week, the week strip |
+| `GET v1/plan` | last week to three ahead, with steps, the block, the load chart and the prediction |
+| `POST v1/plan/propose` | easier, rest, swap, Life happened, trim: a proposal, read only |
+| `POST v1/watch/ops` | the only write: one operation the person confirmed, idempotent by its id |
+| `POST v1/watch/synced` | which accepted operations the watch has synced since |
+| `POST v1/onboarding/import`, `v1/onboarding/plan` | 12 weeks of runs read, then the plan; nothing goes to Garmin |
+| `GET v1/runs`, `v1/runs/{id}` | runs of the last 12 weeks, and one run worked out |
+| `GET v1/connections`, `POST .../priority`, `.../keep-apart`, `.../request` | Garmin's card and the runner's choices |
+| `GET v1/entitlements` | `{tier: "free"}` for everyone: nothing is sold yet |
+
+Kept on disk: the onboarding plan (one row a person, so weeks 2 onward show
+as not on the watch without being written to Garmin), each watch operation
+by its id for 30 days, and a small preferences row (`store.native_*`). Kept in
+memory, bounded: proposals issued in the last hour, the day's readiness
+inputs, the watch's last sync for five minutes. Errors: 401 signed out, 409
+`{code: "reconnect_needed", provider: "Garmin"}`, a readable `{error}`
+otherwise. Not built yet: the Coach's lines, Plus and purchases, push,
+widgets, profile, crew and memory; the app shows its own states for those.
 
 ## Running it locally
 
