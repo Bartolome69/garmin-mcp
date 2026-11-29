@@ -2,7 +2,7 @@
 //
 // The ones that need the engines (Life happened, Make it easier, Rest and recover,
 // Swap a day, Trim week N) come from the server, made by garmin_mcp/domain/
-// proposal.py. TODO(server): POST /app/api/v1/plan/propose. Until it exists, a
+// proposal.py: POST /app/api/v1/plan/propose. Read-only on the server. A
 // development build reads proposals.fixture.json, which scripts/domain_fixtures.py
 // writes from those same engines for the design's persona.
 //

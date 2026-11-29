@@ -1,5 +1,5 @@
 // SKETCH: Sitemap ("Activities is reached from Today, Plan and You") — no board for the list
-// itself and no endpoint yet (TODO(server): GET /app/api/v1/runs). Development builds and sample
+// itself; GET /app/api/v1/runs (the last 12 weeks of runs). Development builds and sample
 // data list the persona's runs; each opens its post-run screen in You's stack.
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';

@@ -5,11 +5,10 @@ import FIXTURE from './runs.fixture.json';
 import { fixturesOn } from '../../data/sample';
 
 /**
- * A recorded run, worked out by the server's post-run engine. TODO(server):
- * GET /app/api/v1/runs/{sessionId} returns garmin_mcp/domain/postrun.py view(...),
- * with coach: {debrief} when coach_enabled. Until it exists, a development build
- * reads runs.fixture.json, which scripts/domain_fixtures.py writes from that engine
- * for the design's persona.
+ * A recorded run, worked out by the server's post-run engine: GET /app/api/v1/runs/{Garmin
+ * activity id} returns garmin_mcp/domain/postrun.py view(...) (coach: {debrief} later, with
+ * the server's Coach). Development builds and sample data read runs.fixture.json, which
+ * scripts/domain_fixtures.py writes from that engine for the design's persona.
  */
 const CASES = (FIXTURE as unknown as { cases: Record<string, RunVM> }).cases;
 
@@ -41,9 +40,9 @@ export function runSource(id: string, coach: boolean): () => Promise<RunVM> {
 export type RunListItem = { id: string; when: string; typeLabel: string; type: SessionType; title: string; totalKm: number; duration: string };
 
 /**
- * Activities: recent runs, newest first. TODO(server): GET /app/api/v1/runs (the last 12
- * weeks, each with the session id post-run opens by). Until it exists, development builds and
- * sample data list the persona's runs; otherwise the list says there's nothing yet.
+ * Activities: recent runs, newest first: GET /app/api/v1/runs (the last 12 weeks, each with
+ * the activity id post-run opens by). Development builds and sample data list the persona's
+ * runs; otherwise a failure shows the list's error state.
  */
 export function runListSource(): () => Promise<RunListItem[]> {
   return async () => {

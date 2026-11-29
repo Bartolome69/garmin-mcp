@@ -4,9 +4,10 @@ import type { TodayVM } from './model';
 import { fixturesOn } from '../../data/sample';
 
 /**
- * Today from the server. TODO(server): GET /app/api/v1/today, built from the
- * engines in garmin_mcp/domain/ (docs/native-app/DECISIONS.md). Until it exists, and
- * until sign-in lands, development builds and sample data (data/sample.ts) show the persona.
+ * Today from the live API: GET /app/api/v1/today (?coach=1), the TodayVM the server builds
+ * from the engines in garmin_mcp/domain/ (docs/native-app/API_INVENTORY.md). Development
+ * builds and sample data (data/sample.ts) fall back to the persona; a preview or store build
+ * says why it can't answer instead.
  */
 
 export function todaySource(coach: boolean): () => Promise<TodayVM> {

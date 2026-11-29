@@ -28,10 +28,10 @@ export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 /**
- * The Daash server, which writes to Garmin and watches the watch's sync.
- * TODO(server): POST /app/api/v1/watch/ops and /app/api/v1/watch/synced, on the
- * server's existing Garmin writes (schedule, unschedule, update); see
- * docs/native-app/DECISIONS.md, milestone 5.
+ * The Daash server, which writes to Garmin and watches the watch's sync:
+ * POST /app/api/v1/watch/ops (idempotent by op id: a repeat writes nothing) and
+ * POST /app/api/v1/watch/synced, on the server's existing Garmin writes (schedule,
+ * unschedule, create); docs/native-app/API_INVENTORY.md.
  */
 export function serverTransport(connection: Connection): WatchTransport {
   return {
