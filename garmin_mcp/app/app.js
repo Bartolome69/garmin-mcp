@@ -365,8 +365,47 @@ function askLink(data, label) {
   // No question to ask, no button: an empty link reopens the app on Today.
   if (!data.ask?.[app]) return { href: null, name, html: "" };
   const inApp = app === "claude" && data.ask?.claude_app ? ` data-app="${esc(data.ask.claude_app)}"` : "";
-  return { href: data.ask?.[app], name, html: `<a class="pill red tall" href="${esc(data.ask?.[app])}" target="_blank" rel="noopener"${inApp}>${esc(label || `Ask ${name}`)}${ICON.out()}</a>` };
+  const href = data.ask?.[app];
+  if (coachOn(data)) {
+    // The Coach pilot: Ask the coach first, and the way to Claude or ChatGPT, unchanged, under it.
+    const open = `<a class="ask-open" href="${esc(href)}" target="_blank" rel="noopener"${inApp}>Open in ${name}${ICON.out()}</a>`;
+    return { href, name, coach: true, open, button: coachButton(data.coach),
+      html: `<span class="ask-coach">${coachButton(data.coach)}${open}</span>` };
+  }
+  return { href, name, html: `<a class="pill red tall" href="${esc(href)}" target="_blank" rel="noopener"${inApp}>${esc(label || `Ask ${name}`)}${ICON.out()}</a>` };
 }
+
+// -- Ask the coach (Nov 29) ----------------------------------------------------
+// For the Chat pilot's people only (CHAT below), every Ask is Ask the coach: it
+// opens Coach with a question in the box, worded by the server (data.coach), for
+// the person to edit and send. Nothing is sent until they tap Send. Open in
+// Claude or ChatGPT under it does what Ask always did. Without the pilot, or on
+// an answer from before it (no data.coach), the screens are as they were.
+const coachOn = (data) => CHAT && !!data?.coach?.text;
+
+function coachButton(q, cls = "pill red tall", label = "Ask the coach") {
+  const context = q.context ? ` data-coach-context="${esc(JSON.stringify(q.context))}"` : "";
+  return `<button type="button" class="${cls}" data-coach="${esc(q.text)}"${context}>${esc(label)}</button>`;
+}
+
+const screenName = () => (location.hash.replace(/^#\/?/, "").split(/[/?]/)[0]) || "today";
+
+function askCoach(text, context, where) {
+  track("ask_coach_clicked", { where });
+  CS.draft = text;
+  CS.ask = { where, context: context || null };
+  CS.focus = true;
+  if (/^#\/(chat|coach)\b/.test(location.hash)) route(); else location.hash = "#/chat";
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("[data-coach]");
+  if (!b || !CHAT) return;
+  e.preventDefault();
+  let context = null;
+  try { context = b.dataset.coachContext ? JSON.parse(b.dataset.coachContext) : null; } catch { context = null; }
+  askCoach(b.dataset.coach, context, b.dataset.where || screenName());
+});
 
 // Ask Claude opens Claude's desktop app when it's there. A page can't ask
 // whether an app is installed, so it tries the app's claude:// link and
@@ -531,18 +570,23 @@ function topbar(current) {
   const prompt = "Use Daash to look at my training this week. How is it going, and is anything worth changing?";
   const href = (name === "ChatGPT" ? "https://chatgpt.com/?q=" : "https://claude.ai/new?q=") + encodeURIComponent(prompt);
   const inApp = name === "Claude" ? ` data-app="claude://claude.ai/new?q=${encodeURIComponent(prompt)}"` : "";
+  // The Coach pilot: Ask the coach, with Open in Claude or ChatGPT beside it.
+  const ask = CHAT
+    ? `<a class="ask-open" href="${esc(href)}" target="_blank" rel="noopener"${inApp}>Open in ${name}${ICON.out()}</a>
+      ${coachButton({ text: "How is my training going this week, and is anything worth changing?" }, "pill red topbar-ask")}`
+    : `<a class="pill red" href="${esc(href)}" target="_blank" rel="noopener" style="height:40px"${inApp}>Ask ${name}${ICON.out()}</a>`;
   bar.innerHTML = `<span class="topbar-mark">Daash</span>
     <nav class="topbar-tabs" aria-label="Sections">${tabList()
       .map(([id, label]) => `<a href="#/${id}" ${id === current ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</nav>
     <span style="flex:1"></span>
-    <a class="pill red" href="${esc(href)}" target="_blank" rel="noopener" style="height:40px"${inApp}>Ask ${name}${ICON.out()}</a>
+    ${ask}
     <a class="avatar small" href="#/you" aria-label="You">${esc(me.initial || "Y")}</a>`;
 }
 
-// The tabs: Chat sits before You for the pilot's people only.
+// The tabs: Coach (the Chat pilot, named Coach from Nov 29) sits before You for the pilot's people only.
 function tabList() {
   const list = [["today", "Today"], ["plan", "Plan"], ["crew", "Crew"], ["you", "You"]];
-  if (CHAT) list.splice(3, 0, ["chat", "Chat"]);
+  if (CHAT) list.splice(3, 0, ["chat", "Coach"]);
   return list;
 }
 
@@ -612,7 +656,7 @@ function todayParts(d) {
   } else if (d.empty) {
     const ask = askLink(d, `Build a plan with ${d.assistant === "ChatGPT" ? "ChatGPT" : "Claude"}`);
     p.next = `<div class="card pad stack"><span class="strong">No sessions on your Garmin calendar yet.</span>
-      <span class="meta">Ask ${esc(ask.name)} to build a plan with Daash. It lands here and on your watch.</span>${ask.html}</div>`;
+      <span class="meta">${ask.coach ? "Coach can build a plan with you." : `Ask ${esc(ask.name)} to build a plan with Daash.`} It lands here and on your watch.</span>${ask.html}</div>`;
   }
   if (d.crew) {
     p.crew = `<div class="card crew-line"><div class="faces">${d.crew.faces.map((f, i) => `<span class="face" style="background:${FACE[i % 4]}">${esc(f)}</span>`).join("")}</div>
@@ -858,7 +902,8 @@ function previewView(d, from, panel = false) {
   parts.push(`<div class="actions3 ${d.not_100 ? "" : "two"}"><button class="pill tall" data-act="move" data-day="${d.date}" data-sid="${d.schedule_id || ""}" data-name="${esc(d.name)}">Move</button>
     ${d.not_100 ? notButton(d, "session") : ""}
     ${ask.html}</div>
-    <span class="footnote">Ask ${esc(ask.name)} opens ${esc(ask.name)} with this session filled in.</span>`);
+    <span class="footnote">${ask.coach ? "Ask the coach opens Coach with a question ready to send."
+      : `Ask ${esc(ask.name)} opens ${esc(ask.name)} with this session filled in.`}</span>`);
   if (d.also) {
     parts.push(`<div class="also"><span class="meta">Also this day:</span>${d.also.map((a) => `<a class="pill" href="#/session/${d.date}?sid=${a.schedule_id}&from=${from || "today"}"><span class="c-${esc(a.colour)}">●</span>${esc(a.name)}</a>`).join("")}</div>`);
   }
@@ -1251,6 +1296,14 @@ function notOptions(n) {
     if (o.unavailable) {
       return `<div class="n100-group"><span class="n100-off"><span class="strong">${esc(o.label)}</span><span class="meta">${esc(o.unavailable)}</span></span></div>`;
     }
+    if (o.ask && coachOn(o)) {
+      // The Coach pilot: Ask the coach, with the old way to Claude or ChatGPT under it.
+      const href = o.assistant === "ChatGPT" ? o.ask.chatgpt : o.ask.claude;
+      const ctx = o.coach.context ? ` data-coach-context="${esc(JSON.stringify(o.coach.context))}"` : "";
+      return `<div class="n100-group"><button type="button" class="n100-ask n100-coach" data-coach="${esc(o.coach.text)}"${ctx} data-where="not_100">
+        <span class="strong">Ask the coach</span><span class="meta">Talk it through in Coach. Your question is ready to edit and send.</span></button>
+        <a class="ask-open n100-ask-open" href="${esc(href)}" target="_blank" rel="noopener" data-ask-to="${esc(o.assistant || "Claude")}">Open in ${esc(o.assistant === "ChatGPT" ? "ChatGPT" : "Claude")}${ICON.out()}</a></div>`;
+    }
     if (o.ask) {
       // A chat with the week filled in: the app only builds the link, it asks no model itself.
       const href = o.assistant === "ChatGPT" ? o.ask.chatgpt : o.ask.claude;
@@ -1352,7 +1405,7 @@ function notSheet(day, sid, from, prominent) {
         <div class="n100-list">${notOptions(n)}</div>
         <div class="n100-foot"><button type="button" class="pill" data-close>Cancel</button><button type="button" class="pill light" id="n100-go" disabled>Change my week</button></div>`;
       box.querySelector("[data-close]").onclick = close;
-      const ask = box.querySelector(".n100-ask");
+      const ask = box.querySelector("a.n100-ask, a.n100-ask-open");
       if (ask) ask.addEventListener("click", () => track("ask_chosen", { where: "not_100", to: ask.dataset.askTo }));
       const go = box.querySelector("#n100-go");
       let picked = null;
@@ -1654,7 +1707,7 @@ function nextWeekPreview(n) {
 
 function weekView(d) {
   const w = d.week;
-  const ask = askLink({ ...d, ask: w.ask });
+  const ask = askLink({ ...d, ask: w.ask, coach: w.coach });
   const rows = weekRows(w);
   const nav = (to, label, icon) => to ? `<a class="pill icon" href="#/plan?week=${to}" aria-label="${label}">${icon}</a>` : `<span class="pill icon" aria-hidden="true" style="visibility:hidden">${icon}</span>`;
   const progress = weekProgress(w);
@@ -1706,9 +1759,10 @@ function blockView(d) {
         : `<span class="gap" style="grid-column:span ${p.weeks}"></span>`).join("")}</div>` : "";
   // The block's own ask: the screen has none at its top (Nov 6: with none,
   // the link was empty and opened the app again, on Today).
-  const ask = askLink({ ...d, ask: b.ask }, "Edit the plan");
+  const ask = askLink({ ...d, ask: b.ask, coach: b.coach }, "Edit the plan");
   const manage = d.manage ? `<div class="card plan-manage"><a class="pill tall light" href="#/build?replace=1&from=change">Change this plan</a>
-      <div class="plan-manage-row"><a class="link-plain" href="${esc(ask.href)}" target="_blank" rel="noopener">Ask ${esc(ask.name)} to change it</a>
+      ${ask.coach ? ask.html.replace("pill red tall", "pill tall") : ""}
+      <div class="plan-manage-row">${ask.coach ? "" : `<a class="link-plain" href="${esc(ask.href)}" target="_blank" rel="noopener">Ask ${esc(ask.name)} to change it</a>`}
       <button type="button" class="link-plain" data-remove-plan>Remove this plan</button></div></div>` : "";
   return `<div class="card block-card"><div class="section-head"><span class="section-title">${esc(b.title)}</span><span class="meta">km per week</span></div>
       <div class="chart">${bands}<div class="bars" style="grid-template-columns:${cols}" aria-label="Distance for each week of the block. Tap a week to see its sessions.">${bars}</div></div>
@@ -1819,7 +1873,7 @@ async function showPlan(view, params, quiet = false) {
             <span class="b-entry-d">${d.fresh ? "About two minutes. Tell it your usual week and it does the rest." : "About two minutes. Most answers come from Garmin, so most steps are one tap."}</span></div>
             <a class="pill tall light" href="#/build?from=plan">Build one here</a></div>
           <div class="card b-entry"><div class="stack-tight" style="gap:6px"><span class="b-entry-t">Or talk it through</span>
-            <span class="b-entry-d">${esc(d.assistant === "ChatGPT" ? "ChatGPT" : "Claude")} asks the same questions and can handle anything unusual.</span></div>
+            <span class="b-entry-d">${ask.coach ? "Coach" : esc(d.assistant === "ChatGPT" ? "ChatGPT" : "Claude")} asks the same questions and can handle anything unusual.</span></div>
             ${ask.html.replace("pill red tall", "pill tall")}</div>`;
         wireResume();
         return;
@@ -1833,7 +1887,7 @@ async function showPlan(view, params, quiet = false) {
         <a class="pill tall light" href="#/build?from=nothing_ahead">Build a plan</a></div>`
       : d.next_block ? `<div class="card b-entry"><div class="stack-tight" style="gap:6px"><span class="b-entry-t">This plan ends ${esc(d.next_block.ends)}</span>
         <span class="b-entry-d">Plan the next block now and it starts the Monday after, with an easy week first.</span></div>
-        <div class="pills"><a class="pill tall light" href="#/build?from=next_block" style="flex:1.2">Plan the next block</a>${askLink({ ...d, ask: d.next_block.ask }, "With " + (d.assistant === "ChatGPT" ? "ChatGPT" : "Claude")).html.replace("pill red tall", "pill tall")}</div></div>` : "";
+        <div class="pills"><a class="pill tall light" href="#/build?from=next_block" style="flex:1.2">Plan the next block</a>${askLink({ ...d, ask: d.next_block.ask, coach: d.next_block.coach }, "With " + (d.assistant === "ChatGPT" ? "ChatGPT" : "Claude")).html.replace("pill red tall", "pill tall")}</div></div>` : "";
     remember(d);
     base = "plan";
     if (desktop()) {
@@ -2270,6 +2324,13 @@ function youRow(r, d, i) {
   // Nov 13: something to do (Connect, Set one, Start one) is a neutral button, not red text.
   const todo = r.tone === "red";
   const tone = r.tone === "ok" ? "var(--easy)" : "var(--muted)";
+  if (r.ask && !r.href && coachOn(d)) {
+    // The Coach pilot: Ask the coach on the row, Open in Claude or ChatGPT under it.
+    const ask = askLink(d);
+    return `<div class="you-row ${i ? "" : "first"}"><span class="grow"><span style="font-size:15px;font-weight:500">${esc(r.l)}</span>
+      ${r.sub ? `<span class="meta" style="font-size:12.5px;line-height:1.4">${esc(r.sub)}</span>` : ""}</span>
+      <span class="you-coach">${coachButton(d.coach, "mini-btn", "Ask the coach")}${ask.open || ""}</span></div>`;
+  }
   const href = r.href || (r.ask ? askLink(d).href : null);
   const inner = `<span class="grow"><span style="font-size:15px;font-weight:500">${esc(r.l)}</span>
       ${r.sub ? `<span class="meta" style="font-size:12.5px;line-height:1.4">${esc(r.sub)}</span>` : ""}</span>
@@ -3833,13 +3894,19 @@ async function askFeatures() {
   CHAT = on;
   if (on) store.set(PILOT_KEY, "1"); else store.drop(PILOT_KEY);
   const screen = document.body.dataset.screen;
-  if (!on && screen === "chat") { location.hash = "#/today"; return; }
-  if (["today", "plan", "crew", "you"].includes(screen)) tabs(screen);
+  if (!on && (screen === "chat" || screen === "coach")) { location.hash = "#/today"; return; }
+  // Drawn again, so its Ask buttons match (Ask the coach, or Ask Claude as before).
+  if (["today", "plan", "crew", "you", "session", "run"].includes(screen)) route(true);
 }
 
-const CS = { loaded: false, messages: [], starters: [], busy: false, error: null, last: null, drawn: 0 };
+// draft: what's in the box, kept across redraws. ask: where an Ask the coach question came
+// from and what it's about, sent with it; dropped once the box is emptied. focus: put the
+// cursor in the box at the next draw (after Ask the coach).
+const CS = { loaded: false, messages: [], starters: [], busy: false, error: null, last: null, drawn: 0,
+  draft: "", ask: null, focus: false };
 
 async function showChat() {
+  document.body.dataset.screen = "chat";
   tabs("chat");
   base = "chat";
   if (!CS.loaded) loading(); else drawChat();
@@ -3889,7 +3956,7 @@ function chatMessage(m) {
 function chatLog() {
   const items = CS.messages.map(chatMessage).join("");
   const chips = !CS.messages.length && CS.starters.length
-    ? `<div class="chat-empty stack"><span class="meta">Ask about your training, or start with one of these.</span>
+    ? `<div class="chat-empty stack"><span class="meta">Ask Coach about your training, or start with one of these.</span>
        <div class="chips">${CS.starters.map((s) => `<button type="button" class="pill chip-starter" data-starter="${esc(s)}">${esc(s)}</button>`).join("")}</div></div>` : "";
   const error = CS.error ? `<div class="card amber pad stack-8 chat-error" role="alert"><span>${esc(CS.error.message)}</span>
     ${CS.error.retry ? '<button type="button" class="pill amber-line" data-act="retry">Try again</button>' : ""}</div>` : "";
@@ -3898,23 +3965,42 @@ function chatLog() {
 
 function drawChat() {
   document.body.dataset.screen = "chat";
+  const typing = document.activeElement && document.activeElement.id === "chat-input";
   $("screen").innerHTML = `<div class="chat-wrap">
-    <header class="section-head" style="align-items:center"><div class="stack-tight"><span class="kicker">Pilot · only you can see this</span><h1 class="headline">Chat</h1></div>
-      <button type="button" class="pill" id="chat-new" style="height:36px;font-size:13.5px" ${CS.busy ? "disabled" : ""}>New chat</button></header>
+    <header class="section-head" style="align-items:center"><div class="stack-tight"><span class="kicker">Pilot · only you can see this</span><h1 class="headline">Coach</h1></div>
+      <button type="button" class="pill" id="chat-new" style="height:36px;font-size:13.5px" ${CS.busy ? "disabled" : ""}>New conversation</button></header>
     <div class="chat-log" id="chat-log">${chatLog()}</div>
     <form class="chat-bar" id="chat-form" autocomplete="off"><div class="chat-bar-in">
-      <textarea id="chat-input" class="field" rows="1" maxlength="2000" placeholder="Ask about your training" aria-label="Message"></textarea>
+      <textarea id="chat-input" class="field" rows="1" maxlength="2000" placeholder="Ask about your training" aria-label="Message to Coach"></textarea>
       <button type="submit" class="pill light" id="chat-send" ${CS.busy ? "disabled" : ""}>${CS.busy ? "…" : "Send"}</button></div></form></div>`;
   const input = $("chat-input");
   const grow = () => {
     input.style.height = "auto";
     input.style.height = Math.min(input.scrollHeight, parseFloat(getComputedStyle(input).maxHeight) || 140) + "px";
   };
-  input.addEventListener("input", () => { const near = chatNear(); grow(); if (near) scrollChat(true); });
+  input.addEventListener("input", () => {
+    CS.draft = input.value;
+    if (!input.value.trim()) CS.ask = null;
+    const near = chatNear(); grow(); if (near) scrollChat(true);
+  });
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("chat-form").requestSubmit(); } });
-  $("chat-form").onsubmit = (e) => { e.preventDefault(); const t = input.value.trim(); if (!t || CS.busy) return; input.value = ""; grow(); chatSend(t, false); };
+  $("chat-form").onsubmit = (e) => {
+    e.preventDefault();
+    const t = input.value.trim();
+    if (!t || CS.busy) return;
+    const ask = CS.ask;
+    input.value = ""; CS.draft = ""; CS.ask = null; grow();
+    chatSend(t, false, ask);
+  };
   $("chat-new").onclick = chatNew;
   $("chat-log").onclick = chatClick;
+  // What was in the box, or Ask the coach's question: there to edit, not sent.
+  if (CS.draft) { input.value = CS.draft; grow(); }
+  if (CS.loaded && (CS.focus || typing)) {
+    CS.focus = false;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
   scrollChat(true);
 }
 
@@ -3997,7 +4083,7 @@ function chatClick(e) {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.starter) return chatSend(b.dataset.starter, true);
-  if (b.dataset.act === "retry" && CS.last) return chatSend(CS.last.text, CS.last.starter);
+  if (b.dataset.act === "retry" && CS.last) return chatSend(CS.last.text, CS.last.starter, CS.last.ask);
   if (b.dataset.act === "confirm" || b.dataset.act === "decline") return chatAction(Number(b.dataset.id), b.dataset.act);
   if (b.dataset.fb) return chatFeedback(Number(b.dataset.id), b.dataset.fb);
 }
@@ -4023,15 +4109,18 @@ function sseEvent(raw) {
   try { return { event, data: JSON.parse(data.join("\n") || "{}") }; } catch { return { event, data: {} }; }
 }
 
-async function chatSend(text, starter) {
+async function chatSend(text, starter, ask) {
   if (CS.busy) return;
-  CS.busy = true; CS.error = null; CS.last = { text, starter };
+  CS.busy = true; CS.error = null; CS.last = { text, starter, ask };
   const mine = { id: "u" + Date.now(), role: "user", text, local: true };
   const live = { id: "a" + Date.now(), role: "assistant", text: "", status: "streaming", label: "Thinking", local: true };
   CS.messages.push(mine, live);
   drawLog(); scrollChat();
   try {
-    const res = await chatPost("chat/send", { text, starter: !!starter });
+    // From Ask the coach: where it was asked and what it's about, so the server counts it
+    // (chat_message_sent, source "ask") and the Coach finds the right run or session.
+    const res = await chatPost("chat/send", { text, starter: !!starter,
+      ...(ask ? { source: "ask", where: ask.where, ...(ask.context ? { context: ask.context } : {}) } : {}) });
     if (!res.ok || !(res.headers.get("content-type") || "").includes("event-stream") || !res.body) {
       const b = await res.json().catch(() => ({}));
       const err = new Error(b.error || "Daash didn't answer. Try again in a moment.");
@@ -4151,7 +4240,8 @@ async function route(stay) {
   if (screen === "plan") return showPlan(arg === "block" ? "block" : "week", params);
   if (screen === "crew") return showCrew(params);
   if (screen === "you") return showYou();
-  if (screen === "chat") {
+  // #/coach is the same screen, by its name in the pilot.
+  if (screen === "chat" || screen === "coach") {
     if (CHAT) return showChat();
     // Not on for this person: Today, with nothing left in the address to say Chat exists.
     history.replaceState(null, "", "/app/#/today");
