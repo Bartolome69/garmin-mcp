@@ -1606,7 +1606,9 @@ reached the container's memory limit once, and still does without it (review fix
   build channel follows, with no flag (Expo Go falls back by itself when nobody is signed
   in). Belt and braces: a build on the `preview` or `production` channel ignores the flag
   (`data/sample.ts` reads the channel from expo-updates), so neither a mistaken build nor an
-  update can open a fresh install on the persona. `src/expoGo.test.ts` checks the profiles
+  update can open a fresh install on the persona. The app version (the runtime version) is
+  0.1.1, so the runtime-0.1.0 sample-mode updates that `claude/native-app-m12`'s old
+  workflow still publishes to `preview` can't reach a new APK. `src/expoGo.test.ts` checks the profiles
   and that the workflow's branch is no build's channel; `src/firstLaunch.test.tsx` checks a
   fresh preview build opens on the welcome and that no source falls back.
 - **Sign-in** (`api/auth.ts`, `api/tokens.ts`): Daash's own OAuth, as the web app does it.
@@ -1651,6 +1653,15 @@ reached the container's memory limit once, and still does without it (review fix
 - *Expo Go can't sign in*: it doesn't own the `daash` scheme. Sign in from the APK.
 - *Not wired:* `X-Daash-Fresh: 1` on pull to refresh (`getJson(..., { fresh: true })` sends it;
   the resource hook doesn't say which refresh is a pull yet).
+
+### Review fixes
+
+- *A preview APK could still be switched to sample data over the air.* The base branch
+  `claude/native-app-m12` keeps the old workflow, which publishes an update with
+  `EXPO_PUBLIC_DAASH_FIXTURE=1` to branch `preview` for runtime 0.1.0 on each push there,
+  and that update's JS predates the channel check in `data/sample.ts`. `app.json`'s version
+  (and so the runtime version) is now 0.1.1, so no update from that workflow matches a new
+  build; `src/expoGo.test.ts` fails if the version goes back to 0.1.0 or below.
 
 ### Depends on the server half
 

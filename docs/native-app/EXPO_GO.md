@@ -29,6 +29,11 @@ Expo Go falls back to sample data by itself when nobody is signed in on the phon
 (Until milestone 13 it published to **preview** with the flag, which is why a fresh preview
 APK opened on sample data.)
 
+The app version, which is also the runtime version, is **0.1.1** from milestone 13 on. The
+old workflow still on `claude/native-app-m12` publishes sample-mode updates to **preview**
+for runtime 0.1.0 on every push there; an APK on 0.1.1 can't take them. Keep the version
+above 0.1.0 until that workflow is gone from every branch that can push.
+
 ## Android preview APK (installs without Expo Go)
 
 The `preview` profile in `mobile/eas.json` builds an APK on the `preview` channel. A fresh
