@@ -212,17 +212,27 @@ HRV = {"hrvSummary": {"weeklyAvg": 58, "lastNightAvg": 61, "lastNight5MinHigh": 
 
 # Fitness history, in the different shapes Garmin's range endpoints answer in:
 # rows with a date, rows nested a level down, and a map keyed by date.
-def _months_back(n: int) -> str:
-    """The 1st of the month n months before this one."""
-    first = date.today().replace(day=1)
-    year, month = divmod(first.year * 12 + first.month - 1 - n, 12)
-    return date(year, month + 1, 1).isoformat()
+def _months_back(n: int, today: date | None = None) -> str:
+    """The middle of the month n months before this one; this month's own is
+    today until the 15th, so no reading lies in the future."""
+    today = today or date.today()
+    year, month = divmod(today.year * 12 + today.month - 1 - n, 12)
+    mid = date(year, month + 1, 15)
+    return min(mid, today).isoformat()
 
 
-# The last six months, the 1st of each, so a six-month look back always holds
-# all six whatever the day the tests run (Nov 12: fixed dates from 15 May fell
-# out of the window and left five).
-FITNESS_MONTHS = [_months_back(n) for n in range(5, -1, -1)]
+def fitness_months(today: date | None = None) -> list[str]:
+    """One reading in each of the last six months, this one included.
+
+    The server looks back months * 30 days, so a six-month read starts 180
+    days ago. Readings on the 1st of each month fell out of that window late
+    in the month (Nov 29: the 1st of June was 181 days back and left five);
+    mid-month readings are at most 169 days back whatever the day.
+    """
+    return [_months_back(n, today) for n in range(5, -1, -1)]
+
+
+FITNESS_MONTHS = fitness_months()
 VO2_HISTORY = [
     {"generic": {"calendarDate": d, "vo2MaxPreciseValue": v},
      "cycling": {"calendarDate": d, "vo2MaxPreciseValue": 55.0}}

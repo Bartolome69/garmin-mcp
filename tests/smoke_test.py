@@ -2347,6 +2347,19 @@ async def main() -> int:
                   trend["vo2max"]["now"] == 60.9 and trend["vo2max"]["then"] == 57.8
                   and trend["vo2max"]["change"] == 3.1 and trend["vo2max"]["direction"] == "improving"
                   and len(trend["vo2max"]["by_month"]) == 6, str(trend.get("vo2max")))
+            # Nov 29: the fake history moves with the calendar, so check it
+            # would hold six months in a six-month read on any day, not just today.
+            from tests.fake_garmin import fitness_months as _fitness_months
+            _d0 = __import__("datetime").date(2026, 1, 1)
+            _bad = []
+            for _i in range(366 * 4):
+                _day = _d0 + __import__("datetime").timedelta(days=_i)
+                _fm = _fitness_months(_day)
+                _lo = (_day - __import__("datetime").timedelta(days=6 * 30)).isoformat()
+                if len({m[:7] for m in _fm}) != 6 or not all(_lo <= m <= _day.isoformat() for m in _fm):
+                    _bad.append((_day.isoformat(), _fm))
+            check("the fake fitness history fills a six-month read whatever the date",
+                  not _bad, str(_bad[:3]))
             check("a race prediction coming down reads as improving, in time",
                   trend["race_predictions"]["half_marathon"]["now"] == "1h 25m 00s"
                   and trend["race_predictions"]["half_marathon"]["change"] == "-5m 00s"
