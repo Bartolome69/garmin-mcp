@@ -180,6 +180,40 @@ native route the app calls is under `/app/api/v1/`, plus the existing `/app/api/
    address (from Garmin or the email code). See PLAN.md for when Apple's
    guideline 4.8 would require Sign in with Apple, and OPEN_QUESTIONS.md.
 
+## Native v1: the Coach's lines and Easier / Harder
+
+Both are server-side (`garmin_mcp/coach_lines.py`, `garmin_mcp/native.py`); the app's half is
+pinned by `mobile/src/api/contract.test.ts` and `mobile/src/live.flows.test.tsx`.
+
+| Route | Field | Shape |
+|---|---|---|
+| `GET /app/api/v1/today?coach=1` | `readiness.coachLine` | string or null; at most 2 sentences, 160 characters |
+| `GET /app/api/v1/plan?coach=1` | `weeks[].days[].sessions[].detail.coachNote` | string or null on each detail |
+| `POST /app/api/v1/plan/propose?coach=1` | `coachNote` (top level) | string or null; `rule` and `disclaimer` unchanged |
+| `POST /app/api/v1/onboarding/plan` (`"coach": true`) | `coachNote` (top level) | string or null; not stored |
+| `GET /app/api/v1/runs/{id}?coach=1` | `coach` | `{debrief}` or null |
+
+- **Absent** when the Coach is off (no `coach`, or the person isn't one `/app/api/features`
+  answers `{"chat": true}` for). **Present** with it on, as a string or null: null when the
+  model was slow, its guard dropped the line, or the person reached the day's cap. Lines are
+  filled in the background, so a later load (or pull to refresh) can bring one the first
+  didn't have; the reveal is fetched once, so it has its line inline or not at all.
+- Words only: every other byte of the payload is the same with the field there or not, and
+  the app's parity tests check every number is identical with the Coach on or off. The app
+  draws a line only when it passes the reply guard (`features/coach/lines.ts`); null draws
+  nothing, and the screen shows its rule line and its "Ask about this" as it does without.
+- **Easier / Harder.** `detail.adjustable` is the server's, per session: true only for a
+  planned, not-done session of a stored plan (the payload has `basis`) with at least one
+  pace step in a named zone, and not already a stepped copy (Edit in the builder instead).
+  The app re-steps the targets on the phone with `domain/paces.ts` (the twin of
+  `garmin_mcp/domain/paces.py`, ±2 % a step, up to ±3) and, after the confirm sheet, sends
+  one `POST /app/api/v1/watch/ops {"id": "adjust:<sid>:<step>@<ms>:0", "kind": "replace",
+  "session_id": "<sid>", "date": "<YYYY-MM-DD>"}` with no `workout`. The server re-steps the
+  same targets, makes the new version (named `"<title>, <2n>% easier|harder"`), puts it on
+  the day and takes the old one off, idempotent by the op id. `{"synced": false}` is
+  accepted; `{"refused": "…"}` is shown in its words and not retried. The new version has a
+  new session id: the app fetches the plan again and the session screen follows it there.
+
 ## Gaps for native
 
 | Gap | Today | Native needs |

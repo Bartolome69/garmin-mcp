@@ -1671,3 +1671,38 @@ deployed, Sign in in the APK ends on the server's invalid-redirect page and the 
 sign-in didn't complete; once signed in, a route that isn't there yet shows its screen's
 error state, never sample numbers.
 
+### The Coach's lines and Easier / Harder, on the live API
+
+The server now fills the Coach fields and takes Easier / Harder (API_INVENTORY.md, "Native
+v1"). The app already sent `?coach=1` / `"coach": true`, drew each field when present and
+hid Easier / Harder unless `detail.adjustable`; what changed here:
+
+- **A second guard on every Coach line** (`features/coach/lines.ts`, `coachText`): Today's
+  `coachLine`, a session's, a proposal's and the reveal's `coachNote`, and a run's
+  `debrief` draw only when they pass the reply guard the Coach's chat replies get. Null,
+  absent or flagged draws nothing extra: the rule line and "Ask about this …" show as they
+  do with no line, with no gap and no spinner. It hides words only, so parity holds.
+- **Today's line is two lines at most at every size** (it was only at xl): the server allows
+  160 characters and the fold has 2 pt spare with the Coach on (the matrix now records the
+  line as cut to 2 lines).
+- **After Easier / Harder goes through**, the server has a new version of the session on
+  Garmin under a new id. Plan and Today fetch the plan again once the queue sees the op
+  accepted (`PlanProvider`), and the session screen follows the session to the new version
+  (`watch/apply.ts` `replacedBy`: same day, the change's title, else the one session of that
+  type that day) instead of saying it's gone. The new version comes back not adjustable (an
+  already-stepped copy is changed with Edit).
+- **No "Remove from watch" toast after new targets**: removing the new version wouldn't put
+  the old targets back. Send the targets you want instead.
+- Tests: `api/contract.test.ts` (the five Coach fields as string or null with the same
+  numbers; `adjustable`; the adjust op's exact body for steps −3 to 3, no workout; a
+  refusal), `live.flows.test.tsx` (Easier → confirm sheet → the one `/watch/ops` call a
+  stand-in server checks as the real one does → the new version on the same screen; no row
+  without `adjustable` or a basis; a refusal shown, not retried), `watch/queue.test.ts`
+  (`replacedBy`), `coach/lines.test.ts` (the server's labelled corpus).
+
+Not changed: the builder's Coach note has no server endpoint and stays development-only.
+The `paces.json` fixtures cover steps −2 to 2; the TypeScript twin handles any step, and
+`domain/parity.test.ts` reads whatever cases the server writes, so ±3 joins it with no app
+change. A refused send still reads "Not sent. Garmin said no: …" even when Daash refused it
+(the queue's wording, unchanged here).
+
