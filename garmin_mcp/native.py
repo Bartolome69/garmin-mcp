@@ -430,6 +430,14 @@ class Plan:
             self.sessions.append(s)
         self.sessions.sort(key=lambda s: (s["date"], s["id"]))
         self.season = app_mod._season(self.garmin) if self.garmin.get("current_plan") or self.garmin.get("upcoming_plan") else None
+        # The plan made in the app, once its first weeks are on Garmin: the calendar holds only
+        # the weeks sent so far, so Garmin's season would read as a block ending with them. The
+        # stored plan stays the source of truth for its weeks, phases, race day and headline;
+        # Garmin's calendar gives only the sessions.
+        self.stored_leads = bool(stored and self.season and any(
+            (b or {}).get("label") == stored.get("label") for b in self.season["blocks"]))
+        if self.stored_leads:
+            self.season = None
 
     def by_id(self, sid: str) -> dict[str, Any] | None:
         return next((s for s in self.sessions if s["id"] == sid), None)
@@ -459,7 +467,15 @@ class Plan:
 
     def phase_of(self, monday: date) -> str | None:
         found = [s.get("phase") for s in self.sessions if _monday(s["date"]) == monday and s.get("phase")]
-        return max(set(found), key=found.count) if found else None
+        if found:
+            return max(set(found), key=found.count)
+        if self.stored and not self.season:
+            # A week already sent to Garmin: its phase is the stored plan's.
+            n = self.week_number(monday)
+            weeks = _built(self.person, self.stored).weeks
+            if n and n <= len(weeks):
+                return weeks[n - 1].get("phase")
+        return None
 
     def numbers(self) -> dict[date, int]:
         out = {}
@@ -801,7 +817,7 @@ def _kicker_title(plan: Plan, today: date) -> tuple[list[str], str]:
     n, total = plan.week_number(_monday(today)), plan.total_weeks()
     if n and total:
         kicker.append(f"Week {n} of {total}")
-    if plan.garmin.get("weeks") and not app_mod.no_active_plan(plan.garmin, today):
+    if plan.garmin.get("weeks") and not plan.stored_leads and not app_mod.no_active_plan(plan.garmin, today):
         return kicker, app_mod._headline(plan.garmin, today)[1]
     if plan.stored:
         goal = plan.stored.get("goal")

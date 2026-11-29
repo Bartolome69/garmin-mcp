@@ -546,6 +546,41 @@ def reconnect_checks(client: TestClient, auth: dict) -> None:
         DEMO.get_activities_by_date = real_acts
 
 
+def new_runner_checks(client: TestClient, auth: dict) -> None:
+    """A runner with nothing on Garmin onboards in the app and sends week 1: the plan stays the whole plan."""
+    from garmin_mcp import garmin_cache
+    kept = list(DEMO.scheduled)
+    DEMO.scheduled = []
+    garmin_cache.forget(store.load_oauth_token(auth["Authorization"][7:], "access")["subject"])
+    try:
+        found = client.post("/app/api/v1/onboarding/import", headers=auth, json={}).json()
+        race = TODAY + timedelta(weeks=16, days=6 - TODAY.weekday())
+        goal = {"kind": "race", "name": "Spring half", "date": race.isoformat(), "km": 21.1, "target": "1:45:00"}
+        reveal = client.post("/app/api/v1/onboarding/plan", headers=auth,
+                             json={"answers": found["answers"], "basis": found["basis"], "goal": goal}).json()
+        weeks = sum(p["weeks"] for p in reveal.get("phases") or [])
+        sent = [client.post("/app/api/v1/watch/ops", headers=auth, json={
+            "id": f"ob-new@1:{i}", "kind": "add", "session_id": w["id"], "date": w["date"], "workout": w["workout"]}).status_code
+            for i, w in enumerate(reveal.get("week1") or [])]
+        check("a new runner's week 1 goes to Garmin", sent and all(c == 200 for c in sent), str(sent))
+        plan = client.get("/app/api/v1/plan", headers=auth).json()
+        block = plan.get("block") or {}
+        check("with week 1 on Garmin, the block is still the whole plan to the goal race",
+              block.get("totalWeeks") == weeks and block.get("raceDate") == f"{native.DAYS[race.weekday()]} {native.short_date(race)}"
+              and block.get("title") == f"{weeks} weeks to Spring half" and len(block.get("phases") or []) == len(reveal["phases"]),
+              json.dumps(block)[:300])
+        this = next((w for w in plan.get("weeks") or [] if w["start"] == MONDAY.isoformat()), {})
+        check("this week keeps its number and phase", this.get("number") == 1 and this.get("title") == f"Week 1 · {reveal['phases'][0]['label']}",
+              str(this.get("title")))
+        today = client.get("/app/api/v1/today", headers=auth).json()
+        check("Today counts the weeks of the plan and heads it with the goal race",
+              f"Week 1 of {weeks}" in (today.get("kicker") or []) and str(today.get("title", "")).startswith("Spring half in"),
+              f"{today.get('kicker')} {today.get('title')}")
+    finally:
+        DEMO.scheduled = kept
+        garmin_cache.forget(store.load_oauth_token(auth["Authorization"][7:], "access")["subject"])
+
+
 def main() -> int:
     client = TestClient(hosted.build_app(), base_url="http://localhost")
     for path in ROUTES_GET:
@@ -575,6 +610,7 @@ def main() -> int:
     runs_checks(client, auth)
     connections_checks(client, auth)
     reconnect_checks(client, auth)
+    new_runner_checks(client, auth)
 
     web = client.get("/app/api/today", headers=auth)
     check("the web app's Today answers as before", web.status_code == 200 and "headline" in web.json(), web.text[:120])
