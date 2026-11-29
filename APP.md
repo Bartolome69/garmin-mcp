@@ -358,10 +358,24 @@ sent only to the pilot's people): in the person's words, with no ids and no
 "Use Daash to". What the Coach needs to find the run, session or week goes as
 `coach.context` (`activity_id`, `workout_id`, `schedule_id`, `date`, `week`),
 which the app sends with the message (`source: "ask"`, `where`, `context`)
-only if the person sends it without emptying the box. `chat_pilot.ask_note`
-adds it to what the model sees for that turn; the thread keeps only what the
-person sent. The crew's Ask stays as it was: the Coach has no crew tools.
-Without the pilot nothing changes. Counted: `app_ask_coach_clicked` (`where`)
+only while what's sent is still that question: edited or added to is fine,
+but emptied, or replaced by something else (most of its words gone, as a
+paste-over does), it goes as a typed message with no context.
+`chat_pilot.ask_context` keeps only whole-number ids of up to 15 ASCII digits
+and real dates, dropping anything else rather than failing.
+`chat_pilot.ask_note` adds it to what the model sees for that turn; the
+thread keeps only what the person sent. With no plan, Get your plan's chat
+choice is "Build it with Coach" (the same build question; still counted as
+the `chat` choice in `plan_choice_picked`), with "Or build it in Claude" (or
+ChatGPT) under the choices leading to the three steps as before. The desktop
+top bar's Ask the coach takes its question from `/app/api/features`
+(`coach.text`, `app.TRAINING_COACH`) and isn't drawn on Coach itself, where
+it would replace what's being typed. In Not feeling 100%, the question names
+the session's own day ("today", or "Sunday's session") and the taper note
+says "consider asking Coach". The crew's Ask stays "Start a crew with
+Claude" (or ChatGPT) for everyone: the Coach has no crew tools (`READS` and
+`WRITES` in `chat_pilot.py`), so it couldn't start or join one. Without the
+pilot nothing changes. Counted: `app_ask_coach_clicked` (`where`)
 and `chat_message_sent` with `source` (`ask`, `starter` or `typed`) and `where`.
 
 Counted in PostHog: `chat_opened`, `chat_message_sent` (`starter_used`,
