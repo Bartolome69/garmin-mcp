@@ -226,6 +226,29 @@ def adapter_checks() -> None:
         cfg, call, said, provider = asyncio.run(run("gemini"))
         check("Gemini: Google's OpenAI-compatible endpoint and Flash by default",
               "generativelanguage.googleapis.com" in seen[-1]["url"] and cfg["model"] == "gemini-2.5-flash")
+        check("with tools, both adapters send them", "tools" in seen[-1]["body"]
+              and any("tools" in s["body"] for s in seen if "anthropic" in s["url"]))
+
+        async def one_line(provider_name: str):
+            os.environ["CHAT_PROVIDER"] = provider_name
+            cfg = chat_pilot.env()
+            os.environ.pop("CHAT_PROVIDER")
+            real_client = httpx.AsyncClient
+            httpx.AsyncClient = lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw)
+            try:
+                return await chat_pilot.complete(cfg, "system", "one line please", max_tokens=160, timeout_s=3)
+            finally:
+                httpx.AsyncClient = real_client
+
+        text, call = asyncio.run(one_line("anthropic"))
+        sent = seen[-1]["body"]
+        check("a one-off line (complete) leaves the empty tools list out for Claude, at its own token cap",
+              "tools" not in sent and sent["max_tokens"] == 160 and sent["messages"] == [{"role": "user", "content": "one line please"}]
+              and text == "Let me look." and call.input_tokens == 900, json.dumps(sent)[:200])
+        text, call = asyncio.run(one_line("openai"))
+        sent = seen[-1]["body"]
+        check("and for OpenAI, which refuses an empty tools array",
+              "tools" not in sent and sent["max_completion_tokens"] == 160 and text == "Checking", json.dumps(sent)[:200])
         check("cost estimate: Haiku 5.5 at list price, cache reads at a tenth",
               chat_pilot.estimate_cost(chat_pilot.env(), 1_000_000, 100_000, cache_read=1_000_000) == 0.16)
     finally:

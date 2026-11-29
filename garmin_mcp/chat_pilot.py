@@ -506,10 +506,12 @@ class Anthropic:
     async def call(self, client: Any, on_text) -> Call:
         body: dict[str, Any] = {
             "model": self.cfg["model"], "max_tokens": self.cfg["max_output_tokens"], "stream": True,
-            "system": self.system, "messages": self.messages, "tools": self.tools,
+            "system": self.system, "messages": self.messages,
             # The tools and system prompt are the same on every call of a turn: cached after the first.
             "cache_control": {"type": "ephemeral"},
         }
+        if self.tools:   # none for a one-off line (complete()): left out rather than sent empty
+            body["tools"] = self.tools
         if self.cfg.get("effort"):
             body["output_config"] = {"effort": self.cfg["effort"]}
         headers = {"x-api-key": self.cfg["api_key"], "anthropic-version": "2026-10-21",
@@ -586,8 +588,10 @@ class OpenAICompatible:
             [{"role": m["role"], "content": m["text"]} for m in history]
 
     async def call(self, client: Any, on_text) -> Call:
-        body: dict[str, Any] = {"model": self.cfg["model"], "messages": self.messages, "tools": self.tools,
+        body: dict[str, Any] = {"model": self.cfg["model"], "messages": self.messages,
                                 "stream": True, "stream_options": {"include_usage": True}}
+        if self.tools:   # OpenAI refuses an empty tools array
+            body["tools"] = self.tools
         body["max_tokens" if self.cfg["provider"] == "gemini" else "max_completion_tokens"] = self.cfg["max_output_tokens"]
         headers = {"authorization": f"Bearer {self.cfg['api_key']}", "content-type": "application/json"}
         out, calls = Call(), {}
@@ -644,6 +648,23 @@ def make_provider(cfg: Mapping[str, Any], system: str, tools: list[dict[str, Any
     """The adapter for the configured provider (tests put a scripted one here)."""
     cls = Anthropic if cfg["provider"] == "anthropic" else OpenAICompatible
     return cls(cfg, system, tools, history)
+
+
+async def complete(cfg: Mapping[str, Any], system: str, user: str, max_tokens: int = 160,
+                   timeout_s: float = 8.0) -> tuple[str, Call]:
+    """One short answer with no tools and no history: (text, the call's usage).
+
+    For the app's Coach lines (coach_lines.py), which explain a screen the
+    engines already built. The same provider, model and key as the chat.
+    """
+    provider = make_provider({**cfg, "max_output_tokens": max_tokens}, system, [], [{"role": "user", "text": user}])
+
+    async def quiet(_chunk: str) -> None:
+        return None
+
+    async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s, connect=5.0)) as client:
+        call = await provider.call(client, quiet)
+    return call.text, call
 
 
 def estimate_cost(cfg: Mapping[str, Any], input_tokens: int, output_tokens: int, cache_read: int = 0,
