@@ -29,9 +29,17 @@ const RUN = {
   coach: { text: QUESTION, context: { activity_id: 25163176203, date: "2026-11-22" } },
 };
 const BUILD_OLD = "Use Daash to build me a training plan. Ask me my goal and race date first.";
+const BUILD_Q = "Help me build a training plan. Ask me about my goal and race date first.";
+// What the server sends with no plan: Get your plan (get_plan) for every signed-in person.
 const PLAN_EMPTY = { empty: true, build: true, assistant: "ChatGPT",
+  get_plan: { first: "app", assistant: "ChatGPT", build: true },
   ask: { claude: "https://claude.ai/new?q=" + encodeURIComponent(BUILD_OLD), chatgpt: "https://chatgpt.com/?q=" + encodeURIComponent(BUILD_OLD) },
-  coach: { text: "Help me build a training plan. Ask me about my goal and race date first." } };
+  coach: { text: BUILD_Q } };
+// An answer without get_plan (no signed-in person on the server): the older Or talk it through card.
+const PLAN_EMPTY_OLD = { ...PLAN_EMPTY, get_plan: undefined };
+const TODAY_EMPTY = { today: "2026-11-29", kicker: "SUN 29 NOV", headline: "No plan on the calendar", empty: true, build: true,
+  assistant: "Claude", get_plan: { first: "chat", assistant: "Claude", build: true }, ask: PLAN_EMPTY.ask, coach: { text: BUILD_Q } };
+const TOP_Q = "How is my training going this week, and is anything worth changing?";
 const sse = (...events) => events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
 
 async function open(browser, { chat, hash, device = "iPhone 13", answers = {} }) {
@@ -40,12 +48,13 @@ async function open(browser, { chat, hash, device = "iPhone 13", answers = {} })
     localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y");
     window.__opened = []; window.open = (u) => { window.__opened.push(u); return {}; };
   });
-  const seen = { sends: [], events: [], visited: [] };
+  const seen = { sends: [], events: [], visited: [], picks: [] };
   await ctx.route("**/*", (r) => {
     const u = new URL(r.request().url());
     if (u.hostname !== "localhost") { seen.visited.push(r.request().url()); return r.fulfill({ status: 200, body: "" }); }
     const body = r.request().postData();
-    if (u.pathname === "/app/api/features") return r.fulfill({ json: chat ? { chat: true } : {} });
+    if (u.pathname === "/app/api/features") return r.fulfill({ json: chat ? { chat: true, coach: { text: TOP_Q } } : {} });
+    if (u.pathname === "/app/api/plan-choice") { seen.picks.push(JSON.parse(body)); return r.fulfill({ json: { ok: true } }); }
     if (u.pathname === "/app/api/chat") {
       return chat ? r.fulfill({ json: { messages: [], starters: ["How did this week go?"] } }) : r.fulfill({ status: 404, json: { error: "Not found" } });
     }
@@ -132,6 +141,28 @@ async function open(browser, { chat, hash, device = "iPhone 13", answers = {} })
       await page.waitForTimeout(800);
       check("a question typed after emptying the box isn't sent as the run's", seen.sends[0] && seen.sends[0].text === "Something else"
         && !seen.sends[0].source && !seen.sends[0].context, JSON.stringify(seen.sends));
+      check("no page threw an error", !errors.length, errors);
+      await ctx.close();
+    }
+
+    console.log("pilot on: a different question pasted over the asked one drops the run");
+    {
+      const { ctx, page, seen, errors } = await open(browser, { chat: true, hash: `/run/${RUN.activity_id}`, answers: { [`run/${RUN.activity_id}`]: RUN } });
+      await page.click("[data-coach]");
+      await page.waitForTimeout(900);
+      // One input event that replaces the whole box, as select-all then paste does.
+      await page.fill("#chat-input", "What shoes should I wear for my long run on Sunday?");
+      await page.press("#chat-input", "Enter");
+      await page.waitForTimeout(800);
+      check("it goes as a typed message, with no run, no where", seen.sends[0] && seen.sends[0].text.startsWith("What shoes")
+        && !seen.sends[0].source && !seen.sends[0].context && !seen.sends[0].where, JSON.stringify(seen.sends));
+      check("no page threw an error", !errors.length, errors);
+      await ctx.close();
+    }
+
+    console.log("pilot on: #/coach");
+    {
+      const { ctx, page, errors } = await open(browser, { chat: true, hash: "/today", answers: { today: TODAY_EMPTY } });
       check("#/coach opens the same screen", await (async () => {
         await page.goto("http://localhost/app/#/coach"); await page.waitForTimeout(700);
         return (await page.textContent("h1.headline")).trim() === "Coach";
@@ -157,15 +188,55 @@ async function open(browser, { chat, hash, device = "iPhone 13", answers = {} })
       await ctx.close();
     }
 
-    console.log("pilot on: no plan, ChatGPT");
+    console.log("pilot on: no plan, Get your plan (Plan, ChatGPT)");
     {
-      const { ctx, page, errors } = await open(browser, { chat: true, hash: "/plan", answers: { plan: PLAN_EMPTY } });
+      const { ctx, page, seen, errors } = await open(browser, { chat: true, hash: "/plan", answers: { plan: PLAN_EMPTY } });
+      const gp = await page.textContent(".gp");
+      check("Get your plan offers Build it with Coach, not Claude or ChatGPT", gp.includes("Build it with Coach")
+        && !gp.includes("Build it with Claude or ChatGPT") && gp.includes("Quick plan in the app") && !/\bAI\b/.test(gp), gp);
+      check("with Or build it in ChatGPT under the choices, to the three steps as before",
+        (await page.textContent(".gp-open")).trim() === "Or build it in ChatGPT"
+        && (await page.getAttribute(".gp-open", "href")) === "#/plan-chat?from=plan");
+      await page.click(".gp-opt[data-coach]");
+      await page.waitForTimeout(900);
+      check("Build it with Coach opens Coach with the build question, not sent", page.url().endsWith("#/chat")
+        && (await page.inputValue("#chat-input")) === BUILD_Q && seen.sends.length === 0, page.url());
+      check("counted as Ask the coach from the plan, and as the chat choice in its place",
+        seen.events.some((e) => e.name === "ask_coach_clicked" && e.properties.where === "plan")
+        && seen.picks.length === 1 && seen.picks[0].option === "chat" && seen.picks[0].position === 2 && seen.picks[0].screen === "plan",
+        JSON.stringify([seen.events, seen.picks]));
+      await page.goto("http://localhost/app/#/plan");
+      await page.waitForTimeout(900);
+      await page.click(".gp-open");
+      await page.waitForTimeout(700);
+      check("Or build it in ChatGPT opens the three steps", page.url().includes("#/plan-chat?from=plan") && !!(await page.$(".b-progress")), page.url());
+      check("no page threw an error", !errors.length, errors);
+      await ctx.close();
+    }
+
+    console.log("pilot on: no plan, Get your plan (Today, Claude)");
+    {
+      const { ctx, page, seen, errors } = await open(browser, { chat: true, hash: "/today", answers: { today: TODAY_EMPTY } });
+      const gp = await page.textContent(".gp");
+      check("Today's Get your plan has Build it with Coach first, and Or build it in Claude",
+        (await page.textContent(".gp-opt[data-position='1']")).includes("Build it with Coach") && gp.includes("Or build it in Claude"), gp);
+      await page.click(".gp-opt[data-coach]");
+      await page.waitForTimeout(900);
+      check("and opens Coach with the build question", (await page.inputValue("#chat-input")) === BUILD_Q
+        && seen.events.some((e) => e.name === "ask_coach_clicked" && e.properties.where === "today"), JSON.stringify(seen.events));
+      check("no page threw an error", !errors.length, errors);
+      await ctx.close();
+    }
+
+    console.log("pilot on: no plan, the older card (no get_plan)");
+    {
+      const { ctx, page, errors } = await open(browser, { chat: true, hash: "/plan", answers: { plan: PLAN_EMPTY_OLD } });
       const card = await page.textContent(".b-entry:last-of-type");
       check("Or talk it through names Coach, with Ask the coach and Open in ChatGPT", card.includes("Coach asks the same questions")
         && card.includes("Ask the coach") && card.includes("Open in ChatGPT") && !card.includes("ChatGPT asks"), card);
       await page.click("[data-coach]");
       await page.waitForTimeout(900);
-      check("its question is in Coach's box", (await page.inputValue("#chat-input")) === PLAN_EMPTY.coach.text);
+      check("its question is in Coach's box", (await page.inputValue("#chat-input")) === BUILD_Q);
       check("no page threw an error", !errors.length, errors);
       await ctx.close();
     }
@@ -193,7 +264,26 @@ async function open(browser, { chat, hash, device = "iPhone 13", answers = {} })
         && bar.includes("Open in Claude") && !bar.includes("Ask Claude"), bar);
       await page.click("#topbar [data-coach]");
       await page.waitForTimeout(900);
-      check("its question waits in Coach's box", (await page.inputValue("#chat-input")).startsWith("How is my training going this week"));
+      check("its question, from the server, waits in Coach's box", (await page.inputValue("#chat-input")) === TOP_Q);
+      const onCoach = await page.textContent("#topbar");
+      check("on Coach itself the top bar has no Ask the coach, only Open in Claude", !(await page.$("#topbar [data-coach]"))
+        && onCoach.includes("Open in Claude"), onCoach);
+      await page.fill("#chat-input", "Half typed");
+      await page.dispatchEvent("#chat-input", "input");
+      await page.goto("http://localhost/app/#/coach");
+      await page.waitForTimeout(600);
+      check("so nothing there can replace what's being typed", (await page.inputValue("#chat-input")) === "Half typed");
+      check("no page threw an error", !errors.length, errors);
+      await ctx.close();
+    }
+
+    console.log("pilot on: no crew stays with Claude (Coach has no crew tools)");
+    {
+      const CREW_NONE = { none: true, assistant: "Claude", ask: ASK };
+      const { ctx, page, errors } = await open(browser, { chat: true, hash: "/crew", answers: { crew: CREW_NONE } });
+      const screen = await page.textContent("#screen");
+      check("Start a crew with Claude, as before, with no Ask the coach", screen.includes("Start a crew with Claude")
+        && !(await page.$("#screen [data-coach]")) && !screen.includes("Ask the coach"), screen.slice(0, 300));
       check("no page threw an error", !errors.length, errors);
       await ctx.close();
     }
@@ -212,10 +302,18 @@ async function open(browser, { chat, hash, device = "iPhone 13", answers = {} })
       check("and it opens the Ask sheet as before", !!(await page.$(".sheet #ask-mine")));
       check("nothing was counted as the coach", !seen.events.some((e) => e.name === "ask_coach_clicked"));
       await ctx.close();
-      const q = await open(browser, { chat: false, hash: "/plan", answers: { plan: { ...PLAN_EMPTY, coach: undefined } } });
+      const q = await open(browser, { chat: false, hash: "/plan", answers: { plan: { ...PLAN_EMPTY_OLD, coach: undefined } } });
       const card = await q.page.textContent(".b-entry:last-of-type");
       check("no plan: ChatGPT asks the same questions, and Build a plan with ChatGPT", card.includes("ChatGPT asks the same questions")
         && card.includes("Build a plan with ChatGPT") && !card.includes("Coach"), card);
+      const gpOff = await open(browser, { chat: false, hash: "/today", answers: { today: { ...TODAY_EMPTY, coach: undefined } } });
+      const gp = await gpOff.page.textContent(".gp");
+      check("Get your plan still offers Build it with Claude or ChatGPT, with no Coach", gp.includes("Build it with Claude or ChatGPT")
+        && gp.includes("No AI chat needed.") && !gp.includes("Coach") && !(await gpOff.page.$(".gp-open")), gp);
+      await gpOff.page.click('.gp-opt[data-plan-option="chat"]');
+      await gpOff.page.waitForTimeout(600);
+      check("and it opens the three steps", gpOff.page.url().includes("#/plan-chat?from=today"), gpOff.page.url());
+      await gpOff.ctx.close();
       const desk = await open(browser, { chat: false, device: "Desktop Chrome", hash: "/plan", answers: { plan: PLAN_EMPTY } });
       const bar = await desk.page.textContent("#topbar");
       check("on a computer the top bar still says Ask Claude, no Coach", bar.includes("Ask Claude") && !bar.includes("Coach"), bar);

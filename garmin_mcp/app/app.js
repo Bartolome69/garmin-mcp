@@ -32,7 +32,7 @@ const token = {
     memory.access = t.access_token; store.set("daash.access", t.access_token);
     if (t.refresh_token) { memory.refresh = t.refresh_token; store.set("daash.refresh", t.refresh_token); }
   },
-  clear() { delete memory.access; delete memory.refresh; store.drop("daash.access"); store.drop("daash.refresh"); store.drop("daash.pilot"); cache.clear(); },
+  clear() { delete memory.access; delete memory.refresh; store.drop("daash.access"); store.drop("daash.refresh"); store.drop("daash.pilot"); store.drop("daash.coach_q"); cache.clear(); },
 };
 
 // -- small helpers ------------------------------------------------------------
@@ -388,12 +388,20 @@ function coachButton(q, cls = "pill red tall", label = "Ask the coach") {
   return `<button type="button" class="${cls}" data-coach="${esc(q.text)}"${context}>${esc(label)}</button>`;
 }
 
+// Whether what's sent is still Ask the coach's question: most of its words are still there.
+function stillAsked(sent, asked) {
+  const words = (s) => String(s || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  const said = new Set(words(sent));
+  const want = words(asked);
+  return want.length > 0 && want.filter((w) => said.has(w)).length / want.length >= 0.6;
+}
+
 const screenName = () => (location.hash.replace(/^#\/?/, "").split(/[/?]/)[0]) || "today";
 
 function askCoach(text, context, where) {
   track("ask_coach_clicked", { where });
   CS.draft = text;
-  CS.ask = { where, context: context || null };
+  CS.ask = { where, context: context || null, text };
   CS.focus = true;
   if (/^#\/(chat|coach)\b/.test(location.hash)) route(); else location.hash = "#/chat";
 }
@@ -570,10 +578,14 @@ function topbar(current) {
   const prompt = "Use Daash to look at my training this week. How is it going, and is anything worth changing?";
   const href = (name === "ChatGPT" ? "https://chatgpt.com/?q=" : "https://claude.ai/new?q=") + encodeURIComponent(prompt);
   const inApp = name === "Claude" ? ` data-app="claude://claude.ai/new?q=${encodeURIComponent(prompt)}"` : "";
-  // The Coach pilot: Ask the coach, with Open in Claude or ChatGPT beside it.
+  // The Coach pilot: Ask the coach, with Open in Claude or ChatGPT beside it. Its question
+  // comes from the server (/app/api/features). Not on Coach itself: it would replace what's
+  // being typed there.
+  const coach = TOP_COACH && current !== "chat"
+    ? coachButton({ text: TOP_COACH }, "pill red topbar-ask") : "";
   const ask = CHAT
     ? `<a class="ask-open" href="${esc(href)}" target="_blank" rel="noopener"${inApp}>Open in ${name}${ICON.out()}</a>
-      ${coachButton({ text: "How is my training going this week, and is anything worth changing?" }, "pill red topbar-ask")}`
+      ${coach}`
     : `<a class="pill red" href="${esc(href)}" target="_blank" rel="noopener" style="height:40px"${inApp}>Ask ${name}${ICON.out()}</a>`;
   bar.innerHTML = `<span class="topbar-mark">Daash</span>
     <nav class="topbar-tabs" aria-label="Sections">${tabList()
@@ -3050,6 +3062,12 @@ const PLAN_OPTIONS = {
   chat: { t: "Build it with Claude or ChatGPT", d: "Best plans. Uses your Garmin history." },
   app: { t: "Quick plan in the app", d: "No AI chat needed." },
 };
+// The Coach pilot (Nov 29): the chat way is Coach, opened with the build question in the
+// box (d.coach); the three steps to Claude or ChatGPT stay, as a link under the choices.
+const PLAN_OPTIONS_COACH = {
+  chat: { t: "Build it with Coach", d: "Asks about your goal, then plans from your Garmin history." },
+  app: { t: "Quick plan in the app", d: "No chat needed." },
+};
 // Counted once per screen per open, not on every redraw.
 const choiceSeen = new Set();
 
@@ -3057,13 +3075,18 @@ function getPlanView(d, screen) {
   const g = d.get_plan;
   const order = g.first === "app" ? ["app", "chat"] : ["chat", "app"];
   const shown = g.build ? order : ["chat"];
+  const coach = coachOn(d);
+  const opts = coach ? PLAN_OPTIONS_COACH : PLAN_OPTIONS;
+  const asks = (o) => coach && o === "chat"
+    ? ` data-coach="${esc(d.coach.text)}" data-where="${esc(screen)}"${d.coach.context ? ` data-coach-context="${esc(JSON.stringify(d.coach.context))}"` : ""}` : "";
+  const alt = coach ? `<a class="gp-open" href="#/plan-chat?from=${esc(screen)}" data-plan-option="chat" data-position="${shown.indexOf("chat") + 1}">Or build it in ${g.assistant === "ChatGPT" ? "ChatGPT" : "Claude"}</a>` : "";
   const later = g.later ? `<a class="meta gp-later" href="#/plan?week=${esc(g.later.week)}">Your Garmin calendar has sessions from ${esc(g.later.said)}. See them</a>` : "";
   return `<section class="stack gp" aria-labelledby="gp-title" data-first="${esc(g.first)}">
     <div class="stack-tight" style="gap:4px"><h2 class="gp-title" id="gp-title">Get your plan</h2>
       <span class="meta">Nothing's planned for the next two weeks. Pick a way to make a plan: it goes on your Garmin calendar and your watch.</span></div>
-    <div class="gp-options">${shown.map((o, i) => `<button type="button" class="b-opt gp-opt" data-plan-option="${o}" data-position="${i + 1}">
-      <span class="stack-tight" style="gap:4px;min-width:0"><span class="b-opt-t">${esc(PLAN_OPTIONS[o].t)}</span><span class="b-opt-d">${esc(PLAN_OPTIONS[o].d)}</span></span>
-      ${ICON.right(20, "var(--ink-2)")}</button>`).join("")}</div>${later}</section>`;
+    <div class="gp-options">${shown.map((o, i) => `<button type="button" class="b-opt gp-opt" data-plan-option="${o}" data-position="${i + 1}"${asks(o)}>
+      <span class="stack-tight" style="gap:4px;min-width:0"><span class="b-opt-t">${esc(opts[o].t)}</span><span class="b-opt-d">${esc(opts[o].d)}</span></span>
+      ${ICON.right(20, "var(--ink-2)")}</button>`).join("")}</div>${alt}${later}</section>`;
 }
 
 function wireGetPlan(root, d, screen) {
@@ -3078,6 +3101,8 @@ function wireGetPlan(root, d, screen) {
     b.onclick = () => {
       const option = b.dataset.planOption, position = Number(b.dataset.position);
       api("plan-choice", { method: "POST", body: JSON.stringify({ option, position, screen }) }).catch(() => {});
+      // Build it with Coach: the Ask the coach handler (data-coach) opens Coach with the question.
+      if (b.dataset.coach) return;
       location.hash = option === "app" ? `#/build?from=choice_${screen}` : `#/plan-chat?from=${screen}`;
     };
   });
@@ -3884,15 +3909,21 @@ function buildSendView(step) {
 // proposes is a card: nothing reaches Garmin until Confirm.
 const PILOT_KEY = "daash.pilot";
 let CHAT = store.get(PILOT_KEY) === "1";
+// The top bar's Ask the coach question, worded on the server with the others.
+const TOP_COACH_KEY = "daash.coach_q";
+let TOP_COACH = CHAT ? store.get(TOP_COACH_KEY) || "" : "";
 let featuresAsked = false;
 async function askFeatures() {
   if (featuresAsked || !token.access) return;
   featuresAsked = true;
-  let on = false;
-  try { on = !!(await api("features", { ahead: true })).chat; } catch (e) { featuresAsked = false; return; }
-  if (on === CHAT) return;
-  CHAT = on;
+  let f;
+  try { f = await api("features", { ahead: true }); } catch (e) { featuresAsked = false; return; }
+  const on = !!f.chat;
+  const q = on && typeof f.coach?.text === "string" ? f.coach.text : "";
+  if (on === CHAT && q === TOP_COACH) return;
+  CHAT = on; TOP_COACH = q;
   if (on) store.set(PILOT_KEY, "1"); else store.drop(PILOT_KEY);
+  if (q) store.set(TOP_COACH_KEY, q); else store.drop(TOP_COACH_KEY);
   const screen = document.body.dataset.screen;
   if (!on && (screen === "chat" || screen === "coach")) { location.hash = "#/today"; return; }
   // Drawn again, so its Ask buttons match (Ask the coach, or Ask Claude as before).
@@ -3988,7 +4019,9 @@ function drawChat() {
     e.preventDefault();
     const t = input.value.trim();
     if (!t || CS.busy) return;
-    const ask = CS.ask;
+    // Still the question Ask the coach put there (edited or added to), or something else
+    // pasted or typed over it: only the first goes as that run's or session's ask.
+    const ask = CS.ask && stillAsked(t, CS.ask.text) ? CS.ask : null;
     input.value = ""; CS.draft = ""; CS.ask = null; grow();
     chatSend(t, false, ask);
   };

@@ -909,6 +909,10 @@ html, body { overscroll-behavior-y: contain; }
 @media (min-width: 720px) { .gp-options { grid-template-columns: 1fr 1fr; } }
 .gp-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px; min-height: 92px; }
 .gp-later { text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+/* Nov 29, the Coach pilot: the three steps to Claude or ChatGPT, under Build it with Coach. */
+.gp-open { align-self: flex-start; min-height: 32px; display: inline-flex; align-items: center; font-size: 13.5px; font-weight: 500;
+  color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.gp-open:hover { color: var(--ink); }
 .pc-input { height: 48px; border-radius: 12px; border: 1px solid var(--button); background: var(--surface); color: var(--ink);
   padding: 0 14px; font: inherit; font-size: 16px; width: 100%; box-sizing: border-box; }
 .pc-km { align-self: flex-start; gap: 10px; font-size: 17px; }
