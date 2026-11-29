@@ -3858,6 +3858,34 @@ def _consent_page(
     return response
 
 
+def _native_email_page(consent_token: str, *, email: str = "", email_error: str = "") -> Response:
+    """The last step for the Daash phone app after Garmin's page, when there is no email on file.
+
+    No consent wording: this is Daash signing in to Daash. Continue posts to
+    /oauth/consent like Allow does, so the hand-back to the app follows a
+    tap, which the phone's browser sheet needs before it opens the app.
+    """
+    body = f"""
+        <h1>Connected to Garmin</h1>
+        <p class=secure>{_TICK}<span>Garmin approved. One last thing before you go back to the Daash app.</span></p>
+        <form method=post action=/oauth/consent enctype=multipart/form-data style="margin-top:8px">
+          <input type=hidden name=consent value="{html.escape(consent_token)}">
+          <label for=email style="margin-top:4px">Your email</label>
+          <input id=email name=email type=email required autocomplete=email value="{html.escape(email)}">
+          <p class="note hint" id=email-hint role=status hidden></p>
+          {f'<div class=err role=alert>{html.escape(email_error)}</div>' if email_error else ''}
+          <p class="note hint" style="margin-bottom:16px">To sign back in, a Monday note on your training week, and the odd Daash update. Easy to stop.</p>
+          <button name=decision value=allow>Continue</button>
+          <button name=decision value=deny class=secondary formnovalidate>Cancel</button>
+        </form>
+        {_EMAIL_HINT_SCRIPT}
+    """
+    response = page("Connected to Garmin", body)
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+    return response
+
+
 @mcp.custom_route("/oauth/consent", methods=["POST"])
 async def oauth_consent(request: Request) -> Response:
     """Act on the answer. The unguessable one-use token is the proof."""
@@ -3899,6 +3927,9 @@ async def oauth_consent(request: Request) -> Response:
         if store.email_for(subject) is None:
             email = str(form.get("email", "")).strip()
             if not _EMAIL_RE.fullmatch(email) or len(email) > 254:
+                if oauth.native_app(parked):
+                    return _native_email_page(consent_token, email=email,
+                                              email_error="That doesn't look like an email address.")
                 return _consent_page(consent_token, parked, ask_email=True, garmin=True, email=email,
                                      phone=_device(request).get("device") == "phone",
                                      email_error="That doesn't look like an email address.")
@@ -4060,6 +4091,8 @@ async def oauth_confirm(request: Request) -> Response:
     subject, parked = staged
     action = str(form.get("action", ""))
     if action == "change":
+        if oauth.native_app(parked):
+            return _native_email_page(consent_token)
         return _consent_page(consent_token, parked, ask_email=True, garmin=True,
                              phone=_device(request).get("device") == "phone")
     if action == "resend":
@@ -5071,6 +5104,18 @@ async def _signup_callback(request: Request, code: str, state: str, flow: str) -
     for stale in [t for t, at in _GARMIN_CONSENTS.items() if at < now - 3600]:
         _GARMIN_CONSENTS.pop(stale, None)
     _GARMIN_CONSENTS[consent_token] = now
+    if oauth.native_app(parked):
+        # Daash's own phone app: nothing to approve. With an email on file it
+        # goes straight back to the app; without one, the email step alone,
+        # whose Continue then hands back through /oauth/consent.
+        if store.email_for(approval.user_token) is not None:
+            _official_connected(request, approval.user_token, parked, returning=True)
+            _GARMIN_CONSENTS.pop(consent_token, None)
+            destination = OAUTH_PROVIDER.approve(consent_token)
+            if destination:
+                return RedirectResponse(destination, status_code=303)
+            return _consent_expired()
+        return _native_email_page(consent_token)
     return _consent_page(consent_token, parked, garmin=True, phone=_device(request).get("device") == "phone",
                          ask_email=store.email_for(approval.user_token) is None)
 

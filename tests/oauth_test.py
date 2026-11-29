@@ -250,6 +250,23 @@ async def main() -> int:
           "Claude is an AI assistant, made by Anthropic" in consent_body("https://claude.ai/api/mcp/auth_callback", "Claude")
           and "ChatGPT is an AI assistant, made by OpenAI" in chatgpt_page)
 
+    # The Daash phone app (Nov 29): the same first-party client as the web app,
+    # back to its own scheme, so no consent screen; the scheme is reserved.
+    native = hosted.oauth.NATIVE_CALLBACK
+    web = hosted.oauth.app_callback()
+    check("the phone app's callback is recognised and named as the Daash app",
+          hosted.oauth.recognised_redirect(native) and hosted.oauth.app_for_redirect(native) == "Daash app")
+    mine = lambda uri, client=hosted.oauth.APP_CLIENT_ID: {"client_id": client, "params": SimpleNamespace(redirect_uri=uri)}
+    check("Daash's own client is first party back to either of its callbacks, and only those",
+          hosted.oauth.first_party(mine(native)) and hosted.oauth.first_party(mine(web))
+          and not hosted.oauth.first_party(mine("https://evil.example/cb"))
+          and not hosted.oauth.first_party(mine(native, "someone-else"))
+          and hosted.oauth.native_app(mine(native)) and not hosted.oauth.native_app(mine(web)))
+    hosted.oauth.ensure_app_client()
+    registered_app = json.loads(store.load_oauth_client(hosted.oauth.APP_CLIENT_ID) or "{}")
+    check("the app's client lists the web callback first, as before, then the phone's",
+          registered_app.get("redirect_uris") == [web, native], str(registered_app.get("redirect_uris")))
+
     app = hosted.build_app()
     routes = sorted({getattr(r, "path", "") for r in app.routes})
     for needed in ("/authorize", "/token", "/register", "/revoke", "/mcp"):
@@ -340,6 +357,15 @@ async def main() -> int:
               hosted.connect_client("python-httpx/0.27 (x)") == "python-httpx"
               and hosted.connect_client("Mozilla/5.0 (iPhone)") == "browser"
               and hosted.connect_client("Claude-User/1.0") == "Claude")
+        for strict in ("", "1"):
+            os.environ["GARMIN_MCP_STRICT_REDIRECTS"] = strict
+            code, body, _ = await run(lambda: http("POST", "/register", {
+                "client_name": "Daash", "redirect_uris": ["daash://oauth/callback"],
+                "grant_types": ["authorization_code"], "response_types": ["code"],
+                "token_endpoint_auth_method": "none"}, as_json=True))
+            check(f"no other client may register the phone app's scheme (strict {'on' if strict else 'off'})",
+                  code == 400 and json.loads(body).get("error") == "invalid_redirect_uri", f"{code} {body[:120]}")
+        os.environ.pop("GARMIN_MCP_STRICT_REDIRECTS", None)
         check("ordinary requests aren't steps",
               hosted.connect_step_for("/mcp", "POST", True, 200) is None
               and hosted.connect_step_for("/connect", "GET", False, 200) is None
