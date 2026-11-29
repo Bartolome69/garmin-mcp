@@ -2261,16 +2261,23 @@ function crewParts(d, desk = false) {
       : "They tell their Daash the crew's code to join. They see days and times of easy and long runs, never pace, heart rate or routes."}</span>
     <div style="display:flex;gap:8px;align-items:center"><span class="copy-field">${esc(inv.shown || inv.code || "")}</span>
       <button class="pill" id="copy" data-value="${esc(value)}" style="flex-shrink:0">${inv.url ? "Copy link" : "Copy code"}</button></div></div>`;
+  // The Coach pilot (Nov 29): Ask the coach about the crew's week, Open in Claude or ChatGPT under it.
+  // Without the pilot there's no Ask here, as before.
+  if (!d.example && coachOn(d)) {
+    const ask = askLink(d);
+    p.ask = `<div class="card pad stack" style="gap:10px"><span class="strong">Ask about your crew</span>
+      <span class="meta" style="font-size:13.5px;line-height:1.45">Coach can say who's running when, and start, change or leave a crew for you. Nothing changes until you tap Confirm.</span>${ask.html}</div>`;
+  }
   return p;
 }
 
 function crewView(d) {
   if (desktop()) {
     const p = crewParts(d, true);
-    return `<div class="desk-crew"><div class="stack" style="gap:16px">${[p.head, p.hero, p.also, p.invite].filter(Boolean).join("")}</div><div>${p.grid}</div></div>`;
+    return `<div class="desk-crew"><div class="stack" style="gap:16px">${[p.head, p.hero, p.also, p.ask, p.invite].filter(Boolean).join("")}</div><div>${p.grid}</div></div>`;
   }
   const p = crewParts(d);
-  return [p.head, p.hero, p.also, p.grid, p.invite].filter(Boolean).join("");
+  return [p.head, p.hero, p.also, p.ask, p.grid, p.invite].filter(Boolean).join("");
 }
 
 // Not in a crew (Nov 13): a made-up crew's week shows what one looks like,
@@ -2299,10 +2306,17 @@ function exampleCrew() {
 function crewEmpty(d) {
   const who = d.assistant === "ChatGPT" ? "ChatGPT" : "Claude";
   const ask = askLink(d, `Start a crew with ${who}`);
+  const how = `<a href="https://daash.run/crews?utm_source=app&utm_medium=link&utm_campaign=crews" target="_blank" rel="noopener" style="font-weight:600;color:var(--ink)">How crews work</a>`;
+  // The Coach pilot (Nov 29): Start a crew is Ask the coach, and so is joining with a friend's code,
+  // each with Open in Claude or ChatGPT under it. Without the pilot, as before.
+  const join = ask.coach && d.join?.coach?.text
+    ? `<span class="meta" style="line-height:1.5">Have a code from a friend? ${how}</span>
+      <span class="ask-coach">${coachButton(d.join.coach, "pill tall", "Ask the coach to join with it")}${ask.open}</span>`
+    : `<span class="meta" style="line-height:1.5">Have a code from a friend? Ask ${who} to join with it. ${how}</span>`;
   const head = `<header class="stack-tight"><span class="kicker">CREW</span><h1 class="headline">Run with friends nearby</h1></header>`;
   const card = `<div class="card pad stack"><span class="strong">For friends who run near you</span>
     <span class="meta" style="line-height:1.5">A crew is a few local running friends. Daash lines up your easy and long runs by day and time of day, so you can see when you're out at the same time and run together. They see days and times only, never pace, heart rate or routes.</span>${ask.html}
-    <span class="meta" style="line-height:1.5">Have a code from a friend? Ask ${who} to join with it. <a href="https://daash.run/crews?utm_source=app&utm_medium=link&utm_campaign=crews" target="_blank" rel="noopener" style="font-weight:600;color:var(--ink)">How crews work</a></span></div>`;
+    ${join}</div>`;
   const desk = desktop();
   const p = crewParts(exampleCrew(), desk);
   const label = `<div class="section-head" style="align-items:center"><span class="section-title">What a crew looks like</span><span class="view-only">Example</span></div>`;

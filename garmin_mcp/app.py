@@ -259,6 +259,10 @@ BUILD_ASK = "Use Daash to build me a training plan. Ask me my goal and race date
 BUILD_COACH = "Help me build a training plan. Ask me about my goal and race date first."
 # The desktop top bar's Ask the coach, on every screen (sent with /app/api/features).
 TRAINING_COACH = "How is my training going this week, and is anything worth changing?"
+# The crew's (Nov 29): with no crew, starting one and joining with a friend's code; in one, the week.
+CREW_START_COACH = "Help me start a crew with my friends."
+CREW_JOIN_COACH = "I have a crew code from a friend. Can you help me join?"
+CREW_WEEK_COACH = "Who in my crew is running {week} week, and when could we run together?"
 
 
 def assistant() -> str:
@@ -1916,8 +1920,11 @@ async def crew_payload(week: str | None = None) -> dict[str, Any]:
     today = date.today()
     ahead = week == "next"
     if not crews.available() or not crews.in_crew():
+        # For the Coach pilot (Nov 29), Start a crew and joining with a code are Ask the coach.
+        start, join = _coach(CREW_START_COACH), _coach(CREW_JOIN_COACH)
         return {"none": True, "assistant": assistant(), "ask": _ask_links(
-            "Use Daash to start a crew for me and the friends I run with, or to join one with the code a friend sent me.")}
+            "Use Daash to start a crew for me and the friends I run with, or to join one with the code a friend sent me."),
+            **({"coach": start, "join": {"coach": join}} if start and join else {})}
     await asyncio.to_thread(_keep_crew_current, await server_mod.get_plan(), today)
     this_monday = today - timedelta(days=today.weekday())
     week = crews.week(this_monday + timedelta(weeks=1) if ahead else this_monday, today=today)
@@ -1980,6 +1987,7 @@ async def crew_payload(week: str | None = None) -> dict[str, Any]:
         "invite": {"url": link, "shown": link.split("://", 1)[-1] if link else None, "code": crew.get("code")},
         "assistant": assistant(),
         "ask": _ask_links(f"Use Daash to show my crew {'next' if ahead else 'this'} week."),
+        "coach": _coach(CREW_WEEK_COACH.format(week="next" if ahead else "this"), week=days[0].isoformat()),
     })
 
 

@@ -40,6 +40,24 @@ const PLAN_EMPTY_OLD = { ...PLAN_EMPTY, get_plan: undefined };
 const TODAY_EMPTY = { today: "2026-11-29", kicker: "SUN 29 NOV", headline: "No plan on the calendar", empty: true, build: true,
   assistant: "Claude", get_plan: { first: "chat", assistant: "Claude", build: true }, ask: PLAN_EMPTY.ask, coach: { text: BUILD_Q } };
 const TOP_Q = "How is my training going this week, and is anything worth changing?";
+// The crew (Nov 29): the questions app.py words (CREW_START_COACH, CREW_JOIN_COACH, CREW_WEEK_COACH).
+const CREW_OLD = "Use Daash to start a crew for me and the friends I run with, or to join one with the code a friend sent me.";
+const CREW_ASK = { claude: "https://claude.ai/new?q=" + encodeURIComponent(CREW_OLD), chatgpt: "https://chatgpt.com/?q=" + encodeURIComponent(CREW_OLD),
+  claude_app: "claude://claude.ai/new?q=" + encodeURIComponent(CREW_OLD) };
+const CREW_START_Q = "Help me start a crew with my friends.";
+const CREW_JOIN_Q = "I have a crew code from a friend. Can you help me join?";
+const CREW_WEEK_Q = "Who in my crew is running this week, and when could we run together?";
+const CREW_NONE_COACH = { none: true, assistant: "Claude", ask: CREW_ASK, coach: { text: CREW_START_Q }, join: { coach: { text: CREW_JOIN_Q } } };
+const WEEK_ASK = { claude: "https://claude.ai/new?q=" + encodeURIComponent("Use Daash to show my crew this week."),
+  chatgpt: "https://chatgpt.com/?q=" + encodeURIComponent("Use Daash to show my crew this week.") };
+const blank = () => ({ segs: [{}, {}, {}] });
+const CREW_WEEK_COACH = {
+  kicker: "SUNDAY CLUB · 2 PEOPLE · 30 NOV TO 6 DEC", headline: "No runs together yet", showing: "this",
+  days: [30, 1, 2, 3, 4, 5, 6].map((n, i) => ({ letter: "MTWTFSS"[i], n })),
+  people: [{ name: "You", you: true, cells: Array.from({ length: 7 }, blank) }, { name: "Tom", c: 0, cells: Array.from({ length: 7 }, blank) }],
+  invite: { code: "DC-7Q4M" }, assistant: "Claude", ask: WEEK_ASK,
+  coach: { text: CREW_WEEK_Q, context: { week: "2026-11-30" } },
+};
 const sse = (...events) => events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
 
 async function open(browser, { chat, hash, device = "iPhone 13", answers = {} }) {
@@ -277,13 +295,47 @@ async function open(browser, { chat, hash, device = "iPhone 13", answers = {} })
       await ctx.close();
     }
 
-    console.log("pilot on: no crew stays with Claude (Coach has no crew tools)");
+    console.log("pilot on: the crew is Ask the coach too (Nov 29: the Coach has the crew's tools)");
     {
-      const CREW_NONE = { none: true, assistant: "Claude", ask: ASK };
-      const { ctx, page, errors } = await open(browser, { chat: true, hash: "/crew", answers: { crew: CREW_NONE } });
+      const { ctx, page, seen, errors } = await open(browser, { chat: true, hash: "/crew", answers: { crew: CREW_NONE_COACH } });
       const screen = await page.textContent("#screen");
-      check("Start a crew with Claude, as before, with no Ask the coach", screen.includes("Start a crew with Claude")
-        && !(await page.$("#screen [data-coach]")) && !screen.includes("Ask the coach"), screen.slice(0, 300));
+      const buttons = await page.$$eval("#screen [data-coach]", (bs) => bs.map((b) => b.textContent.trim()));
+      check("no crew: Start a crew is Ask the coach, and joining with a code is Ask the coach to join with it",
+        buttons.join("|") === "Ask the coach|Ask the coach to join with it" && !screen.includes("Start a crew with Claude")
+        && !screen.includes("Ask Claude to join"), `${buttons} ${screen.slice(0, 300)}`);
+      const opens = await page.$$eval("#screen .ask-coach .ask-open", (as) => as.map((a) => [a.textContent.trim(), a.getAttribute("href")]));
+      check("each with Open in Claude under it, going where Ask Claude went",
+        opens.length === 2 && opens.every(([t, h]) => t === "Open in Claude" && h === CREW_ASK.claude), JSON.stringify(opens));
+      await page.click("text=Ask the coach to join with it");
+      await page.waitForTimeout(900);
+      check("joining opens Coach with the join question in the box, not sent",
+        page.url().endsWith("#/chat") && (await page.inputValue("#chat-input")) === CREW_JOIN_Q && seen.sends.length === 0,
+        await page.inputValue("#chat-input"));
+      check("counted as asked from the crew", seen.events.some((e) => e.name === "ask_coach_clicked" && e.properties.where === "crew"),
+        JSON.stringify(seen.events));
+      await page.goto("http://localhost/app/#/crew");
+      await page.waitForTimeout(900);
+      await page.click("#screen [data-coach] >> nth=0");
+      await page.waitForTimeout(900);
+      check("and Ask the coach to start one puts the start question there", (await page.inputValue("#chat-input")) === CREW_START_Q,
+        await page.inputValue("#chat-input"));
+      check("no page threw an error", !errors.length, errors);
+      await ctx.close();
+    }
+    {
+      const { ctx, page, seen, errors } = await open(browser, { chat: true, hash: "/crew", answers: { crew: CREW_WEEK_COACH } });
+      const screen = await page.textContent("#screen");
+      check("the crew's week has Ask the coach about the crew", screen.includes("Ask about your crew")
+        && (await page.textContent("#screen [data-coach]")).trim() === "Ask the coach"
+        && (await page.textContent("#screen .ask-coach .ask-open")).trim() === "Open in Claude", screen.slice(0, 400));
+      await page.click("#screen [data-coach]");
+      await page.waitForTimeout(900);
+      check("it opens Coach with the week's question", (await page.inputValue("#chat-input")) === CREW_WEEK_Q, await page.inputValue("#chat-input"));
+      await page.click("#chat-send");
+      await page.waitForTimeout(800);
+      const sent = seen.sends[0] || {};
+      check("sent from the crew with the week as context", sent.source === "ask" && sent.where === "crew"
+        && sent.context && sent.context.week === "2026-11-30", JSON.stringify(sent));
       check("no page threw an error", !errors.length, errors);
       await ctx.close();
     }
@@ -320,6 +372,26 @@ async function open(browser, { chat, hash, device = "iPhone 13", answers = {} })
       check("no page threw an error", !errors.length && !q.errors.length && !desk.errors.length, [...errors, ...q.errors, ...desk.errors]);
       await q.ctx.close();
       await desk.ctx.close();
+      // The crew, as before: Start a crew with Claude, Ask Claude to join with it, and no Ask on the week.
+      const none = await open(browser, { chat: false, hash: "/crew", answers: { crew: { none: true, assistant: "Claude", ask: CREW_ASK } } });
+      const noneText = await none.page.textContent("#screen");
+      check("no crew: Start a crew with Claude and Ask Claude to join with it, no Coach",
+        noneText.includes("Start a crew with Claude") && noneText.includes("Ask Claude to join with it")
+        && !noneText.includes("Coach") && !(await none.page.$("#screen [data-coach]")) && !(await none.page.$(".ask-open")), noneText.slice(0, 400));
+      await none.ctx.close();
+      const { coach: _c, ...weekOff } = CREW_WEEK_COACH;
+      const wk = await open(browser, { chat: false, hash: "/crew", answers: { crew: weekOff } });
+      const wkText = await wk.page.textContent("#screen");
+      check("the crew's week is as it was: no Ask, no Coach", wkText.includes("Who runs when") && !wkText.includes("Ask about your crew")
+        && !wkText.includes("Coach") && !(await wk.page.$("#screen [data-coach]")), wkText.slice(0, 300));
+      // Even an answer with the crew's coach questions shows nothing new without the pilot.
+      const leak = await open(browser, { chat: false, hash: "/crew", answers: { crew: CREW_NONE_COACH } });
+      check("and a stray coach in an answer changes nothing without the pilot", !(await leak.page.$("#screen [data-coach]"))
+        && (await leak.page.textContent("#screen")).includes("Ask Claude to join with it"));
+      check("no crew page threw an error", !none.errors.length && !wk.errors.length && !leak.errors.length,
+        [...none.errors, ...wk.errors, ...leak.errors]);
+      await wk.ctx.close();
+      await leak.ctx.close();
     }
   } finally {
     await browser.close();
