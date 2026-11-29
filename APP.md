@@ -444,10 +444,13 @@ for null.
   never a series), through `chat_pilot.complete` with the chat's provider,
   model and key, no tools, at most `COACH_LINE_MAX_TOKENS` (160).
 - Guarded: `coach_guard` (no cause, medical advice, diagnosis or certainty;
-  no number it wasn't given), no exclamation marks, markdown, emoji or line
-  breaks, no mention of AI or an assistant, sentence case, within the
-  surface's length (2 sentences and 160 characters on Today, 200 on Plan,
-  220 for a proposal or the reveal, 3 and 300 for a run). A finding is sent
+  no number it wasn't given, and no number written as a word, such as
+  "two", "twice" or "half", unless its inputs have the same word), no
+  exclamation marks, markdown, emoji or line breaks, no mention of AI or an
+  assistant, sentence case, ending in a full stop or question mark, within
+  the surface's length (2 sentences and 160 characters on Today, 200 on
+  Plan, 220 for a proposal or the reveal, 3 and 300 for a run). A reply the
+  provider stopped at the token limit counts as too long. A finding is sent
   back once as "Avoid: ..."; a second one is null.
 - Never waited on long: Today 1.5 s, a proposal 2.5 s, the reveal 3 s (it's
   never asked for again), a run 2 s, Plan not at all (up to four notes for
@@ -457,9 +460,11 @@ for null.
 - Kept in memory, bounded: 3,000 lines (Today 3 h, Plan 24 h, proposal and
   reveal 1 h, run 30 days; a null for 10 minutes), keyed by the person, the
   surface and its inputs; at most `COACH_LINE_CONCURRENCY` (4) calls at once
-  and 64 in flight. `COACH_LINE_DAILY_CAP` (40) model calls a person a
-  London day, retries included; cache hits are free. Separate from the
-  chat's `CHAT_DAILY_MESSAGE_CAP`.
+  and 64 in flight, 6 of them one person's. `COACH_LINE_DAILY_CAP` (40)
+  model calls a person a London day, retries included, each counted as it's
+  started so a burst can't pass it (given back if it never reaches the
+  model); cache hits are free. Separate from the chat's
+  `CHAT_DAILY_MESSAGE_CAP`.
 - Counted as `coach_line_made` (`surface`, `outcome`: ok, guarded, timeout,
   error, cap, busy or cached, `regenerated`, `latency_ms`, tokens,
   `est_cost_usd`, `model`, `provider`) and logged with the same numbers.

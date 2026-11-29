@@ -21,7 +21,8 @@ What holds, whatever the model says:
   app asks for Coach text and the person has the Coach (native._coach_on).
 
 Memory: at most 3,000 cached lines (a few hundred bytes each), 5,000 daily
-counts and 64 calls in flight, whoever uses the app.
+counts and 64 calls in flight, whoever uses the app (at most 6 of them one
+person's).
 
 Counted in PostHog as coach_line_made: the surface, the outcome, tokens,
 latency and estimated cost. Never the text, never an id.
@@ -64,6 +65,8 @@ SURFACES: dict[str, dict[str, Any]] = {
 }
 NULL_TTL = 600          # a failed or guarded line is null for ten minutes, not retried on every pull
 MAX_INFLIGHT = 64       # past this, a line isn't started: null
+PERSON_INFLIGHT = 6     # one person's calls in flight, so one client can't fill everyone's slots
+CUT_OFF = ("max_tokens", "length")   # the providers' words for a reply stopped at the token limit
 PLAN_FILLS = 4          # new Plan notes started per request, earliest sessions first
 REGENERATE_ROOM = 1.5   # seconds the background call needs left to try a second time
 
@@ -83,9 +86,9 @@ AVOID_WORDS = {
     "medical": "medical advice",
     "diagnosis": "naming a condition",
     "certainty": "certainty words",
-    "numbers": "any number not written in DATA",
+    "numbers": "any number not written in DATA, in digits or in words",
     "style": "exclamation marks, markdown, emoji or line breaks",
-    "length": "going over the length",
+    "length": "going over the length or stopping mid-sentence",
     "self": "mentioning AI, a model or an assistant",
     "empty": "an empty answer",
 }
@@ -94,10 +97,17 @@ _SELF = re.compile(r"\b(?:AI|A\.I\.|artificial intelligence|language model|LLM|a
 _MARKDOWN = re.compile(r"[*_`#>\[\]]|^\s*[-•]\s")
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿️‍]")
 _ENDS = re.compile(r"[.?](?=\s|$)")
+_FINISHED = re.compile(r"[.?]$")
+# Numbers written as words count as numbers: a line may use one only where its DATA has the same word.
+_NUMBER_WORDS = re.compile(
+    r"\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen"
+    r"|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred"
+    r"|dozen|half|halves|twice|double|triple|third|thirds|quarter|quarters)\b", re.IGNORECASE)
 
 _CACHE: BoundedDict = BoundedDict(3000)       # key -> (expires_at, text or None)
 _CALLS: BoundedDict = BoundedDict(5000)       # (person, London date) -> model calls made
 _INFLIGHT: dict[str, asyncio.Task] = {}       # key -> its call, at most MAX_INFLIGHT
+_OWNER: dict[str, str] = {}                   # key -> the person its call is for, as long as it's in flight
 _TASKS: set[asyncio.Task] = set()             # held so a call isn't collected before it ends
 _LIMITER: dict[str, Any] = {}                 # the running loop's semaphore
 
@@ -136,21 +146,31 @@ def sentences(text: str) -> int:
     return max(1, len(_ENDS.findall(text))) if text else 0
 
 
+def number_words(text: str, inputs: Any) -> list[str]:
+    """Numbers written as words ('two hours', 'twice your usual') that DATA doesn't have, each once."""
+    given = {w.lower() for w in _NUMBER_WORDS.findall(json.dumps(inputs, ensure_ascii=False, default=str))}
+    out: list[str] = []
+    for w in _NUMBER_WORDS.findall(text):
+        if w.lower() not in given and w.lower() not in out:
+            out.append(w.lower())
+    return out
+
+
 def findings(surface: str, text: str, inputs: Any) -> list[str]:
     """Why a line can't be shown, as kinds (AVOID_WORDS' keys). Empty: it passes."""
     spec = SURFACES[surface]
     if not text:
         return ["empty"]
     out = list(coach_guard.kinds(text))
-    if coach_guard.unmatched_numbers(text, inputs):
+    if coach_guard.unmatched_numbers(text, inputs) or number_words(text, inputs):
         out.append("numbers")
     if "!" in text or "\n" in text or "\r" in text or _MARKDOWN.search(text) or _EMOJI.search(text) \
             or not text[0].isalpha() or not text[0].isupper():
         out.append("style")
     if _SELF.search(text):
         out.append("self")
-    if len(text) > spec["chars"] or sentences(text) > spec["sentences"]:
-        out.append("length")
+    if len(text) > spec["chars"] or sentences(text) > spec["sentences"] or not _FINISHED.search(text):
+        out.append("length")   # over the length, or cut off mid-sentence
     return out
 
 
@@ -180,9 +200,9 @@ def _used(person: str) -> int:
     return int(_CALLS.get((person, _london_day())) or 0)
 
 
-def _count(person: str) -> None:
+def _count(person: str, n: int = 1) -> None:
     key = (person, _london_day())
-    _CALLS[key] = int(_CALLS.get(key) or 0) + 1
+    _CALLS[key] = max(0, int(_CALLS.get(key) or 0) + n)
 
 
 def cached(surface: str, person: str, inputs: Any, scope: str = "") -> tuple[bool, str | None]:
@@ -211,20 +231,26 @@ def _start(surface: str, person: str, inputs: Any, scope: str, user_token: str |
         return task
     for k in [k for k, t in list(_INFLIGHT.items()) if t.done() or t.get_loop() is not loop]:
         _INFLIGHT.pop(k, None)
-    if len(_INFLIGHT) >= MAX_INFLIGHT:
+        _OWNER.pop(k, None)
+    if len(_INFLIGHT) >= MAX_INFLIGHT or sum(1 for k in _INFLIGHT if _OWNER.get(k) == person) >= PERSON_INFLIGHT:
         _record(surface, "busy", user_token=user_token)
         return None
     if _used(person) >= settings()["daily_cap"]:
         _record(surface, "cap", user_token=user_token)
         return None
+    # The first call is counted now, as it's started, so a burst of lines can't each pass the cap
+    # before any of them is counted. _make gives it back if it never reaches the model.
+    _count(person)
     task = loop.create_task(_make(surface, key, person, json.loads(json.dumps(inputs, default=str)), user_token))
     _INFLIGHT[key] = task
+    _OWNER[key] = person
     _TASKS.add(task)
 
     def done(t: asyncio.Task) -> None:
         _TASKS.discard(t)
         if _INFLIGHT.get(key) is t:
             _INFLIGHT.pop(key, None)
+            _OWNER.pop(key, None)
 
     task.add_done_callback(done)
     return task
@@ -239,6 +265,7 @@ async def _make(surface: str, key: str, person: str, inputs: Any, user_token: st
     deadline = started + opts["timeout_s"]
     usage = {"input_tokens": 0, "output_tokens": 0, "cache_read": 0, "cache_write": 0}
     outcome, text, regenerated = "error", None, False
+    asked = False   # the first call (counted by _start) reached the model
     try:
         async with _limiter():
             avoid: list[str] = []
@@ -250,25 +277,33 @@ async def _make(surface: str, key: str, person: str, inputs: Any, user_token: st
                     outcome = "timeout"
                     break
                 regenerated = attempt > 0
-                _count(person)
+                if attempt:
+                    _count(person)
+                asked = True
                 reply, call = await asyncio.wait_for(
                     chat_pilot.complete(cfg, SYSTEM, _user_message(surface, inputs, avoid), opts["max_tokens"], left), left)
                 for k in usage:
                     usage[k] += int(getattr(call, k, 0) or 0)
                 line = clean(reply)
                 found = findings(surface, line, inputs)
+                if str(getattr(call, "stop", "") or "").lower() in CUT_OFF and "length" not in found:
+                    found.append("length")   # stopped at the token limit: a half sentence can flip its meaning
                 if not found:
                     outcome, text = "ok", line
                     break
                 outcome, avoid = "guarded", found
                 log.info("coach line guarded (%s): %s", surface, ",".join(found))
     except asyncio.CancelledError:
+        if not asked:
+            _count(person, -1)
         raise   # the loop is going away: nothing cached, the next load starts again
     except asyncio.TimeoutError:
         outcome = "timeout"
     except Exception as exc:  # noqa: BLE001 - a line that fails is null, never a failed screen
         outcome = "error"
         log.info("coach line failed (%s): %s", surface, type(exc).__name__)
+    if not asked:
+        _count(person, -1)   # never reached the model: the call _start counted is given back
     _CACHE[key] = (time.time() + (spec["ttl"] if text else NULL_TTL), text)
     _record(surface, outcome, regenerated=regenerated, latency_ms=round((time.monotonic() - started) * 1000),
             usage=usage, cfg=cfg, user_token=user_token)

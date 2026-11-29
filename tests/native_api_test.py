@@ -684,6 +684,7 @@ def coach_checks(auth: dict) -> None:
                     await asyncio.sleep(model["delay"])
                 out = chat_pilot.Call()
                 out.text = model["reply"](history[-1]["text"])
+                out.stop = model.get("stop", "")
                 out.input_tokens, out.output_tokens = 400, 30
                 return out
 
@@ -730,11 +731,16 @@ def coach_checks(auth: dict) -> None:
                   again["readiness"].get("coachLine") == line and model["calls"] == 1)
 
             # The guard: a cause, then a number it wasn't given, each dropped after one retry.
-            for bad, why in (("Today is easy because your HRV is low.", "a cause"),
-                             ("Sleep reads 9:58 today.", "a number it wasn't given")):
+            for bad, stop, why in (("Today is easy because your HRV is low.", "", "a cause"),
+                                   ("Sleep reads 9:58 today.", "", "a number it wasn't given"),
+                                   ("Sleep was two hours under your usual.", "", "a number written as a word"),
+                                   ("Sleep sits under your usual and the tempo is your only hard", "", "a half sentence"),
+                                   ("Sleep sits under your usual.", "max_tokens", "a reply cut off at the token limit"),
+                                   ("Sleep sits under your usual.", "length", "a reply cut off (the other providers' word)")):
                 coach_lines._CACHE.clear()
-                model["reply"], calls = (lambda user, bad=bad: bad), model["calls"]
+                model["reply"], model["stop"], calls = (lambda user, bad=bad: bad), stop, model["calls"]
                 got = get("/app/api/v1/today?coach=1")["readiness"]
+                model["stop"] = ""
                 check(f"a line with {why} is dropped after one retry: null, and the screen as it was",
                       "coachLine" in got and got["coachLine"] is None and model["calls"] == calls + 2
                       and "Avoid:" in model["users"][-1] and "Avoid:" not in model["users"][-2], f"{got.get('coachLine')!r}")
@@ -819,6 +825,37 @@ def coach_checks(auth: dict) -> None:
             coach_lines._CACHE.clear()
             run_bad = get(f"/app/api/v1/runs/{run_id}?coach=1")
             check("a debrief the guard drops is coach: null", "coach" in run_bad and run_bad["coach"] is None)
+
+        # Numbers as words: allowed only where DATA has the same word.
+        check("a number written as a word that DATA doesn't have is a numbers finding",
+              coach_lines.findings("today", "Sleep was two hours under your usual.", {"x": 1}) == ["numbers"]
+              and coach_lines.findings("today", "Twice your usual this week.", {"x": 1}) == ["numbers"]
+              and coach_lines.findings("today", "Half the week is done.", {"x": 1}) == ["numbers"])
+        check("and one DATA has is fine",
+              coach_lines.findings("reveal", "Base runs to the half marathon in two phases.",
+                                   {"goal": "Half marathon", "phases": "two phases"}) == [])
+
+        # A burst of lines from one person: the cap holds, and one person can't fill everyone's slots.
+        async def burst(cap: int, n: int) -> tuple[int, list, int]:
+            os.environ["COACH_LINE_DAILY_CAP"] = str(cap)
+            coach_lines._CACHE.clear()
+            coach_lines._CALLS.clear()
+            model["reply"], model["delay"], calls = (lambda user: GENERIC_LINE), 0.2, model["calls"]
+            got = await asyncio.gather(*(coach_lines.line("proposal", "burst-person", {"case": f"c{i}"}, budget_s=1.5)
+                                         for i in range(n)))
+            mine = model["calls"] - calls
+            other = await coach_lines.line("proposal", "someone-else", {"case": "c0"}, budget_s=1.5)
+            model["delay"] = 0.0
+            return mine, got, (model["calls"] - calls - mine) if other else 0
+
+        made, got, _ = asyncio.run(burst(3, 20))
+        check("20 lines started at once with a cap of 3 make at most 3 model calls",
+              made <= 3 and sum(1 for g in got if g) <= 3 and coach_lines._used("burst-person") <= 3,
+              f"calls={made} lines={sum(1 for g in got if g)}")
+        made, got, other = asyncio.run(burst(100, 20))
+        check("one person's lines in flight are limited, and someone else's line is still made",
+              made == coach_lines.PERSON_INFLIGHT and other == 1, f"calls={made} other={other}")
+        os.environ.pop("COACH_LINE_DAILY_CAP", None)
 
         events = posted("coach_line_made")
         said = json.dumps([e["properties"] for e in events])
