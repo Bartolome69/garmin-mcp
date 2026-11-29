@@ -1119,11 +1119,15 @@ async def propose(body: Mapping[str, Any], today: date) -> dict[str, Any]:
         if since > today or since < today - timedelta(days=28):
             raise Refused("Choose a start date in the last four weeks.")
         new_race = None
-        if reason == "race_moved":
+        if reason == "race_moved" and body.get("new_race"):
+            # The app's sheet sends no date yet: without one the engine shows that nothing
+            # needs to change, as the app's own copy of the engine does.
             try:
-                new_race = date.fromisoformat(str(body.get("new_race") or ""))
+                new_race = date.fromisoformat(str(body["new_race"]))
             except ValueError:
-                raise Refused("Say the race's new date.") from None
+                raise Refused("That race date isn't a date.") from None
+            if new_race <= today or new_race > today + timedelta(days=MAX_GOAL_DAYS):
+                raise Refused("Choose a race date after today and within a year.")
         a = adjust.adjust(sessions, reason, since, new_race=new_race, today=today)
     elif kind == "trim":
         try:

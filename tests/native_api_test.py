@@ -201,6 +201,14 @@ def propose_checks(client: TestClient, auth: dict) -> dict:
     r = client.post("/app/api/v1/plan/propose", headers=auth, json={"kind": "life", "reason": "unwell",
                                                                     "since": TODAY.isoformat()})
     check("Life happened answers, with its disclaimer", r.status_code == 200 and r.json().get("disclaimer"), r.text[:200])
+    r = client.post("/app/api/v1/plan/propose", headers=auth, json={"kind": "life", "reason": "race_moved",
+                                                                    "since": TODAY.isoformat()})
+    moved = r.json()
+    check("Race moved without a new date (as the app sends it) answers that nothing needs to change",
+          r.status_code == 200 and moved.get("title") == "Nothing needs to change" and not moved.get("ops"), r.text[:200])
+    r = client.post("/app/api/v1/plan/propose", headers=auth, json={"kind": "life", "reason": "race_moved",
+                                                                    "since": TODAY.isoformat(), "new_race": "soon"})
+    check("a new race date that isn't a date is refused in words", r.status_code == 400 and r.json().get("error"), r.text[:120])
     for bad, why in (({"kind": "life", "reason": "bored"}, "an unknown reason"),
                      ({"kind": "life", "reason": "busy", "since": "2001-01-01"}, "a start long ago"),
                      ({"kind": "nope"}, "an unknown kind"), ({"kind": "trim", "week": "x"}, "a week that isn't one")):
