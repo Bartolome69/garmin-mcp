@@ -968,7 +968,10 @@ def ask_context(raw: Any) -> dict[str, Any]:
         value = raw.get(key)
         if isinstance(value, bool):
             continue
-        if isinstance(value, str) and value.isdigit():
+        if isinstance(value, str):
+            # isdigit() alone lets through "²" and huge strings that int() refuses.
+            if not (value.isascii() and value.isdigit() and len(value) <= 15):
+                continue
             value = int(value)
         if isinstance(value, int) and 0 < value < 10**15:
             out[key] = value

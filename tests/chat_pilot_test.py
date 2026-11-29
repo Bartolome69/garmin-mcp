@@ -338,7 +338,14 @@ def ask_checks() -> None:
                                   "schedule_id": -4, "week": "2026-13-01", "email": "someone@example.com"})
     check("an ask's context keeps known ids and days only", ctx == {"activity_id": 25163176203, "date": "2026-11-22"}, str(ctx))
     check("context that isn't an object is nothing", chat_pilot.ask_context("activity 5") == {} and chat_pilot.ask_context(None) == {})
-    note = chat_pilot.ask_note("run", ctx)
+    try:
+        odd = chat_pilot.ask_context({"activity_id": "²", "workout_id": "9" * 5000, "schedule_id": "٣٤",
+                                      "date": "2026-11-22"})
+        check("digits int() can't read are dropped, not a crash", odd == {"date": "2026-11-22"}, str(odd))
+    except ValueError as e:
+        check("digits int() can't read are dropped, not a crash", False, repr(e))
+    check("a 16-digit id is too long", chat_pilot.ask_context({"activity_id": "1" * 16}) == {})
+    note =chat_pilot.ask_note("run", ctx)
     check("the model is told which run, and how to read it",
           "activity_id 25163176203" in note and "get_activity_details" in note and "run screen" in note, note)
     session = chat_pilot.ask_note("session", {"date": "2026-11-30", "workout_id": 555002})
@@ -469,6 +476,11 @@ def main() -> int:
     client.post("/app/api/chat/send", headers=bart, json={"text": "And the week?", "source": "ask", "where": "Run Screen!"})
     sent = posted("chat_message_sent")[-1]["properties"]
     check("a where that isn't a plain screen name is dropped", "where" not in sent and sent.get("source") == "ask", str(sent))
+    scripted = use_script([{"text": "Sure."}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "hi", "source": "ask", "where": "run",
+                                                              "context": {"activity_id": "²"}})
+    check("an id int() can't read is dropped, not a 500", r.status_code == 200 and events(r.text)[-1][0] == "done"
+          and "activity_id" not in scripted.history[-1]["text"], f"{r.status_code} {r.text[-200:]}")
     scripted = use_script([{"text": "Ok."}])
     client.post("/app/api/chat/send", headers=bart, json={"text": "Typed myself"})
     check("a typed message is source typed", posted("chat_message_sent")[-1]["properties"].get("source") == "typed")
