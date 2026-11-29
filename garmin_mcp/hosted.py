@@ -4646,6 +4646,8 @@ async def forget_person(token: str, via: str = "disconnect_page") -> bool:
         store.forget_usage(token, gone.email_hash)
         # And the in-app chat pilot's messages, if they had it (Nov 27).
         store.forget_chat(gone.email_hash, token)
+        # And the native app's plan, watch sends and preferences.
+        store.forget_native(gone.email_hash, token)
         # And every sign-in to it: Claude, ChatGPT and the app alike.
         store.delete_tokens_for_subject(token, reason="disconnected")
         analytics.disconnected(gone.email_hash or token, via, route, "everything", gone.created_at)
