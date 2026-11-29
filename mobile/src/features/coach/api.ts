@@ -18,7 +18,8 @@
 // (CoachScreen), and only "Not now" reaches /action, as a decline. The type below has
 // no "confirm" on purpose; src/states.test.tsx checks the source for it.
 // TODO(server): /action takes {decision: "applied", batch} once the app has sent it.
-import { accessToken, ApiError, API_BASE, getJson, NotSignedIn, Offline, postJson, TimedOut } from '../../api/client';
+import { ApiError, API_BASE, getJson, NotSignedIn, Offline, postJson, TimedOut } from '../../api/client';
+import { getFreshToken, recoverFrom401 } from '../../api/tokens';
 import type { ContextTag, ServerMessage } from './model';
 import { createSseParser, toEvent, type CoachEvent } from './sse';
 
@@ -80,19 +81,27 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
   return {
     thread: () => getJson<ThreadAnswer>(CHAT),
     async send(body, onEvent, signal) {
-      const token = await accessToken();
+      // The same token as every other call, refreshed the same way. A 401 means the server
+      // never read the message, so one more try after a refresh can't ask the model twice.
+      const post = async (token: string, controller: AbortController) => fetch(`${base}${CHAT}/send`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-Daash-Layout': 'native' },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      }).catch(() => { throw controller.signal.aborted ? new TimedOut() : new Offline(); });
+      let token = await getFreshToken();
       if (!token) throw new NotSignedIn();
       const controller = new AbortController();
       const abort = () => controller.abort();
       signal?.addEventListener?.('abort', abort);
       const timer = setTimeout(abort, SEND_TIMEOUT_MS);
       try {
-        const res = await fetch(`${base}${CHAT}/send`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-Daash-Layout': 'native' },
-          body: JSON.stringify(body),
-          signal: controller.signal,
-        }).catch(() => { throw controller.signal.aborted ? new TimedOut() : new Offline(); });
+        let res = await post(token, controller);
+        if (res.status === 401 && await recoverFrom401(token)) {
+          token = await getFreshToken();
+          if (!token) throw new NotSignedIn();
+          res = await post(token, controller);
+        }
         if (res.status === 401) throw new NotSignedIn();
         if (!res.ok) {
           const answer = await res.json().catch(() => ({})) as { error?: string; code?: string };
