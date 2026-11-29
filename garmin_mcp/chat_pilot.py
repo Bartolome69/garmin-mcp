@@ -658,7 +658,7 @@ def estimate_cost(cfg: Mapping[str, Any], input_tokens: int, output_tokens: int,
 
 # -- the system prompt ------------------------------------------------------------
 
-PROMPT = """You are the training companion inside the Daash app, talking with one runner about their Garmin training.
+PROMPT = """You are Coach, the training companion inside the Daash app, talking with one runner about their Garmin training.
 Today is {today} (Europe/London). Dates for tools are YYYY-MM-DD.
 
 How to answer:
@@ -929,9 +929,9 @@ def _sse(event: str, data: Mapping[str, Any]) -> bytes:
 
 ERRORS = {
     "timeout": "That took too long. Try again?",
-    "provider": "The AI service isn't answering right now. Try again in a minute.",
-    "config": "Chat isn't set up on the server yet.",
-    "bad_request": "The AI service couldn't take that message. Try rewording it.",
+    "provider": "Coach isn't answering right now. Try again in a minute.",
+    "config": "Coach isn't set up on the server yet.",
+    "bad_request": "Coach couldn't take that message. Try rewording it.",
     "internal": "Something went wrong on our side. Try again.",
 }
 
@@ -949,13 +949,70 @@ def _view(row: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
+# -- a question from Ask the coach (Nov 29) ----------------------------------------------
+# A screen's Ask the coach puts a question in the composer; sent, it says where it came from
+# and, for a run or a session, which one. The ids never show in the message: they're added
+# to what the model sees for that turn only, and the thread keeps the person's words.
+
+WHERE = re.compile(r"[a-z][a-z0-9_]{0,23}")
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+_IDS = ("activity_id", "workout_id", "schedule_id")
+
+
+def ask_context(raw: Any) -> dict[str, Any]:
+    """The known parts of an ask's context: ids as whole numbers, days as YYYY-MM-DD. Anything else is dropped."""
+    if not isinstance(raw, Mapping):
+        return {}
+    out: dict[str, Any] = {}
+    for key in _IDS:
+        value = raw.get(key)
+        if isinstance(value, bool):
+            continue
+        if isinstance(value, str) and value.isdigit():
+            value = int(value)
+        if isinstance(value, int) and 0 < value < 10**15:
+            out[key] = value
+    for key in ("date", "week"):
+        value = raw.get(key)
+        if isinstance(value, str) and _DAY.fullmatch(value):
+            try:
+                date.fromisoformat(value)
+            except ValueError:
+                continue
+            out[key] = value
+    return out
+
+
+def ask_note(where: str | None, context: Mapping[str, Any]) -> str:
+    """What the model is told about an ask, after the person's words: which run, session or week it's about."""
+    bits = []
+    if context.get("activity_id"):
+        bits.append(f"the activity with activity_id {context['activity_id']}"
+                    + (f", recorded {context['date']}" if context.get("date") else "")
+                    + " (get_activity_details takes the id)")
+    elif context.get("workout_id") or context.get("schedule_id"):
+        ids = ", ".join(f"{k} {context[k]}" for k in ("workout_id", "schedule_id") if context.get(k))
+        bits.append(f"the planned session on {context.get('date') or 'that day'}, {ids} "
+                    "(get_session takes the date, get_workout the workout_id)")
+    elif context.get("date"):
+        bits.append(f"the session planned on {context['date']} (get_session takes the date)")
+    if context.get("week"):
+        bits.append(f"the week starting {context['week']}")
+    screen = f"the app's {where.replace('_', ' ')} screen" if where else "a screen in the app"
+    about = f" It's about {' and '.join(bits)}." if bits else ""
+    return f"[Asked from {screen} with Ask the coach.{about} Don't mention ids to the runner.]"
+
+
 # -- one turn ----------------------------------------------------------------------
 
 class Turn:
     """One message and its streamed answer. Lives for one request."""
 
-    def __init__(self, user_token: str, person: str, text: str, starter: bool) -> None:
+    def __init__(self, user_token: str, person: str, text: str, starter: bool,
+                 ask: Mapping[str, Any] | None = None) -> None:
         self.user_token, self.person, self.text, self.starter = user_token, person, text, starter
+        # From Ask the coach: {"where": the screen, "context": ask_context(...)}; None for anything else.
+        self.ask = ask
         self.cfg = env()
         self.started = time.monotonic()
         self.deadline = self.started + self.cfg["turn_timeout"]
@@ -998,7 +1055,9 @@ class Turn:
         log.info("chat turn %s: model=%s in=%d (cached %d) out=%d est_cost=$%s latency=%dms tools=%d",
                  status, self.cfg["model"], total_in, self.cache_read, self.output_tokens,
                  f"{cost:.6f}" if cost is not None else "?", latency, self.tool_calls)
-        _track("chat_message_sent", {"starter_used": self.starter, "matched_tool": self.first_tool or "none"})
+        _track("chat_message_sent", {"starter_used": self.starter, "matched_tool": self.first_tool or "none",
+                                     "source": "ask" if self.ask else "starter" if self.starter else "typed",
+                                     "where": (self.ask or {}).get("where")})
         _track("chat_response", {"latency_ms": latency, "input_tokens": total_in, "output_tokens": self.output_tokens,
                                  "est_cost_usd": cost, "model": self.cfg["model"], "provider": self.cfg["provider"],
                                  "status": status, "tool_calls": self.tool_calls})
@@ -1038,7 +1097,10 @@ class Turn:
         self.assistant_id = store.chat_add(thread, self.person, "assistant", "streaming", "", model=cfg["model"])
         await self.emit("start", {"user_id": user_id, "id": self.assistant_id})
         system, plan = await asyncio.wait_for(build_system(cfg, self.user_token), max(1.0, self.left()))
-        history = _history(earlier, max(0, cfg["context_messages"] - 1)) + [{"role": "user", "text": self.text}]
+        said = self.text
+        if self.ask:
+            said = f"{said}\n\n{ask_note(self.ask.get('where'), self.ask.get('context') or {})}"
+        history = _history(earlier, max(0, cfg["context_messages"] - 1)) + [{"role": "user", "text": said}]
         provider = make_provider(cfg, system, tool_specs(self.user_token), history)
         timeout = httpx.Timeout(cfg["provider_timeout"], connect=10.0)
         async with httpx.AsyncClient(timeout=timeout) as client:
@@ -1253,7 +1315,11 @@ async def api_chat_send(request: Request) -> Response:
         return app_routes._json({"error": f"That's today's limit of {cfg['daily_cap']} messages. "
                                           "It resets at midnight.", "code": "cap"}, 429)
     starter = body.get("starter") is True and text in STARTERS
-    turn = Turn(token, person, text, starter)
+    ask = None
+    if body.get("source") == "ask" and not starter:
+        where = str(body.get("where") or "")
+        ask = {"where": where if WHERE.fullmatch(where) else None, "context": ask_context(body.get("context"))}
+    turn = Turn(token, person, text, starter, ask)
     return StreamingResponse(_stream(turn), media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no",
                                       "X-Daash-Build": app_routes.APP_BUILD})

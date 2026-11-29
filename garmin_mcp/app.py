@@ -86,6 +86,12 @@ def _day_of(value: Any) -> date | None:
         return None
 
 
+def _on_day(value: Any) -> str:
+    """" on Tue 26 Nov" for a date, for a question in the person's words; nothing without one."""
+    d = _day_of(value)
+    return f" on {_short_date(d)}" if d else ""
+
+
 def _capital(text: str) -> str:
     return text[:1].upper() + text[1:]
 
@@ -226,6 +232,31 @@ def _ask_links(prompt: str) -> dict[str, str]:
     # claude://claude.ai/<path> as that page; the app falls back to the web.
     return {"claude": _ask("claude", prompt), "chatgpt": _ask("chatgpt", prompt),
             "claude_app": "claude://claude.ai/new?q=" + quote(prompt, safe="")}
+
+
+def coach_on() -> bool:
+    """Whether this person has the Coach (the chat pilot, chat_pilot.py)."""
+    from . import chat_pilot, official
+
+    return chat_pilot.enabled_for(official.current())
+
+
+def _coach(text: str, **context: Any) -> dict[str, Any] | None:
+    """The same ask, for the Coach (Nov 29): put in the composer, never sent on its own.
+
+    Worded as the person would ask it, with no ids or "Use Daash to": they see it
+    and can edit it. What the Coach needs to find the right run or session goes as
+    context, sent with the message and added to that turn only (chat_pilot.py).
+    Nothing for anyone without the pilot, so their screens are as they were.
+    """
+    if not coach_on():
+        return None
+    kept = {k: v for k, v in context.items() if v is not None}
+    return {"text": text, **({"context": kept} if kept else {})}
+
+
+BUILD_ASK = "Use Daash to build me a training plan. Ask me my goal and race date first."
+BUILD_COACH = "Help me build a training plan. Ask me about my goal and race date first."
 
 
 def assistant() -> str:
@@ -611,7 +642,7 @@ async def today_payload() -> dict[str, Any]:
         return drop_empty({"today": today.isoformat(), "kicker": _short_date(today).upper(), "headline": "No plan on the calendar",
                            "empty": True, "readiness": ready, "build": builder_on() or None, "assistant": assistant(),
                            "get_plan": _get_plan_block(plan, today),
-                           "ask": _ask_links("Use Daash to build me a training plan. Ask me my goal and race date first.")})
+                           "ask": _ask_links(BUILD_ASK), "coach": _coach(BUILD_COACH)})
     kicker, headline = _headline(plan, today)
     nxt = _next(plan, today)
     card = None
@@ -751,6 +782,8 @@ async def session_payload(day: str, schedule_id: int | None = None) -> dict[str,
                  for s in on_day if s is not chosen] or None,
         "missed": status == "missed" or None,
         "assistant": assistant(),
+        "coach": _coach(f"Talk me through my session on {_short_date(d)} ({name}). Should it change?",
+                        date=day, workout_id=chosen.get("workout_id"), schedule_id=chosen.get("schedule_id")),
         "ask": _ask_links(prompt),
     })
 
@@ -879,6 +912,8 @@ async def run_payload(activity_id: int) -> dict[str, Any]:
         "easy_check": easy_check.card(details.get("easy_check")),
         "assistant": assistant(),
         "ask": _ask_links(f"Use Daash to look at my run {activity_id} ({name}). How did it go against the plan?"),
+        "coach": _coach(f"How did my run{_on_day(run_day)} ({name}) go against the plan?",
+                        activity_id=activity_id, date=_day_of(run_day) and run_day),
     })
 
 
@@ -976,6 +1011,8 @@ async def _ride_payload(activity_id: int, activity: Mapping[str, Any] | None, la
         "credit": share_mod.attribution(device),
         "assistant": assistant(),
         "ask": _ask_links(f"Use Daash to look at my ride {activity_id} ({name}). How did it go?"),
+        "coach": _coach(f"How did my ride{_on_day(started.date().isoformat() if started else None)} ({name}) go?",
+                        activity_id=activity_id, date=started.date().isoformat() if started else None),
     })
 
 
@@ -1438,6 +1475,9 @@ def _week_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]], 
                                "and adjust it to how this week has gone."),
         "ask": _ask_links(f"Use Daash to look at my training week of {monday.isoformat()}. "
                           "Is it balanced, and is anything worth changing?"),
+        "coach": _coach(("Is this week" if monday == today - timedelta(days=today.weekday())
+                         else f"Is my week of {_short_date(monday)}") + " balanced, and is anything worth changing?",
+                        week=monday.isoformat()),
     })
 
 
@@ -1567,6 +1607,7 @@ def _block_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]],
                                if _day_of(b.get("starts")) and _day_of(b.get("ends")) else None})
                    for b in blocks] if len(blocks) > 1 else None,
         "ask": _ask_links("Use Daash to show my whole training plan to race day. I'd like to change it."),
+        "coach": _coach("I'd like to change my training plan. Can you talk me through it to race day first?"),
     })
 
 
@@ -1750,7 +1791,7 @@ async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
     if plan.get("source") == "log" or starting or (not week_of and no_active_plan(plan, today)):
         return drop_empty({"empty": True, "build": builder_on() or None, "fresh": starting or None, "assistant": assistant(),
                            "get_plan": _get_plan_block(plan, today),
-                           "ask": _ask_links("Use Daash to build me a training plan. Ask me my goal and race date first.")})
+                           "ask": _ask_links(BUILD_ASK), "coach": _coach(BUILD_COACH)})
     anchor = _day_of(week_of) or today
     monday = anchor - timedelta(days=anchor.weekday())
     season = _season(plan)
@@ -1768,7 +1809,8 @@ async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
         next_block = {"none": True}
     elif builder_on() and season and today <= season["last"] <= today + timedelta(weeks=3):
         next_block = {"ends": _short_date(season["last"]),
-                      "ask": _ask_links("Use Daash to plan my next training block, starting the Monday after this one ends.")}
+                      "ask": _ask_links("Use Daash to plan my next training block, starting the Monday after this one ends."),
+                      "coach": _coach("Can you plan my next training block, starting the Monday after this one ends?")}
     block = _block_view(plan, weeks, season, today)
     this_monday = today - timedelta(days=today.weekday())
     shown = weeks.get(monday.isoformat()) or {}
@@ -1799,7 +1841,9 @@ async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
                        "block": block, "assistant": assistant(), "next_block": next_block, "manage": manage,
                        # With no block to race day: what Build a block asks.
                        "ask": None if block else _ask_links(
-                           "Use Daash to build me a training block. Ask me my goal and race date first.")})
+                           "Use Daash to build me a training block. Ask me my goal and race date first."),
+                       "coach": None if block else _coach(
+                           "Help me build a training block. Ask me about my goal and race date first.")})
 
 
 # -- the crew: who runs when, and the runs that line up -------------------------
@@ -2044,6 +2088,7 @@ async def you_payload() -> dict[str, Any]:
         ]),
     ]
     goal_prompt = ("Use Daash to change my goal race." if race else "Use Daash to set my goal race and build a plan to it.")
+    goal_coach = ("I'd like to change my goal race." if race else "Help me set a goal race and build a plan to it.")
     return drop_empty({
         "name": name, "initial": name[:1].upper() if name else "Y",
         "since": f"On Daash since {MONTHS[since.month - 1]}" + (f" {since.year}" if since.year != today.year else "") if since else None,
@@ -2053,7 +2098,7 @@ async def you_payload() -> dict[str, Any]:
         "groups": [{"title": t, "rows": rows} for t, rows in groups],
         "times": {"options": [{"code": c, "label": l} for c, l in USUAL_TIMES],
                   "chosen": [c for c, said in crews._TIME_WORDS.items() if said in str((member or {}).get("times") or "")]} if member else None,
-        "assistant": assistant(), "ask": _ask_links(goal_prompt),
+        "assistant": assistant(), "ask": _ask_links(goal_prompt), "coach": _coach(goal_coach),
         "privacy": PRIVACY,
         "heads_up": store.heads_up_for(user_token) if user_token else None,
     })
@@ -2438,7 +2483,8 @@ async def not_100_options(day: str, schedule_id: int | None = None) -> dict[str,
     this_week = [s for s in sessions if (sd := _day_of(s.get("date"))) and monday <= sd <= monday + timedelta(days=6)]
     who = assistant()
     options.append({"choice": "ask", "label": f"Talk it through with {who}", "assistant": who,
-                    "ask": _ask_links(feeling.talk_it_through(this_week, race, _display))})
+                    "ask": _ask_links(feeling.talk_it_through(this_week, race, _display)),
+                    "coach": _coach("I'm not feeling 100% today. Can you help me adjust my week?", date=day)})
 
     return {"date": day, "name": name, "schedule_id": chosen.get("schedule_id"), **_type(kind),
             "day": feeling.day_word(d, today), "title": "Not feeling 100%?",
@@ -2655,7 +2701,9 @@ APP_EVENTS = {"ask_clicked", "ask_chosen", "ask_chat_saved", "share_clicked", "s
               # Nov 15: how long an open took to its first screen.
               "ready",
               # Nov 23: the Get your plan screen.
-              "plan_choice_shown", "plan_form_step", "plan_handoff_opened"}
+              "plan_choice_shown", "plan_form_step", "plan_handoff_opened",
+              # Nov 29: Ask the coach tapped (the chat pilot's people only), with where.
+              "ask_coach_clicked"}
 # Nov 26 (pwa-v2): the install and notification funnel, each property from a known set.
 _PLATFORMS = ("ios", "android", "desktop")
 _PUSH_TYPES = ("today", "plan", "weekly", "run", "evening", "morning")
@@ -3703,7 +3751,7 @@ async def build_payload(replace: bool = False) -> dict[str, Any]:
     return {**{k: v for k, v in inputs.items() if k != "plan"}, "races": races, "starts": starts.isoformat(), "window": window,
             "after": after.isoformat() if after else None, "replacing": _replacing(inputs, starts) if replace else None,
             "today": today.isoformat(), "assistant": assistant(),
-            "ask": _ask_links("Use Daash to build me a training plan. Ask me my goal and race date first.")}
+            "ask": _ask_links(BUILD_ASK)}
 
 
 async def build_plan_payload(body: Any) -> dict[str, Any]:

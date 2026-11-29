@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import sys
 import time
@@ -331,9 +332,45 @@ def person(client: TestClient, email: str) -> tuple[str, dict]:
     return user_token, {"Authorization": f"Bearer {token}"}
 
 
+def ask_checks() -> None:
+    """Ask the coach (Nov 29): only known context goes to the model, and the note names the run."""
+    ctx = chat_pilot.ask_context({"activity_id": "25163176203", "date": "2026-11-22", "workout_id": True,
+                                  "schedule_id": -4, "week": "2026-13-01", "email": "someone@example.com"})
+    check("an ask's context keeps known ids and days only", ctx == {"activity_id": 25163176203, "date": "2026-11-22"}, str(ctx))
+    check("context that isn't an object is nothing", chat_pilot.ask_context("activity 5") == {} and chat_pilot.ask_context(None) == {})
+    note = chat_pilot.ask_note("run", ctx)
+    check("the model is told which run, and how to read it",
+          "activity_id 25163176203" in note and "get_activity_details" in note and "run screen" in note, note)
+    session = chat_pilot.ask_note("session", {"date": "2026-11-30", "workout_id": 555002})
+    check("and for a session, its day and workout", "2026-11-30" in session and "workout_id 555002" in session
+          and "get_session" in session, session)
+    check("with nothing known it still says where it came from", "screen" in chat_pilot.ask_note(None, {}))
+
+
+def coach_questions(value) -> list[dict]:
+    """Every Coach question in an app answer."""
+    found = []
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if k == "coach" and isinstance(v, dict):
+                found.append(v)
+            else:
+                found += coach_questions(v)
+    elif isinstance(value, list):
+        for v in value:
+            found += coach_questions(v)
+    return found
+
+
+def in_their_words(text: str) -> bool:
+    """No Use Daash, and no id-like number (dates are fine: day numbers are short)."""
+    return bool(text) and "Use Daash" not in text and not re.search(r"\d{5,}|\d{4}-\d{2}-\d{2}", text)
+
+
 def main() -> int:
     adapter_checks()
     context_checks()
+    ask_checks()
     client = TestClient(hosted.build_app(), base_url="http://localhost")
     bart_token, bart = person(client, "bart@example.com")
     other_token, other = person(client, "someone@example.com")
@@ -411,6 +448,58 @@ def main() -> int:
     check("tokens, model and estimated cost are kept with the answer",
           row["input_tokens"] == 2000 and row["output_tokens"] == 100 and row["model"] == "claude-haiku-5-5"
           and row["est_cost_usd"] is not None, str(row))
+
+    # -- Ask the coach (Nov 29) ---------------------------------------------------------------
+    question = "How did my run on Sun 22 Nov (Easy run) go against the plan?"
+    scripted = use_script([{"text": "Well paced."}])
+    r = client.post("/app/api/chat/send", headers=bart, json={
+        "text": question, "starter": False, "source": "ask", "where": "run",
+        "context": {"activity_id": 25163176203, "date": "2026-11-22", "name": "someone@example.com"}})
+    check("an asked question streams like any other", events(r.text)[-1][0] == "done", r.text[-200:])
+    said = scripted.history[-1]["text"]
+    check("the model sees the person's words, then which run it's about",
+          said.startswith(question) and "activity_id 25163176203" in said and "someone@" not in said, said)
+    asked = [m for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m["role"] == "user"][-1]
+    check("the thread keeps only the person's words, no id", asked["text"] == question, str(asked))
+    sent = posted("chat_message_sent")[-1]["properties"]
+    check("chat_message_sent says it came from Ask the coach, and where", sent.get("source") == "ask"
+          and sent.get("where") == "run" and sent.get("starter_used") is False, str(sent))
+    check("and carries no message text or id", question not in json.dumps(sent) and "25163176203" not in json.dumps(sent))
+    use_script([{"text": "Fine."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "And the week?", "source": "ask", "where": "Run Screen!"})
+    sent = posted("chat_message_sent")[-1]["properties"]
+    check("a where that isn't a plain screen name is dropped", "where" not in sent and sent.get("source") == "ask", str(sent))
+    scripted = use_script([{"text": "Ok."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "Typed myself"})
+    check("a typed message is source typed", posted("chat_message_sent")[-1]["properties"].get("source") == "typed")
+    check("and the run's id was for its own turn only: later turns don't carry it",
+          not any("25163176203" in h["text"] for h in scripted.history) and "[Asked from" not in scripted.history[-1]["text"],
+          str(scripted.history[-3:]))
+
+    # The app's answers: a Coach question for the pilot's people, in their words, with no ids.
+    plan = client.get("/app/api/plan", headers=bart).json()
+    asks = coach_questions(plan)
+    check("the plan answers carry Coach questions for the pilot", len(asks) >= 1, json.dumps(plan)[:300])
+    check("worded for the person: no Use Daash, no ids", all(in_their_words(q.get("text", "")) for q in asks), str(asks))
+    week = plan.get("week") or {}
+    check("the week's question has the week as context", bool((week.get("coach") or {}).get("context", {}).get("week")),
+          str(week.get("coach")))
+    upcoming = sorted(d for d in [s.get("date") for day in week.get("days") or [] for s in [day, *(day.get("sessions") or [])]]
+                      if d and d >= date.today().isoformat())
+    shown = client.get(f"/app/api/session/{upcoming[0]}", headers=bart).json() if upcoming else {}
+    if shown.get("coach"):
+        check("a session's question names its day and session, the ids go as context",
+              shown["coach"]["text"].startswith("Talk me through my session on ") and in_their_words(shown["coach"]["text"])
+              and shown["coach"]["context"].get("date") == upcoming[0], str(shown.get("coach")))
+    run_id = next((a["activityId"] for a in DEMO.get_activities(0, 10)
+                   if "run" in str((a.get("activityType") or {}).get("typeKey") or "")), None)
+    run = client.get(f"/app/api/run/{run_id}", headers=bart).json() if run_id else {}
+    coach = run.get("coach") or {}
+    check("a run's question says its day and name, and the run's id goes as context",
+          coach.get("text", "").startswith("How did my run on ") and in_their_words(coach["text"])
+          and coach.get("context", {}).get("activity_id") == int(run_id), f"{run_id} {coach} {json.dumps(run)[:200]}")
+    other_plan = client.get("/app/api/plan", headers=other).json()
+    check("without the pilot, no Coach question anywhere", coach_questions(other_plan) == [] and '"coach"' not in json.dumps(other_plan))
 
     # -- confirm before write ----------------------------------------------------------
     use_script([{"text": "I'll put it on that day.", "tools": [("schedule_workout", {"workout_id": 555002, "date": future})]},
