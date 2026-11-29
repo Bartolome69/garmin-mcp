@@ -2688,7 +2688,8 @@ def _track(event: str, properties: Mapping[str, Any] | None = None, user_token: 
 
 def _layout(request: Request) -> str | None:
     found = request.headers.get("x-daash-layout", "")
-    return found if found in ("phone", "desktop") else None
+    # "native": the iOS and Android app (native.py), which sends it on every request.
+    return found if found in ("phone", "desktop", "native") else None
 
 
 def _home(request: Request) -> bool | None:
@@ -2718,7 +2719,9 @@ def _safe(handler):
     @functools.wraps(handler)
     async def answered(request: Request) -> Response:
         # Each screen opened, by name: today, session, run, plan, crew, you.
-        screen = request.url.path[len(API_PREFIX):].split("/")[0]
+        # The native app's routes are under v1/: its screens are named the same way.
+        path = request.url.path[len(API_PREFIX):]
+        screen = (path[len("v1/"):] if path.startswith("v1/") else path).split("/")[0]
         started = time.monotonic()
         pulled = request.method == "GET" and request.headers.get("x-daash-fresh") == "1"
         if pulled:
@@ -4179,6 +4182,10 @@ async def api_race_prompt(request: Request) -> Response:
 # The in-app chat pilot (Nov 27): its routes, before the files' catch-all below. Off
 # for everyone not in CHAT_PILOT_USER_IDS; see chat_pilot.py.
 from . import chat_pilot  # noqa: E402,F401
+
+# The native app's API (/app/api/v1/*), registered before the web app's own
+# files below so its routes match first; see native.py.
+from . import native  # noqa: E402,F401
 
 
 # The web app's own files, registered last so the API's routes match first.
