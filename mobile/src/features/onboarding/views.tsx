@@ -201,8 +201,8 @@ export function GoalStep({ initial, today, brand, onContinue }: { initial: Goal 
 /** Why the import didn't happen, in words, with what to do next. */
 export const IMPORT_PROBLEM: Record<FailureKind, string> = {
   offline: 'You’re offline. Reading your runs needs a connection, or answer 4 questions instead.',
-  signedOut: 'Sign in on Garmin’s page, then come back here and import.',
-  reconnect: 'Garmin needs you to sign in again. Sign in on Garmin’s page, then import.',
+  signedOut: 'Sign-in didn’t finish. Tap Connect Garmin to try again, or answer 4 questions instead.',
+  reconnect: 'Garmin needs you to sign in again. Tap Connect Garmin to try again, or answer 4 questions instead.',
   server: 'Couldn’t read your runs just now. Try again, or answer 4 questions instead.',
 };
 

@@ -327,8 +327,8 @@ describe('the paces step', () => {
   });
   it.each([
     ['offline', 'You’re offline. Reading your runs needs a connection, or answer 4 questions instead.'],
-    ['signedOut', 'Sign in on Garmin’s page, then come back here and import.'],
-    ['reconnect', 'Garmin needs you to sign in again. Sign in on Garmin’s page, then import.'],
+    ['signedOut', 'Sign-in didn’t finish. Tap Connect Garmin to try again, or answer 4 questions instead.'],
+    ['reconnect', 'Garmin needs you to sign in again. Tap Connect Garmin to try again, or answer 4 questions instead.'],
     ['server', 'Couldn’t read your runs just now. Try again, or answer 4 questions instead.'],
   ] as const)('%s: says what happened and what to do, with an icon, never colour alone', async (kind, words) => {
     await render(wrap(<PacesStep brand busy={false} connected={false} problem={kind} onImport={() => {}} onQuestions={() => {}} />));

@@ -1,15 +1,16 @@
 // Step 2, paces: import 12 weeks of runs (recommended), or answer 4 questions.
-// Not connected yet, importing starts at Garmin's own sign-in.
+// Not connected yet (or Garmin's login expired), importing signs in first, with Garmin's
+// sign-in behind Daash's, and then reads the runs without another tap.
 import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
+import { signIn } from '../../api/auth';
 import { accessToken } from '../../api/client';
 import { failureKind, type FailureKind } from '../../data/resource';
 import { sampleData } from '../../data/sample';
 import { useOnboarding } from '../../features/onboarding/OnboardingProvider';
 import { importRuns } from '../../features/onboarding/source';
 import { PacesStep } from '../../features/onboarding/views';
-import { openGarminSignIn } from '../../ui/StateViews';
 
 export default function PacesScreen() {
   const ob = useOnboarding();
@@ -24,7 +25,7 @@ export default function PacesScreen() {
     accessToken().then((t) => setConnected(!!t || sampleData())).catch(() => {});
     return () => { request.current += 1; };
   }, []);
-  const read = async () => {
+  const read = async (signedInNow = false): Promise<void> => {
     const id = ++request.current;
     setBusy(true); setProblem(null);
     try {
@@ -35,9 +36,16 @@ export default function PacesScreen() {
     } catch (err) {
       if (id !== request.current) return;
       const kind = failureKind(err);
-      // Not connected, or Garmin's login expired: Garmin's own sign-in, on the server.
-      // TODO(server): back to the app with a token (a daash:// link after /connect).
-      if (kind === 'signedOut' || kind === 'reconnect') openGarminSignIn();
+      // Not connected, or Garmin's login expired: sign in, then read the runs (once).
+      if ((kind === 'signedOut' || kind === 'reconnect') && !signedInNow) {
+        const answer = await signIn({ back: '/onboarding/paces' });
+        if (id !== request.current) return;
+        if (answer === 'ok') {
+          setConnected(true);
+          await read(true);
+          return;
+        }
+      }
       setProblem(kind);
     } finally {
       if (id === request.current) setBusy(false);

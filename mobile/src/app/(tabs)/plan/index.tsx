@@ -44,7 +44,7 @@ export default function PlanScreen() {
   const next = (kind: string, extra: Record<string, string> = {}) => router.push({ pathname: '/plan/next', params: { kind, ...extra } });
   return (
     <>
-    <FailureBanner failure={plan.failure} />
+    <FailureBanner failure={plan.failure} onSignedIn={plan.refresh} />
     <PlanView
       vm={vm}
       tab={tab}

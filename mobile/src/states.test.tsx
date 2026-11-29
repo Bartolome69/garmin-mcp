@@ -2,10 +2,14 @@
 // Garmin login, signed out, a slow first answer, and empty data. And the rule that
 // matters most: nothing reaches the watch without the confirm sheet, retries included.
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { Stack } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Linking } from 'react-native';
+
+// Daash's sign-in (expo-web-browser's auth session) stands in: each test says how it ends.
+let mockSignInAnswer: 'ok' | 'cancel' | 'error' = 'cancel';
+const mockSignIn = jest.fn(async (_opts?: unknown) => mockSignInAnswer);
+jest.mock('./api/auth', () => ({ ...(jest.requireActual('./api/auth') as object), signIn: (o?: unknown) => mockSignIn(o) }));
 
 // What the server does in each test: answer from the fixtures, fail in a given way, or never answer.
 let mockMode: 'ok' | 'offline' | 'reconnect' | 'signedOut' | 'hang' | 'empty' = 'ok';
@@ -120,16 +124,26 @@ describe.each([
     expect(state.getByTestId('button-Try again')).toBeTruthy();
     expect(spinners()).toHaveLength(0);
   });
-  it('expired Garmin login: a clear Reconnect, which opens Garmin\'s sign-in', async () => {
+  it('expired Garmin login: a clear Reconnect, which starts Daash\'s sign-in; backing out says so', async () => {
     mockMode = 'reconnect';
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
+    mockSignInAnswer = 'cancel';
+    mockSignIn.mockClear();
     await renderRouter(app(), { initialUrl: url });
     const state = within(await screen.findByTestId(`${id}-error`));
     expect(state.getByText('Garmin needs you to sign in again')).toBeTruthy();
     await fireEvent.press(state.getByTestId('button-Reconnect'));
-    expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/connect\?app=native$/));
+    expect(mockSignIn).toHaveBeenCalledTimes(1);
+    expect((await screen.findByTestId(`${id}-sign-in-problem`)).props.children).toBe('Sign-in cancelled.');
     expect(spinners()).toHaveLength(0);
-    open.mockRestore();
+  });
+  it('expired Garmin login: once signed in again, the screen loads by itself', async () => {
+    mockMode = 'reconnect';
+    mockSignInAnswer = 'ok';
+    mockSignIn.mockImplementationOnce(async () => { mockMode = 'ok'; return 'ok'; });
+    await renderRouter(app(), { initialUrl: url });
+    const state = within(await screen.findByTestId(`${id}-error`));
+    await fireEvent.press(state.getByTestId('button-Reconnect'));
+    await waitFor(() => expect(screen.queryByTestId(`${id}-error`)).toBeNull());
   });
   it('signed out: says so, with Sign in', async () => {
     mockMode = 'signedOut';

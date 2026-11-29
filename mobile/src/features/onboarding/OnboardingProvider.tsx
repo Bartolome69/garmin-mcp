@@ -9,6 +9,13 @@ import { kv } from '../../db/kv';
 import type { Goal, PaceResult, Reveal } from './model';
 
 export const ONBOARDED_KEY = 'onboarded';
+/**
+ * The goal and paces so far, kept on the phone while onboarding runs: signing in opens the
+ * browser, and if Android stops the app meanwhile, the sign-in's link starts it again
+ * (app/oauth/callback.tsx) on the step that asked, with the answers still there.
+ * Finishing removes it; signing out removes it with the rest of the runner's data.
+ */
+export const DRAFT_KEY = 'onboarding.draft';
 /** The answer to the one notification ask, so it's never asked twice. */
 export const NOTIFICATIONS_KEY = 'notifications.permission';
 
@@ -49,6 +56,27 @@ export function OnboardingProvider({ children, initial }: {
   const [answered, setAnswered] = useState<boolean | null>(null);
   // The latest paces and goal, read when a reply arrives (a reply's closure holds old ones).
   const now = useRef({ result, goal });
+  // A draft from before is read once, before the steps show (unless a test starts part way).
+  const [restored, setRestored] = useState(!db || !!initial);
+  const touched = useRef(false);
+  useEffect(() => {
+    if (restored || !db) return;
+    let live = true;
+    kv(db).get<{ goal?: Goal | null; result?: PaceResult | null }>(DRAFT_KEY).catch(() => null).then((d) => {
+      if (!live) return;
+      if (d && !touched.current) {
+        now.current = { goal: d.goal ?? null, result: d.result ?? null };
+        setGoalState(d.goal ?? null);
+        setResultState(d.result ?? null);
+      }
+      setRestored(true);
+    });
+    return () => { live = false; };
+  }, [db]); // eslint-disable-line react-hooks/exhaustive-deps
+  const keep = (next: { goal: Goal | null; result: PaceResult | null }) => {
+    touched.current = true;
+    if (db) kv(db).set(DRAFT_KEY, next).catch(() => {});
+  };
   useEffect(() => {
     let live = true;
     if (!db) { setAnswered(false); return; }
@@ -57,8 +85,8 @@ export function OnboardingProvider({ children, initial }: {
   }, [db]);
   const value = useMemo<OnboardingState>(() => ({
     goal, result, reveal, origin, setReveal, setOrigin, notificationsAnswered: answered,
-    setGoal: (g) => { now.current = { ...now.current, goal: g }; setGoalState(g); setReveal(null); },
-    setResult: (r) => { now.current = { ...now.current, result: r }; setResultState(r); setReveal(null); },
+    setGoal: (g) => { now.current = { ...now.current, goal: g }; keep(now.current); setGoalState(g); setReveal(null); },
+    setResult: (r) => { now.current = { ...now.current, result: r }; keep(now.current); setResultState(r); setReveal(null); },
     current: (r, g) => now.current.result === r && now.current.goal === g,
     revealFor: (r, g, plan) => {
       if (now.current.result !== r || now.current.goal !== g) return false;
@@ -69,9 +97,13 @@ export function OnboardingProvider({ children, initial }: {
       setAnswered(true);
       if (db) await kv(db).set(NOTIFICATIONS_KEY, { answer, at: Date.now() }).catch(() => {});
     },
-    finish: async () => { if (db) await kv(db).set(ONBOARDED_KEY, true).catch(() => {}); },
-  }), [goal, result, reveal, origin, answered, db]);
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+    finish: async () => {
+      if (!db) return;
+      await kv(db).set(ONBOARDED_KEY, true).catch(() => {});
+      await kv(db).delete(DRAFT_KEY).catch(() => {});
+    },
+  }), [goal, result, reveal, origin, answered, db]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Ctx.Provider value={value}>{restored ? children : null}</Ctx.Provider>;
 }
 
 export function useOnboarding(): OnboardingState {

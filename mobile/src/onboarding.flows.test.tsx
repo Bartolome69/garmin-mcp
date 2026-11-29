@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { router, Stack } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
-import { BackHandler, Linking } from 'react-native';
+import { BackHandler } from 'react-native';
 
 // What the server does in each test.
 let mockServer: 'ok' | 'empty' | 'offline' | 'signedOut' | 'server' | 'held' = 'ok';
@@ -24,6 +24,13 @@ const mockHold = () => new Promise((resolve) => { mockHeld.push({ resolve }); })
 let mockSignedIn = false;
 let mockEmptyPlan = false;
 const mockAsk = jest.fn(async () => 'granted' as const);
+// Daash's sign-in (the browser's auth session) stands in: 'ok' signs the phone in.
+let mockSignInAnswer: 'ok' | 'cancel' | 'error' = 'ok';
+const mockSignIn = jest.fn(async (_opts?: { back?: string }) => {
+  if (mockSignInAnswer === 'ok') mockSignedIn = true;
+  return mockSignInAnswer;
+});
+jest.mock('./api/auth', () => ({ ...(jest.requireActual('./api/auth') as object), signIn: (o?: { back?: string }) => mockSignIn(o) }));
 jest.mock('./features/onboarding/notify', () => ({ askNotifications: () => mockAsk() }));
 jest.mock('./features/onboarding/source', () => {
   const real = jest.requireActual('./features/onboarding/source') as typeof import('./features/onboarding/source');
@@ -140,6 +147,8 @@ let db: Db;
 beforeEach(async () => {
   mockServer = 'ok'; mockPlanServer = 'ok'; mockSignedIn = false; mockEmptyPlan = false; mockHeld.length = 0;
   mockAsk.mockClear();
+  mockSignInAnswer = 'ok';
+  mockSignIn.mockClear();
   db = await migratedNodeDb();
 });
 
@@ -181,20 +190,35 @@ describe('1. The app\'s first screen', () => {
     expect(await screen.findByTestId('today')).toBeTruthy();
     expect(screen.queryByTestId('welcome')).toBeNull();
   });
-  it('Sign in is Garmin\'s own sign-in, on the server; once signed in, "I\'ve signed in" goes to Today, onboarded', async () => {
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  it('Sign in is Daash\'s own sign-in (Garmin\'s behind it): back with tokens, the phone is onboarded and on Today', async () => {
     await renderRouter(app(db, garmin()), { initialUrl: '/' });
     await press('sign-in');
-    expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/connect\?app=native$/));
-    // Not back from Garmin yet: says so, stays.
-    await press('button-I’ve signed in');
-    expect((await screen.findByTestId('sign-in-problem')).props.accessibilityLabel).toBe('Not signed in yet. Sign in on Garmin’s page, then come back here.');
+    expect(mockSignIn).toHaveBeenCalledWith({ back: '/today' });
+    expect(await screen.findByTestId('today')).toBeTruthy();
+    expect(await kv(db).get(ONBOARDED_KEY)).toBe(true);
+  });
+  it('Sign in, backed out: says so and stays; "I\'ve signed in" is the fallback, and checks for the tokens', async () => {
+    mockSignInAnswer = 'cancel';
+    await renderRouter(app(db, garmin()), { initialUrl: '/' });
+    await press('sign-in');
+    expect((await screen.findByTestId('sign-in-problem')).props.accessibilityLabel).toBe('Sign-in cancelled.');
+    expect(screen.getByTestId('welcome')).toBeTruthy();
     expect(await kv(db).get(ONBOARDED_KEY)).toBeNull();
+    // Not signed in: says so, stays.
+    await press('button-I’ve signed in');
+    expect((await screen.findByTestId('sign-in-problem')).props.accessibilityLabel).toBe('Not signed in yet. Tap Sign in to try again.');
+    expect(await kv(db).get(ONBOARDED_KEY)).toBeNull();
+    // The sign-in finished in the browser after all (the callback screen took it): on to Today.
     mockSignedIn = true;
     await press('button-I’ve signed in');
     expect(await screen.findByTestId('today')).toBeTruthy();
     expect(await kv(db).get(ONBOARDED_KEY)).toBe(true);
-    open.mockRestore();
+  });
+  it('Sign in that didn\'t complete: says so in a line', async () => {
+    mockSignInAnswer = 'error';
+    await renderRouter(app(db, garmin()), { initialUrl: '/' });
+    await press('sign-in');
+    expect((await screen.findByTestId('sign-in-problem')).props.accessibilityLabel).toBe('That sign-in didn’t complete. Try again.');
   });
   it('a phone that\'s signed in already (from before onboarding existed) goes to Today', async () => {
     mockSignedIn = true;
@@ -363,15 +387,26 @@ describe('3. The other ways through', () => {
     expect(await screen.findByTestId('ob-questions')).toBeTruthy();
   });
 
-  it('Garmin not connected: the import opens Garmin\'s sign-in and says what to do next', async () => {
+  it('Garmin not connected: the import signs in, then reads the runs without another tap', async () => {
     mockServer = 'signedOut';
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    mockSignIn.mockImplementationOnce(async () => { mockSignedIn = true; mockServer = 'ok'; return 'ok'; });
     await renderRouter(app(db, garmin()), { initialUrl: '/onboarding/goal' });
     await londonGoal();
     await press('button-Connect Garmin');
-    expect((await screen.findByTestId('import-problem')).props.accessibilityLabel).toBe('Sign in on Garmin’s page, then come back here and import.');
-    expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/connect\?app=native$/));
-    open.mockRestore();
+    expect(await screen.findByTestId('ob-result')).toBeTruthy();
+    expect(mockSignIn).toHaveBeenCalledWith({ back: '/onboarding/paces' });
+  });
+
+  it('Garmin not connected, sign-in backed out: says what to do next, and the four questions still work', async () => {
+    mockServer = 'signedOut';
+    mockSignInAnswer = 'cancel';
+    await renderRouter(app(db, garmin()), { initialUrl: '/onboarding/goal' });
+    await londonGoal();
+    await press('button-Connect Garmin');
+    expect((await screen.findByTestId('import-problem')).props.accessibilityLabel).toBe('Sign-in didn’t finish. Tap Connect Garmin to try again, or answer 4 questions instead.');
+    expect(mockSignIn).toHaveBeenCalledTimes(1);
+    await press('questions');
+    expect(await screen.findByTestId('ob-questions')).toBeTruthy();
   });
 
   it('signed in already, the import reads the runs straight away', async () => {
@@ -382,9 +417,9 @@ describe('3. The other ways through', () => {
     expect(await screen.findByTestId('ob-result')).toBeTruthy();
   });
 
-  it('Garmin not connected at the plan: Connect Garmin, then "I\'ve signed in" makes it', async () => {
+  it('Garmin not connected at the plan: Connect Garmin signs in and makes it', async () => {
     mockPlanServer = 'signedOut';
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    mockSignIn.mockImplementationOnce(async () => { mockSignedIn = true; mockPlanServer = 'ok'; return 'ok'; });
     await renderRouter(app(db, garmin()), { initialUrl: '/onboarding/goal' });
     await londonGoal();
     await press('questions');
@@ -393,11 +428,26 @@ describe('3. The other ways through', () => {
     await press('button-Looks right');
     expect(await screen.findByText('Connect Garmin to make your plan')).toBeTruthy();
     await press('button-Connect Garmin');
-    expect(open).toHaveBeenCalled();
+    expect(mockSignIn).toHaveBeenCalledWith({ back: '/onboarding/reveal' });
+    expect(await screen.findByTestId('ob-reveal')).toBeTruthy();
+  });
+
+  it('Garmin not connected at the plan, sign-in backed out: "I\'ve signed in" is the fallback', async () => {
+    mockPlanServer = 'signedOut';
+    mockSignInAnswer = 'cancel';
+    await renderRouter(app(db, garmin()), { initialUrl: '/onboarding/goal' });
+    await londonGoal();
+    await press('questions');
+    for (const id of ['exp-exp', 'days-5', 'weekly-50to70']) await press(id);
+    await press('button-Continue');
+    await press('button-Looks right');
+    expect(await screen.findByText('Connect Garmin to make your plan')).toBeTruthy();
+    await press('button-Connect Garmin');
+    expect(mockSignIn).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Connect Garmin to make your plan')).toBeTruthy();
     mockPlanServer = 'ok';
     await press('button-I’ve signed in');
     expect(await screen.findByTestId('ob-reveal')).toBeTruthy();
-    open.mockRestore();
   });
 
   it('offline at the plan: says so, Try again makes it', async () => {
