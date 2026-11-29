@@ -5,6 +5,7 @@
 // phone never waits on the network).
 import type { Db } from '../db/types';
 import { revoke } from './auth';
+import { postJson } from './client';
 import { clearTokens, readTokens } from './tokens';
 
 /** kv keys that belong to the device, not the runner. */
@@ -23,4 +24,15 @@ export async function signOut(db: Db | null): Promise<void> {
   if (refresh) await revoke(refresh);
   await clearTokens();
   if (db) await clearRunnerData(db);
+}
+
+/**
+ * Delete the account on the server (the same as the web app's: POST /app/api/you/delete with
+ * the word typed, which disconnects Garmin and deletes everything Daash keeps), then sign out
+ * here. Throws when the server didn't do it, so the phone keeps the account it still has.
+ */
+export async function deleteAccount(db: Db | null): Promise<string> {
+  const r = await postJson<{ message?: string }>('/app/api/you/delete', { confirm: 'delete' });
+  await signOut(db);
+  return r.message ?? 'Deleted.';
 }

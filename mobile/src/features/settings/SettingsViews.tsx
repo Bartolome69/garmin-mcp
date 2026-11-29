@@ -119,7 +119,7 @@ export function NotificationsView({ prefs, allowed, onChange }: {
 }
 
 /** What Daash uses, export and deleting the account (the You board's Privacy). */
-export function PrivacyView() {
+export function PrivacyView({ onDelete }: { onDelete?: () => void } = {}) {
   return (
     <Page testID="privacy">
       <SectionTitle>What Daash uses</SectionTitle>
@@ -133,7 +133,7 @@ export function PrivacyView() {
       </ListGroup>
       <SectionTitle>Delete account</SectionTitle>
       <ListGroup>
-        <ListRow testID="delete-account" title="Delete account" sub="Disconnects Garmin and deletes everything Daash keeps for you, crew included. Not in the app yet: sign out removes everything on this phone." />
+        <ListRow testID="delete-account" title="Delete account" sub="Disconnects Garmin and deletes everything Daash keeps for you, crew included." onPress={onDelete} chevron={!!onDelete} />
       </ListGroup>
       <Text variant="footnote" tone="muted">{INDEPENDENT}</Text>
     </Page>

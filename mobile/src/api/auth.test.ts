@@ -37,7 +37,7 @@ jest.mock('expo-web-browser', () => ({
 import { authorizeUrl, base64url, challengeFor, finishSignIn, PKCE_KEY, signIn, signInPending, SIGN_IN_WORDS } from './auth';
 import { API_BASE, CLIENT_ID, queryOf, REDIRECT_URI } from './base';
 import { ACCESS_KEY, clientConfig, getJson, NotSignedIn, Offline, postJson } from './client';
-import { signOut } from './session';
+import { deleteAccount, signOut } from './session';
 import { EXPIRES_KEY, forgetTokenCache, getFreshToken, readTokens, REFRESH_KEY, setTokens } from './tokens';
 
 type Call = { url: string; method: string; headers: Record<string, string>; body: string | undefined };
@@ -267,6 +267,17 @@ describe('sign out', () => {
     await setTokens(TOKENS);
     replies['/revoke'] = ['network'];
     await signOut(null);
+    expect(await readTokens()).toBeNull();
+  });
+  it('delete account: the web app\'s own route with the word typed, then signed out here; a refusal keeps the account', async () => {
+    await setTokens(TOKENS);
+    replies['/app/api/you/delete'] = [{ status: 409, body: { error: 'Garmin is busy. Try again in a minute.' } }];
+    await expect(deleteAccount(null)).rejects.toThrow('Garmin is busy. Try again in a minute.');
+    expect(await readTokens()).not.toBeNull();
+    replies['/app/api/you/delete'] = [{ body: { message: 'Deleted.' } }];
+    await expect(deleteAccount(null)).resolves.toBe('Deleted.');
+    const del = calls.filter((c) => c.url === `${API_BASE}/app/api/you/delete`);
+    expect(del.map((c) => [c.method, c.body])).toEqual([['POST', '{"confirm":"delete"}'], ['POST', '{"confirm":"delete"}']]);
     expect(await readTokens()).toBeNull();
   });
 });
