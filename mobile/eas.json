@@ -12,6 +12,13 @@
     "preview": {
       "distribution": "internal",
       "channel": "preview",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "sample": {
+      "distribution": "internal",
+      "channel": "sample",
       "env": {
         "EXPO_PUBLIC_DAASH_FIXTURE": "1"
       },

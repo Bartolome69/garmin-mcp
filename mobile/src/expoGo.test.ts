@@ -15,9 +15,9 @@ const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 // development build, so adding one has to be a decision made here. The Google Fonts
 // packages are only font files.
 const EXPO_GO: (string | RegExp)[] = [
-  'expo', 'expo-asset', 'expo-constants', 'expo-font', 'expo-linking', 'expo-notifications', 'expo-router',
+  'expo', 'expo-asset', 'expo-constants', 'expo-crypto', 'expo-font', 'expo-linking', 'expo-notifications', 'expo-router',
   'expo-secure-store', 'expo-splash-screen', 'expo-sqlite', 'expo-status-bar', 'expo-symbols', 'expo-system-ui',
-  'expo-updates', '@expo/metro-runtime', /^@expo-google-fonts\//,
+  'expo-updates', 'expo-web-browser', '@expo/metro-runtime', /^@expo-google-fonts\//,
   'react', 'react-dom', 'react-native', 'react-native-web',
   'react-native-svg', 'react-native-reanimated', 'react-native-worklets', 'react-native-gesture-handler',
   'react-native-screens', 'react-native-safe-area-context', '@react-native-segmented-control/segmented-control',
@@ -110,21 +110,40 @@ describe('Expo Go', () => {
     expect(plugins.filter((p) => !allowed(pkgName(p)))).toEqual([]);
   });
 
-  it('eas.json and the workflow publish the preview branch on each push', () => {
+  it('eas.json: preview and production never run on sample data; only the "sample" profile does, on its own channel', () => {
     const eas = JSON.parse(read('eas.json'));
     expect(eas.cli).toEqual({ version: '>= 16.0.0', appVersionSource: 'local' });
-    // The preview APK has no working sign-in yet, so it runs on sample data, and so must every update it loads.
-    expect(eas.build.preview).toEqual({
-      distribution: 'internal', channel: 'preview',
-      env: { EXPO_PUBLIC_DAASH_FIXTURE: '1' }, android: { buildType: 'apk' },
+    // The preview APK starts the new-runner flow against the live API: no sample data flag.
+    expect(eas.build.preview).toEqual({ distribution: 'internal', channel: 'preview', android: { buildType: 'apk' } });
+    expect(eas.build.production).toEqual({ channel: 'production' });
+    // Nothing points a store or preview build elsewhere than the live API either.
+    for (const name of ['preview', 'production']) {
+      expect(eas.build[name].env?.EXPO_PUBLIC_DAASH_FIXTURE).toBeUndefined();
+      expect(eas.build[name].env?.EXPO_PUBLIC_DAASH_API).toBeUndefined();
+    }
+    // Sample data when someone asks for it: its own profile and its own channel.
+    expect(eas.build.sample).toEqual({
+      distribution: 'internal', channel: 'sample', env: { EXPO_PUBLIC_DAASH_FIXTURE: '1' }, android: { buildType: 'apk' },
     });
     expect(eas.build.development.developmentClient).toBe(true);
+    // Every profile on a channel of its own.
+    const channels = Object.values<{ channel: string }>(eas.build).map((p) => p.channel);
+    expect(new Set(channels).size).toBe(channels.length);
+  });
+
+  it('the Expo Go workflow publishes to its own branch, which no build channel follows, and forces no sample data', () => {
+    const eas = JSON.parse(read('eas.json'));
     const wf = read('.eas/workflows/expo-go-preview.yml');
     expect(wf).toMatch(/branches: \['claude\/native-app-m12'\]/);
     expect(wf).toMatch(/type: update/);
-    expect(wf).toMatch(/branch: preview/);
     expect(wf).toMatch(/platform: all/);
-    expect(wf).toMatch(/EXPO_PUBLIC_DAASH_FIXTURE: '1'/);
+    const branch = /^\s*branch:\s*(\S+)\s*$/m.exec(wf)?.[1];
+    expect(branch).toBe('expo-go');
+    // A channel follows the branch of its own name: the preview APK (and every other build) never gets these updates.
+    const channels = Object.values<{ channel: string }>(eas.build).map((p) => p.channel);
+    expect(channels).not.toContain(branch);
+    // Expo Go falls back to sample data by itself when nobody is signed in (data/sample.ts).
+    expect(wf).not.toMatch(/EXPO_PUBLIC_DAASH_FIXTURE/);
   });
 
   it('documents the sample data switch', () => {
