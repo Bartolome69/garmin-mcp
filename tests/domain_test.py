@@ -309,6 +309,22 @@ def pace_checks() -> None:
           harder.zones["10k"] == (round(z["10k"][0] * 0.98 / 1) if False else round(261 * 0.99 * 0.98), round(261 * 1.01 * 0.98))
           and easier.zones["10k"] == (round(261 * 0.99 * 1.02), round(261 * 1.01 * 1.02)),
           f"{harder.zones['10k']} {easier.zones['10k']}")
+    hardest, easiest = paces.paces(10, 2610, step=paces.MAX_STEP), paces.paces(10, 2610, step=-paces.MAX_STEP)
+    check("Easier/Harder reaches three steps either way, 2% compounding a step",
+          paces.MAX_STEP == 3 and hardest.zones["10k"] == (round(261 * 0.99 * 0.98 ** 3), round(261 * 1.01 * 0.98 ** 3))
+          and easiest.zones["10k"] == (round(261 * 0.99 * 1.02 ** 3), round(261 * 1.01 * 1.02 ** 3)),
+          f"{hardest.zones['10k']} {easiest.zones['10k']}")
+    check("a pace target's zone is the nearest midpoint within 15 s, else none",
+          paces.zone_of(z["threshold"], z) == "threshold" and paces.zone_of((z["tempo"][0] + 3, z["tempo"][1] + 3), z) == "tempo"
+          and paces.zone_of((600, 620), z) is None and paces.zone_of((250, 260), None) is None)
+    check("re-stepping a target takes its zone's range n steps on; a target in no zone stays",
+          paces.restep(z["threshold"], z, easier.zones) == easier.zones["threshold"]
+          and paces.restep((600, 620), z, easier.zones) is None)
+    check("the words the app's Easier/Harder sends", (paces.step_words(-2), paces.step_words(1), paces.step_words(-3))
+          == ("4% easier", "2% harder", "6% easier"))
+    fixture = json.loads((ROOT / "garmin_mcp" / "domain" / "fixtures" / "paces.json").read_text())["cases"]
+    check("the shared paces fixtures cover every step the app can send",
+          {c["step"] for c in fixture} == set(range(-paces.MAX_STEP, paces.MAX_STEP + 1)))
     d = paces.default_paces()
     check("before a watch is connected: a 10K of 45:00", d.basis == "Based on your 10K of 45:00", d.basis)
     check("a half marathon is named", paces.paces(21.0975, 5400).basis == "Based on your half marathon of 1:30:00")

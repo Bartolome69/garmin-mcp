@@ -5,6 +5,47 @@
    "race_km": 10,
    "race_seconds": 2610,
    "race_date": "2026-10-12",
+   "step": -3,
+   "zones": {
+    "easy": [
+     347,
+     393
+    ],
+    "steady": [
+     317,
+     338
+    ],
+    "marathon": [
+     299,
+     305
+    ],
+    "threshold": [
+     279,
+     285
+    ],
+    "tempo": [
+     290,
+     298
+    ],
+    "10k": [
+     274,
+     280
+    ],
+    "5k": [
+     263,
+     268
+    ],
+    "vo2": [
+     258,
+     266
+    ]
+   },
+   "basis": "Based on your 10K of 43:30 (12 Oct)"
+  },
+  {
+   "race_km": 10,
+   "race_seconds": 2610,
+   "race_date": "2026-10-12",
    "step": -2,
    "zones": {
     "easy": [
@@ -205,6 +246,88 @@
     ]
    },
    "basis": "Based on your 10K of 43:30 (12 Oct)"
+  },
+  {
+   "race_km": 10,
+   "race_seconds": 2610,
+   "race_date": "2026-10-12",
+   "step": 3,
+   "zones": {
+    "easy": [
+     308,
+     348
+    ],
+    "steady": [
+     281,
+     300
+    ],
+    "marathon": [
+     265,
+     270
+    ],
+    "threshold": [
+     248,
+     253
+    ],
+    "tempo": [
+     257,
+     265
+    ],
+    "10k": [
+     243,
+     248
+    ],
+    "5k": [
+     233,
+     238
+    ],
+    "vo2": [
+     229,
+     236
+    ]
+   },
+   "basis": "Based on your 10K of 43:30 (12 Oct)"
+  },
+  {
+   "race_km": 10,
+   "race_seconds": 2700,
+   "race_date": null,
+   "step": -3,
+   "zones": {
+    "easy": [
+     359,
+     406
+    ],
+    "steady": [
+     328,
+     350
+    ],
+    "marathon": [
+     309,
+     316
+    ],
+    "threshold": [
+     288,
+     294
+    ],
+    "tempo": [
+     300,
+     309
+    ],
+    "10k": [
+     284,
+     289
+    ],
+    "5k": [
+     272,
+     278
+    ],
+    "vo2": [
+     267,
+     275
+    ]
+   },
+   "basis": "Based on your 10K of 45:00"
   },
   {
    "race_km": 10,
@@ -412,6 +535,88 @@
    "basis": "Based on your 10K of 45:00"
   },
   {
+   "race_km": 10,
+   "race_seconds": 2700,
+   "race_date": null,
+   "step": 3,
+   "zones": {
+    "easy": [
+     319,
+     360
+    ],
+    "steady": [
+     291,
+     310
+    ],
+    "marathon": [
+     274,
+     280
+    ],
+    "threshold": [
+     256,
+     261
+    ],
+    "tempo": [
+     266,
+     274
+    ],
+    "10k": [
+     252,
+     257
+    ],
+    "5k": [
+     241,
+     246
+    ],
+    "vo2": [
+     236,
+     244
+    ]
+   },
+   "basis": "Based on your 10K of 45:00"
+  },
+  {
+   "race_km": 5,
+   "race_seconds": 1230,
+   "race_date": "2026-09-05",
+   "step": -3,
+   "zones": {
+    "easy": [
+     341,
+     386
+    ],
+    "steady": [
+     312,
+     332
+    ],
+    "marathon": [
+     294,
+     300
+    ],
+    "threshold": [
+     275,
+     280
+    ],
+    "tempo": [
+     285,
+     293
+    ],
+    "10k": [
+     269,
+     275
+    ],
+    "5k": [
+     258,
+     264
+    ],
+    "vo2": [
+     253,
+     261
+    ]
+   },
+   "basis": "Based on your 5K of 20:30 (5 Sep)"
+  },
+  {
    "race_km": 5,
    "race_seconds": 1230,
    "race_date": "2026-09-05",
@@ -615,6 +820,88 @@
     ]
    },
    "basis": "Based on your 5K of 20:30 (5 Sep)"
+  },
+  {
+   "race_km": 5,
+   "race_seconds": 1230,
+   "race_date": "2026-09-05",
+   "step": 3,
+   "zones": {
+    "easy": [
+     303,
+     342
+    ],
+    "steady": [
+     276,
+     295
+    ],
+    "marathon": [
+     261,
+     266
+    ],
+    "threshold": [
+     244,
+     249
+    ],
+    "tempo": [
+     252,
+     260
+    ],
+    "10k": [
+     239,
+     244
+    ],
+    "5k": [
+     229,
+     234
+    ],
+    "vo2": [
+     225,
+     232
+    ]
+   },
+   "basis": "Based on your 5K of 20:30 (5 Sep)"
+  },
+  {
+   "race_km": 21.0975,
+   "race_seconds": 5400,
+   "race_date": "2026-04-26",
+   "step": -3,
+   "zones": {
+    "easy": [
+     326,
+     368
+    ],
+    "steady": [
+     297,
+     317
+    ],
+    "marathon": [
+     280,
+     286
+    ],
+    "threshold": [
+     263,
+     268
+    ],
+    "tempo": [
+     272,
+     280
+    ],
+    "10k": [
+     257,
+     262
+    ],
+    "5k": [
+     247,
+     252
+    ],
+    "vo2": [
+     242,
+     249
+    ]
+   },
+   "basis": "Based on your half marathon of 1:30:00 (26 Apr)"
   },
   {
    "race_km": 21.0975,
@@ -822,6 +1109,88 @@
    "basis": "Based on your half marathon of 1:30:00 (26 Apr)"
   },
   {
+   "race_km": 21.0975,
+   "race_seconds": 5400,
+   "race_date": "2026-04-26",
+   "step": 3,
+   "zones": {
+    "easy": [
+     289,
+     326
+    ],
+    "steady": [
+     264,
+     281
+    ],
+    "marathon": [
+     249,
+     254
+    ],
+    "threshold": [
+     233,
+     238
+    ],
+    "tempo": [
+     241,
+     248
+    ],
+    "10k": [
+     228,
+     233
+    ],
+    "5k": [
+     219,
+     223
+    ],
+    "vo2": [
+     214,
+     221
+    ]
+   },
+   "basis": "Based on your half marathon of 1:30:00 (26 Apr)"
+  },
+  {
+   "race_km": 42.195,
+   "race_seconds": 11700,
+   "race_date": "2026-04-24",
+   "step": -3,
+   "zones": {
+    "easy": [
+     338,
+     383
+    ],
+    "steady": [
+     309,
+     330
+    ],
+    "marathon": [
+     291,
+     297
+    ],
+    "threshold": [
+     273,
+     278
+    ],
+    "tempo": [
+     282,
+     291
+    ],
+    "10k": [
+     267,
+     273
+    ],
+    "5k": [
+     256,
+     261
+    ],
+    "vo2": [
+     251,
+     259
+    ]
+   },
+   "basis": "Based on your marathon of 3:15:00 (24 Apr)"
+  },
+  {
    "race_km": 42.195,
    "race_seconds": 11700,
    "race_date": "2026-04-24",
@@ -1025,6 +1394,88 @@
     ]
    },
    "basis": "Based on your marathon of 3:15:00 (24 Apr)"
+  },
+  {
+   "race_km": 42.195,
+   "race_seconds": 11700,
+   "race_date": "2026-04-24",
+   "step": 3,
+   "zones": {
+    "easy": [
+     300,
+     339
+    ],
+    "steady": [
+     274,
+     292
+    ],
+    "marathon": [
+     258,
+     264
+    ],
+    "threshold": [
+     242,
+     247
+    ],
+    "tempo": [
+     250,
+     258
+    ],
+    "10k": [
+     237,
+     242
+    ],
+    "5k": [
+     227,
+     232
+    ],
+    "vo2": [
+     223,
+     230
+    ]
+   },
+   "basis": "Based on your marathon of 3:15:00 (24 Apr)"
+  },
+  {
+   "race_km": 15,
+   "race_seconds": 3900,
+   "race_date": null,
+   "step": -3,
+   "zones": {
+    "easy": [
+     338,
+     382
+    ],
+    "steady": [
+     308,
+     329
+    ],
+    "marathon": [
+     291,
+     297
+    ],
+    "threshold": [
+     272,
+     277
+    ],
+    "tempo": [
+     282,
+     290
+    ],
+    "10k": [
+     267,
+     272
+    ],
+    "5k": [
+     256,
+     261
+    ],
+    "vo2": [
+     251,
+     258
+    ]
+   },
+   "basis": "Based on your 15 km of 1:05:00"
   },
   {
    "race_km": 15,
@@ -1232,6 +1683,88 @@
    "basis": "Based on your 15 km of 1:05:00"
   },
   {
+   "race_km": 15,
+   "race_seconds": 3900,
+   "race_date": null,
+   "step": 3,
+   "zones": {
+    "easy": [
+     299,
+     338
+    ],
+    "steady": [
+     273,
+     292
+    ],
+    "marathon": [
+     258,
+     263
+    ],
+    "threshold": [
+     241,
+     246
+    ],
+    "tempo": [
+     250,
+     257
+    ],
+    "10k": [
+     236,
+     241
+    ],
+    "5k": [
+     227,
+     231
+    ],
+    "vo2": [
+     222,
+     229
+    ]
+   },
+   "basis": "Based on your 15 km of 1:05:00"
+  },
+  {
+   "race_km": 10,
+   "race_seconds": 3600,
+   "race_date": null,
+   "step": -3,
+   "zones": {
+    "easy": [
+     479,
+     541
+    ],
+    "steady": [
+     437,
+     466
+    ],
+    "marathon": [
+     412,
+     421
+    ],
+    "threshold": [
+     378,
+     386
+    ],
+    "tempo": [
+     400,
+     412
+    ],
+    "10k": [
+     378,
+     386
+    ],
+    "5k": [
+     363,
+     370
+    ],
+    "vo2": [
+     355,
+     366
+    ]
+   },
+   "basis": "Based on your 10K of 1:00:00"
+  },
+  {
    "race_km": 10,
    "race_seconds": 3600,
    "race_date": null,
@@ -1432,6 +1965,47 @@
     "vo2": [
      322,
      332
+    ]
+   },
+   "basis": "Based on your 10K of 1:00:00"
+  },
+  {
+   "race_km": 10,
+   "race_seconds": 3600,
+   "race_date": null,
+   "step": 3,
+   "zones": {
+    "easy": [
+     425,
+     480
+    ],
+    "steady": [
+     388,
+     414
+    ],
+    "marathon": [
+     366,
+     373
+    ],
+    "threshold": [
+     335,
+     342
+    ],
+    "tempo": [
+     354,
+     365
+    ],
+    "10k": [
+     335,
+     342
+    ],
+    "5k": [
+     322,
+     328
+    ],
+    "vo2": [
+     315,
+     325
     ]
    },
    "basis": "Based on your 10K of 1:00:00"

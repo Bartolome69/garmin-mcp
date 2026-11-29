@@ -38,7 +38,7 @@ def paces_cases() -> list[dict]:
              (42.195, 11700, "2026-04-24"), (15, 3900, None), (10, 3600, None)]
     out = []
     for km, secs, when in races:
-        for step in (-2, -1, 0, 1, 2):
+        for step in range(-paces.MAX_STEP, paces.MAX_STEP + 1):   # the app's Easier/Harder reach
             p = paces.paces(km, secs, race_date=date.fromisoformat(when) if when else None, step=step)
             out.append({"race_km": km, "race_seconds": secs, "race_date": when, "step": step,
                         "zones": {z: list(v) for z, v in p.zones.items()}, "basis": p.basis})
