@@ -4,7 +4,8 @@ The calendar is the home, the watch is the output, and the AI is a door. The
 app is the daily place to see, check and lightly adjust the plan that Claude
 or ChatGPT built. It has no chatbot and makes no model calls: "Ask Claude"
 opens Claude with the context filled in. One deliberate, temporary exception:
-the chat pilot below, for the people in `CHAT_PILOT_USER_IDS` only.
+the chat pilot below, for the people in `CHAT_PILOT_USER_IDS` only, and for
+the same people the native app's Coach lines (`coach_lines.py`).
 
 Designs: `design_handoff_daash_mvp_v2` (pass 2, with the desktop screens
 3a to 3c). This file says how the app plugs into what the server already does.
@@ -377,7 +378,9 @@ tokens, latency and cost per request; proposed changes are declined unless
 as `/app/api/*`, registered before the web app's own files. Built from the
 same tool functions and Garmin reads, worked into numbers by the engines in
 `garmin_mcp/domain/` (readiness, load, paces, predict, adjust, proposal,
-onboarding, postrun, connections). No model behind any of it.
+onboarding, postrun, connections). No model behind any number: the Coach's
+lines (below) are the only model text, and only for people who have the
+Coach.
 
 | Route | What |
 |---|---|
@@ -402,10 +405,65 @@ on Garmin, the stored plan still gives its weeks, phases and race day. A
 device request counts in analytics only as a maker from a fixed list; the
 words typed stay in the person's preferences. Errors: 401 signed out, 409
 `{code: "reconnect_needed", provider: "Garmin"}`, a readable `{error}`
-otherwise. Not built yet: the Coach's lines, Plus and purchases, push,
-widgets, profile, crew and memory, Easier/Harder on a session (Plan sends
-`adjustable: false`), and Race moved with a new date (without one it answers
-that nothing needs to change); the app shows its own states for those.
+otherwise. Not built yet: Plus and purchases, push, widgets, profile, crew
+and memory, the builder's Coach note, and Race moved with a new date
+(without one it answers that nothing needs to change); the app shows its own
+states for those.
+
+**Easier/Harder on a session.** Plan sends `detail.adjustable: true` only
+where the server can send it: the person has a plan made in the app (its
+basis gives the zones), the session has steps, isn't done or past, isn't a
+race, strength or rest, has at least one pace target in a zone, and isn't
+already a stepped copy (its description carries "Daash paces stepped.";
+stepping it again could read a neighbouring zone, so Edit instead). The app
+steps the targets itself (`paces.ts`, the twin of `domain/paces.py`) and,
+on confirm, sends one replace with id `adjust:<sid>:<step>` (step -3..3, not
+0) and no workout. The server makes the same numbers: each pace target in a
+zone, read at step 0, takes `paces(basis, step=n)` for that zone; any other
+target stays. A stored session goes through `create_workout`; a Garmin one
+is uploaded as its own JSON with the new `targetValueOne/Two`. Then the copy
+goes on the day and the old one comes off, each write kept on the op row
+(a retry carries on, the same id writes nothing again, and if Garmin won't
+take the old one off the new one comes back off). Named as the app names it
+("Tempo 2 × 6 min, 2% easier", in the plan's tag). A wrong session, day or
+step is refused in words; a session with no pace in a zone answers
+`{refused}`. Counted as `native_adjust_sent` (`step`, `source`).
+
+**The Coach's lines** (`coach_lines.py`). Five text fields, each added last
+to a payload the engines already built, so every number is the same with or
+without them: Today's `readiness.coachLine`, each Plan session's
+`detail.coachNote`, a proposal's `coachNote`, the reveal's `coachNote` and a
+run's `coach.debrief`. Only when the app asks (`?coach=1`, or `"coach":
+true` in the onboarding body), the person has the Coach
+(`chat_pilot.enabled_for`, the same people `/app/api/features` gives chat)
+and a provider key is set; otherwise the field is left out. With the Coach
+it is always there, a string or null, and the app shows "Ask about this"
+for null.
+
+- Made from a small copy of what the screen already shows (never Garmin,
+  never a series), through `chat_pilot.complete` with the chat's provider,
+  model and key, no tools, at most `COACH_LINE_MAX_TOKENS` (160).
+- Guarded: `coach_guard` (no cause, medical advice, diagnosis or certainty;
+  no number it wasn't given), no exclamation marks, markdown, emoji or line
+  breaks, no mention of AI or an assistant, sentence case, within the
+  surface's length (2 sentences and 160 characters on Today, 200 on Plan,
+  220 for a proposal or the reveal, 3 and 300 for a run). A finding is sent
+  back once as "Avoid: ..."; a second one is null.
+- Never waited on long: Today 1.5 s, a proposal 2.5 s, the reveal 3 s (it's
+  never asked for again), a run 2 s, Plan not at all (up to four notes for
+  the next week started per load). Past its budget the call carries on in
+  the background (`COACH_LINE_TIMEOUT_S`, 8) and the line is there on the
+  next load. Any error is null, never a failed screen.
+- Kept in memory, bounded: 3,000 lines (Today 3 h, Plan 24 h, proposal and
+  reveal 1 h, run 30 days; a null for 10 minutes), keyed by the person, the
+  surface and its inputs; at most `COACH_LINE_CONCURRENCY` (4) calls at once
+  and 64 in flight. `COACH_LINE_DAILY_CAP` (40) model calls a person a
+  London day, retries included; cache hits are free. Separate from the
+  chat's `CHAT_DAILY_MESSAGE_CAP`.
+- Counted as `coach_line_made` (`surface`, `outcome`: ok, guarded, timeout,
+  error, cap, busy or cached, `regenerated`, `latency_ms`, tokens,
+  `est_cost_usd`, `model`, `provider`) and logged with the same numbers.
+  Never the text, never an id.
 
 ## Running it locally
 
