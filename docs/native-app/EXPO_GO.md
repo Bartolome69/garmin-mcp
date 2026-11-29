@@ -1,7 +1,9 @@
 # Running Daash in Expo Go
 
 The native app runs in the store **Expo Go** app (SDK 58) on a phone, end to end, on
-sample data. Purchases, widgets and remote push need a development build (below).
+sample data. The Android preview APK is different: it starts the new-runner flow against
+the live API, with Daash's real sign-in (below). Purchases, widgets and remote push need a
+development build.
 
 ## From your phone (no computer)
 
@@ -16,24 +18,38 @@ through the Expo workflow in `mobile/.eas/workflows/expo-go-preview.yml`.
   tab after linking; if it fails, the computer route below still works.
 
 1. On expo.dev, open the project, then **Updates**.
-2. Open the latest update on branch **preview**, and open it in Expo Go (or scan its QR
+2. Open the latest update on branch **expo-go**, and open it in Expo Go (or scan its QR
    code from another screen: the Camera app on iOS, Expo Go itself on Android).
 3. The **Workflows** tab shows each run; a new push publishes a new update in a few
    minutes. Close and reopen the app in Expo Go to load the newest one.
 
-The workflow publishes with `EXPO_PUBLIC_DAASH_FIXTURE=1`, so every update on **preview**
-runs on sample data, in Expo Go and in the preview APK alike.
+The workflow publishes to its own branch, **expo-go**, which no build channel follows, so
+these updates never reach the preview APK or a store build. It sets no sample data flag:
+Expo Go falls back to sample data by itself when nobody is signed in on the phone.
+(Until milestone 13 it published to **preview** with the flag, which is why a fresh preview
+APK opened on sample data.)
 
 ## Android preview APK (installs without Expo Go)
 
-The `preview` profile in `mobile/eas.json` builds an APK on the `preview` channel, with
-`EXPO_PUBLIC_DAASH_FIXTURE=1` (the APK has no working sign-in yet). It loads the same updates
-as Expo Go, so later pushes reach it without a new build.
+The `preview` profile in `mobile/eas.json` builds an APK on the `preview` channel. A fresh
+install opens on the welcome and runs the new-runner flow against the live API
+(`https://mcp.garmin.daash.run`): Sign in, or Set up my plan → goal → import (Connect Garmin
+runs Daash's sign-in, with Garmin's behind it) or four questions → the plan → week 1 through
+the confirm sheet → landed. No sample data, ever: a build on the `preview` or `production`
+channel ignores `EXPO_PUBLIC_DAASH_FIXTURE` (`src/data/sample.ts`), so a screen whose
+endpoint isn't on the server yet says it couldn't load, never shows the persona.
 
 ```sh
 cd mobile
 eas login
 eas build --platform android --profile preview --non-interactive --no-wait
+```
+
+An APK on sample data, when someone asks for one, is the `sample` profile: its own `sample`
+channel and `EXPO_PUBLIC_DAASH_FIXTURE=1`, labelled "Sample data" on Today and You.
+
+```sh
+eas build --platform android --profile sample --non-interactive --no-wait
 ```
 
 EAS makes an Android keystore on the first build. When the build finishes, open its page on
@@ -51,16 +67,31 @@ npx expo start            # add --tunnel if the phone isn't on the same Wi-Fi
 Scan the QR code with Expo Go (Android) or the Camera app (iOS). The dev server bundle is
 a development build of the JavaScript (`__DEV__`), so it also falls back to the fixtures.
 
+## Sign-in
+
+Daash's own OAuth (the web app's, `garmin_mcp/app/app.js`), from the app: PKCE, an
+`expo-web-browser` auth session on `/authorize` for the first-party client `daash-app`,
+back to `daash://oauth/callback`, then `/token`. Access and refresh tokens live in
+expo-secure-store and refresh by themselves (`src/api/tokens.ts`).
+
+- It needs the server to accept `daash://oauth/callback` for `daash-app` (the server half
+  of milestone 13, `garmin_mcp/oauth.py`). Until that's deployed, Sign in ends on the
+  server's "invalid redirect" page and the app says the sign-in didn't complete.
+- Not in Expo Go: Expo Go doesn't own the `daash` scheme, so the browser can't hand the
+  code back. Sign in from the APK (or a development build).
+
 ## Sample data
 
-The native endpoints are mostly `TODO(server)` and native sign-in can't hand the app a
-token yet, so in Expo Go the app runs on the fixtures (the London persona):
+In Expo Go the app runs on the fixtures (the London persona):
 
-- **On** when the bundle was made with `EXPO_PUBLIC_DAASH_FIXTURE=1`, or when running in
-  Expo Go with no signed-in token on the phone at launch (the default for the Expo Go
-  preview).
+- **On** in Expo Go with no signed-in token on the phone at launch (the Expo Go preview),
+  and in a bundle made with `EXPO_PUBLIC_DAASH_FIXTURE=1` that isn't on the `preview` or
+  `production` channel (the `sample` profile, a local run).
 - **Off** when a token is on the phone at launch (the real sign-in and data paths, as in
-  a store build), or outside Expo Go without the switch.
+  a store build), outside Expo Go without the switch, and always on the `preview` and
+  `production` channels.
+- Development builds (`__DEV__`) also fall back to the fixtures when the server can't
+  answer, without the label.
 - To switch it on for a local run: copy `mobile/.env.example` to `mobile/.env` (it's
   git-ignored), keep `EXPO_PUBLIC_DAASH_FIXTURE=1`, and restart `npx expo start -c`.
   Remove the line (or set it to anything else) to switch it off.

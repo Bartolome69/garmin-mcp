@@ -1584,3 +1584,79 @@ snapshots changed for the header roles, live regions and the readable column (co
 plan, run, connections, plus, watch). Jest restarts a worker over 1.2 GB: the full suite
 reached the container's memory limit once, and still does without it (review fixes).
 `src/matrix/states.test.tsx` and `src/testing/a11y.test.tsx` came with the review fixes.
+
+## Milestone 13: a fresh install signs in and runs against the live API, 29 Nov
+
+### Why the preview APK opened on sample data
+
+- `mobile/eas.json`'s `preview` profile set `EXPO_PUBLIC_DAASH_FIXTURE=1` on purpose (the
+  app had no working sign-in), so `sampleData()` was always true: `/` went straight to Today,
+  skipping onboarding and the sign-in wall, and every source fell back to the persona.
+- The Expo Go workflow published an update with the same flag to branch `preview` on every
+  push. The preview APK's channel `preview` follows that branch, and `runtimeVersion` is the
+  app version, so even an APK rebuilt without the flag would have downloaded the sample-mode
+  update on its next launch.
+- And sign-in couldn't work anyway: `openGarminSignIn()` opened `/connect?app=native` in a
+  browser, which never hands a token back, and nothing called `setAccessToken`.
+
+### What changed
+
+- **Builds.** `preview` has no flag. A `sample` profile (channel `sample`) keeps it for when
+  someone asks for sample data. The workflow publishes to its own branch `expo-go`, which no
+  build channel follows, with no flag (Expo Go falls back by itself when nobody is signed
+  in). Belt and braces: a build on the `preview` or `production` channel ignores the flag
+  (`data/sample.ts` reads the channel from expo-updates), so neither a mistaken build nor an
+  update can open a fresh install on the persona. `src/expoGo.test.ts` checks the profiles
+  and that the workflow's branch is no build's channel; `src/firstLaunch.test.tsx` checks a
+  fresh preview build opens on the welcome and that no source falls back.
+- **Sign-in** (`api/auth.ts`, `api/tokens.ts`): Daash's own OAuth, as the web app does it.
+  PKCE verifier (32 random bytes) and state (16) from expo-crypto; the pending sign-in is
+  kept in SecureStore (`daash.pkce`) so it can finish if Android stops the app while Custom
+  Tabs is open. `/authorize` for `daash-app` with redirect `daash://oauth/callback` in
+  `WebBrowser.openAuthSessionAsync`; the code and verifier go to `/token`. Tokens in
+  SecureStore (`daash.access`, `daash.refresh`, `daash.expires`) with a copy in memory.
+  `expo-web-browser` and `expo-crypto` at 58.0.8 (what SDK 58's Expo Go ships), not
+  `expo-auth-session`: two calls are enough.
+- **Refresh** (`api/client.ts`, `features/coach/api.ts`): a token with under a minute left
+  refreshes before the request; a `401` refreshes once and retries once (a `401` means the
+  server read nothing, so a POST may go again). One refresh at a time, shared, because
+  rotation retires the refresh token. A refused refresh (`400`/`401`) clears the tokens and
+  is NotSignedIn; a refresh that can't reach the server is Offline and signs nobody out.
+- **The link back.** `+native-intent.tsx` keeps the router still when the sign-in waiting in
+  this process takes the link itself. When Android restarted the app for it,
+  `app/oauth/callback.tsx` finishes the exchange from SecureStore (single use: the pending
+  entry goes before the POST) and goes back to the step that asked (`/today`, which also
+  marks the phone onboarded, `/onboarding/paces`, `/onboarding/reveal`,
+  `/you/connections`). Onboarding keeps its goal and paces in kv (`onboarding.draft`) while
+  it runs, so a restart doesn't lose them; finishing and signing out remove it.
+- **Call sites.** Welcome's Sign in (then onboarded, Today), the import step (signs in when
+  not connected or Garmin's login expired, then reads the runs without another tap), the
+  reveal's Connect Garmin (then makes the plan), Connections' Connect Garmin and Reconnect,
+  and the signed-out and reconnect states (`LoadState`, `FailureBanner`; then a reload).
+  A cancelled sign-in says "Sign-in cancelled."; any other failure "That sign-in didn't
+  complete. Try again." "I've signed in" stays as a fallback.
+- **Sign out** revokes the refresh token (best effort, 5 s) before clearing the phone.
+  **Delete account** (You › Privacy) is the web app's existing `POST /app/api/you/delete
+  {confirm: "delete"}` behind a confirm, then a local sign out; a refusal keeps the account.
+- **Sources** already called the contract's `/app/api/v1/*` routes with its shapes;
+  `src/api/contract.test.ts` pins each one (method, path, query, body, bearer, the answer
+  as read) as a release build, and `src/live.flows.test.tsx` runs a fresh preview install
+  end to end against a stand-in of the live API, from the welcome to week 1 on the watch.
+
+### Defaults taken
+
+- *One client id.* The native app is `daash-app` too, so `issue_for_app`, "app opened"
+  checks, analytics and the handoff and email-code sign-ins treat it as the app unchanged.
+- *A restart mid sign-in from Welcome* lands on Today, onboarded (a sign-in is the account).
+- *Expo Go can't sign in*: it doesn't own the `daash` scheme. Sign in from the APK.
+- *Not wired:* `X-Daash-Fresh: 1` on pull to refresh (`getJson(..., { fresh: true })` sends it;
+  the resource hook doesn't say which refresh is a pull yet).
+
+### Depends on the server half
+
+The redirect registration and first-party skip (`garmin_mcp/oauth.py`, `hosted.py`) and the
+`/app/api/v1/*` routes are the server stage of this milestone, in their own PR. Until it's
+deployed, Sign in in the APK ends on the server's invalid-redirect page and the app says the
+sign-in didn't complete; once signed in, a route that isn't there yet shows its screen's
+error state, never sample numbers.
+
