@@ -1693,11 +1693,17 @@ hid Easier / Harder unless `detail.adjustable`; what changed here:
   already-stepped copy is changed with Edit).
 - **No "Remove from watch" toast after new targets**: removing the new version wouldn't put
   the old targets back. Send the targets you want instead.
+- **One Easier / Harder at a time** (review fix): while one is sending or waiting to retry,
+  and once it's through until the plan has the server's new version, the session screen
+  shows no Easier / Harder row, so a second change can't follow the first onto the watch
+  (the server also refuses or ignores it; this stops it being sent at all). A refusal ends
+  the change and the row comes back.
 - Tests: `api/contract.test.ts` (the five Coach fields as string or null with the same
   numbers; `adjustable`; the adjust op's exact body for steps −3 to 3, no workout; a
   refusal), `live.flows.test.tsx` (Easier → confirm sheet → the one `/watch/ops` call a
   stand-in server checks as the real one does → the new version on the same screen; no row
-  without `adjustable` or a basis; a refusal shown, not retried), `watch/queue.test.ts`
+  without `adjustable` or a basis; a refusal shown, not retried, and the row back; no second
+  change while the first is sending or before the plan catches up), `watch/queue.test.ts`
   (`replacedBy`), `coach/lines.test.ts` (the server's labelled corpus).
 
 Not changed: the builder's Coach note has no server endpoint and stays development-only.
