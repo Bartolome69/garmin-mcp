@@ -427,6 +427,47 @@ def crew_unit_checks() -> None:
           and chat_pilot.crew_confirm("update_crew", {"crew_name": "X", "confirm": True}) == {"crew_name": "X"}
           and chat_pilot.crew_confirm("update_crew", {"group_link": "new"}) == {"group_link": "new", "confirm": True}
           and chat_pilot.crew_confirm("update_crew", {"group_link": "off", "confirm": True}) == {"group_link": "off"})
+    blank = {"your_name": "Dana", "code": " ", "start_new_crew": True}
+    check("a blank code is no code: stored as the start its card says",
+          chat_pilot.crew_confirm("join_crew", blank) == {"your_name": "Dana", "start_new_crew": True}
+          and chat_pilot.crew_summary("join_crew", chat_pilot.crew_confirm("join_crew", blank), None)
+          .startswith("Start a new crew called “Dana's crew”"))
+    spaced = chat_pilot.crew_summary("join_crew", {"your_name": "  Dana   Marie ", "crew_name": " Dawn \n patrol "}, None)
+    check("a card shows names as the crew keeps them", spaced.startswith(
+        "Start a new crew called “Dawn patrol”, with you in it as “Dana Marie”."), spaced)
+    long_crew, long_you = "The Wednesday Morning Riverside Social Runners Club", "Dana Marie Fitzgerald-Okonkwo"
+    check("a name longer than the crew keeps is asked for again, not cut short after Confirm",
+          "up to 40 characters" in (chat_pilot._crew_problem("join_crew", {"your_name": "Dana", "crew_name": long_crew,
+                                                                           "start_new_crew": True}, None) or "")
+          and "up to 24 characters" in (chat_pilot._crew_problem("join_crew", {"your_name": long_you,
+                                                                               "start_new_crew": True}, None) or "")
+          and "up to 40 characters" in (chat_pilot._crew_problem("update_crew", {"crew_name": long_crew}, mine) or "")
+          and "up to 24 characters" in (chat_pilot._crew_problem("update_crew", {"your_name": long_you}, mine) or ""))
+    # A card is for the crew it was proposed for: checked again on Confirm.
+    a = {"crew_id": "a1", "name": "Tuesday Runners", "members": 3, "you_started_it": False}
+    b = {"crew_id": "b2", "name": "Sunday Long", "members": 2, "you_started_it": False}
+    leave_pin = chat_pilot.crew_pin("leave_crew", {"confirm": True}, a)
+    check("a stored crew change carries the crew it was for, and the call is otherwise as the card says",
+          leave_pin == {"confirm": True, "_crew": {"in": "a1", "name": "Tuesday Runners", "alone": False, "owner": False}},
+          str(leave_pin))
+    check("on Confirm, a card for one crew doesn't run in another",
+          chat_pilot.crew_still("leave_crew", leave_pin["_crew"], {}, b)
+          == "That card was for “Tuesday Runners”; you're now in “Sunday Long”. Ask again."
+          and chat_pilot.crew_still("leave_crew", leave_pin["_crew"], {}, a) is None)
+    rename = chat_pilot.crew_pin("update_crew", {"crew_name": "Dawn patrol"}, a)["_crew"]
+    check("nor a rename, nor any change once they've left",
+          "you're now in “Sunday Long”" in (chat_pilot.crew_still("update_crew", rename, {}, b) or "")
+          and "not in a crew now" in (chat_pilot.crew_still("update_crew", rename, {}, None) or ""))
+    check("nor a join once they're in a crew", "you're now in “Sunday Long”" in (
+        chat_pilot.crew_still("join_crew", chat_pilot.crew_pin("join_crew", {"your_name": "T", "start_new_crew": True},
+                                                               None)["_crew"], {}, b) or ""))
+    check("a leave whose card said who takes over doesn't run once that's changed",
+          "has changed since that card" in (chat_pilot.crew_still("leave_crew", leave_pin["_crew"], {},
+                                                                  {**a, "members": 1}) or "")
+          and "has changed since that card" in (chat_pilot.crew_still("leave_crew", leave_pin["_crew"], {},
+                                                                      {**a, "you_started_it": True}) or ""))
+    check("and a stored crew change without its crew doesn't run", chat_pilot.crew_still("leave_crew", None, {}, a)
+          == "That card is out of date. Ask again.")
     check("the crew's Coach questions are in the person's words, with no ids",
           all(in_their_words(q) for q in (app_routes.CREW_START_COACH, app_routes.CREW_JOIN_COACH,
                                            app_routes.CREW_WEEK_COACH.format(week="this"))))
@@ -488,6 +529,11 @@ def crew_checks(client: TestClient, bart_who: tuple, tom_who: tuple, other_who: 
           str(scripted.results[0]))
 
     cards, scripted = propose(bart, [("join_crew", {"your_name": "Bart", "start_new_crew": True,
+                                                    "crew_name": "The Wednesday Morning Riverside Social Runners Club"})])
+    check("nor a crew name longer than the crew keeps", cards == [] and "up to 40 characters" in scripted.results[0][0][1],
+          str(scripted.results[0]))
+
+    cards, scripted = propose(bart, [("join_crew", {"your_name": "Bart", "start_new_crew": True,
                                                     "usual_times": ["weekday_morning"]})], "Start a crew for me")
     check("starting a crew is a card that says so", len(cards) == 1
           and cards[0]["text"].startswith("Start a new crew called “Bart's crew”, with you in it as “Bart”.")
@@ -508,9 +554,16 @@ def crew_checks(client: TestClient, bart_who: tuple, tom_who: tuple, other_who: 
     cards, scripted = propose(bart, [("join_crew", {"your_name": "Bart", "start_new_crew": True})])
     check("already in one: another start isn't proposed", cards == [] and "already in Bart's crew" in scripted.results[0][0][1])
 
+    cards, scripted = propose(tom, [("join_crew", {"your_name": "Tom", "code": "DC-ZZZZ"})], "Join my friend's crew")
+    check("a code no crew has isn't proposed: the model is told to check it", cards == []
+          and "No crew has the code DC-ZZZZ" in scripted.results[0][0][1] and scripted.results[0][0][2] is True,
+          str(scripted.results[0]))
+    cards, scripted = propose(tom, [("join_crew", {"your_name": "bart", "code": code})], "Join my friend's crew")
+    check("nor a join under a name someone in the crew already has", cards == []
+          and "already called bart" in scripted.results[0][0][1], str(scripted.results[0]))
     cards, _ = propose(tom, [("join_crew", {"your_name": "Tom", "code": code.lower().replace("-", " ")})], "Join my friend's crew")
-    check("joining with a friend's code is a card naming the code", len(cards) == 1
-          and cards[0]["text"].startswith(f"Join the crew with the code {code}, where you'll be “Tom”.")
+    check("joining with a friend's code is a card naming the crew and the code", len(cards) == 1
+          and cards[0]["text"].startswith(f"Join “Bart's crew” ({code}), where you'll be “Tom”.")
           and "Nothing else from Garmin is shared" in cards[0]["text"], str(cards))
     check("not joined before Confirm", mine_for(tom_token, tom_email) is None)
     done = confirm(tom, cards[0]["id"])
@@ -552,8 +605,11 @@ def crew_checks(client: TestClient, bart_who: tuple, tom_who: tuple, other_who: 
     stored = store.chat_message(cards[0]["id"], bart_person) if cards else {}
     check("the crew's page is a card saying who can see what", len(cards) == 1
           and "Anyone with its link can see" in cards[0]["text"], str(cards))
-    check("stored with the yes the card stands for", (stored or {}).get("args") == {"group_link": "on", "confirm": True},
-          str((stored or {}).get("args")))
+    stored_args = dict((stored or {}).get("args") or {})
+    pin = stored_args.pop("_crew", None)
+    check("stored with the yes the card stands for, and the crew it was for",
+          stored_args == {"group_link": "on", "confirm": True} and (pin or {}).get("name") == "Sunday Club"
+          and bool((pin or {}).get("in")), str((stored or {}).get("args")))
     done = confirm(bart, cards[0]["id"])
     check("Confirm turns it on and gives the link", done.get("status") == "done" and "/crew/" in done.get("message", ""),
           str(done))
@@ -563,18 +619,48 @@ def crew_checks(client: TestClient, bart_who: tuple, tom_who: tuple, other_who: 
           and cards[0]["text"].startswith("Leave “Sunday Club”. The crew stops seeing your runs at once"), str(cards))
     client.post("/app/api/chat/action", headers=tom, json={"id": cards[0]["id"], "decision": "decline"})
     check("Decline leaves them in it", (mine_for(tom_token, tom_email) or {}).get("name") == "Sunday Club")
+    stale_leave, _ = propose(tom, [("leave_crew", {})], "Leave the crew")
     cards, _ = propose(tom, [("leave_crew", {})], "Leave the crew")
     stored = store.chat_message(cards[0]["id"], store.email_fingerprint(tom_email)) if cards else {}
-    check("asked without confirm, it's still a card, stored with the card's confirm",
-          len(cards) == 1 and (stored or {}).get("args") == {"confirm": True}, str((stored or {}).get("args")))
+    stored_args = dict((stored or {}).get("args") or {})
+    pin = stored_args.pop("_crew", None)
+    check("asked without confirm, it's still a card, stored with the card's confirm and the crew it was for",
+          len(cards) == 1 and stored_args == {"confirm": True} and (pin or {}).get("name") == "Sunday Club",
+          str((stored or {}).get("args")))
     done = confirm(tom, cards[0]["id"])
     check("Confirm leaves, once", done.get("status") == "done" and mine_for(tom_token, tom_email) is None
           and done.get("message") == "Done. You've left “Sunday Club”." and mine_for(bart_token, bart_email)["members"] == 1,
           str(done))
+
+    # A card waits up to a day: if the person is in another crew by the time they tap it, it doesn't run there.
+    carol = crews.use(crews.Member("crew-test-carol"))
+    try:
+        carols = crews.start("Carol's lot", "Carol")
+    finally:
+        crews.reset(carol)
+    tom_member = crews.use(crews.Member(crews.member_key(tom_token, store.email_fingerprint(tom_email))))
+    try:
+        crews.join(carols["code"], "Tom")
+    finally:
+        crews.reset(tom_member)
+    done = client.post("/app/api/chat/action", headers=tom, json={"id": stale_leave[0]["id"], "decision": "confirm"}).json()
+    check("an old leave card for one crew doesn't leave the crew they're in now", done.get("status") == "failed"
+          and "That card was for “Sunday Club”; you're now in “Carol's lot”. Ask again." in (done.get("message") or "")
+          and (mine_for(tom_token, tom_email) or {}).get("name") == "Carol's lot"
+          and (mine_for(tom_token, tom_email) or {}).get("members") == 2, str(done))
+
     cards, _ = propose(bart, [("leave_crew", {})], "Leave")
     check("the last one out is told the crew goes with them", len(cards) == 1 and "the crew is deleted too" in cards[0]["text"],
           str(cards))
-    client.post("/app/api/chat/action", headers=bart, json={"id": cards[0]["id"], "decision": "decline"})
+    dan = crews.use(crews.Member("crew-test-dan"))
+    try:
+        crews.join(code, "Dan")
+    finally:
+        crews.reset(dan)
+    done = confirm(bart, cards[0]["id"])
+    check("and if someone joins before they tap it, it doesn't run: the card no longer says what leaving does",
+          done.get("status") == "failed" and "has changed since that card" in (done.get("message") or "")
+          and (mine_for(bart_token, bart_email) or {}).get("members") == 2, str(done))
     check("crew changes are counted like the others", any(e["properties"].get("tool") == "join_crew" and e["properties"].get("ok")
                                                           for e in posted("chat_write_confirmed")))
 

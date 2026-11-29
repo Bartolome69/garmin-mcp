@@ -204,6 +204,7 @@ PREVIEWED = ("delete_workout", "remove_plan")
 # stored call carries it (crew_confirm).
 CARD_CONFIRMS = ("update_crew", "leave_crew")
 CREW_TOOLS = ("get_crew", "join_crew", "update_crew", "leave_crew")
+CREW_WRITES = ("join_crew", "update_crew", "leave_crew")
 WRITE_NOTE = (" In this app nothing changes when you call this: the user sees a card with what it will do and "
               "taps Confirm, so describe it as proposed, not done.")
 CONFIRM_NOTE = " Leave out confirm: the card's Confirm is the user's yes."
@@ -333,15 +334,32 @@ def _crew_problem(name: str, args: Mapping[str, Any], mine: Mapping[str, Any] | 
     if not (name == "update_crew" and str(args.get("club_run_day") or "").strip().lower() == "none"):
         crews._clean_club(args.get("club_run_day"), args.get("club_run_time"), args.get("club_run_km"),
                           args.get("club_run_place"))
+    too_long = _crew_name_problem(args)
     if name == "join_crew":
         if mine:
             return (f"The user is already in {mine['name']}, and a person is in one crew at a time: update_crew "
                     "changes their details there, and leave_crew comes first to join or start another.")
-        if not str(args.get("code") or "").strip() and not (args.get("start_new_crew") or args.get("crew_name")):
+        code = str(args.get("code") or "").strip()
+        if not code and not (args.get("start_new_crew") or args.get("crew_name")):
             return "join_crew needs the invite code a friend sent, or start_new_crew true to start a crew."
         if not str(args.get("your_name") or "").strip():
             return "join_crew needs the name the crew will call the user (your_name). Ask them."
+        if too_long:
+            return too_long
+        if code:
+            # The crew the code names, looked up now, so a card never offers a join that can't happen.
+            crew = crews.find(code, args.get("your_name"))
+            if crew is None:
+                return f"No crew has the code {crews._clean_code(code)}. Ask the user to check it with whoever sent it."
+            if crew["full"]:
+                return f"{crew['name']} is full: a crew has up to {crews.MAX_MEMBERS} people."
+            if crew["name_taken"]:
+                return (f"Someone in {crew['name']} is already called "
+                        f"{_crew_text(args['your_name'], crews.MEMBER_NAME_MAX)}. "
+                        "Ask the user for another name, such as with an initial.")
         return None
+    if too_long:
+        return too_long
     if not mine:
         return "The user isn't in a crew. join_crew joins one with a friend's code, or starts one."
     if name == "leave_crew":
@@ -361,13 +379,73 @@ def _crew_problem(name: str, args: Mapping[str, Any], mine: Mapping[str, Any] | 
     return None
 
 
+def _crew_text(value: Any, limit: int) -> str:
+    """A name as the crew will keep it (crews._clean_name): spaces collapsed, cut to its limit."""
+    try:
+        return crews._clean_name(value, "", limit)
+    except crews.CrewError:
+        return ""
+
+
+def _crew_name_problem(args: Mapping[str, Any]) -> str | None:
+    """A name longer than the crew keeps: asked for again rather than cut short after Confirm."""
+    for key, limit, what in (("crew_name", crews.CREW_NAME_MAX, "A crew's name"),
+                             ("your_name", crews.MEMBER_NAME_MAX, "The name the crew calls the user")):
+        value = args.get(key)
+        if value is not None and len(re.sub(r"\s+", " ", str(value)).strip()) > limit:
+            return f"{what} is up to {limit} characters. Ask the user for a shorter one."
+    return None
+
+
 def crew_confirm(name: str, args: Mapping[str, Any]) -> dict[str, Any]:
-    """The stored call for a crew change: the model's arguments, with the confirm the card stands for."""
+    """The stored call for a crew change: the model's arguments as the change will read them, with
+    the confirm the card stands for."""
     out = {k: v for k, v in args.items() if k != "confirm"}
+    if name == "join_crew" and "code" in out and not str(out.get("code") or "").strip():
+        # A blank code is no code: server.join_crew would try it as one ("DC-") while the card says start.
+        out.pop("code")
     if name == "leave_crew" or (name == "update_crew"
                                 and str(out.get("group_link") or "").strip().lower() in ("on", "new")):
         out["confirm"] = True
     return out
+
+
+# The crew a stored change was proposed for travels with it and is checked again on Confirm:
+# a card can wait up to a day, and the person may have left, joined or changed crews meanwhile.
+CREW_PIN = "_crew"
+
+
+def crew_pin(name: str, args: Mapping[str, Any], mine: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The stored call with the crew it was proposed for, and what its card said about that crew."""
+    pin: dict[str, Any] = {"in": mine.get("crew_id") if mine else None, "name": mine.get("name") if mine else None}
+    if name == "leave_crew" and mine:
+        pin["alone"] = mine.get("members", 0) <= 1
+        pin["owner"] = bool(mine.get("you_started_it"))
+    if name == "join_crew" and str(args.get("code") or "").strip():
+        crew = crews.find(args["code"])
+        pin["to"] = crew["crew_id"] if crew else None
+    return {**args, CREW_PIN: pin}
+
+
+def crew_still(name: str, pin: Any, args: Mapping[str, Any], now: Mapping[str, Any] | None) -> str | None:
+    """Why a crew card can't run as it said, now that Confirm is tapped, or None."""
+    if not isinstance(pin, Mapping):
+        return "That card is out of date. Ask again."
+    was, now_in = pin.get("in"), (now or {}).get("crew_id")
+    if was != now_in:
+        if was is None:
+            return f"That card was for joining a crew, and you're now in “{now['name']}”. Ask again."
+        if now is None:
+            return f"That card was for “{pin.get('name')}”, and you're not in a crew now. Ask again."
+        return f"That card was for “{pin.get('name')}”; you're now in “{now['name']}”. Ask again."
+    if name == "leave_crew" and (pin.get("alone") != ((now or {}).get("members", 0) <= 1)
+                                 or pin.get("owner") != bool((now or {}).get("you_started_it"))):
+        return f"Who's in “{now['name']}” has changed since that card, so leaving does something else now. Ask again."
+    if name == "join_crew" and "to" in pin:
+        crew = crews.find(args.get("code"))
+        if crew is None or crew["crew_id"] != pin["to"]:
+            return "The crew with that code has changed since the card. Ask again."
+    return None
 
 
 # Keys only the cards and the app draw from: never worth a model's tokens.
@@ -614,15 +692,20 @@ def crew_summary(name: str, args: Mapping[str, Any], mine: Mapping[str, Any] | N
     """What a crew change will do (Nov 29): start a crew called X, join with code Y, change this, leave."""
     called = mine.get("name") if mine else None
     if name == "join_crew":
-        you = str(args.get("your_name") or "").strip()
+        you = _crew_text(args.get("your_name"), crews.MEMBER_NAME_MAX)
         times, club = _times_text(args.get("usual_times")), _club_text(args)
         code = str(args.get("code") or "").strip()
         if code:
-            # As crews.join reads it: "dc 7q4m" is DC-7Q4M.
-            bare = re.sub(r"[^A-Z0-9]", "", code.upper())
-            said = f"Join the crew with the code DC-{bare[2:] if bare.startswith('DC') else bare}, where you'll be “{you}”."
+            # As crews.join reads it ("dc 7q4m" is DC-7Q4M), naming the crew the code is for.
+            try:
+                crew = crews.find(code)
+            except Exception:  # noqa: BLE001 - no crews here: the code alone still says it
+                crew = None
+            said = (f"Join “{crew['name']}” ({crew['code']}), where you'll be “{you}”." if crew else
+                    f"Join the crew with the code {crews._clean_code(code)}, where you'll be “{you}”.")
         else:
-            crew_name = str(args.get("crew_name") or "").strip() or f"{you}'s crew"
+            crew_name = (_crew_text(args.get("crew_name"), crews.CREW_NAME_MAX)
+                         or _crew_text(f"{you}'s crew", crews.CREW_NAME_MAX))
             said = f"Start a new crew called “{crew_name}”, with you in it as “{you}”."
             said += f" Its club run: {club}." if club else ""
             said += " You get a code to share with friends so they can join."
@@ -648,13 +731,13 @@ def crew_summary(name: str, args: Mapping[str, Any], mine: Mapping[str, Any] | N
         return f"Turn off {where}'s page. Its link stops working."
     parts = []
     if args.get("your_name") is not None:
-        parts.append(f"call you “{str(args['your_name']).strip()}” in the crew")
+        parts.append(f"call you “{_crew_text(args['your_name'], crews.MEMBER_NAME_MAX)}” in the crew")
     if args.get("usual_times") is not None:
         parts.append(f"set your usual running times to {_times_text(args['usual_times']) or 'none'}")
     if args.get("goes_to_club_run") is not None:
         parts.append("say you go to the club run" if args["goes_to_club_run"] else "say you don't go to the club run")
     if args.get("crew_name") is not None:
-        parts.append(f"rename the crew to “{str(args['crew_name']).strip()}”")
+        parts.append(f"rename the crew to “{_crew_text(args['crew_name'], crews.CREW_NAME_MAX)}”")
     if str(args.get("club_run_day") or "").strip().lower() == "none":
         parts.append("drop the club run")
     elif _club_text(args):
@@ -1408,9 +1491,10 @@ class Turn:
                 args["confirm"] = preview.get("name") or ""
             else:
                 args["confirm"] = preview.get("label") or args.get("label")
-        if name in CARD_CONFIRMS:
-            # The card's Confirm is the yes that confirm stands for in MCP: stored with the call.
-            args = crew_confirm(name, args)
+        if name in CREW_WRITES:
+            # The card's Confirm is the yes that confirm stands for in MCP: stored with the call, and
+            # with the crew it was proposed for, checked again on Confirm.
+            args = crew_pin(name, crew_confirm(name, args), crews.mine())
         summary = await summarise(name, args, plan, preview)
         action_id = store.chat_add(thread, self.person, "action", "pending", summary, tool=name, args=args)
         _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True})
@@ -1453,6 +1537,11 @@ async def execute(name: str, args: Mapping[str, Any]) -> dict[str, Any]:
         fn = _fn(name)
         if name not in WRITES or fn is None:
             return {"error": f"Unknown change {name}."}
+        if name in CREW_WRITES:
+            args = dict(args)
+            stale = crew_still(name, args.pop(CREW_PIN, None), args, crews.mine())
+            if stale:
+                return {"error": stale}
         return await fn(**args)
     except app_routes.EditError as exc:
         return {"error": str(exc)}

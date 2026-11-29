@@ -212,7 +212,27 @@ def mine() -> dict[str, Any] | None:
         if row is None:
             return None
         count = conn.execute("SELECT COUNT(*) FROM crew_members WHERE crew_id = ?", (row[0],)).fetchone()[0]
-    return {"name": row[1], "members": count, "you_started_it": row[2] == member.key}
+    return {"crew_id": row[0], "name": row[1], "members": count, "you_started_it": row[2] == member.key}
+
+
+def find(code: Any, name: Any = None) -> dict[str, Any] | None:
+    """The crew an invite code names, read the way join reads it, for saying what a join will do
+    before it's made: its name, the code, whether it's full and whether `name` is taken there.
+    None when no crew has the code."""
+    code_text = _clean_code(code)
+    with _connect() as conn:
+        row = conn.execute("SELECT crew_id, name FROM crews WHERE code = ?", (code_text,)).fetchone()
+        if row is None:
+            return None
+        count = conn.execute("SELECT COUNT(*) FROM crew_members WHERE crew_id = ?", (row[0],)).fetchone()[0]
+        clean = re.sub(r"\s+", " ", str(name or "")).strip()[:MEMBER_NAME_MAX]
+        member = _current.get()
+        taken = bool(clean) and conn.execute(
+            "SELECT 1 FROM crew_members WHERE crew_id = ? AND lower(name) = lower(?) AND member != ?",
+            (row[0], clean, member.key if member else ""),
+        ).fetchone() is not None
+    return {"crew_id": row[0], "name": row[1], "code": code_text, "members": count, "full": count >= MAX_MEMBERS,
+            "name_taken": taken}
 
 
 def in_crew(key: str | None = None) -> bool:
@@ -326,6 +346,18 @@ def capture(key: str, result: Any, today: date | None = None) -> bool:
 # Starting, joining, leaving
 # --------------------------------------------------------------------------
 
+CREW_NAME_MAX = 40     # what a crew is called
+MEMBER_NAME_MAX = 24   # what the crew calls a member
+
+
+def _clean_code(code: Any) -> str:
+    """An invite code as typed ("dc 7q4m", "7Q4M") read as the code it is ("DC-7Q4M")."""
+    code_text = re.sub(r"[^A-Z0-9]", "", str(code or "").upper())
+    if code_text.startswith("DC"):
+        code_text = code_text[2:]
+    return "DC-" + code_text
+
+
 def _clean_name(name: Any, what: str, limit: int) -> str:
     text = re.sub(r"\s+", " ", str(name or "")).strip()
     if not text:
@@ -375,10 +407,10 @@ def _new_code() -> str:
 def start(crew_name: Any, name: Any, times: Any = None, club: dict[str, Any] | None = None,
           goes_to_club: bool | None = None) -> dict[str, Any]:
     me = _me()
-    name = _clean_name(name, "the crew calls you", 24)
+    name = _clean_name(name, "the crew calls you", MEMBER_NAME_MAX)
     # The name is only a label for the card and the invite; without one, the
     # crew is named after whoever started it.
-    crew_name = _clean_name(crew_name or f"{name}'s crew", "the crew is called", 40)
+    crew_name = _clean_name(crew_name or f"{name}'s crew", "the crew is called", CREW_NAME_MAX)
     times = _clean_times(times) or []
     with _connect() as conn:
         mine = conn.execute(
@@ -406,11 +438,8 @@ def start(crew_name: Any, name: Any, times: Any = None, club: dict[str, Any] | N
 
 def join(code: Any, name: Any, times: Any = None, goes_to_club: bool | None = None) -> dict[str, Any]:
     me = _me()
-    code_text = re.sub(r"[^A-Z0-9]", "", str(code or "").upper())
-    if code_text.startswith("DC"):
-        code_text = code_text[2:]
-    code_text = "DC-" + code_text
-    name = _clean_name(name, "the crew calls you", 24)
+    code_text = _clean_code(code)
+    name = _clean_name(name, "the crew calls you", MEMBER_NAME_MAX)
     times = _clean_times(times) or []
     with _connect() as conn:
         crew = conn.execute("SELECT crew_id, name, club_json FROM crews WHERE code = ?", (code_text,)).fetchone()
@@ -506,7 +535,7 @@ def update(name: Any = None, times: Any = None, goes_to_club: bool | None = None
         crew_id, current_name, owner = row
         changed: list[str] = []
         if name is not None:
-            new = _clean_name(name, "the crew calls you", 24)
+            new = _clean_name(name, "the crew calls you", MEMBER_NAME_MAX)
             taken = conn.execute(
                 "SELECT 1 FROM crew_members WHERE crew_id = ? AND lower(name) = lower(?) AND member != ?",
                 (crew_id, new, me.key),
@@ -525,7 +554,7 @@ def update(name: Any = None, times: Any = None, goes_to_club: bool | None = None
             if owner != me.key:
                 raise CrewError("Only whoever started the crew can rename it, set its club run or remove someone.")
         if crew_name is not None:
-            conn.execute("UPDATE crews SET name = ? WHERE crew_id = ?", (_clean_name(crew_name, "the crew is called", 40), crew_id))
+            conn.execute("UPDATE crews SET name = ? WHERE crew_id = ?", (_clean_name(crew_name, "the crew is called", CREW_NAME_MAX), crew_id))
             changed.append("the crew's name")
         if club is not None:
             conn.execute("UPDATE crews SET club_json = ? WHERE crew_id = ?", (json.dumps(club) if club else None, crew_id))
