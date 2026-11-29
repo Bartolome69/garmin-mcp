@@ -2157,6 +2157,22 @@ async def main() -> int:
               share.run_caption(threshold_run) == ("Sub-T 3 × 3 km\n14.1 km · 1:03:17 · 4:29 /km · 148 bpm\n"
                                                     "Reps at 4:03, 4:03, 4:04 /km · heart rate 157, 163, 163\n\n"
                                                     "via daash.run"), repr(share.run_caption(threshold_run)))
+        # Nov 29 (Chris): a Garmin set to miles drew its mile laps as "1.6 km".
+        # The words are in miles; the numbers stay km for the page to turn.
+        in_mi = share.run_payload(threshold_run, miles=True)
+        check("for a Garmin set to miles: the figures in miles, the link marked so",
+              in_mi["f"] == [["8.8", "mi"], ["1:03:17", "time"], ["7:13", "/mi average"], ["148", "bpm average"]]
+              and in_mi.get("mi") == 1 and "mi" not in drawn, str(in_mi["f"]))
+        check("the reps line per mile, the laps and average pace left in km for the page",
+              in_mi["n"] == [["c", "Reps at 6:31, 6:31, 6:33 /mi · heart rate 157, 163, 163"]]
+              and in_mi["l"] == drawn["l"] and in_mi["a"] == drawn["a"], str(in_mi["n"]))
+        check("and its Strava caption in miles",
+              share.run_caption(threshold_run, miles=True) == ("Sub-T 3 × 3 km\n8.8 mi · 1:03:17 · 7:13 /mi · 148 bpm\n"
+                                                                "Reps at 6:31, 6:31, 6:33 /mi · heart rate 157, 163, 163\n\n"
+                                                                "via daash.run"), repr(share.run_caption(threshold_run, miles=True)))
+        _planned_mi = share.caption({**in_mi, "pl": {"n": "Sub-T 3 × 3 km", "ty": "threshold", "k": 15.4}})
+        check("a planned interval session's reps per mile too",
+              "Reps: 6:31 · 6:31 · 6:33 /mi" in _planned_mi and "8.8 mi total" in _planned_mi, _planned_mi)
         # Nov 8: a run that was a session on the plan says what was planned.
         week_plan = {"current_plan": {"name": "London build", "starts": "2026-10-12", "ends": "2027-02-28", "weeks_total": 20},
                      "weeks": [{"sessions": [{"date": "2026-10-28", "name": "Sub-T 3x3km", "type": "threshold", "kind": "run",
@@ -3031,6 +3047,27 @@ async def main() -> int:
         check("a Garmin set to miles is read as miles, metric or unknown as km",
               await _calls_with("statute_uk") and await _calls_with("statute_us")
               and not await _calls_with("metric") and not await _calls_with(None))
+        # Nov 29: every answer says miles, not only the card tools' (Chris's
+        # km leaked through from get_activities and the like).
+        from mcp.types import CallToolResult as _CTR, TextContent as _TC
+        async def _units_of(system, structured, error=False):
+            async def fake(fn):
+                return fn(type("Client", (), {"unit_system": system})())
+            garmin_server._call = fake
+            try:
+                done = await garmin_server._with_units(_CTR(content=[_TC(type="text", text="{}")],
+                                                           structuredContent=structured, isError=error))
+                return done.structured_content
+            finally:
+                garmin_server._call = _real_call
+        _acts = {"activities": [{"distance_km": 16.4}]}
+        check("any answer with data says miles for a Garmin set to miles",
+              (await _units_of("statute_us", _acts)).get("units") == "mi"
+              and (await _units_of("statute_us", _acts)).get("units_note") == garmin_server.MILES_NOTE)
+        check("but not for km, not on an error, and a card's own note isn't doubled",
+              "units" not in await _units_of("metric", _acts) and "units" not in await _units_of(None, _acts)
+              and "units" not in await _units_of("statute_us", {"error": "x"})
+              and (await _units_of("statute_us", {**_acts, "units": "mi", "units_note": "card"}))["units_note"] == "card")
         check("a pace per mile is taken as one",
               round(_pp("8:00/mi")) == 298 and round(_pp("8:00 /mile")) == 298 and _pp("5:00 /km") == 300)
         between = _tp.phase_spans([

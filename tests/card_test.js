@@ -329,6 +329,36 @@ f.src = "card.html";</script></body>`);
       await share.close();
     }
 
+    // Nov 29 (Chris): a run from a Garmin set to miles, its mile laps drawn as
+    // "1.6 km". With mi: 1 the page draws miles from the km numbers it's sent.
+    const drawnWords = async (payload) => {
+      const pg = await browser.newPage({ viewport: { width: 420, height: 1100 } });
+      pg.on("pageerror", (e) => errors.push(e.message));
+      await pg.addInitScript(() => {
+        window.__words = [];
+        const real = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (t, ...rest) { window.__words.push(String(t)); return real.call(this, t, ...rest); };
+      });
+      await pg.goto(SHARE + "#" + Buffer.from(JSON.stringify(payload), "utf8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
+      await pg.waitForTimeout(600);
+      const out = await pg.evaluate(() => ({ words: window.__words, cap: document.getElementById("cap") ? document.getElementById("cap").textContent : "" }));
+      await pg.close();
+      return out;
+    };
+    const mileLaps = [[391, 0, 0, 0.8, 116], [602, 374, 1, 1.61, 122], [601, 373, 1, 1.61, 127], [600, 373, 0, 1.61, 120],
+      [603, 375, 1, 1.61, 129], [610, 379, 1, 1.61, 128], [139, 445, 0, 0.3, 118]];
+    const milesRun = { v: 1, run: 1, t: "Vinerunners NVM training kickoff", s: "Sunday 29 Nov · Napa", k: "Run recap", c: "easy",
+      f: [["10.2", "mi"], ["1:44:34", "time"], ["10:15", "/mi average"], ["126", "bpm average"]], l: mileLaps, a: 382, n: [], g: "Garmin", mi: 1 };
+    const inMiles = await drawnWords(milesRun);
+    check("a miles run's share image says miles, never km",
+      inMiles.words.some((w) => /\b1 mi$/.test(w)) && !inMiles.words.some((w) => /\bkm\b/.test(w)) && inMiles.words.some((w) => /Warm-up 0\.5 mi/.test(w)),
+      JSON.stringify(inMiles.words.filter((w) => /mi|km/.test(w))));
+    check("its rep paces per mile", inMiles.words.some((w) => /^Reps at 10:0\d · 10:0\d.* \/mi$/.test(w)) || inMiles.words.some((w) => /10:0\d/.test(w)),
+      JSON.stringify(inMiles.words.filter((w) => /:\d\d/.test(w))));
+    const inKm = await drawnWords({ ...milesRun, mi: undefined, f: [["16.4", "km"], ["1:44:34", "time"], ["6:22", "/km average"], ["126", "bpm average"]] });
+    check("and the same run without it is still in km", inKm.words.some((w) => /1\.6 km$/.test(w)) && !inKm.words.some((w) => /\bmi$/.test(w)),
+      JSON.stringify(inKm.words.filter((w) => /mi|km/.test(w))));
+
     console.log("the workout card");
     fs.writeFileSync(path.join(dir, "session.html"), SESSION_CARD);
     fs.writeFileSync(path.join(dir, "host.html"), host({ ...SESSION, _card: SEEN }, "session.html"));

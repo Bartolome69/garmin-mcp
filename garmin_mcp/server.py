@@ -282,6 +282,7 @@ class _Server(MCPServer):
         finally:
             _CALL_META.reset(meta_token)
         result = _stamped(result)
+        result = await _with_units(result)
         try:
             await _refresh_tool_list(context, _listing())
         except Exception:  # noqa: BLE001 - the hint is extra; the answer must still arrive
@@ -335,6 +336,28 @@ def _stamped(result: Any) -> Any:
     try:
         return result.model_copy(update={"structured_content": {**structured, "as_of": int(time.time())}})
     except Exception:  # noqa: BLE001 - the stamp is extra
+        return result
+
+
+async def _with_units(result: Any) -> Any:
+    """Any answer, for a Garmin set to miles, saying so (Nov 29).
+
+    Only the card tools said it, so an answer from get_activities or
+    get_daily_summary went to the model in km with nothing to say the person
+    reads miles: asked to convert, it mostly did, and km still leaked through
+    (Chris, on Claude and Gemini). Every answer with data says it now.
+    """
+    structured = getattr(result, "structured_content", None)
+    if not isinstance(structured, dict) or getattr(result, "is_error", False) or "error" in structured \
+            or structured.get("units"):
+        return result
+    try:
+        if not await _in_miles():
+            return result
+        return result.model_copy(update={"structured_content": {**structured, "units": "mi",
+                                                                 "units_note": MILES_NOTE}})
+    except Exception:  # noqa: BLE001 - the answer stands in km without it
+        log.debug("could not say the units", exc_info=True)
         return result
 
 
@@ -2378,7 +2401,7 @@ async def _activity_details(activity_id: int, together: bool = False) -> dict[st
             "terrain": found["terrain"],
             "same_route": found["same_route"],
             "source": OFFICIAL_SOURCE,
-        }))
+        }), miles=await _in_miles())
 
     warnings: list[str] = []
 
@@ -2482,7 +2505,7 @@ async def _activity_details(activity_id: int, together: bool = False) -> dict[st
             **around.get("last", {}),
             "warnings": warnings or None,
         }
-    ), planned)
+    ), planned, await _in_miles())
 
 
 # How long a run's answer waits to learn which planned session it was, for
@@ -2571,7 +2594,8 @@ def _flat_activity(summary: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_brief(activity: dict[str, Any], splits: Any, recording: Any,
-              planned: dict[str, Any] | None = None, device: str | None = None) -> dict[str, Any]:
+              planned: dict[str, Any] | None = None, device: str | None = None,
+              miles: bool = False) -> dict[str, Any]:
     """A run's summary, laps and share link from the three reads the app already
     makes, without the zones, shoes, weather and earlier runs get_activity_details
     adds for a chat (Nov 3: those, one after another, were most of the app's wait)."""
@@ -2588,17 +2612,19 @@ def run_brief(activity: dict[str, Any], splits: Any, recording: Any,
         "splits": [_summarise_lap(lap, i, ride) for i, lap in enumerate(laps, start=1)] or None,
         "inside": inside,
         "easy_check": None if ride else easy_check.check(planned, laps, flat),
-    }), planned)
+    }), planned, miles)
 
 
-def _with_share_image(result: dict[str, Any], planned: dict[str, Any] | None = None) -> dict[str, Any]:
+def _with_share_image(result: dict[str, Any], planned: dict[str, Any] | None = None,
+                      miles: bool = False) -> dict[str, Any]:
     """A run's answer with the link to its share image, as the plan card's
     Share this run makes it, and its caption, which says what was planned
-    when the run was a session on the plan."""
-    url = share.run_link(result, planned) if isinstance(result, dict) and "error" not in result else None
+    when the run was a session on the plan. miles: in miles, for a Garmin set
+    to miles (Nov 29)."""
+    url = share.run_link(result, planned, miles) if isinstance(result, dict) and "error" not in result else None
     if url:
         result["share_image"] = {"url": url, "note": SHARE_IMAGE_NOTE}
-        text = share.run_caption(result, planned)
+        text = share.run_caption(result, planned, miles)
         if text:
             result["strava_caption"] = {"text": text, "note": SHARE_CAPTION_NOTE}
     return result

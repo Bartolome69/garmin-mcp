@@ -815,8 +815,12 @@ async def run_payload(activity_id: int) -> dict[str, Any]:
         device = await server_mod._device_name(server_mod._flat_activity(activity or {}))
     except Exception:  # noqa: BLE001 - the run shares with "Garmin" alone
         device = None
+    try:
+        miles = await server_mod._in_miles()
+    except Exception:  # noqa: BLE001 - the share link stays in km
+        miles = False
     details = server_mod.run_brief(activity or {}, laps, recording,
-                                   share_mod.plan_context(plan, activity_id, workout), device)
+                                   share_mod.plan_context(plan, activity_id, workout), device, miles)
     kind = (row or {}).get("type") or (details.get("summary") or {}).get("type")
     result = analysis.analyse(workout, laps, kind, recording, story=True)
     figures = result.pop("figures", None)
