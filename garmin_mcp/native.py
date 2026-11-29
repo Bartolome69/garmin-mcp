@@ -1751,6 +1751,24 @@ async def api_keep_apart(request: Request) -> Response:
     return _json({"ok": True})
 
 
+# What a device request counts as in analytics: a known maker or app, or "other".
+# The words someone typed stay in their own preferences (deleted with the account)
+# and never go to analytics, whatever they wrote.
+DEVICE_KINDS = (
+    ("apple_health", ("apple", "healthkit")), ("health_connect", ("health connect", "google fit")),
+    ("coros", ("coros",)), ("suunto", ("suunto",)), ("polar", ("polar",)), ("wahoo", ("wahoo",)),
+    ("fitbit", ("fitbit",)), ("samsung", ("samsung", "galaxy watch")), ("amazfit", ("amazfit", "zepp")),
+    ("whoop", ("whoop",)), ("oura", ("oura",)), ("strava", ("strava",)), ("zwift", ("zwift",)),
+    ("intervals", ("intervals.icu", "intervals icu")),
+)
+
+
+def device_kind(text: str) -> str:
+    """A typed device name as one of DEVICE_KINDS' keys, or "other"."""
+    t = re.sub(r"\s+", " ", str(text or "").lower())
+    return next((key for key, words in DEVICE_KINDS if any(w in t for w in words)), "other")
+
+
 @mcp.custom_route(V1 + "connections/request", methods=["POST"])
 @app_mod._safe
 @_typed
@@ -1762,7 +1780,7 @@ async def api_request(request: Request) -> Response:
     coming = [c for c in store.native_prefs(person).get("coming") or [] if isinstance(c, str)]
     if device.lower() not in (c.lower() for c in coming):
         _save_prefs({"coming": (coming + [device])[-20:]})
-        app_mod._track("native_device_requested", {"device": device})
+        app_mod._track("native_device_requested", {"device": device_kind(device)})
     return _json({"ok": True})
 
 

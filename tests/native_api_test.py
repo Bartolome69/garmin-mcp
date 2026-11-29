@@ -492,11 +492,20 @@ def connections_checks(client: TestClient, auth: dict) -> None:
                                                      json={"pairs": [["a", "b"]] * 201}).status_code == 400)
     client.post("/app/api/v1/connections/request", headers=auth, json={"device": "COROS Pace 3"})
     client.post("/app/api/v1/connections/request", headers=auth, json={"device": "coros pace 3"})
-    check("a device asked for is kept once", client.get("/app/api/v1/connections", headers=auth).json().get("coming") == ["COROS Pace 3"])
+    check("a device asked for is kept once, as typed", client.get("/app/api/v1/connections", headers=auth).json().get("coming") == ["COROS Pace 3"])
     requested = posted("native_device_requested")
     said = (requested[-1]["properties"] if requested else {})
-    check("and counted with the device's name only", said.get("device") == "COROS Pace 3"
+    check("and counted as the maker only, never the words typed", said.get("device") == "coros"
           and not {k for k in said if not k.startswith("$")} - {"device", "account"}, str(said)[:300])
+    client.post("/app/api/v1/connections/request", headers=auth, json={"device": "me@example.test knee hurts"})
+    requested = posted("native_device_requested")
+    said = (requested[-1]["properties"] if requested else {})
+    check("free text that names no device counts as other, and none of it goes to analytics",
+          said.get("device") == "other" and "me@" not in json.dumps(said) and "knee" not in json.dumps(said),
+          str(said)[:300])
+    check("device names map to a fixed list", native.device_kind("Apple Watch Ultra") == "apple_health"
+          and native.device_kind("Polar  Vantage V3") == "polar" and native.device_kind("Health Connect") == "health_connect"
+          and native.device_kind("") == "other")
     check("entitlements: everyone is on Free for now", client.get("/app/api/v1/entitlements", headers=auth).json().get("tier") == "free")
     r = client.get("/app/api/v1/glance", headers=auth)
     check("a route not built yet is a 404 the app reads as not available", r.status_code == 404 and r.json().get("error"))
