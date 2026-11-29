@@ -628,6 +628,216 @@ def adjust_checks(client: TestClient, auth: dict) -> None:
           f"{r.text[:160]} before={before} after={after_day}")
 
 
+GENERIC_LINE = "The week keeps its shape."
+
+
+def _data(user: str) -> dict:
+    return json.loads(user.split("DATA: ", 1)[1])
+
+
+def _signal_line(user: str) -> str:
+    """A line made only from the numbers it was given: the first readiness signal with a value."""
+    data = _data(user)
+    found = [s for s in (data.get("readiness") or {}).get("signals") or [] if s.get("value")]
+    return f"{found[0]['label']} reads {found[0]['value']} today." if found else GENERIC_LINE
+
+
+def _without(payload: dict, *path: str) -> dict:
+    """The payload with one Coach field taken out, the rest as it came."""
+    out = json.loads(json.dumps(payload))
+    here = out
+    for key in path[:-1]:
+        here = here[key]
+    here.pop(path[-1], None)
+    return out
+
+
+def _plan_without_notes(plan: dict) -> dict:
+    out = json.loads(json.dumps(plan))
+    for w in out["weeks"]:
+        for d in w["days"]:
+            for s in d["sessions"]:
+                if s.get("detail"):
+                    s["detail"].pop("coachNote", None)
+    return out
+
+
+def _notes(plan: dict) -> list:
+    return [s["detail"].get("coachNote", "absent") for w in plan["weeks"] for d in w["days"] for s in d["sessions"]
+            if s.get("detail")]
+
+
+def coach_checks(auth: dict) -> None:
+    """The Coach's lines: only for the people who have the Coach, when the app asks; every number the
+    same with or without them; guarded, capped, never waited on past a short budget."""
+    from garmin_mcp import chat_pilot, coach_lines
+
+    model = {"calls": 0, "users": [], "tools": [], "delay": 0.0, "reply": lambda user: GENERIC_LINE}
+
+    def make(cfg, system, tools, history):
+        class Scripted:
+            async def call(self, client, on_text):
+                model["calls"] += 1
+                model["users"].append(history[-1]["text"])
+                model["tools"].append(list(tools))
+                if model["delay"]:
+                    await asyncio.sleep(model["delay"])
+                out = chat_pilot.Call()
+                out.text = model["reply"](history[-1]["text"])
+                out.input_tokens, out.output_tokens = 400, 30
+                return out
+
+        return Scripted()
+
+    real_enabled, real_make = chat_pilot.enabled_for, chat_pilot.make_provider
+    chat_pilot.make_provider = make
+    os.environ["CHAT_API_KEY"] = "test-key"
+    coach_lines._CACHE.clear()
+    try:
+        # One event loop for the whole conversation, as the server has: a line still being made when
+        # a screen answers carries on and is there for the next load.
+        with TestClient(hosted.build_app(), base_url="http://localhost") as cc:
+            def get(path: str):
+                return cc.get(path, headers=auth).json()
+
+            today_off, plan_off = get("/app/api/v1/today"), get("/app/api/v1/plan")
+            run_id = get("/app/api/v1/runs")[0]["id"]
+            run_off = get(f"/app/api/v1/runs/{run_id}")
+            asked = (get("/app/api/v1/today?coach=1"), get("/app/api/v1/plan?coach=1"), get(f"/app/api/v1/runs/{run_id}?coach=1"),
+                     cc.post("/app/api/v1/plan/propose?coach=1", headers=auth, json={"kind": "easier"}).json())
+            check("asked for, without the Coach: no Coach field anywhere and no model call",
+                  asked[0] == today_off and asked[1] == plan_off and asked[2] == run_off and "coachNote" not in asked[3]
+                  and model["calls"] == 0, str(model["calls"]))
+
+            chat_pilot.enabled_for = lambda token: bool(token)
+            check("with the Coach, not asked: nothing added", get("/app/api/v1/today") == today_off and model["calls"] == 0)
+
+            # Today: the line inline, within its budget, only from the numbers it was given.
+            model["reply"] = _signal_line
+            started = time.monotonic()
+            today_on = get("/app/api/v1/today?coach=1")
+            line = today_on["readiness"].get("coachLine")
+            check("Today with the Coach: one line, made inline", isinstance(line, str) and line and model["calls"] == 1
+                  and time.monotonic() - started < 5, f"{line!r} calls={model['calls']}")
+            check("the line uses a number from what the screen shows", line != GENERIC_LINE and any(ch.isdigit() for ch in line),
+                  str(line))
+            check("and everything else on Today is byte for byte the same", _without(today_on, "readiness", "coachLine") == today_off)
+            check("it's made from the screen's own words: no series, no Garmin raw values",
+                  "series" not in model["users"][-1] and "sheet" not in _data(model["users"][-1])["readiness"]["signals"][0])
+            check("the model is given no tools", all(t == [] for t in model["tools"]))
+            again = get("/app/api/v1/today?coach=1")
+            check("the next load is the cached line, with no second model call",
+                  again["readiness"].get("coachLine") == line and model["calls"] == 1)
+
+            # The guard: a cause, then a number it wasn't given, each dropped after one retry.
+            for bad, why in (("Today is easy because your HRV is low.", "a cause"),
+                             ("Sleep reads 9:58 today.", "a number it wasn't given")):
+                coach_lines._CACHE.clear()
+                model["reply"], calls = (lambda user, bad=bad: bad), model["calls"]
+                got = get("/app/api/v1/today?coach=1")["readiness"]
+                check(f"a line with {why} is dropped after one retry: null, and the screen as it was",
+                      "coachLine" in got and got["coachLine"] is None and model["calls"] == calls + 2
+                      and "Avoid:" in model["users"][-1] and "Avoid:" not in model["users"][-2], f"{got.get('coachLine')!r}")
+                get("/app/api/v1/today?coach=1")
+                check(f"and stays null for a while without asking again ({why})", model["calls"] == calls + 2)
+
+            # A slow model: the screen answers within its budget, the line is there next time, one call.
+            coach_lines._CACHE.clear()
+            model["reply"], model["delay"], calls = _signal_line, 2.5, model["calls"]
+            started = time.monotonic()
+            got = get("/app/api/v1/today?coach=1")["readiness"]
+            took = time.monotonic() - started
+            check("a slow model: Today answers within its budget, without the line",
+                  got.get("coachLine") is None and "coachLine" in got and took < coach_lines.SURFACES["today"]["budget"] + 0.8,
+                  f"{took:.2f}s")
+            time.sleep(1.6)
+            got = get("/app/api/v1/today?coach=1")["readiness"]
+            check("and the next load has it, from the one call that carried on",
+                  isinstance(got.get("coachLine"), str) and model["calls"] == calls + 1, f"{got.get('coachLine')!r} {model['calls'] - calls}")
+            model["delay"] = 0.0
+
+            # The daily cap: no model call past it.
+            coach_lines._CACHE.clear()
+            os.environ["COACH_LINE_DAILY_CAP"] = "0"
+            calls = model["calls"]
+            got = get("/app/api/v1/today?coach=1")["readiness"]
+            check("at the daily cap: null, and no model call", got.get("coachLine") is None and model["calls"] == calls)
+            os.environ.pop("COACH_LINE_DAILY_CAP")
+
+            # Plan: never waits; notes for the next sessions are made for the next load.
+            model["reply"], calls = (lambda user: GENERIC_LINE), model["calls"]
+            plan_on = get("/app/api/v1/plan?coach=1")
+            notes = _notes(plan_on)
+            check("Plan with the Coach: every session with steps has a coachNote, null until made",
+                  notes and all(n is None for n in notes), str(notes[:6]))
+            check("and every number on Plan is the same", _plan_without_notes(plan_on) == plan_off)
+            time.sleep(0.6)
+            started_fills = model["calls"] - calls
+            notes = _notes(get("/app/api/v1/plan?coach=1"))
+            made = [n for n in notes if n]
+            check("a few notes, soonest first, are made in the background and show on the next load",
+                  1 <= started_fills <= coach_lines.PLAN_FILLS and len(made) == started_fills and notes[:len(made)] == made
+                  and all(n == GENERIC_LINE for n in made), f"fills={started_fills} {notes[:6]}")
+            plan_input = _data(model["users"][-1])
+            check("a Plan note is made from that session, its week and its block only",
+                  set(plan_input) == {"session", "week", "block", "goal"} and "steps" in plan_input["session"]
+                  and "weeks" not in plan_input, str(list(plan_input)))
+
+            # A proposal: the rule and disclaimer stay, one observation beside them.
+            off = cc.post("/app/api/v1/plan/propose", headers=auth, json={"kind": "easier"}).json()
+            on = cc.post("/app/api/v1/plan/propose?coach=1", headers=auth, json={"kind": "easier"}).json()
+            check("a proposal with the Coach: a coachNote beside the rule, every number the same",
+                  isinstance(on.get("coachNote"), str) and on["rule"] == off["rule"] and on.get("disclaimer") == off.get("disclaimer")
+                  and _without({**on, "id": ""}, "coachNote") == {**off, "id": ""}, json.dumps(on)[:200])
+            pid = on["id"]
+            check("and the proposal kept for a confirmed replace has no Coach text",
+                  "coachNote" not in json.dumps(native._issued(native_person(), pid) or {"x": "coachNote"}))
+
+            # The reveal: inline or nothing, and never stored.
+            found = cc.post("/app/api/v1/onboarding/import", headers=auth, json={}).json()
+            goal = {"kind": "race", "name": "Autumn 10K", "date": (TODAY + timedelta(weeks=12)).isoformat(), "km": 10.0,
+                    "target": "45:00"}
+            body = {"answers": found["answers"], "basis": found["basis"], "goal": goal}
+            reveal_off = cc.post("/app/api/v1/onboarding/plan", headers=auth, json=body).json()
+            reveal_on = cc.post("/app/api/v1/onboarding/plan", headers=auth, json={**body, "coach": True}).json()
+            check("the reveal with the Coach: a coachNote, every number the same",
+                  isinstance(reveal_on.get("coachNote"), str) and _without(reveal_on, "coachNote") == reveal_off,
+                  json.dumps(reveal_on)[:200])
+            check("and the stored plan's reveal keeps no Coach text",
+                  "coachNote" not in (store.native_plan(native_person()) or {}).get("reveal", {"coachNote": 1}))
+            reveal_q = cc.post("/app/api/v1/onboarding/plan?coach=1", headers=auth, json=body).json()
+            check("?coach=1 asks for it too", "coachNote" in reveal_q)
+
+            # A run: its debrief, and the same numbers.
+            run_on = get(f"/app/api/v1/runs/{run_id}?coach=1")
+            check("a run with the Coach: a debrief, every number the same",
+                  run_on.get("coach") == {"debrief": GENERIC_LINE} and _without(run_on, "coach") == run_off, str(run_on.get("coach")))
+            run_input = _data(model["users"][-1])
+            check("a debrief is made without the series or the route", "series" not in run_input and "route" not in run_input
+                  and run_input.get("charts"))
+            model["reply"] = lambda user: "Easy does it, no doubt."
+            coach_lines._CACHE.clear()
+            run_bad = get(f"/app/api/v1/runs/{run_id}?coach=1")
+            check("a debrief the guard drops is coach: null", "coach" in run_bad and run_bad["coach"] is None)
+
+        events = posted("coach_line_made")
+        said = json.dumps([e["properties"] for e in events])
+        check("each line is counted: surface, outcome, tokens and cost",
+              events and {e["properties"].get("outcome") for e in events} >= {"ok", "guarded", "cached", "timeout", "cap"}
+              and any(e["properties"].get("est_cost_usd") for e in events), said[:300])
+        allowed = {"surface", "outcome", "ok", "guard_failed", "regenerated", "latency_ms", "input_tokens", "output_tokens",
+                   "est_cost_usd", "model", "provider", "account"}
+        check("and never the text or an id",
+              all(not {k for k in e["properties"] if not k.startswith("$")} - allowed for e in events)
+              and GENERIC_LINE not in said and "because your HRV" not in said and "reads" not in said, said[:300])
+        check("Coach memory is bounded", isinstance(coach_lines._CACHE, BoundedDict) and coach_lines._CACHE.limit <= 3000
+              and isinstance(coach_lines._CALLS, BoundedDict) and coach_lines._CALLS.limit <= 5000)
+    finally:
+        chat_pilot.enabled_for, chat_pilot.make_provider = real_enabled, real_make
+        os.environ.pop("CHAT_API_KEY", None)
+        os.environ.pop("COACH_LINE_DAILY_CAP", None)
+
+
 def native_person() -> str:
     """Rows are kept under the email fingerprint, as watch_sends are."""
     return store.email_fingerprint(EMAIL)
@@ -789,6 +999,7 @@ def main() -> int:
     watch_checks(client, auth, proposals["rest"])
     onboarding_checks(client, auth)
     adjust_checks(client, auth)
+    coach_checks(auth)
     runs_checks(client, auth)
     connections_checks(client, auth)
     reconnect_checks(client, auth)

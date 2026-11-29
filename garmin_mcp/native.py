@@ -4,8 +4,10 @@ A fourth door onto the same Garmin account, beside the MCP server, its cards
 and the web app. Every answer is read from Garmin through the same tool
 functions Claude calls, inside the per-person context SessionBinding sets up
 from the bearer token, and worked into numbers by the deterministic engines
-in garmin_mcp/domain/. Nothing here calls a model: every number is the same
-with the app's Coach on or off.
+in garmin_mcp/domain/. Every number is the same with the app's Coach on or
+off: the Coach's lines (coach_lines.py) are one text field added to a payload
+already built, for the people who have the Coach and only when the app asks,
+and a screen answers without its line rather than wait on a model.
 
 What is kept here, and why:
     native_plans      one row a person: the plan onboarding made, so weeks 2..N
@@ -19,6 +21,7 @@ What is kept here, and why:
                       replace sent back can be checked against what was shown
     _READINESS        the day's readiness inputs, bounded in memory
     _SYNCED           the watch's last sync, for five minutes, bounded
+    coach_lines       the Coach's lines and each person's daily count, bounded
 
 The only writes to the watch are POST /app/api/v1/watch/ops, each one an
 operation the person confirmed on the app's confirm sheet, carrying only what
@@ -808,6 +811,123 @@ def _adjusted_description(before: Any, step: int, basis: Mapping[str, Any]) -> s
     return (str(before or "").rstrip() + "\n\n" + line).strip()
 
 
+# -- the Coach's lines ------------------------------------------------------------------------
+# One text field on a payload that is already built (coach_lines.py), from a small copy of what the
+# screen shows. Off: the field is left out. On: always there, a string or null.
+
+HARD_TYPES = ("tempo", "intervals", "long", "race")
+
+
+def _coach_on(request: Request, body: Mapping[str, Any] | None = None) -> bool:
+    """The app asked for Coach text (?coach=1, or "coach": true in the body), the person has the
+    Coach (/app/api/features answers chat for exactly them) and a provider key is set."""
+    asked = request.query_params.get("coach") in ("1", "true") or (isinstance(body, Mapping) and body.get("coach") is True)
+    if not asked:
+        return False
+    try:
+        from . import chat_pilot, official
+
+        return bool(chat_pilot.enabled_for(official.current()) and chat_pilot.env()["api_key"])
+    except Exception:  # noqa: BLE001 - no Coach is the screen without its line
+        return False
+
+
+def _who() -> tuple[str, str | None]:
+    from . import official
+
+    return _person(), official.current()
+
+
+async def _coach_line(surface: str, inputs: Any, scope: str = "") -> str | None:
+    from . import coach_lines
+
+    person, token = _who()
+    return await coach_lines.line(surface, person, inputs, scope=scope, user_token=token)
+
+
+def _target_words(t: Mapping[str, Any]) -> str | None:
+    kind, rng = t.get("kind"), t.get("range")
+    if kind == "pace" and rng:
+        words = pace_engine.pace_range_words(tuple(rng))
+        return f"{pace_engine.ZONE_WORDS.get(t.get('zone'), '')} {words}".strip()
+    if kind == "hr" and rng:
+        return f"{rng[0]}–{rng[1]} bpm"
+    if kind == "power" and rng:
+        return f"{rng[0]}–{rng[1]} W"
+    return "easy" if kind == "easy" else None
+
+
+def _step_words(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    out = []
+    for r in rows:
+        if r.get("kind") == "repeat":
+            out.append({"repeat": r.get("times"), "steps": _step_words(r.get("steps") or [])})
+        else:
+            out.append({"name": r.get("name"), "detail": r.get("detail"), "target": _target_words(r.get("target") or {})})
+    return out
+
+
+def _today_coach_inputs(payload: Mapping[str, Any], plan: Plan, today: date) -> dict[str, Any]:
+    r = payload["readiness"]
+    session = payload.get("session")
+    sunday = _monday(today) + timedelta(days=6)
+    hard = [{"day": "Today" if s["date"] == today else DAYS[s["date"].weekday()], "title": s["title"]}
+            for s in plan.sessions if today <= s["date"] <= sunday and not s["done"] and s["type"] in HARD_TYPES]
+    return {
+        "readiness": {"decision": r["decision"], "word": r["word"], "summary": r["summary"], "garminScore": r["garminScore"],
+                      "signals": [{**{k: sig.get(k) for k in ("key", "label", "value", "note", "status")},
+                                   **{k: (sig.get("sheet") or {}).get(k) for k in ("badge", "rangeLabel", "lastLabel")}}
+                                  for sig in r.get("signals") or []]},
+        "today": {k: session.get(k) for k in ("type", "typeLabel", "title", "meta")} if session else None,
+        "week": {"doneKm": payload["week"]["doneKm"], "plannedKm": payload["week"]["plannedKm"]},
+        "hardLeftThisWeek": hard[:5],
+    }
+
+
+def _plan_note_inputs(view: Mapping[str, Any], week: Mapping[str, Any], block: Mapping[str, Any] | None,
+                      goal: str | None) -> dict[str, Any]:
+    d = view["detail"]
+    return {
+        "session": {"type": view["type"], "typeLabel": view["typeLabel"], "title": view["title"], "sub": view["sub"],
+                    "meta": d["meta"], "legend": d["legend"], "steps": _step_words(d["steps"])},
+        "week": {"title": week["title"], "number": week["number"]},
+        "block": {"title": block.get("title"), "phases": [p.get("name") for p in block.get("phases") or []],
+                  "position": f"Week {week['number']} of {block['totalWeeks']}" if week["number"] and block.get("totalWeeks") else None}
+        if block else None,
+        "goal": goal,
+    }
+
+
+def _proposal_coach_inputs(view: Mapping[str, Any]) -> dict[str, Any]:
+    def side(x: Mapping[str, Any] | None) -> dict[str, Any] | None:
+        return {"typeLabel": x.get("typeLabel"), "sub": x.get("sub")} if x else None
+
+    return {
+        **{k: view.get(k) for k in ("kicker", "title", "subtitle", "rule", "disclaimer")},
+        "reason": adjust.REASON_WORDS.get(str(view.get("source") or "")),
+        "load": [{k: row.get(k) for k in ("label", "before", "after", "low", "high")} for row in view.get("load") or []] or None,
+        "ops": [{"kind": o.get("kind"), "dayLabel": o.get("dayLabel"), "what": o.get("what"), "withWhat": o.get("withWhat"),
+                 "before": side(o.get("before")), "after": side(o.get("after"))} for o in view.get("ops") or []],
+    }
+
+
+def _reveal_coach_inputs(shown: Mapping[str, Any], answers: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        **{k: shown.get(k) for k in ("kicker", "title", "phases", "predicted", "target", "startKm", "peakKm", "starts", "because")},
+        "week1": [{"title": w.get("title"), "type": w.get("type"), "km": w.get("km")} for w in shown.get("week1") or []],
+        "answers": {k: answers.get(k) for k in ("avg_km", "longest_km", "days", "level")},
+    }
+
+
+def _run_coach_inputs(vm: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        **{k: vm.get(k) for k in ("title", "typeLabel", "type", "when", "totalKm", "duration", "planned", "zones")},
+        "laps": [{k: lap.get(k) for k in ("kind", "label", "fromKm", "toKm")} for lap in (vm.get("laps") or [])[:30]],
+        "charts": {name: {"summary": c.get("summary"), "takeaway": (c.get("takeaway") or {}).get("text")}
+                   for name, c in (vm.get("charts") or {}).items()},
+    }
+
+
 # -- readiness ------------------------------------------------------------------------------
 
 async def _readiness_inputs(today: date, fresh: bool) -> dict[str, Any]:
@@ -956,7 +1076,7 @@ def _active_weeks(runs: Sequence[Mapping[str, Any]], today: date) -> int:
     return n
 
 
-async def today_payload(today: date, fresh: bool) -> dict[str, Any]:
+async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[str, Any]:
     plan, ready, runs, device = await asyncio.gather(
         _plan(today), _readiness_view(today, fresh), _runs_since(today - timedelta(weeks=12), today), _device(),
         return_exceptions=True)
@@ -1013,10 +1133,14 @@ async def today_payload(today: date, fresh: bool) -> dict[str, Any]:
                    {"kind": "swap", "title": "Swap a day",
                     "sub": f"Move the {SESSION_WORDS.get(session['type'], 'session')}, see the new week first"},
                    {"kind": "rest", "title": "Rest and recover", "sub": "Counts toward your active week"}]
-    return {"date": today.isoformat(), "kicker": kicker, "title": title, "readiness": ready, "session": session,
-            "week": {"doneKm": round(done_km), "plannedKm": round(planned_km), "activeWeeks": _active_weeks(runs, today),
-                     "days": days},
-            "options": options}
+    payload = {"date": today.isoformat(), "kicker": kicker, "title": title, "readiness": ready, "session": session,
+               "week": {"doneKm": round(done_km), "plannedKm": round(planned_km), "activeWeeks": _active_weeks(runs, today),
+                        "days": days},
+               "options": options}
+    if coach:
+        # Added last, to a payload already built: everything else is the same with it or without it.
+        ready["coachLine"] = await _coach_line("today", _today_coach_inputs(payload, plan, today), scope=today.isoformat())
+    return payload
 
 
 # -- Plan -----------------------------------------------------------------------------------
@@ -1131,7 +1255,7 @@ async def _prediction(plan: Plan, today: date) -> dict[str, Any] | None:
     return None
 
 
-async def plan_payload(today: date) -> dict[str, Any]:
+async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
     plan, device, runs = await asyncio.gather(_plan(today), _device(), _runs_since(today - timedelta(weeks=5), today),
                                               return_exceptions=True)
     if isinstance(plan, BaseException):
@@ -1180,8 +1304,35 @@ async def plan_payload(today: date) -> dict[str, Any]:
         "prediction": await _prediction(plan, today),
         "trend": None,
     }
-    return {"today": today.isoformat(), "currentWeek": this.isoformat(), "weeks": weeks, "block": _block(plan, today),
+    block = _block(plan, today)
+    if coach:
+        _plan_notes(weeks, block, (_goal_km(plan) or (None, None, None))[1], today)
+    return {"today": today.isoformat(), "currentWeek": this.isoformat(), "weeks": weeks, "block": block,
             "trends": trends, "basis": basis}
+
+
+def _plan_notes(weeks: list[dict[str, Any]], block: Mapping[str, Any] | None, goal: str | None, today: date) -> None:
+    """Each upcoming session's coachNote, from the cache or null: Plan never waits on a model.
+
+    A few notes not made yet are started for the sessions soonest (the next week), so they
+    show on the next load or pull to refresh.
+    """
+    from . import coach_lines
+
+    person, token = _who()
+    started, soon = 0, (today + timedelta(days=7)).isoformat()
+    for week in weeks:
+        for day in week["days"]:
+            for view in day["sessions"]:
+                if not view.get("detail"):
+                    continue
+                inputs = _plan_note_inputs(view, week, block, goal)
+                found, text = coach_lines.cached("plan_session", person, inputs, view["id"])
+                view["detail"]["coachNote"] = text
+                if not found and started < coach_lines.PLAN_FILLS and view["date"] <= soon:
+                    # Capped or busy: none of the rest would start either.
+                    ok = coach_lines.fill("plan_session", person, inputs, scope=view["id"], user_token=token)
+                    started = started + 1 if ok else coach_lines.PLAN_FILLS
 
 
 # -- proposals ------------------------------------------------------------------------------
@@ -1207,7 +1358,7 @@ def _issued(person: str, pid: str) -> dict[str, Any] | None:
     return found
 
 
-async def propose(body: Mapping[str, Any], today: date) -> dict[str, Any]:
+async def propose(body: Mapping[str, Any], today: date, coach: bool = False) -> dict[str, Any]:
     kind = str(body.get("kind") or "")
     plan = await _plan(today)
     sessions = plan.domain()
@@ -1257,6 +1408,9 @@ async def propose(body: Mapping[str, Any], today: date) -> dict[str, Any]:
     pid = f"{kind}-{secrets.token_hex(4)}"
     view = proposal.view(a, sessions, today, since=since, focus=focus, numbers=plan.numbers(), id=pid)
     _keep(_person(), pid, view, plan)
+    if coach:
+        # After _keep: what a confirmed replace is checked against is the proposal as the engine made it.
+        view = {**view, "coachNote": await _coach_line("proposal", _proposal_coach_inputs(view))}
     return view
 
 
@@ -1653,7 +1807,7 @@ def _plan_inputs(body: Mapping[str, Any], today: date) -> tuple[dict, dict, dict
     return clean, clean_basis, clean_goal, level
 
 
-async def make_plan(body: Mapping[str, Any], today: date) -> dict[str, Any]:
+async def make_plan(body: Mapping[str, Any], today: date, coach: bool = False) -> dict[str, Any]:
     answers, basis, goal, level = _plan_inputs(body, today)
     try:
         shown = onboarding.reveal(answers, basis, today, goal, level=level)
@@ -1675,6 +1829,10 @@ async def make_plan(body: Mapping[str, Any], today: date) -> dict[str, Any]:
         "reveal": {k: shown.get(k) for k in ("kicker", "title", "phases", "predicted", "target", "startKm", "peakKm", "starts")},
         "removed": [],
     })
+    if coach:
+        # Shown once and never asked for again, so the line is made now or not at all; the
+        # stored reveal above stays without it.
+        shown = {**shown, "coachNote": await _coach_line("reveal", _reveal_coach_inputs(shown, answers))}
     return shown
 
 
@@ -1723,7 +1881,7 @@ def _laps(splits: Any, interval_run: bool) -> list[postrun.Lap]:
     return out
 
 
-async def run_payload(activity_id: int) -> dict[str, Any]:
+async def run_payload(activity_id: int, coach: bool = False) -> dict[str, Any]:
     activity, splits, recording, zones = await asyncio.gather(
         server_mod._call(lambda c: c.get_activity(activity_id)),
         server_mod._call(lambda c: c.get_activity_splits(activity_id)),
@@ -1770,7 +1928,12 @@ async def run_payload(activity_id: int) -> dict[str, Any]:
                                                   rtype in ("intervals", "tempo")),
                       zone_seconds=zone_seconds if any(zone_seconds) else (), planned=planned,
                       session_id=(matched or {}).get("id"))
-    return postrun.view(run)
+    vm = postrun.view(run)
+    if coach:
+        # A run never changes, so its debrief is kept for a month once made.
+        text = await _coach_line("run", _run_coach_inputs(vm), scope=str(activity_id))
+        vm["coach"] = {"debrief": text} if text else None
+    return vm
 
 
 async def run_list(today: date) -> list[dict[str, Any]]:
@@ -1853,21 +2016,22 @@ def _fresh(request: Request) -> bool:
 @app_mod._safe
 @_typed
 async def api_today(request: Request) -> Response:
-    return _json(await today_payload(_today(), _fresh(request)))
+    return _json(await today_payload(_today(), _fresh(request), _coach_on(request)))
 
 
 @mcp.custom_route(V1 + "plan", methods=["GET"])
 @app_mod._safe
 @_typed
 async def api_plan(request: Request) -> Response:
-    return _json(await plan_payload(_today()))
+    return _json(await plan_payload(_today(), _coach_on(request)))
 
 
 @mcp.custom_route(V1 + "plan/propose", methods=["POST"])
 @app_mod._safe
 @_typed
 async def api_propose(request: Request) -> Response:
-    return _json(await propose(await _body(request), _today()))
+    body = await _body(request)
+    return _json(await propose(body, _today(), _coach_on(request, body)))
 
 
 @mcp.custom_route(V1 + "watch/ops", methods=["POST"])
@@ -1896,7 +2060,8 @@ async def api_import(request: Request) -> Response:
 @app_mod._safe
 @_typed
 async def api_onboarding_plan(request: Request) -> Response:
-    return _json(await make_plan(await _body(request), _today()))
+    body = await _body(request)
+    return _json(await make_plan(body, _today(), _coach_on(request, body)))
 
 
 @mcp.custom_route(V1 + "runs", methods=["GET"])
@@ -1913,7 +2078,7 @@ async def api_run(request: Request) -> Response:
     raw = request.path_params.get("activity_id", "")
     if not raw.isdigit() or len(raw) > 20:
         raise Refused("That run isn't in Garmin Connect.", 404)
-    return _json(await run_payload(int(raw)))
+    return _json(await run_payload(int(raw), _coach_on(request)))
 
 
 @mcp.custom_route(V1 + "connections", methods=["GET"])
