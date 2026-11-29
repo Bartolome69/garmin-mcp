@@ -8,6 +8,7 @@ import { sessionText } from '../../../../features/builder/model';
 import { findSession } from '../../../../features/plan/model';
 import { usePlan } from '../../../../features/plan/PlanProvider';
 import { SessionDetailView } from '../../../../features/plan/SessionDetailView';
+import { replacedBy } from '../../../../features/watch/apply';
 import { sendProposal, skipProposal, unwatchProposal } from '../../../../features/watch/proposals';
 import { useWatch } from '../../../../features/watch/WatchProvider';
 import { useFlags } from '../../../../flags/FlagsProvider';
@@ -25,8 +26,11 @@ export default function SessionScreen() {
   const router = useRouter();
   const focused = useIsFocused();
   const [step, setStep] = useState(0);
-  const session = plan.shown ? findSession(plan.shown, id) : null;
-  const op = watch.opFor(id);
+  // After Easier / Harder went through, the plan fetched next has the new version under a new
+  // id: this screen follows it there rather than saying the session has gone.
+  const session = plan.shown ? findSession(plan.shown, id) ?? replacedBy(plan.shown, watch.ops, id) : null;
+  const sid = session?.id ?? id;
+  const op = watch.opFor(sid);
   const confirm = (p: Parameters<typeof watch.stage>[0]) => { watch.stage(p); router.push({ pathname: '/watch/confirm', params: { id: p.id } }); };
   // New targets, once sent, are what's on the watch: the steps go back to as planned.
   useEffect(() => { if (op?.batch.startsWith('adjust:')) setStep(0); }, [op?.batch]);
@@ -42,7 +46,7 @@ export default function SessionScreen() {
     <>
       {/* Edit opens the builder with the session in it; saving replaces it. No other top-right action. */}
       <Stack.Screen options={{ headerRight: editable ? () => (
-        <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/plan/builder', params: { id } })}
+        <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/plan/builder', params: { id: sid } })}
           style={{ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' }}>
           <Text variant="body">Edit</Text>
         </Pressable>
@@ -62,12 +66,12 @@ export default function SessionScreen() {
             const pace = session.detail?.steps.some((s) => (s.kind === 'repeat' ? s.steps : [s]).some((r) => r.target.kind === 'pace'));
             confirm(sendProposal(session, step, pace ? 'pace /km' : 'as planned'));
           },
-          resend: () => watch.ops.filter((o) => o.sessionId === id && o.state === 'failed').forEach((o) => watch.resend(o.id)),
+          resend: () => watch.ops.filter((o) => o.sessionId === sid && o.state === 'failed').forEach((o) => watch.resend(o.id)),
           remove: () => confirm(unwatchProposal([session])),
           trouble: () => router.push('/you/trouble'),
-          ask: () => router.push({ pathname: '/coach', params: { session: id, label: `${dayLabel(session.date)} · ${session.title}` } }),
-          move: () => router.push({ pathname: '/plan/move', params: { id } }),
-          swap: () => router.push({ pathname: '/plan/move', params: { id, mode: 'swap' } }),
+          ask: () => router.push({ pathname: '/coach', params: { session: sid, label: `${dayLabel(session.date)} · ${session.title}` } }),
+          move: () => router.push({ pathname: '/plan/move', params: { id: sid } }),
+          swap: () => router.push({ pathname: '/plan/move', params: { id: sid, mode: 'swap' } }),
           skip: () => {
             const p = skipProposal(session);
             watch.stage(p);
