@@ -927,7 +927,9 @@ async def _session_view(plan: Plan, s: Mapping[str, Any], zones: Any, synced: da
     detail = None
     if parts:
         detail = {"meta": _meta(s, parts, _day(s["date"])), "structure": _structure(parts), "legend": _legend(parts),
-                  "steps": _step_rows(parts, zones), "adjustable": zones is not None}
+                  # Easier/Harder (an adjust:<sid>:<step> replace) isn't built on the server yet, so
+                  # the app isn't offered it; the zone names on each step still come from the basis.
+                  "steps": _step_rows(parts, zones), "adjustable": False}
     return {"id": s["id"], "date": s["date"].isoformat(), "type": s["type"], "typeLabel": label, "title": s["title"],
             "sub": sub, "distanceKm": s["km"], "done": bool(s["done"]), "watch": _watch(s, synced, today), "detail": detail}
 

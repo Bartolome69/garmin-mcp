@@ -172,6 +172,7 @@ def shape_checks(client: TestClient, auth: dict) -> None:
         json.dumps(detailed[:1])[:300])
     paced = [st for s in detailed for item in s["detail"]["steps"]
              for st in (item["steps"] if item["kind"] == "repeat" else [item]) if st["target"]["kind"] == "pace"]
+    check("Easier/Harder isn't offered while the server can't send it", all(s["detail"]["adjustable"] is False for s in detailed))
     check("pace targets are seconds per km, fast first", bool(paced) and all(
         st["target"]["range"][0] <= st["target"]["range"][1] for st in paced))
     check("done sessions don't claim a watch state", all(s["watch"] is None for s in sessions if s["done"]))
