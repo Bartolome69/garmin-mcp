@@ -257,6 +257,8 @@ def _coach(text: str, **context: Any) -> dict[str, Any] | None:
 
 BUILD_ASK = "Use Daash to build me a training plan. Ask me my goal and race date first."
 BUILD_COACH = "Help me build a training plan. Ask me about my goal and race date first."
+# The desktop top bar's Ask the coach, on every screen (sent with /app/api/features).
+TRAINING_COACH = "How is my training going this week, and is anything worth changing?"
 
 
 def assistant() -> str:
@@ -2457,6 +2459,8 @@ async def not_100_options(day: str, schedule_id: int | None = None) -> dict[str,
     race = _race_said(plan)
     # The taper note is about the A race, the one the plan builds to, wherever the next race is.
     goal = _goal_race(plan)
+    # The Coach pilot (Nov 29): its people are pointed to Coach, which the sheet offers below.
+    coach = coach_on()
     spans = []
     for n in feeling.DAYS_OFF:
         off, back, races = feeling.days_off(sessions, d, n)
@@ -2472,7 +2476,7 @@ async def not_100_options(day: str, schedule_id: int | None = None) -> dict[str,
             "back": f"{feeling.days(_day_of(back['date']), today)} {_the(_display(back.get('name')))} becomes a lighter run."
                     if back else None,
             "stays": [f"The {_display(r.get('name'))} stays." for r in races] or None,
-            "note": (f"This touches your {_display(goal.get('name'))} {touched}; consider asking {assistant()}."
+            "note": (f"This touches your {_display(goal.get('name'))} {touched}; consider asking {'Coach' if coach else assistant()}."
                      if touched else None),
             "said": f"{len(off)} session{'s' if len(off) != 1 else ''} come{'s' if len(off) == 1 else ''} off.",
         }))
@@ -2484,7 +2488,9 @@ async def not_100_options(day: str, schedule_id: int | None = None) -> dict[str,
     who = assistant()
     options.append({"choice": "ask", "label": f"Talk it through with {who}", "assistant": who,
                     "ask": _ask_links(feeling.talk_it_through(this_week, race, _display)),
-                    "coach": _coach("I'm not feeling 100% today. Can you help me adjust my week?", date=day)})
+                    "coach": _coach("I'm not feeling 100% today. Can you help me adjust my week?" if d == today
+                                    else f"I'm not feeling 100% for {feeling.days(d, today)} session. Can you help me adjust my week?",
+                                    date=day)})
 
     return {"date": day, "name": name, "schedule_id": chosen.get("schedule_id"), **_type(kind),
             "day": feeling.day_word(d, today), "title": "Not feeling 100%?",

@@ -405,9 +405,12 @@ def main() -> int:
     check("and features says nothing", client.get("/app/api/features", headers=bart).json() == {})
 
     os.environ["CHAT_PILOT_USER_IDS"] = f"{bart_id}, {store.email_fingerprint('third@example.com')}"
-    check("the allowlisted person's app is told chat is on",
-          client.get("/app/api/features", headers=bart).json() == {"chat": True})
-    check("by email fingerprint too", client.get("/app/api/features", headers=third).json() == {"chat": True})
+    feats = client.get("/app/api/features", headers=bart).json()
+    check("the allowlisted person's app is told chat is on", feats.get("chat") is True, str(feats))
+    check("with the top bar's Ask the coach question, in their words",
+          set(feats) == {"chat", "coach"} and feats["coach"]["text"].startswith("How is my training going")
+          and in_their_words(feats["coach"]["text"]) and "context" not in feats["coach"], str(feats))
+    check("by email fingerprint too", client.get("/app/api/features", headers=third).json().get("chat") is True)
     check("anyone else's features say nothing", client.get("/app/api/features", headers=other).json() == {})
     check("and every chat route gives them the plain 404", all_hidden(other))
     use_script([{"text": "never"}])

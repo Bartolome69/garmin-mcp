@@ -1282,7 +1282,10 @@ async def _body(request: Request) -> dict[str, Any]:
 @mcp.custom_route(app_routes.API_PREFIX + "features", methods=["GET"])
 async def api_features(request: Request) -> Response:
     """What this person's app shows beyond the usual: empty for everyone but a pilot's people."""
-    return app_routes._json({"chat": True} if enabled_for(_who()) else {})
+    if not enabled_for(_who()):
+        return app_routes._json({})
+    # coach: the top bar's Ask the coach question, worded with the other asks (app.py).
+    return app_routes._json({"chat": True, "coach": {"text": app_routes.TRAINING_COACH}})
 
 
 @mcp.custom_route(PREFIX, methods=["GET"])
