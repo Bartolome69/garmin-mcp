@@ -198,6 +198,23 @@ def crewmates() -> list[str]:
     return [member for (member,) in rows if not member.startswith("t:")]
 
 
+def mine() -> dict[str, Any] | None:
+    """The asking member's crew, for saying what a change to it will do: its name, how many are
+    in it and whether they started it. None when they aren't in one or crews aren't here."""
+    member = _current.get()
+    if member is None:
+        return None
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT c.crew_id, c.name, c.owner FROM crew_members m JOIN crews c ON c.crew_id = m.crew_id WHERE m.member = ?",
+            (member.key,),
+        ).fetchone()
+        if row is None:
+            return None
+        count = conn.execute("SELECT COUNT(*) FROM crew_members WHERE crew_id = ?", (row[0],)).fetchone()[0]
+    return {"name": row[1], "members": count, "you_started_it": row[2] == member.key}
+
+
 def in_crew(key: str | None = None) -> bool:
     key = key or (_current.get().key if _current.get() else None)
     if not key:

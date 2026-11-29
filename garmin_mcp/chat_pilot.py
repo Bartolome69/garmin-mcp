@@ -45,6 +45,7 @@ from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
+from . import crews
 from . import server as server_mod
 from . import store
 from .server import mcp
@@ -189,13 +190,23 @@ def _track(event: str, properties: Mapping[str, Any] | None = None) -> None:
 READS = ("get_plan", "get_session", "get_activities", "get_activity_details", "get_readiness", "get_sleep_data",
          "get_daily_summary", "get_workout", "list_workouts", "find_exercises", "get_fitness",
          # Nov 28: how fitness and recovery have moved, weekly volume, heart rate through a day, shoes.
-         "get_fitness_trends", "get_recovery_trends", "get_progress", "get_heart_rate", "get_shoes")
+         "get_fitness_trends", "get_recovery_trends", "get_progress", "get_heart_rate", "get_shoes",
+         # Nov 29: the crew's week.
+         "get_crew")
 WRITES = ("create_workout", "create_strength_workout", "update_workout", "schedule_workout", "unschedule_workout",
-          "delete_workout", "create_plan", "remove_plan", "move_session", "count_run")
+          "delete_workout", "create_plan", "remove_plan", "move_session", "count_run",
+          # Nov 29: starting, joining, changing and leaving a crew, through the same Confirm card.
+          "join_crew", "update_crew", "leave_crew")
 # The two writes that already ask first in MCP: a call without confirm only reads back what would go.
 PREVIEWED = ("delete_workout", "remove_plan")
+# Writes whose confirm is the person's yes in MCP but reads nothing back (leave_crew answers an
+# error without it): here the card's Confirm is that yes, so the model never passes it and the
+# stored call carries it (crew_confirm).
+CARD_CONFIRMS = ("update_crew", "leave_crew")
+CREW_TOOLS = ("get_crew", "join_crew", "update_crew", "leave_crew")
 WRITE_NOTE = (" In this app nothing changes when you call this: the user sees a card with what it will do and "
               "taps Confirm, so describe it as proposed, not done.")
+CONFIRM_NOTE = " Leave out confirm: the card's Confirm is the user's yes."
 EXTRA_TOOLS = {
     "move_session": {
         "description": "Move a planned session to another day (unschedule then schedule, as the plan's "
@@ -223,6 +234,7 @@ TOOL_LABELS = {
     "list_workouts": "Reading your workouts", "find_exercises": "Finding exercises", "get_fitness": "Checking fitness",
     "get_fitness_trends": "Looking at fitness over time", "get_recovery_trends": "Looking at recovery over time",
     "get_progress": "Looking at your weeks", "get_heart_rate": "Checking heart rate", "get_shoes": "Checking your shoes",
+    "get_crew": "Looking at your crew",
 }
 
 
@@ -233,6 +245,22 @@ def _match_on(user_token: str | None) -> bool:
         return bool(matching.enabled(user_token))
     except Exception:  # noqa: BLE001 - no matching, no count_run
         return False
+
+
+def _crews_on() -> bool:
+    """Whether crews exist where this is answered (the hosted server): no crew tools without them."""
+    try:
+        return crews.available()
+    except Exception:  # noqa: BLE001 - no crews, no crew tools
+        return False
+
+
+def _offered(name: str, user_token: str | None) -> bool:
+    if name == "count_run":
+        return _match_on(user_token)
+    if name in CREW_TOOLS:
+        return _crews_on()
+    return True
 
 
 def _clean_schema(schema: Any) -> Any:
@@ -249,18 +277,19 @@ def tool_specs(user_token: str | None) -> list[dict[str, Any]]:
     names = set(READS) | set(WRITES)
     out = []
     for tool in mcp._tool_manager.list_tools():
-        if tool.name not in names:
+        if tool.name not in names or not _offered(tool.name, user_token):
             continue
         params = _clean_schema(dict(tool.parameters or {"type": "object", "properties": {}}))
-        if tool.name in PREVIEWED:
+        if tool.name in PREVIEWED or tool.name in CARD_CONFIRMS:
             # Confirm is the card's job here: the model never passes it.
             params["properties"] = {k: v for k, v in (params.get("properties") or {}).items() if k != "confirm"}
             params["required"] = [r for r in params.get("required") or [] if r != "confirm"]
         description = (tool.description or "").strip()
-        out.append({"name": tool.name, "description": description + (WRITE_NOTE if tool.name in WRITES else ""),
-                    "parameters": params})
+        description += WRITE_NOTE if tool.name in WRITES else ""
+        description += CONFIRM_NOTE if tool.name in CARD_CONFIRMS else ""
+        out.append({"name": tool.name, "description": description, "parameters": params})
     for name, spec in EXTRA_TOOLS.items():
-        if name == "count_run" and not _match_on(user_token):
+        if not _offered(name, user_token):
             continue
         out.append({"name": name, "description": spec["description"] + WRITE_NOTE, "parameters": spec["parameters"]})
     return out
@@ -283,7 +312,62 @@ def _check_args(name: str, args: Mapping[str, Any]) -> str | None:
         inspect.signature(fn).bind(**args)
     except TypeError as exc:
         return f"Those arguments don't fit {name}: {exc}."
+    if name in WRITES and name in CREW_TOOLS:
+        try:
+            return _crew_problem(name, args, crews.mine())
+        except crews.CrewError as exc:
+            return str(exc)
     return None
+
+
+CREW_OWNER_ONLY = ("crew_name", "club_run_day", "club_run_time", "club_run_km", "club_run_place", "remove_member",
+                   "group_link")
+CREW_CHANGES = ("your_name", "usual_times", "goes_to_club_run") + CREW_OWNER_ONLY
+
+
+def _crew_problem(name: str, args: Mapping[str, Any], mine: Mapping[str, Any] | None) -> str | None:
+    """Why a crew change can't be proposed as asked, said to the model before any card (Nov 29),
+    so a card only ever says what Confirm will do. crews.py's own checks still run on Confirm."""
+    # The same cleaning the change does, so a bad time or club run is said now rather than on Confirm.
+    crews._clean_times(args.get("usual_times"))
+    if not (name == "update_crew" and str(args.get("club_run_day") or "").strip().lower() == "none"):
+        crews._clean_club(args.get("club_run_day"), args.get("club_run_time"), args.get("club_run_km"),
+                          args.get("club_run_place"))
+    if name == "join_crew":
+        if mine:
+            return (f"The user is already in {mine['name']}, and a person is in one crew at a time: update_crew "
+                    "changes their details there, and leave_crew comes first to join or start another.")
+        if not str(args.get("code") or "").strip() and not (args.get("start_new_crew") or args.get("crew_name")):
+            return "join_crew needs the invite code a friend sent, or start_new_crew true to start a crew."
+        if not str(args.get("your_name") or "").strip():
+            return "join_crew needs the name the crew will call the user (your_name). Ask them."
+        return None
+    if not mine:
+        return "The user isn't in a crew. join_crew joins one with a friend's code, or starts one."
+    if name == "leave_crew":
+        return None
+    changes = [k for k in CREW_CHANGES if args.get(k) is not None]
+    if not changes:
+        return "update_crew needs something to change: pass only what changes."
+    if args.get("group_link") is not None:
+        if str(args["group_link"]).strip().lower() not in ("on", "new", "off"):
+            return 'group_link is "on", "new" or "off".'
+        if len(changes) > 1:
+            # update_crew changes only the page when it's given: the card would say more than happens.
+            return "Change the crew's page (group_link) in a call of its own, then the other details in another."
+    if not mine.get("you_started_it") and set(CREW_OWNER_ONLY) & set(changes):
+        return ("Only whoever started the crew can rename it, set its club run, remove someone or change its page. "
+                "The user can change their own name, usual times and whether they go to the club run.")
+    return None
+
+
+def crew_confirm(name: str, args: Mapping[str, Any]) -> dict[str, Any]:
+    """The stored call for a crew change: the model's arguments, with the confirm the card stands for."""
+    out = {k: v for k, v in args.items() if k != "confirm"}
+    if name == "leave_crew" or (name == "update_crew"
+                                and str(out.get("group_link") or "").strip().lower() in ("on", "new")):
+        out["confirm"] = True
+    return out
 
 
 # Keys only the cards and the app draw from: never worth a model's tokens.
@@ -296,6 +380,54 @@ UI_KEYS = {"shape", "segments", "credit", "app_url", "app_card", "card", "chart"
 PLAN_FIRST = ("current_plan", "races", "this_week", "phases", "starts", "ends", "sessions_total", "completed",
               "missed", "remaining", "next_session", "checks", "situation", "how_to_adapt", "source", "note")
 PLAN_DROP = ("for_the_assistant", "about_checks", "review", "as_of")
+
+
+# get_crew's answer as the model sees it (Nov 29): kept by name rather than stripped, so nothing new
+# in the card (a by-hand runner's sign-in id, the card's own note, a link) reaches the model unseen.
+# The invite code and the crew's page are kept: they're how the person invites friends.
+CREW_NOTE = ("The user's crew this week: friends who see each other's easy and long runs (day, distance, "
+             "time of day); hard sessions show only as \"hard\", never pace or anything else. Answer in words: who "
+             "runs which day and the runs that line up (together: easy or long runs on the same day at a time they "
+             "share). A member's runs are as of their updated_on. Don't suggest moving anyone's run to make a match "
+             "unless asked; the club run is a fixture, not a match. crew.code is how a friend on Daash joins, and "
+             "crew.page_url (when there) the page friends without Garmin join from: give them when asked how to "
+             "invite someone. group_message is the week ready to paste into the group chat. Never share a "
+             "member's details outside the crew.")
+CREW_KEEP = ("name", "members", "you_started_it", "code", "page_url")
+CREW_CELL = ("kind", "km", "when", "done")
+
+
+def _crew_view(result: Mapping[str, Any]) -> dict[str, Any]:
+    crew = result.get("crew") if isinstance(result.get("crew"), Mapping) else {}
+    week = result.get("week") if isinstance(result.get("week"), Mapping) else {}
+    try:
+        monday = date.fromisoformat(str(week.get("starts"))[:10])
+    except ValueError:
+        monday = None
+    members = []
+    for m in result.get("members") or []:
+        if not isinstance(m, Mapping):
+            continue
+        runs = {}
+        for i, cell in enumerate(m.get("days") or []):
+            kept = [{k: r[k] for k in CREW_CELL if k in r} for r in cell or [] if isinstance(r, Mapping)]
+            if kept:
+                runs[(monday + timedelta(days=i)).isoformat() if monday else str(i)] = kept
+        members.append({"name": m.get("name"), "you": m.get("you") or None, "by_hand": m.get("by_hand") or None,
+                        "usual_times": m.get("times"), "goes_to_club_run": m.get("club"),
+                        "updated_on": m.get("updated_on"), "runs": runs})
+    club = result.get("club_run") if isinstance(result.get("club_run"), Mapping) else None
+    return {
+        "note": CREW_NOTE,
+        "crew": {k: crew[k] for k in CREW_KEEP if k in crew},
+        "week": {k: week[k] for k in ("starts", "ends") if k in week}, "today": result.get("today"),
+        "club_run": {k: club[k] for k in ("day_name", "time", "km", "place") if k in club} if club else None,
+        "together": [{k: t[k] for k in ("date", "kind", "who", "you_in", "km_lo", "km_hi", "when") if k in t}
+                     for t in result.get("together") or [] if isinstance(t, Mapping)],
+        "members": members,
+        # Last, so an answer cut short loses the ready-made message before anyone's week.
+        "group_message": result.get("group_message"),
+    }
 
 
 def _strip(value: Any, depth: int = 0) -> Any:
@@ -321,6 +453,8 @@ def _compact(name: str, result: Any, limit: int, today: date) -> str:
         plan["weeks"] = [w for w in result["weeks"] if keep_from <= str(w.get("starts") or "") <= keep_to]
         plan["weeks_shown"] = "last week to three weeks ahead; ask with a label for others"
         result = plan
+    if name == "get_crew" and isinstance(result, Mapping) and not result.get("error"):
+        result = _crew_view(result)
     text = json.dumps(_strip(result), separators=(",", ":"), default=str)
     if len(text) > limit:
         text = text[:limit] + '..."(cut short: ask for a narrower range if more is needed)"'
@@ -438,12 +572,97 @@ async def summarise(name: str, args: Mapping[str, Any], plan: Mapping[str, Any] 
         span = f" from {_day_text(dates[0])} to {_day_text(dates[-1])}" if dates else ""
         return (f"Put a {len(sessions)}-session plan on your Garmin calendar{span}: {args.get('goal', 'training block')}. "
                 "Every session goes to your watch.")
+    if name in ("join_crew", "update_crew", "leave_crew"):
+        return crew_summary(name, args, crews.mine())
     if name == "count_run":
         target = _plan_session(plan, None, args.get("schedule_id")) if args.get("schedule_id") else None
         what = {"session": f"count as {_named(target)}", "extra": "count as an extra run",
                 "undo": "go back to how Daash matched it"}.get(str(args.get("action")), "change how it counts")
         return f"Make your run {args.get('activity_id')} {what}."
     return f"Run {name}."
+
+
+CREW_SEES = (" Your crew sees the name you give, your usual running times and the day and distance of your easy and "
+             "long runs for the next two weeks; hard sessions show only as “hard”. Nothing else from Garmin is shared.")
+PAGE_SEES = ("Anyone with its link can see members' first names, the days they run this week and next, the time of day "
+             "and easy, long or hard, never pace or anything else.")
+
+
+def _times_text(times: Any) -> str | None:
+    try:
+        codes = crews._clean_times(times)
+    except crews.CrewError:
+        return None
+    return " and ".join(crews._TIME_WORDS[c] for c in codes) if codes else None
+
+
+def _club_text(args: Mapping[str, Any]) -> str | None:
+    try:
+        club = crews._clean_club(args.get("club_run_day"), args.get("club_run_time"), args.get("club_run_km"),
+                                 args.get("club_run_place"))
+    except crews.CrewError:
+        return None
+    if not club:
+        return None
+    bits = [f"every {crews._DAY_NAMES[crews.DAYS.index(club['day'])]}" + (f" at {club['time']}" if club.get("time") else "")]
+    bits += [f"{crews._fmt_km(club['km'])} km"] if club.get("km") else []
+    bits += [f"from {club['place']}"] if club.get("place") else []
+    return ", ".join(bits)
+
+
+def crew_summary(name: str, args: Mapping[str, Any], mine: Mapping[str, Any] | None) -> str:
+    """What a crew change will do (Nov 29): start a crew called X, join with code Y, change this, leave."""
+    called = mine.get("name") if mine else None
+    if name == "join_crew":
+        you = str(args.get("your_name") or "").strip()
+        times, club = _times_text(args.get("usual_times")), _club_text(args)
+        code = str(args.get("code") or "").strip()
+        if code:
+            # As crews.join reads it: "dc 7q4m" is DC-7Q4M.
+            bare = re.sub(r"[^A-Z0-9]", "", code.upper())
+            said = f"Join the crew with the code DC-{bare[2:] if bare.startswith('DC') else bare}, where you'll be “{you}”."
+        else:
+            crew_name = str(args.get("crew_name") or "").strip() or f"{you}'s crew"
+            said = f"Start a new crew called “{crew_name}”, with you in it as “{you}”."
+            said += f" Its club run: {club}." if club else ""
+            said += " You get a code to share with friends so they can join."
+        said += f" Your usual running times: {times}." if times else ""
+        if args.get("goes_to_club_run") is not None:
+            said += " You go to the club run." if args["goes_to_club_run"] else " You don't go to the club run."
+        return said + CREW_SEES
+    if name == "leave_crew":
+        said = (f"Leave {f'“{called}”' if called else 'your crew'}. The crew stops seeing your runs at once and what it "
+                "kept of them is deleted.")
+        if mine and mine.get("members", 0) <= 1:
+            said += " You're the only one in it, so the crew is deleted too."
+        elif mine and mine.get("you_started_it"):
+            said += " You started it, so the next person who joined takes it over."
+        return said
+    link = str(args.get("group_link") or "").strip().lower()
+    where = f"“{called}”" if called else "your crew"
+    if link == "on":
+        return f"Turn on a web page of {where}'s week for the group. {PAGE_SEES}"
+    if link == "new":
+        return f"Give {where}'s page a new link; the old link stops working. {PAGE_SEES}"
+    if link == "off":
+        return f"Turn off {where}'s page. Its link stops working."
+    parts = []
+    if args.get("your_name") is not None:
+        parts.append(f"call you “{str(args['your_name']).strip()}” in the crew")
+    if args.get("usual_times") is not None:
+        parts.append(f"set your usual running times to {_times_text(args['usual_times']) or 'none'}")
+    if args.get("goes_to_club_run") is not None:
+        parts.append("say you go to the club run" if args["goes_to_club_run"] else "say you don't go to the club run")
+    if args.get("crew_name") is not None:
+        parts.append(f"rename the crew to “{str(args['crew_name']).strip()}”")
+    if str(args.get("club_run_day") or "").strip().lower() == "none":
+        parts.append("drop the club run")
+    elif _club_text(args):
+        parts.append(f"set the club run to {_club_text(args)}")
+    if args.get("remove_member") is not None:
+        parts.append(f"take {str(args['remove_member']).strip()} out of the crew (their runs stop showing)")
+    said = "; ".join(parts) or "change nothing"
+    return f"In {where}: {said[:1].upper()}{said[1:]}."
 
 
 # -- providers -------------------------------------------------------------------
@@ -665,9 +884,10 @@ How to answer:
 - Short: two to five sentences or a few short lines. Plain words, no exclamation marks, no emoji, no headings.
 - Use the tools for any figure, date or plan detail. Never make up numbers. Prefer one well-chosen call over many.
 - Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
-- Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. Never say it's done.
+- Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. Never say it's done.
 - One change per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. Something that needs an id from an earlier change waits until that change is confirmed.
 - The plan's goal, block, races (with their targets) and Garmin's fitness markers are below. Use them before saying something isn't known. A session named like a race or a test (a "Half check", a "Tune-up half") is one of the plan's races or milestones: its target, if it has one, is listed with it. "Sessions so far" counts what's done against what was due, not the whole plan.
+- The crew: a few friends who see each other's easy and long runs (day, distance, time of day; hard sessions only as "hard"). get_crew shows who's running when and the runs that line up. join_crew starts or joins one, update_crew changes it, leave_crew leaves it, each as a proposed change. Before a start or a join, say what the crew will see and ask for anything missing (the name to go by, a friend's code).
 - No medical or injury advice. If they mention pain, injury or illness, suggest easing off and checking with a physio or doctor, and don't prescribe training through it.
 
 What Daash can see right now (tools have the latest):
@@ -1154,7 +1374,7 @@ class Turn:
             _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "repeat"})
             return t["id"], json.dumps({"error": "You already made this exact call in this message; use that answer."}), True
         self.seen.add(key)
-        if name not in READS and name not in WRITES or (name == "count_run" and not _match_on(self.user_token)):
+        if (name not in READS and name not in WRITES) or not _offered(name, self.user_token):
             _track("chat_tool_called", {"tool": name, "ok": False})
             return t["id"], json.dumps({"error": f"No tool called {name}."}), True
         problem = _check_args(name, args)
@@ -1188,6 +1408,9 @@ class Turn:
                 args["confirm"] = preview.get("name") or ""
             else:
                 args["confirm"] = preview.get("label") or args.get("label")
+        if name in CARD_CONFIRMS:
+            # The card's Confirm is the yes that confirm stands for in MCP: stored with the call.
+            args = crew_confirm(name, args)
         summary = await summarise(name, args, plan, preview)
         action_id = store.chat_add(thread, self.person, "action", "pending", summary, tool=name, args=args)
         _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True})
@@ -1240,6 +1463,8 @@ async def execute(name: str, args: Mapping[str, Any]) -> dict[str, Any]:
 
 def _result_line(name: str, result: Mapping[str, Any]) -> str:
     """What the thread says once a change has run, ids included so the model can use them next."""
+    if name in ("join_crew", "update_crew", "leave_crew"):
+        return _crew_result_line(name, result)
     if result.get("error"):
         return f"Garmin didn't take it: {result['error']}"
     if result.get("message"):
@@ -1259,6 +1484,27 @@ def _result_line(name: str, result: Mapping[str, Any]) -> str:
     ids = ", ".join(f"{k.replace('_', ' ')} {result[k]}" for k in ("workout_id", "schedule_id", "label")
                     if isinstance(result.get(k), (int, str)) and result.get(k) != "")
     return " ".join(["Done."] + said) + (f" ({ids})" if ids else "")
+
+
+def _crew_result_line(name: str, result: Mapping[str, Any]) -> str:
+    """A crew change, once run (Nov 29): a crew is Daash's, not Garmin's, so its refusals say so."""
+    if result.get("error") or result.get("needs_confirmation"):
+        return f"That didn't go through: {result.get('error') or 'the crew needs a yes first.'}"
+    if name == "join_crew":
+        just = result.get("just") if isinstance(result.get("just"), Mapping) else {}
+        if just.get("action") == "started":
+            return (f"Done. You've started “{just.get('crew')}”. Share the code {just.get('code')} with friends "
+                    "to invite them: they tell their Daash the code to join.")
+        return f"Done. You're in “{just.get('crew') or 'the crew'}”. Your runs show on its week."
+    if name == "leave_crew":
+        return f"Done. You've left “{result.get('left')}”." + (
+            " Nobody else was in it, so the crew is deleted." if result.get("crew_deleted") else "")
+    if result.get("page_url"):
+        return f"Done. The crew's page is on: {result['page_url']} (pin it in the group chat's description)."
+    if result.get("group_link") == "off":
+        return "Done. The crew's page is off, and its old link no longer works."
+    changed = [str(c) for c in result.get("changed") or []]
+    return "Done. Changed " + (", ".join(changed) if changed else "nothing") + "."
 
 
 # -- routes ----------------------------------------------------------------------
