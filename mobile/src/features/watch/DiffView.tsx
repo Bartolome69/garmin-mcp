@@ -15,6 +15,7 @@ import { TYPE_TOKEN } from '../../ui/session/types';
 import { Text } from '../../ui/Text';
 import type { DiffDay, DiffSession, LoadPair, Proposal } from './model';
 import { READABLE } from '../../ui/Screen';
+import { coachText } from '../coach/lines';
 
 function Rail({ s }: { s: DiffSession | null }) {
   const { colors } = useTheme();
@@ -109,6 +110,7 @@ export function DiffView({ p, coach, brand = true, onReview, onBack, onAsk }: {
 }) {
   const { colors } = useTheme();
   const nothing = !p.ops.length;
+  const coachNote = coach ? coachText(p.coachNote) : null;
   return (
     <ScrollView testID="diff" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ ...READABLE, padding: 16, gap: 14 }}>
@@ -144,10 +146,10 @@ export function DiffView({ p, coach, brand = true, onReview, onBack, onAsk }: {
         </View>
       ) : null}
 
-      {coach && p.coachNote ? (
+      {coachNote ? (
         <View testID="diff-coach" style={{ gap: 8, padding: 14, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline }}>
           <Text variant="kicker" accessibilityRole="header" tone="muted">Coach</Text>
-          <Text variant="coach">{p.coachNote}</Text>
+          <Text variant="coach">{coachNote}</Text>
           <Pressable accessibilityRole="button" onPress={onAsk} style={{ alignSelf: 'flex-start', minHeight: MIN_TOUCH, justifyContent: 'center' }}>
             <View style={{ paddingHorizontal: 12, minHeight: 30, borderRadius: 999, borderWidth: 1, borderColor: colors.muted, justifyContent: 'center' }}>
               <Text variant="footnote">Ask about this</Text>

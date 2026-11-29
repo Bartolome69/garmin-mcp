@@ -19,6 +19,7 @@ import { FAILURE_WORDS } from '../../ui/StateViews';
 import { Text } from '../../ui/Text';
 import { WatchCard } from '../watch/WatchCard';
 import { READABLE } from '../../ui/Screen';
+import { coachText } from '../coach/lines';
 import {
   DISTANCES, EXPERIENCE, WEEKLY, goalValid, parseRaceDate, raceName, raceSeconds,
   type Experience, type Goal, type Landing, type PaceResult, type Reveal, type Weekly,
@@ -313,6 +314,7 @@ const RAMP = [0.25, 0.45, 0.7, 1];
 export function RevealView({ r, coach, brand, onSend }: { r: Reveal; coach: boolean; brand: boolean; onSend: () => void }) {
   const { colors } = useTheme();
   const total = r.phases.reduce((n, p) => n + p.weeks, 0);
+  const coachNote = coach ? coachText(r.coachNote) : null;
   const big = (value: string, label: string, testID: string) => (
     <View testID={testID} accessible accessibilityLabel={`${label}, ${value}`} style={{ gap: 2 }}>
       <Text variant="largeTitle" numeric style={{ fontWeight: '700' }}>{value}</Text>
@@ -341,10 +343,10 @@ export function RevealView({ r, coach, brand, onSend }: { r: Reveal; coach: bool
       </Card>
       {/* The rule's line always shows (it carries numbers); the Coach adds its note to it, never replaces it. */}
       <Text testID="because" variant="footnote" tone="muted">{r.because}</Text>
-      {coach && r.coachNote ? (
+      {coachNote ? (
         <View testID="coach-note" style={{ gap: 4, padding: 14, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline }}>
           <Text variant="kicker" accessibilityRole="header" tone="muted">Coach · why this shape</Text>
-          <Text variant="coach">{r.coachNote}</Text>
+          <Text variant="coach">{coachNote}</Text>
         </View>
       ) : null}
       <Card testID="week1" style={{ gap: 0, paddingVertical: 6 }}>

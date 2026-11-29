@@ -10,6 +10,7 @@ import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Text } from '../../ui/Text';
 import type { Decision, Readiness, Signal, SignalKey } from './model';
+import { coachText } from '../coach/lines';
 
 const DECISION_TONE = { push: 'success', hold: 'text2', back_off: 'warning' } as const;
 
@@ -58,6 +59,7 @@ export function ReadinessStrip({ readiness, coach, brand, xl, onSignal, onRecomm
 }) {
   const { colors } = useTheme();
   const r = readiness;
+  const coachLine = coach ? coachText(r.coachLine) : null;
   const tone = r.decision ? DECISION_TONE[r.decision] : 'muted';
   const sub = [r.garminScore != null ? `Garmin readiness ${r.garminScore}` : null, r.summary].filter(Boolean) as string[];
   return (
@@ -83,9 +85,11 @@ export function ReadinessStrip({ readiness, coach, brand, xl, onSignal, onRecomm
           ) : <SignalLink key={s.key} s={s} row={false} onPress={() => onSignal(s.key)} />
         ))}
       </View>
-      {coach && r.coachLine ? (
+      {/* Two lines at most at any size (the Today fold has 2 pt to spare with the Coach on); none
+          when the server sent null or the guard drops it, so nothing above or below moves. */}
+      {coachLine ? (
         <View style={{ gap: 2 }}>
-          <Text variant="coach" tone="text2" numberOfLines={xl ? 2 : undefined} testID="coach-line">{r.coachLine}</Text>
+          <Text variant="coach" tone="text2" numberOfLines={2} testID="coach-line">{coachLine}</Text>
           {/* Its own control rather than a link inside the line, so it has a full-size target. */}
           <Pressable testID="ask-why" accessibilityRole="link" onPress={onAskWhy} hitSlop={{ top: (MIN_TOUCH - FOOTNOTE_LINE) / 2, bottom: (MIN_TOUCH - FOOTNOTE_LINE) / 2 }}
             style={{ alignSelf: 'flex-start', minWidth: MIN_TOUCH }}>

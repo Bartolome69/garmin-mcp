@@ -17,6 +17,7 @@ import { WatchCard } from '../watch/WatchCard';
 import type { Basis, PlanSession } from './model';
 import { StepsCard } from './StepsCard';
 import { READABLE } from '../../ui/Screen';
+import { coachText } from '../coach/lines';
 
 export { targetWords } from './StepsCard';
 
@@ -53,6 +54,7 @@ export function SessionDetailView({ session, basis, coach, step, onStep, device 
   const { colors } = useTheme();
   const d = session.detail;
   const adjusted = stepLabel(step);
+  const coachNote = coach ? coachText(d?.coachNote) : null;
   const watch = session.watch;
   return (
     <ScrollView testID="session" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
@@ -89,10 +91,10 @@ export function SessionDetailView({ session, basis, coach, step, onStep, device 
       ) : null}
       {/* The Coach comes last (milestone 12 review): turning it on adds this block and moves
           nothing above it, so the 10-rep session still fits on one screen with the Coach on. */}
-      {coach && d?.coachNote ? (
+      {coachNote ? (
         <View testID="coach-note" style={{ gap: 6, padding: 14, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline }}>
           <Text variant="kicker" accessibilityRole="header" tone="muted">Coach · why this session</Text>
-          <Text variant="coach">{d.coachNote}</Text>
+          <Text variant="coach">{coachNote}</Text>
           {actions.ask ? <Button label="Ask about this session" small onPress={actions.ask} style={{ alignSelf: 'flex-start' }} /> : null}
         </View>
       ) : coach && actions.ask ? (
