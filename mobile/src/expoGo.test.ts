@@ -103,6 +103,12 @@ describe('Expo Go', () => {
     expect(expo.slug).toBe('daash');
     expect(expo.owner).toBe('bartolome69s-team');
     expect(expo.runtimeVersion).toEqual({ policy: 'appVersion' });
+    // Runtime 0.1.0 is the one claude/native-app-m12's old workflow publishes sample-mode
+    // updates for, on branch 'preview' (the preview APK's channel). A build on that runtime
+    // would take a newer one of those over the air, and its JS predates the channel check in
+    // data/sample.ts. Builds from here on are 0.1.1 or later, so none of them can.
+    const [major, minor, patch] = String(expo.version).split('.').map(Number);
+    expect(major * 1e6 + minor * 1e3 + patch).toBeGreaterThan(1000);
     expect(expo.updates.url).toBe('https://u.expo.dev/5ff0354e-22b6-417a-b6f3-9fc7e7278439');
     expect(expo.extra.eas.projectId).toBe('5ff0354e-22b6-417a-b6f3-9fc7e7278439');
     // Config plugins don't run in Expo Go; every one listed must be a package on the list (no native code of our own).

@@ -4,7 +4,7 @@
     "slug": "daash",
     "owner": "bartolome69s-team",
     "scheme": "daash",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "runtimeVersion": {
       "policy": "appVersion"
     },
