@@ -280,7 +280,8 @@ the crew's page link, or its invite code when the link is off.
   calendar with no plan (the phone's "No sessions" card in the main column).
 - Crew with no matches: a card saying runs that line up show there. Not in a
   crew: what a crew is, and Start a crew with Claude (joining with a code
-  goes through the assistant too). One crew per person, so several crews
+  goes through the assistant too; for the Coach pilot both are Ask the
+  coach). One crew per person, so several crews
   can't happen.
 - Crew's grid places a Daash member's run at their usual time of day for
   weekdays or weekends; a run with no usual time fills all three slots.
@@ -319,6 +320,21 @@ Code in `garmin_mcp/chat_pilot.py`; the tab in `app.js` under "Chat (pilot)".
   MCP preview: the first call (a read) names what would go, and the stored call
   carries the confirm it asked for. Moving a session is `app.move`, counting a
   run is `app.match_apply` (the Match buttons' own code).
+- **The crew (Nov 29)**: `get_crew` is a read, and `join_crew`, `update_crew`
+  and `leave_crew` are writes like the rest, offered only where crews exist
+  (the hosted server). `get_crew`'s answer reaches the model as named fields
+  (`chat_pilot._crew_view`): the crew's name, invite code and page link (how
+  the person invites friends), each member's name, usual times and runs by
+  day, the runs that line up and the group message; never the card's own note,
+  a by-hand runner's id, the raw page token, app links or beacons. A crew
+  change is checked before any card (`_crew_problem`: a join needs a code or a
+  start, one crew at a time, only the starter renames, sets the club run,
+  removes someone or changes the page, the page alone in its own call), and
+  its card says what Confirm will do: start a crew called X, join with code Y,
+  each detail changed, turn the page on (and who can see what), leave (and
+  whether the crew goes too). `update_crew` and `leave_crew` take no confirm
+  from the model: the card's Confirm is that yes, so the stored call carries
+  it (`crew_confirm`; `update_crew` only for a page going on).
 - **The prompt** is short: today in Europe/London, this week's and next
   week's sessions (with their ids), the last six activities, today's readiness.
   The model is told to be brief, use tools for figures, propose changes rather
@@ -372,10 +388,15 @@ top bar's Ask the coach takes its question from `/app/api/features`
 (`coach.text`, `app.TRAINING_COACH`) and isn't drawn on Coach itself, where
 it would replace what's being typed. In Not feeling 100%, the question names
 the session's own day ("today", or "Sunday's session") and the taper note
-says "consider asking Coach". The crew's Ask stays "Start a crew with
-Claude" (or ChatGPT) for everyone: the Coach has no crew tools (`READS` and
-`WRITES` in `chat_pilot.py`), so it couldn't start or join one. Without the
-pilot nothing changes. Counted: `app_ask_coach_clicked` (`where`)
+says "consider asking Coach". With no crew, Start a crew is Ask the coach
+("Help me start a crew with my friends.") and joining with a friend's code
+is "Ask the coach to join with it" ("I have a crew code from a friend. Can
+you help me join?", sent as `join.coach`), each with Open in Claude (or
+ChatGPT) under it; in a crew, its week has an "Ask about your crew" card
+("Who in my crew is running this week, and when could we run together?",
+the week as context), which the screen didn't show before. The questions
+are `app.CREW_START_COACH`, `CREW_JOIN_COACH` and `CREW_WEEK_COACH`. Without
+the pilot nothing changes. Counted: `app_ask_coach_clicked` (`where`)
 and `chat_message_sent` with `source` (`ask`, `starter` or `typed`) and `where`.
 
 Counted in PostHog: `chat_opened`, `chat_message_sent` (`starter_used`,
