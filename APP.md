@@ -347,9 +347,26 @@ Code in `garmin_mcp/chat_pilot.py`; the tab in `app.js` under "Chat (pilot)".
   from list prices in `chat_pilot.PRICES`, or `CHAT_PRICE_INPUT_PER_M` and
   `CHAT_PRICE_OUTPUT_PER_M`.
 
+**Coach and Ask the coach (Nov 29).** For the pilot's people the tab, its
+screen and its messages are called Coach (`#/chat` still opens it; `#/coach`
+too). Every Ask Claude or Ask ChatGPT on a screen becomes "Ask the coach",
+with a small "Open in Claude" or "Open in ChatGPT" under it that does what Ask
+always did (the Ask sheet). Ask the coach opens Coach with a question in the
+box, focused and not sent. The question is worded on the server next to the
+Ask link it stands beside (`coach` in the screen's answer, from `app._coach`,
+sent only to the pilot's people): in the person's words, with no ids and no
+"Use Daash to". What the Coach needs to find the run, session or week goes as
+`coach.context` (`activity_id`, `workout_id`, `schedule_id`, `date`, `week`),
+which the app sends with the message (`source: "ask"`, `where`, `context`)
+only if the person sends it without emptying the box. `chat_pilot.ask_note`
+adds it to what the model sees for that turn; the thread keeps only what the
+person sent. The crew's Ask stays as it was: the Coach has no crew tools.
+Without the pilot nothing changes. Counted: `app_ask_coach_clicked` (`where`)
+and `chat_message_sent` with `source` (`ask`, `starter` or `typed`) and `where`.
+
 Counted in PostHog: `chat_opened`, `chat_message_sent` (`starter_used`,
 `matched_tool`: the first tool the model called, to set beside MCP's
-`tool_called`), `chat_tool_called` (`tool`, `ok`), `chat_write_confirmed`,
+`tool_called`; from Nov 29 `source` and, for an ask, `where`), `chat_tool_called` (`tool`, `ok`), `chat_write_confirmed`,
 `chat_write_declined`, `chat_response` (`latency_ms`, `input_tokens`,
 `output_tokens`, `est_cost_usd`, `model`), `chat_feedback` (`value`). Never
 what was said. The same tokens, model, cost and time are logged on the server
