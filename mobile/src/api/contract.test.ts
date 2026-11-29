@@ -23,10 +23,14 @@ import RUNS from '../features/run/runs.fixture.json';
 import { runListSource, runSource } from '../features/run/source';
 import { PERSONA_TODAY } from '../features/today/fixture';
 import { todaySource } from '../features/today/source';
-import { fixtureProposal, proposalSource } from '../features/watch/proposals';
-import type { WatchOp } from '../features/watch/queue';
+import { findSession, numbersOf as planNumbers, type PlanVM } from '../features/plan/model';
+import { numbersOf as runNumbers, type RunVM } from '../features/run/model';
+import { numbersOf as todayNumbers, type TodayVM } from '../features/today/model';
+import { fixtureProposal, proposalSource, sendProposal } from '../features/watch/proposals';
+import { confirmOps, type WatchOp } from '../features/watch/queue';
 import { SendFailure, serverTransport } from '../features/watch/transport';
 import { parseFlags } from '../flags/flags';
+import { coachText } from '../features/coach/lines';
 
 type Call = { path: string; method: string; headers: Record<string, string>; body: unknown };
 let calls: Call[] = [];
@@ -185,6 +189,116 @@ describe('the watch', () => {
     reply({ synced: ['a@1:0'] });
     await expect(t.synced([op({ id: 'a@1:0' }), op({ id: 'a@1:1' })])).resolves.toEqual(['a@1:0']);
     expect(last()).toMatchObject({ path: '/app/api/v1/watch/synced', method: 'POST', body: { ids: ['a@1:0', 'a@1:1'] } });
+  });
+});
+
+// The server's Coach lines (garmin_mcp/coach_lines.py): one words-only field added to a payload
+// that is otherwise finished. Absent with the Coach off; with it on, always there, a string or
+// null (a timeout, the guard, the cap). Sources hand each through as it comes; every number in
+// the payload is the same either way, and a screen draws the line only through coachText.
+describe('the Coach\'s lines', () => {
+  const TODAY_LINE = 'Sleep was 2h under your usual and HRV is below your range. The tempo is your only hard day left this week.';
+  it('Today ?coach=1: readiness.coachLine, a string or null; nothing else in the payload changes', async () => {
+    for (const coachLine of [TODAY_LINE, null]) {
+      const on: TodayVM = { ...PERSONA_TODAY, readiness: { ...PERSONA_TODAY.readiness!, coachLine } };
+      reply(on);
+      const got = await todaySource(true)();
+      expect(last().path).toBe('/app/api/v1/today?coach=1');
+      expect(got).toEqual(on);
+      expect(todayNumbers(got)).toEqual(todayNumbers(PERSONA_TODAY));
+      const { coachLine: _line, ...rest } = got.readiness!;
+      expect(rest).toEqual(PERSONA_TODAY.readiness);
+    }
+    expect('coachLine' in PERSONA_TODAY.readiness!).toBe(false);
+    expect(coachText(TODAY_LINE)).toBe(TODAY_LINE);
+    expect(coachText(null)).toBeNull();
+  });
+  it('Plan ?coach=1: detail.coachNote on each detailed session, a string or null; sub, km, meta and steps the same', async () => {
+    let i = 0;
+    const on: PlanVM = { ...PERSONA_PLAN, weeks: PERSONA_PLAN.weeks.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d, sessions: d.sessions.map((s) =>
+      (s.detail ? { ...s, detail: { ...s.detail, coachNote: i++ % 2 ? null : 'Short reps keep your speed ticking over while the volume builds.' } } : s)) })) })) };
+    reply(on);
+    const got = await planSource(true, false)();
+    expect(last().path).toBe('/app/api/v1/plan?coach=1');
+    expect(got).toEqual(on);
+    expect(planNumbers(got)).toEqual(planNumbers(PERSONA_PLAN));
+    const details = got.weeks.flatMap((w) => w.days.flatMap((d) => d.sessions.map((s) => s.detail))).filter((d) => d != null);
+    expect(details.length).toBeGreaterThan(1);
+    expect(details.every((d) => d.coachNote === null || typeof d.coachNote === 'string')).toBe(true);
+  });
+  it('propose ?coach=1: coachNote at the top, a string or null; the rule and the disclaimer stay as they were', async () => {
+    const plain = fixtureProposal({ kind: 'easier' }, false)!;
+    for (const coachNote of ['An easy run today keeps the week’s rhythm. Tomorrow and Sunday stay as planned.', null]) {
+      reply({ ...plain, coachNote });
+      const got = await proposalSource(true)({ kind: 'easier' });
+      expect(last().path).toBe('/app/api/v1/plan/propose?coach=1');
+      expect(got.coachNote).toBe(coachNote);
+      expect([got.rule, got.disclaimer, got.ops, got.load]).toEqual([plain.rule, plain.disclaimer, plain.ops, plain.load]);
+    }
+  });
+  it('onboarding plan {coach: true}: the reveal\'s coachNote, a string or null; its numbers the same', async () => {
+    for (const coachNote of ['Base is long because your weeks have been steady. Threshold work comes in with Build.', null]) {
+      reply({ ...ONBOARDING.reveal, coachNote });
+      const got = await makePlan(ONBOARDING.import, { kind: 'fit' }, true);
+      expect((last().body as { coach: boolean }).coach).toBe(true);
+      const { coachNote: note, ...rest } = got;
+      expect(note).toBe(coachNote);
+      expect(rest).toEqual(ONBOARDING.reveal);
+    }
+  });
+  it('a run ?coach=1: coach is {debrief} or null; the run the same', async () => {
+    const vm = (RUNS as unknown as { cases: Record<string, RunVM> }).cases['2026-11-25-intervals'];
+    const { coach: _c, ...plain } = vm;
+    for (const coach of [{ debrief: 'Reps averaged 4:01, and your heart rate came down between every one.' }, null]) {
+      reply({ ...plain, coach });
+      const got = await runSource('12345678901', true)();
+      expect(last().path).toBe('/app/api/v1/runs/12345678901?coach=1');
+      expect(got.coach).toEqual(coach);
+      expect(runNumbers(got)).toEqual(runNumbers(plain as RunVM));
+    }
+  });
+  it('a line the server should never send is still not drawn: the phone\'s guard drops it', () => {
+    expect(coachText('Your legs felt heavy because your HRV dropped.')).toBeNull();
+    expect(coachText('')).toBeNull();
+  });
+});
+
+// Easier / Harder on a session (garmin_mcp/native.py): the server says which sessions it can
+// re-step (detail.adjustable, with the plan's basis), and takes the device-built change as one
+// confirmed replace with no workout: the server re-steps the targets itself, with the same engine.
+describe('Easier / Harder', () => {
+  const ADJUST_ID = /^adjust:([A-Za-z0-9._-]{1,80}):(-?[1-3])@\d+:0$/; // the server's ADJUST_ID, with the batch's @ms:0
+  const sessions = PERSONA_PLAN.weeks.flatMap((w) => w.days.flatMap((d) => d.sessions));
+  const tempo = sessions.find((s) => s.id === '2026-12-02-intervals')!;
+
+  it('Plan: detail.adjustable is the server\'s, per session, with the basis it re-steps from', async () => {
+    const off = sessions.find((s) => s.detail && !s.detail.adjustable)!;
+    reply(PERSONA_PLAN);
+    const got = await planSource(false, false)();
+    expect(got.basis).toEqual({ raceKm: 10, raceSeconds: 2610, raceDate: '2026-10-12' });
+    expect(findSession(got, tempo.id)!.detail!.adjustable).toBe(true);
+    expect(findSession(got, off.id)!.detail!.adjustable).toBe(false);
+  });
+  it.each([-1, 1, -3, 3])('step %i: POST /watch/ops {id: "adjust:<sid>:<step>@<ms>:0", kind: "replace", session_id, date}, no workout', async (step) => {
+    const p = sendProposal(tempo, step, 'pace /km');
+    expect(p).toMatchObject({ id: `adjust:${tempo.id}:${step}`, source: 'adjust', changesPlan: false });
+    const [op] = confirmOps(p.ops, `${p.id}@1764230400000`, 1764230400000);
+    reply({ synced: false });
+    const t = serverTransport({ provider: 'Garmin', device: null, syncedAt: null });
+    await expect(t.send(op)).resolves.toEqual({ synced: false });
+    expect(last()).toMatchObject({ path: '/app/api/v1/watch/ops', method: 'POST' });
+    expect(last().body).toEqual({ id: `adjust:${tempo.id}:${step}@1764230400000:0`, kind: 'replace', session_id: tempo.id, date: tempo.date });
+    const m = ADJUST_ID.exec((last().body as { id: string }).id)!;
+    expect([m[1], Number(m[2])]).toEqual([tempo.id, step]);
+    // The new title is the server's name for the new version, word for word.
+    expect(op.after!.title).toBe(`${tempo.title}, ${2 * Math.abs(step)}% ${step < 0 ? 'easier' : 'harder'}`);
+  });
+  it('a session with nothing to re-step: {refused} in the server\'s words, not retried', async () => {
+    const [op] = confirmOps(sendProposal(tempo, -1).ops, `adjust:${tempo.id}:-1@1`, 1);
+    reply({ refused: 'This session has no pace targets to change.' });
+    const t = serverTransport({ provider: 'Garmin', device: null, syncedAt: null });
+    await expect(t.send(op)).rejects.toEqual(new SendFailure('refused', 'This session has no pace targets to change.'));
+    expect(calls).toHaveLength(1);
   });
 });
 
