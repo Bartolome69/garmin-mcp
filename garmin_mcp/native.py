@@ -515,7 +515,10 @@ async def _workout_parts(plan: Plan, s: Mapping[str, Any]) -> dict[str, Any] | N
     shape = training_plan.workout_shape(workout, easy_mps=easy, timed=True, efforts=efforts) or []
     steps = training_plan._with_efforts(training_plan.workout_steps(workout), efforts) or []
     totals = training_plan.session_totals(workout, easy) or {}
-    return {"steps": steps, "shape": shape, "totals": totals, "format": "card"}
+    # The workout itself rides along for Easier/Harder, which makes a stepped copy of it;
+    # "adjusted": already such a copy, its paces stepped once (ADJUST_MARK).
+    return {"steps": steps, "shape": shape, "totals": totals, "format": "card", "workout": workout,
+            "adjusted": ADJUST_MARK in str(workout.get("description") or "")}
 
 
 def _stored_parts(s: Mapping[str, Any]) -> dict[str, Any]:
@@ -600,11 +603,7 @@ def _legend(parts: Mapping[str, Any] | None) -> list[str]:
 
 
 def _zone_of(rng: tuple[int, int], zones: Mapping[str, tuple[int, int]] | None) -> str | None:
-    if not zones:
-        return None
-    mid = sum(rng) / 2
-    best = min(zones.items(), key=lambda z: abs(sum(z[1]) / 2 - mid))
-    return best[0] if abs(sum(best[1]) / 2 - mid) <= 15 else None
+    return pace_engine.zone_of(rng, dict(zones) if zones else None)
 
 
 def _target(text: Any, effort: Any, zones: Mapping[str, tuple[int, int]] | None) -> dict[str, Any]:
@@ -697,6 +696,116 @@ def _watch(s: Mapping[str, Any], synced: datetime | None, today: date) -> dict[s
     if s["source"] == "stored":
         return {"state": "not_sent", "at": None}
     return {"state": "on_watch", "at": synced.strftime("%H:%M") if synced else None}
+
+
+# -- Easier / Harder on one session ------------------------------------------------------------
+# The app steps a session's pace targets locally (paces.ts, the twin of domain/paces.py) and sends
+# one confirmed replace, id adjust:<sid>:<step>, with no workout. The server makes the same
+# numbers from the same engine: each pace target in a zone (read against the plan's basis at
+# step 0) takes that zone's range n steps on; every other target stays as it is.
+
+ADJUST_MARK = "Daash paces stepped."
+ADJUST_ID = re.compile(r"^adjust:([A-Za-z0-9._\-]{1,80}):(-?[1-3])$")
+NO_PACES = "This session has no pace targets to change."
+NOT_SENDABLE = "That change isn't one Daash can send."
+UNADJUSTABLE_TYPES = ("race", "strength", "rest")
+# What Garmin keeps on a workout it made, left off a copy so it uploads as a new one (as app.easier does).
+GARMIN_OWN_KEYS = ("workoutId", "ownerId", "estimatedDurationInSecs", "estimatedDistanceInMeters", "workoutProvider",
+                   "createdDate", "updatedDate", "author", "consumer", "atpPlanId", "workoutSourceId")
+
+
+def _leaf_rows(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    return [x for r in rows for x in ((r.get("steps") or []) if r.get("kind") == "repeat" else [r])]
+
+
+def _adjustable(s: Mapping[str, Any], parts: Mapping[str, Any] | None, rows: Sequence[Mapping[str, Any]],
+                zones: Mapping[str, tuple[int, int]] | None, today: date) -> bool:
+    """Whether Easier/Harder can be sent for this session: a plan basis, steps to read, not done or
+    gone by, a session with paces (not a race, strength or rest), at least one pace target in a zone,
+    and not already a stepped copy (stepping a copy could read a neighbouring zone; Edit instead)."""
+    return bool(zones and parts and not s.get("done") and s["date"] >= today
+                and s.get("type") not in UNADJUSTABLE_TYPES and not parts.get("adjusted")
+                and any((r.get("target") or {}).get("kind") == "pace" and (r.get("target") or {}).get("zone")
+                        for r in _leaf_rows(rows)))
+
+
+def _restep_plan_steps(steps: Sequence[Mapping[str, Any]], base: Mapping[str, tuple[int, int]],
+                       stepped: Mapping[str, tuple[int, int]]) -> tuple[list[dict[str, Any]], int]:
+    """A stored session's daash steps with each zoned pace stepped: (steps, how many changed)."""
+    out = json.loads(json.dumps(list(steps)))
+    changed = 0
+
+    def walk(items: list[dict[str, Any]]) -> None:
+        nonlocal changed
+        for st in items:
+            if st.get("type") == "repeat":
+                walk(st.get("steps") or [])
+                continue
+            rng = _step_pace(st)
+            new = pace_engine.restep(rng, dict(base), dict(stepped)) if rng else None
+            if new:
+                st["pace"] = [mmss(new[0]), mmss(new[1])]
+                changed += 1
+
+    walk(out)
+    return out, changed
+
+
+def _restep_garmin_workout(workout: Mapping[str, Any], base: Mapping[str, tuple[int, int]],
+                           stepped: Mapping[str, tuple[int, int]]) -> tuple[dict[str, Any], int]:
+    """A Garmin workout's copy with each zoned pace target stepped, ready to upload: (copy, how many changed).
+
+    Steps are read in the order training_plan.workout_steps reads them (segments, then stepOrder,
+    into repeats), each target as the Plan screen reads it, so a step changes exactly when the app
+    re-steps its row. The new range goes on as workouts._pace_target writes a daash step's.
+    """
+    from . import workouts
+
+    made = json.loads(json.dumps(dict(workout)))
+    changed = 0
+
+    def walk(items: list[dict[str, Any]]) -> None:
+        nonlocal changed
+        for step in sorted(items or [], key=lambda x: x.get("stepOrder") or 0):
+            if step.get("type") == "RepeatGroupDTO" or step.get("numberOfIterations"):
+                walk(step.get("workoutSteps") or [])
+                continue
+            t = _target(training_plan._target(step), None, base)
+            if t["kind"] == "pace" and t.get("zone"):
+                lo, hi = stepped[t["zone"]]
+                _, (one, two), _ = workouts._pace_target([mmss(lo), mmss(hi)])
+                step["targetValueOne"], step["targetValueTwo"] = one, two
+                changed += 1
+
+    for seg in made.get("workoutSegments") or []:
+        walk(seg.get("workoutSteps") or [])
+    for key in GARMIN_OWN_KEYS:
+        made.pop(key, None)
+    for seg in made.get("workoutSegments") or []:
+        seg.pop("segmentId", None)
+        app_mod._drop_ids(seg.get("workoutSteps") or [])
+    return made, changed
+
+
+def _adjusted_name(title: str, step: int, label: str | None) -> str:
+    """The app's own after-title, '<title>, 4% easier', in the plan's tag, within Garmin's 80 characters."""
+    name = f"{app_mod._display(title)}, {pace_engine.step_words(step)}"
+    if not label:
+        return name[:80]
+    room = 80 - len(training_plan.TAG_SEP + label)
+    return training_plan.tagged(name[:room].rstrip(), label)
+
+
+def _adjusted_description(before: Any, step: int, basis: Mapping[str, Any]) -> str:
+    when = None
+    try:
+        when = date.fromisoformat(str(basis["raceDate"])) if basis.get("raceDate") else None
+    except ValueError:
+        when = None
+    words = pace_engine.paces(basis["raceKm"], basis["raceSeconds"], race_date=when).basis
+    line = f"Paces {pace_engine.step_words(step)} than planned. {words}. {ADJUST_MARK}"
+    # The plan's own lines (its name, phase and goal) stay, so the copy stays in its plan.
+    return (str(before or "").rstrip() + "\n\n" + line).strip()
 
 
 # -- readiness ------------------------------------------------------------------------------
@@ -926,10 +1035,11 @@ async def _session_view(plan: Plan, s: Mapping[str, Any], zones: Any, synced: da
     sub = " · ".join(b for b in (label, _km_words(s["km"]), _pace_words(s, parts)) if b)
     detail = None
     if parts:
+        rows = _step_rows(parts, zones)
         detail = {"meta": _meta(s, parts, _day(s["date"])), "structure": _structure(parts), "legend": _legend(parts),
-                  # Easier/Harder (an adjust:<sid>:<step> replace) isn't built on the server yet, so
-                  # the app isn't offered it; the zone names on each step still come from the basis.
-                  "steps": _step_rows(parts, zones), "adjustable": False}
+                  # Easier/Harder: offered only where the server can send it (an adjust:<sid>:<step>
+                  # replace, _adjust below), with the zone on each step from the plan's basis.
+                  "steps": rows, "adjustable": _adjustable(s, parts, rows, zones, today)}
     return {"id": s["id"], "date": s["date"].isoformat(), "type": s["type"], "typeLabel": label, "title": s["title"],
             "sub": sub, "distanceKm": s["km"], "done": bool(s["done"]), "watch": _watch(s, synced, today), "detail": detail}
 
@@ -1349,13 +1459,16 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
             label = training_plan.label_of(str((await app_mod._workout(s["workout_id"]) or {}).get("workoutName") or ""))
         except Exception:  # noqa: BLE001 - untagged is still the right workout
             label = None
+    pid = op_id.split("@")[0]
     if already_on:
         # The new version went on in an earlier try: only the old one is left to take off.
         name, steps, description = "", [], None
     elif workout is not None:
         name, steps, description = str(workout["name"]), workout["steps"], workout.get("description")
+    elif pid.startswith("adjust:"):
+        return await _adjust(person, op_id, pid, plan, s, day, label, made, today)
     else:
-        issued = _issued(person, op_id.split("@")[0])
+        issued = _issued(person, pid)
         line = next((o for o in (issued or {}).get("ops") or [] if o.get("sessionId") == sid and o.get("kind") == "replace"
                      and o.get("date") == day), None)
         if not line or not line.get("after"):
@@ -1374,8 +1487,14 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
     if label:
         name = training_plan.tagged(name, label)
     wid, sched = await _make(op_id, name, steps, description, day, person, made)
+    await _old_off(person, stored, s, sched)
+    return {"synced": False}, wid, sched
+
+
+async def _old_off(person: str, stored: Mapping[str, Any] | None, s: Mapping[str, Any], sched: Any) -> None:
+    """A replace's second write: the old version off, once the new one is on its day."""
     if s["source"] == "stored":
-        _drop_stored(person, stored, sid)
+        _drop_stored(person, stored, s["id"])
     elif s.get("schedule_id"):
         try:
             await _unschedule(s["schedule_id"])
@@ -1384,7 +1503,61 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
             # calendar is as it was rather than holding both.
             await _undo(sched, str(exc))
             raise Refused(f"Garmin didn't take the old session off, so nothing changed. {exc}", 200) from None
+
+
+async def _adjust(person: str, op_id: str, pid: str, plan: Plan, s: Mapping[str, Any], day: str, label: str | None,
+                  made: Mapping[str, Any], today: date) -> tuple[dict[str, Any], Any, Any]:
+    """Easier/Harder, confirmed: the session with its paces stepped goes on its day, then the old one off.
+
+    The same numbers the app showed: paces(basis, step=n) for each pace target in a zone. Kept
+    on the operation's row as each write lands, as every replace is, so a retry carries on.
+    """
+    if not isinstance(s.get("date"), date):
+        raise Refused(EXPIRED, 200)   # taken off the calendar already
+    m = ADJUST_ID.fullmatch(pid)
+    if not m or m.group(1) != s["id"] or day != s["date"].isoformat():
+        raise Refused(NOT_SENDABLE)
+    n = int(m.group(2))
+    zones, _ = _zones(plan)
+    parts = await _workout_parts(plan, s)
+    if not _adjustable(s, parts, _step_rows(parts, zones), zones, today):
+        raise Refused(NO_PACES, 200)
+    basis = plan.stored["basis"]
+    stepped = pace_engine.paces(basis["raceKm"], basis["raceSeconds"], step=n).zones
+    name = _adjusted_name(s["title"], n, label)
+    if s["source"] == "stored":
+        steps, changed = _restep_plan_steps(s["workout"]["steps"], zones, stepped)
+        if not changed:
+            raise Refused(NO_PACES, 200)
+        wid, sched = await _make(op_id, name, steps, _adjusted_description(None, n, basis), day, person, made)
+    else:
+        copy, changed = _restep_garmin_workout(parts["workout"], zones, stepped)
+        if not changed:
+            raise Refused(NO_PACES, 200)
+        copy["workoutName"] = name
+        copy["description"] = _adjusted_description(parts["workout"].get("description"), n, basis)
+        wid, sched = await _make_copy(op_id, copy, day, person, made)
+    await _old_off(person, plan.stored, s, sched)
+    app_mod._track("native_adjust_sent", {"step": n, "source": s["source"]})
     return {"synced": False}, wid, sched
+
+
+async def _make_copy(op_id: str, workout: dict[str, Any], day: str, person: str,
+                     made: Mapping[str, Any]) -> tuple[Any, Any]:
+    """_make's twin for a Garmin workout's own JSON: uploaded, kept on the row at once, then scheduled."""
+    if made.get("workout_id") and made.get("schedule_id"):
+        return made["workout_id"], made["schedule_id"]
+    if made.get("workout_id"):
+        return made["workout_id"], await _schedule(op_id, made["workout_id"], day, person)
+    try:
+        uploaded = await server_mod._call(lambda c: c.upload_workout(workout)) or {}
+    except Exception as exc:  # noqa: BLE001 - sorted into reconnect, a refusal or a retry
+        _raise_for(exc)
+    new_id = uploaded.get("workoutId") or uploaded.get("id") if isinstance(uploaded, Mapping) else None
+    if not new_id:
+        raise GarminFailed("Garmin returned no workout id.")
+    store.native_op_made(person, op_id, new_id, None)
+    return new_id, await _schedule(op_id, new_id, day, person)
 
 
 async def _undo(schedule_id: Any, why: str) -> None:

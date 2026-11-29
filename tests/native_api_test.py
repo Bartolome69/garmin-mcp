@@ -172,7 +172,8 @@ def shape_checks(client: TestClient, auth: dict) -> None:
         json.dumps(detailed[:1])[:300])
     paced = [st for s in detailed for item in s["detail"]["steps"]
              for st in (item["steps"] if item["kind"] == "repeat" else [item]) if st["target"]["kind"] == "pace"]
-    check("Easier/Harder isn't offered while the server can't send it", all(s["detail"]["adjustable"] is False for s in detailed))
+    check("without a plan basis, Easier/Harder isn't offered on any session",
+          plan.get("basis") is None and all(s["detail"]["adjustable"] is False for s in detailed))
     check("pace targets are seconds per km, fast first", bool(paced) and all(
         st["target"]["range"][0] <= st["target"]["range"][1] for st in paced))
     check("done sessions don't claim a watch state", all(s["watch"] is None for s in sessions if s["done"]))
@@ -456,6 +457,177 @@ def onboarding_checks(client: TestClient, auth: dict) -> None:
                                                                for s in on_day), str([(s["id"], s["title"]) for s in on_day]))
 
 
+def _plan_sessions(client: TestClient, auth: dict) -> tuple[dict, list[dict]]:
+    plan = client.get("/app/api/v1/plan", headers=auth).json()
+    return plan, [s for w in plan.get("weeks") or [] for d in w["days"] for s in d["sessions"]]
+
+
+def _zoned(s: dict) -> bool:
+    return any(r["target"]["kind"] == "pace" and r["target"].get("zone") for r in native._leaf_rows(s["detail"]["steps"]))
+
+
+def _leaves(steps: list, key: str = "type", inner: str = "steps") -> list:
+    return [x for st in steps for x in (_leaves(st.get(inner) or [], key, inner) if st.get(key) == "repeat"
+                                         or st.get("type") == "RepeatGroupDTO" else [st])]
+
+
+def adjust_checks(client: TestClient, auth: dict) -> None:
+    """Easier/Harder on a session: offered only where it can be sent, sent as the same numbers the app shows."""
+    from garmin_mcp import training_plan, workouts
+    from garmin_mcp.domain import paces as pace_engine
+
+    plan, sessions = _plan_sessions(client, auth)
+    basis = plan.get("basis") or {}
+    detailed = [s for s in sessions if s.get("detail")]
+    check("with a plan basis, sessions whose steps have a pace in a zone offer Easier/Harder",
+          any(s["detail"]["adjustable"] for s in detailed if s["id"].startswith(("ob-", "p")))
+          and any(s["detail"]["adjustable"] for s in detailed if s["id"].startswith("g")),
+          str([(s["id"], s["detail"]["adjustable"]) for s in detailed][:8]))
+    check("and only those: easy-only, strength and paces in no zone don't",
+          all(s["detail"]["adjustable"] == (_zoned(s) and s["type"] not in ("race", "strength", "rest")) for s in detailed)
+          and any(not s["detail"]["adjustable"] and s["type"] in ("easy", "long") for s in detailed)
+          and all(not s["detail"]["adjustable"] for s in detailed if s["type"] == "strength"))
+    check("done sessions open without steps, so nothing to adjust", all(s["detail"] is None for s in sessions if s["done"]))
+    z0 = pace_engine.paces(basis["raceKm"], basis["raceSeconds"]).zones
+
+    # A stored session (not on Garmin yet), one step easier.
+    stored_s = next(s for s in detailed if s["id"].startswith(("ob-", "p")) and s["detail"]["adjustable"])
+    person = native_person()
+    orig = next(x for x in native._stored_sessions(person, store.native_plan(person)) if x["id"] == stored_s["id"])
+    z1 = pace_engine.paces(basis["raceKm"], basis["raceSeconds"], step=-1).zones
+    real_create, made_with = server_mod.create_workout, {}
+
+    async def spied(**kw):
+        made_with.update(kw)
+        return await real_create(**kw)
+
+    server_mod.create_workout = spied
+    uploads = len(DEMO.uploaded)
+    body = {"id": f"adjust:{stored_s['id']}:-1@1:0", "kind": "replace", "session_id": stored_s["id"], "date": stored_s["date"]}
+    try:
+        r = client.post("/app/api/v1/watch/ops", headers=auth, json=body)
+    finally:
+        server_mod.create_workout = real_create
+    pairs = list(zip(_leaves(orig["workout"]["steps"]), _leaves(made_with.get("steps") or [])))
+    expected = []
+    for before, after in pairs:
+        z = native._zone_of(native._step_pace(before), z0) if native._step_pace(before) else None
+        expected.append((after.get("pace") == [native.mmss(z1[z][0]), native.mmss(z1[z][1])]) if z else after == before)
+    check("a confirmed Easier on a stored session makes one workout on its day",
+          r.status_code == 200 and r.json() == {"synced": False} and len(DEMO.uploaded) == uploads + 1
+          and made_with.get("date") == stored_s["date"], f"{r.status_code} {r.text[:120]}")
+    check("each pace in a zone is that zone one step easier, as the app draws it; every other step as planned",
+          pairs and len(pairs) == len(_leaves(orig["workout"]["steps"])) and all(expected)
+          and any(b.get("pace") != a.get("pace") for b, a in pairs), str(pairs)[:400])
+    check("named as the app names it, in the plan's tag",
+          made_with.get("name", "").startswith(f"{stored_s['title']}, 2% easier")
+          and made_with["name"].endswith(store.native_plan(person)["label"])
+          and native.ADJUST_MARK in str(made_with.get("description")), str(made_with.get("name")))
+    _, after = _plan_sessions(client, auth)
+    copy = next((s for s in after if s["date"] == stored_s["date"] and s["title"].startswith(f"{stored_s['title']}, 2% easier")), None)
+    check("the stored session is dropped and the stepped one shows from Garmin",
+          stored_s["id"] not in [s["id"] for s in after] and copy is not None and copy["id"].startswith("g"),
+          str([(s["id"], s["title"]) for s in after if s["date"] == stored_s["date"]]))
+    check("a stepped copy isn't offered Easier/Harder again (Edit instead)",
+          copy is not None and copy["detail"] and copy["detail"]["adjustable"] is False)
+    r2 = client.post("/app/api/v1/watch/ops", headers=auth, json=body)
+    check("the same Easier again answers the same and writes nothing", r2.json() == r.json() and len(DEMO.uploaded) == uploads + 1)
+
+    # A Garmin session, one step harder, through a Garmin hiccup.
+    _, sessions = _plan_sessions(client, auth)
+    targets = [s for s in sessions if s.get("detail") and s["detail"]["adjustable"] and s["id"].startswith("g")
+               and s["date"] > TODAY.isoformat()]
+    g = next(s for s in targets if s["type"] in ("tempo", "intervals"))
+    old = int(g["id"][1:])
+    old_wid = next(x["workoutId"] for x in DEMO.scheduled if x["id"] == old)
+    original = DEMO.get_workout_by_id(old_wid)
+    z2 = pace_engine.paces(basis["raceKm"], basis["raceSeconds"], step=1).zones
+    real_upload, tries = DEMO.upload_workout, {"n": 0}
+
+    def flaky(payload):
+        tries["n"] += 1
+        if tries["n"] == 1:
+            raise ConnectionError("Garmin timed out")
+        return real_upload(payload)
+
+    DEMO.upload_workout = flaky
+    uploads = len(DEMO.uploaded)
+    body = {"id": f"adjust:{g['id']}:1@2:0", "kind": "replace", "session_id": g["id"], "date": g["date"]}
+    try:
+        r = client.post("/app/api/v1/watch/ops", headers=auth, json=body)
+        check("a Garmin hiccup on Harder is a retryable 502", r.status_code == 502 and r.json().get("watch_failed"), r.text[:120])
+        r = client.post("/app/api/v1/watch/ops", headers=auth, json=body)
+        r2 = client.post("/app/api/v1/watch/ops", headers=auth, json=body)
+    finally:
+        DEMO.upload_workout = real_upload
+    made = DEMO.uploaded[max(DEMO.uploaded)] if len(DEMO.uploaded) > uploads else {}
+    on_day = [x for x in DEMO.scheduled if x["date"] == g["date"]]
+    check("the retry uploads one copy, puts it on the day and takes the old one off",
+          r.status_code == 200 and r2.json() == r.json() and len(DEMO.uploaded) == uploads + 1 and old in DEMO.unscheduled
+          and any(x["workoutId"] == max(DEMO.uploaded) for x in on_day), f"{r.text[:120]} uploads={len(DEMO.uploaded) - uploads}")
+    leaves = list(zip(_leaves([s for seg in original["workoutSegments"] for s in seg["workoutSteps"]], "x", "workoutSteps"),
+                      _leaves([s for seg in made.get("workoutSegments") or [] for s in seg["workoutSteps"]], "x", "workoutSteps")))
+    good, changed = bool(leaves), 0
+    for before, after_step in leaves:
+        t = native._target(training_plan._target(before), None, z0)
+        if t["kind"] == "pace" and t.get("zone"):
+            lo, hi = z2[t["zone"]]
+            want = workouts._pace_target([native.mmss(lo), native.mmss(hi)])[1]
+            good &= (after_step.get("targetValueOne"), after_step.get("targetValueTwo")) == want
+            changed += 1
+        else:
+            good &= (after_step.get("targetValueOne"), after_step.get("targetValueTwo")) == \
+                (before.get("targetValueOne"), before.get("targetValueTwo"))
+    check("the copy's pace targets are paces(basis, step=1) for each zoned step, others unchanged",
+          good and changed >= 1, str(leaves)[:300])
+    check("the copy keeps the plan's tag and its lines, and says it was stepped",
+          made.get("workoutName", "").startswith(f"{g['title']}, 2% harder") and made["workoutName"].endswith("HM")
+          and native.ADJUST_MARK in made.get("description", "") and "workoutId" not in made, str(made.get("workoutName")))
+
+    # Refused in words: the wrong session, step 0 or 4, another day, a session with no zoned pace.
+    _, sessions = _plan_sessions(client, auth)
+    targets = [s for s in sessions if s.get("detail") and s["detail"]["adjustable"] and s["id"].startswith("g")
+               and s["date"] > TODAY.isoformat()]
+    t = targets[-1]
+    other_day = (date.fromisoformat(t["date"]) + timedelta(days=1)).isoformat()
+    for pid, sid, day, why in ((f"adjust:g1:-1", t["id"], t["date"], "a step for another session"),
+                               (f"adjust:{t['id']}:0", t["id"], t["date"], "step 0"),
+                               (f"adjust:{t['id']}:4", t["id"], t["date"], "step 4"),
+                               (f"adjust:{t['id']}:-1", t["id"], other_day, "another day")):
+        r = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": f"{pid}@3:0", "kind": "replace", "session_id": sid,
+                                                                     "date": day})
+        check(f"Easier/Harder with {why} is refused in words", r.status_code == 400 and r.json().get("error") == native.NOT_SENDABLE,
+              f"{r.status_code} {r.text[:120]}")
+    plain = next(s for s in sessions if s.get("detail") and not s["detail"]["adjustable"] and s["id"].startswith("g")
+                 and s["date"] > TODAY.isoformat() and s["type"] != "strength")
+    r = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": f"adjust:{plain['id']}:-2@3:1", "kind": "replace",
+                                                                 "session_id": plain["id"], "date": plain["date"]})
+    check("a session with no pace in a zone is not sent, said plainly", r.status_code == 200
+          and r.json().get("refused") == native.NO_PACES, r.text[:120])
+
+    # Garmin won't take the old one off: the stepped copy comes back off, so the day is as it was.
+    real_tool, said_no = server_mod.unschedule_workout, {"n": 0}
+    old = int(t["id"][1:])
+
+    async def locked(*a, **k):
+        if int(k.get("schedule_id") or 0) == old:
+            said_no["n"] += 1
+            return {"error": "That calendar entry can't be changed."}
+        return await real_tool(*a, **k)
+
+    server_mod.unschedule_workout = locked
+    before = sorted((x["id"], x["title"]) for x in DEMO.scheduled if x["date"] == t["date"])
+    try:
+        r = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": f"adjust:{t['id']}:-1@4:0", "kind": "replace",
+                                                                     "session_id": t["id"], "date": t["date"]})
+    finally:
+        server_mod.unschedule_workout = real_tool
+    after_day = sorted((x["id"], x["title"]) for x in DEMO.scheduled if x["date"] == t["date"])
+    check("an Easier Garmin refuses leaves the day as it was, said plainly",
+          r.status_code == 200 and "nothing changed" in str(r.json().get("refused")) and after_day == before and said_no["n"] == 1,
+          f"{r.text[:160]} before={before} after={after_day}")
+
+
 def native_person() -> str:
     """Rows are kept under the email fingerprint, as watch_sends are."""
     return store.email_fingerprint(EMAIL)
@@ -616,6 +788,7 @@ def main() -> int:
     proposals = propose_checks(client, auth)
     watch_checks(client, auth, proposals["rest"])
     onboarding_checks(client, auth)
+    adjust_checks(client, auth)
     runs_checks(client, auth)
     connections_checks(client, auth)
     reconnect_checks(client, auth)
