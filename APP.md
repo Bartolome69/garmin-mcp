@@ -413,18 +413,28 @@ states for those.
 **Easier/Harder on a session.** Plan sends `detail.adjustable: true` only
 where the server can send it: the person has a plan made in the app (its
 basis gives the zones), the session has steps, isn't done or past, isn't a
-race, strength or rest, has at least one pace target in a zone, and isn't
-already a stepped copy (its description carries "Daash paces stepped.";
-stepping it again could read a neighbouring zone, so Edit instead). The app
-steps the targets itself (`paces.ts`, the twin of `domain/paces.py`) and,
-on confirm, sends one replace with id `adjust:<sid>:<step>` (step -3..3, not
-0) and no workout. The server makes the same numbers: each pace target in a
-zone, read at step 0, takes `paces(basis, step=n)` for that zone; any other
-target stays. A stored session goes through `create_workout`; a Garmin one
-is uploaded as its own JSON with the new `targetValueOne/Two`. Then the copy
-goes on the day and the old one comes off, each write kept on the op row
-(a retry carries on, the same id writes nothing again, and if Garmin won't
-take the old one off the new one comes back off). Named as the app names it
+race, strength or rest, has at least one pace target in a zone, every such
+target moves the way the button says at each step (a target sits in a zone
+anywhere within 15 s/km of its midpoint, but a step gives it that zone's
+range 2% on, so one near the edge could get slower on Harder; then the
+session isn't offered it), and isn't already a stepped copy (its
+description carries "Daash paces stepped."; stepping it again could read a
+neighbouring zone, so Edit instead). The app steps the targets itself
+(`paces.ts`, the twin of `domain/paces.py`) and, on confirm, sends one
+replace with id `adjust:<sid>:<step>` (step -3..3, not 0) and no workout.
+The server works from the same zones: each pace target in a zone, read at
+step 0, takes `paces(basis, step=n)` for that zone; any other target stays.
+On Garmin, as in every workout Daash writes, a range under 10 s/km wide goes
+on as its centre ±5 s (`workouts.PACE_WINDOW_SECONDS`), so a narrow zone the
+app draws as 4:37–4:43 is held as 4:35–4:45 on the watch. A stored session
+goes through `create_workout`; a Garmin one is uploaded as its own JSON with
+the new `targetValueOne/Two`. Then the copy goes on the day and the old one
+comes off, each write kept on the op row (a retry carries on, the same id
+writes nothing again, and if Garmin won't take the old one off the new one
+comes back off). A Garmin session that was a stored session sent earlier
+takes that stored session with it, so it doesn't come back as a second,
+unsent session on the day; a second Easier/Harder on a stored session that
+was already replaced answers that it has expired. Named as the app names it
 ("Tempo 2 × 6 min, 2% easier", in the plan's tag). A wrong session, day or
 step is refused in words; a session with no pace in a zone answers
 `{refused}`. Counted as `native_adjust_sent` (`step`, `source`).

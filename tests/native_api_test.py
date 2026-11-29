@@ -483,12 +483,41 @@ def adjust_checks(client: TestClient, auth: dict) -> None:
           any(s["detail"]["adjustable"] for s in detailed if s["id"].startswith(("ob-", "p")))
           and any(s["detail"]["adjustable"] for s in detailed if s["id"].startswith("g")),
           str([(s["id"], s["detail"]["adjustable"]) for s in detailed][:8]))
+    z0 = pace_engine.paces(basis["raceKm"], basis["raceSeconds"]).zones
+
+    def mid(r) -> float:
+        return sum(r) / 2
+
+    def right_way(s: dict) -> bool:
+        """Every zoned pace faster at each Harder step and slower at each Easier one, worked out here."""
+        for r in native._leaf_rows(s["detail"]["steps"]):
+            t = r["target"]
+            if t["kind"] == "pace" and t.get("zone"):
+                for n in (1, 2, 3):
+                    harder = pace_engine.paces(basis["raceKm"], basis["raceSeconds"], step=n).zones[t["zone"]]
+                    easier = pace_engine.paces(basis["raceKm"], basis["raceSeconds"], step=-n).zones[t["zone"]]
+                    if not mid(harder) < mid(t["range"]) < mid(easier):
+                        return False
+        return True
+
     check("and only those: easy-only, strength and paces in no zone don't",
-          all(s["detail"]["adjustable"] == (_zoned(s) and s["type"] not in ("race", "strength", "rest")) for s in detailed)
+          all(s["detail"]["adjustable"] == (_zoned(s) and right_way(s) and s["type"] not in ("race", "strength", "rest"))
+              for s in detailed)
           and any(not s["detail"]["adjustable"] and s["type"] in ("easy", "long") for s in detailed)
           and all(not s["detail"]["adjustable"] for s in detailed if s["type"] == "strength"))
+    wrong_way = [s for s in detailed if _zoned(s) and not right_way(s) and s["type"] not in ("race", "strength", "rest")]
+    check("paces near the edge of their zone, where Harder would write slower paces, aren't offered Easier/Harder",
+          wrong_way and all(not s["detail"]["adjustable"] for s in wrong_way),
+          str([(s["id"], s["title"]) for s in wrong_way][:4]))
+    if wrong_way:
+        w = wrong_way[0]
+        uploads = len(DEMO.uploaded)
+        r = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": f"adjust:{w['id']}:1@9:0", "kind": "replace",
+                                                                     "session_id": w["id"], "date": w["date"]})
+        check("and a Harder sent for one anyway is refused in words, with nothing written",
+              r.status_code == 200 and r.json().get("refused") == native.NO_PACES and len(DEMO.uploaded) == uploads,
+              r.text[:120])
     check("done sessions open without steps, so nothing to adjust", all(s["detail"] is None for s in sessions if s["done"]))
-    z0 = pace_engine.paces(basis["raceKm"], basis["raceSeconds"]).zones
 
     # A stored session (not on Garmin yet), one step easier.
     stored_s = next(s for s in detailed if s["id"].startswith(("ob-", "p")) and s["detail"]["adjustable"])
@@ -513,12 +542,27 @@ def adjust_checks(client: TestClient, auth: dict) -> None:
     for before, after in pairs:
         z = native._zone_of(native._step_pace(before), z0) if native._step_pace(before) else None
         expected.append((after.get("pace") == [native.mmss(z1[z][0]), native.mmss(z1[z][1])]) if z else after == before)
+    # What Garmin holds: the range the app draws, except that one under 10 s wide goes on as its
+    # centre ±5 s (workouts.PACE_WINDOW_SECONDS), as in every workout Daash writes. Worked out here.
+    written = DEMO.uploaded[max(DEMO.uploaded)] if len(DEMO.uploaded) > uploads else {}
+    on_garmin = _leaves([x for seg in written.get("workoutSegments") or [] for x in seg["workoutSteps"]], "x", "workoutSteps")
+    widened = []
+    for before, step in zip(_leaves(orig["workout"]["steps"]), on_garmin):
+        z = native._zone_of(native._step_pace(before), z0) if native._step_pace(before) else None
+        if z:
+            lo, hi = z1[z]
+            if hi - lo < 10:
+                lo, hi = (lo + hi) / 2 - 5, (lo + hi) / 2 + 5
+            got = sorted(1000 / v for v in (step.get("targetValueOne"), step.get("targetValueTwo")) if v)
+            widened.append(len(got) == 2 and abs(got[0] - lo) < 0.5 and abs(got[1] - hi) < 0.5)
     check("a confirmed Easier on a stored session makes one workout on its day",
           r.status_code == 200 and r.json() == {"synced": False} and len(DEMO.uploaded) == uploads + 1
           and made_with.get("date") == stored_s["date"], f"{r.status_code} {r.text[:120]}")
     check("each pace in a zone is that zone one step easier, as the app draws it; every other step as planned",
           pairs and len(pairs) == len(_leaves(orig["workout"]["steps"])) and all(expected)
           and any(b.get("pace") != a.get("pace") for b, a in pairs), str(pairs)[:400])
+    check("on Garmin, each zoned pace is that range, a narrow one widened to its centre ±5 s",
+          widened and all(widened), str(on_garmin)[:300])
     check("named as the app names it, in the plan's tag",
           made_with.get("name", "").startswith(f"{stored_s['title']}, 2% easier")
           and made_with["name"].endswith(store.native_plan(person)["label"])
@@ -532,12 +576,38 @@ def adjust_checks(client: TestClient, auth: dict) -> None:
           copy is not None and copy["detail"] and copy["detail"]["adjustable"] is False)
     r2 = client.post("/app/api/v1/watch/ops", headers=auth, json=body)
     check("the same Easier again answers the same and writes nothing", r2.json() == r.json() and len(DEMO.uploaded) == uploads + 1)
+    r3 = client.post("/app/api/v1/watch/ops", headers=auth, json={**body, "id": f"adjust:{stored_s['id']}:1@101:0"})
+    _, after = _plan_sessions(client, auth)
+    check("a second Easier/Harder on the stored session it replaced has expired: one copy on the day, not two",
+          r3.status_code == 200 and r3.json().get("refused") == native.EXPIRED and len(DEMO.uploaded) == uploads + 1
+          and len([s for s in after if s["date"] == stored_s["date"] and s["title"].startswith(stored_s["title"])]) == 1,
+          f"{r3.text[:120]} {[(s['id'], s['title']) for s in after if s['date'] == stored_s['date']]}")
+
+    # A stored session sent to the watch, then stepped: the day holds the stepped copy only.
+    sent = next(s for s in after if s["id"].startswith(("ob-", "p")) and s.get("detail") and s["detail"]["adjustable"]
+                and s["date"] != stored_s["date"])
+    r = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": "send-b@5:0", "kind": "add", "session_id": sent["id"],
+                                                                 "date": sent["date"]})
+    _, after = _plan_sessions(client, auth)
+    on_watch = next((s for s in after if s["date"] == sent["date"] and s["id"].startswith("g") and s["title"] == sent["title"]),
+                    None)
+    check("a stored session sent shows from Garmin, once", r.status_code == 200 and on_watch is not None
+          and not any(s["id"] == sent["id"] for s in after), r.text[:120])
+    if on_watch:
+        r = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": f"adjust:{on_watch['id']}:-1@6:0", "kind": "replace",
+                                                                     "session_id": on_watch["id"], "date": on_watch["date"]})
+        _, after = _plan_sessions(client, auth)
+        day = [(s["id"], s["title"], (s.get("watch") or {}).get("state")) for s in after
+               if s["date"] == sent["date"] and s["title"].startswith(sent["title"])]
+        check("then Easier on it: the day holds the stepped copy only, the stored one doesn't come back unsent",
+              r.status_code == 200 and r.json() == {"synced": False} and len(day) == 1
+              and day[0][1].startswith(f"{sent['title']}, 2% easier") and day[0][2] == "on_watch", f"{r.text[:80]} {day}")
 
     # A Garmin session, one step harder, through a Garmin hiccup.
     _, sessions = _plan_sessions(client, auth)
     targets = [s for s in sessions if s.get("detail") and s["detail"]["adjustable"] and s["id"].startswith("g")
                and s["date"] > TODAY.isoformat()]
-    g = next(s for s in targets if s["type"] in ("tempo", "intervals"))
+    g = next(s for s in targets if s["type"] in ("tempo", "intervals", "long"))
     old = int(g["id"][1:])
     old_wid = next(x["workoutId"] for x in DEMO.scheduled if x["id"] == old)
     original = DEMO.get_workout_by_id(old_wid)

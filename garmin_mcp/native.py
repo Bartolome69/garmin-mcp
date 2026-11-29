@@ -721,15 +721,38 @@ def _leaf_rows(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     return [x for r in rows for x in ((r.get("steps") or []) if r.get("kind") == "repeat" else [r])]
 
 
+@functools.lru_cache(maxsize=64)
+def _stepped_zones(race_km: float, race_seconds: float, step: int) -> dict[str, tuple[int, int]]:
+    return pace_engine.paces(race_km, race_seconds, step=step).zones
+
+
+def _moves_right(rng: Sequence[int], zone: str, basis: Mapping[str, Any]) -> bool:
+    """Whether every step of Harder makes this pace target faster and every step of Easier slower.
+
+    A target sits in a zone anywhere within ZONE_REACH of its midpoint, but a step replaces it with
+    the zone's range only 2% on, so a target near the edge of its zone could move the wrong way
+    (Harder writing slower paces). Read by midpoints, as zone_of reads them.
+    """
+    mid = sum(rng) / 2
+    for n in range(1, pace_engine.MAX_STEP + 1):
+        harder = _stepped_zones(float(basis["raceKm"]), float(basis["raceSeconds"]), n)[zone]
+        easier = _stepped_zones(float(basis["raceKm"]), float(basis["raceSeconds"]), -n)[zone]
+        if not (sum(harder) / 2 < mid < sum(easier) / 2):
+            return False
+    return True
+
+
 def _adjustable(s: Mapping[str, Any], parts: Mapping[str, Any] | None, rows: Sequence[Mapping[str, Any]],
-                zones: Mapping[str, tuple[int, int]] | None, today: date) -> bool:
+                zones: Mapping[str, tuple[int, int]] | None, today: date, basis: Mapping[str, Any] | None = None) -> bool:
     """Whether Easier/Harder can be sent for this session: a plan basis, steps to read, not done or
     gone by, a session with paces (not a race, strength or rest), at least one pace target in a zone,
-    and not already a stepped copy (stepping a copy could read a neighbouring zone; Edit instead)."""
-    return bool(zones and parts and not s.get("done") and s["date"] >= today
-                and s.get("type") not in UNADJUSTABLE_TYPES and not parts.get("adjusted")
-                and any((r.get("target") or {}).get("kind") == "pace" and (r.get("target") or {}).get("zone")
-                        for r in _leaf_rows(rows)))
+    each of those moving the way the button says at every step (_moves_right), and not already a
+    stepped copy (stepping a copy could read a neighbouring zone; Edit instead)."""
+    zoned = [r["target"] for r in _leaf_rows(rows)
+             if (r.get("target") or {}).get("kind") == "pace" and (r.get("target") or {}).get("zone")]
+    return bool(zones and basis and parts and not s.get("done") and s["date"] >= today
+                and s.get("type") not in UNADJUSTABLE_TYPES and not parts.get("adjusted") and zoned
+                and all(_moves_right(t["range"], t["zone"], basis) for t in zoned))
 
 
 def _restep_plan_steps(steps: Sequence[Mapping[str, Any]], base: Mapping[str, tuple[int, int]],
@@ -1163,7 +1186,7 @@ async def _session_view(plan: Plan, s: Mapping[str, Any], zones: Any, synced: da
         detail = {"meta": _meta(s, parts, _day(s["date"])), "structure": _structure(parts), "legend": _legend(parts),
                   # Easier/Harder: offered only where the server can send it (an adjust:<sid>:<step>
                   # replace, _adjust below), with the zone on each step from the plan's basis.
-                  "steps": rows, "adjustable": _adjustable(s, parts, rows, zones, today)}
+                  "steps": rows, "adjustable": _adjustable(s, parts, rows, zones, today, (plan.stored or {}).get("basis"))}
     return {"id": s["id"], "date": s["date"].isoformat(), "type": s["type"], "typeLabel": label, "title": s["title"],
             "sub": sub, "distanceKm": s["km"], "done": bool(s["done"]), "watch": _watch(s, synced, today), "detail": detail}
 
@@ -1657,6 +1680,19 @@ async def _old_off(person: str, stored: Mapping[str, Any] | None, s: Mapping[str
             # calendar is as it was rather than holding both.
             await _undo(sched, str(exc))
             raise Refused(f"Garmin didn't take the old session off, so nothing changed. {exc}", 200) from None
+        # A stored session sent earlier shows from Garmin only while Garmin has one with its day and
+        # title (Plan). The new version has another title, so the stored one would come back as a
+        # second, unsent session on the day: it's replaced too.
+        _drop_stored_twin(person, stored, s)
+
+
+def _drop_stored_twin(person: str, stored: Mapping[str, Any] | None, s: Mapping[str, Any]) -> None:
+    if not stored or not isinstance(s.get("date"), date):
+        return
+    twin = next((x for x in _stored_sessions(person, stored)
+                 if x["date"] == s["date"] and app_mod._display(x["title"]) == s.get("title")), None)
+    if twin:
+        _drop_stored(person, stored, twin["id"])
 
 
 async def _adjust(person: str, op_id: str, pid: str, plan: Plan, s: Mapping[str, Any], day: str, label: str | None,
@@ -1671,12 +1707,17 @@ async def _adjust(person: str, op_id: str, pid: str, plan: Plan, s: Mapping[str,
     m = ADJUST_ID.fullmatch(pid)
     if not m or m.group(1) != s["id"] or day != s["date"].isoformat():
         raise Refused(NOT_SENDABLE)
+    if s["source"] == "stored" and plan.by_id(s["id"]) is None and not made.get("workout_id"):
+        # Found only by the lookup that ignores the plan's removed list: this session was already
+        # replaced (an earlier Easier/Harder, say) or sent and now shows from Garmin. Stepping it
+        # again would put a second copy on the day.
+        raise Refused(EXPIRED, 200)
     n = int(m.group(2))
     zones, _ = _zones(plan)
+    basis = (plan.stored or {}).get("basis")
     parts = await _workout_parts(plan, s)
-    if not _adjustable(s, parts, _step_rows(parts, zones), zones, today):
+    if not _adjustable(s, parts, _step_rows(parts, zones), zones, today, basis):
         raise Refused(NO_PACES, 200)
-    basis = plan.stored["basis"]
     stepped = pace_engine.paces(basis["raceKm"], basis["raceSeconds"], step=n).zones
     name = _adjusted_name(s["title"], n, label)
     if s["source"] == "stored":
