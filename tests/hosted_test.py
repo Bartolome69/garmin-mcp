@@ -3084,6 +3084,16 @@ async def main() -> int:
               "units" not in await _units_of("metric", _acts) and "units" not in await _units_of(None, _acts)
               and "units" not in await _units_of("statute_us", {"error": "x"})
               and (await _units_of("statute_us", {**_acts, "units": "mi", "units_note": "card"}))["units_note"] == "card")
+        # Nov 30: Chris's run card still said "6.9 km easy" and "Planned 6.4 km · ran 0.5 km extra".
+        from garmin_mcp import share as _share
+        check("a run card's written lines are put in miles: distances and per-km paces, not km/h",
+              _share.miles_text("6.9 km easy") == "4.3 mi easy"
+              and _share.miles_text("Planned 6.4 km \u00b7 ran 0.5 km extra") == "Planned 4 mi \u00b7 ran 0.3 mi extra"
+              and _share.miles_text("Ran 0.5 km longer than planned. Averaged 7:08 /km at 113 bpm.")
+              == "Ran 0.3 mi longer than planned. Averaged 11:29 /mi at 113 bpm."
+              and _share.miles_text("32 km/h and 3 x 1 kmph") == "32 km/h and 3 x 1 kmph"
+              and _share.miles_text(None) is None and _share.miles_text("no distance") == "no distance",
+              _share.miles_text("Ran 0.5 km longer than planned. Averaged 7:08 /km at 113 bpm."))
         check("a pace per mile is taken as one",
               round(_pp("8:00/mi")) == 298 and round(_pp("8:00 /mile")) == 298 and _pp("5:00 /km") == 300)
         # Nov 30: "today" on the person's clock. At 00:56 UTC on a Monday it

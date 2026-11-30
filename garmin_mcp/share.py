@@ -374,3 +374,27 @@ def run_link(details: dict[str, Any], planned: dict[str, Any] | None = None, mil
 
 def run_caption(details: dict[str, Any], planned: dict[str, Any] | None = None, miles: bool = False) -> str | None:
     return caption(run_payload(details, planned, miles) or {})
+
+
+_KM_TEXT = re.compile(r"(?<![\w/])(\d+(?:\.\d+)?) km(?![\w/])")
+_PACE_TEXT = re.compile(r"\b(\d{1,2}):(\d{2}) ?/km\b")
+
+
+def miles_text(text: Any) -> Any:
+    """A sentence written in km, in miles (Nov 30): "6.9 km easy" is "4.3 mi easy", "7:08 /km" is "11:26 /mi".
+
+    For the run card's written lines (title, planned line, verdict), which are
+    built from km figures in several places. Anything that isn't a string, and
+    km/h, are left alone.
+    """
+    if not isinstance(text, str):
+        return text
+
+    def distance(m: re.Match) -> str:
+        return f"{float(m.group(1)) / KM_PER_MI:.1f}".rstrip("0").rstrip(".") + " mi"
+
+    def pace(m: re.Match) -> str:
+        secs = round((int(m.group(1)) * 60 + int(m.group(2))) * KM_PER_MI)
+        return f"{secs // 60}:{secs % 60:02d} /mi"
+
+    return _PACE_TEXT.sub(pace, _KM_TEXT.sub(distance, text))

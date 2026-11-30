@@ -853,6 +853,10 @@ async def run_payload(activity_id: int) -> dict[str, Any]:
     _row_colours(result.get("planned_and_run") or [], t["colour"])
     name, planned_line = run_header(_display((row or {}).get("name") or summary.get("name") or "Run"),
                                     kind, result.pop("extra", None), result.get("planned_and_run"))
+    if miles:
+        name, planned_line = share_mod.miles_text(name), share_mod.miles_text(planned_line)
+        if result.get("verdict"):
+            result["verdict"] = share_mod.miles_text(result["verdict"])
     kicker = (f"{_short_date(started.date()).upper()} · {started.strftime('%H:%M')}" if started else "") + f" · {t['type_label'].upper()}"
     effect = None
     if row:
