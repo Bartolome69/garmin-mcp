@@ -3,7 +3,7 @@
 // sent, the provider, and each step's states, on iOS and Android (this suite runs
 // once per platform).
 import { describe, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { DbContext } from '../../db/DbContext';
@@ -386,6 +386,28 @@ describe('the result', () => {
   it('answers have no connection line', async () => {
     await render(wrap(<ResultStep result={CASES.questions as PaceResult} device="Forerunner 965" brand onAdjust={() => {}} onRight={() => {}} />));
     expect(screen.queryByTestId('result-connection')).toBeNull();
+  });
+
+  // Milestone 14: the threshold row's source ("from your half marathon") was cut short beside the value.
+  it('each row is stacked, its source on a full-width line of its own that wraps: nothing is cut to a line', async () => {
+    const long: PaceResult = { ...CASES.import, rows: CASES.import.rows.map((r) => (r.key === 'threshold' ? { ...r, note: 'from your half marathon in Valencia on 6 December, the fastest of your last three races' } : r)) };
+    const { toJSON } = await render(wrap(<ResultStep result={long} device="Forerunner 965" brand onAdjust={() => {}} onRight={() => {}} />));
+    for (const r of long.rows) {
+      const row = screen.getByTestId(`result-${r.key}`);
+      const style = StyleSheet.flatten(row.props.style);
+      // A column: the label, the value, then the source, each as wide as the card.
+      expect([style.flexDirection ?? 'column', style.flexWrap]).toEqual(['column', undefined]);
+      expect(within(row).getByTestId(`result-${r.key}-source`)).toHaveTextContent(r.note);
+      expect(row.props.accessibilityLabel).toBe(`${r.label}, ${r.value.replace('–', ' to ')}, ${r.note}`);
+    }
+    const texts: { props: { numberOfLines?: number; ellipsizeMode?: string } }[] = [];
+    const walk = (n: unknown) => { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) { n.forEach(walk); return; }
+      const node = n as { type: string; props: Record<string, unknown>; children: unknown[] | null };
+      if (node.type === 'Text') texts.push(node as never);
+      (node.children ?? []).forEach(walk); };
+    walk(toJSON());
+    expect(texts.length).toBeGreaterThan(8);
+    expect(texts.filter((t) => t.props.numberOfLines != null || t.props.ellipsizeMode != null)).toEqual([]);
   });
 });
 

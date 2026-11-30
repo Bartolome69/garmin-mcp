@@ -286,14 +286,14 @@ export function ResultStep({ result, device, brand, onAdjust, onRight }: { resul
         </View>
       )}>
       <View style={{ borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline }}>
+        {/* Each row is stacked: the label, the value, then where it came from on a line of its own
+            that wraps ("from your half marathon"). Sharing a line with the value cut it short. */}
         {result.rows.map((r, i) => (
           <View key={r.key} testID={`result-${r.key}`} accessible accessibilityLabel={`${r.label}, ${r.value.replace('–', ' to ')}, ${r.note}`}
-            style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 14, borderTopWidth: i ? 1 : 0, borderTopColor: colors.hairline }}>
-            <View style={{ flexGrow: 1, flexShrink: 1 }}>
-              <Text variant="footnote" tone="muted">{r.label}</Text>
-              <Text variant="headline" numeric>{r.value}</Text>
-            </View>
-            <Text variant="footnote" tone="muted">{r.note}</Text>
+            style={{ gap: 2, padding: 14, borderTopWidth: i ? 1 : 0, borderTopColor: colors.hairline }}>
+            <Text variant="footnote" tone="muted">{r.label}</Text>
+            <Text variant="headline" numeric>{r.value}</Text>
+            <Text testID={`result-${r.key}-source`} variant="footnote" tone="muted">{r.note}</Text>
           </View>
         ))}
       </View>

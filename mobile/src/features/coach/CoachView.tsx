@@ -4,7 +4,10 @@
 // carries its tag; replies are serif prose with source chips and, where the server
 // sent one, a chart the app draws from the server's numbers; a proposed change is a
 // card that opens the shared diff and the watch confirm. Prompt chips sit docked above
-// the composer, never over the thread. The Coach has no hue: a muted label, serif
+// the composer, never over the thread: they wrap onto as many lines as they need (a long
+// one wraps inside its chip), so none is cut off at the screen's edge. Over a conversation
+// they keep to three rows and scroll for the rest; they step aside while the keyboard is
+// up or there are words in the composer. The Coach has no hue: a muted label, serif
 // prose and a neutral send button. The screen's one brand fill is the newest
 // proposal's "Review" button, and it loses it behind a sheet.
 //
@@ -254,13 +257,18 @@ const MemoryNote = memo(function MemoryNote({ m, actions }: { m: CoachMessage; a
   );
 });
 
+/** Rows of chips shown over a conversation before the rest scroll; an empty conversation shows them all. */
+export const CHIP_ROWS = 3;
+const CHIP_GAP = 8;
+
+// A chip is as wide as its words, and never wider than the row: longer words wrap inside it (no line limit, no ellipsis).
 function Chip({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) {
   const { colors } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} testID={`chip-${label}`}
-      style={{ minHeight: MIN_TOUCH, justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
-      <View style={{ minHeight: 34, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: colors.muted }}>
-        <Text variant="subhead" style={{ fontWeight: '500' }}>{label}</Text>
+      style={{ minHeight: MIN_TOUCH, maxWidth: '100%', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
+      <View style={{ minHeight: 34, paddingHorizontal: 14, paddingVertical: 6, justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: colors.muted }}>
+        <Text variant="subhead" style={{ fontWeight: '500', flexShrink: 1 }}>{label}</Text>
       </View>
     </Pressable>
   );
@@ -421,8 +429,10 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
               <Text variant="footnote" tone="muted">A change already proposed can still be reviewed.</Text>
             </Banner>
           </View>
-        ) : starters.length && !searching ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} testID="coach-chips" contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+        ) : starters.length && !searching && !keyboard.visible && !text.trim() ? (
+          <ScrollView testID="coach-chips" keyboardShouldPersistTaps="handled"
+            style={{ flexGrow: 0, maxHeight: empty ? undefined : CHIP_ROWS * MIN_TOUCH + (CHIP_ROWS - 1) * CHIP_GAP }}
+            contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: CHIP_GAP, paddingHorizontal: 16 }}>
             {starters.map((s) => <Chip key={s} label={s} disabled={streaming || offline || !!authFailure} onPress={() => submit(s, true)} />)}
           </ScrollView>
         ) : null}

@@ -159,7 +159,9 @@ export function BuilderView({ text, onText, parsed, built, basis, step, onStep, 
       {built?.detail.adjustable && !edit ? (
         <View testID="adjust" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, paddingLeft: 12, borderRadius: 12,
           backgroundColor: colors.sunken, flexWrap: 'wrap' }}>
-          <Text variant="footnote" style={{ flex: 1, minWidth: 160 }} numeric>{adjust}</Text>
+          {/* A line of its own, so "Threshold from a 10K of 45:00 until a watch is connected" wraps at the
+              card's width instead of being squeezed beside the buttons. */}
+          <Text testID="adjust-source" variant="footnote" style={{ flexBasis: '100%' }} numeric>{adjust}</Text>
           <View style={{ flexDirection: 'row', gap: 6 }}>
             <Button label="Easier" small disabled={step <= -MAX_STEP} onPress={() => onStep(step - 1)} />
             <Button label="Harder" small disabled={step >= MAX_STEP} onPress={() => onStep(step + 1)} />
