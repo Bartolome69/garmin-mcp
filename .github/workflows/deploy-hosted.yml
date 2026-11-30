@@ -141,6 +141,14 @@ jobs:
           pip install --only-binary :all: time-machine==2.16.0
           python tests/app_test.py
 
+      # The phone app's API (/app/api/v1/*) against the demo account, its
+      # sign-in back to its own scheme, and the engines its numbers come from.
+      - name: Native app
+        run: |
+          python tests/domain_test.py
+          python scripts/domain_fixtures.py --check
+          python tests/native_api_test.py
+
       # The plan card and the share page drawn in a real browser, the way a
       # chat draws them: a progress answer, an opened run's laps, sharing a run.
       - uses: actions/setup-node@v4
