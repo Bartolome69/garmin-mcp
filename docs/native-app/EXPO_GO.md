@@ -105,8 +105,10 @@ With sample data on:
 
 - Today (in the kicker row, where the time it was fetched would go) and You show a small
   neutral **Sample data** label, so test numbers are never mistaken for real ones;
-- the first screen goes straight to Today (no sign-in wall); You has **Try onboarding**
-  to walk through onboarding on the persona's answers;
+- the first screen goes straight to Today (no sign-in wall). To walk through onboarding,
+  use **Sign out** in You, which ends on the welcome. (**Try onboarding** and **Reset to
+  new user** are in You › Debug, which only a development build has: `npx expo start`
+  with Expo Go, not a published update.);
 - the Coach is on and talks only to its stand-in (the fake client), never the server's
   model, even when a token is on the phone (`features/coach/source.ts`);
 - sending to the watch goes to the stand-in Garmin (`FakeGarmin`): nothing reaches a real

@@ -101,7 +101,8 @@ Use `EXPO_PUBLIC_DAASH_WATCH=fail` (the stand-in watch fails its first try).
 
 ## 5. Onboarding → the first workout lands
 
-(You → *"Try onboarding"* with sample data.)
+(In a development build: You → *"Debug"* → *"Try onboarding"*. In a published update or a
+preview build there is no Debug row: You → *"Sign out"* ends on the welcome.)
 
 1. Welcome: the app's name and line first, then *"Try a session first"* and *"Set up my
    plan"*, *"Sign in"*.
@@ -113,8 +114,11 @@ Use `EXPO_PUBLIC_DAASH_WATCH=fail` (the stand-in watch fails its first try).
    changes"*.
 4. The landing shows *"Sending Monday's run to your watch"*; you should hear *"Sending to
    …"*, then *"Changed · arrives at next sync…"* or *"On your watch…"* as week 1 lands (or
-   *"Not sent. …"*), then the success check (*"Done"*) and only then the notification ask: *"Allow notifications"*, *"Not now"*. The
-   system's own permission prompt follows *"Allow notifications"*.
+   *"Not sent. …"*), then the success check (*"Done"*), then *"Week 1"* (heading) and each
+   session as one element with its date and watch status (*"Mon 7 Dec, Easy 8 km, Easy · 8
+   km · 5:10 to 5:20, On your watch · 20:14"*), and only then the notification ask: *"Allow
+   notifications"*, *"Not now"*. The system's own permission prompt follows *"Allow
+   notifications"*.
 
 ## 6. Coach: ask → proposal → confirm
 
@@ -151,6 +155,25 @@ Use `EXPO_PUBLIC_DAASH_WATCH=fail` (the stand-in watch fails its first try).
    anytime."*, *"Start free week"*, *"Not now"*.
 3. *"Start free week"* (the fake store in Expo Go): the sheet and paywall close and focus
    lands back on the feature that was locked, now open.
+
+## 8. Milestone 14's device checks
+
+These can't be shown in Jest or on the web build (its tab bar and switch are other views).
+
+1. **Tab labels (Android).** With the Coach on (four tabs) and off (three): every tab shows
+   its label under its icon, selected or not. iOS always does.
+2. **The Coach switch (Android and iOS).** You → *"Coach"*: one element, *"Coach, switch,
+   on"*. Double-tap: *"off"*, and the Coach tab goes. Without a screen reader, tap the row,
+   then tap the switch itself: each tap toggles exactly once. Android: the on track is the
+   text colour and the thumb the background colour, in light and dark; iOS: the system
+   green. Notifications' four switches behave the same.
+3. **The Coach's chips.** Signed in against the live server (five longer suggestions), at
+   the default and the largest text size: every chip is whole, a long one wraps inside its
+   chip, the chips keep to three rows over a conversation and scroll for the rest, and they
+   step aside while the keyboard is up.
+4. **Red.** On a back-off day Today has no red at all (*"Make it easier"* is grey-filled);
+   on any other day *"Go as planned"* is the one red button. Today's date in the week strip
+   and in Plan has no red ring or red text.
 
 ## After the run
 

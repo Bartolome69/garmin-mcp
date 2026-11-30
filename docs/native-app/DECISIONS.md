@@ -1236,7 +1236,7 @@ Built on `claude/native-app-m11` (which holds every earlier milestone), 28 Nov.
   mark, no colour of its own; spoken as "Sample data. These numbers are from a sample
   runner, not yours.") on Today and at the top of You. The first screen skips the sign-in
   wall and goes to Today; You has "Try onboarding" to walk the steps on the persona's
-  answers. Sample data has the Coach on, talking to its stand-in, the stand-in Garmin for
+  answers (moved to You › Debug, development builds only, in milestone 14). Sample data has the Coach on, talking to its stand-in, the stand-in Garmin for
   sends (nothing reaches a real watch) and the fake store for Plus.
 - **Only Expo Go's native modules.** `src/expoGo.test.ts` checks every dependency and every
   import under `src/` against a list kept in the test (each expo-* package by name, react-native-svg, reanimated,
@@ -1712,3 +1712,192 @@ The `paces.json` fixtures cover steps −2 to 2; the TypeScript twin handles any
 change. A refused send still reads "Not sent. Garmin said no: …" even when Daash refused it
 (the queue's wording, unchanged here).
 
+## Milestone 14: fixes to the test build, 30 Nov
+
+The owner's list of 30 Nov, in four sections. This part covers sections 2 (remove or hide)
+and 3 (visual). Sections 1 (data coherence) and 4 (the workout builder) are separate stages
+and add their own parts below.
+
+### Remove or hide
+
+- **Crew is parked.** The tab was a sketch with no data behind it. Its route, icon, matrix
+  files and entries in the test app maps are gone; the bar is Today · Plan · Coach · You
+  (three tabs with the Coach off). It comes back when the app can read crew data
+  (`TODO(server): GET /app/api/v1/crew`). The server's `/app/api/crew` and the web app's
+  crew are untouched. Copy that only mentions a crew (Delete account, the Coach's limit
+  sheet, a sample memory item) stays: it is still true of the account.
+- **A debug menu, development builds only.** You › Debug has "Try onboarding" (walks the
+  steps over whatever the phone has) and "Reset to new user". The row and the screen exist
+  only when `__DEV__` (`data/sample.ts` `devBuild()`): a preview or store build, and an
+  update opened in the store Expo Go app, has neither, and a link to `/you/debug` goes back
+  to You. `src/debug.test.tsx` checks all three kinds of release build.
+  - *"Reset to new user" did not exist anywhere in the code, on any branch; only "Try
+    onboarding" did (a button on You whenever sample data showed).* It was built here: Sign
+    out without the confirm (the token and everything the phone keeps for the runner go,
+    `features/settings/forget.ts`, shared with Sign out), sample data is decided again, and
+    the app starts at the welcome. The device's appearance setting stays, as on Sign out.
+    Nothing is written to the watch or the account.
+  - *The published test build loses "Try onboarding".* In Expo Go from a published update
+    (`__DEV__` false), onboarding is reached through Sign out, which ends on the welcome.
+- **Connection banners only for connected providers.**
+  - A provider counts as the runner's when it is one of their sources (`priority` in the
+    connections answer). `needsReconnect(vm)` (connections `model.ts`) is the one rule: You's
+    trust cards, the Connections card's Reconnect and Trouble's buttons use it. A provider
+    the server lists in state `reconnect` that the runner never linked has its card on
+    Connections and nothing else.
+  - On You only the first such card has the brand fill; a second is a plain button.
+  - The reconnect banner (Today, Plan, the Coach) and the "why not" state name the provider
+    the server's 409 named (`code: reconnect_needed`, `provider`), carried through
+    `useResource` as `provider`, instead of a hardcoded "Garmin". It shows for nothing but
+    that 409 or a missing sign-in.
+  - *The sample persona still has COROS in state "Reconnect needed"*, so sample mode still
+    shows that card on You. The persona's connections come from a generated fixture
+    (`scripts/domain_fixtures.py`), which changes on the server branch first; see "Waits on
+    the server branch" below. With real data the server only lists Garmin.
+
+### Visual
+
+- **Red is the single primary action, and nothing else.**
+  - `ui/Button` has a third kind, `tonal`: the button grey behind the text colour, with the
+    muted outline a secondary has (the fill alone is under 3:1 on a card). Today's
+    recommended action is tonal when the server says `recommended.kind: "easier"` ("Make it
+    easier") and primary when it is `as_planned` ("Go as planned").
+  - *So a back-off day has no red on Today.* If Today should have a primary every day, name
+    the action (for example "Send to watch" when today's session isn't on the watch).
+  - *"The today ring" could mean two things, and both are neutral now.* The red ring in the
+    code was around today's date in the week strip (it is the text colour now, and the date
+    is bolder). The readiness ring was never red (green, grey or amber by decision); it is
+    the muted token now and its number the text colour. The decision word beside it keeps
+    its colour and says the decision.
+  - Other red that wasn't a primary action is the text colour: today's weekday and date in
+    Plan's week (bolder instead), the "Trim week N" link, "Edit" on a memory note (now
+    underlined), "Clear memory", "Clear conversation" in the Coach's menu, the welcome mark.
+  - *Problems are amber, not red:* "Not sent", a reply that failed, a sign-in problem, a
+    failed send's card and status. Each keeps its own icon and its words (`error` or
+    `warning`), so it is never colour alone and stays distinct from "Changed · arrives at
+    next sync" (the sync icon). If errors should stay red, it is a one-token change back in
+    eight places and one exception in `redMarks`.
+  - Session-type colours keep their tokens. Race has the same red as brand-text (they are
+    one value in `app.css`), so a race day's bar or dot is still red: it is a type colour,
+    always with its label.
+  - Tests: `testing/a11y.ts` `redMarks` finds red words, a red icon or spinner, and a red
+    outline round words, and the snapshot matrix fails any cell that has one (each file
+    records "red outside the primary: none"). A type's bar, dot or square has no words
+    inside, so it isn't taken for a ring. `scripts/check-colours.js` fails when `brandText`,
+    `colors.brand` or the race colour is named outside `ui/Button`, `ui/Fab` and the theme.
+    Today's tests cover a back-off day (no brand fill, tonal button) and a day to go (one).
+- **Tab labels always show.** Android's Material 3 bar shows only the selected tab's label
+  from four tabs up unless told otherwise; the tabs ask for `labelVisibilityMode="labeled"`.
+  iOS always shows them. `shell.test.tsx` reads the prop off the native tab screens.
+- **Type: the system sans, and the serif only for the Coach's own words.**
+  - The serif (the `coach` text variant) is drawn in seven places, all words the Coach
+    wrote: a reply in the thread, Today's coach line, a session's note, a proposal's note,
+    a built session's note, the reveal's note and a run's debrief. The Coach tab's
+    empty-state intro was the eighth; it is app copy, so it is body text.
+  - *"Everything else is the system sans" was read strictly: the mono face is gone too.*
+    Kickers (every section header) and step targets were Geist Mono. Kickers keep their
+    size, caps and tracking and gain weight 600; step targets keep tabular figures; the run
+    charts' axis labels follow. The package `@expo-google-fonts/geist-mono` and the unused
+    serif italic are removed: the app loads one font file.
+  - `theme.test.ts`: only `coach` has a font family on either platform; no file but
+    `theme/typography.ts` sets one; the `coach` variant appears only in those seven places.
+- **Truncation.**
+  - *Which line "the onboarding threshold source line" is could not be confirmed* (Jest
+    doesn't lay text out), so both candidates are fixed. On the result step each row is
+    stacked: label, value, then where it came from ("from your half marathon") on a
+    full-width line that wraps. In Try it and the builder, "Threshold from a 10K of 45:00
+    until a watch is connected" has a line of its own instead of sharing one with the
+    Easier and Harder buttons. (Section 4 replaces that row; its paces line must stay a
+    full-width line.)
+  - The Coach's suggestion chips wrap onto lines instead of scrolling sideways, where the
+    chip at the edge was always cut. A chip is never wider than the row and its words wrap
+    inside it (the server's longest starter is 47 characters). Over a conversation they keep
+    to three rows and scroll for the rest; an empty conversation shows them all. They step
+    aside while the keyboard is up or the composer has words, so the dock stays short.
+  - `scripts/text-check.js` (in `npm run layout`) measures both in a browser at 360 and
+    390 pt, at 100% and 200% text. It runs on the stand-in's four short starters; the
+    server's five long ones are covered by the structure tests in `coachView.test.tsx`.
+- **Coach replies lead with the reason and end with the choice.**
+  - The stand-in's readiness reply was "Your call. HRV has been under your range…". It is
+    now the reasons (HRV, then sleep) and ends "Keep the tempo or make today easier."
+  - A Coach line from the server that opens with "Your call" isn't drawn
+    (`coach/lines.ts`), so a server from before the rule shows the screen's rule line
+    instead. A streamed chat reply can't be held back for its first words: that side is the
+    server's prompt.
+  - The same opener is gone from app copy: Other options and the Move sheet say "Any change
+    to the watch is confirmed first."
+- **A send ends on what was sent.**
+  - Onboarding's landing screen lists week 1 under the check: each session with its own
+    date ("Mon 7 Dec", printed from the session's date), its title and size, and its watch
+    status with its icon ("On your watch · 07:02", "Changed · arrives at next sync",
+    "Sending", "Not sent"). The list is there in every state, in place of the empty spacer.
+  - The New week screen, when it can't go back by itself after a confirm (opened from a
+    link), lists the changes it sent the same way with "Back to the plan", instead of the
+    line "Sent to the watch queue."
+  - The status is the queue's own, worded as on every other screen (`queue.opWatch`).
+    Every other send ends in the toast, as before.
+- **The Coach switch.** *Not the Compose Material 3 switch; see below.* What changed:
+  - The switch drawn in a switch row (`ui/NativeSwitch.tsx`) is React Native's `Switch`:
+    UISwitch on iOS in the system green, and on Android the platform switch in Material
+    3's colour roles from the tokens (on: the text colour as the track, the background
+    colour as the thumb; off: muted and surface). No red and no green on Android.
+  - It only shows the state and takes no touches. The row is the one control: the touch
+    target, the switch role, the name and the on/off state, so a tap anywhere toggles once.
+    The same row is used for the four notification switches.
+
+### Not done, and why
+
+- **The Compose Material 3 switch (`@expo/ui`) was not added.** `@expo/ui` is in SDK 58's
+  `bundledNativeModules.json` at `~58.0.28` and reads as stable, but:
+  - the installed `expo-router` (58.0.33 in the lockfile) accepts only `@expo/ui`
+    `^58.0.30` as its optional peer; 58.0.30 was published on 26 Nov, four days before this
+    work, and new dependencies must be at least two weeks old. 58.0.28 (19 days old) fails
+    npm's peer check;
+  - whether the store Expo Go app ships the `ExpoUI` native module could not be confirmed
+    from here (the Expo docs were unreachable, and that file also lists modules Expo Go
+    does not ship).
+  So this is the fallback decided for the milestone: the platform's `Switch` with Material
+  3's colours. On Android that is still AppCompat's switch shape (the thin track). To add
+  the Compose switch later: `@expo/ui` at an exact version once 58.0.30 is two weeks old
+  (10 Dec), on the Expo Go list in `src/expoGo.test.ts`, and in `ui/NativeSwitch.tsx` draw
+  its `Switch` on Android when the optional native module is there (value only, the same
+  colours), keeping React Native's as the fallback. Nothing else changes: the row is
+  already the control.
+
+### Waits on the server branch
+
+`garmin_mcp/domain/**`, `scripts/domain_fixtures.py` and `tests/domain_test.py` are never
+edited on the app branch; they are taken from `claude/native-fixes` once the change is
+there. That branch did not exist when this part was built, so two things wait for it:
+
+- **The persona's COROS card.** Server: `_persona_connections` gives COROS state `live`.
+  Then on the app branch: take the files, run `scripts/domain_fixtures.py` for the mobile
+  copy, remove `primary: true` from the You entry in `src/testing/screens.tsx`, regenerate
+  the You, Connections, Trouble connecting and Source priority matrix files, and add a test
+  that the persona's You has no `trust-*` card and no brand fill. The connections tests
+  already build their own reconnect data, so they don't change.
+- **The sample reply that opens "Your call."** (`REPLIES_OK`, the reply fixture). Server:
+  reword it and add the rule to the prompts (`chat_pilot.py`, `coach_lines.py`). Then on
+  the app branch: take the files and add to `coach/coach.test.ts` that no reply in
+  `domain/replies.fixture.json` with an empty label opens with it. `coach/lines.test.ts`
+  already passes either way.
+
+### Needs a device check
+
+None of these can be shown in Jest or on the web build (the web tab bar and switch are
+different views); `WALKTHROUGHS.md` has the steps.
+
+- Android: every tab shows its label, selected or not, with four tabs and with three.
+- Android: the Coach switch's colours in light and dark, and that a tap on the switch
+  itself toggles once (it takes no touches; the row does).
+- Both: the Coach's chips with the live server's five starters, at the largest text size.
+
+### Snapshots and matrix files changed on purpose
+
+- Matrix (`src/__matrix__`): every file gains the "red outside the primary: none" line.
+  Beyond that line: `today`, `today-nothing-planned` (brand fills 1 to 0), `you` (the Debug
+  row), `other-options`, `move-sheet` (the opener), `onboarding-landed-sending` (week 1
+  listed). New: `debug`, `onboarding-landed`. Removed: `crew`.
+- Tree snapshots: `today`, `coachView`, `builder`, `connections`, `plan`, `plus`, `run`,
+  `watch` (type without the mono face, the tonal button, neutral rings, amber problems,
+  the chips' layout, the reworded reply).
