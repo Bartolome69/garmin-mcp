@@ -62,12 +62,13 @@ import { kv } from './db/kv';
 import { migratedNodeDb } from './db/testing/nodeDb';
 import type { Db } from './db/types';
 import { ONBOARDED_KEY } from './features/onboarding/OnboardingProvider';
-import { localToday } from './features/onboarding/model';
+import { localToday } from './data/today';
+import { addDays } from './domain/format';
 import { paces } from './domain/paces';
 import type { PlanSession as PlanRow, PlanVM, StepItem } from './features/plan/model';
 import { CASES } from './features/onboarding/source';
-import { PERSONA_PLAN } from './features/plan/fixture';
-import { PERSONA_TODAY } from './features/today/fixture';
+import { PERSONA_PLAN } from './testing/persona/plan';
+import { PERSONA_TODAY } from './testing/persona/today';
 import { memoryStore } from './features/watch/store';
 import { serverTransport } from './features/watch/transport';
 import { useWatch, WatchProvider, type WatchContext } from './features/watch/WatchProvider';
@@ -174,7 +175,7 @@ function app(db: Db) {
 const press = async (testID: string) => { await fireEvent.press(await screen.findByTestId(testID)); };
 const type = async (testID: string, text: string) => { await fireEvent.changeText(await screen.findByTestId(testID), text); };
 const pump = async () => { await act(async () => { await queue!.pump(); }); };
-const RACE_DAY = localToday(new Date(Date.now() + 150 * 86_400_000));
+const RACE_DAY = addDays(localToday(), 150);
 const WEEK = CASES.reveal.week1;
 const api = (path: string) => calls.filter((c) => c.path === path);
 

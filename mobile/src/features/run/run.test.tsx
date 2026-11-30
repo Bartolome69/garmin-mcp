@@ -10,6 +10,10 @@ import { unmatchedNumbers } from '../../domain/replyGuard';
 import { numbersOf, type RunVM } from './model';
 import { RunView, scrubWords, shareText, stepScrub } from './RunView';
 import { fixtureRun } from './source';
+import { usePersonaWeek } from '../../testing/persona/mocks';
+
+// The persona's day, the one the engines' fixtures (runs, connections) are dated from.
+usePersonaWeek();
 
 const os = Platform.OS;
 const REPS = fixtureRun('2026-11-25-intervals', false)!;

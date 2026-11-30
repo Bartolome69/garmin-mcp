@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { PERSONA_PLAN } from '../plan/fixture';
-import { PERSONA_TODAY } from '../today/fixture';
+import { PERSONA_PLAN } from '../../testing/persona/plan';
+import { PERSONA_TODAY } from '../../testing/persona/today';
 import type { TodayVM } from '../today/model';
 import { EMPTY_MESSAGE, LOCKED_MESSAGE, LOCKED_USED_MESSAGE, buildSnapshot, sameDrawing, updatedLabel, widgetWatchWords } from './snapshot';
 import { FakeWidgetBridge, NativeWidgetBridge, SNAPSHOT_KEY } from './bridge';
@@ -21,9 +21,23 @@ describe('widget snapshot (the P1-Widgets boards)', () => {
     expect(s.session).toMatchObject({ line: 'Today · Tempo', title: '3 × 2 km', watch: 'on watch', type: 'tempo' });
   });
 
+  it('the race day is printed from the race\'s own date, never counted out from "149 days"', () => {
+    const on = (date: string) => buildSnapshot({ today: { data: { ...PERSONA_TODAY, plan: { ...PERSONA_TODAY.plan!, raceDate: date } }, fetchedAt: READ }, plus: true, now: READ + 5 * MIN });
+    // The London Marathon is a Sunday: the weekday is the date's, whatever "N days" the title says.
+    expect(on('2027-04-25').countdown).toMatchObject({ days: 149, date: 'Sun 25 Apr', raceDay: '2027-04-25' });
+    // A title that says 148 days to a race on a Saturday: the date is what is said.
+    expect(on('2027-04-24').countdown).toMatchObject({ days: 148, date: 'Sat 24 Apr', raceDay: '2027-04-24' });
+  });
+
+  it('a payload with no race date (an older server) counts the days in its title and says no day or date', () => {
+    const { plan: _plan, ...older } = PERSONA_TODAY;
+    const s = buildSnapshot({ today: { data: older as TodayVM, fetchedAt: READ }, plus: true, now: READ + 5 * MIN });
+    expect(s.countdown).toEqual({ race: 'London', days: 149, date: '', raceDay: '' });
+  });
+
   it('countdown, week strip and lock screen read as on the board', () => {
     const s = buildSnapshot({ today, block: PERSONA_PLAN.block, plus: true, now: READ + 5 * MIN });
-    expect(s.countdown).toEqual({ race: 'London', days: 148, date: 'Sat 24 Apr', raceDay: '2027-04-24' });
+    expect(s.countdown).toEqual({ race: 'London', days: 149, date: 'Sun 25 Apr', raceDay: '2027-04-25' });
     expect(s.week?.title).toBe('Week 4 of 21 · Base');
     expect(s.week?.summary).toBe('This week · 28 of 54 km');
     expect(s.week?.days.map((d) => `${d.letter}${d.day} ${d.label}`)).toEqual(
@@ -46,7 +60,7 @@ describe('widget snapshot (the P1-Widgets boards)', () => {
     expect(nextDay.updated).toBe('Updated yesterday');
     // Yesterday's session is named, and the countdown keeps counting.
     expect(nextDay.session?.line).toBe('Yesterday · Tempo');
-    expect(nextDay.countdown?.days).toBe(147);
+    expect(nextDay.countdown?.days).toBe(148);
     expect(nextDay.week?.days.filter((d) => d.today).map((d) => d.day)).toEqual([28]);
     const later = buildSnapshot({ today, plus: true, now: new Date(2026, 10, 30, 9, 0).getTime() });
     expect(later.updated).toBe('Updated 27 Nov');

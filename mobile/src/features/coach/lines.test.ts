@@ -8,8 +8,8 @@ import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { PERSONA_PLAN_COACH } from '../plan/fixture';
-import { PERSONA_TODAY_COACH } from '../today/fixture';
+import { PERSONA_PLAN_COACH } from '../../testing/persona/plan';
+import { PERSONA_TODAY_COACH } from '../../testing/persona/today';
 import { coachText, opensWithVerdict } from './lines';
 
 type Corpus = { replies: { text: string; kinds: string[] }[] };

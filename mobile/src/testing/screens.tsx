@@ -15,9 +15,11 @@ import type { CoachApi } from '../features/coach/api';
 import type { ServerMessage } from '../features/coach/model';
 import { CoachApiContext } from '../features/coach/source';
 import { OnboardingProvider } from '../features/onboarding/OnboardingProvider';
-import { CASES } from '../features/onboarding/source';
+import { localToday, setTodayForTests } from '../data/today';
+import { sampleImport, sampleReveal } from '../features/sample/onboarding';
+import { sampleRace } from '../features/sample/race';
+import { samplePlanVM } from '../features/sample/planVM';
 import { weekOneProposal } from '../features/onboarding/week1';
-import { PERSONA_PLAN } from '../features/plan/fixture';
 import { findSession } from '../features/plan/model';
 import { EntitlementsProvider } from '../features/plus/EntitlementsProvider';
 import { FakeStore } from '../features/plus/store';
@@ -28,7 +30,9 @@ import { useWatch, WatchProvider, type WatchContext } from '../features/watch/Wa
 import { DEFAULT_FLAGS } from '../flags/flags';
 import { FlagsProvider } from '../flags/FlagsProvider';
 import { ThemeProvider } from '../theme/ThemeProvider';
+import { AppFrame, SessionGate } from '../ui/SessionGate';
 import { dataMode, type DataMode } from './dataMode';
+import { PINNED_TODAY, SAMPLE_IDS } from './sample';
 
 let queue: WatchContext | null = null;
 function Probe() { queue = useWatch(); return null; }
@@ -39,7 +43,7 @@ export const watchQueue = (): WatchContext => queue!;
 // note and one pending proposal, written today, so the thread draws every kind of row.
 const at = () => Math.floor(Date.now() / 1000);
 export const COACH_MESSAGES = (): ServerMessage[] => [
-  { id: 1, role: 'user', text: 'Why did rep 6 feel harder?', status: 'sent', at: at(), context: { kind: 'run', id: '2026-11-25-intervals', label: 'About · Wed 25 · 6 × 800 m' } },
+  { id: 1, role: 'user', text: 'Why did rep 6 feel harder?', status: 'sent', at: at(), context: { kind: 'run', id: SAMPLE_IDS.runWed, label: 'About · Wed 20 · 6 × 800 m' } },
   { id: 2, role: 'assistant', text: 'Rep pace averaged 4:01. Your peak heart rate on rep 6 was 172, 4 bpm above rep 5.', status: 'done', at: at(), sources: ['Run · Garmin'],
     chart: { kind: 'bars', title: 'Peak heart rate per rep', unit: 'bpm', caption: 'bpm', labels: ['Rep 1', 'Rep 2', 'Rep 3', 'Rep 4', 'Rep 5', 'Rep 6'],
       values: [164, 165, 166, 168, 168, 172], band: null, highlight: [5], summary: 'Peak heart rate per rep: 164, 165, 166, 168, 168, 172 bpm.' } },
@@ -66,19 +70,26 @@ export function app(scheme: 'dark' | 'light', coach = true, opts: {
   messages?: () => ServerMessage[]; api?: CoachApi; garmin?: WatchTransport; watchStore?: WatchStore;
   /** Plus (the features flag the entitlement reads). */
   plus?: boolean;
+  /** The device's day (the sample is dated from it). Every app starts on the tests' own day unless it says. */
+  day?: string;
 } = {}) {
+  setTodayForTests(opts.day ?? PINNED_TODAY);
   const Root = ({ children }: { children?: ReactNode }) => (
     <ThemeProvider initial={scheme}>
-      <FlagsProvider initial={{ ...DEFAULT_FLAGS, coach_enabled: coach, plus: !!opts.plus }}>
-        <EntitlementsProvider store={new FakeStore()} fetcher={async () => { throw new Error('offline'); }}>
-          <WatchProvider transport={opts.garmin ?? new FakeGarmin()} store={opts.watchStore ?? memoryStore()} auto={false} pollEveryMs={0}>
-            <CoachApiContext.Provider value={opts.api ?? new FakeCoach({ messages: (opts.messages ?? COACH_MESSAGES)() })}>
-              <Probe />
-              {children ?? <Stack screenOptions={{ headerShown: false }} />}
-            </CoachApiContext.Provider>
-          </WatchProvider>
-        </EntitlementsProvider>
-      </FlagsProvider>
+      <SessionGate>
+        <FlagsProvider initial={{ ...DEFAULT_FLAGS, coach_enabled: coach, plus: !!opts.plus }}>
+          <EntitlementsProvider store={new FakeStore()} fetcher={async () => { throw new Error('offline'); }}>
+            <WatchProvider transport={opts.garmin ?? new FakeGarmin()} store={opts.watchStore ?? memoryStore()} auto={false} pollEveryMs={0}>
+              <CoachApiContext.Provider value={opts.api ?? new FakeCoach({ messages: (opts.messages ?? COACH_MESSAGES)() })}>
+                <Probe />
+                <AppFrame>
+                  {children ?? <Stack screenOptions={{ headerShown: false }} />}
+                </AppFrame>
+              </CoachApiContext.Provider>
+            </WatchProvider>
+          </EntitlementsProvider>
+        </FlagsProvider>
+      </SessionGate>
     </ThemeProvider>
   );
   // Each route's whole module, not just its component: a layout's `unstable_settings` (the
@@ -92,7 +103,7 @@ export function app(scheme: 'dark' | 'light', coach = true, opts: {
   map._layout = () => <Root />;
   // Onboarding part way through (the persona's goal, import and plan), so every step has what it shows.
   map['onboarding/_layout'] = () => (
-    <OnboardingProvider initial={{ goal: { kind: 'race', name: 'London Marathon', date: '2027-04-24', km: 42.195, target: '3:15' }, result: CASES.import, reveal: CASES.reveal }}>
+    <OnboardingProvider initial={{ goal: { kind: 'race', ...sampleRace(localToday()) }, result: sampleImport(localToday()), reveal: sampleReveal({ kind: 'race', ...sampleRace(localToday()) }, localToday(), false) }}>
       <OnboardingStack />
     </OnboardingProvider>
   );
@@ -106,6 +117,8 @@ export type ScreenCase = {
   url: string;
   /** The screen's root test id. */
   id: string;
+  /** The device's day for this case (the sample is dated from it); the tests' own day when absent. */
+  day?: string;
   /** Needs a proposal staged first; url gets the proposal's id. */
   staged?: boolean;
   /** Drawn over the tab's first screen (a sheet): the screen behind has no brand fill. */
@@ -130,7 +143,7 @@ export type ScreenCase = {
 
 /** Week 1 of the persona's new plan, confirmed and sent: the stand-in Garmin takes it and the watch has it at once. */
 async function sendWeekOne() {
-  const p = weekOneProposal(CASES.reveal);
+  const p = weekOneProposal(sampleReveal({ kind: 'race', ...sampleRace(localToday()) }, localToday(), false));
   await act(async () => { watchQueue().stage(p); watchQueue().confirm(p.id); });
   await act(async () => { await watchQueue().pump(); });
   await screen.findByTestId('success-check');
@@ -139,21 +152,24 @@ async function sendWeekOne() {
 export const SCREENS: ScreenCase[] = [
   // The persona's day is a back-off day: "Make it easier" is tonal, so Today has no brand fill (milestone 14).
   { name: 'Today', route: '(tabs)/today/index', url: '/today', id: 'today' },
+  // Week 1 of the plan is next week: Today says so and offers this week's sessions (the sample on Mon 30 Nov 2026).
+  { name: 'Today · plan starts later', route: '(tabs)/today/index', url: '/today', id: 'plan-start', day: '2026-11-30', primary: true },
   { name: 'Readiness sheet', route: '(tabs)/today/readiness', url: '/today/readiness?signal=sleep', id: 'readiness-sheet', sheet: true },
   { name: 'Other options', route: '(tabs)/today/options', url: '/today/options', id: 'options-sheet', sheet: true },
   { name: 'Plan · Week', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', primary: 'android' },
   { name: 'Plan · Block', route: '(tabs)/plan/index', url: '/plan', id: 'block', tab: 'Block' },
   { name: 'Plan · Trends', route: '(tabs)/plan/index', url: '/plan', id: 'trends', tab: 'Trends' },
   { name: 'Plan · Trends (Plus)', route: '(tabs)/plan/index', url: '/plan', id: 'trends', tab: 'Trends', plus: true },
-  { name: 'Session detail', route: '(tabs)/plan/session/[id]', url: '/plan/session/2026-12-02-intervals', id: 'session', primary: true },
-  { name: 'Move sheet', route: '(tabs)/plan/move', url: '/plan/move?id=2026-12-02-intervals', id: 'move-sheet', sheet: true },
+  { name: 'Session detail', route: '(tabs)/plan/session/[id]', url: `/plan/session/${SAMPLE_IDS.nextTempo}`, id: 'session', primary: true },
+  { name: 'Move sheet', route: '(tabs)/plan/move', url: `/plan/move?id=${SAMPLE_IDS.nextTempo}`, id: 'move-sheet', sheet: true },
   { name: 'Life happened', route: '(tabs)/plan/life', url: '/plan/life', id: 'life-sheet', sheet: true, primary: true },
   { name: 'Builder', route: '(tabs)/plan/builder', url: '/plan/builder', id: 'builder' },
-  { name: 'Builder · edit', route: '(tabs)/plan/builder', url: '/plan/builder?id=2026-11-27-tempo', id: 'builder' },
-  { name: 'Post-run (Plan)', route: '(tabs)/plan/run/[id]', url: '/plan/run/2026-11-25-intervals', id: 'run' },
-  { name: 'Post-run (Today)', route: '(tabs)/today/run/[id]', url: '/today/run/2026-11-26-easy', id: 'run' },
+  { name: 'Builder · edit', route: '(tabs)/plan/builder', url: `/plan/builder?id=${SAMPLE_IDS.today}`, id: 'builder' },
+  { name: 'Post-run (Plan)', route: '(tabs)/plan/run/[id]', url: `/plan/run/${SAMPLE_IDS.runWed}`, id: 'run' },
+  { name: 'Post-run (Today)', route: '(tabs)/today/run/[id]', url: `/today/run/${SAMPLE_IDS.runThu}`, id: 'run' },
   { name: 'Plus feature to come', route: '(tabs)/plan/next', url: '/plan/next?kind=plan_styles', id: 'plan-next' },
-  { name: 'You', route: '(tabs)/you/index', url: '/you', id: 'you', primary: true },
+  // The sample's COROS is live (no reconnect card), so You has no primary action.
+  { name: 'You', route: '(tabs)/you/index', url: '/you', id: 'you' },
   { name: 'Connections', route: '(tabs)/you/connections', url: '/you/connections', id: 'connections' },
   { name: 'Source priority', route: '(tabs)/you/priority', url: '/you/priority', id: 'priority' },
   { name: 'What Daash can see', route: '(tabs)/you/see', url: '/you/see', id: 'see-sheet', sheet: true },
@@ -162,7 +178,7 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Widgets setup', route: '(tabs)/you/widgets', url: '/you/widgets', id: 'widgets' },
   { name: 'Plus feature to come (You)', route: '(tabs)/you/coming', url: '/you/coming', id: 'you-coming' },
   { name: 'Activities', route: '(tabs)/you/activities', url: '/you/activities', id: 'activities' },
-  { name: 'Post-run (You)', route: '(tabs)/you/run/[id]', url: '/you/run/2026-11-24-easy', id: 'run' },
+  { name: 'Post-run (You)', route: '(tabs)/you/run/[id]', url: `/you/run/${SAMPLE_IDS.runTue}`, id: 'run' },
   { name: 'Units and zones', route: '(tabs)/you/training', url: '/you/training', id: 'training' },
   { name: 'Notifications', route: '(tabs)/you/notifications', url: '/you/notifications', id: 'notifications' },
   { name: 'Appearance', route: '(tabs)/you/appearance', url: '/you/appearance', id: 'appearance' },
@@ -175,7 +191,7 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Plus (paywall) from the Coach’s limit', route: 'plus/index', url: '/plus?from=coach', id: 'paywall', primary: true },
   { name: 'Plus · free week sheet', route: 'plus/trial', url: '/plus/trial', id: 'trial-sheet', sheet: true, primary: true, from: '/plus?from=you' },
   { name: 'Coach', route: '(tabs)/coach/index', url: '/coach', id: 'coach', coachOnly: true, primary: true },
-  { name: 'Coach · from a run', route: '(tabs)/coach/index', url: '/coach?run=2026-11-25-intervals&label=Wed%2025%20%C2%B7%206%20%C3%97%20800%20m', id: 'coach', coachOnly: true, primary: true },
+  { name: 'Coach · from a run', route: '(tabs)/coach/index', url: `/coach?run=${SAMPLE_IDS.runWed}&label=Wed%2020%20%C2%B7%206%20%C3%97%20800%20m`, id: 'coach', coachOnly: true, primary: true },
   { name: 'Coach · menu', route: '(tabs)/coach/menu', url: '/coach/menu', id: 'coach-menu', sheet: true, coachOnly: true },
   { name: 'Coach · filter', route: '(tabs)/coach/filter', url: '/coach/filter', id: 'coach-filter-sheet', sheet: true, coachOnly: true },
   { name: 'Coach · clear', route: '(tabs)/coach/clear', url: '/coach/clear', id: 'coach-clear-sheet', sheet: true, coachOnly: true, primary: true },
@@ -237,7 +253,7 @@ export async function selectPlanTab(t: 'Week' | 'Block' | 'Trends') {
 }
 
 /** The skipped Wednesday intervals, staged: what the staged screens show. */
-export const stagedProposal = () => skipProposal(findSession(PERSONA_PLAN, '2026-12-02-intervals')!);
+export const stagedProposal = () => skipProposal(findSession(samplePlanVM(localToday(), true, false), SAMPLE_IDS.nextTempo)!);
 
 /** Opens a case's screen and waits for its root, in this window when one is given. */
 export async function openScreen(c: ScreenCase, scheme: 'dark' | 'light' = 'dark', coach = true, window?: WindowSize) {
@@ -247,7 +263,7 @@ export async function openScreen(c: ScreenCase, scheme: 'dark' | 'light' = 'dark
   await cleanup();
   if (window) setWindow(window);
   dataMode.current = c.data ?? 'ok';
-  const map = app(scheme, coach, { plus: c.plus, api: c.coachApi?.() });
+  const map = app(scheme, coach, { plus: c.plus, api: c.coachApi?.(), day: c.day });
   if (c.staged) {
     await renderRouter(map, { initialUrl: '/plan' });
     await screen.findByTestId('week-title');

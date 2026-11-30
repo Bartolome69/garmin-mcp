@@ -6,7 +6,7 @@
 //   7. A vague effort is refused, with what to write instead
 //   8. Edit steps: take off the added warm-up, add a step
 //   9. Edit a planned session: prefilled, and saving replaces it
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { router, Stack } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
@@ -36,6 +36,12 @@ import { WatchProvider, useWatch, type WatchContext } from './features/watch/Wat
 import { DEFAULT_FLAGS, type Flags } from './flags/flags';
 import { FlagsProvider } from './flags/FlagsProvider';
 import { ThemeProvider } from './theme/ThemeProvider';
+import { usePersonaWeek } from './testing/persona/mocks';
+// The persona's frozen week (testing/persona/mocks.ts): the exact words these flows read.
+jest.mock('./features/sample/today', () => require('./testing/persona/mocks').todayModule());
+jest.mock('./features/sample/planVM', () => require('./testing/persona/mocks').planModule());
+jest.mock('./features/sample/proposals', () => require('./testing/persona/mocks').proposalsModule());
+usePersonaWeek();
 
 let queue: WatchContext | null = null;
 function Probe() { queue = useWatch(); return null; }

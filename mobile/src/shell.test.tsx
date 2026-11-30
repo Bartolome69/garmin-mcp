@@ -53,9 +53,9 @@ describe.each(['dark', 'light'] as const)(`shell on ${Platform.OS}, %s`, (appear
     expect(StyleSheet.flatten(today.props.style).backgroundColor).toBe(colors[appearance].bg);
   });
 
-  it('opens Plan on this week (the persona, in a development build)', async () => {
+  it('opens Plan on this week (the sample, in a development build)', async () => {
     await renderRouter(routes(appearance, false), { initialUrl: '/plan' });
-    expect(await screen.findByTestId('week-title')).toHaveTextContent('Week 4 · Base');
+    expect(await screen.findByTestId('week-title')).toHaveTextContent('Week 7 · Build');
     expect(StyleSheet.flatten(screen.getByTestId('plan').props.style).backgroundColor).toBe(colors[appearance].bg);
   });
 

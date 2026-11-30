@@ -14,16 +14,21 @@ import { ACCESS_KEY, ApiError, NotSignedIn, Offline } from '../../api/client';
 import { forgetTokenCache } from '../../api/tokens';
 import { CoachLimitReached, CoachUnavailable, readStream, serverCoachApi, type StreamResponse } from './api';
 import { devThread, FakeCoach, HRV_CHART, READINESS_CHOICE, REP_HR_CHART, scriptFor, STARTERS } from './fake';
+import REPLIES from '../../domain/replies.fixture.json';
 import { opensWithVerdict } from './lines';
 import { COACH_MESSAGES } from '../../testing/screens';
-import { PERSONA_PLAN_COACH } from '../plan/fixture';
-import { PERSONA_TODAY_COACH } from '../today/fixture';
+import { PERSONA_PLAN_COACH } from '../../testing/persona/plan';
+import { PERSONA_TODAY_COACH } from '../../testing/persona/today';
 import { contextFrom, countSend, dayOf, filterByTag, limitFor, mergeThread, retain, searchThread, sentToday, tagKey, tagsOf, threadRows,
   type CoachMessage, type ServerMessage } from './model';
 import { applyEvent, createSseParser, toEvent, type CoachEvent, type Turn } from './sse';
 import { itemWords, kindLabel, kindsFor, visibleItems, personaMemory } from './memory';
 import { defaultCoachApi } from './source';
 import { setSampleDataForTests } from '../../data/sample';
+import { usePersonaWeek } from '../../testing/persona/mocks';
+
+// The persona's day, the one the engines' fixtures (runs, connections) are dated from.
+usePersonaWeek();
 
 const NOW = new Date(2026, 10, 27, 9, 0).getTime();   // Fri 27 Nov, 09:00 local
 const H = 3_600_000;
@@ -261,6 +266,11 @@ describe('the stand-in Coach', () => {
     expect(replies.length).toBeGreaterThan(15);
     expect(replies.filter((t) => opensWithVerdict(t) || /your call/i.test(t))).toEqual([]);
   });
+  it('no reply in the server\'s reply fixtures opens with "Your call" either (the rule is in its prompts)', () => {
+    const replies = (REPLIES as unknown as { cases: { replies: { text: string; label: string[] }[] } }).cases.replies;
+    expect(replies.length).toBeGreaterThan(30);
+    expect(replies.filter((r) => r.label.length === 0 && opensWithVerdict(r.text)).map((r) => r.text)).toEqual([]);
+  });
   it('the readiness reply gives the reasons first (HRV, then sleep) and ends with the choice', () => {
     for (const text of ['Why Back off?', 'Should I still do the tempo?']) {
       const reply = scriptFor({ text }).text;
@@ -296,7 +306,7 @@ describe('memory and preferences', () => {
 });
 
 describe('which Coach the app talks to', () => {
-  it('with sample data showing, only the stand-in, even with a token on the phone (never the real account)', async () => {
+  it('with sample data showing, only the stand-in, never the real account', async () => {
     mockStore.set(ACCESS_KEY, 'token');
     forgetTokenCache();
     const realFetch = global.fetch;
@@ -308,7 +318,7 @@ describe('which Coach the app talks to', () => {
       expect(api).toBeInstanceOf(FakeCoach);
       expect((await api.thread()).messages.length).toBeGreaterThan(0);
       expect(fetchSpy).not.toHaveBeenCalled();
-      // Real data: the server first (a development build falls back to the stand-in).
+      // Real data: the server, and a failure is the Coach's own error (there is no stand-in to fall back to).
       setSampleDataForTests(false);
       expect(defaultCoachApi()).not.toBeInstanceOf(FakeCoach);
     } finally {

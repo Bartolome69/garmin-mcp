@@ -9,6 +9,7 @@ import { memoryStore, type WatchStore } from './features/watch/store';
 import { FakeGarmin, type WatchTransport } from './features/watch/transport';
 import type { WatchOp } from './features/watch/queue';
 import { app, openScreen, SCREENS, stagedProposal, watchQueue } from './testing/screens';
+import { SAMPLE_IDS } from './testing/sample';
 
 const open = (name: string) => openScreen(SCREENS.find((c) => c.name === name)!);
 
@@ -111,7 +112,7 @@ describe('You lists every setting', () => {
 
   it('Activities lists runs that open their post-run screen', async () => {
     await open('Activities');
-    await fireEvent.press(screen.getByTestId('activity-2026-11-25-intervals'));
+    await fireEvent.press(screen.getByTestId(`activity-${SAMPLE_IDS.runWed}`));
     expect(await screen.findByTestId('run')).toBeTruthy();
   });
 });

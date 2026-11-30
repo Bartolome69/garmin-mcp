@@ -9,7 +9,9 @@ import { FlagsProvider } from '../../flags/FlagsProvider';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/tokens';
 import { redMarks } from '../../testing/a11y';
-import { PERSONA_TODAY, PERSONA_TODAY_COACH } from './fixture';
+import { PERSONA_TODAY, PERSONA_TODAY_COACH } from '../../testing/persona/today';
+import { sampleFill, samplePlan } from '../sample/plan';
+import { sampleToday } from '../sample/today';
 import { kickerText, numbersOf, type TodayVM } from './model';
 import { OptionsSheet, ReadinessSheet, SAME_EITHER_WAY, FIXED_RULES } from './Sheets';
 import { TodayView, type TodayActions } from './TodayView';
@@ -17,7 +19,7 @@ import { TodayView, type TodayActions } from './TodayView';
 const os = Platform.OS;
 const actions = (): TodayActions => ({
   signal: jest.fn(), recommended: jest.fn(), options: jest.fn(), how: jest.fn(), askWhy: jest.fn(),
-  openSession: jest.fn(), refresh: jest.fn(),
+  openSession: jest.fn(), refresh: jest.fn(), fillWeek: jest.fn(),
 });
 
 async function draw(vm: TodayVM, { scheme = 'dark' as 'dark' | 'light', coach = false, brand = true, fontScale = 1, a = actions() } = {}) {
@@ -65,7 +67,7 @@ describe.each(['dark', 'light'] as const)(`Today on ${os}, %s`, (scheme) => {
   it('draws the header, readiness, the session and the week', async () => {
     await draw(PERSONA_TODAY, { scheme });
     expect(screen.getByTestId('kicker')).toHaveTextContent(kickerText(['Fri 27 Nov', 'Week 4 of 21']));
-    expect(screen.getByText('London in 148 days')).toBeTruthy();
+    expect(screen.getByText('London in 149 days')).toBeTruthy();
     expect(screen.getByTestId('readiness-word')).toHaveTextContent('Back off');
     expect(screen.getByText('Garmin readiness 26 · 2 of 3 below usual')).toBeTruthy();
     expect(screen.getByText('3 × 2 km at threshold')).toBeTruthy();
@@ -209,5 +211,51 @@ describe(`Today's sheets on ${os}`, () => {
     expect(screen.queryByText(/Your call/)).toBeNull();
     await fireEvent.press(screen.getByTestId('option-rest'));
     expect(choose).toHaveBeenCalledWith(PERSONA_TODAY.options[2]);
+  });
+});
+
+describe(`Your plan starts later, on ${os}`, () => {
+  const fill = sampleFill(samplePlan('2026-11-30'));
+  const LATER: TodayVM = { ...sampleToday('2026-11-30', false) };
+  const draws = (vm: TodayVM, scheme: 'dark' | 'light' = 'dark') => draw(vm, { scheme });
+
+  it('says when the plan starts, that nothing is planned before then, and offers this week', async () => {
+    expect(LATER.planStart!.fill.length).toBeGreaterThan(0);
+    const { a } = await draws(LATER);
+    const card = within(screen.getByTestId('plan-start'));
+    expect(card.getByText('Your plan starts Mon 7 Dec')).toBeTruthy();
+    expect(card.getByText('Nothing is planned before then.')).toBeTruthy();
+    // In place of the rest-day card, which would say a rest day.
+    expect(screen.queryByText('Rest day')).toBeNull();
+    expect(screen.queryByTestId('session-card')).toBeNull();
+    expect(screen.getByText('Week 1 starts Mon 7 Dec')).toBeTruthy();
+    await fireEvent.press(card.getByTestId('button-Fill this week'));
+    expect(a.fillWeek).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no sessions to offer it only says when', async () => {
+    await draws({ ...LATER, planStart: { ...LATER.planStart!, fill: [] } });
+    expect(screen.getByText('Your plan starts Mon 7 Dec')).toBeTruthy();
+    expect(screen.queryByTestId('button-Fill this week')).toBeNull();
+  });
+
+  it('the offer is a secondary button: the screen has one brand fill, the readiness action\'s', async () => {
+    for (const scheme of ['dark', 'light'] as const) {
+      const { toJSON } = await draws({ ...LATER, readiness: { ...LATER.readiness, recommended: { kind: 'as_planned', label: 'Go as planned' } } }, scheme);
+      expect(brandFills(toJSON(), scheme)).toBe(1);
+      expect(within(screen.getByTestId('plan-start')).getByTestId('button-Fill this week').props.accessibilityRole).toBe('button');
+      await screen.unmount();
+    }
+    // On a back-off day with a hard session the suggested action is tonal: no brand fill at all, and Fill this week is not one.
+    const { toJSON } = await draws({ ...LATER, readiness: { ...LATER.readiness, recommended: { kind: 'easier', label: 'Make it easier' } } });
+    expect(brandFills(toJSON(), 'dark')).toBe(0);
+  });
+
+  it('an older server\'s day (no plan object, no planStart) is drawn as it always was', async () => {
+    const { planStart: _planStart, plan: _plan, ...older } = LATER;
+    await draws({ ...older, session: null } as TodayVM);
+    expect(screen.queryByTestId('plan-start')).toBeNull();
+    expect(screen.getByText('Rest day')).toBeTruthy();
+    expect(fill.length).toBeGreaterThan(0);
   });
 });

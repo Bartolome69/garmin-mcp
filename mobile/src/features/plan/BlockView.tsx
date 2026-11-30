@@ -31,6 +31,8 @@ export function blockFor(block: BlockVM, plan: PlanSummary | null | undefined): 
   const km = block.now.split(' · ')[1];
   return {
     ...block,
+    // The server's rule for the words: the race it is for, else "race day", else the plan's own weeks.
+    title: plan.name ? `${plan.weeks} weeks to ${plan.name}` : plan.raceDate ? `${plan.weeks} weeks to race day` : `${plan.weeks} weeks of training`,
     totalWeeks: plan.weeks,
     currentWeek: plan.currentWeek,
     raceDate: raceDayText(plan) ?? '',

@@ -2,7 +2,8 @@
 // server's answers, the goal checks, week 1 for the watch, where week 1 is once
 // sent, the provider, and each step's states, on iOS and Android (this suite runs
 // once per platform).
-import { describe, expect, it, jest } from '@jest/globals';
+import { localToday } from '../../data/today';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
@@ -12,7 +13,7 @@ import { migratedNodeDb } from '../../db/testing/nodeDb';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/tokens';
 import {
-  goalValid, localToday, parseRaceDate, questions, raceName, raceSeconds, type Goal, type PaceResult, type Reveal,
+  goalValid, parseRaceDate, questions, raceName, raceSeconds, type Goal, type PaceResult, type Reveal,
 } from './model';
 import { NOTIFICATIONS_KEY, ONBOARDED_KEY, OnboardingProvider, useOnboarding, type OnboardingState } from './OnboardingProvider';
 import { CASES } from './source';
@@ -20,9 +21,14 @@ import { failedLine, GoalStep, INDEPENDENT, LandedView, PacesStep, QuestionsStep
 import { landingFor, sentRows, weekOneProposal } from './week1';
 import { dayDate, opRows, rowWords } from '../watch/SentList';
 import type { WatchOp } from '../watch/queue';
+import { setSampleDataForTests } from '../../data/sample';
+
+// A phone with its own account and its own caches, not the sample (data/sample.ts).
+beforeEach(() => { setSampleDataForTests(false); });
+afterEach(() => { setSampleDataForTests(null); });
 
 const TODAY = '2026-11-27';
-const LONDON: Goal = { kind: 'race', name: 'London Marathon', date: '2027-04-24', km: 42.195, target: '3:15' };
+const LONDON: Goal = { kind: 'race', name: 'London Marathon', date: '2027-04-25', km: 42.195, target: '3:15' };
 const wrap = (ui: React.ReactElement, scheme: 'dark' | 'light' = 'dark') => <ThemeProvider initial={scheme}>{ui}</ThemeProvider>;
 
 type Node = { type: string; props: Record<string, any>; children: (Node | string)[] | null };
@@ -113,8 +119,8 @@ describe('race times', () => {
 
 describe('race days', () => {
   it('ISO, day first with slashes, or words, with or without the weekday', () => {
-    for (const t of ['2027-04-24', '24/04/2027', '24.4.2027', '24 Apr 2027', '24 april 2027', 'Sat 24 Apr 2027', ' saturday, 24 Apr 2027 ']) {
-      expect([t, parseRaceDate(t)]).toEqual([t, '2027-04-24']);
+    for (const t of ['2027-04-25', '25/04/2027', '25.4.2027', '25 Apr 2027', '25 april 2027', 'Sun 25 Apr 2027', ' sunday, 25 Apr 2027 ']) {
+      expect([t, parseRaceDate(t)]).toEqual([t, '2027-04-25']);
     }
   });
   it('days that don\'t exist, and other words, are not days', () => {
@@ -146,7 +152,7 @@ describe('the goal can make a plan', () => {
     expect(goalValid({ ...LONDON, date: TODAY }, TODAY)).toBe(false);
     expect(goalValid({ ...LONDON, date: '2026-01-01' }, TODAY)).toBe(false);
     expect(goalValid({ ...LONDON, date: '2027-02-31' }, TODAY)).toBe(false);
-    expect(goalValid({ ...LONDON, date: '24 Apr 2027' }, TODAY)).toBe(false);   // the step stores ISO
+    expect(goalValid({ ...LONDON, date: '25 Apr 2027' }, TODAY)).toBe(false);   // the step stores ISO
     expect(goalValid({ ...LONDON, km: 0 }, TODAY)).toBe(false);
     expect(goalValid({ ...LONDON, target: '45:00' }, TODAY)).toBe(false);
   });
@@ -310,11 +316,11 @@ describe('the goal step', () => {
     expect(go()).toBeDisabled();
     await type('race-name', 'London Marathon');
     await type('race-date', '31 Feb 2027');
-    expect(screen.getByLabelText('Write the date as day, month and year, like 24 Apr 2027.')).toBeTruthy();
+    expect(screen.getByLabelText('Write the date as day, month and year, like 25 Apr 2027.')).toBeTruthy();
     await type('race-date', '24 Nov 2026');
     expect(screen.getByLabelText('Pick a race day after today.')).toBeTruthy();
-    await type('race-date', '24 Apr 2027');
-    expect(screen.getByTestId('race-date-read')).toHaveTextContent('Sat 24 Apr 2027');
+    await type('race-date', '25 Apr 2027');
+    expect(screen.getByTestId('race-date-read')).toHaveTextContent('Sun 25 Apr 2027');
     await type('race-target', '45:00');
     expect(screen.getByLabelText('Write the target as h:mm, like 3:15.')).toBeTruthy();
     expect(go()).toBeDisabled();
@@ -337,7 +343,7 @@ describe('the goal step', () => {
   it('coming back keeps what was entered', async () => {
     await render(wrap(<GoalStep initial={LONDON} today={TODAY} brand onContinue={() => {}} />));
     expect(screen.getByTestId('race-name').props.value).toBe('London Marathon');
-    expect(screen.getByTestId('race-date').props.value).toBe('Sat 24 Apr 2027');
+    expect(screen.getByTestId('race-date').props.value).toBe('Sun 25 Apr 2027');
     expect(screen.getByTestId('button-Continue')).toBeEnabled();
   });
 });

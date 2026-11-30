@@ -6,7 +6,7 @@ import { Platform, processColor, StyleSheet } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/tokens';
-import { PERSONA_PLAN } from '../plan/fixture';
+import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { findSession, type Watch } from '../plan/model';
 import { DiffView } from './DiffView';
 import type { Proposal } from './model';

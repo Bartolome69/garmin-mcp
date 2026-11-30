@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { parseWorkout, stepWords } from '../../domain/parser';
-import { PERSONA_PLAN } from '../plan/fixture';
+import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { allSessions, findSession } from '../plan/model';
 import { applyToPlan } from '../watch/apply';
 import { changesPlan } from '../watch/model';

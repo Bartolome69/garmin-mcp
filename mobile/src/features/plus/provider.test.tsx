@@ -2,7 +2,7 @@
 // the cached answer opens the app, the server's answer replaces a purchase once
 // checked, a trial runs out offline, and the widgets get a snapshot only when it
 // draws something new.
-import { describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { act, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
@@ -12,7 +12,7 @@ import { migratedNodeDb } from '../../db/testing/nodeDb';
 import type { Db } from '../../db/types';
 import { DEFAULT_FLAGS } from '../../flags/flags';
 import { FlagsProvider } from '../../flags/FlagsProvider';
-import { PERSONA_TODAY } from '../today/fixture';
+import { PERSONA_TODAY } from '../../testing/persona/today';
 import { TodayProvider } from '../today/TodayProvider';
 import { memoryStore } from '../watch/store';
 import { FakeGarmin } from '../watch/transport';
@@ -24,6 +24,11 @@ import { FREE, type Entitlement } from './entitlement';
 import { EntitlementsProvider, useEntitlement, type EntitlementsState } from './EntitlementsProvider';
 import { FakeReminder } from './reminder';
 import { FakeStore, PRODUCT_IDS, type Purchase } from './store';
+import { setSampleDataForTests } from '../../data/sample';
+
+// A phone with its own account and its own caches, not the sample (data/sample.ts).
+beforeEach(() => { setSampleDataForTests(false); });
+afterEach(() => { setSampleDataForTests(null); });
 
 const DAY = 86400000;
 const NOW = Date.UTC(2026, 10, 28, 9);

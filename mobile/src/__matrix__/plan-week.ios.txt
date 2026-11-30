@@ -5,21 +5,21 @@
 brand fills: 0
 red outside the primary: none
 clipped: none
-cut to lines: Rest day (2 lines); Rest · Recovery (2 lines); 8 km easy + strides (2 lines); Easy · 8.1 km · 5:12 /km (2 lines); 6 × 800 m (2 lines); Intervals · 11.2 km · reps 4:0 (2 lines); 9 km run club (2 lines); Easy · 9.2 km · 5:14 /km (2 lines); 3 × 2 km at threshold (2 lines); Tempo · 10 km · 4:23–4:28 /km (2 lines); Full body (runner) (2 lines); Strength · 27 min · 8 exercise (2 lines); Long 18 km easy (2 lines); Long · 18 km · 5:27–6:10 /km (2 lines); 8 km easy (2 lines); Easy · 8 km · 5:27–6:10 /km (2 lines); 10 × 400 m (2 lines); Intervals · 9.5 km · reps 4:03 (2 lines); 10 km easy (2 lines); Easy · 10 km · 5:27–6:10 /km (2 lines); Long 20 km easy (2 lines); Long · 20 km · 5:27–6:10 /km (2 lines); 4 × 2 km at threshold (2 lines); Tempo · 12 km · 4:23–4:28 /km (2 lines); Long 22 km easy (2 lines); Long · 22 km · 5:27–6:10 /km (2 lines)
+cut to lines: Easy 12 km (2 lines); Easy · 12 km · 5:10–5:20 /km (2 lines); 8 km easy + strides (2 lines); Easy · 8 km (2 lines); 6 × 800 m (2 lines); Intervals · 11.2 km (2 lines); 9 km run club (2 lines); Easy · 9.2 km (2 lines); Intervals 5 × 1 km (2 lines); Intervals · 11 km (2 lines); Rest day (2 lines); Rest · Recovery (2 lines); Long run 23 km (2 lines); Long · 23 km · 5:10–5:20 /km (2 lines); Easy 8 km (2 lines); Easy · 8 km · 5:10–5:20 /km (2 lines); Tempo 4 × 8 min (2 lines); Tempo · 12.8 km (2 lines); Easy 7 km (2 lines); Easy · 7 km · 5:10–5:20 /km (2 lines); Long run 17 km (2 lines); Long · 17 km · 5:10–5:20 /km (2 lines); Easy 11 km (2 lines); Easy · 11 km · 5:10–5:20 /km (2 lines); Tempo 3 × 10 min (2 lines); Tempo · 12.1 km (2 lines); Easy 10 km + strides (2 lines); Easy · 11.4 km · 5:10–5:20 /km (2 lines); Intervals 6 × 1 km (2 lines); Intervals · 12.3 km (2 lines); Easy 14 km (2 lines); Easy · 14 km · 5:10–5:20 /km (2 lines); Tempo 2 × 15 min (2 lines); Tempo · 11.7 km (2 lines); Easy 13 km + strides (2 lines); Easy · 14.4 km · 5:10–5:20 /km (2 lines); Intervals 5 × 1.2 km (2 lines); Intervals · 12 km (2 lines); Long run 25 km (2 lines); Long · 25 km · 5:10–5:20 /km (2 lines)
 header "Plan"
 tablist "Plan view" = Week (Week, Block, Trends)
-header "Week 4 · Base"
+header "Week 7 · Build"
 button "Previous week"
 button "This week"
 button "Next week"
-text "23 to 29 Nov · 28 of 54 km · 3 of 6 done"
-group "Mon 23, Rest day, Rest · Recovery, Done"
-button "Tue 24, 8 km easy + strides, Easy · 8.1 km · 5:12 per km, Done"
-button "Wed 25, 6 × 800 m, Intervals · 11.2 km · reps 4:01 per km, Done"
-button "Thu 26, 9 km run club, Easy · 9.2 km · 5:14 per km, Done"
-button "Fri 27, today, 3 × 2 km at threshold, Tempo · 10 km · 4:23–4:28 per km, On your watch"
-button "Sat 28, Full body (runner), Strength · 27 min · 8 exercises, On your watch"
-button "Sun 29, Long 18 km easy, Long · 18 km · 5:27–6:10 per km, On your watch"
+text "18 to 24 Jan · 40 of 70 km · 4 of 6 done"
+button "Mon 18, Easy 12 km, Easy · 12 km · 5:10–5:20 per km, Done"
+button "Tue 19, 8 km easy + strides, Easy · 8 km, Done"
+button "Wed 20, 6 × 800 m, Intervals · 11.2 km, Done"
+button "Thu 21, 9 km run club, Easy · 9.2 km, Done"
+button "Fri 22, today, Intervals 5 × 1 km, Intervals · 11 km, On your watch"
+group "Sat 23, Rest day, Rest · Recovery"
+button "Sun 24, Long run 23 km, Long · 23 km · 5:10–5:20 per km, On your watch"
 text "Swipe for other weeks. Hold and drag a session to move it."
 button "Life happened"
 button "New workout"

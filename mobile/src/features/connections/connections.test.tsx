@@ -11,6 +11,10 @@ import { ConnectionsView, PriorityView, SeeSheet, TroubleSheet, YouView, type Co
 import { badgeWords, mergeRows, needsReconnect, prioritySummary, sourceName, withChanges, youSummary, type ConnectionsVM, type Provider } from './model';
 import { reconnectUrl } from './reconnect';
 import { fixtureConnections } from './source';
+import { usePersonaWeek } from '../../testing/persona/mocks';
+
+// The persona's day, the one the engines' fixtures (runs, connections) are dated from.
+usePersonaWeek();
 
 const os = Platform.OS;
 // The tests' own data, not the sample persona's state: one of the runner's sources (COROS,

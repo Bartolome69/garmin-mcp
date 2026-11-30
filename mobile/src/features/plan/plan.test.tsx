@@ -8,7 +8,8 @@ import { DEFAULT_FLAGS } from '../../flags/flags';
 import { FlagsProvider } from '../../flags/FlagsProvider';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/tokens';
-import { PERSONA_PLAN, PERSONA_PLAN_COACH, PERSONA_PLAN_PLUS } from './fixture';
+import { PERSONA_PLAN, PERSONA_PLAN_COACH, PERSONA_PLAN_PLUS } from '../../testing/persona/plan';
+import { samplePlanVM } from '../sample/planVM';
 import { findSession, numbersOf, weekIndexOf, type PlanVM } from './model';
 import { PlanProvider, usePlan } from './PlanProvider';
 import type { PlanTab } from './PlanTabs';
@@ -397,4 +398,57 @@ describe.each(['Week', 'Block', 'Trends'] as const)(`snapshot on ${os}`, (tab) =
 it(`snapshot: session detail on ${os}`, async () => {
   const { toJSON } = await drawSession('2026-12-02-intervals');
   expect(toJSON()).toMatchSnapshot(`session-${os}`);
+});
+
+describe(`"Trim week N" is for the runner's own edits, on ${os}`, () => {
+  type Week = PlanVM['trends']['load']['weeks'][number];
+  const weeks = (edit: (w: Week) => Week): PlanVM => ({
+    ...PERSONA_PLAN, trends: { ...PERSONA_PLAN.trends, load: { ...PERSONA_PLAN.trends.load, weeks: PERSONA_PLAN.trends.load.weeks.map(edit) } } });
+
+  it('a week over its band that the runner changed: the warning, its colour and Trim', async () => {
+    const vm = weeks((w) => ({ ...w, edited: w.number === 7 }));
+    const { a } = await draw(vm, { tab: 'Trends' });
+    expect(screen.getByTestId('load-warning')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('trim'));
+    expect(a.trim).toHaveBeenCalled();
+    expect(screen.getByLabelText(/Week 7 is above the band\.$/)).toBeTruthy();
+  });
+
+  it('the same week when the runner did not change it: no warning, no Trim, and not drawn as over', async () => {
+    await draw(weeks((w) => ({ ...w, edited: false })), { tab: 'Trends' });
+    expect(screen.queryByTestId('load-warning')).toBeNull();
+    expect(screen.queryByTestId('trim')).toBeNull();
+    expect(screen.queryByLabelText(/above the band/)).toBeNull();
+    const paint = (c: string) => ({ type: 0, payload: processColor(c) });
+    // A planned week is an outline in the text colour; over the band it would be filled in warning.
+    const bar = screen.getByTestId('load-2026-12-14').props;
+    expect(bar.fill).toBeFalsy();
+    expect(bar.stroke).toEqual(paint(colors.dark.text));
+  });
+
+  it('a server that doesn\'t say which weeks were edited: its own Trim stands', async () => {
+    await draw(PERSONA_PLAN, { tab: 'Trends' });
+    expect(screen.getByTestId('trim')).toBeTruthy();
+  });
+
+  it('the sample plan, which nobody has edited, never warns about itself', async () => {
+    for (const day of ['2026-11-30', '2027-01-22', '2027-04-19']) {
+      await draw(samplePlanVM(day, false, false), { tab: 'Trends' });
+      expect(screen.queryByTestId('load-warning')).toBeNull();
+      expect(screen.queryByTestId('trim')).toBeNull();
+      await screen.unmount();
+    }
+  });
+});
+
+describe(`Block on ${os}`, () => {
+  it('has no race day when the plan has no dated race, and says a phase\'s start as a date', async () => {
+    const base = PERSONA_PLAN.block!;
+    await draw({ ...PERSONA_PLAN, block: { ...base, raceDate: '', title: '12 weeks of training',
+      phases: base.phases.map((p, i) => ({ ...p, starts: i ? `2027-01-${10 + i}` : 'now' })) } }, { tab: 'Block' });
+    expect(screen.queryByText('Sun 25 Apr')).toBeNull();
+    expect(screen.queryByText('Sat 24 Apr')).toBeNull();
+    expect(screen.getByText('11 Jan')).toBeTruthy();
+    expect(screen.queryByText('2027-01-11')).toBeNull();
+  });
 });

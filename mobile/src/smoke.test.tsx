@@ -12,9 +12,13 @@ import { Platform } from 'react-native';
 import { numbersIn, numbersOfPayload } from './domain/replyGuard';
 import ONBOARDING from './features/onboarding/onboarding.fixture.json';
 import { CASES } from './features/onboarding/source';
-import RUNS from './features/run/runs.fixture.json';
-import { PERSONA_TODAY_COACH } from './features/today/fixture';
-import { PERSONA_PLAN, PERSONA_PLAN_COACH } from './features/plan/fixture';
+import { localToday } from './data/today';
+import { sampleReveal } from './features/sample/onboarding';
+import { samplePlanVM } from './features/sample/planVM';
+import { sampleRace } from './features/sample/race';
+import { sampleRuns } from './features/sample/runs';
+import { sampleToday } from './features/sample/today';
+import { SAMPLE_IDS } from './testing/sample';
 import PROPOSALS from './features/watch/proposals.fixture.json';
 import { app, COACH_MESSAGES, openScreen, SCREENS, stagedProposal, watchQueue } from './testing/screens';
 import { a11yElements, clipped, hidden, smallTargets, unnamed } from './testing/a11y';
@@ -79,19 +83,19 @@ describe.each(['light', 'dark'] as const)(`every screen on ${Platform.OS}, %s`, 
 const COACH_SLOTS = new Set(['coach', 'coach-line', 'ask-why', 'coach-note', 'coach-ask', 'debrief', 'diff-coach']);
 // What the server sends each screen (the development fixtures stand in for it): a Coach block
 // is checked against its own screen's data, not every fixture at once.
-const RUN_CASES = (RUNS as unknown as { cases: Record<string, unknown> }).cases;
+const RUN_CASES = sampleRuns(localToday());
 function payloadFor(url: string): Set<string> {
   const run = /\/run\/([^/?]+)/.exec(url)?.[1];
   if (run) return numbersOfPayload(RUN_CASES[run]);
-  if (url.startsWith('/today')) return numbersOfPayload(PERSONA_TODAY_COACH);
-  if (url.startsWith('/plan')) return numbersOfPayload([PERSONA_PLAN_COACH, PROPOSALS]);
-  if (url.startsWith('/onboarding')) return numbersOfPayload(ONBOARDING);
+  if (url.startsWith('/today')) return numbersOfPayload(sampleToday(localToday(), true));
+  if (url.startsWith('/plan')) return numbersOfPayload([samplePlanVM(localToday(), true, false), PROPOSALS]);
+  if (url.startsWith('/onboarding')) return numbersOfPayload([ONBOARDING, sampleReveal({ kind: 'race', ...sampleRace(localToday()) }, localToday(), true)]);
   return new Set();
 }
 // The Coach tab (drawn on every screen by native tabs) against what its own thread was sent as
 // data: the run the question was about, the plan and its proposals, the thread's charts and tags,
 // and the runner's own words (questions, memory). Never a reply's words.
-const COACH_TAB_NUMBERS = numbersOfPayload([RUN_CASES['2026-11-25-intervals'], PERSONA_PLAN, PROPOSALS,
+const COACH_TAB_NUMBERS = numbersOfPayload([RUN_CASES[SAMPLE_IDS.runWed], samplePlanVM(localToday(), false, false), PROPOSALS,
   COACH_MESSAGES().map((m) => (m.role === 'assistant' || m.role === 'action' ? [m.chart, m.context, m.request] : [m.text, m.context]))]);
 // The Coach thread's own chrome, not training numbers: a day separator's clock time, and how many free messages are left today.
 // The paywall's Coach row ("Free has 10 messages a day") is there only with the Coach, like the tab: a feature's line, not a number that changes.

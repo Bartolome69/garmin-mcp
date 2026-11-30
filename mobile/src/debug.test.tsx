@@ -14,7 +14,7 @@ jest.mock('expo-secure-store', () => ({
 
 import { accessToken } from './api/client';
 import { ACCESS_KEY, forgetTokenCache } from './api/tokens';
-import { setChannelForTests, setDevBuildForTests, setExpoGoForTests, setSampleDataForTests } from './data/sample';
+import { resolveSampleData, setChannelForTests, setDevBuildForTests, setExpoGoForTests, setSampleDataForTests } from './data/sample';
 import { DbContext } from './db/DbContext';
 import { kv } from './db/kv';
 import { migratedNodeDb } from './db/testing/nodeDb';
@@ -66,6 +66,7 @@ describe('a development build', () => {
     const db = await migratedNodeDb();
     await kv(db).set(ONBOARDED_KEY, true);
     mockStore.set(ACCESS_KEY, 'a-token');
+    await resolveSampleData(); // a token on the phone: not the sample, so the phone's database is its own
     await renderRouter(routes(db), { initialUrl: '/you/debug' });
     await fireEvent.press(await screen.findByTestId('button-Try onboarding'));
     expect(await screen.findByTestId('welcome')).toBeTruthy();
@@ -79,6 +80,7 @@ describe('a development build', () => {
     await kv(db).set('today', { data: { title: 'a cached day' }, fetchedAt: 1 });
     await kv(db).set('appearance', 'dark');
     mockStore.set(ACCESS_KEY, 'a-token');
+    await resolveSampleData();
     await renderRouter(routes(db), { initialUrl: '/you/debug' });
     await fireEvent.press(await screen.findByTestId('button-Reset to new user'));
     expect(await screen.findByTestId('welcome', {}, { timeout: 5000 })).toBeTruthy();

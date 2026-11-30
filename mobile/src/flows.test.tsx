@@ -38,6 +38,12 @@ import { WatchToast } from './features/watch/WatchToast';
 import { DEFAULT_FLAGS } from './flags/flags';
 import { FlagsProvider } from './flags/FlagsProvider';
 import { ThemeProvider } from './theme/ThemeProvider';
+import { usePersonaWeek } from './testing/persona/mocks';
+// The persona's frozen week (testing/persona/mocks.ts): the exact words these flows read.
+jest.mock('./features/sample/today', () => require('./testing/persona/mocks').todayModule());
+jest.mock('./features/sample/planVM', () => require('./testing/persona/mocks').planModule());
+jest.mock('./features/sample/proposals', () => require('./testing/persona/mocks').proposalsModule());
+usePersonaWeek();
 
 let queue: WatchContext | null = null;
 function Probe() { queue = useWatch(); return null; }

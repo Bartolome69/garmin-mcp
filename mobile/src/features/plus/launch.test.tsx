@@ -3,7 +3,7 @@
 // entitlement isn't known until the cached answer has been read, and nothing that
 // depends on it acts before then. And Plus changing while a plan fetch is in
 // flight asks again for the right plan, without saving the old one under the new key.
-import { describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
@@ -16,7 +16,7 @@ import { DEFAULT_FLAGS } from '../../flags/flags';
 import { FlagsProvider } from '../../flags/FlagsProvider';
 import type { PlanVM } from '../plan/model';
 import { PlanProvider, usePlan, type PlanState } from '../plan/PlanProvider';
-import { PERSONA_TODAY } from '../today/fixture';
+import { PERSONA_TODAY } from '../../testing/persona/today';
 import { TodayProvider } from '../today/TodayProvider';
 import { memoryStore } from '../watch/store';
 import { FakeGarmin } from '../watch/transport';
@@ -26,6 +26,11 @@ import { WidgetSync } from '../widgets/WidgetSync';
 import type { Entitlement } from './entitlement';
 import { EntitlementsProvider, useEntitlement, type EntitlementsState } from './EntitlementsProvider';
 import { FakeStore } from './store';
+import { setSampleDataForTests } from '../../data/sample';
+
+// A phone with its own account and its own caches, not the sample (data/sample.ts).
+beforeEach(() => { setSampleDataForTests(false); });
+afterEach(() => { setSampleDataForTests(null); });
 
 // The plan the server sends depends on Plus (the trend), and it's slow.
 const mockCalls: boolean[] = [];
@@ -35,7 +40,7 @@ jest.mock('../plan/source', () => ({
     mockCalls.push(plus);
     return new Promise<PlanVM>((resolve) => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const f = require('../plan/fixture');
+      const f = require('../../testing/persona/plan');
       mockRelease.push(() => resolve(plus ? { ...f.PERSONA_PLAN, trends: f.PERSONA_PLAN_PLUS.trends } : f.PERSONA_PLAN));
     });
   },

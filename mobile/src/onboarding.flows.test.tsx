@@ -9,7 +9,7 @@
 //   4. Plan's "Create a plan" starts the same steps, with Cancel back to Plan
 //
 // mobile/e2e/5-onboarding.yaml holds the same flow as a Maestro flow for a device.
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { router, Stack } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
@@ -58,16 +58,20 @@ jest.mock('./api/client', () => ({
   ...(jest.requireActual('./api/client') as object),
   accessToken: async () => (mockSignedIn ? 'token' : null),
 }));
-jest.mock('./features/plan/source', () => {
-  const real = jest.requireActual('./features/plan/source') as typeof import('./features/plan/source');
-  return {
-    ...real,
-    planSource: (...args: Parameters<typeof real.planSource>) => {
-      const fetch = real.planSource(...args);
-      return async () => { const vm = await fetch(); return mockEmptyPlan ? { ...vm, weeks: [], block: null } : vm; };
-    },
-  };
-});
+// A signed-in phone's Today and Plan: the server's answers (the persona's frozen week), since this phone is not
+// showing the sample.
+jest.mock('./features/today/source', () => ({
+  todaySource: (coach: boolean) => async () => {
+    const p = require('./testing/persona/today') as typeof import('./testing/persona/today');
+    return coach ? p.PERSONA_TODAY_COACH : p.PERSONA_TODAY;
+  },
+}));
+jest.mock('./features/plan/source', () => ({
+  planSource: () => async () => {
+    const vm = (require('./testing/persona/plan') as typeof import('./testing/persona/plan')).PERSONA_PLAN;
+    return mockEmptyPlan ? { ...vm, weeks: [], block: null } : vm;
+  },
+}));
 
 import Index from './app/index';
 import TabsLayout from './app/(tabs)/_layout';
@@ -95,7 +99,8 @@ import { kv } from './db/kv';
 import { migratedNodeDb } from './db/testing/nodeDb';
 import type { Db } from './db/types';
 import { NOTIFICATIONS_KEY, ONBOARDED_KEY } from './features/onboarding/OnboardingProvider';
-import { localToday } from './features/onboarding/model';
+import { localToday } from './data/today';
+import { addDays } from './domain/format';
 import { CASES } from './features/onboarding/source';
 import { memoryStore } from './features/watch/store';
 import { FakeGarmin, type Outcome } from './features/watch/transport';
@@ -103,6 +108,7 @@ import { useWatch, WatchProvider, type WatchContext } from './features/watch/Wat
 import { DEFAULT_FLAGS, type Flags } from './flags/flags';
 import { FlagsProvider } from './flags/FlagsProvider';
 import { ThemeProvider } from './theme/ThemeProvider';
+import { setSampleDataForTests } from './data/sample';
 
 let queue: WatchContext | null = null;
 function Probe() { queue = useWatch(); return null; }
@@ -144,6 +150,8 @@ const WEEK = CASES.reveal.week1;
 
 let db: Db;
 beforeEach(async () => {
+  // A phone of a real runner: not the sample (data/sample.ts), so its caches and sign-in are its own.
+  setSampleDataForTests(false);
   mockServer = 'ok'; mockPlanServer = 'ok'; mockSignedIn = false; mockEmptyPlan = false; mockHeld.length = 0;
   mockAsk.mockClear();
   mockSignInAnswer = 'ok';
@@ -151,8 +159,10 @@ beforeEach(async () => {
   db = await migratedNodeDb();
 });
 
+afterEach(() => { setSampleDataForTests(null); });
+
 /** A race day about five months out, from the real clock, so the goal step never sees it as past. */
-const RACE_DAY = localToday(new Date(Date.now() + 150 * 86_400_000));
+const RACE_DAY = addDays(localToday(), 150);
 
 /** Step 1 with the persona's race. */
 async function londonGoal() {
@@ -254,7 +264,7 @@ describe('2. Onboarding → first workout lands', () => {
     await press('button-Looks right');
 
     // The reveal: the server's plan. Nothing has gone anywhere yet.
-    expect(await screen.findByText('London Marathon, Sat 24 Apr')).toBeTruthy();
+    expect(await screen.findByText('London Marathon, Sun 25 Apr')).toBeTruthy();
     expect(screen.getByText('Step 3 of 3 · Your plan · 20 weeks')).toBeTruthy();
     expect(screen.getByLabelText('Predicted now, 3:20')).toBeTruthy();
     expect(screen.getByLabelText('Target, 3:15')).toBeTruthy();
@@ -546,10 +556,10 @@ describe('3. The other ways through', () => {
     await press('button-Looks right');
     expect(await screen.findByTestId('ob-reveal-wait')).toBeTruthy();
     expect(mockHeld).toHaveLength(2);
-    await act(async () => { mockHeld[0].resolve({ ...CASES.reveal, title: 'Made from the old answers' }); });
+    await act(async () => { mockHeld[0].resolve({ ...CASES.reveal, because: 'Made from the old answers' }); });
     expect(screen.getByTestId('ob-reveal-wait')).toBeTruthy();
     expect(screen.queryByText('Made from the old answers')).toBeNull();
-    await act(async () => { mockHeld[1].resolve({ ...CASES.reveal, title: 'Made from the new answers' }); });
+    await act(async () => { mockHeld[1].resolve({ ...CASES.reveal, because: 'Made from the new answers' }); });
     expect(await screen.findByText('Made from the new answers')).toBeTruthy();
   });
 

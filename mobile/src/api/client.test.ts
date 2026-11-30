@@ -8,6 +8,7 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: async (k: string) => { mockStore.delete(k); },
 }));
 
+import { localToday } from '../data/today';
 import { migratedNodeDb } from '../db/testing/nodeDb';
 import { kv } from '../db/kv';
 import { ACCESS_KEY, ApiError, accessToken, clientConfig, getJson, NotSignedIn, Offline, postJson, ReconnectNeeded, TimedOut } from './client';
@@ -46,6 +47,8 @@ describe('auth', () => {
     const h = calls[0].init.headers as Record<string, string>;
     expect(h.Authorization).toBe('Bearer tok-123');
     expect(h['X-Daash-Layout']).toBe('native');
+    // The phone's own date, on every call (the server uses it within a day of its own clock).
+    expect(h['X-Daash-Today']).toBe(localToday());
     expect(calls[0].url).toMatch(/\/app\/api\/v1\/today$/);
   });
   it('no token: NotSignedIn, and nothing is sent', async () => {

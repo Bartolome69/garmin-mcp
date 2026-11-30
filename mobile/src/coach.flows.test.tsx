@@ -14,7 +14,7 @@
 //  11. You: Coach memory on, Training preferences off; edit, delete, add, clear
 //  12. Turning the Coach off in You hides the tab and the Coach blocks; on again brings them back
 //  13. Every number the Coach tab shows is one the server sent
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { router, Stack } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
@@ -49,9 +49,9 @@ import type { CoachApi } from './features/coach/api';
 import { STOPPED } from './features/coach/CoachProvider';
 import { FakeCoach } from './features/coach/fake';
 import type { CoachEvent } from './features/coach/sse';
-import { PERSONA_PLAN } from './features/plan/fixture';
+import { PERSONA_PLAN } from './testing/persona/plan';
 import RUNS from './features/run/runs.fixture.json';
-import { PERSONA_TODAY } from './features/today/fixture';
+import { PERSONA_TODAY } from './testing/persona/today';
 import type { ServerMessage } from './features/coach/model';
 import { FREE, type Entitlement } from './features/plus/entitlement';
 import { EntitlementsProvider } from './features/plus/EntitlementsProvider';
@@ -64,6 +64,12 @@ import { useWatch, WatchProvider, type WatchContext } from './features/watch/Wat
 import { DEFAULT_FLAGS, type Flags } from './flags/flags';
 import { FlagsProvider } from './flags/FlagsProvider';
 import { ThemeProvider } from './theme/ThemeProvider';
+import { usePersonaWeek } from './testing/persona/mocks';
+// The persona's frozen week (testing/persona/mocks.ts): the exact words these flows read.
+jest.mock('./features/sample/today', () => require('./testing/persona/mocks').todayModule());
+jest.mock('./features/sample/planVM', () => require('./testing/persona/mocks').planModule());
+jest.mock('./features/sample/proposals', () => require('./testing/persona/mocks').proposalsModule());
+usePersonaWeek();
 
 const ON: Flags = { ...DEFAULT_FLAGS, coach_enabled: true };
 let queue: WatchContext | null = null;
@@ -488,7 +494,7 @@ describe('9. The ⋯ menu', () => {
     expect(await screen.findByTestId('coach-empty')).toBeTruthy();
     expect(fake.cleared).toBe(1);
     await act(async () => { router.push('/you/memory'); });
-    expect(within(await screen.findByTestId('memory-list')).getByText('London Marathon · Sat 24 Apr · 3:15')).toBeTruthy();
+    expect(within(await screen.findByTestId('memory-list')).getByText('London Marathon · Sun 25 Apr · 3:15')).toBeTruthy();
   });
   it('a clear the server couldn’t make keeps the thread and says so', async () => {
     const fake = new FakeCoach({ messages: thread, clearFails: true });
@@ -526,9 +532,9 @@ describe('11. You: memory and preferences', () => {
     expect(list.getByLabelText('Injuries you mentioned: Left achilles · 12 Nov · you said in chat')).toBeTruthy();
     expect(list.getByLabelText('Tone: Short answers, numbers first')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Edit Goal'));
-    await fireEvent.changeText(await screen.findByTestId('memory-text'), 'London Marathon · Sat 24 Apr · 3:10');
+    await fireEvent.changeText(await screen.findByTestId('memory-text'), 'London Marathon · Sun 25 Apr · 3:10');
     await fireEvent.press(screen.getByTestId('button-Save'));
-    expect(await screen.findByLabelText('Goal: London Marathon · Sat 24 Apr · 3:10')).toBeTruthy();
+    expect(await screen.findByLabelText('Goal: London Marathon · Sun 25 Apr · 3:10')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Edit Tone'));
     await fireEvent.press(await screen.findByTestId('button-Delete'));
     expect(screen.queryByLabelText(/^Tone:/)).toBeNull();

@@ -10,6 +10,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 import { checkMove, clashes, type PlanSession } from './backToBack';
+import { finishTime } from './format';
 import { defaultPaces, paces, paceRangeWords } from './paces';
 
 const fixture = <T,>(name: string): T[] =>
@@ -43,5 +44,17 @@ describe('back-to-back matches the server', () => {
       expect({ plan: c.plan, move: c.move, clashes: got.map((x) => x.message) })
         .toEqual({ plan: c.plan, move: c.move, clashes: c.clashes });
     }
+  });
+});
+
+describe('finish times are written the way the server writes them', () => {
+  // One formatter for a predicted or target time (3:20, 24:38), shared by every screen.
+  const cases = fixture<{ seconds: number; text: string }>('times.json');
+  it(`all ${cases.length} cases`, () => {
+    expect(cases.length).toBeGreaterThan(20);
+    for (const c of cases) expect([c.seconds, finishTime(c.seconds)]).toEqual([c.seconds, c.text]);
+  });
+  it('an hour and over is h:mm with the seconds dropped, never rounded up; under an hour is m:ss', () => {
+    expect([12007, 12059, 3600, 3599.4, 3599.5, 1478].map(finishTime)).toEqual(['3:20', '3:20', '1:00', '59:59', '1:00', '24:38']);
   });
 });

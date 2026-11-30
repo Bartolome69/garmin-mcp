@@ -101,7 +101,7 @@ export function raceSeconds(text: string, km: number): number | null {
 const MONTH_WORDS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
-/** A race day as typed: "2027-04-24", "24/04/2027" (day first) or "24 Apr 2027". ISO, or null when it isn't a real day. */
+/** A race day as typed: YYYY-MM-DD, "25/04/2027" (day first) or "25 Apr 2027". ISO, or null when it isn't a real day. */
 export function parseRaceDate(text: string): string | null {
   // A weekday in front ("Sun 25 Apr 2027", as the goal step shows a date it read) is fine.
   const t = text.trim().toLowerCase().replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+/, '');

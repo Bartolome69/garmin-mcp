@@ -54,8 +54,8 @@ function matchFile(file: string, content: string) {
   expect(exists ? fs.readFileSync(file, 'utf8') : `(missing ${path.relative(DIR, file)}: run npx jest src/matrix -u)`).toBe(content);
 }
 
-/** A fixed clock (Fri 27 Nov 2026, 12:18 UTC), so times drawn on screen are the same every run. */
-export const MATRIX_NOW = Date.UTC(2026, 10, 27, 12, 18);
+/** A fixed clock (Fri 22 Jan 2027, 12:18 UTC: the tests' own day, testing/sample.ts), so times drawn on screen are the same every run. */
+export const MATRIX_NOW = Date.UTC(2027, 0, 22, 12, 18);
 
 /** Which suite a screen belongs to. */
 export const groupOf = (c: ScreenCase) => (/^\(tabs\)\/today|^watch/.test(c.route) ? 'today' : /^\(tabs\)\/plan/.test(c.route) ? 'plan'

@@ -13,7 +13,9 @@ import { Platform } from 'react-native';
 import type { CoachApi } from './features/coach/api';
 import { FakeCoach } from './features/coach/fake';
 import type { CoachEvent } from './features/coach/sse';
-import { PERSONA_PLAN } from './features/plan/fixture';
+import { localToday } from './data/today';
+import { samplePlanVM } from './features/sample/planVM';
+import { SAMPLE_IDS } from './testing/sample';
 import { findSession } from './features/plan/model';
 import { skipProposal } from './features/watch/proposals';
 import { app, COACH_MESSAGES, openScreen, SCREENS, watchQueue } from './testing/screens';
@@ -32,15 +34,15 @@ describe(`Today and the watch queue on ${Platform.OS}`, () => {
     expect(count('TodayView')).toBe(settled);
 
     // Next week's Wednesday: staged, confirmed and sent. Not on Today's screen.
-    const later = skipProposal(findSession(PERSONA_PLAN, '2026-12-02-intervals')!);
+    const later = skipProposal(findSession(samplePlanVM(localToday(), false, false), SAMPLE_IDS.nextTempo)!);
     await act(async () => { watchQueue().stage(later); });
     await act(async () => { watchQueue().confirm(later.id); });
     await act(async () => { await watchQueue().pump(); });
     expect(watchQueue().ops.some((o) => o.batch.startsWith(later.id))).toBe(true);
     expect(count('TodayView')).toBe(settled);
 
-    // Today's tempo skipped: Today shows it, so it redraws.
-    const today = skipProposal(findSession(PERSONA_PLAN, '2026-11-27-tempo')!);
+    // Today's intervals skipped: Today shows it, so it redraws.
+    const today = skipProposal(findSession(samplePlanVM(localToday(), false, false), SAMPLE_IDS.today)!);
     await act(async () => { watchQueue().stage(today); });
     await act(async () => { watchQueue().confirm(today.id); });
     await act(async () => { await watchQueue().pump(); });

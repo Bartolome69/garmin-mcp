@@ -24,11 +24,11 @@ function mockAnswer<T>(value: () => T, empty?: (v: T) => T): () => Promise<T> {
   };
 }
 jest.mock('./features/today/source', () => ({
-  todaySource: () => mockAnswer(() => (jest.requireActual('./features/today/fixture') as { PERSONA_TODAY: Record<string, unknown> }).PERSONA_TODAY,
+  todaySource: () => mockAnswer(() => (jest.requireActual('./testing/persona/today') as { PERSONA_TODAY: Record<string, unknown> }).PERSONA_TODAY,
     (v) => ({ ...v, session: null })),
 }));
 jest.mock('./features/plan/source', () => ({
-  planSource: () => mockAnswer(() => (jest.requireActual('./features/plan/fixture') as { PERSONA_PLAN: Record<string, unknown> }).PERSONA_PLAN,
+  planSource: () => mockAnswer(() => (jest.requireActual('./testing/persona/plan') as { PERSONA_PLAN: Record<string, unknown> }).PERSONA_PLAN,
     (v) => ({ ...v, weeks: [], block: null })),
 }));
 jest.mock('./features/run/source', () => {
@@ -53,7 +53,7 @@ import YouLayout from './app/(tabs)/you/_layout';
 import YouConnections from './app/(tabs)/you/connections';
 import YouIndex from './app/(tabs)/you/index';
 import WatchConfirm from './app/watch/confirm';
-import { PERSONA_PLAN } from './features/plan/fixture';
+import { PERSONA_PLAN } from './testing/persona/plan';
 import { findSession } from './features/plan/model';
 import { skipProposal } from './features/watch/proposals';
 import { memoryStore } from './features/watch/store';
