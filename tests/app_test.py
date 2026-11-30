@@ -182,6 +182,30 @@ def not_100_checks(client, auth, day, claude_reads, original, today) -> None:
     check("a long run on Sunday has no later day to swap with", "unavailable" in later.get("swap", {}), str(later.get("swap")))
     check("and isn't offered Make it easy, which is for hard sessions: lighter run, swap and skip",
           list(later) == ["lighter", "swap", "skip", "days_off", "ask"], str(list(later)))
+    check("without the Coach pilot the sheet has no Coach question", not later["ask"].get("coach")
+          and not by["ask"].get("coach"), str(later["ask"].get("coach")))
+
+    # -- the Coach pilot (Nov 29): its question names the session's own day, and the taper note says Coach --
+    real_coach_on, real_goal = app_routes.coach_on, app_routes._goal_race
+    app_routes.coach_on = lambda: True
+    app_routes._goal_race = lambda plan: {"name": "Valencia Marathon", "tier": "goal",
+                                          "date": (d_.fromisoformat(day) + td_(days=13)).isoformat()}
+    try:
+        coach_today = next(o for o in client.get(f"/app/api/not100/{day}", headers=auth).json()["options"] if o["choice"] == "ask")
+        coach_sheet = client.get(f"/app/api/not100/{day}", headers=auth).json()
+        coach_later = next(o for o in client.get(f"/app/api/not100/{sunday}", headers=auth).json()["options"] if o["choice"] == "ask")
+    finally:
+        app_routes.coach_on, app_routes._goal_race = real_coach_on, real_goal
+    check("for the pilot, today's session asks the coach about today",
+          (coach_today.get("coach") or {}).get("text") == "I'm not feeling 100% today. Can you help me adjust my week?"
+          and coach_today["coach"].get("context") == {"date": day}, str(coach_today.get("coach")))
+    check("and a later session names its own day, never today",
+          (coach_later.get("coach") or {}).get("text") == "I'm not feeling 100% for Sunday's session. Can you help me adjust my week?"
+          and coach_later["coach"].get("context") == {"date": sunday}, str(coach_later.get("coach")))
+    coach_notes = [s.get("note") for o in coach_sheet["options"] if o["choice"] == "days_off" for s in o["spans"]]
+    check("the taper note points the pilot's people to Coach, not Claude",
+          coach_notes and all(n == "This touches your Valencia Marathon taper; consider asking Coach." for n in coach_notes),
+          str(coach_notes))
 
     # -- an easy run: lighter run, swap onto a free day, skip ----------------------
     tue = week_days[1]

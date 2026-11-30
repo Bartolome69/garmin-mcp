@@ -1,4 +1,5 @@
-// The chat pilot's tab (Nov 27), in a real browser against a mocked API: no Chat tab unless
+// The chat pilot's tab (Nov 27; named Coach from Nov 29, see app_coach_test.js for Ask the coach),
+// in a real browser against a mocked API: no Chat or Coach tab unless
 // /app/api/features says so, the starter chips send a message, the reply streams in, a proposed
 // change is a card that does nothing until Confirm, Decline cancels, and thumbs are kept. And
 // (Nov 28) on a phone the keyboard doesn't push the screen up: the title stays, the messages
@@ -70,7 +71,7 @@ async function open(browser, { chat, device = "iPhone 13", history = [] }) {
     await page.goto("http://localhost/app/#/chat");
     await page.waitForTimeout(1200);
     const tabs = await page.$$eval("#tabs a", (as) => as.map((a) => a.textContent.trim()));
-    check("no Chat tab", !tabs.includes("Chat") && tabs.length === 4, tabs);
+    check("no Chat or Coach tab", !tabs.includes("Chat") && !tabs.includes("Coach") && tabs.length === 4, tabs);
     check("#/chat opens Today instead, and the address says so", (await page.evaluate(() => document.body.dataset.screen)) === "today"
       && page.url().endsWith("#/today"), page.url());
     check("no page threw an error", !errors.length, errors);
@@ -83,9 +84,12 @@ async function open(browser, { chat, device = "iPhone 13", history = [] }) {
     await page.goto("http://localhost/app/#/plan");
     await page.waitForTimeout(1000);
     let tabs = await page.$$eval("#tabs a", (as) => as.map((a) => a.textContent.trim()));
-    check("the Chat tab appears once the server says so, before You", tabs.join(",") === "Today,Plan,Crew,Chat,You", tabs);
+    check("the Coach tab appears once the server says so, before You", tabs.join(",") === "Today,Plan,Crew,Coach,You", tabs);
     await page.click("#tabs a[href='#/chat']");
     await page.waitForTimeout(600);
+    check("the screen is called Coach, and nothing on it says Chat", (await page.textContent("h1.headline")).trim() === "Coach"
+      && !(await page.textContent(".chat-wrap")).includes("Chat")
+      && (await page.textContent("#chat-new")).trim() === "New conversation", await page.textContent(".chat-wrap > .section-head"));
     const chips = await page.$$eval("[data-starter]", (b) => b.map((x) => x.textContent.trim()));
     check("an empty thread shows the starter chips", chips.join("|") === STARTERS.join("|"), chips);
     await page.screenshot({ path: path.join(SHOTS, "chat-empty.png") });
