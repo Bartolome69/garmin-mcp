@@ -23,6 +23,7 @@ from typing import Any
 
 from .formatting import duration, km, pace_per_km
 from .session import session
+from . import clock
 
 log = logging.getLogger(__name__)
 
@@ -112,7 +113,7 @@ def collect(run: Any = None) -> dict[str, Any]:
     to Garmin's official API for an account on it.
     """
     run = run or session.run
-    today = date.today()
+    today = clock.today()
     history_start = monday_of(today) - timedelta(weeks=max(WEEK_STRIP, MONTH_STRIP * 5))
     start = monday_of(today) - timedelta(weeks=WEEKS_BACK)
     end = monday_of(today) + timedelta(weeks=WEEKS_FORWARD + 1) - timedelta(days=1)

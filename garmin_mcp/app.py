@@ -38,6 +38,7 @@ from . import share as share_mod
 from .formatting import drop_empty
 from .bounded import BoundedDict
 from .server import mcp
+from . import clock
 
 log = logging.getLogger(__name__)
 
@@ -598,7 +599,7 @@ async def _done_today(plan: Mapping[str, Any], today: date) -> dict[str, Any] | 
 
 
 async def today_payload() -> dict[str, Any]:
-    today = date.today()
+    today = clock.today()
     plan, readiness, full_name = await asyncio.gather(
         server_mod.get_plan(), server_mod.get_readiness(),
         server_mod._call(lambda c: getattr(c, "full_name", None)), return_exceptions=True)
@@ -684,7 +685,7 @@ def _easier_state(workout: Mapping[str, Any] | None) -> dict[str, Any] | None:
 
 
 async def _session_parts(day: str, schedule_id: int | None = None):
-    today = date.today()
+    today = clock.today()
     plan = await server_mod.get_plan()
     if _error(plan):
         return None, None, None, None, _error(plan)
@@ -695,7 +696,7 @@ async def _session_parts(day: str, schedule_id: int | None = None):
 
 
 async def session_payload(day: str, schedule_id: int | None = None) -> dict[str, Any]:
-    today = date.today()
+    today = clock.today()
     # Today's readiness asked for beside the plan, not after it.
     parts, readiness = await asyncio.gather(
         _session_parts(day, schedule_id),
@@ -855,7 +856,7 @@ async def run_payload(activity_id: int) -> dict[str, Any]:
     kicker = (f"{_short_date(started.date()).upper()} · {started.strftime('%H:%M')}" if started else "") + f" · {t['type_label'].upper()}"
     effect = None
     if row:
-        today = date.today()
+        today = clock.today()
         nxt = _next(plan, today)
         status = str(row.get("status") or "")
         moved = status == "done, moved" and row.get("done_on")
@@ -1364,7 +1365,7 @@ def _extra_row(x: Mapping[str, Any], today: date | None = None) -> dict[str, Any
         "u": "km" if km else "min" if x.get("actual_min") else "",
         "activity_id": x.get("activity_id"),
         # Matching version 2 (Nov 26): a question when it's unclear, and a way to count it.
-        **({"question": _question(x, today or date.today()), "match_aid": x.get("activity_id")}
+        **({"question": _question(x, today or clock.today()), "match_aid": x.get("activity_id")}
            if x.get("question") else _extra_line(x) if x.get("matched") else {}),
     })
 
@@ -1743,7 +1744,7 @@ def _next_week_line(bars: list[dict[str, Any]], now: Mapping[str, Any] | None) -
 
 
 async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
-    today = date.today()
+    today = clock.today()
     plan = await server_mod.get_plan()
     # Nothing scheduled and nothing run lately, or just connected through the
     # official API and waiting for Garmin's first runs: no plan yet, not a failure.
@@ -1871,7 +1872,7 @@ async def crew_payload(week: str | None = None) -> dict[str, Any]:
     A crew keeps the two (Nov 6: the app showed only this week, where the chat's
     card and the crew's page show either).
     """
-    today = date.today()
+    today = clock.today()
     ahead = week == "next"
     if not crews.available() or not crews.in_crew():
         return {"none": True, "assistant": assistant(), "ask": _ask_links(
@@ -1975,7 +1976,7 @@ def _times_said(words: Any) -> str | None:
 async def you_payload() -> dict[str, Any]:
     from . import oauth, official
 
-    today = date.today()
+    today = clock.today()
     user_token = official.current() or ""
     user = store.get_user(user_token)
     device, fitness, plan, miles, full_name = await asyncio.gather(
@@ -2174,7 +2175,7 @@ async def move(day: str, to: str, schedule_id: int | None = None) -> dict[str, A
     """unschedule_workout then schedule_workout, as the plan's how_to_adapt says."""
     chosen, _ = await _chosen(day, schedule_id)
     target = date.fromisoformat(to)
-    if target < date.today():
+    if target < clock.today():
         raise EditError("Sessions move to today or later.")
     gone = await server_mod.unschedule_workout(schedule_id=chosen["schedule_id"])
     if _error(gone):
@@ -2183,7 +2184,7 @@ async def move(day: str, to: str, schedule_id: int | None = None) -> dict[str, A
     if _error(placed):
         raise EditError(_error(placed))
     return {"date": target.isoformat(), "schedule_id": placed.get("schedule_id"),
-            "message": f"Moved to {_when(target, date.today())}. The watch follows at its next sync."}
+            "message": f"Moved to {_when(target, clock.today())}. The watch follows at its next sync."}
 
 
 async def make_easier(day: str, schedule_id: int | None = None) -> dict[str, Any]:
@@ -2281,7 +2282,7 @@ async def _feeling_parts(day: str, schedule_id: int | None):
     if chosen.get("type") == "race":
         raise EditError("Races stay where they are.")
     d = date.fromisoformat(day)
-    if d < date.today():
+    if d < clock.today():
         raise EditError("That day has passed.")
     totals = training_plan.session_totals(workout, training_plan.easy_speed(plan)) if workout else None
     return plan, chosen, workout, d, totals or {}
@@ -2329,7 +2330,7 @@ def _totals_after(plan: Mapping[str, Any], off: list[Mapping[str, Any]]) -> list
         if not planned:
             continue
         gone = sum(_km_of(s) for s in off if _day_of(s["date"]) - timedelta(days=_day_of(s["date"]).weekday()) == monday)
-        this = monday == date.today() - timedelta(days=date.today().weekday())
+        this = monday == clock.today() - timedelta(days=clock.today().weekday())
         out.append({"label": "This week" if this else f"Week of {monday.day} {MONTHS[monday.month - 1]}",
                     "from": round(planned), "to": round(max(0.0, planned - gone))})
     return out
@@ -2340,12 +2341,12 @@ def _race_said(plan: Mapping[str, Any]) -> Mapping[str, Any] | None:
     goal = _goal_race(plan)
     if goal and not any(r.get("date") == goal.get("date") for r in races):
         races.append(goal)
-    return feeling.next_race(races, date.today())
+    return feeling.next_race(races, clock.today())
 
 
 async def not_100_options(day: str, schedule_id: int | None = None) -> dict[str, Any]:
     """What each choice would do to the session being looked at, said before anything changes."""
-    today = date.today()
+    today = clock.today()
     plan, chosen, workout, d, totals = await _feeling_parts(day, schedule_id)
     kind = chosen.get("type")
     name = _display(chosen.get("name"))
@@ -2534,7 +2535,7 @@ async def not_100_apply(day: str, schedule_id: int | None, choice: str, days: in
     Half a change is put back if Garmin refuses a step, so a failure leaves
     the week, and the watch, as they were.
     """
-    today = date.today()
+    today = clock.today()
     plan, chosen, workout, d, totals = await _feeling_parts(day, schedule_id)
     kind = chosen.get("type")
     name = _display(chosen.get("name"))
@@ -3233,7 +3234,7 @@ async def match_apply(token: str, action: str, activity_id: str, schedule_id: An
     """
     from . import matching
 
-    today = date.today()
+    today = clock.today()
     plan = await server_mod.get_plan()
     rows = _sessions(plan)
     was = next((r for r in rows if str((r.get("match") or {}).get("activity_id")) == activity_id), None)
@@ -3305,7 +3306,7 @@ async def api_partial(request: Request) -> Response:
     row = next((r for r in _sessions(plan) if str(r.get("schedule_id")) == sid), None)
     if not row or row.get("completion") != "partial":
         return _json({"error": "That session isn't a partial one."}, 404)
-    today = date.today()
+    today = clock.today()
     if choice != "add":
         matching.followup(token, sid, choice)
         matching.event(token, "partial_followup_chosen", {"choice": choice})
@@ -3695,7 +3696,7 @@ def _answers(body: Any, inputs: Mapping[str, Any], after: date | None = None) ->
 async def build_payload(replace: bool = False) -> dict[str, Any]:
     if not builder_on():
         raise BuildUnavailable()
-    today = date.today()
+    today = clock.today()
     inputs, _ = await _build_inputs(today)
     fun = _not_goal(inputs.get("races") or [])
     races = [{**r, "tier": "C"} if r.get("key") in fun else r for r in inputs.get("races") or []]
@@ -3714,7 +3715,7 @@ async def build_plan_payload(body: Any) -> dict[str, Any]:
     """What a step needs from the answers so far: goal times, the amounts, and the whole preview."""
     if not builder_on():
         raise BuildUnavailable()
-    today = date.today()
+    today = clock.today()
     inputs, fit = await _build_inputs(today)
     starts, after = _starts(inputs, bool((body or {}).get("replace")), today)
     a = _answers(body, inputs, after)
@@ -3841,7 +3842,7 @@ async def build_send(body: Any) -> dict[str, Any]:
     job = _SENDS.get(who)
     if job and job.get("state") == "sending":
         return _send_status(job)
-    today = date.today()
+    today = clock.today()
     inputs, fit = await _build_inputs(today)
     replace = bool((body or {}).get("replace")) and bool(inputs.get("plan"))
     starts, after = _starts(inputs, replace, today)
@@ -3892,7 +3893,7 @@ async def remove_running_plan(body: Any) -> dict[str, Any]:
         raise BuildUnavailable()
     if str((body or {}).get("confirm") or "") != "remove":
         raise plan_builder.BuildError("Confirm to remove the plan.")
-    today = date.today()
+    today = clock.today()
     plan = await server_mod.get_plan()
     if _error(plan):
         return {"error": _error(plan)}
@@ -3954,7 +3955,7 @@ async def api_plan_choice(request: Request) -> Response:
 async def api_plan_choice_form(request: Request) -> Response:
     """What Garmin can fill in on the three steps: weekly km, usual days, long-run day, a race on the calendar."""
     try:
-        inputs, _ = await _build_inputs(date.today())
+        inputs, _ = await _build_inputs(clock.today())
     except Exception:  # noqa: BLE001 - the steps work blank
         log.debug("plan-choice prefill failed", exc_info=True)
         return _json({})
@@ -3976,7 +3977,7 @@ async def api_plan_choice_link(request: Request) -> Response:
         body = await request.json() or {}
     except ValueError:
         body = {}
-    prompt = plan_chat_prompt(body, date.today())
+    prompt = plan_chat_prompt(body, clock.today())
     return _json({"prompt": prompt, **_ask_links(prompt)})
 
 
@@ -4069,7 +4070,7 @@ async def race_prompt_payload() -> dict[str, Any]:
     me = crews.current()
     if not builder_on() or me is None:
         return {}
-    today = date.today()
+    today = clock.today()
     inputs, fit = await _build_inputs(today)
     starts = date.fromisoformat(inputs["starts"])
     horizon = today + timedelta(weeks=training_plan.MAX_WEEKS_AHEAD)

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 from typing import Any, Iterable, Mapping
+from . import clock
 
 
 class DateError(ValueError):
@@ -26,14 +27,14 @@ def parse_date(value: str | None, *, default_today: bool = True) -> str:
     """
     if value is None or value == "":
         if default_today:
-            return date.today().isoformat()
+            return clock.today().isoformat()
         raise DateError("A date is required.")
 
     text = str(value).strip().lower()
     if text in RELATIVE_DAYS:
-        return (date.today() + timedelta(days=RELATIVE_DAYS[text])).isoformat()
+        return (clock.today() + timedelta(days=RELATIVE_DAYS[text])).isoformat()
     if text[:1] in "+-" and text[1:].isdigit():
-        return (date.today() + timedelta(days=int(text))).isoformat()
+        return (clock.today() + timedelta(days=int(text))).isoformat()
     try:
         return datetime.strptime(text, "%Y-%m-%d").date().isoformat()
     except ValueError as exc:

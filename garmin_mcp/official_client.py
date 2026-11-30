@@ -16,6 +16,7 @@ from datetime import date
 from typing import Any
 
 from . import official, official_data, store
+from . import clock
 
 
 class NotOnOfficial(AttributeError):
@@ -127,7 +128,7 @@ class OfficialClient:
 
     # ---------------------------------------------------------------- activities
     def get_activities_by_date(self, start: str, end: str | None = None, *_: Any) -> list[dict]:
-        rows = official_data.activity_rows(self.garmin_user_id, str(start)[:10], str(end or date.today())[:10])
+        rows = official_data.activity_rows(self.garmin_user_id, str(start)[:10], str(end or clock.today())[:10])
         return official_data.connect_activities(self.garmin_user_id, rows)
 
     def get_activities(self, start: int = 0, limit: int = 20) -> list[dict]:

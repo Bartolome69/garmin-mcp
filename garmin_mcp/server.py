@@ -51,7 +51,7 @@ from .formatting import (
 from . import analytics, conditions, crews, easy_check, strength, cycling, official, official_data, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
 from . import garmin_cache
 from . import matching
-from . import day_ranges, tools_v2
+from . import clock, day_ranges, tools_v2
 from . import gate as gate_mod
 from . import session as session_mod
 from .session import GarminError, GarminNotFound, mask_email, session
@@ -277,9 +277,11 @@ class _Server(MCPServer):
         else:
             call = lambda: super(_Server, self).call_tool(name, arguments, context)
         meta_token = _CALL_META.set(_meta_of(context))
+        zone_token = clock.use(await _user_zone())
         try:
             result = await call()
         finally:
+            clock.reset(zone_token)
             _CALL_META.reset(meta_token)
         result = _stamped(result)
         result = await _with_units(result)
@@ -1195,6 +1197,47 @@ async def _in_miles() -> bool:
     return str(system or "").lower().startswith("statute")
 
 
+# Where each person is, for their own "today" (clock.py), kept for hours: the
+# zone their phone gave, else their newest activity's offset. Asked of Garmin
+# once a while per person, and given up on rather than kept waiting for.
+ZONE_MEMORY = 6 * 3600
+ZONE_WAIT = 3.0
+_ZONES: dict[str, tuple[float, Any]] = {}
+
+
+def _phone_zone(user_token: str) -> Any:
+    owner = store.push_owner(user_token)
+    for sub in store.push_subs():
+        if sub.get("owner") == owner and sub.get("tz"):
+            return clock.named(sub["tz"])
+    return None
+
+
+async def _user_zone() -> Any:
+    """The person's time zone for this request, or None (the server's day)."""
+    who = official.current()
+    if not who:
+        return None
+    hit = _ZONES.get(who)
+    if hit is not None and time.monotonic() - hit[0] < ZONE_MEMORY:
+        return hit[1]
+    zone = None
+    try:
+        zone = await anyio.to_thread.run_sync(_phone_zone, who)
+    except Exception:  # noqa: BLE001 - the watch may still say
+        log.debug("could not read the phone's zone", exc_info=True)
+    if zone is None:
+        try:
+            with anyio.fail_after(ZONE_WAIT):
+                latest = await anyio.to_thread.run_sync(
+                    functools.partial(_run, lambda c: c.get_activities(0, 1)), abandon_on_cancel=True)
+            zone = clock.from_activity(latest[0] if isinstance(latest, list) and latest else None)
+        except Exception:  # noqa: BLE001 - the server's day, as before
+            log.debug("could not read where the watch was", exc_info=True)
+    _ZONES[who] = (time.monotonic(), zone)
+    return zone
+
+
 def _view_meta() -> dict[str, Any] | None:
     """What a view may reach outside its frame: the hosted server, and only to
     say whether the card drew. Nothing on a server run at home."""
@@ -1430,7 +1473,7 @@ CALENDAR_PAST_MEMORY = 60 * 60
 
 def _calendar_memory(year: int, month: int, today: date_cls | None = None) -> float:
     """How long a month of the calendar may be answered from memory."""
-    today = today or date_cls.today()
+    today = today or clock.today()
     ahead = (year - today.year) * 12 + (month - today.month)
     if ahead < 0:
         return CALENDAR_PAST_MEMORY
@@ -2373,7 +2416,7 @@ def _trimmed(answer: Any) -> Any:
         return answer
     started = str((answer.get("summary") or {}).get("start_local") or "")[:10]
     try:
-        age = (date_cls.today() - date_cls.fromisoformat(started)).days
+        age = (clock.today() - date_cls.fromisoformat(started)).days
     except ValueError:
         return answer
     if age <= SHARE_WINDOW_DAYS:
@@ -3899,7 +3942,7 @@ async def create_plan(
         existing: If told runs are already on those days, ask the user:
             "replace" unschedules them, "keep" leaves both.
     """
-    today = date_cls.today()
+    today = clock.today()
     v2 = tools_v2.on()
     if v2:
         sessions = [training_plan.common_session_keys(s, today) for s in sessions or []]
@@ -4125,7 +4168,7 @@ async def get_plan(label: str | None = None) -> dict[str, Any]:
     result = await _plan_answer(label)
     if preview.enabled() and isinstance(result, dict) and "error" not in result and result.get("weeks"):
         try:
-            result = {**result, **_checked(plan_checks.check_answer(result, date_cls.today()))}
+            result = {**result, **_checked(plan_checks.check_answer(result, clock.today()))}
         except Exception:  # noqa: BLE001 - the plan stands without its notes
             log.warning("plan checks failed", exc_info=True)
     return result if label else await _with_situation(result)
@@ -4173,7 +4216,7 @@ async def check_plan(
         recent_weekly_km: What the user says they've run a week lately, in km.
         longest_recent_run_km: Their longest run in the last month or so, in km.
     """
-    today = date_cls.today()
+    today = clock.today()
     v2 = tools_v2.on()
     if v2:
         sessions = [training_plan.common_session_keys(s, today) for s in sessions or []]
@@ -4201,7 +4244,7 @@ async def _with_situation(result: Any) -> Any:
     """
     if not isinstance(result, dict):
         return result
-    today = date_cls.today()
+    today = clock.today()
     events: list[dict[str, Any]] = []
     if "error" in result or result.get("source") == "log":
         try:
@@ -4230,7 +4273,7 @@ def _crew_tip() -> str | None:
 
 
 async def _plan_answer(label: str | None) -> dict[str, Any]:
-    today = date_cls.today()
+    today = clock.today()
     items = await _plan_calendar(today - PLAN_SCAN_BACK, today + PLAN_SCAN_AHEAD)
     # Matching version 2 (Nov 26), for those who have it: their choices, and
     # the sessions a run already counted for, off the watch but still on the plan.
@@ -4671,7 +4714,7 @@ async def remove_plan(label: str, confirm: str = "") -> dict[str, Any]:
         confirm: The plan code again, to go ahead.
     """
     code = training_plan.normalise_label(label, "")
-    today = date_cls.today()
+    today = clock.today()
     items = await _plan_calendar(today - PLAN_SCAN_BACK, today + PLAN_SCAN_AHEAD)
     sessions = training_plan.plans_in(items).get(code) or [
         i for i in items if training_plan.label_of(i.get("title")) == code
@@ -5397,7 +5440,7 @@ async def _read_my_week() -> None:
     after joining, or after days away, that hasn't happened, and their own row
     would say "no week yet" on the very card they're looking at.
     """
-    if not crews.available() or crews.my_week_read_on() == date_cls.today().isoformat():
+    if not crews.available() or crews.my_week_read_on() == clock.today().isoformat():
         return
     try:
         plan = await get_plan.__wrapped__()

@@ -34,6 +34,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from garmin_mcp import store
+from . import clock
 
 MAX_MEMBERS = 20
 # How far ahead a member's runs are kept, counted from today.
@@ -283,7 +284,7 @@ def capture(key: str, result: Any, today: date | None = None) -> bool:
     that ends next week leaves the week after as it was. Returns whether
     anything was kept.
     """
-    today = today or date.today()
+    today = today or clock.today()
     if not isinstance(result, dict) or not isinstance(result.get("weeks"), list):
         return False
     covered, runs = from_plan(result, today)
@@ -456,7 +457,7 @@ def my_week_read_on() -> str | None:
 
 def purge_past(today: date | None = None) -> int:
     """Delete every crew run on a day before today. Returns how many went."""
-    today = today or date.today()
+    today = today or clock.today()
     with _connect() as conn:
         return conn.execute("DELETE FROM crew_runs WHERE day < ?", (today.isoformat(),)).rowcount
 
@@ -645,7 +646,7 @@ def public_week(link: str, week_of: date | None = None, today: date | None = Non
         row = conn.execute("SELECT crew_id FROM crews WHERE link = ?", (link,)).fetchone()
     if row is None:
         return None
-    today = today or date.today()
+    today = today or clock.today()
     this_monday = today - timedelta(days=today.weekday())
     if week_of is not None:
         week_of = min(max(week_of, this_monday), this_monday + timedelta(days=7))
@@ -674,7 +675,7 @@ def set_link(on: bool, renew: bool = False) -> str | None:
 
 
 def _week(crew_id: str, me_key: str | None, week_of: date | None, today: date | None) -> dict[str, Any]:
-    today = today or date.today()
+    today = today or clock.today()
     # On a Sunday this week is all but over: the week ahead is the one to plan.
     anchor = week_of or (today + timedelta(days=1) if today.weekday() == 6 else today)
     monday = anchor - timedelta(days=anchor.weekday())
@@ -954,7 +955,7 @@ def _runner(conn: Any, crew_id: str, token: Any) -> tuple:
 def add_runner(link: str, name: Any, pin: Any, usual: Any, today: date | None = None,
                club: bool = False) -> dict[str, Any]:
     """Someone without Daash joins the crew's week. Returns the token their phone keeps."""
-    today = today or date.today()
+    today = today or clock.today()
     clean, code, picks = _runner_name(name), _clean_pin(pin), _clean_usual(usual)
     with _connect() as conn:
         crew_id = _crew_for_link(conn, link)
@@ -1004,7 +1005,7 @@ def runner_sign_in(link: str, runner_id: Any, pin: Any) -> dict[str, Any]:
 
 def runner(link: str, token: Any, today: date | None = None) -> dict[str, Any]:
     """What someone added by hand has set: their usual week, and changes to this week and next."""
-    today = today or date.today()
+    today = today or clock.today()
     with _connect() as conn:
         crew_id = _crew_for_link(conn, link)
         key, public_id, name, usual, updated_on, club = _runner(conn, crew_id, token)
@@ -1026,7 +1027,7 @@ def update_runner(link: str, token: Any, usual: Any = None, changes: Any = None,
 
     Any change says they're still running.
     """
-    today = today or date.today()
+    today = today or clock.today()
     monday = today - timedelta(days=today.weekday())
     last = monday + timedelta(days=13)
     with _connect() as conn:

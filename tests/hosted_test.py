@@ -3070,6 +3070,67 @@ async def main() -> int:
               and (await _units_of("statute_us", {**_acts, "units": "mi", "units_note": "card"}))["units_note"] == "card")
         check("a pace per mile is taken as one",
               round(_pp("8:00/mi")) == 298 and round(_pp("8:00 /mile")) == 298 and _pp("5:00 /km") == 300)
+        # Nov 30: "today" on the person's clock. At 00:56 UTC on a Monday it
+        # was still Sunday evening for Chris, and his Sunday run read as
+        # "yesterday" (Gemini).
+        import time_machine as _tm
+        from datetime import datetime as _dt, timezone as _utc, timedelta as _tdz
+        from garmin_mcp import clock as _clock
+        from garmin_mcp.formatting import parse_date as _parse_day
+        _ny = _clock.from_activity({"startTimeLocal": "2026-11-29 08:02:11", "startTimeGMT": "2026-11-29 13:02:09"})
+        check("where the watch was is read from an activity's local and UTC starts",
+              _ny is not None and _ny.utcoffset(None) == _tdz(hours=-5)
+              and _clock.from_activity({"startTimeLocal": "2026-11-29 08:00:00"}) is None
+              and _clock.from_activity({"startTimeLocal": "x", "startTimeGMT": "y"}) is None
+              and _clock.from_activity({"startTimeLocal": "2026-11-29 08:00:00",
+                                        "startTimeGMT": "2026-11-27 08:00:00"}) is None, str(_ny))
+        with _tm.travel(_dt(2026, 11, 30, 0, 56, tzinfo=_utc.utc), tick=False):
+            _t = _clock.use(_ny)
+            try:
+                _days = (_parse_day("today"), _parse_day("yesterday"), _parse_day(None), _parse_day("+1"))
+            finally:
+                _clock.reset(_t)
+            _t = _clock.use(_clock.named("America/Los_Angeles"))
+            try:
+                _la = _parse_day("today")
+            finally:
+                _clock.reset(_t)
+            _server_day = _parse_day("today")
+        check("today, yesterday and the default date are the person's own",
+              _days == ("2026-11-29", "2026-11-28", "2026-11-29", "2026-11-30") and _la == "2026-11-29",
+              str(_days))
+        check("and with no zone known it stays the server's day",
+              _server_day == "2026-11-30" and _clock.named("Not/AZone") is None and _clock.named(None) is None)
+        _real_subs = garmin_server.store.push_subs
+        async def _zone_for(token, subs, latest):
+            async def no_call(fn):
+                raise AssertionError("not asked")
+            garmin_server.store.push_subs = lambda: subs
+            real_run = garmin_server._run
+            garmin_server._run = lambda fn: latest
+            garmin_server._ZONES.clear()
+            _o = garmin_server.official.use(token)
+            try:
+                return await garmin_server._user_zone()
+            finally:
+                garmin_server.official.reset(_o)
+                garmin_server.store.push_subs = _real_subs
+                garmin_server._run = real_run
+                garmin_server._ZONES.clear()
+        _owner = garmin_server.store.push_owner("tok-zone")
+        _act = [{"startTimeLocal": "2026-11-29 08:00:00", "startTimeGMT": "2026-11-29 13:00:00"}]
+        _phone = await _zone_for("tok-zone", [{"owner": _owner, "tz": "Europe/Paris"}], _act)
+        _watch = await _zone_for("tok-zone", [{"owner": "someone-else", "tz": "Europe/Paris"}], _act)
+        _none = await _zone_for("tok-zone", [], [{"startTimeLocal": "2026-11-29 08:00:00"}])
+        check("the phone's zone comes first, then where the watch was, else none",
+              str(_phone) == "Europe/Paris" and _watch is not None and _watch.utcoffset(None) == _tdz(hours=-5)
+              and _none is None, f"{_phone} {_watch} {_none}")
+        _o = garmin_server.official.use(None)
+        try:
+            check("and a run at home (nobody signed in) keeps the computer's own day",
+                  await garmin_server._user_zone() is None)
+        finally:
+            garmin_server.official.reset(_o)
         between = _tp.phase_spans([
             {"week": 1, "sessions": [{"phase": "Endurance"}]}, {"week": 2, "unread": 3, "sessions": [{}]},
             {"week": 3, "sessions": [{"phase": "Endurance"}]}, {"week": 4, "unread": 2, "sessions": [{}]},
