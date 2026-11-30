@@ -289,7 +289,8 @@ the crew's page link, or its invite code when the link is off.
   calendar with no plan (the phone's "No sessions" card in the main column).
 - Crew with no matches: a card saying runs that line up show there. Not in a
   crew: what a crew is, and Start a crew with Claude (joining with a code
-  goes through the assistant too). One crew per person, so several crews
+  goes through the assistant too; for the Coach pilot both are Ask the
+  coach). One crew per person, so several crews
   can't happen.
 - Crew's grid places a Daash member's run at their usual time of day for
   weekdays or weekends; a run with no usual time fills all three slots.
@@ -328,6 +329,30 @@ Code in `garmin_mcp/chat_pilot.py`; the tab in `app.js` under "Chat (pilot)".
   MCP preview: the first call (a read) names what would go, and the stored call
   carries the confirm it asked for. Moving a session is `app.move`, counting a
   run is `app.match_apply` (the Match buttons' own code).
+- **The crew (Nov 29)**: `get_crew` is a read, and `join_crew`, `update_crew`
+  and `leave_crew` are writes like the rest, offered only where crews exist
+  (the hosted server). `get_crew`'s answer reaches the model as named fields
+  (`chat_pilot._crew_view`): the crew's name, invite code and page link (how
+  the person invites friends), each member's name, usual times and runs by
+  day, the runs that line up and the group message; never the card's own note,
+  a by-hand runner's id, the raw page token, app links or beacons. A crew
+  change is checked before any card (`_crew_problem`: a join needs a code or a
+  start, one crew at a time, only the starter renames, sets the club run,
+  removes someone or changes the page, the page alone in its own call, names
+  no longer than the crew keeps (40 for a crew, 24 for a person), and a code
+  is looked up first: no card for a code no crew has, a full crew or a name
+  already taken there), and its card says what Confirm will do, with names as
+  the crew will keep them: start a crew called X, join “Crew” (code Y), each
+  detail changed, turn the page on (and who can see what), leave (and whether
+  the crew goes too). `update_crew` and `leave_crew` take no confirm from the
+  model: the card's Confirm is that yes, so the stored call carries it
+  (`crew_confirm`; `update_crew` only for a page going on; a blank code is
+  dropped so a start is stored as a start). The stored call also carries the
+  crew it was proposed for (`crew_pin`), checked again on Confirm
+  (`crew_still`): a card waits up to a day, so if the person has since left,
+  joined or switched crews, or a leave card's "takes it over" / "deleted too"
+  no longer holds, or the code now names another crew, nothing runs and the
+  card says "Ask again".
 - **The prompt** is short: today in Europe/London, this week's and next
   week's sessions (with their ids), the last six activities, today's readiness.
   The model is told to be brief, use tools for figures, propose changes rather
@@ -356,9 +381,45 @@ Code in `garmin_mcp/chat_pilot.py`; the tab in `app.js` under "Chat (pilot)".
   from list prices in `chat_pilot.PRICES`, or `CHAT_PRICE_INPUT_PER_M` and
   `CHAT_PRICE_OUTPUT_PER_M`.
 
+**Coach and Ask the coach (Nov 29).** For the pilot's people the tab, its
+screen and its messages are called Coach (`#/chat` still opens it; `#/coach`
+too). Every Ask Claude or Ask ChatGPT on a screen becomes "Ask the coach",
+with a small "Open in Claude" or "Open in ChatGPT" under it that does what Ask
+always did (the Ask sheet). Ask the coach opens Coach with a question in the
+box, focused and not sent. The question is worded on the server next to the
+Ask link it stands beside (`coach` in the screen's answer, from `app._coach`,
+sent only to the pilot's people): in the person's words, with no ids and no
+"Use Daash to". What the Coach needs to find the run, session or week goes as
+`coach.context` (`activity_id`, `workout_id`, `schedule_id`, `date`, `week`),
+which the app sends with the message (`source: "ask"`, `where`, `context`)
+only while what's sent is still that question: edited or added to is fine,
+but emptied, or replaced by something else (most of its words gone, as a
+paste-over does), it goes as a typed message with no context.
+`chat_pilot.ask_context` keeps only whole-number ids of up to 15 ASCII digits
+and real dates, dropping anything else rather than failing.
+`chat_pilot.ask_note` adds it to what the model sees for that turn; the
+thread keeps only what the person sent. With no plan, Get your plan's chat
+choice is "Build it with Coach" (the same build question; still counted as
+the `chat` choice in `plan_choice_picked`), with "Or build it in Claude" (or
+ChatGPT) under the choices leading to the three steps as before. The desktop
+top bar's Ask the coach takes its question from `/app/api/features`
+(`coach.text`, `app.TRAINING_COACH`) and isn't drawn on Coach itself, where
+it would replace what's being typed. In Not feeling 100%, the question names
+the session's own day ("today", or "Sunday's session") and the taper note
+says "consider asking Coach". With no crew, Start a crew is Ask the coach
+("Help me start a crew with my friends.") and joining with a friend's code
+is "Ask the coach to join with it" ("I have a crew code from a friend. Can
+you help me join?", sent as `join.coach`), each with Open in Claude (or
+ChatGPT) under it; in a crew, its week has an "Ask about your crew" card
+("Who in my crew is running this week, and when could we run together?",
+the week as context), which the screen didn't show before. The questions
+are `app.CREW_START_COACH`, `CREW_JOIN_COACH` and `CREW_WEEK_COACH`. Without
+the pilot nothing changes. Counted: `app_ask_coach_clicked` (`where`)
+and `chat_message_sent` with `source` (`ask`, `starter` or `typed`) and `where`.
+
 Counted in PostHog: `chat_opened`, `chat_message_sent` (`starter_used`,
 `matched_tool`: the first tool the model called, to set beside MCP's
-`tool_called`), `chat_tool_called` (`tool`, `ok`), `chat_write_confirmed`,
+`tool_called`; from Nov 29 `source` and, for an ask, `where`), `chat_tool_called` (`tool`, `ok`), `chat_write_confirmed`,
 `chat_write_declined`, `chat_response` (`latency_ms`, `input_tokens`,
 `output_tokens`, `est_cost_usd`, `model`), `chat_feedback` (`value`). Never
 what was said. The same tokens, model, cost and time are logged on the server
