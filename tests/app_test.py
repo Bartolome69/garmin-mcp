@@ -634,6 +634,32 @@ def api_checks() -> None:
 
     session = client.get(f"/app/api/session/{later}", headers=auth).json()
     check("the session screen has its steps", len(session.get("steps") or []) >= 1, str(session.get("error")))
+    # Dec 1: what the share image reads. Each step says its own role, a repeat says how many times, and
+    # miles show only for a Garmin set to miles. Nothing else on the screen changes.
+    leaves = [x for x in session["steps"] if not x.get("head")]
+    check("each step carries its own kind", leaves and all(x.get("kind") in ("warmup", "cooldown", "interval", "recovery", "rest", "other") for x in leaves),
+          str(session["steps"])[:300])
+    heads = [x for x in session["steps"] if x.get("head")]
+    check("and a repeat its count, beside its label", all(isinstance(x.get("times"), int) and x["label"] == f"{x['times']} \u00d7" for x in heads), str(heads))
+    check("the session says km unless the Garmin is set to miles", "units" not in session, str(session.get("units")))
+    real_miles = server._in_miles
+
+    async def _statute():
+        return True
+
+    server._in_miles = _statute
+    try:
+        in_miles = client.get(f"/app/api/session/{later}", headers=auth).json()
+        in_miles_today = client.get("/app/api/today", headers=auth).json()
+    finally:
+        server._in_miles = real_miles
+    check("a Garmin set to miles says so, and the screen's own numbers stay in km",
+          in_miles.get("units") == "mi" and in_miles.get("km") == session.get("km") and in_miles.get("steps") == session.get("steps"),
+          str(in_miles.get("units")))
+    check("Today's calendar names each session's type, for the tomorrow shortcut",
+          all(c.get("type") for w in in_miles_today.get("calendar") or [] for d in w["days"] for c in d["chips"])
+          and any(c for w in in_miles_today.get("calendar") or [] for d in w["days"] for c in d["chips"]),
+          str(in_miles_today.get("calendar"))[:200])
     notes = [s[4] for w in range(1, 13) for s in __import__("tests.demo_garmin", fromlist=["_sessions"])._sessions(w)]
     check("its why line is the workout's note", (session.get("why") or "") in notes and session.get("why"), session.get("why"))
 
@@ -749,6 +775,14 @@ def api_checks() -> None:
           chosen and {k: chosen[-1]["properties"].get(k) for k in ("choice", "saved")} == {"choice": "my_chat", "saved": "yes"}
           and "url" not in chosen[-1]["properties"] and kept and kept[-1]["properties"].get("to") == "chatgpt",
           str([e["properties"] for e in chosen + kept])[:200])
+    # Dec 1: a session shared as an image: where, and whether paces were in it. No text, no date, no id.
+    r = client.post("/app/api/event", headers=auth, json={"name": "share_session", "properties": {
+        "where": "tomorrow", "include_targets": "off", "title": "Intervals 5 x 1 km", "date": "2026-12-01", "schedule_id": 7}})
+    shared = posted("app_share_session")
+    check("a session shared as an image is recorded", r.status_code == 200 and shared, r.text[:120])
+    check("with only where and whether its targets were in it",
+          shared and shared[-1]["properties"].get("where") == "tomorrow" and shared[-1]["properties"].get("include_targets") == "off"
+          and not {"title", "date", "schedule_id"} & set(shared[-1]["properties"]), str(shared[-1]["properties"]) if shared else "")
     check("an unknown event is refused", client.post("/app/api/event", headers=auth, json={"name": "anything"}).status_code == 400)
     check("and nothing is recorded without a token", client.post("/app/api/event", json={"name": "installed"}).status_code == 401)
 

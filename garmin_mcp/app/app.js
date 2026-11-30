@@ -49,6 +49,7 @@ const ICON = {
   watch: (s = 18) => svg('<circle cx="12" cy="12" r="6"/><polyline points="12 10 12 12 13 13"/><path d="m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05"/><path d="m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05"/>', s),
   grip: () => svg('<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>', 14),
   share: () => svg('<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/>', 16),
+  save: () => svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>', 16),
   today: () => svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', 20),
   plan: () => svg('<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>', 20),
   crew: () => svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>', 20),
@@ -584,6 +585,12 @@ function todayParts(d) {
     const open = `#/session/${n.date}?from=today`;
     // Red only when the session is today (Nov 13): red is for today and the main action.
     const now = n.date === d.today;
+    // Tomorrow's session says so on its own card; otherwise a quiet row under the card offers it.
+    const tomorrow = shTomorrow(d);
+    const isTomorrow = !!d.today && n.date === shDay(d.today, 1);
+    const shareText = isTomorrow ? `Share tomorrow's ${shVerb(n.type)}` : "Share";
+    const shareRow = !isTomorrow && tomorrow
+      ? `<div class="share-row">${shBtn("tomorrow", tomorrow.date, tomorrow.sid, `Share tomorrow's ${shVerb(tomorrow.type)}`, `Share tomorrow's ${shVerb(tomorrow.type)} as an image`)}</div>` : "";
     p.next = `<section class="card ${now ? "red" : "pad stack next-plain"}" aria-label="Next session">
       <div class="next-top"><span class="kicker ${now ? "red" : ""}" style="font-weight:500;letter-spacing:0.08em">${esc(n.kicker)}</span>
         ${n.on_watch ? `<span class="watch-tag">${ICON.watch(13)}on your watch</span>` : ""}</div>
@@ -594,9 +601,10 @@ function todayParts(d) {
       ${shapeBar(n.segments)}
       <div class="pills next-pills"><a class="pill light" href="${open}">See the session</a>
         ${n.not_100 ? notButton(n, "today") : ""}
+        ${shBtn(isTomorrow ? "tomorrow" : "today", n.date, n.schedule_id, shareText, isTomorrow ? `${shareText} as an image` : SHARE_LABEL)}
         <button class="pill" data-act="move" data-day="${n.date}" data-sid="${n.schedule_id || ""}" data-name="${esc(n.name)}">Move</button></div>
       ${failedLine(n.date)}
-    </section>`;
+    </section>${shareRow}`;
   } else if (!d.empty) {
     p.next = `<div class="card pad stack-tight"><span class="strong">Nothing else planned</span><span class="meta">The plan on your Garmin calendar has no more sessions.</span></div>`;
   }
@@ -827,7 +835,11 @@ function previewView(d, from, panel = false) {
   const back = from === "plan" ? "Plan" : "Today";
   const ask = askLink(d);
   const r = d.readiness;
-  const parts = [panel ? "" : `<a class="back" href="${backHref(from)}">${ICON.left()}${back}</a>`,
+  // Share sits level with the way back, so it adds no height; not for a session that is done, missed or past.
+  const share = !d.rest && !d.done && !d.missed && d.date >= isoToday() ? shBtn("session", d.date, d.schedule_id) : "";
+  const backLink = `<a class="back" href="${backHref(from)}">${ICON.left()}${back}</a>`;
+  const parts = [panel ? (share ? `<div class="share-top end">${share}</div>` : "")
+      : share ? `<div class="share-top">${backLink}${share}</div>` : backLink,
     `<header class="stack-8">${panel ? "" : `<span class="kicker ${d.today ? "red" : ""}">${esc(d.kicker)}</span>`}<h1 class="title-xl">${esc(d.name)}</h1>${credit(d)}
       ${d.km ? `<span class="size">${esc(d.km)} km<span style="color:var(--muted);font-weight:500"> · ~${esc(d.minutes)} min</span></span>`
         : d.minutes ? `<span class="size">~${esc(d.minutes)} min</span>` : ""}
@@ -884,6 +896,403 @@ async function showSession(day, params) {
     wireHint($("screen"));
     wire($("screen"));
   }, (e) => failed(e.message, () => showSession(day, params)));
+}
+
+// -- share a session as an image ------------------------------------------------
+// One upcoming session as a 1080 x 1350 picture (4:5), drawn here on a canvas from
+// the session the screen already holds. No server makes it and nothing is sent to
+// make it: the only thing that leaves the phone is what the person chooses to share.
+// What it carries: the day, the title, the kind, distance and time, the shape and up
+// to six lines of structure. Paces and heart rate only while "Include paces" is on.
+// No name, account, place or readiness.
+
+const SHARE_W = 1080, SHARE_H = 1350, SHARE_P = 84;
+const SHARE_SANS = '"Geist", -apple-system, system-ui, sans-serif';
+// The app's own colours, fixed per look: the picture never follows the phone's theme.
+// tests/app_share_test.js reads app.css and fails if these drift from it.
+const PALETTE = {
+  dark: { bg: "#161614", surface: "#222220", sunken: "#2C2B28", hairline: "#3A3936", text: "#F4F3EE", muted: "#A6A59F",
+    easy: "#8CC08F", quality: "#E8A15F", long: "#74A3DB", strength: "#B39DDB", race: "#FF6A61", rec: "#4A4844" },
+  light: { bg: "#F5F4F0", surface: "#FFFFFF", sunken: "#ECEAE4", hairline: "#DEDCD5", text: "#161614", muted: "#5E5D57",
+    easy: "#2A7030", quality: "#9C4D0B", long: "#2563A8", strength: "#6A47B0", race: "#C21F18", rec: "#C9C6BE" },
+};
+const SHARE_VARS = { bg: "--ground", surface: "--surface", sunken: "--sunken", hairline: "--hairline", text: "--ink", muted: "--muted",
+  easy: "--easy", quality: "--hard", long: "--long", strength: "--strength", race: "--red-text", rec: "--button" };
+
+// The words: pure, so the same session always says the same thing.
+const shNum = (x) => String(Math.round(x * 10) / 10);
+const shCap = (t) => t.slice(0, 1).toUpperCase() + t.slice(1);
+const shDay = (iso, n) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  const t = new Date(y, m - 1, d + n);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+};
+function shShort(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${DOW[(new Date(y, m - 1, d).getDay() + 6) % 7]} ${d} ${MON[m - 1]}`;
+}
+function shMilesTarget(t) {
+  // 4:05–4:15 /km is 6:34–6:50 /mi, the way the share page reads it. Heart rate and power stay as they are.
+  if (!/\/km/.test(t)) return t;
+  return t.replace(/(\d{1,2}):(\d{2})/g, (_, m, s) => {
+    const sec = Math.round((Number(m) * 60 + Number(s)) * 1.609344);
+    return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+  }).replace(/\/km/g, "/mi");
+}
+const shMilesText = (t) => shMilesTarget(t).replace(/(\d+(?:\.\d+)?) km\b/g, (_, k) => `${shNum(Number(k) / 1.609344)} mi`);
+function shAmount(amount, mi) {
+  const a = String(amount || "").trim();
+  if (!a || /until lap/i.test(a)) return "";
+  const clock = a.match(/^(\d+):(\d{2})$/);
+  if (clock) return `${Number(clock[1])} min ${Number(clock[2])} s`;
+  return mi ? a.replace(/(\d+(?:\.\d+)?) km$/, (_, k) => `${shNum(Number(k) / 1.609344)} mi`) : a;
+}
+function shTime(min) {
+  if (!min) return null;
+  return min < 60 ? `about ${min} min` : `about ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`;
+}
+// A pace or heart rate written into a title ("Easy 8 km @ 5:30") goes with the paces.
+function shTitle(name, paces, mi) {
+  let t = String(name || "Workout").replace(/^Race:\s*/i, "");
+  if (!paces) {
+    t = t.replace(/\s*[@·–-]?\s*\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?\s*(?:\/(?:km|mi))?/g, "")
+      .replace(/\s*[@·–-]?\s*(?:HR\s*)?\d{2,3}(?:\s*[–-]\s*\d{2,3})?\s*bpm\b/gi, "")
+      .replace(/\s*[@·–-]?\s*\bHR\s*\d{2,3}(?:\s*[–-]\s*\d{2,3})?/gi, "")
+      .replace(/\(\s*\)/g, "").replace(/\s*[@·–,-]+\s*$/, "");
+  }
+  if (mi) t = shMilesText(t);
+  return t.replace(/\s+/g, " ").trim();
+}
+// The flat step rows back into repeat groups: a head row, then the rows indented under it.
+function shTree(rows) {
+  let i = 0;
+  const read = (level) => {
+    const out = [];
+    while (i < rows.length) {
+      const r = rows[i], at = r.indent || 0;
+      if (at < level) break;
+      i += 1;
+      out.push(r.head ? { repeat: r.times || parseInt(r.label, 10) || 1, steps: read(at + 16) } : r);
+    }
+    return out;
+  };
+  return read(0);
+}
+function shRole(s) {
+  const k = s.kind || (/^warm/i.test(s.label) ? "warmup" : /^cool/i.test(s.label) ? "cooldown"
+    : /^recover/i.test(s.label) ? "recovery" : /^rest/i.test(s.label) ? "rest" : "");
+  return k === "warmup" ? "wu" : k === "cooldown" ? "cd" : k === "recovery" ? "rec" : k === "rest" ? "rest" : "work";
+}
+const shTypeKey = (c) => ({ hard: "quality", race: "race", easy: "easy", long: "long", strength: "strength", rec: "rec" }[c] || "easy");
+
+// The structure in plain words, one grammar for every session.
+function shLines(d, paces, mi) {
+  const strength = d.type === "strength";
+  const effort = d.type === "easy" || d.type === "recovery" ? "easy" : d.type === "intervals" ? "hard" : "";
+  const target = (s) => (paces && !strength && s.target ? ` · ${mi ? shMilesTarget(s.target) : s.target}` : "");
+  const work = (s, withTarget) => {
+    const t = [shAmount(s.right, mi), effort].filter(Boolean).join(" ") || s.label || "Run";
+    return shCap(t) + (withTarget ? target(s) : "");
+  };
+  const part = (s) => {
+    if (s.repeat) return `${s.repeat} × ${s.steps.map(part).join(", ")}`;
+    const a = shAmount(s.right, mi), role = shRole(s);
+    if (strength) return s.label;
+    return role === "wu" ? `warm-up${a ? " " + a : ""}` : role === "cd" ? `cool-down${a ? " " + a : ""}`
+      : role === "rec" ? `${a ? a + " " : ""}jog` : role === "rest" ? `${a ? a + " " : ""}rest` : work(s, false).toLowerCase();
+  };
+  const leaf = (s) => {
+    const a = shAmount(s.right, mi), role = shRole(s);
+    if (strength) return { t: s.label + (a ? ` · ${a}` : ""), role: "work", plain: false };
+    if (role === "wu") return { t: `Warm-up${a ? " " + a : ""} easy`, role: "wu" };
+    if (role === "cd") return { t: `Cool-down${a ? " " + a : ""} easy`, role: "cd" };
+    if (role === "rec") return { t: shCap(`${a ? a + " " : ""}jog`), role: "rec" };
+    if (role === "rest") return { t: shCap(`${a ? a + " " : ""}rest`), role: "rec" };
+    return { t: work(s, true), role: "work", plain: !effort && !target(s), raw: s.right };
+  };
+  const group = (g) => {
+    const steps = g.steps, leaves = steps.filter((s) => !s.repeat);
+    const hard = leaves.filter((s) => shRole(s) === "work"), soft = leaves.filter((s) => shRole(s) === "rec" || shRole(s) === "rest");
+    if (!strength && steps.length === 1 && leaves.length === 1) {
+      const one = leaf(steps[0]);
+      return [{ ...one, t: `${g.repeat} × ${one.t}`, plain: false }];
+    }
+    if (!strength && steps.length === 2 && hard.length === 1 && soft.length === 1) {
+      const a = shAmount(soft[0].right, mi);
+      return [{ t: `${g.repeat} × ${work(hard[0], true)}`, role: "work" },
+        { t: shCap(`${a ? a + " " : ""}${shRole(soft[0]) === "rest" ? "rest" : "jog"} between`), role: "rec" }];
+    }
+    return [{ t: `${g.repeat} × ${steps.map(part).join(", ")}`, role: "work" }];
+  };
+  const lines = shTree(d.steps || []).flatMap((s) => (s.repeat ? group(s) : [leaf(s)]));
+  // A single line that only says the total again is no structure at all.
+  if (lines.length === 1 && lines[0].plain) {
+    const km = /^([\d.]+) km$/.exec(lines[0].raw || ""), min = /^(\d+) min$/.exec(lines[0].raw || "");
+    if ((km && d.km && Math.abs(Number(km[1]) - d.km) < 0.06) || (min && d.minutes && Number(min[1]) === d.minutes)) return [];
+  }
+  return lines;
+}
+
+// Everything the picture says, for either look: the draw and the alt text both read this.
+function shareModel(d, { today, paces }) {
+  const mi = d.units === "mi";
+  const day = d.date;
+  const ok = !!d && !d.rest && !d.done && !d.missed && !!day && day >= today;
+  const when = day === today ? "Today" : day === shDay(today, 1) ? "Tomorrow" : "";
+  const short = day ? shShort(day) : "";
+  const lines = ok ? shLines(d, paces, mi) : [];
+  const shown = lines.length > 6 ? [...lines.slice(0, 5), { t: `+ ${lines.length - 5} more steps`, role: "more" }] : lines;
+  const distance = d.km ? `${shNum(mi ? d.km / 1.609344 : d.km)} ${mi ? "mi" : "km"}` : null;
+  const time = shTime(d.minutes);
+  const title = shTitle(d.name, paces, mi);
+  const segs = (d.segments || []).filter((s) => s.w > 0);
+  const m = {
+    shareable: ok, when, short, kicker: (when ? `${when} · ${short}` : short).toUpperCase(), title,
+    typeLabel: d.type_label || "Run", tcolour: shTypeKey(d.colour), distance, time,
+    bar: segs.length >= 2 ? segs.map((s) => ({ w: s.w, h: s.h >= 15 ? 100 : s.h <= 7 ? 25 : 50, c: shTypeKey(s.colour) })) : [],
+    lines: shown,
+    hasTargets: (d.steps || []).some((s) => !s.head && s.target) || shTitle(d.name, false, mi) !== shTitle(d.name, true, mi),
+  };
+  m.alt = [when ? `${when}, ${short}` : short, title, m.typeLabel, distance, time ? shCap(time) : null, ...shown.map((l) => l.t)]
+    .filter(Boolean).join(". ") + ".";
+  return m;
+}
+
+// The drawing. Sizes are pixels of the 1080 x 1350 picture.
+const shSpacing = () => "letterSpacing" in CanvasRenderingContext2D.prototype;
+function shWidth(ctx, text, gap) {
+  if (!gap) return ctx.measureText(text).width;
+  if (shSpacing()) { ctx.letterSpacing = `${gap}px`; const w = ctx.measureText(text).width; ctx.letterSpacing = "0px"; return w; }
+  return ctx.measureText(text).width + gap * text.length;
+}
+function shPut(ctx, text, x, y, gap = 0) {
+  if (!gap) return ctx.fillText(text, x, y);
+  if (shSpacing()) { ctx.letterSpacing = `${gap}px`; ctx.fillText(text, x, y); ctx.letterSpacing = "0px"; return undefined; }
+  // Browsers without letter-spacing on a canvas: one letter at a time.
+  let at = x;
+  for (const ch of text) { ctx.fillText(ch, at, y); at += ctx.measureText(ch).width + gap; }
+  return undefined;
+}
+function shFit(ctx, text, max, gap = 0) {
+  if (shWidth(ctx, text, gap) <= max) return text;
+  let t = text;
+  while (t.length > 1 && shWidth(ctx, `${t}…`, gap) > max) t = t.slice(0, -1);
+  return `${t.trimEnd()}…`;
+}
+function shWrap(ctx, text, max, most, gap = 0) {
+  const lines = [];
+  let cur = "";
+  const words = text.split(" ");
+  for (let i = 0; i < words.length; i += 1) {
+    const next = cur ? `${cur} ${words[i]}` : words[i];
+    if (!cur || shWidth(ctx, next, gap) <= max) { cur = next; continue; }
+    if (lines.length === most - 1) { cur = [cur, ...words.slice(i)].join(" "); break; }
+    lines.push(cur);
+    cur = words[i];
+  }
+  lines.push(cur);
+  return lines.map((l) => shFit(ctx, l, max, gap));
+}
+function shRound(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function shDraw(ctx, m, look) {
+  const C = PALETTE[look], P = SHARE_P, inner = SHARE_W - 2 * P;
+  const font = (w, px, italic) => `${italic ? "italic " : ""}${w} ${px}px ${SHARE_SANS}`;
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, SHARE_W, SHARE_H);
+  ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
+  // The day.
+  ctx.font = font(600, 30); ctx.fillStyle = C.muted;
+  shPut(ctx, shFit(ctx, m.kicker, inner, 3), P, 150, 3);
+  // The title, at most two lines.
+  ctx.font = font(700, 80); ctx.fillStyle = C.text;
+  const title = shWrap(ctx, m.title, inner, 2, -2.8);
+  title.forEach((t, i) => shPut(ctx, t, P, 250 + 84 * i, -2.8));
+  // The kind, with a word as well as a colour.
+  const chipTop = 250 + 84 * (title.length - 1) + 34;
+  ctx.font = font(600, 30);
+  const label = shFit(ctx, m.typeLabel, inner - 96);
+  const chipW = 22 + 24 + 14 + ctx.measureText(label).width + 26;
+  ctx.fillStyle = C.sunken; shRound(ctx, P, chipTop, chipW, 60, 20); ctx.fill();
+  ctx.fillStyle = C[m.tcolour]; shRound(ctx, P + 22, chipTop + 18, 24, 24, 8); ctx.fill();
+  ctx.fillStyle = C.text; ctx.fillText(label, P + 22 + 24 + 14, chipTop + 40);
+  let y = chipTop + 60;
+  // Distance and time.
+  if (m.distance || m.time) {
+    const base = y + 76;
+    let x = P;
+    if (m.distance) {
+      ctx.font = font(700, 72); ctx.fillStyle = C.text; ctx.fillText(m.distance, x, base);
+      x += ctx.measureText(m.distance).width + 24;
+    }
+    if (m.time) { ctx.font = font(500, 36); ctx.fillStyle = C.muted; ctx.fillText(shFit(ctx, m.time, SHARE_W - P - x), x, base); }
+    y = base;
+  }
+  // The shape of the session.
+  if (m.bar.length) {
+    const top = y + 40, gap = 6, total = m.bar.reduce((a, s) => a + s.w, 0), room = inner - gap * (m.bar.length - 1);
+    let x = P;
+    m.bar.forEach((s) => {
+      const w = Math.max(8, room * s.w / total);
+      ctx.fillStyle = C[s.c]; shRound(ctx, x, top + 100 - s.h, w, s.h, 10); ctx.fill();
+      x += w + gap;
+    });
+    y = top + 100;
+  }
+  // Up to six lines.
+  if (m.lines.length) {
+    const top = y + 40, h = 72 + 58 * m.lines.length;
+    ctx.fillStyle = C.surface; shRound(ctx, P, top, inner, h, 40); ctx.fill();
+    ctx.strokeStyle = C.hairline; ctx.lineWidth = 2; shRound(ctx, P + 1, top + 1, inner - 2, h - 2, 39); ctx.stroke();
+    ctx.font = font(500, 36);
+    m.lines.forEach((l, i) => {
+      const row = top + 36 + 58 * i;
+      let x = P + 36;
+      if (l.role !== "more") {
+        ctx.fillStyle = l.role === "work" ? C[m.tcolour] : l.role === "rec" ? C.rec : C.easy;
+        shRound(ctx, x, row, 8, 36, 4); ctx.fill();
+      }
+      x += 8 + 24;
+      ctx.fillStyle = l.role === "more" ? C.muted : C.text;
+      ctx.fillText(shFit(ctx, l.t, inner - 36 - 8 - 24 - 36), x, row + 28);
+    });
+  }
+  // The name, quietly. Nothing else: no person, no place, no account.
+  ctx.font = font(800, 44, true); ctx.fillStyle = C.muted;
+  ctx.fillText("Daash", P, 1266);
+}
+
+async function shFonts() {
+  if (!document.fonts || !document.fonts.load) return;
+  const sample = "Daash 0123456789 ×–·+";
+  const loads = ["800 44px", "700 80px", "700 72px", "600 30px", "500 36px"].map((f) => document.fonts.load(`${f} Geist`, sample).catch(() => {}));
+  await Promise.race([Promise.all(loads).then(() => document.fonts.ready), new Promise((r) => setTimeout(r, 2500))]);
+}
+// The picture as a PNG, made on this device.
+async function shareRender(model, look) {
+  await shFonts();
+  const canvas = document.createElement("canvas");
+  canvas.width = SHARE_W; canvas.height = SHARE_H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas");
+  shDraw(ctx, model, look);
+  const blob = await new Promise((done) => canvas.toBlob(done, "image/png"));
+  if (!blob) throw new Error("no image");
+  return blob;
+}
+
+// Where the buttons are, and what they read.
+const shVerb = (type) => (type === "strength" || type === "other" || type === "swim" ? "session" : type === "ride" ? "ride" : "run");
+const SHARE_LABEL = "Share this session as an image";
+const shBtn = (where, day, sid, text = "Share", label = SHARE_LABEL) =>
+  `<button type="button" class="pill share-pill" data-share="${where}" data-day="${esc(day)}" data-sid="${esc(sid || "")}" aria-label="${esc(label)}">${ICON.share()}${esc(text)}</button>`;
+// The first session on tomorrow's date that is still to do, or null on a rest day.
+function shTomorrow(d) {
+  const tomorrow = d.today ? shDay(d.today, 1) : null;
+  const cell = tomorrow && (d.calendar || []).flatMap((w) => w.days || []).find((x) => x.date === tomorrow);
+  const chip = cell && (cell.chips || []).find((c) => !["done", "missed", "skipped"].includes(c.state));
+  return chip ? { date: tomorrow, sid: chip.schedule_id, type: chip.type } : null;
+}
+
+async function shareSession({ date, sid, where, button }) {
+  const path = `session/${date}${sid ? `?schedule_id=${encodeURIComponent(sid)}` : ""}`;
+  let d = cache.get(path);
+  // A saved copy from before the steps carried their kind is asked for again.
+  if (d && (d.steps || []).some((s) => !s.head && !s.kind)) d = null;
+  if (button) button.disabled = true;
+  try {
+    d = d || await fresh(path);
+  } catch (e) {
+    if (e instanceof SignedOut) return route();
+    return toast("Couldn't get that session. Try again.");
+  } finally {
+    if (button) button.disabled = false;
+  }
+  if (!shareModel(d, { today: isoToday(), paces: true }).shareable) return toast("That session can't be shared.");
+  return shareSheet(d, where);
+}
+
+function shareSheet(d, where) {
+  const S = { paces: true, look: "dark", seq: 0, url: "", file: null, can: false, name: `daash-session-${d.date}.png` };
+  const model = () => shareModel(d, { today: isoToday(), paces: S.paces });
+  const first = model();
+  sheet(`<div class="stack-tight"><span class="strong" id="sheet-title">Share this session</span></div>
+    <figure class="share-preview"><img id="share-img" width="1080" height="1350" alt="${esc(first.alt)}" /></figure>
+    ${first.hasTargets ? `<div class="stack-tight"><button type="button" class="pill" id="share-paces" aria-pressed="true">Include paces</button>
+      <span class="meta">Off hides every pace and heart-rate number.</span></div>` : ""}
+    <div class="stack-tight"><span class="meta" id="share-look">Look</span>
+      <div class="b-chips" role="radiogroup" aria-labelledby="share-look">
+        <button type="button" class="b-chip on" role="radio" aria-checked="true" data-look="dark">Dark</button>
+        <button type="button" class="b-chip" role="radio" aria-checked="false" data-look="light">Light</button></div></div>
+    <div class="pills"><button type="button" class="pill tall" id="share-go" disabled>${ICON.share()}Share</button>
+      <button type="button" class="pill tall" data-close>Close</button></div>
+    <span class="meta" id="share-status" role="status"></span>`, (holder) => {
+    holder.querySelector(".sheet").classList.add("share");
+    const img = $("share-img"), go = $("share-go"), status = $("share-status");
+    const relabel = () => { go.innerHTML = S.can ? `${ICON.share()}Share` : `${ICON.save()}Save image`; };
+    const forget = () => { if (S.url) URL.revokeObjectURL(S.url); S.url = ""; };
+    // Its picture is let go once the sheet is gone, however it was closed.
+    const gone = new MutationObserver(() => { if (!holder.contains(img)) { S.seq += 1; forget(); gone.disconnect(); } });
+    gone.observe(holder, { childList: true });
+    const redraw = async () => {
+      const mine = ++S.seq;
+      status.textContent = ""; go.disabled = true;
+      try {
+        const m = model();
+        const blob = await shareRender(m, S.look);
+        if (mine !== S.seq) return;
+        forget();
+        S.url = URL.createObjectURL(blob);
+        img.src = S.url; img.alt = m.alt;
+        try { S.file = new File([blob], S.name, { type: "image/png" }); } catch { S.file = null; }
+        S.can = !!(S.file && typeof navigator.canShare === "function" && navigator.canShare({ files: [S.file] }));
+        relabel(); go.disabled = false;
+      } catch {
+        if (mine === S.seq) status.textContent = "Couldn't make the image on this device.";
+      }
+    };
+    const told = () => track("share_session", { where, include_targets: S.paces && first.hasTargets ? "on" : "off" });
+    const save = () => {
+      const a = document.createElement("a");
+      a.href = S.url; a.download = S.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      holder.innerHTML = "";
+      toast("Image saved");
+      told();
+    };
+    go.onclick = async () => {
+      if (!S.url) return;
+      if (!S.can) return save();
+      try {
+        // Straight from the tap, with the picture already made, so the phone still counts it as the person's own.
+        await navigator.share({ files: [S.file] });
+        told();
+      } catch (e) {
+        if (e && e.name === "AbortError") return;
+        S.can = false; relabel();
+        status.textContent = "Sharing didn't work here. Save the image instead.";
+      }
+    };
+    const paces = $("share-paces");
+    if (paces) paces.onclick = () => {
+      S.paces = !S.paces;
+      paces.setAttribute("aria-pressed", String(S.paces));
+      redraw();
+    };
+    holder.querySelectorAll("[data-look]").forEach((b) => {
+      b.onclick = () => {
+        S.look = b.dataset.look;
+        holder.querySelectorAll("[data-look]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", String(x === b)); });
+        redraw();
+      };
+    });
+    redraw();
+  });
 }
 
 // -- the session: analysis after the run --------------------------------------
@@ -1187,6 +1596,9 @@ async function showRun(id, params) {
 // -- edits: the same writes Claude makes --------------------------------------
 
 function wire(root) {
+  root.querySelectorAll("[data-share]").forEach((b) => {
+    b.onclick = () => shareSession({ date: b.dataset.day, sid: b.dataset.sid, where: b.dataset.share, button: b });
+  });
   root.querySelectorAll("[data-act]").forEach((b) => {
     b.onclick = () => act(b.dataset.act, b.dataset.day, b.dataset.sid, b);
   });
