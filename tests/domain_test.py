@@ -734,6 +734,12 @@ def workout_checks() -> None:
     check("a run with no target can be sent as the plan issues it, but not from the editor; by feel and a zone can",
           said["easy_no_target"] == [] and said["easy_no_target_strict"] == ["Set a pace for the run."]
           and said["easy_by_feel_strict"] == [] and said["zone_strict"] == [])
+    check("a heart-rate range as wide as nothing is an alert the watch can't use: said, not sent; a cap and a real range are fine",
+          said["hr_range_flat"] == ["Make the heart rate range for the run wider."]
+          and workout_rules.validate({**found["hr_range_flat"]["workout"], "steps": [
+              {"type": "interval", "distance_meters": 1000, "hr": [150, 151]}]}) == []
+          and workout_rules.validate({**found["hr_range_flat"]["workout"], "steps": [
+              {"type": "interval", "distance_meters": 1000, "hr": {"max": 150}}]}) == [])
     named = {c["key"]: c for c in cases["validationNamed"]}
     check("a step the caller names is named in the fix: a long run's second run is the faster finish",
           [p["message"] for p in named["finish_no_hr"]["problems"]] == ["Set a heart rate for the faster finish."]

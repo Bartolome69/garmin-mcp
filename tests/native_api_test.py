@@ -293,7 +293,7 @@ def watch_checks(client: TestClient, auth: dict, rest: dict) -> None:
 
     DEMO.upload_workout = flaky
     workout = {"schema": "daash.workout.v1", "name": "Easy 5 km", "sport": "running",
-               "steps": [{"type": "interval", "distance_meters": 5000}]}
+               "steps": [{"type": "interval", "distance_meters": 5000, "open": True}]}
     body = {"id": "builder-1@1:0", "kind": "add", "session_id": "b-new", "date": tomorrow, "workout": workout}
     r = client.post("/app/api/v1/watch/ops", headers=auth, json=body)
     check("a Garmin hiccup is a retryable 502 the queue backs off on", r.status_code == 502 and r.json().get("watch_failed"),
@@ -464,7 +464,7 @@ def onboarding_checks(client: TestClient, auth: dict) -> None:
     # The editor moves a week-1 session to another day, with its steps edited: a remove, then an add.
     w2 = reveal["week1"][1]
     moved = (date.fromisoformat(w2["date"]) + timedelta(days=1)).isoformat()
-    edited = {**w2["workout"], "steps": [{"type": "interval", "distance_meters": 8000}]}
+    edited = {**w2["workout"], "steps": [{"type": "interval", "distance_meters": 8000, "open": True}]}
     uploads = len(DEMO.uploaded)
     r1 = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": "builder:ob-move@1:0", "kind": "remove",
                                                                   "session_id": w2["id"], "date": w2["date"]})
@@ -476,6 +476,26 @@ def onboarding_checks(client: TestClient, auth: dict) -> None:
     check("and the edited workout is on Garmin on its new day, not lost",
           made and _steps_on_garmin(made) == workout_rules.garmin_steps(edited["steps"])
           and any(x["date"] == moved for x in DEMO.scheduled), str(made)[:200])
+
+    # The last gate is strict: every step has a target, a run by feel said so ("open"). Only the plan's
+    # own runs, exactly as issued, may go without one.
+    uploads = len(DEMO.uploaded)
+    bare = {"schema": "daash.workout.v1", "name": "Easy 6 km", "sport": "running",
+            "steps": [{"type": "interval", "distance_meters": 6000}]}
+    r = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": "strict:new@1:0", "kind": "add", "session_id": "b-bare",
+                                                                 "date": moved, "workout": bare})
+    check("a run the runner built with no target is refused, with the fix, and nothing is written",
+          r.status_code == 200 and r.json() == {"refused": "Set a pace for the run."} and len(DEMO.uploaded) == uploads, r.text[:120])
+    r = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": "strict:new@1:1", "kind": "add", "session_id": "b-bare",
+                                                                 "date": moved, "workout": {**bare, "steps": [{**bare["steps"][0], "open": True}]}})
+    check("the same run said to be by feel is taken", r.status_code == 200 and r.json() == {"synced": False}
+          and len(DEMO.uploaded) == uploads + 1, r.text[:120])
+    w3 = reveal["week1"][2]
+    uploads = len(DEMO.uploaded)
+    r = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": "strict:ob-edit@1:0", "kind": "replace", "session_id": w3["id"],
+                                                                 "date": w3["date"], "workout": {**w3["workout"], "steps": bare["steps"]}})
+    check("an edited plan session with no target is refused too, not only a new workout",
+          r.status_code == 200 and r.json() == {"refused": "Set a pace for the run."} and len(DEMO.uploaded) == uploads, r.text[:120])
 
 
 def _plan_sessions(client: TestClient, auth: dict) -> tuple[dict, list[dict]]:
@@ -1269,7 +1289,7 @@ def plan_truth_checks(client: TestClient, auth: dict) -> None:
         # -- workouts: checked whole, refused with the fix, written as the sheet lists them --------
         w1 = reveal["week1"][0]
         uploads = len(DEMO.uploaded)
-        for key, message in (("rep_3_no_pace", None), ("no_end", "Set a length for the reps."),
+        for key, message in (("rep_3_no_pace", "Set a pace for rep 3."), ("no_end","Set a length for the reps."),
                              ("pace_and_hr", "Rep 1 has a pace and a heart rate. Keep one."),
                              ("unreadable_pace", "The reps' pace isn't readable. Use min:sec per km, like 4:05."),
                              ("nested_repeat", "Daash can't send repeats inside repeats yet.")):
@@ -1278,11 +1298,6 @@ def plan_truth_checks(client: TestClient, auth: dict) -> None:
             r = client.post("/app/api/v1/watch/ops", headers=auth, json={
                 "id": f"build:new:{day}@7:{key}", "kind": "add", "session_id": f"new-{key}".replace("_", "-"), "date": day,
                 "workout": bad})
-            if message is None:
-                # No pace on a rep is the editor's to catch (strict); the server takes a run by feel.
-                check("a workout that is whole is taken", r.status_code == 200 and r.json() == {"synced": False}, r.text[:120])
-                uploads = len(DEMO.uploaded)
-                continue
             check(f"an unsendable workout ({key}) is refused with the one thing to fix, and nothing is written",
                   r.status_code == 200 and r.json() == {"refused": message} and len(DEMO.uploaded) == uploads, r.text[:160])
         check("a refused workout leaves no half-made session on the calendar",

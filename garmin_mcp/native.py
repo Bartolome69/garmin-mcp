@@ -1558,12 +1558,18 @@ class Unsendable(Exception):
     """A workout with a step that can't go to the watch as it is: said as the fix ("Set a pace for rep 3.")."""
 
 
-def _valid_workout(w: Any) -> dict[str, Any] | None:
+# The ids of sessions the server itself issued from the stored plan (the reveal's week 1 and the
+# plan's later weeks). Their runs can carry no target, as the plan builder wrote them.
+PLAN_ISSUED = ("ob-", "p")
+
+
+def _valid_workout(w: Any, strict: bool = True) -> dict[str, Any] | None:
     """A workout the app sent, checked whole before anything is claimed or written.
 
     Not daash.workout.v1 at all is a 400. A step that can't be sent (no length, two targets,
-    an unreadable pace) is Unsendable with the one thing to fix: the whole workout is refused,
-    never part of it sent.
+    an unreadable pace, no target) is Unsendable with the one thing to fix: the whole workout is
+    refused, never part of it sent. strict is every step carrying a target; it is off only for a
+    plan session the server issued, which _strict_gate holds to what was issued instead.
     """
     if w is None:
         return None
@@ -1574,10 +1580,21 @@ def _valid_workout(w: Any) -> dict[str, Any] | None:
         raise Refused(workout_rules.ONLY_RUNNING)
     if len(json.dumps(w)) > 20_000:
         raise Refused("That workout is too long to send.")
-    problems = workout_rules.validate(w)
+    # Strict, as the editor and the Coach are: every warm-up, run and cool-down says how hard to run
+    # it (a pace, a heart rate, power, or "open" for by feel). The plan's own runs with no target go
+    # in the form the sheet listed ("open": true), which is whole.
+    problems = workout_rules.validate(w, strict=strict)
     if problems:
         raise Unsendable(problems[0]["message"])
     return w
+
+
+def _strict_gate(workout: Mapping[str, Any], issued: Mapping[str, Any] | None) -> None:
+    """The last gate for a plan session's workout: every step carries a target unless the workout is
+    exactly what the server issued for that session (its own runs by feel, as the plan builder wrote them)."""
+    problems = workout_rules.validate(workout, strict=True)
+    if problems and not (issued is not None and _same_steps(workout.get("steps"), issued["steps"])):
+        raise Refused(problems[0]["message"], 200)
 
 
 def _final_steps(name: str, steps: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -1683,7 +1700,7 @@ async def watch_op(body: Mapping[str, Any], today: date) -> tuple[dict[str, Any]
     except ValueError:
         raise Refused("That change has no date.") from None
     try:
-        workout = _valid_workout(body.get("workout"))
+        workout = _valid_workout(body.get("workout"), strict=not sid.startswith(PLAN_ISSUED))
     except Unsendable as exc:
         # Nothing claimed, nothing written: the app shows the fix and the runner sends it again.
         return {"refused": str(exc)}, 200
@@ -1767,6 +1784,8 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
                 issued = s["workout"]
                 if not _same_steps(workout.get("steps"), issued["steps"]):
                     raise Refused("This workout doesn't match your plan. Make the plan again, then send it.")
+            if sid.startswith(PLAN_ISSUED):
+                _strict_gate(workout, s["workout"] if s is not None and s["source"] == "stored" and not taken_off else None)
             name = training_plan.tagged(str(workout["name"]), label) if label else str(workout["name"])
             wid, sched = await _make(op_id, name, workout["steps"], workout.get("description"), day, person, made)
             return {"synced": False}, wid, sched
@@ -1797,6 +1816,8 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
         # The new version went on in an earlier try: only the old one is left to take off.
         name, steps, description = "", [], None
     elif workout is not None:
+        if sid.startswith(PLAN_ISSUED):
+            _strict_gate(workout, s["workout"] if s["source"] == "stored" else None)
         name, steps, description = str(workout["name"]), workout["steps"], workout.get("description")
     elif pid.startswith("adjust:"):
         return await _adjust(person, op_id, pid, plan, s, day, label, made, today)

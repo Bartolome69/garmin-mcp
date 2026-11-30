@@ -5309,6 +5309,41 @@
     ]
    },
    {
+    "key": "hr_range_flat",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Reps",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 1000,
+       "pace": null,
+       "hr": [
+        150,
+        150
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       0
+      ],
+      "code": "hr_range",
+      "field": "target",
+      "step": "the run",
+      "message": "Make the heart rate range for the run wider."
+     }
+    ]
+   },
+   {
     "key": "pace_and_hr",
     "strict": false,
     "workout": {
