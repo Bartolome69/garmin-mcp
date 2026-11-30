@@ -37,11 +37,12 @@ async function draw(vm: PlanVM, { scheme = 'dark' as 'dark' | 'light', tab = 'We
   return { ...utils, a };
 }
 
-async function drawSession(id: string, { coach = false, scheme = 'dark' as 'dark' | 'light', vm = PERSONA_PLAN } = {}) {
+// `adjust` is the flag session_adjust: the Easier / Harder row is out of the screen unless it is on (milestone 14).
+async function drawSession(id: string, { coach = false, scheme = 'dark' as 'dark' | 'light', vm = PERSONA_PLAN, adjust = true } = {}) {
   const send = jest.fn(), move = jest.fn(), swap = jest.fn(), skip = jest.fn(), resend = jest.fn(), remove = jest.fn(), trouble = jest.fn();
   function Harness() {
     const [step, setStep] = require('react').useState(0);
-    return <SessionDetailView session={findSession(vm, id)!} basis={vm.basis} coach={coach} step={step} onStep={setStep}
+    return <SessionDetailView session={findSession(vm, id)!} basis={vm.basis} coach={coach} step={step} onStep={setStep} adjust={adjust}
       actions={{ send, move, swap, skip, resend, remove, trouble }} />;
   }
   const utils = await render(<ThemeProvider initial={scheme}><Harness /></ThemeProvider>);
@@ -332,6 +333,15 @@ describe(`Session detail on ${os}`, () => {
     expect(screen.getAllByText('5:27–6:10')).toHaveLength(2);
     expect(screen.getByText('Based on your 10K of 43:30 (12 Oct)')).toBeTruthy();
     expect(screen.getByLabelText('Not on your watch')).toBeTruthy();
+  });
+
+  it('with the flag session_adjust off, which is the default, there is no Easier or Harder on the session', async () => {
+    await drawSession('2026-12-02-intervals', { adjust: false });
+    expect(screen.queryByTestId('adjust')).toBeNull();
+    expect(screen.queryByTestId('button-Easier')).toBeNull();
+    expect(screen.queryByTestId('button-Harder')).toBeNull();
+    expect(screen.getByTestId('steps')).toBeTruthy();   // the steps and Move, Swap, Skip are still there
+    expect(screen.getByTestId('button-Move')).toBeTruthy();
   });
 
   it('Easier and Harder step the targets 2% with the shared pace engine', async () => {

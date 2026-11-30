@@ -37,3 +37,14 @@ describe('flags from the server', () => {
     expect(parseFlags(null)).toBe(DEFAULT_FLAGS);
   });
 });
+
+describe('session_adjust', () => {
+  // The session screen's Easier / Harder row is out of the app (milestone 14); the flag brings it back in one line.
+  it('is off by default, and on only when the server says exactly true', () => {
+    expect(DEFAULT_FLAGS.session_adjust).toBe(false);
+    expect(parseFlags({}).session_adjust).toBe(false);
+    expect(parseFlags({ session_adjust: 'yes' }).session_adjust).toBe(false);
+    expect(parseFlags({ session_adjust: 1 }).session_adjust).toBe(false);
+    expect(parseFlags({ session_adjust: true }).session_adjust).toBe(true);
+  });
+});

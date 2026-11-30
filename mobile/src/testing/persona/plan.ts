@@ -4,8 +4,9 @@
 // reads this file: its sample data is dated from the device (features/sample/), and the
 // numbers here are not the sample's. Pace targets are the shared engine's answers
 // for that 10K (domain/paces.ts, the server's twin), as the server would send them.
-import { addDays, DAYS, parseDate, weekday } from '../../domain/format';
+import { addDays, DAYS, mmss, parseDate, weekday } from '../../domain/format';
 import { paces } from '../../domain/paces';
+import { received } from '../../domain/workout';
 import type { PlanDay, PlanSession, PlanVM, PlanWeek, SessionDetail, StepItem, StepRow } from '../../features/plan/model';
 import type { SessionType, StructurePart, WatchState } from '../../features/today/model';
 
@@ -60,6 +61,20 @@ const parts = (wu: number, reps: number, work: number, rec: number, cd: number):
   { part: 'cd', weight: cd },
 ];
 
+const range = (r: [number, number]): [string, string] => [mmss(r[0]), mmss(r[1])];
+
+// What the server sends with a session: its steps as Garmin has them (daash.workout.v1, received form).
+const TEMPO_WORKOUT = received({ schema: 'daash.workout.v1', name: '3 × 2 km at threshold', sport: 'running', steps: [
+  { type: 'warmup', duration_seconds: 900, pace: range(Z.easy) },
+  { type: 'repeat', times: 3, steps: [{ type: 'interval', distance_meters: 2000, pace: range(Z.threshold) }, { type: 'recovery', duration_seconds: 120 }] },
+  { type: 'cooldown', duration_seconds: 600, pace: range(Z.easy) },
+] });
+const TEN_BY_400_WORKOUT = received({ schema: 'daash.workout.v1', name: '10 × 400 m at interval', sport: 'running', steps: [
+  { type: 'warmup', duration_seconds: 900, pace: range(Z.easy) },
+  { type: 'repeat', times: 10, steps: [{ type: 'interval', distance_meters: 400, pace: range(Z.vo2) }, { type: 'recovery', distance_meters: 200 }] },
+  { type: 'cooldown', duration_seconds: 600, pace: range(Z.easy) },
+] });
+
 const TEMPO: SessionDetail = {
   meta: 'Fri 27 Nov · 10 km · about 52 min',
   structure: parts(15, 3, 9, 2, 10),
@@ -73,6 +88,7 @@ const TEMPO: SessionDetail = {
     cool(10),
   ] as StepItem[],
   adjustable: true,
+  workout: TEMPO_WORKOUT,
 };
 
 const TEN_BY_400: SessionDetail = {
@@ -88,6 +104,7 @@ const TEN_BY_400: SessionDetail = {
     cool(10),
   ],
   adjustable: true,
+  workout: TEN_BY_400_WORKOUT,
 };
 
 const easyDetail = (date: string, km: number, min: number): SessionDetail => ({

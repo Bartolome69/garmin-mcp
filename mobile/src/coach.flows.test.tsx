@@ -47,7 +47,9 @@ import { NotSignedIn } from './api/client';
 import { numbersIn, numbersOfPayload } from './domain/replyGuard';
 import type { CoachApi } from './features/coach/api';
 import { STOPPED } from './features/coach/CoachProvider';
-import { FakeCoach } from './features/coach/fake';
+import { coachWorkout, FakeCoach } from './features/coach/fake';
+import { efforts } from './domain/paces';
+import { received, stepLines } from './domain/workout';
 import type { CoachEvent } from './features/coach/sse';
 import { PERSONA_PLAN } from './testing/persona/plan';
 import RUNS from './features/run/runs.fixture.json';
@@ -266,15 +268,69 @@ describe('3. A proposal', () => {
     await fireEvent.press(card.getByTestId('button-Do it in Plan'));
     expect(await screen.findByTestId('week-title')).toBeTruthy();
   });
-  it('a new workout the server can’t describe is built in Plan’s builder', async () => {
+  it('a new workout the server can’t describe opens the workout editor in Plan', async () => {
     await openCoach(new FakeCoach({ messages: [
       { id: 1, role: 'user', text: 'Add strides on Saturday', status: 'sent', at: nowS() },
       { id: 2, role: 'action', text: 'Create “Easy 6 km + strides” on Sat 28 Nov.', status: 'pending', tool: 'create_workout', at: nowS() },
     ] }));
     const card = within(await screen.findByTestId('proposal-2'));
-    expect(card.getByTestId('proposal-hint-2')).toHaveTextContent(/^Build this workout in Plan/);
-    await fireEvent.press(card.getByTestId('button-Build it in Plan'));
+    expect(card.getByTestId('proposal-hint-2')).toHaveTextContent(/^Open the workout editor in Plan/);
+    await fireEvent.press(card.getByTestId('button-Open the workout editor'));
     expect(await screen.findByTestId('builder')).toBeTruthy();
+    expect(screen.getByTestId('type-intervals')).toBeTruthy();         // the editor's types: nothing was read from the card's words
+  });
+});
+
+describe('3b. A workout the Coach made', () => {
+  it('asks the Coach, reviews its steps in the editor, sends them through the confirm sheet, and the Coach is told it was sent', async () => {
+    // The Coach builds with the runner's paces, as the server does (the persona's 10K of 43:30).
+    const mine = efforts(10, 2610);
+    const fake = new FakeCoach({ efforts: mine });
+    const garmin = new FakeGarmin();
+    await openCoach(fake, garmin);
+    await ask('Make me a workout: threshold, 3 times 2 km');
+    const card = within(await screen.findByTestId(/^proposal-\d+$/));
+    // Nothing is sent before the runner has seen the steps.
+    expect(garmin.sent).toHaveLength(0);
+    await fireEvent.press(card.getByTestId('button-Review the workout'));
+    expect(await screen.findByTestId('builder')).toBeTruthy();
+    // It is held by the editor: the chips say what the Coach built, and the title is its structure.
+    expect(within(screen.getByTestId('builder')).getByText('3 × 2 km at threshold')).toBeTruthy();
+    expect(screen.getByTestId('chip-reps')).toHaveTextContent('3 ×');
+    expect(screen.getByTestId('chip-rep.length')).toHaveTextContent('2 km');
+    await fireEvent.press(screen.getByTestId('button-Save and send'));
+    const sheet = await screen.findByTestId('confirm-sheet');
+    const listed = within(screen.getByTestId('confirm-steps')).getAllByText(/./).map((n) => n.props.children as string);
+    expect(listed).toEqual(stepLines(coachWorkout(mine)).map((l) => l.text));
+    expect(listed[0]).toBe('Warm-up · 10 min · 5:27–6:10 /km');
+    await fireEvent.press(within(sheet).getByTestId('button-Confirm and send'));
+    await act(async () => { await queue!.pump(); });
+    // What Garmin got is the workout the sheet listed.
+    expect(garmin.sent).toHaveLength(1);
+    expect(garmin.sent[0].workout).toEqual(coachWorkout(mine));
+    // The Coach's card is settled and the server is told it was applied, not confirmed.
+    await act(async () => { await queue!.pump(); });
+    expect(fake.decisions).toEqual([[expect.any(String), 'applied']]);
+  });
+
+  it('a workout the Coach made that the editor can’t hold is listed as it is, and sent unchanged', async () => {
+    const pyramid = received({ schema: 'daash.workout.v1', name: 'Fartlek 6 × 2 min', sport: 'running', steps: [
+      { type: 'warmup', duration_seconds: 600, pace: ['5:39', '6:23'] },
+      { type: 'repeat', times: 6, steps: [{ type: 'interval', duration_seconds: 120, open: true, note: 'Hard' }, { type: 'recovery', duration_seconds: 60 }] },
+      { type: 'cooldown', duration_seconds: 600, pace: ['5:39', '6:23'] }] });
+    const garmin = new FakeGarmin();
+    await openCoach(new FakeCoach({ messages: [
+      { id: 1, role: 'user', text: 'A fartlek please', status: 'sent', at: nowS() },
+      { id: 2, role: 'action', text: 'Add Fartlek 6 × 2 min.', status: 'pending', tool: 'create_workout', at: nowS(), workout: pyramid, date: '2026-12-02' },
+    ] }), garmin);
+    await fireEvent.press(within(await screen.findByTestId('proposal-2')).getByTestId('button-Review the workout'));
+    expect(await screen.findByTestId('review-steps')).toBeTruthy();
+    expect(screen.getByTestId('step-line-2')).toHaveTextContent('Run · 2 min · by feel · Hard');
+    await fireEvent.press(screen.getByTestId('button-Save and send'));
+    await fireEvent.press(within(await screen.findByTestId('confirm-sheet')).getByTestId('button-Confirm and send'));
+    await act(async () => { await queue!.pump(); });
+    expect(garmin.sent[0].workout).toEqual(pyramid);
+    expect(garmin.sent[0].date).toBe('2026-12-02');
   });
 });
 

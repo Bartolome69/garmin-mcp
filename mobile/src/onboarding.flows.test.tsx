@@ -189,7 +189,7 @@ describe('1. The app\'s first screen', () => {
   it('a runner who hasn\'t onboarded goes to the welcome', async () => {
     await renderRouter(app(db, garmin()), { initialUrl: '/' });
     expect(await screen.findByTestId('welcome')).toBeTruthy();
-    expect(screen.getByTestId('button-Try building a session')).toBeTruthy();
+    expect(screen.getByTestId('button-Try the workout editor')).toBeTruthy();
     expect(screen.getByTestId('button-Set up my plan')).toBeTruthy();
     expect(screen.getByTestId('sign-in')).toBeTruthy();
   });
@@ -241,11 +241,18 @@ describe('2. Onboarding → first workout lands', () => {
     const g = garmin();
     await renderRouter(app(db, g), { initialUrl: '/' });
 
-    // Welcome → try the builder, no account: the example read on the phone, paces from a 10K of 45:00.
-    await press('button-Try building a session');
+    // Welcome → try the editor, no account: a template with its chips, paces from a 10K of 45:00.
+    await press('button-Try the workout editor');
     expect(await screen.findByTestId('builder')).toBeTruthy();
-    expect(screen.getByText('Type a session. Paces use a 10K of 45:00 until you connect a watch.')).toBeTruthy();
-    expect(screen.getByTestId('builder-input').props.value).toBe('5x1km at threshold, 2 min easy');
+    expect(screen.getByTestId('paces')).toHaveTextContent(/Paces from a 10K of 45:00 until you connect a watch\./);
+    for (const k of ['easy', 'tempo', 'intervals', 'long', 'strides', 'hills']) expect(screen.getByTestId(`type-${k}`)).toBeTruthy();
+    expect(screen.getByTestId('estimate')).toHaveTextContent(/^9\.9 km · about 53 min$/);
+    await press('chip-reps');
+    await press('reps-more');
+    expect(screen.getByTestId('estimate')).toHaveTextContent(/^11\.\d km · about (59|1 h \d+) min$/);   // live totals
+    expect(screen.queryByTestId('button-Easier')).toBeNull();
+    expect(screen.queryByTestId('button-Harder')).toBeNull();
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);          // nothing is typed
     expect(screen.queryByTestId('button-Save and send')).toBeNull();   // sending needs an account
     const card = within(screen.getByTestId('try-card'));
     expect(card.getByText('Like it? Make a plan that goes to your watch.')).toBeTruthy();

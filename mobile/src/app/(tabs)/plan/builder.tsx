@@ -8,6 +8,7 @@ import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-route
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable } from 'react-native';
 
+import { TEMPLATES } from '../../../features/builder/editor';
 import { EditorView } from '../../../features/builder/EditorView';
 import { buildProposal } from '../../../features/builder/model';
 import { useEditor } from '../../../features/builder/useEditor';
@@ -21,7 +22,7 @@ import { Text } from '../../../ui/Text';
 import { localToday } from '../../../data/today';
 
 export default function BuilderScreen() {
-  const { id, coach: coachId } = useLocalSearchParams<{ id?: string; coach?: string }>();
+  const { id, coach: coachId, start } = useLocalSearchParams<{ id?: string; coach?: string; start?: string }>();
   const plan = usePlan();
   const watch = useWatch();
   const coach = useCoachOptional();
@@ -33,6 +34,8 @@ export default function BuilderScreen() {
   const message = coachId ? coach?.messages.find((m) => m.id === coachId) ?? null : null;
   const ed = useEditor({
     vm, today: vm?.today ?? localToday(), replacing, ops: watch.ops,
+    // ?start=intervals opens on that type's template (a link from Today or a test), else the types are shown first.
+    start: TEMPLATES.find((k) => k === start) ?? null,
     review: message?.workout ? { workout: message.workout, date: message.date ?? null } : null,
   });
   const [submitted, setSubmitted] = useState<string | null>(null);

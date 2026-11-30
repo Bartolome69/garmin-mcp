@@ -193,7 +193,11 @@ describe('3. Send fails → Resend', () => {
     const sheet = within(await screen.findByTestId('confirm-sheet'));
     expect(sheet.getByText('Send to Forerunner 965?')).toBeTruthy();
     expect(sheet.getByLabelText('Wed 2 Dec, 10 × 400 m, 9.5 km')).toBeTruthy();
-    expect(sheet.getByLabelText('Targets, pace /km')).toBeTruthy();
+    // A session that carries its steps lists them, as Garmin receives them, in place of a one-line "Targets".
+    expect(sheet.queryByLabelText('Targets, pace /km')).toBeNull();
+    expect(within(sheet.getByTestId('confirm-steps')).getAllByText(/./).map((n) => n.props.children)).toEqual([
+      'Warm-up · 15 min · 5:27–6:10 /km', '10 ×', 'Run · 400 m · 4:02–4:12 /km', 'Recover · 200 m · jog', 'Cool-down · 10 min · 5:27–6:10 /km',
+    ]);
     expect(sheet.getByLabelText('Replaces, nothing')).toBeTruthy();
     await fireEvent.press(sheet.getByTestId('button-Confirm and send'));
 

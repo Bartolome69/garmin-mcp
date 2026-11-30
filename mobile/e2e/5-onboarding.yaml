@@ -1,4 +1,4 @@
-# Onboarding → first workout lands. A fresh install: the welcome, the try builder,
+# Onboarding → first workout lands. A fresh install: the welcome, the try editor,
 # the goal, the import (the development build reads the persona's 12 weeks), the
 # plan, week 1 through the watch confirm, the landing, then the notification ask.
 appId: run.daash.app
@@ -6,7 +6,13 @@ appId: run.daash.app
 - launchApp:
     clearState: true
 - assertVisible: { id: "button-Set up my plan" }
-- tapOn: { id: "button-Try building a session" }
+- tapOn: { id: "button-Try the workout editor" }
+# The editor opens on Intervals: pick a type, change a value, then make an account.
+- assertVisible: "5 × 1 km at threshold"
+- tapOn: { id: "type-intervals" }
+- tapOn: { id: "chip-reps" }
+- tapOn: { id: "reps-more" }
+- assertVisible: "6 × 1 km at threshold"
 - assertVisible: "Like it? Make a plan that goes to your watch."
 - tapOn: { id: "button-Create free account" }
 - assertVisible: "What are you training for?"

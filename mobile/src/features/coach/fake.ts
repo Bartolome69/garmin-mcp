@@ -9,7 +9,7 @@
 import { Offline } from '../../api/client';
 import { localToday } from '../../data/today';
 import { addDays, DAYS, parseDate, weekday } from '../../domain/format';
-import { defaultEfforts } from '../../domain/paces';
+import { defaultEfforts, type Efforts } from '../../domain/paces';
 import { received, type WorkoutV1 } from '../../domain/workout';
 import { setLength, setReps, template, toWorkout } from '../builder/editor';
 import { SAMPLE_READINESS } from '../sample/readiness';
@@ -52,14 +52,14 @@ type Pending = { tool: string; text: string; request?: { kind: 'easier' }; worko
 type Script = { tools: [string, string][]; text: string; chart?: InlineChart; pending?: Pending; memory?: { kind: string; text: string } };
 
 /** The workout the stand-in Coach builds: daash.workout.v1 as Garmin would receive it, 3 × 2 km at threshold. */
-export function coachWorkout(): WorkoutV1 {
+export function coachWorkout(found: Efforts = defaultEfforts()): WorkoutV1 {
   const state = setLength(setReps(template('intervals'), 3), 'rep', { by: 'distance', metres: 2000 });
-  return received(toWorkout(state, defaultEfforts()));
+  return received(toWorkout(state, found));
 }
 
 const last = peaks.length - 1;
 /** The persona's replies, chosen by what's asked. */
-export function scriptFor(body: SendBody): Script {
+export function scriptFor(body: SendBody, found: Efforts = defaultEfforts()): Script {
   const t = body.text.toLowerCase();
   if (body.context?.kind === 'run' || /\brep\b|wednesday|run club/.test(t)) {
     return { tools: [['get_activity_details', 'Looking at the run']], chart: REP_HR_CHART,
@@ -77,7 +77,7 @@ export function scriptFor(body: SendBody): Script {
       pending: { tool: 'easier', text: `Make today easier: ${op.what} becomes ${op.after.title}.`, request: { kind: 'easier' } } };
   }
   if (/\b(make|build|create)\b.*\b(workout|session)\b|\bworkout\b/.test(t)) {
-    const workout = coachWorkout();
+    const workout = coachWorkout(found);
     return { tools: [['get_plan', 'Reading your plan']],
       text: 'Threshold is the next step in your block, so I’ve built 3 × 2 km at threshold with 2 min jog between. Review the steps, change anything, then send it or leave it.',
       pending: { tool: 'create_workout', text: `Add ${workout.name} to your plan.`, workout, date: addDays(localToday(), 1) } };
@@ -110,6 +110,8 @@ export type FakeCoachOptions = {
   offlineThread?: boolean;
   /** /new fails (offline): the thread stays on the server. */
   clearFails?: boolean;
+  /** The paces the Coach builds workouts with: the runner's, as the server would. Default: a 10K of 45:00. */
+  efforts?: Efforts;
 };
 
 type Failure = 'offline' | 'cap' | 'error' | 'drop';
@@ -127,6 +129,7 @@ export class FakeCoach implements CoachApi {
   private releases: (() => void)[] = [];
   offlineThread: boolean;
   clearFails: boolean;
+  private found: Efforts;
 
   constructor(o: FakeCoachOptions = {}) {
     this.messages = [...(o.messages ?? [])];
@@ -135,6 +138,7 @@ export class FakeCoach implements CoachApi {
     this.hold = !!o.hold;
     this.offlineThread = !!o.offlineThread;
     this.clearFails = !!o.clearFails;
+    this.found = o.efforts ?? defaultEfforts();
     this.nextId = 100 + this.messages.length;
   }
 
@@ -151,7 +155,7 @@ export class FakeCoach implements CoachApi {
     const failure = this.failures.shift();
     if (failure === 'offline') throw new Offline();
     if (failure === 'cap') throw new CoachLimitReached('That’s today’s limit of 10 messages. It resets at midnight.');
-    const s = scriptFor(body);
+    const s = scriptFor(body, this.found);
     const userId = String(this.nextId++);
     const id = String(this.nextId++);
     this.messages.push({ id: userId, role: 'user', text: body.text, status: 'sent' });

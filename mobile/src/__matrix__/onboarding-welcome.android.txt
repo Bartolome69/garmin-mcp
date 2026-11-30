@@ -8,11 +8,11 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 header "Plan the run. Send it to your watch."
-text "Build a session in plain words and see it as steps. No account needed to try."
+text "Pick a session, tune it and see the steps. No account needed to try."
 text "Tempo"
 text "example"
-text "5 × 1 km at threshold, 2 min easy"
-image "Session structure: Warm-up, 5 × 1 km with 2 min easy between, Cool-down"
-button "Try building a session"
+text "5 × 1 km at threshold, 2 min jog"
+image "Session structure: Warm-up, 5 × 1 km with 2 min jog between, Cool-down"
+button "Try the workout editor"
 button "Set up my plan"
 button "Sign in"
