@@ -16,11 +16,11 @@ const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 // packages are only font files.
 const EXPO_GO: (string | RegExp)[] = [
   'expo', 'expo-asset', 'expo-constants', 'expo-crypto', 'expo-font', 'expo-linking', 'expo-notifications', 'expo-router',
-  'expo-secure-store', 'expo-splash-screen', 'expo-sqlite', 'expo-status-bar', 'expo-symbols', 'expo-system-ui',
+  'expo-secure-store', 'expo-sharing', 'expo-splash-screen', 'expo-sqlite', 'expo-status-bar', 'expo-symbols', 'expo-system-ui',
   'expo-updates', 'expo-web-browser', '@expo/metro-runtime', /^@expo-google-fonts\//,
   'react', 'react-dom', 'react-native', 'react-native-web',
   'react-native-svg', 'react-native-reanimated', 'react-native-worklets', 'react-native-gesture-handler',
-  'react-native-screens', 'react-native-safe-area-context', '@react-native-segmented-control/segmented-control',
+  'react-native-screens', 'react-native-safe-area-context', 'react-native-view-shot', '@react-native-segmented-control/segmented-control',
 ];
 // Native modules the app's own code may ask for, always through requireOptionalNativeModule
 // with a fallback: the widget bridge (mobile/native/widgets, needs the App Store / Play build).

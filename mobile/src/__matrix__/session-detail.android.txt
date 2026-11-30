@@ -8,6 +8,7 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 text "Tempo"
+button "Share this run as an image"
 header "Tempo 3 × 10 min"
 text "Tue 2 Feb · 12.1 km · about 1 h 01 min"
 image "Session structure: Warm-up 15 min, 3 × 10 min · 2 min recover, Cool-down 10 min"
@@ -34,6 +35,7 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 text "Tempo"
+button "Share this run as an image"
 header "Tempo 3 × 10 min"
 text "Tue 2 Feb · 12.1 km · about 1 h 01 min"
 image "Session structure: Warm-up 15 min, 3 × 10 min · 2 min recover, Cool-down 10 min"

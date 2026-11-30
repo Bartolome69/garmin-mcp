@@ -2,7 +2,9 @@
 // never a health value in a payload. The app has no analytics backend wired yet;
 // events go to a sink that a later milestone points at PostHog. Tests swap the sink.
 
-export type EventName = 'paywall_viewed' | 'trial_started';
+export type EventName = 'paywall_viewed' | 'trial_started' | 'share_session';
+// share_session: { where: 'session' | 'today' | 'tomorrow', include_targets: boolean }. Not "include_paces":
+// the filter below drops any key with "pace" in it, which is the point of it.
 
 /** What an event may carry: where it came from and what was chosen. Never a health value. */
 export type EventProps = Record<string, string | number | boolean>;
