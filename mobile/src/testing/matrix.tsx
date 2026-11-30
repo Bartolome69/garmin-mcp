@@ -10,6 +10,7 @@
 //
 // Every cell must hold:
 //   - one brand fill on a screen with a primary action, at most one otherwise, none behind a sheet;
+//   - the "Sample data" strip above the screen while sample data is on, and not otherwise;
 //   - no red anywhere else: no red words, icons or rings (milestone 14; a11y.ts redMarks);
 //   - no scalable text in a box of fixed height (it clips at 200%);
 //   - every control (anything that answers a press, a switch or a text field, role or not) at
@@ -31,6 +32,7 @@ import { Platform } from 'react-native';
 
 import { a11yElements, brandFills, clipped, coachSurfaces, headerTitle, line, locate, plainNumbers, redMarks, sharedNames, smallTargets, truncated, unnamed } from './a11y';
 import { openScreen, SCREENS, screenRoutes, setWindow, STATE_SCREENS, type ScreenCase } from './screens';
+import { sampleData } from '../data/sample';
 import { MIN_TOUCH } from '../ui/Button';
 
 const DIR = path.join(__dirname, '..', '__matrix__');
@@ -108,6 +110,9 @@ function cases(group: string) {
       if (clip.length) problems.push(`${where}: clipped ${clip.join('; ')}`);
       if (small.length) problems.push(`${where}: under ${MIN_TOUCH}: ${small.join('; ')}`);
       if (coachBits.length) problems.push(`${where}: Coach off but shows ${coachBits.join('; ')}`);
+      // The "Sample data" strip is above every screen while the sample shows, and nowhere else.
+      const strip = !!screen.queryByTestId('sample-banner');
+      if (strip !== sampleData()) problems.push(`${where}: the sample strip is ${strip ? 'there' : 'missing'} while sample data is ${sampleData() ? 'on' : 'off'}`);
       const els = a11yElements(front);
       const nameless = unnamed(els), twice = sharedNames(els);
       if (nameless.length) problems.push(`${where}: no name: ${nameless.join('; ')}`);
@@ -116,6 +121,7 @@ function cases(group: string) {
       const title = headerTitle(front);
       const body = [
         `brand fills: ${fills}${c.sheet ? ` (behind the sheet: ${behindFills} on ${behind.length} screen${behind.length === 1 ? '' : 's'})` : ''}`,
+        `sample data strip: ${strip ? 'shown' : 'none'}`,
         `red outside the primary: ${reds.length ? reds.join('; ') : 'none'}`,
         `clipped: ${clip.length ? clip.join('; ') : 'none'}`,
         `cut to lines: ${truncated(front).join('; ') || 'none'}`,

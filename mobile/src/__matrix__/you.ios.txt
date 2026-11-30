@@ -2,15 +2,12 @@
 # /you
 
 ## light · 100% · Coach on | light · 200% · Coach on
-brand fills: 1
+brand fills: 0
+sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
 header "You"
-text "COROS"
-text "Reconnect needed · last synced Tue"
-text "Your plan is safe. Runs from here wait until it’s back."
-button "Reconnect"
 header "Connections"
 button "Watches and apps, Connected to Garmin"
 header "Coach"
@@ -36,15 +33,12 @@ text "Daash"
 text "Daash is independent and not endorsed by any watch maker."
 
 ## light · 100% · Coach off | light · 200% · Coach off
-brand fills: 1
+brand fills: 0
+sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
 header "You"
-text "COROS"
-text "Reconnect needed · last synced Tue"
-text "Your plan is safe. Runs from here wait until it’s back."
-button "Reconnect"
 header "Connections"
 button "Watches and apps, Connected to Garmin"
 header "Training"
@@ -69,15 +63,12 @@ text "Daash"
 text "Daash is independent and not endorsed by any watch maker."
 
 ## dark · 100% · Coach on | dark · 200% · Coach on
-brand fills: 1
+brand fills: 0
+sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
 header "You"
-text "COROS"
-text "Reconnect needed · last synced Tue"
-text "Your plan is safe. Runs from here wait until it’s back."
-button "Reconnect"
 header "Connections"
 button "Watches and apps, Connected to Garmin"
 header "Coach"
@@ -103,15 +94,12 @@ text "Daash"
 text "Daash is independent and not endorsed by any watch maker."
 
 ## dark · 100% · Coach off | dark · 200% · Coach off
-brand fills: 1
+brand fills: 0
+sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
 header "You"
-text "COROS"
-text "Reconnect needed · last synced Tue"
-text "Your plan is safe. Runs from here wait until it’s back."
-button "Reconnect"
 header "Connections"
 button "Watches and apps, Connected to Garmin"
 header "Training"

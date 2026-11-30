@@ -3,6 +3,7 @@
 
 ## light · 100% · Coach on | dark · 100% · Coach on
 brand fills: 0
+sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: Sleep was 2h under your usual  (2 lines)
@@ -35,6 +36,7 @@ group "Long run, 24, planned"
 
 ## light · 100% · Coach off | dark · 100% · Coach off
 brand fills: 0
+sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
@@ -65,6 +67,7 @@ group "Long run, 24, planned"
 
 ## light · 200% · Coach on | dark · 200% · Coach on
 brand fills: 0
+sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: Sleep was 2h under your usual  (2 lines)
@@ -97,6 +100,7 @@ group "Long run, 24, planned"
 
 ## light · 200% · Coach off | dark · 200% · Coach off
 brand fills: 0
+sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
