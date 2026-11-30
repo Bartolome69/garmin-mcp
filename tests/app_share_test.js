@@ -80,6 +80,24 @@ const SESSIONS = {
   "2026-12-12": INTERVALS("2026-12-12", { name: "Hills", steps: [wu("10 min"), head(4), inRep(step("Run", "90 s", { target: "210–230 W", colour: "hard" })),
     inRep(step("Walk", "", { colour: "rec", kind: "rest" })), cd("10 min")] }),
 };
+const rep = (right, o = {}) => inRep(step("Run", right, { colour: "hard", ...o }));
+const rest = (right) => inRep(step("Rest", right, { colour: "rec", kind: "rest" }));
+// Titles a person might type, with what paces off must leave; and a longer set.
+const TITLES = [
+  ["Tempo 6 km at 4:30/km", "Tempo 6 km"], ["Easy run at 5:30 /km", "Easy run"], ["Steady 10 km at 5:10 min/km", "Steady 10 km"],
+  ["Tempo 5 km @ 4:30 per km", "Tempo 5 km"], ["Tempo 5 km at 4:30/km then strides", "Tempo 5 km then strides"],
+  ["Tempo 250 W", "Tempo"], ["Easy run 165 HR", "Easy run"], ["Sub 3:30 marathon pace", "Sub 3:30 marathon pace"],
+];
+const TITLE_DAY = (i) => `2027-01-${String(10 + i).padStart(2, "0")}`;
+const TITLE_SESSIONS = Object.fromEntries(TITLES.map(([name], i) => [TITLE_DAY(i), base(TITLE_DAY(i), { name, type: "easy", type_label: "Easy", colour: "easy", km: 6, minutes: 33,
+  steps: [step("Run", "6 km")] })]));
+SESSIONS["2026-12-13"] = base("2026-12-13", { name: "Easy 8 km @ 5:30", type: "easy", type_label: "Easy", colour: "easy", km: 8, minutes: 44, units: "mi",
+  steps: [step("Run", "8 km")] });
+SESSIONS["2026-12-14"] = INTERVALS("2026-12-14", { name: "Short reps", km: 9, minutes: 50,
+  steps: [wu("10 min"), head(5), rep("400 m", { target: "3:40–3:50 /km" }), rec("200 m"), rep("200 m"), rest("1 min"), cd("10 min")] });
+SESSIONS["2026-12-15"] = INTERVALS("2026-12-15", { name: "Long set", km: 9, minutes: 50,
+  steps: [wu("10 min"), head(4), rep("400 m"), rec("200 m"), rep("200 m"), rest("1 min"), rep("100 m"), rec("100 m"), cd("10 min")] });
+Object.assign(SESSIONS, TITLE_SESSIONS);
 const SESSION_LINES = {
   "2026-12-01": ["Warm-up 15 min easy", "5 × 1 km hard · 4:05–4:15 /km", "2 min jog between", "Cool-down 10 min easy"],
 };
@@ -275,6 +293,38 @@ const PACE = /\d:\d{2}|bpm|\bHR\b|\d+ W\b/;
     p = await sessionSheet(browser, "2026-12-12");
     s = await sheetOf(p.page);
     check("power on a rep and a rest between", s.lines.includes("4 × 90 s hard · 210–230 W") && s.lines.includes("Rest between"), s.lines);
+    await p.ctx.close();
+
+    console.log("titles a person types: paces off leaves a clean title");
+    for (const [i, [name, want]] of TITLES.entries()) {
+      p = await sessionSheet(browser, TITLE_DAY(i));
+      s = await sheetOf(p.page);
+      check(`paces on keeps "${name}"`, s.title.join(" ") === name, s.title);
+      if (want === name) {
+        check(`"${name}" has no pace, so no toggle and no change`, (await p.page.locator("#share-paces").count()) === 0);
+      } else {
+        await redrawn(p.page, () => p.page.click("#share-paces"));
+        s = await sheetOf(p.page);
+        check(`paces off: "${name}" reads "${want}"`, s.title.join(" ") === want && s.alt.includes(`. ${want}.`) && !s.all.some((t) => PACE.test(t)), [s.title, s.alt]);
+      }
+      await p.ctx.close();
+    }
+    p = await sessionSheet(browser, "2026-12-13");
+    s = await sheetOf(p.page);
+    check("miles, a bare pace in the title follows the distance", same(s.title, ["Easy 5 mi @ 8:51 /mi"]) && !s.all.some((t) => /\bkm\b/.test(t)), s.title);
+    await redrawn(p.page, () => p.page.click("#share-paces"));
+    s = await sheetOf(p.page);
+    check("miles, paces off: no pace left", same(s.title, ["Easy 5 mi"]), s.title);
+    await p.ctx.close();
+
+    console.log("a repeat of more than two steps");
+    p = await sessionSheet(browser, "2026-12-14");
+    s = await sheetOf(p.page);
+    check("one line per step, the target kept, nothing cut", same(s.lines, ["Warm-up 10 min easy", "5 × 400 m hard · 3:40–3:50 /km", "Then 200 m jog", "Then 200 m hard", "Then 1 min rest", "Cool-down 10 min easy"]), s.lines);
+    await p.ctx.close();
+    p = await sessionSheet(browser, "2026-12-15");
+    s = await sheetOf(p.page);
+    check("too long for six lines: it folds back into one", s.lines.length === 3 && s.lines[1].startsWith("4 × 400 m hard, 200 m jog"), s.lines);
     await p.ctx.close();
 
     console.log("a session with ten steps");

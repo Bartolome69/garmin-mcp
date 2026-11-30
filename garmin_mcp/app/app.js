@@ -951,14 +951,36 @@ function shTime(min) {
   if (!min) return null;
   return min < 60 ? `about ${min} min` : `about ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`;
 }
-// A pace or heart rate written into a title ("Easy 8 km @ 5:30") goes with the paces.
+// A pace, heart rate or power written into a title ("Easy 8 km @ 5:30") goes with the paces.
+const SH_CLOCK = "\\d{1,2}:\\d{2}(?:\\s*[–-]\\s*\\d{1,2}:\\d{2})?";
+const SH_PACE_UNIT = "(?:min\\s*\\/\\s*(?:km|mi)|\\/\\s*(?:km|mi)|per\\s+(?:km|mi|mile))";
+const SH_RANGE = "\\d{2,4}(?:\\s*[–-]\\s*\\d{2,4})?";
+const SH_OFF = [
+  // A pace with its unit, and a bare m:ss only after @ or "at" (so a goal time such as "Sub 3:30" stays).
+  new RegExp(`(?:(?:@|\\bat\\b)\\s*)?${SH_CLOCK}\\s*${SH_PACE_UNIT}`, "gi"),
+  new RegExp(`(?:@|\\bat\\b)\\s*${SH_CLOCK}(?![\\d:])`, "gi"),
+  new RegExp(`(^|[^\\w.:])(?:(?:@|\\bat\\b)\\s*)?${SH_RANGE}\\s*(?:bpm|HR)\\b`, "gi"),
+  new RegExp(`(^|[^\\w.:])(?:(?:@|\\bat\\b)\\s*)?HR\\s*${SH_RANGE}(?![\\w:])`, "gi"),
+  new RegExp(`(^|[^\\w.:])(?:(?:@|\\bat\\b)\\s*)?${SH_RANGE}\\s*(?:W|[Ww]atts?)\\b`, "g"),
+];
 function shTitle(name, paces, mi) {
   let t = String(name || "Workout").replace(/^Race:\s*/i, "");
   if (!paces) {
-    t = t.replace(/\s*[@·–-]?\s*\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?\s*(?:\/(?:km|mi))?/g, "")
-      .replace(/\s*[@·–-]?\s*(?:HR\s*)?\d{2,3}(?:\s*[–-]\s*\d{2,3})?\s*bpm\b/gi, "")
-      .replace(/\s*[@·–-]?\s*\bHR\s*\d{2,3}(?:\s*[–-]\s*\d{2,3})?/gi, "")
-      .replace(/\(\s*\)/g, "").replace(/\s*[@·–,-]+\s*$/, "");
+    // Each removed span leaves a space, so neighbouring words never fuse; then the loose ends go.
+    // (No look-behind: an iOS 15 Safari PWA does not parse one.)
+    for (const re of SH_OFF) t = t.replace(re, (_, lead) => `${typeof lead === "string" ? lead : ""} `);
+    t = t.replace(new RegExp(`(^|[^\\w:])${SH_PACE_UNIT}`, "gi"), "$1 ").replace(/\(\s*\)/g, " ");
+    t = t.replace(/\s+/g, " ").replace(/(\s[·–-])(?:\s[·–-])+(?=\s|$)/g, "$1").trim();
+    let before;
+    do {
+      before = t;
+      t = t.replace(/(?:^|\s)(?:@|at|in|for|with)$/i, "").replace(/\s*[·–,:-]+$/, "").trim();
+    } while (t !== before);
+    if (!t) t = "Workout";
+  } else if (mi && !/\/\s*km/.test(t) && /\d\s*km\b/.test(t)) {
+    // "Easy 8 km @ 5:30" is a kilometre pace beside a distance now in miles.
+    t = t.replace(new RegExp(`((?:@|\\bat\\b)\\s*)(${SH_CLOCK})(?![\\d:]|\\s*(?:min|per|\\/))`, "gi"),
+      (_, lead, span) => `${lead}${shMilesTarget(`${span} /km`)}`);
   }
   if (mi) t = shMilesText(t);
   return t.replace(/\s+/g, " ").trim();
@@ -1010,7 +1032,7 @@ function shLines(d, paces, mi) {
     if (role === "rest") return { t: shCap(`${a ? a + " " : ""}rest`), role: "rec" };
     return { t: work(s, true), role: "work", plain: !effort && !target(s), raw: s.right };
   };
-  const group = (g) => {
+  const group = (g, expand) => {
     const steps = g.steps, leaves = steps.filter((s) => !s.repeat);
     const hard = leaves.filter((s) => shRole(s) === "work"), soft = leaves.filter((s) => shRole(s) === "rec" || shRole(s) === "rest");
     if (!strength && steps.length === 1 && leaves.length === 1) {
@@ -1022,9 +1044,19 @@ function shLines(d, paces, mi) {
       return [{ t: `${g.repeat} × ${work(hard[0], true)}`, role: "work" },
         { t: shCap(`${a ? a + " " : ""}${shRole(soft[0]) === "rest" ? "rest" : "jog"} between`), role: "rec" }];
     }
+    if (expand && !strength && steps.length >= 3 && !steps.some((x) => x.repeat)) {
+      // A longer set reads as one line per step, the repeat count leading the first.
+      return steps.map((x, i) => {
+        const one = leaf(x);
+        return i === 0 ? { ...one, t: `${g.repeat} × ${one.t}`, plain: false } : { ...one, t: `Then ${one.t.charAt(0).toLowerCase()}${one.t.slice(1)}`, plain: false };
+      });
+    }
     return [{ t: `${g.repeat} × ${steps.map(part).join(", ")}`, role: "work" }];
   };
-  const lines = shTree(d.steps || []).flatMap((s) => (s.repeat ? group(s) : [leaf(s)]));
+  const build = (expand) => shTree(d.steps || []).flatMap((s) => (s.repeat ? group(s, expand) : [leaf(s)]));
+  // The card holds six lines: a long set is spelled out only while it fits, else it folds into one line.
+  let lines = build(true);
+  if (lines.length > 6) lines = build(false);
   // A single line that only says the total again is no structure at all.
   if (lines.length === 1 && lines[0].plain) {
     const km = /^([\d.]+) km$/.exec(lines[0].raw || ""), min = /^(\d+) min$/.exec(lines[0].raw || "");
