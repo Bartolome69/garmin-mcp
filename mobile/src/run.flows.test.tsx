@@ -10,7 +10,6 @@ import type { ReactNode } from 'react';
 
 import TabsLayout from './app/(tabs)/_layout';
 import CoachIndex from './app/(tabs)/coach/index';
-import CrewIndex from './app/(tabs)/crew/index';
 import PlanBuilder from './app/(tabs)/plan/builder';
 import PlanRun from './app/(tabs)/plan/run/[id]';
 import PlanLayout from './app/(tabs)/plan/_layout';
@@ -66,7 +65,6 @@ function app(garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
     '(tabs)/plan/run/[id]': PlanRun,
     '(tabs)/plan/session/[id]': PlanSession,
     '(tabs)/coach/index': CoachIndex,
-    '(tabs)/crew/index': CrewIndex,
     '(tabs)/you/_layout': YouLayout,
     '(tabs)/you/index': YouIndex,
     'watch/confirm': WatchConfirm,

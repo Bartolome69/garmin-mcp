@@ -7,6 +7,8 @@ import { renderRouter, screen } from 'expo-router/testing-library';
 import { Platform, StyleSheet } from 'react-native';
 import type { ReactNode } from 'react';
 
+import { all } from './testing/a11y';
+import { routeFiles } from './testing/screens';
 import { memoryStore } from './features/watch/store';
 import { FakeGarmin } from './features/watch/transport';
 import { WatchProvider } from './features/watch/WatchProvider';
@@ -16,7 +18,6 @@ import { ThemeProvider, type Appearance } from './theme/ThemeProvider';
 import { colors } from './theme/tokens';
 import TabsLayout from './app/(tabs)/_layout';
 import CoachIndex from './app/(tabs)/coach/index';
-import CrewIndex from './app/(tabs)/crew/index';
 import PlanLayout from './app/(tabs)/plan/_layout';
 import PlanIndex from './app/(tabs)/plan/index';
 import TodayLayout from './app/(tabs)/today/_layout';
@@ -40,7 +41,6 @@ function routes(appearance: Appearance, coach: boolean) {
     '(tabs)/plan/_layout': PlanLayout,
     '(tabs)/plan/index': PlanIndex,
     '(tabs)/coach/index': CoachIndex,
-    '(tabs)/crew/index': CrewIndex,
     '(tabs)/you/_layout': YouLayout,
     '(tabs)/you/index': YouIndex,
   };
@@ -67,5 +67,31 @@ describe.each(['dark', 'light'] as const)(`shell on ${Platform.OS}, %s`, (appear
   it('opens the Coach with coach_enabled on', async () => {
     await renderRouter(routes(appearance, true), { initialUrl: '/coach' });
     expect(await screen.findByTestId('coach')).toBeTruthy();
+  });
+
+  // Milestone 14: four tabs (three with the Coach off), each with its label showing whether
+  // it's selected or not. Android's Material 3 bar hides unselected labels from four tabs up
+  // unless it's told 'labeled'; iOS always shows them.
+  it.each([[true, ['Today', 'Plan', 'Coach', 'You']], [false, ['Today', 'Plan', 'You']]] as const)(
+    'has a labelled tab for each of its tabs (Coach %s)', async (coach, labels) => {
+      await renderRouter(routes(appearance, coach), { initialUrl: '/today' });
+      await screen.findByTestId('today');
+      const tabs = all(screen.toJSON()).filter((n) => /^RNSTabsScreen/.test(n.type) && n.props.hidden !== true);
+      expect(tabs.map((t) => t.props.title)).toEqual([...labels]);
+      for (const t of tabs) {
+        expect(t.props.labelVisibilityMode).toBe('labeled');
+        if (Platform.OS === 'android') expect(t.props.standardAppearance.tabBarItemLabelVisibilityMode).toBe('labeled');
+      }
+    });
+});
+
+describe('Crew is parked until the app can read crew data', () => {
+  it('has no route on disk', () => {
+    expect(routeFiles().filter((r) => /crew/i.test(r))).toEqual([]);
+  });
+  it('opens nothing at /crew', async () => {
+    await renderRouter(routes('dark', true), { initialUrl: '/crew' });
+    expect(screen.queryByTestId('crew')).toBeNull();
+    expect(all(screen.toJSON()).filter((n) => /^RNSTabsScreen/.test(n.type)).map((t) => t.props.title)).not.toContain('Crew');
   });
 });

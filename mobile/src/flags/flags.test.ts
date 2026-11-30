@@ -2,11 +2,14 @@ import { describe, expect, it } from '@jest/globals';
 import { DEFAULT_FLAGS, parseFlags, tabsFor } from './flags';
 
 describe('tabs', () => {
-  it('are four with coach_enabled off, and nothing mentions a Coach', () => {
-    expect(tabsFor({ coach_enabled: false })).toEqual(['today', 'plan', 'crew', 'you']);
+  it('are three with coach_enabled off, and nothing mentions a Coach', () => {
+    expect(tabsFor({ coach_enabled: false })).toEqual(['today', 'plan', 'you']);
   });
-  it('are five with coach_enabled on, Coach after Plan', () => {
-    expect(tabsFor({ coach_enabled: true })).toEqual(['today', 'plan', 'coach', 'crew', 'you']);
+  it('are four with coach_enabled on, Coach after Plan', () => {
+    expect(tabsFor({ coach_enabled: true })).toEqual(['today', 'plan', 'coach', 'you']);
+  });
+  it('have no Crew tab until the app can read crew data', () => {
+    for (const coach_enabled of [true, false]) expect(tabsFor({ coach_enabled })).not.toContain('crew');
   });
 });
 

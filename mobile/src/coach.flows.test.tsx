@@ -27,7 +27,6 @@ import CoachLayout from './app/(tabs)/coach/_layout';
 import CoachLimit from './app/(tabs)/coach/limit';
 import CoachMenu from './app/(tabs)/coach/menu';
 import CoachNewWeek from './app/(tabs)/coach/new-week';
-import CrewIndex from './app/(tabs)/crew/index';
 import PlanLayout from './app/(tabs)/plan/_layout';
 import PlanIndex from './app/(tabs)/plan/index';
 import PlanBuilder from './app/(tabs)/plan/builder';
@@ -97,7 +96,6 @@ function app(coach: CoachApi, garmin = new FakeGarmin(), flags: Flags = ON, enti
     '(tabs)/coach/_layout': CoachLayout, '(tabs)/coach/index': CoachIndex, '(tabs)/coach/menu': CoachMenu,
     '(tabs)/coach/filter': CoachFilter, '(tabs)/coach/clear': CoachClear, '(tabs)/coach/limit': CoachLimit,
     '(tabs)/coach/new-week': CoachNewWeek,
-    '(tabs)/crew/index': CrewIndex,
     '(tabs)/you/_layout': YouLayout, '(tabs)/you/index': YouIndex, '(tabs)/you/memory': YouMemory,
     '(tabs)/you/memory-edit': YouMemoryEdit, '(tabs)/you/memory-clear': YouMemoryClear,
     'plus/index': PlusPaywall, 'plus/trial': PlusTrial,

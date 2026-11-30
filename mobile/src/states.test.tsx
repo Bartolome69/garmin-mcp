@@ -43,7 +43,6 @@ jest.mock('./features/connections/source', () => {
 
 import TabsLayout from './app/(tabs)/_layout';
 import CoachIndex from './app/(tabs)/coach/index';
-import CrewIndex from './app/(tabs)/crew/index';
 import PlanLayout from './app/(tabs)/plan/_layout';
 import PlanIndex from './app/(tabs)/plan/index';
 import PlanRun from './app/(tabs)/plan/run/[id]';
@@ -82,7 +81,7 @@ function app(garmin = new FakeGarmin(), store = memoryStore()) {
     _layout: () => <Root />, '(tabs)/_layout': TabsLayout,
     '(tabs)/today/_layout': TodayLayout, '(tabs)/today/index': TodayIndex,
     '(tabs)/plan/_layout': PlanLayout, '(tabs)/plan/index': PlanIndex, '(tabs)/plan/session/[id]': PlanSession, '(tabs)/plan/run/[id]': PlanRun,
-    '(tabs)/coach/index': CoachIndex, '(tabs)/crew/index': CrewIndex,
+    '(tabs)/coach/index': CoachIndex,
     '(tabs)/you/_layout': YouLayout, '(tabs)/you/index': YouIndex, '(tabs)/you/connections': YouConnections,
     'watch/confirm': WatchConfirm,
   };

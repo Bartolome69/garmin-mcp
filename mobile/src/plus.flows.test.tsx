@@ -14,7 +14,6 @@ import type { ReactNode } from 'react';
 
 import TabsLayout from './app/(tabs)/_layout';
 import CoachIndex from './app/(tabs)/coach/index';
-import CrewIndex from './app/(tabs)/crew/index';
 import PlanLayout from './app/(tabs)/plan/_layout';
 import PlanBuilder from './app/(tabs)/plan/builder';
 import PlanIndex from './app/(tabs)/plan/index';
@@ -71,7 +70,7 @@ function app(store: Store, { flags = DEFAULT_FLAGS, garmin = new FakeGarmin(), f
     '(tabs)/plan/_layout': PlanLayout, '(tabs)/plan/index': PlanIndex, '(tabs)/plan/next': PlanNext,
     '(tabs)/plan/new-week': PlanNewWeek, '(tabs)/plan/session/[id]': PlanSession,
     '(tabs)/plan/builder': PlanBuilder, '(tabs)/plan/life': PlanLife, '(tabs)/plan/move': PlanMove, '(tabs)/plan/run/[id]': PlanRun,
-    '(tabs)/coach/index': CoachIndex, '(tabs)/crew/index': CrewIndex,
+    '(tabs)/coach/index': CoachIndex,
     '(tabs)/you/_layout': YouLayout, '(tabs)/you/index': YouIndex, '(tabs)/you/widgets': YouWidgets, '(tabs)/you/coming': YouComing,
     '(tabs)/you/priority': YouPriority, '(tabs)/you/connections': YouConnections,
     'plus/index': PlusPaywall, 'plus/trial': PlusTrial,

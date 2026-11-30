@@ -72,7 +72,6 @@ jest.mock('./features/plan/source', () => {
 import Index from './app/index';
 import TabsLayout from './app/(tabs)/_layout';
 import CoachIndex from './app/(tabs)/coach/index';
-import CrewIndex from './app/(tabs)/crew/index';
 import PlanLayout from './app/(tabs)/plan/_layout';
 import PlanBuilder from './app/(tabs)/plan/builder';
 import PlanIndex from './app/(tabs)/plan/index';
@@ -130,7 +129,7 @@ function app(db: Db, garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
     '(tabs)/_layout': TabsLayout,
     '(tabs)/today/_layout': TodayLayout, '(tabs)/today/index': TodayIndex,
     '(tabs)/plan/_layout': PlanLayout, '(tabs)/plan/index': PlanIndex, '(tabs)/plan/builder': PlanBuilder,
-    '(tabs)/coach/index': CoachIndex, '(tabs)/crew/index': CrewIndex,
+    '(tabs)/coach/index': CoachIndex,
     '(tabs)/you/_layout': YouLayout, '(tabs)/you/index': YouIndex, '(tabs)/you/trouble': YouTrouble,
     'watch/confirm': WatchConfirm,
   };

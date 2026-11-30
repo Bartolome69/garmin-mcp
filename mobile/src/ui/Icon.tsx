@@ -13,7 +13,6 @@ export const ICONS = {
   today: { ios: 'sun.max', iosSelected: 'sun.max.fill', android: 'today' },
   plan: { ios: 'list.bullet.rectangle.portrait', iosSelected: 'list.bullet.rectangle.portrait.fill', android: 'calendar_month' },
   coach: { ios: 'bubble.left', iosSelected: 'bubble.left.fill', android: 'forum' },
-  crew: { ios: 'person.2', iosSelected: 'person.2.fill', android: 'group' },
   you: { ios: 'person.crop.circle', iosSelected: 'person.crop.circle.fill', android: 'person' },
   done: { ios: 'checkmark.circle.fill', android: 'check_circle' },
   onWatch: { ios: 'watch.analog', android: 'watch' },
