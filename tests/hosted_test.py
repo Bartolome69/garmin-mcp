@@ -3084,6 +3084,58 @@ async def main() -> int:
               "units" not in await _units_of("metric", _acts) and "units" not in await _units_of(None, _acts)
               and "units" not in await _units_of("statute_us", {"error": "x"})
               and (await _units_of("statute_us", {**_acts, "units": "mi", "units_note": "card"}))["units_note"] == "card")
+        # Nov 30: Chris's run card still said "6.9 km easy" and "Planned 6.4 km · ran 0.5 km extra".
+        from garmin_mcp import share as _share
+        check("a run card's written lines are put in miles: distances and per-km paces, not km/h",
+              _share.miles_text("6.9 km easy") == "4.3 mi easy"
+              and _share.miles_text("Planned 6.4 km \u00b7 ran 0.5 km extra") == "Planned 4 mi \u00b7 ran 0.3 mi extra"
+              and _share.miles_text("Ran 0.5 km longer than planned. Averaged 7:08 /km at 113 bpm.")
+              == "Ran 0.3 mi longer than planned. Averaged 11:29 /mi at 113 bpm."
+              and _share.miles_text("32 km/h and 3 x 1 kmph") == "32 km/h and 3 x 1 kmph"
+              and _share.miles_text(None) is None and _share.miles_text("no distance") == "no distance",
+              _share.miles_text("Ran 0.5 km longer than planned. Averaged 7:08 /km at 113 bpm."))
+        # The app's answers and notifications, whole (Nov 30).
+        body = {"verdict": "49 of 66 km \u00b7 on course for 69", "name": "3 x 1 km", "weeks": [{"n": "Long 24 km",
+                "sub": "Next week builds to 40 km."}], "n": 3, "speed": "32 km/h"}
+        conv = _share.miles_json(body)
+        check("a whole answer's sentences are put in miles, and session names are left as written",
+              conv["verdict"] == "30.4 of 41 mi \u00b7 on course for 42.9"
+              and conv["name"] == "3 x 1 km" and conv["weeks"][0]["n"] == "Long 24 km"
+              and conv["weeks"][0]["sub"] == "Next week builds to 24.9 mi." and conv["speed"] == "32 km/h" and conv["n"] == 3
+              and body["name"] == "3 x 1 km", conv)
+        check("figures that carry the unit once are all converted: 'of', ranges, 'on course for'; never half of them",
+              _share.miles_text("20\u201332 km a week") == "12.4\u201319.9 mi a week"
+              and _share.miles_text("long runs 16-24 km") == "long runs 9.9-14.9 mi"
+              and _share.miles_text("Week 5: 40 km \u2192 32 km.") == "Week 5: 24.9 mi \u2192 19.9 mi."
+              and _share.miles_text("on course for 69") == "on course for 69"
+              and _share.miles_text("12 of 15 km") == "7.5 of 9.3 mi",
+              [_share.miles_text(t) for t in ("20\u201332 km a week", "long runs 16-24 km", "12 of 15 km")])
+        from garmin_mcp import app as _app
+        _tok = _app.use_app_miles(True)
+        try:
+            miles_out = json.loads(_app._json({"line": "Planned 6.4 km"}).body)
+        finally:
+            _app.reset_app_miles(_tok)
+        check("the app's answers follow the flag, and only when it is set",
+              miles_out == {"line": "Planned 4 mi"} and json.loads(_app._json({"line": "Planned 6.4 km"}).body) == {"line": "Planned 6.4 km"},
+              miles_out)
+        _real = (hosted.store.token_for_owner, hosted._as_person)
+        try:
+            hosted.store.token_for_owner = lambda owner: "tok"
+            msg = {"title": "Counted your 7.8 km as today's Easy 12 km", "body": "48 of 57 km", "url": "/x"}
+            hosted._as_person = lambda tok, fn, *a: True
+            sent_miles = hosted._in_their_units("o", msg)
+            hosted._as_person = lambda tok, fn, *a: False
+            sent_km = hosted._in_their_units("o", msg)
+            def boom(*a):
+                raise RuntimeError("no units")
+            hosted._as_person = boom
+            sent_unknown = hosted._in_their_units("o", msg)
+        finally:
+            hosted.store.token_for_owner, hosted._as_person = _real
+        check("a notification is in miles for a Garmin set to miles, and as written for km or when units can't be read",
+              "4.8 mi" in sent_miles["title"] and "mi" in sent_miles["body"] and sent_miles["url"] == "/x"
+              and sent_km == msg and sent_unknown == msg, (sent_miles, sent_km))
         check("a pace per mile is taken as one",
               round(_pp("8:00/mi")) == 298 and round(_pp("8:00 /mile")) == 298 and _pp("5:00 /km") == 300)
         # Nov 30: "today" on the person's clock. At 00:56 UTC on a Monday it

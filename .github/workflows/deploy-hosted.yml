@@ -172,6 +172,7 @@ jobs:
           node tests/app_match_test.js
           node tests/app_pwa_test.js
           node tests/app_chat_test.js
+          node tests/app_miles_test.js
 
   # The real Garmin checks on the new code, run while the tests run: neither
   # needs the other, and together they were half of every deploy's wait.
