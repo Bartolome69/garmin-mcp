@@ -16,7 +16,7 @@ import { PlusRow } from '../../ui/Locked';
 import { COMING_NOTE } from '../plus/coming';
 import { openGarminSignIn } from '../../ui/StateViews';
 import { Text } from '../../ui/Text';
-import { badgeWords, mergeTitle, mergeWords, prioritySummary, sourceName, youSummary, type ConnectionsVM, type Provider } from './model';
+import { badgeWords, mergeTitle, mergeWords, needsReconnect, prioritySummary, sourceName, youSummary, type ConnectionsVM, type Provider } from './model';
 import { READABLE } from '../../ui/Screen';
 
 export const DISCLAIMER = '“Connected to” means you linked your own account. Daash is independent and not endorsed by any watch maker.';
@@ -41,9 +41,13 @@ function Tile() {
   );
 }
 
-export function ProviderCard({ p, os, onReconnect }: { p: Provider; os: string; onReconnect: (p: Provider) => void }) {
+export function ProviderCard({ p, os, onReconnect, connected = true }: {
+  p: Provider; os: string; onReconnect: (p: Provider) => void;
+  /** One of the runner's own sources. A provider they never linked has its card and no Reconnect. */
+  connected?: boolean;
+}) {
   const { colors } = useTheme();
-  const reconnect = p.state === 'reconnect';
+  const reconnect = p.state === 'reconnect' && connected;
   return (
     <View testID={`provider-${p.key}`} style={{ gap: 10, padding: 14, borderRadius: os === 'android' ? 12 : 16, backgroundColor: colors.surface,
       borderWidth: 1, borderColor: colors.hairline }}>
@@ -132,7 +136,7 @@ export function ConnectionsView({ vm, asked, actions, os = Platform.OS, updated 
     <ScrollView testID="connections" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ ...READABLE, padding: 16, gap: 10 }}>
       {updated ? <Text testID="connections-updated" variant="footnote" tone="muted">{updated}</Text> : null}
-      {vm.providers.map((p) => <ProviderCard key={p.key} p={p} os={os} onReconnect={actions.reconnect} />)}
+      {vm.providers.map((p) => <ProviderCard key={p.key} p={p} os={os} onReconnect={actions.reconnect} connected={vm.priority.includes(p.key)} />)}
       {!vm.providers.length ? (
         <Card testID="connections-empty" style={{ gap: 8 }}>
           <Text variant="headline">Nothing connected yet</Text>
@@ -159,7 +163,11 @@ export function ConnectionsView({ vm, asked, actions, os = Platform.OS, updated 
 
 // -- You -----------------------------------------------------------------------------------
 
-/** You (build prompt, section 4): a provider needing a reconnect comes first, with the screen's one brand fill. */
+/**
+ * You (build prompt, section 4): a connected provider needing a reconnect comes first. Only
+ * providers the runner has connected (model needsReconnect), and only the first has the
+ * screen's one brand fill; a second one's Reconnect is a plain button.
+ */
 export function YouView({ vm, brand, actions, children, plus, top, settings }: {
   vm: ConnectionsVM | null; brand: boolean; actions: { connections: () => void; reconnect: (p: Provider) => void };
   /** You's other sections (the Coach and Training preferences, milestone 11), after Connections. */
@@ -172,12 +180,12 @@ export function YouView({ vm, brand, actions, children, plus, top, settings }: {
   settings?: React.ReactNode;
 }) {
   const { colors } = useTheme();
-  const broken = vm?.providers.filter((p) => p.state === 'reconnect') ?? [];
+  const broken = needsReconnect(vm);
   return (
     <ScrollView testID="you" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ ...READABLE, padding: 16, gap: 10 }}>
       {top}
-      {broken.map((p) => (
+      {broken.map((p, i) => (
         <Card key={p.key} testID={`trust-${p.key}`} style={{ gap: 8, borderWidth: 1, borderColor: colors.warning }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Tile />
@@ -190,7 +198,7 @@ export function YouView({ vm, brand, actions, children, plus, top, settings }: {
             </View>
           </View>
           <Text variant="footnote" tone="muted">Your plan is safe. Runs from here wait until it’s back.</Text>
-          <Button label="Reconnect" kind="primary" brand={brand} onPress={() => actions.reconnect(p)} />
+          <Button label="Reconnect" kind={i === 0 ? 'primary' : 'secondary'} brand={brand} onPress={() => actions.reconnect(p)} />
         </Card>
       ))}
       <Text variant="kicker" accessibilityRole="header" tone="muted" style={{ marginTop: 6 }}>Connections</Text>
@@ -320,7 +328,7 @@ export function SeeSheet({ vm, os = Platform.OS }: { vm: ConnectionsVM; os?: str
 }
 
 export function TroubleSheet({ vm, onReconnect }: { vm: ConnectionsVM; onReconnect: (p: Provider) => void }) {
-  const broken = vm.providers.filter((p) => p.state === 'reconnect');
+  const broken = needsReconnect(vm);
   return (
     <ScrollView testID="trouble-sheet" contentContainerStyle={{ ...READABLE, padding: 20, gap: 12 }}>
       <Text variant="title" accessibilityRole="header">Trouble connecting?</Text>

@@ -9,9 +9,16 @@ import { Linking, Platform } from 'react-native';
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
 
+// The server's answer for these flows is the tests' own (the persona's by default), so a
+// reconnect is tested with data made here, whatever state the sample persona is in.
+let mockConnections: (() => unknown) | null = null;
+jest.mock('./features/connections/source', () => {
+  const real = jest.requireActual('./features/connections/source') as typeof import('./features/connections/source');
+  return { ...real, fetchConnections: async () => (mockConnections ? mockConnections() : real.fetchConnections()) };
+});
+
 import TabsLayout from './app/(tabs)/_layout';
 import CoachIndex from './app/(tabs)/coach/index';
-import CrewIndex from './app/(tabs)/crew/index';
 import PlanBuilder from './app/(tabs)/plan/builder';
 import PlanRun from './app/(tabs)/plan/run/[id]';
 import PlanLayout from './app/(tabs)/plan/_layout';
@@ -35,6 +42,7 @@ import YouSee from './app/(tabs)/you/see';
 import YouPriority from './app/(tabs)/you/priority';
 import YouConnections from './app/(tabs)/you/connections';
 import WatchConfirm from './app/watch/confirm';
+import type { ConnectionsVM } from './features/connections/model';
 import { memoryStore } from './features/watch/store';
 import { FakeGarmin } from './features/watch/transport';
 import { WatchProvider } from './features/watch/WatchProvider';
@@ -72,7 +80,6 @@ function app(garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
     '(tabs)/plan/run/[id]': PlanRun,
     '(tabs)/plan/session/[id]': PlanSession,
     '(tabs)/coach/index': CoachIndex,
-    '(tabs)/crew/index': CrewIndex,
     '(tabs)/you/_layout': YouLayout,
     '(tabs)/you/index': YouIndex,
     '(tabs)/you/request': YouRequest,
@@ -89,12 +96,18 @@ function app(garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
 describe('13. Reconnect needed', () => {
   it('shows first on You, and Reconnect opens that provider\'s sign-in', async () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
+    const { fixtureConnections } = jest.requireActual('./features/connections/source') as typeof import('./features/connections/source');
+    const persona = fixtureConnections();
+    const vm: ConnectionsVM = { ...persona, providers: persona.providers.map((p) => (p.key === 'intervals'
+      ? { ...p, state: 'reconnect', status: 'Reconnect needed · last synced Tue', reconnectUrl: '/app/connect/intervals' } : p)) };
+    mockConnections = () => vm;
     await renderRouter(app(new FakeGarmin()), { initialUrl: '/you' });
     const card = within(await screen.findByTestId('trust-intervals'));
     expect(card.getByText('Reconnect needed · last synced Tue')).toBeTruthy();
     await fireEvent.press(card.getByTestId('button-Reconnect'));
     expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/app\/connect\/intervals$/));
     open.mockRestore();
+    mockConnections = null;
   });
 });
 

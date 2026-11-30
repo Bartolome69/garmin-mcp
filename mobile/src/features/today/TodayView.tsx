@@ -33,7 +33,7 @@ export type TodayActions = {
 
 // Memoised: the screen keeps its props the same while nothing Today shows changed (a watch-queue
 // tick for another day's session, a refresh that brought the same day), so it doesn't redraw.
-export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, fresh, refreshing, error, actions, sample = false, failure = null, os = Platform.OS }: {
+export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, fresh, refreshing, error, actions, sample = false, failure = null, provider = null, os = Platform.OS }: {
   vm: TodayVM;
   coach: boolean;
   /** false while a sheet is open over Today */
@@ -48,6 +48,8 @@ export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, 
   sample?: boolean;
   /** Garmin sign-in lapsed or signed out: the banner, first thing inside the scroll view. */
   failure?: FailureKind | null;
+  /** With failure 'reconnect': the provider the server named. */
+  provider?: string | null;
   os?: string;
 }) {
   const { colors } = useTheme();
@@ -63,7 +65,7 @@ export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, 
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={actions.refresh} tintColor={colors.muted} colors={[colors.text]} />}
     >
       {/* Inside the scroll view, so on iOS the safe area insets it with the rest of the screen. */}
-      <FailureBanner failure={failure} style={{ marginHorizontal: 0, marginTop: 0 }} onSignedIn={actions.refresh} />
+      <FailureBanner failure={failure} provider={provider} style={{ marginHorizontal: 0, marginTop: 0 }} onSignedIn={actions.refresh} />
       <View testID="today-header" style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
           <Text variant="kicker" tone="muted" testID="kicker" style={{ flex: 1 }}>{kickerText(vm.kicker)}</Text>
@@ -89,8 +91,8 @@ export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, 
 
 /** First open with nothing cached yet: the shapes of the cards, never a spinner over content. */
 /** No day to draw yet: a skeleton while it loads, or why not (offline, Garmin sign-in, signed out, the server). */
-export function TodayEmpty({ error, onRetry, failure = null, what = 'today', testID = 'today' }: {
-  error: string | null; onRetry: () => void; failure?: FailureKind | null; what?: string; testID?: string;
+export function TodayEmpty({ error, onRetry, failure = null, provider = null, what = 'today', testID = 'today' }: {
+  error: string | null; onRetry: () => void; failure?: FailureKind | null; provider?: string | null; what?: string; testID?: string;
 }) {
-  return <LoadState what={what} failure={failure} error={error} onRetry={onRetry} testID={testID} />;
+  return <LoadState what={what} failure={failure} provider={provider} error={error} onRetry={onRetry} testID={testID} />;
 }

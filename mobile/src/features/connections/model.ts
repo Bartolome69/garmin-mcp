@@ -89,6 +89,18 @@ export function prioritySummary(vm: ConnectionsVM, os: string): string {
   return `${first ? sourceName(first, os) : 'No source'} first · ${n ? `${n} duplicate run${n === 1 ? '' : 's'} merged` : 'no duplicates this month'}`;
 }
 
+/**
+ * The providers that need a new sign-in, in the runner's own order: only ones the runner
+ * has connected (their sources, `priority`). A provider the server lists but the runner
+ * never linked gets its card on Connections and no banner or Reconnect button anywhere
+ * (milestone 14). The first is the one a screen's primary action is for.
+ */
+export function needsReconnect(vm: Pick<ConnectionsVM, 'providers' | 'priority'> | null): Provider[] {
+  if (!vm) return [];
+  const at = (p: Provider) => vm.priority.indexOf(p.key);
+  return vm.providers.filter((p) => p.state === 'reconnect' && at(p) >= 0).sort((a, b) => at(a) - at(b));
+}
+
 /** The You tab's row: "Connected to Garmin". */
 export function youSummary(vm: ConnectionsVM): string {
   const live = vm.providers.filter((p) => p.state === 'live' && p.route === 'direct');

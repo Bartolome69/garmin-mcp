@@ -21,11 +21,16 @@ export function openGarminSignIn(after?: () => void): void {
   void signIn().then((r) => { if (r === 'ok') after?.(); });
 }
 
-export const FAILURE_WORDS: Record<FailureKind, { title: (what: string) => string; body: string; action: string }> = {
-  offline: { title: (what) => `${what[0].toUpperCase()}${what.slice(1)} isn’t on this phone yet`, body: 'You’re offline. It loads as soon as you’re back online.', action: 'Try again' },
-  reconnect: { title: () => 'Garmin needs you to sign in again', body: 'Your plan is safe. Sign in on Garmin’s page and Daash picks up where it left off.', action: 'Reconnect' },
-  signedOut: { title: () => 'You’re signed out', body: 'Sign in to see your plan and runs.', action: 'Sign in' },
-  server: { title: (what) => `Couldn’t load ${what}`, body: 'Daash didn’t answer. Try again in a moment.', action: 'Try again' },
+/**
+ * `provider` is who the server said wants a new sign-in (its 409 names it): the words name
+ * that provider and no other. Garmin when it wasn't said: Garmin is the account.
+ */
+export const FAILURE_WORDS: Record<FailureKind, { title: (what: string, provider?: string | null) => string; body: (provider?: string | null) => string; action: string }> = {
+  offline: { title: (what) => `${what[0].toUpperCase()}${what.slice(1)} isn’t on this phone yet`, body: () => 'You’re offline. It loads as soon as you’re back online.', action: 'Try again' },
+  reconnect: { title: (_what, provider) => `${provider || 'Garmin'} needs you to sign in again`,
+    body: (provider) => `Your plan is safe. Sign in on ${provider || 'Garmin'}’s page and Daash picks up where it left off.`, action: 'Reconnect' },
+  signedOut: { title: () => 'You’re signed out', body: () => 'Sign in to see your plan and runs.', action: 'Sign in' },
+  server: { title: (what) => `Couldn’t load ${what}`, body: () => 'Daash didn’t answer. Try again in a moment.', action: 'Try again' },
 };
 
 /** The skeleton while the first answer comes: blocks where the cards will be. */
@@ -39,8 +44,10 @@ export function Skeleton({ testID, label, blocks = [140, 170, 110] }: { testID: 
 }
 
 /** No data to show: loading (a skeleton), or why not and what to do. */
-export function LoadState({ what, failure, error, onRetry, testID }: {
+export function LoadState({ what, failure, error, onRetry, testID, provider = null }: {
   what: string; failure: FailureKind | null; error: string | null; onRetry: () => void; testID: string;
+  /** With failure 'reconnect': the provider the server named. */
+  provider?: string | null;
 }) {
   const { colors } = useTheme();
   const auth = useSignIn();
@@ -51,16 +58,24 @@ export function LoadState({ what, failure, error, onRetry, testID }: {
   const act = signs ? () => { void auth.start({ after: onRetry }); } : onRetry;
   return (
     <View testID={`${testID}-error`} style={{ flex: 1, backgroundColor: colors.bg, padding: 16, gap: 12, justifyContent: 'center' }}>
-      <Text variant="headline" accessibilityRole="header">{w.title(what)}</Text>
-      <Text variant="body" tone="muted">{kind === 'server' && error ? error : w.body}</Text>
+      <Text variant="headline" accessibilityRole="header">{w.title(what, provider)}</Text>
+      <Text variant="body" tone="muted">{kind === 'server' && error ? error : w.body(provider)}</Text>
       <Button label={w.action} kind={signs ? 'primary' : 'secondary'} disabled={auth.busy} onPress={act} />
       {signs && auth.problem ? <Text testID={`${testID}-sign-in-problem`} variant="footnote" tone="muted" accessibilityLiveRegion="polite">{auth.problem}</Text> : null}
     </View>
   );
 }
 
-/** Over cached content: Garmin's login expired, or the app is signed out. Offline is the "Updated …" label's job. */
-export function FailureBanner({ failure, style, onSignedIn }: { failure: FailureKind | null; style?: object; onSignedIn?: () => void }) {
+/**
+ * Over cached content: a connected provider's login expired (the one the server named), or
+ * the app is signed out. Offline is the "Updated …" label's job. Never about a provider the
+ * runner hasn't connected: it only shows for the server's own 409 or a missing sign-in.
+ */
+export function FailureBanner({ failure, style, onSignedIn, provider = null }: {
+  failure: FailureKind | null; style?: object; onSignedIn?: () => void;
+  /** With failure 'reconnect': the provider the server named. */
+  provider?: string | null;
+}) {
   const { colors } = useTheme();
   const auth = useSignIn();
   if (failure !== 'reconnect' && failure !== 'signedOut') return null;
@@ -71,7 +86,7 @@ export function FailureBanner({ failure, style, onSignedIn }: { failure: Failure
         backgroundColor: colors.warningTint, borderWidth: 1, borderColor: colors.warning }, style]}>
       <Icon name="warning" tone="warning" />
       <View style={{ flex: 1 }}>
-        <Text variant="subhead" style={{ fontWeight: '600' }}>{w.title('')}</Text>
+        <Text variant="subhead" style={{ fontWeight: '600' }}>{w.title('', provider)}</Text>
         <Text variant="footnote" tone="muted">{auth.problem ?? 'Showing what’s on your phone.'}</Text>
       </View>
       <Button label={w.action} small disabled={auth.busy} onPress={() => { void auth.start({ after: onSignedIn }); }} />

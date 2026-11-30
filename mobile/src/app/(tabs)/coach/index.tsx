@@ -117,6 +117,7 @@ export default function CoachScreen() {
         brand={focused}
         loadFailed={coach.loaded && coach.failure === 'server' ? coach.error ?? 'Daash didn’t answer. Try again in a moment.' : null}
         authFailure={coach.failure === 'signedOut' || coach.failure === 'reconnect' ? coach.failure : null}
+        authProvider={coach.provider}
         actions={{
           send: (text, starter) => { coach.send(text, { starter }); },
           sendAgain: (id) => { coach.sendAgain(id); },

@@ -16,6 +16,9 @@ export function failureKind(err: unknown): FailureKind {
   return 'server';
 }
 
+/** Which provider wants a new sign-in, when that's why a refresh failed (the server's 409 names it). */
+export const failureProvider = (err: unknown): string | null => (err instanceof ReconnectNeeded ? err.provider : null);
+
 export type Cached<T> = { data: T; fetchedAt: number };
 export type ResourceStore<T> = { load(): Promise<Cached<T> | null>; save(value: Cached<T>): Promise<void> };
 
@@ -25,6 +28,8 @@ export type Resource<T> = {
   refreshing: boolean;
   error: string | null;        // the last refresh failed; data (if any) is the cached copy
   failure: FailureKind | null; // why it failed
+  /** With failure 'reconnect': the provider the server named ("Garmin"), so a banner never names one the runner hasn't connected. */
+  provider: string | null;
   refresh: () => Promise<void>;
 };
 
@@ -47,8 +52,8 @@ export type ResourceOptions = {
 
 export function useResource<T>(fetcher: () => Promise<T>, store?: ResourceStore<T>, now: () => number = Date.now, opts: ResourceOptions = {}): Resource<T> {
   const { enabled = true, key, foreground = false } = opts;
-  const [state, setState] = useState<{ data: T | null; fetchedAt: number | null; error: string | null; failure: FailureKind | null }>(
-    { data: null, fetchedAt: null, error: null, failure: null });
+  const [state, setState] = useState<{ data: T | null; fetchedAt: number | null; error: string | null; failure: FailureKind | null; provider: string | null }>(
+    { data: null, fetchedAt: null, error: null, failure: null, provider: null });
   const [refreshing, setRefreshing] = useState(false);
   const busy = useRef(false);
   // A refresh asked for while one for another variant was on its way: runs when that one ends.
@@ -80,12 +85,12 @@ export function useResource<T>(fetcher: () => Promise<T>, store?: ResourceStore<
         await target.store?.save(value).catch(() => {});
       } else {
         drawn.current = target.key;
-        setState({ ...value, error: null, failure: null });
+        setState({ ...value, error: null, failure: null, provider: null });
         await latest.current.store?.save(value).catch(() => {});
       }
     } catch (err) {
       if (latest.current.key === target.key) {
-        setState((s) => ({ ...s, error: err instanceof Error ? err.message : 'Couldn\u2019t reach Daash', failure: failureKind(err) }));
+        setState((s) => ({ ...s, error: err instanceof Error ? err.message : 'Couldn\u2019t reach Daash', failure: failureKind(err), provider: failureProvider(err) }));
       } else {
         pending.current = true;
       }
@@ -110,7 +115,7 @@ export function useResource<T>(fetcher: () => Promise<T>, store?: ResourceStore<
       if (live && cached) {
         const other = drawn.current !== key;
         drawn.current = key;
-        setState((s) => (s.data && !other ? s : { data: cached.data, fetchedAt: cached.fetchedAt, error: null, failure: null }));
+        setState((s) => (s.data && !other ? s : { data: cached.data, fetchedAt: cached.fetchedAt, error: null, failure: null, provider: null }));
       }
       if (live) await refresh();
     })();

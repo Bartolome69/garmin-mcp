@@ -280,7 +280,7 @@ function Banner({ testID, children, onPress, label }: { testID: string; children
 }
 
 export function CoachView({ rows, empty, starters, limit, offline, streaming, context, searching, query, onQuery, filter, cards, latestPending,
-  brand, actions: given, loadFailed, authFailure = null }: {
+  brand, actions: given, loadFailed, authFailure = null, authProvider = null }: {
   rows: ThreadRow[];
   /** No conversation yet (not a search with no results). */
   empty: boolean;
@@ -302,6 +302,8 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
   loadFailed: string | null;
   /** Signed out, or Garmin needs a new sign-in: said over the thread, cached or not, with its own button; nothing can be sent. */
   authFailure?: Extract<FailureKind, 'signedOut' | 'reconnect'> | null;
+  /** With authFailure 'reconnect': the provider the server named. */
+  authProvider?: string | null;
 }) {
   const { colors } = useTheme();
   const [text, setText] = useState('');
@@ -379,7 +381,7 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
           </Banner>
         </View>
       ) : null}
-      <FailureBanner failure={authFailure} onSignedIn={actions.retryLoad} />
+      <FailureBanner failure={authFailure} provider={authProvider} onSignedIn={actions.retryLoad} />
       {searching ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8 }}>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.sunken, minHeight: MIN_TOUCH }}>

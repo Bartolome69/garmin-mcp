@@ -57,7 +57,7 @@ export default function TodayScreen() {
     refresh,
   });
 
-  if (!data) return <TodayEmpty error={error} failure={today.failure} onRetry={refresh} />;
+  if (!data) return <TodayEmpty error={error} failure={today.failure} provider={today.provider} onRetry={refresh} />;
   return (
     <>
       {Platform.OS === 'android' && fresh?.stale && !sampleData() ? (
@@ -79,6 +79,7 @@ export default function TodayScreen() {
         actions={actions}
         sample={sampleData()}
         failure={today.failure}
+        provider={today.provider}
       />
     </>
   );

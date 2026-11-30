@@ -17,6 +17,8 @@ type State = {
   vm: ConnectionsVM | null;
   error: string | null;
   failure: FailureKind | null;
+  /** With failure 'reconnect': the provider the server named. */
+  provider: string | null;
   fetchedAt: number | null;
   refresh: () => Promise<void>;
   setPriority: (order: string[]) => void;
@@ -56,6 +58,7 @@ export function ConnectionsProvider({ children, fetcher }: { children: ReactNode
     vm,
     error: resource.error,
     failure: resource.failure,
+    provider: resource.provider,
     fetchedAt: resource.fetchedAt,
     refresh: resource.refresh,
     setPriority: (order) => update((c) => ({ ...c, priority: order }), (n) => ({ priority: n.priority! })),
@@ -67,7 +70,7 @@ export function ConnectionsProvider({ children, fetcher }: { children: ReactNode
       (n) => ({ keptApart: n.keptApart! })),
     asked: changes.asked,
     ask: (what) => update((c) => ({ ...c, asked: [...new Set([...c.asked, what])] })),
-  }), [vm, resource.error, resource.failure, resource.fetchedAt, resource.refresh, update, changes.asked]);
+  }), [vm, resource.error, resource.failure, resource.provider, resource.fetchedAt, resource.refresh, update, changes.asked]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
