@@ -205,7 +205,8 @@ describe(`Today's sheets on ${os}`, () => {
     expect(screen.getByText('Go as planned')).toBeTruthy();
     expect(screen.getByText('Swap a day')).toBeTruthy();
     expect(screen.getByText('Counts toward your active week')).toBeTruthy();
-    expect(screen.getByText('Your call. Any change to the watch is confirmed first.')).toBeTruthy();
+    expect(screen.getByText('Any change to the watch is confirmed first.')).toBeTruthy();
+    expect(screen.queryByText(/Your call/)).toBeNull();
     await fireEvent.press(screen.getByTestId('option-rest'));
     expect(choose).toHaveBeenCalledWith(PERSONA_TODAY.options[2]);
   });

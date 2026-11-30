@@ -59,8 +59,8 @@ exports[`Today at 200% text on android stacks the signals, clamps the explanatio
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",

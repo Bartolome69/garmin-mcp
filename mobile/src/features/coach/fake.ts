@@ -3,7 +3,9 @@
 // fixtures already hold (Today's readiness, Wednesday's run, the plan), so the dev
 // build shows what the server's Coach would: numbers from the data, observations only.
 // The chart comes with the reply as the server will send it, built from the fixture's
-// numbers, not written by a model.
+// numbers, not written by a model. A reply leads with the reason (what the data shows)
+// and, where there is a decision, ends with the choice; none opens with "Your call"
+// (milestone 14; the server's prompts say the same).
 import { Offline } from '../../api/client';
 import { PERSONA_TODAY } from '../today/fixture';
 import RUNS from '../run/runs.fixture.json';
@@ -36,6 +38,9 @@ export const REP_HR_CHART: InlineChart = {
   summary: `Peak heart rate per rep: ${peaks.join(', ')} bpm.`,
 };
 
+/** How the readiness reply ends: the choice, after the reasons. */
+export const READINESS_CHOICE = 'Keep the tempo or make today easier.';
+
 type Script = { tools: [string, string][]; text: string; chart?: InlineChart; pending?: { tool: string; text: string; request: { kind: 'easier' } }; memory?: { kind: string; text: string } };
 
 const last = peaks.length - 1;
@@ -57,7 +62,7 @@ export function scriptFor(body: SendBody): Script {
   }
   if (/back off|tempo|why|hrv|sleep/.test(t) || body.context?.kind === 'readiness') {
     return { tools: [['get_readiness', 'Checking readiness'], ['get_sleep_data', 'Checking sleep']], chart: HRV_CHART,
-      text: `Your call. HRV has been under your range of ${band[0]}–${band[1]} ms for two nights: ${last7.slice(-2).join(' and ')} ms. Sleep was 4:45, 2h under your usual.` };
+      text: `HRV has been under your range of ${band[0]}–${band[1]} ms for two nights: ${last7.slice(-2).join(' and ')} ms. Sleep was 4:45, 2h under your usual. ${READINESS_CHOICE}` };
   }
   return { tools: [['get_plan', 'Reading your plan']],
     text: `This week you’ve run ${PERSONA_TODAY.week.doneKm} of ${PERSONA_TODAY.week.plannedKm} km planned. The tempo today and the long run on Sunday are what’s left.` };

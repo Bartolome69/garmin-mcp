@@ -13,7 +13,11 @@ jest.mock('expo-secure-store', () => ({
 import { ACCESS_KEY, ApiError, NotSignedIn, Offline } from '../../api/client';
 import { forgetTokenCache } from '../../api/tokens';
 import { CoachLimitReached, CoachUnavailable, readStream, serverCoachApi, type StreamResponse } from './api';
-import { FakeCoach, HRV_CHART, REP_HR_CHART, scriptFor } from './fake';
+import { devThread, FakeCoach, HRV_CHART, READINESS_CHOICE, REP_HR_CHART, scriptFor, STARTERS } from './fake';
+import { opensWithVerdict } from './lines';
+import { COACH_MESSAGES } from '../../testing/screens';
+import { PERSONA_PLAN_COACH } from '../plan/fixture';
+import { PERSONA_TODAY_COACH } from '../today/fixture';
 import { contextFrom, countSend, dayOf, filterByTag, limitFor, mergeThread, retain, searchThread, sentToday, tagKey, tagsOf, threadRows,
   type CoachMessage, type ServerMessage } from './model';
 import { applyEvent, createSseParser, toEvent, type CoachEvent, type Turn } from './sse';
@@ -34,7 +38,7 @@ describe('the thread', () => {
     msg('3', 'user', 'How is my week?', NOW - 24 * H),
     msg('4', 'assistant', '28 of 54 km.', NOW - 24 * H + 1000),
     msg('5', 'user', 'Should I still do the tempo?', NOW - 2 * H),
-    msg('6', 'assistant', 'Your call.', NOW - 2 * H + 1000),
+    msg('6', 'assistant', 'HRV is below your range.', NOW - 2 * H + 1000),
   ];
 
   it('older days collapse into "Earlier · N messages since <day>"; today opens with its separator', () => {
@@ -240,6 +244,30 @@ describe('the stand-in Coach', () => {
     expect(HRV_CHART.highlight).toEqual([5, 6]);
     expect(REP_HR_CHART.values).toEqual([164, 165, 166, 168, 168, 172]);
     expect(scriptFor({ text: 'why?', context: { kind: 'run', id: 'r', label: 'x' } }).text).toBe('Rep pace averaged 4:01. Your peak heart rate on rep 6 was 172, 4 bpm above rep 5.');
+  });
+  // Milestone 14: a reply leads with the reason and ends with the choice; none opens "Your call".
+  const ASKS = ['Why did rep 6 feel harder?', 'Make it easier', 'I’m travelling next week', 'Why Back off?', 'Should I still do the tempo?', 'How’s my HRV?',
+    'How did I sleep?', 'How’s my week?', 'Anything else?', ...STARTERS];
+  it('no reply it can give opens with "Your call"', () => {
+    const replies = [
+      ...ASKS.map((text) => scriptFor({ text }).text),
+      scriptFor({ text: 'Why?', context: { kind: 'readiness', id: null, label: 'From Today · Back off' } }).text,
+      scriptFor({ text: 'And this?', context: { kind: 'run', id: '2026-11-25-intervals', label: 'About · Wed 25' } }).text,
+      ...devThread(NOW).map((m) => m.text),
+      ...COACH_MESSAGES().map((m) => m.text),
+      PERSONA_TODAY_COACH.readiness.coachLine ?? '',
+      ...PERSONA_PLAN_COACH.weeks.flatMap((w) => w.days.flatMap((d) => d.sessions.map((s) => s.detail?.coachNote ?? ''))),
+    ].filter(Boolean);
+    expect(replies.length).toBeGreaterThan(15);
+    expect(replies.filter((t) => opensWithVerdict(t) || /your call/i.test(t))).toEqual([]);
+  });
+  it('the readiness reply gives the reasons first (HRV, then sleep) and ends with the choice', () => {
+    for (const text of ['Why Back off?', 'Should I still do the tempo?']) {
+      const reply = scriptFor({ text }).text;
+      expect(reply).toBe(`HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Sleep was 4:45, 2h under your usual. ${READINESS_CHOICE}`);
+      expect(reply.endsWith('Keep the tempo or make today easier.')).toBe(true);
+      expect(reply.indexOf('HRV')).toBe(0);
+    }
   });
   it('fails as told, in order', async () => {
     const fake = new FakeCoach({ failures: ['offline', 'cap'] });

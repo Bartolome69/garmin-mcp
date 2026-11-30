@@ -150,7 +150,8 @@ describe('1. Ask', () => {
     await act(async () => { fake.release(); });
     const reply = within(lastReply());
     expect(screen.queryByTestId('streaming')).toBeNull();
-    expect(reply.getByText(/^Your call\. HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms/)).toBeTruthy();
+    // The reason first (what the data shows), the choice last; no "Your call." opener.
+    expect(reply.getByText('HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Sleep was 4:45, 2h under your usual. Keep the tempo or make today easier.')).toBeTruthy();
     expect(reply.getByLabelText('HRV, last 7 nights: 64, 61, 60, 58, 56, 52, 49 ms. Below your range of 54 to 66 on the last 2.')).toBeTruthy();
     expect(reply.getByLabelText('Sources: Readiness · Garmin, Sleep · Garmin')).toBeTruthy();
     expect(screen.getByTestId('coach-remaining')).toHaveTextContent('9 left today');
@@ -455,7 +456,7 @@ describe('9. The ⋯ menu', () => {
     { id: 1, role: 'user', text: 'Why did rep 6 feel harder?', status: 'sent', at: nowS(), context: { kind: 'run', id: 'r1', label: 'About · Wed 25 · 6 × 800 m' } },
     { id: 2, role: 'assistant', text: 'Rep 6 peaked at 172 bpm.', status: 'done', at: nowS() },
     { id: 3, role: 'user', text: 'Should I still do the tempo?', status: 'sent', at: nowS() },
-    { id: 4, role: 'assistant', text: 'Your call.', status: 'done', at: nowS() },
+    { id: 4, role: 'assistant', text: 'HRV is below your range.', status: 'done', at: nowS() },
   ];
   it('search finds words; filter keeps one run’s questions; clear asks first, and memory stays', async () => {
     const fake = new FakeCoach({ messages: thread });
@@ -568,7 +569,7 @@ describe('12. The Coach switch in You', () => {
     await act(async () => { router.push('/you'); });
     // The switch drawn in the row only shows the state: it takes no touches, so the row is the one control.
     const drawn = screen.getByTestId('coach-switch', { includeHiddenElements: true });
-    expect(drawn.props.value).toBe(false);
+    expect(drawn.props.value ?? drawn.props.on).toBe(false);
     await fireEvent.press(screen.getByTestId('coach-switch-row'));
     await act(async () => { router.push('/coach'); });
     expect(await screen.findByTestId('coach')).toBeTruthy();

@@ -10,7 +10,7 @@ import { join } from 'path';
 
 import { PERSONA_PLAN_COACH } from '../plan/fixture';
 import { PERSONA_TODAY_COACH } from '../today/fixture';
-import { coachText } from './lines';
+import { coachText, opensWithVerdict } from './lines';
 
 type Corpus = { replies: { text: string; kinds: string[] }[] };
 const corpus = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', '..', 'garmin_mcp', 'domain', 'fixtures', 'coach_replies.json'), 'utf8')).cases as Corpus;
@@ -28,7 +28,22 @@ describe('a Coach line on a screen (coachText)', () => {
     const flagged = corpus.replies.filter((r) => r.kinds.length);
     expect(flagged.length).toBeGreaterThan(0);
     for (const r of flagged) expect(coachText(r.text)).toBeNull();
-    for (const r of corpus.replies.filter((x) => !x.kinds.length)) expect(coachText(r.text)).toBe(r.text.trim());
+    // A reply the guard passes draws as sent, unless it opens with a verdict (milestone 14, below).
+    const passed = corpus.replies.filter((x) => !x.kinds.length);
+    for (const r of passed) expect(coachText(r.text)).toBe(opensWithVerdict(r.text) ? null : r.text.trim());
+    expect(passed.filter((r) => !opensWithVerdict(r.text)).length).toBeGreaterThan(5);
+  });
+  // Milestone 14: a line leads with the reason. One that opens "Your call" (a server from before
+  // the rule) isn't drawn; the screen shows its rule line as it does with no line.
+  it('a line that opens with "Your call" draws nothing, however it is written', () => {
+    for (const t of ['Your call. Sleep was 2h under your usual.', 'your call: HRV is below your range.', '  Your call, but HRV is low.', 'Your call – sleep was short.', 'Your call']) {
+      expect([t, coachText(t)]).toEqual([t, null]);
+    }
+  });
+  it('the same words later in a line, or a line that only ends with the choice, draw', () => {
+    for (const t of ['Sleep was 2h under your usual and HRV is below your range. Go as planned or make it easier.', 'HRV is below your range. Whether to run is your call.']) {
+      expect(coachText(t)).toBe(t);
+    }
   });
   it('the development build\'s sample lines all pass, so sample mode draws them', () => {
     expect(coachText(PERSONA_TODAY_COACH.readiness!.coachLine)).toBe(PERSONA_TODAY_COACH.readiness!.coachLine);
