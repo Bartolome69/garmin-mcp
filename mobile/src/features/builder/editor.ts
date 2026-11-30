@@ -259,10 +259,11 @@ export function problemsOf(s: EditorState, found: Efforts): EditorProblem[] {
     return { ...p, fieldId };
   });
   // A heart-rate range as wide as nothing (150 to 150) is an alert the watch can't use: the editor says so.
-  // (The steppers keep the top above the bottom, so this is for a state that came from somewhere else.)
+  // (The validator says it for a range that reads as 150 to 150; this adds a flipped pair like 160 to 150, which it reads the other way round. The steppers keep the top above the bottom, so both are for a state that came from somewhere else.)
   const flat: EditorProblem[] = [];
   const check = (path: number[], role: Role, step: WorkoutStep | WorkoutRepeat) => {
     if (isRepeat(step) || !Array.isArray(step.hr) || step.hr[0] < step.hr[1]) return;
+    if (found_.some((p) => p.code === 'hr_range' && p.path.join() === path.join())) return;   // the validator already said it
     flat.push({ path, code: 'hr_range', field: 'target', step: ROLE_NAME[role], message: `Make the heart rate range for ${ROLE_NAME[role]} wider.`, fieldId: `${role}.target` });
   };
   tagged.forEach((t, i) => {

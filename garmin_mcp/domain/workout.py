@@ -239,9 +239,13 @@ def _step_problems(st: Mapping[str, Any], path: tuple[int, ...], name: str, stri
         elif not (PACE_LIMITS[0] <= widen(*pair)[0] and widen(*pair)[1] <= PACE_LIMITS[1]):
             out.append(_problem(path, "bad_pace", "target", name, f"{_own(name)} pace is outside 1:30 to 30:00 per km."))
     elif given == ["hr"]:
-        if _hr(st["hr"]) is None:
+        read = _hr(st["hr"])
+        if read is None:
             out.append(_problem(path, "bad_hr", "target", name,
                                 f"{_own(name)} heart rate isn't readable. Use two numbers between 60 and 230, like 150 to 165."))
+        elif read[0] == "range" and read[1][0] >= read[1][1]:
+            # A range as wide as nothing (150 to 150) is an alert the watch can't use.
+            out.append(_problem(path, "hr_range", "target", name, f"Make the heart rate range for {name} wider."))
     elif given == ["power"]:
         if _power(st["power"]) is None:
             out.append(_problem(path, "bad_power", "target", name,

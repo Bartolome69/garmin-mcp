@@ -2206,9 +2206,7 @@ what Garmin receives; round-trip tests over 15+ real sessions. Server half: `gar
 - **Heart-rate steppers** keep the top at least 1 bpm above the bottom, and "Add a lower limit" starts
   10 bpm under the top (never equal to it). The editor also says so (`problemsOf`: "Make the heart rate range
   for the reps wider") for a state that came from elsewhere, so a zero-width range is never sent from the app.
-  **Waits on the server branch:** `validate()` on both twins still accepts `[150, 150]` (the server writes it
-  as a 150 to 150 band); rejecting or widening it there, held by a `workouts.json` case, is the server
-  engine's change (`claude/native-fixes`), and the app's twin follows by taking those files.
+  **Done in the third pass (below):** `validate()` on both twins now refuses `[150, 150]` too.
 - **A 1-rep Strides or Hills workout opens in the editor.** A repeat of 1 is flattened to its steps, so
   `fromWorkout` also reads the run, the one stride (its note is what tells it from a faster finish) and its
   recovery, and hills with one rep and no recovery. Held by a round trip of every template at 1 to 20 reps.
@@ -2230,3 +2228,33 @@ what Garmin receives; round-trip tests over 15+ real sessions. Server half: `gar
   session planned.
 - **The server twin of `validate()` takes names** (`names`: "the faster finish"), from the re-taken engine files;
   the app's `validate` takes the same option and is held to the same `validationNamed` cases.
+
+### Review fixes (the third pass: a checklist against the owner's request)
+
+- **A heart-rate range as wide as nothing is refused by `validate()` on both twins.** Re-taken from
+  `claude/native-fixes` (`garmin_mcp/domain/**`, `scripts/domain_fixtures.py`, `tests/domain_test.py`): the
+  shared `workouts.json` has the case `hr_range_flat` ("Make the heart rate range for the run wider."), and
+  `src/domain/workout.ts` says the same, so the confirm gate (`confirmProblem`), the editor chip and the server's
+  last gate agree. A cap (`{max: 150}`) and a real range (150 to 151) are fine. The editor keeps its own check only
+  for a flipped pair (160 to 150), which the validator reads the other way round, and does not say anything twice.
+  The server's confirm path is strict too on that branch (a run with no target is refused there, except a session
+  the server itself issued, which goes as issued), so the last gate on both sides is the same.
+- **Chart labels are the system sans.** An SVG `<text>` with no family is the browser's serif on the web, so the
+  Trends chart's "Done" and "Planned" were a serif there. Every chart label (Trends, the run charts, the diff's
+  bars, the Coach's inline chart) now goes through one wrapper, `ui/SvgText.tsx`, which names the sans stack on the
+  web and leaves native to the platform font (SF Pro, Roboto). `ui/SvgText.test.tsx` fails if a screen draws SVG
+  text straight from `react-native-svg`. The Coach variant stays the only serif.
+- **Not changed: the Coach switch** stays React Native's `Switch` in Material 3 colours. `@expo/ui` 58.0.28 (in
+  `bundledNativeModules.json`) is 19 days old, but the installed `expo-router` accepts only `^58.0.30` of it, which is
+  not two weeks old until 10 Dec, and the store Expo Go's `ExpoUI` module could not be confirmed here. Steps to add it
+  are in "Not done, and why" above.
+- **Not changed: the confirm sheet for a plan session the deployed server sends without `detail.workout`** lists the
+  session's one line of targets, not steps. The app cannot know the steps Garmin would receive without the server's
+  `workout.received`; inventing them in the app would break "exactly what Garmin receives". The server on
+  `claude/native-fixes` sends them (and keeps Walk, Strides and Uphill notes); the sheet lists them as soon as it is
+  deployed, with no app change.
+- **Screenshots** (web export at 390 x 844, light, Fri 22 Jan 2027): `docs/native-app/screenshots/m14/before`
+  (the base, `claude/native-app-m12`) and `.../after` (this branch) for Today, Plan Block, Plan Trends, You and the
+  workout editor (before: the "Type it how you'd say it" text builder). Android-only details (the Material 3 tab
+  bar with labels, the native switch) cannot be shown on the web build. The web build draws the tab bar over the
+  top of the screen; that is the browser's, not the phone's.

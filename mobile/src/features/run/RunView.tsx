@@ -6,7 +6,8 @@
 // labelled). Every number is the server's (model.ts); this file only draws it.
 import { memo, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, G, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Polyline, Rect } from 'react-native-svg';
+import { SvgText } from '../../ui/SvgText';
 
 import { mmss } from '../../domain/format';
 import { useTheme } from '../../theme/ThemeProvider';

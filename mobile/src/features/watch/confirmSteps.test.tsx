@@ -96,6 +96,16 @@ describe('a workout with a problem is never confirmed', () => {
     expect(confirmProblem({ ...issued, source: 'build' })).toBe('Set a pace for the run.');
   });
 
+  it('a heart-rate range as wide as nothing (150 to 150) is refused at the last gate, as the server refuses it', () => {
+    const p = built();
+    const w = JSON.parse(JSON.stringify(intervals));
+    w.steps[1].steps[0] = { ...w.steps[1].steps[0], pace: null, hr: [150, 150] };
+    p.ops[0] = { ...p.ops[0], workout: w };
+    expect(confirmProblem(p)).toBe('Make the heart rate range for the reps wider.');
+    w.steps[1].steps[0].hr = [150, 151];
+    expect(confirmProblem(p)).toBeNull();
+  });
+
   it('the sheet says "Not sent." with the fix, and Confirm is off', async () => {
     let confirmed = 0;
     await draw(broken(), confirmProblem(broken()), () => { confirmed += 1; });

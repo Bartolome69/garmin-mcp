@@ -203,7 +203,10 @@ function stepProblems(st: Obj, path: number[], name: string, strict: boolean): P
       if (!(PACE_LIMITS[0] <= fast && slow <= PACE_LIMITS[1])) out.push(problem(path, 'bad_pace', 'target', name, `${own(name)} pace is outside 1:30 to 30:00 per km.`));
     }
   } else if (given[0] === 'hr') {
-    if (!readHr(st.hr)) out.push(problem(path, 'bad_hr', 'target', name, `${own(name)} heart rate isn't readable. Use two numbers between 60 and 230, like 150 to 165.`));
+    const read = readHr(st.hr);
+    if (!read) out.push(problem(path, 'bad_hr', 'target', name, `${own(name)} heart rate isn't readable. Use two numbers between 60 and 230, like 150 to 165.`));
+    // A range as wide as nothing (150 to 150) is an alert the watch can't use.
+    else if (read.how === 'range' && read.value[0] >= read.value[1]) out.push(problem(path, 'hr_range', 'target', name, `Make the heart rate range for ${name} wider.`));
   } else if (given[0] === 'power') {
     if (!readPower(st.power)) out.push(problem(path, 'bad_power', 'target', name, `${own(name)} power isn't readable. Use two numbers in watts, like 240 to 260.`));
   } else if (unsetHr && (strict || WORK_TYPES.includes(kind))) {

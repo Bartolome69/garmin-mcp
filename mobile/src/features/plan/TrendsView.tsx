@@ -4,7 +4,8 @@
 // trend with the race-day projection, which is Plus: Free sees a locked preview
 // drawn from no one's data, never the person's own numbers behind a blur.
 import { Pressable, View } from 'react-native';
-import Svg, { Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Line, Polyline, Rect } from 'react-native-svg';
+import { SvgText } from '../../ui/SvgText';
 
 import { finishTime, mmss } from '../../domain/format';
 import { useTheme } from '../../theme/ThemeProvider';

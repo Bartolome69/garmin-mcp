@@ -88,9 +88,10 @@ describe('type', () => {
     expect(deps.filter((d) => d.startsWith('@expo-google-fonts/'))).toEqual(['@expo-google-fonts/source-serif-4']);
   });
 
-  it('no file sets a font family but the type scale', () => {
+  it('no file sets a font family but the type scale and the chart labels (which name the sans, never the serif)', () => {
     const setters = sources().filter((f) => /fontFamily/.test(fs.readFileSync(f, 'utf8'))).map(rel);
-    expect(setters).toEqual(['theme/typography.ts']);
+    expect(setters).toEqual(['theme/typography.ts', 'ui/SvgText.tsx']);
+    expect(/FONT_FILES|SourceSerif/.test(fs.readFileSync(path.join(SRC, 'ui', 'SvgText.tsx'), 'utf8'))).toBe(false);
   });
 
   // Where the Coach's own words are drawn. Anything else in the serif is a mistake: app copy
