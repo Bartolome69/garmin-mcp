@@ -15,6 +15,7 @@ everyone outside CHAT_PILOT_USER_IDS.
 from __future__ import annotations
 
 import asyncio
+from contextvars import ContextVar
 from zoneinfo import ZoneInfo
 import hashlib
 import json
@@ -2784,9 +2785,24 @@ def _build() -> str:
 APP_BUILD = _build()
 
 
+# Set per app request by the hosted server (Nov 30): whether the person's Garmin is set to
+# miles, so the sentences the app's answers carry say miles too.
+_APP_MILES: ContextVar[bool] = ContextVar("daash_app_miles", default=False)
+
+
+def use_app_miles(value: bool):
+    return _APP_MILES.set(bool(value))
+
+
+def reset_app_miles(token) -> None:
+    _APP_MILES.reset(token)
+
+
 def _json(body: Any, status: int = 200) -> JSONResponse:
     if isinstance(body, dict) and body.get("error") and status == 200:
         status = 502
+    if _APP_MILES.get():
+        body = share_mod.miles_json(body)
     return JSONResponse(body, status_code=status, headers={"Cache-Control": "no-store", "X-Daash-Build": APP_BUILD})
 
 
