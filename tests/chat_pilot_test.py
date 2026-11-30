@@ -354,6 +354,96 @@ def person(client: TestClient, email: str) -> tuple[str, dict]:
     return user_token, {"Authorization": f"Bearer {token}"}
 
 
+
+def workout_card_checks(client: TestClient, bart: dict, future: str) -> None:
+    """A run the Coach proposes: structured daash.workout.v1 steps, checked whole, for the app to show
+    on its own confirm sheet and send. The app never reads the reply's words for steps."""
+    from garmin_mcp.domain import workout as workout_rules
+
+    uploads = len(DEMO.uploaded)
+    steps = [{"type": "warmup", "duration_seconds": 600},
+             {"type": "repeat", "times": 3, "steps": [{"type": "interval", "distance_meters": 2000, "pace": ["4:32", "4:37"]},
+                                                      {"type": "recovery", "duration_seconds": 120}]},
+             {"type": "cooldown", "duration_seconds": 600}]
+    scripted = use_script([{"text": "", "tools": [("create_workout", {"name": "3 x 2 km at threshold", "steps": steps, "date": future})]},
+                           {"text": "Threshold is where the plan has you this week. I've proposed 3 x 2 km; it's waiting for your confirm."}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "Make me a threshold session"})
+    pending = [d for k, d in events(r.text) if k == "pending"]
+    want = {"schema": "daash.workout.v1", "name": "3 x 2 km at threshold", "sport": "running", "steps": [
+        {"type": "warmup", "duration_seconds": 600, "open": True},
+        {"type": "repeat", "times": 3, "steps": [{"type": "interval", "distance_meters": 2000, "pace": ["4:30", "4:40"]},
+                                                 {"type": "recovery", "duration_seconds": 120}]},
+        {"type": "cooldown", "duration_seconds": 600, "open": True}]}
+    check("a proposed run's card carries the workout itself, as the watch gets it, and its day",
+          len(pending) == 1 and pending[0].get("workout") == want and pending[0].get("date") == future
+          and pending[0]["tool"] == "create_workout" and pending[0]["status"] == "pending", json.dumps(pending)[:400])
+    check("it is the workout the app's own rules would send: valid, and already in its final form",
+          workout_rules.validate(pending[0]["workout"], strict=True) == []
+          and workout_rules.received(pending[0]["workout"]) == pending[0]["workout"])
+    check("nothing reached Garmin", len(DEMO.uploaded) == uploads)
+    shown = [m for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m.get("tool") == "create_workout"]
+    check("opening the thread again gives the same workout and day on the card",
+          shown and shown[-1].get("workout") == want and shown[-1].get("date") == future, json.dumps(shown[-1:])[:300])
+    card = pending[0]["id"]
+
+    # A rep with no pace goes back to the model with the fix, and no card is made.
+    bad = [{"type": "warmup", "duration_seconds": 600},
+           {"type": "repeat", "times": 5, "steps": [{"type": "interval", "distance_meters": 1000},
+                                                    {"type": "recovery", "duration_seconds": 90}]}]
+    scripted = use_script([{"text": "", "tools": [("create_workout", {"name": "5 x 1 km", "steps": bad, "date": future})]},
+                           {"text": "I couldn't make that one."}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "And a 5 x 1 km"})
+    told = scripted.results[0][0] if scripted.results else ("", "", False)
+    check("an unfinished workout makes no card", not [d for k, d in events(r.text) if k == "pending"])
+    check("the model is told exactly what to set, and how",
+          told[2] is True and "Set a pace for the reps." in json.loads(told[1]).get("error", "")
+          and '"open": true' in json.loads(told[1])["error"], str(told)[:300])
+    for wrong, said in (([{"type": "interval", "pace": "4:30"}], "Set a length for the run."),
+                        ([{"type": "interval", "distance_meters": 8000, "pace": "4:30", "hr": [140, 150]}],
+                         "The run has a pace and a heart rate. Keep one.")):
+        scripted = use_script([{"text": "", "tools": [("create_workout", {"name": "Run", "steps": wrong})]}, {"text": "No."}])
+        r = client.post("/app/api/chat/send", headers=bart, json={"text": "Another"})
+        told = scripted.results[0][0]
+        check(f"and for a step that can't be sent: {said}", said in json.loads(told[1]).get("error", "")
+              and not [d for k, d in events(r.text) if k == "pending"], told[1][:200])
+    by_feel = [{"type": "interval", "distance_meters": 8000, "open": True}]
+    use_script([{"text": "", "tools": [("create_workout", {"name": "Easy 8 km", "steps": by_feel})]}, {"text": "Proposed."}])
+    easy = [d for k, d in events(client.post("/app/api/chat/send", headers=bart, json={"text": "An easy one"}).text) if k == "pending"]
+    check("a run by feel is said as such and needs no pace; with no day, the card has none",
+          len(easy) == 1 and easy[0]["workout"]["steps"] == by_feel and easy[0]["date"] is None, json.dumps(easy)[:300])
+    check("still nothing on Garmin", len(DEMO.uploaded) == uploads)
+
+    # The app sends it through its own confirm sheet, then says so: settled without running it again.
+    r = client.post("/app/api/chat/action", headers=bart, json={"id": card, "decision": "applied"})
+    check("once the app has sent it, the proposal is settled as done without a second write",
+          r.status_code == 200 and r.json()["status"] == "done" and r.json()["message"].startswith("Sent from the app: 3 x 2 km at threshold on ")
+          and len(DEMO.uploaded) == uploads, r.text[:200])
+    thread = client.get("/app/api/chat", headers=bart).json()["messages"]
+    check("and the thread says so, for the next answer",
+          any(m["role"] == "assistant" and m["text"].startswith("Sent from the app: 3 x 2 km at threshold") for m in thread)
+          and [m["status"] for m in thread if m.get("id") == card] == ["done"])
+    for decision in ("applied", "confirm", "decline"):
+        r = client.post("/app/api/chat/action", headers=bart, json={"id": card, "decision": decision})
+        check(f"a settled proposal can't then be {decision}", r.status_code == 409 and len(DEMO.uploaded) == uploads, r.text[:120])
+    use_script([{"text": "", "tools": [("schedule_workout", {"workout_id": 555002, "date": future})]}, {"text": "Proposed."}])
+    other = [d for k, d in events(client.post("/app/api/chat/send", headers=bart, json={"text": "Schedule it"}).text)
+             if k == "pending"][0]
+    calls = len(CALLS["schedule_workout"])
+    r = client.post("/app/api/chat/action", headers=bart, json={"id": other["id"], "decision": "applied"})
+    check("only a workout can be settled that way: any other change still needs its own Confirm",
+          r.status_code == 400 and "workout" not in other and len(CALLS["schedule_workout"]) == calls, r.text[:120])
+    client.post("/app/api/chat/action", headers=bart, json={"id": other["id"], "decision": "decline"})
+    client.post("/app/api/chat/action", headers=bart, json={"id": easy[0]["id"], "decision": "decline"})
+
+    # What the model is told about wording and about workouts.
+    check("the system prompt: lead with the reason, end with the choice, never open with \"Your call\"",
+          "Lead with the reason" in chat_pilot.PROMPT and "End with the choice" in chat_pilot.PROMPT
+          and 'Never open with "Your call"' in chat_pilot.PROMPT and "Lead with the reason" in scripted.system)
+    tool = next(t for t in scripted.tools if t["name"] == "create_workout")
+    check("create_workout says every run step needs a target or \"open\": true, and still that it's only proposed",
+          '"open": true' in tool["description"] and "taps Confirm" in tool["description"] and '"open": true' in chat_pilot.PROMPT)
+
+
 def main() -> int:
     adapter_checks()
     context_checks()
@@ -468,6 +558,7 @@ def main() -> int:
     check("nor can it be declined once done", r.status_code == 409, r.text)
     check("chat_write_confirmed is counted", any(e["properties"].get("tool") == "schedule_workout"
                                                  for e in posted("chat_write_confirmed")))
+    workout_card_checks(client, bart, future)
     after = client.get("/app/api/chat", headers=bart).json()["messages"]
     check("the outcome goes in the thread, so the model knows next time",
           after[-1]["role"] == "assistant" and after[-1]["text"].startswith("Done."), str(after[-1]))

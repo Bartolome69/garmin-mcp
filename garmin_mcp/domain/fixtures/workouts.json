@@ -5193,7 +5193,7 @@
       "code": "bad_pace",
       "field": "target",
       "step": "the reps",
-      "message": "The reps's pace isn't readable. Use min:sec per km, like 4:05."
+      "message": "The reps' pace isn't readable. Use min:sec per km, like 4:05."
      }
     ]
    },

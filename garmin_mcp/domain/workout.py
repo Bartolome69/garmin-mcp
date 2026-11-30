@@ -26,7 +26,7 @@ The canonical form ("received"):
               "note"?: str (<= 100)}
     Repeat = {"type": "repeat", "times": int >= 2, "steps": [Step, ...]}   (no repeat inside)
 
-Pure: no Garmin library, no network, no server state.
+Pure: no Garmin client, no network, no server state.
 """
 
 from __future__ import annotations
@@ -373,7 +373,7 @@ def received(workout: Mapping[str, Any]) -> dict[str, Any]:
 
 
 # -- Garmin's own step JSON ---------------------------------------------------------------------
-# The fields garminconnect's workout models write (workouts.build_workout), so the fixture's
+# The fields the Garmin client's workout models write (workouts.build_workout), so the fixture's
 # Garmin JSON is the upload itself.
 
 _STEP_TYPE = {"warmup": (1, 1), "cooldown": (2, 2), "interval": (3, 3), "recovery": (4, 4), "rest": (5, 5)}

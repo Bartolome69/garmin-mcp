@@ -1091,6 +1091,227 @@ def new_runner_checks(client: TestClient, auth: dict) -> None:
         garmin_cache.forget(store.load_oauth_token(auth["Authorization"][7:], "access")["subject"])
 
 
+
+def _steps_on_garmin(upload: dict) -> list:
+    return [st for seg in upload.get("workoutSegments") or [] for st in seg["workoutSteps"]]
+
+
+def _load_weeks(plan: dict) -> dict:
+    return {w["starts"]: w for w in plan["trends"]["load"]["weeks"]}
+
+
+def plan_truth_checks(client: TestClient, auth: dict) -> None:
+    """Milestone 14: one plan object on every screen, the phone's own date, a plan that starts in a
+    later week, a load band that only ever warns about the runner's own changes, and workouts
+    checked whole and written exactly as the confirm sheet lists them."""
+    from garmin_mcp import coach_lines, garmin_cache
+    from garmin_mcp.domain import onboarding as onboarding_engine
+
+    subject = store.load_oauth_token(auth["Authorization"][7:], "access")["subject"]
+
+    def forget_garmin() -> None:
+        # The calendar is changed behind the server's back here: what it remembers of it goes too.
+        garmin_cache.forget(subject)
+        for held in list(hosted._SESSIONS.values()):
+            held.forget()
+
+    kept = list(DEMO.scheduled)
+    DEMO.scheduled = []
+    forget_garmin()
+    fixtures = json.loads((ROOT / "garmin_mcp" / "domain" / "fixtures" / "workouts.json").read_text())["cases"]
+    sessions = {c["key"]: c for c in fixtures["sessions"]}
+    try:
+        # -- the phone's own date ------------------------------------------------------------
+        tuesday = TODAY + timedelta(days=1)
+        tue = {**auth, native.TODAY_HEADER: tuesday.isoformat()}
+        check("today is the phone's own date when it says one", client.get("/app/api/v1/today", headers=tue).json()["date"]
+              == tuesday.isoformat() and client.get("/app/api/v1/plan", headers=tue).json()["today"] == tuesday.isoformat())
+        for said, why in (((TODAY + timedelta(days=7)).isoformat(), "a week off"), ("tomorrow", "not a date"),
+                          ((TODAY - timedelta(days=2)).isoformat(), "two days behind")):
+            got = client.get("/app/api/v1/today", headers={**auth, native.TODAY_HEADER: said}).json()["date"]
+            check(f"a date {why} is not believed: the person's own clock stands", got == TODAY.isoformat(), got)
+        check("with no date sent, the person's own clock", client.get("/app/api/v1/today", headers=auth).json()["date"] == TODAY.isoformat())
+
+        # -- one plan object, made on a Tuesday: the plan starts next Monday ---------------------
+        found = client.post("/app/api/v1/onboarding/import", headers=auth, json={}).json()
+        basis = {**found["basis"], "raceKm": 10.0, "raceSeconds": 2700.0, "raceDate": None, "assumed": False}
+        race = MONDAY + timedelta(weeks=18, days=6)            # a Sunday
+        goal = {"kind": "race", "name": "City Marathon", "date": race.isoformat(), "km": 42.195, "target": "3:45"}
+        uploads = len(DEMO.uploaded)
+        reveal = client.post("/app/api/v1/onboarding/plan", headers=tue,
+                             json={"answers": found["answers"], "basis": basis, "goal": goal}).json()
+        one = reveal.get("plan") or {}
+        start = MONDAY + timedelta(weeks=1)
+        check("the reveal carries the plan object: its id, weeks, phases, start, race day, peak and predicted time",
+              one.get("id") and one["start"] == start.isoformat() and one["weeks"] == sum(p["weeks"] for p in reveal["phases"])
+              and one["raceDate"] == race.isoformat() and one["currentWeek"] == 0 and one["peakKm"] == reveal["peakKm"]
+              and one["predicted"] == reveal["predicted"] and one["target"] == reveal["target"] == "3:45", json.dumps(one)[:300])
+        check("the race's weekday is its own date's: a Sunday race says Sunday, on the reveal and in the plan object",
+              one["raceDay"] == f"Sun {race.day} {native.MONTHS[race.month - 1]}" and reveal["title"] == f"City Marathon, {one['raceDay']}",
+              f"{one.get('raceDay')} {reveal.get('title')}")
+        plan = client.get("/app/api/v1/plan", headers=tue).json()
+        today = client.get("/app/api/v1/today", headers=tue).json()
+        check("Plan and Today give the same plan object as the reveal, field for field",
+              plan.get("plan") == one and today.get("plan") == one,
+              str({k: (one.get(k), (plan.get("plan") or {}).get(k), (today.get("plan") or {}).get(k)) for k in one
+                   if not (plan.get("plan") or {}).get(k) == (today.get("plan") or {}).get(k) == one[k]}))
+        block = plan["block"]
+        check("Block is drawn from it: the weeks, the race's own day, each phase, the peak",
+              block["totalWeeks"] == one["weeks"] and block["raceDate"] == one["raceDay"] and block["currentWeek"] == 0
+              and block["title"] == f"{one['weeks']} weeks to City Marathon"
+              and [(p["name"], p["from"], p["to"], p["starts"]) for p in block["phases"]]
+              == [(p["name"], p["from"], p["to"], p["starts"]) for p in one["phases"]]
+              and block["peak"] == f"Peak week {one['peakWeek']} · {one['peakKm']} km" and block["now"] == f"Starts {one['startLabel']}",
+              json.dumps(block)[:300])
+        said = plan["trends"]["prediction"]
+        check("Trends' prediction is the plan object's, written one way (3:20, not 3:20:07), from the race the runner confirmed",
+              said and said["today"] == one["predicted"] and said["target"] == one["target"] and said["todaySeconds"] == one["predictedSeconds"]
+              and said["targetSeconds"] == 13500 and all(len(t.split(":")) == 2 for t in (said["today"], said["target"]))
+              and said["basis"] == "From your 10K of 45:00" and said["race"] == "City Marathon", json.dumps(said))
+        later = client.get("/app/api/v1/plan", headers=auth).json()["plan"]
+        check("asked on another day, the same plan: only the day asked on can differ",
+              {**later, "currentWeek": 0} == {**one, "currentWeek": 0})
+
+        # -- the plan starts in a later week: Today says so and offers this week -----------------
+        starts = today.get("planStart") or {}
+        fill = starts.get("fill") or []
+        check("Today says when the plan starts", starts.get("date") == start.isoformat() and starts.get("label") == one["startLabel"]
+              and today["title"] == f"Week 1 starts {one['startLabel']}" and today["session"] is None,
+              json.dumps([starts, today["title"], today["session"]])[:400])
+        check("and offers this week from today on: week 1's own days, as sessions the watch can take",
+              fill and all(tuesday.isoformat() <= x["date"] < start.isoformat() and x["id"] == f"fill-{x['date']}"
+                           and workout_rules.validate(x["workout"], strict=True) == [] and x["type"] in ("easy", "long")
+                           for x in fill), json.dumps(fill)[:300])
+        monday_fill = (client.get("/app/api/v1/today", headers=auth).json().get("planStart") or {}).get("fill") or []
+        check("asked on Monday, Monday is offered too", len(monday_fill) >= len(fill) and monday_fill[-1] == fill[-1]
+              and all(x["date"] >= TODAY.isoformat() for x in monday_fill))
+        check("offering it wrote nothing to Garmin", len(DEMO.uploaded) == uploads and DEMO.scheduled == [])
+        first = fill[0]
+        r = client.post("/app/api/v1/watch/ops", headers=tue, json={
+            "id": f"fill:{MONDAY.isoformat()}@1:0", "kind": "add", "session_id": first["id"], "date": first["date"],
+            "workout": first["workout"]})
+        made = DEMO.uploaded[max(DEMO.uploaded)]
+        check("a confirmed fill goes to Garmin as the steps it listed",
+              r.status_code == 200 and r.json() == {"synced": False} and len(DEMO.uploaded) == uploads + 1
+              and _steps_on_garmin(made) == workout_rules.garmin_steps(first["workout"]["steps"]), r.text[:160])
+        again = (client.get("/app/api/v1/today", headers=tue).json().get("planStart") or {}).get("fill") or []
+        check("and a day that now has its session isn't offered again", first["date"] not in [x["date"] for x in again]
+              and len(again) == len(fill) - 1, str([x["date"] for x in again]))
+
+        # -- the band is the plan of record's: a plan nobody changed never warns -------------------
+        for headers, when in ((auth, "the day it's made"), (tue, "the next day")):
+            got = client.get("/app/api/v1/plan", headers=headers).json()["trends"]["load"]
+            check(f"a fresh plan has no load warning and no week to trim, {when}",
+                  got["warning"] is None and not any(w["over"] or w["trim"] or w["edited"] for w in got["weeks"])
+                  and all("edited" in w for w in got["weeks"]), json.dumps(got)[:300])
+        week1 = _load_weeks(plan)[start.isoformat()]
+        built = native._built(native_person(), store.native_plan(native_person()))
+        record = onboarding_engine.week_loads(built, onboarding_engine.easy_range(basis))[0]
+        check("week 1's band is drawn round the plan as the generator made it",
+              (week1["low"], week1["high"]) == (record["low"], record["high"]) and week1["low"] <= week1["load"] <= week1["high"]
+              and week1["number"] == 1, f"{week1} {record}")
+        check("sending the plan's own week, or filling the days before it, isn't a change to it",
+              store.native_prefs(native_person()).get("edited") in (None, {}))
+
+        # -- workouts: checked whole, refused with the fix, written as the sheet lists them --------
+        w1 = reveal["week1"][0]
+        uploads = len(DEMO.uploaded)
+        for key, message in (("rep_3_no_pace", None), ("no_end", "Set a length for the reps."),
+                             ("pace_and_hr", "Rep 1 has a pace and a heart rate. Keep one."),
+                             ("unreadable_pace", "The reps' pace isn't readable. Use min:sec per km, like 4:05."),
+                             ("nested_repeat", "Daash can't send repeats inside repeats yet.")):
+            bad = next(c for c in fixtures["validation"] if c["key"] == key)["workout"]
+            day = (start + timedelta(weeks=7, days=2)).isoformat()
+            r = client.post("/app/api/v1/watch/ops", headers=auth, json={
+                "id": f"build:new:{day}@7:{key}", "kind": "add", "session_id": f"new-{key}".replace("_", "-"), "date": day,
+                "workout": bad})
+            if message is None:
+                # No pace on a rep is the editor's to catch (strict); the server takes a run by feel.
+                check("a workout that is whole is taken", r.status_code == 200 and r.json() == {"synced": False}, r.text[:120])
+                uploads = len(DEMO.uploaded)
+                continue
+            check(f"an unsendable workout ({key}) is refused with the one thing to fix, and nothing is written",
+                  r.status_code == 200 and r.json() == {"refused": message} and len(DEMO.uploaded) == uploads, r.text[:160])
+        check("a refused workout leaves no half-made session on the calendar",
+              not [x for x in DEMO.scheduled if x["date"] == (start + timedelta(weeks=7, days=2)).isoformat()
+                   and "Pyramid" not in str(x.get("title"))])
+        sent = {}
+        for i, (key, c) in enumerate(sessions.items()):
+            day = (start + timedelta(weeks=8, days=i)).isoformat()
+            before = set(DEMO.uploaded)
+            # The app sends what its confirm sheet listed: the received form. The authored form
+            # must come out the same, so an older app can't write something else.
+            body = c["received"] if i % 2 else c["workout"]
+            r = client.post("/app/api/v1/watch/ops", headers=auth, json={
+                "id": f"build:new:{day}@8:{i}", "kind": "add", "session_id": f"new-{i}", "date": day, "workout": body})
+            new = [DEMO.uploaded[k] for k in DEMO.uploaded if k not in before]
+            sent[key] = r.status_code == 200 and len(new) == 1 and _steps_on_garmin(new[0]) == _steps_on_garmin(c["garmin"]) \
+                and new[0].get("workoutName") == c["received"]["name"] and workout_rules.from_garmin(new[0]) == c["received"]
+        check(f"all {len(sessions)} fixture sessions go to Garmin exactly as the confirm sheet lists them, and read back the same",
+              len(sent) >= 15 and all(sent.values()), str([k for k, ok in sent.items() if not ok]))
+        check("a single op never writes more than its one workout", len(DEMO.uploaded) == uploads + len(sessions))
+
+        # -- the session as daash.workout.v1 on Plan ---------------------------------------------
+        plan = client.get("/app/api/v1/plan", headers=tue).json()
+        shown = [x for w in plan["weeks"] for d in w["days"] for x in d["sessions"]]
+        stored_one = next(x for x in shown if x["id"] == w1["id"])
+        check("a planned session carries its workout in the form the watch gets",
+              stored_one["detail"]["workout"] == workout_rules.received(w1["workout"])
+              and stored_one["detail"]["workout"]["steps"] != w1["workout"]["steps"], json.dumps(stored_one["detail"].get("workout"))[:200])
+        filled = next((x for x in shown if x["date"] == first["date"] and x["id"].startswith("g")), None)
+        check("and one already on Garmin reads back as what was sent",
+              filled is not None and filled["detail"]["workout"]["steps"] == first["workout"]["steps"]
+              and filled["detail"]["workout"]["name"] == filled["title"], json.dumps(filled)[:300])
+        check("a week's distance is one number on Today, the Week tab and Block",
+              f"of {today['week']['plannedKm']} km" in next(w for w in client.get("/app/api/v1/plan", headers=tue).json()["weeks"]
+                                                           if w["start"] == MONDAY.isoformat())["summary"]
+              or today["week"]["plannedKm"] == 0)
+
+        # -- "Trim week N" is only for the runner's own change -----------------------------------
+        big = sessions["race_pace_blocks"]["received"]
+        day = (start + timedelta(days=3)).isoformat()
+        r = client.post("/app/api/v1/watch/ops", headers=auth, json={
+            "id": f"build:new:{day}@9:0", "kind": "add", "session_id": "new-big", "date": day, "workout": big})
+        check("a workout the runner builds into week 1 is sent", r.status_code == 200 and r.json() == {"synced": False}, r.text[:120])
+        edited = store.native_prefs(native_person()).get("edited") or {}
+        check("and that week is remembered as changed", start.isoformat() in edited, str(edited))
+        after = client.get("/app/api/v1/plan", headers=tue).json()
+        weeks = _load_weeks(after)
+        flagged = [w for w in weeks.values() if w["over"] or w["trim"]]
+        check("the changed week, now above the plan's band, is the one week offered a trim",
+              [(w["starts"], w["trim"], w["edited"]) for w in flagged] == [(start.isoformat(), "Trim week 1", True)]
+              and (weeks[start.isoformat()]["low"], weeks[start.isoformat()]["high"]) == (record["low"], record["high"])
+              and after["trends"]["load"]["warning"] == "Week 1 sits above its band since your changes.",
+              f"{flagged} {after['trends']['load']['warning']}")
+        r = client.post("/app/api/v1/plan/propose", headers=tue, json={"kind": "trim", "week": start.isoformat()})
+        check("and the trim is a proposal for that week, nothing written",
+              r.status_code == 200 and r.json().get("ops") and all(o["date"] >= start.isoformat() for o in r.json()["ops"]),
+              r.text[:200])
+
+        # -- a plan with no race has no race day ---------------------------------------------------
+        fit = client.post("/app/api/v1/onboarding/plan", headers=auth, json={"answers": found["answers"], "basis": basis}).json()
+        fplan = client.get("/app/api/v1/plan", headers=auth).json()
+        check("a fitness plan has no race day anywhere: none is worked out from its last week",
+              fit["plan"]["raceDate"] is None and fit["plan"]["raceDay"] is None and fplan["block"]["raceDate"] == ""
+              and fplan["block"]["title"] == f"{fit['plan']['weeks']} weeks of training" and fplan["trends"]["prediction"] is None
+              and fplan["plan"] == fit["plan"], json.dumps(fplan["block"])[:200])
+        check("a new plan starts with no week marked as changed", not store.native_prefs(native_person()).get("edited"))
+        ftoday = client.get("/app/api/v1/today", headers=auth).json()
+        check("and a plan that starts this week has no start to announce",
+              fit["plan"]["start"] == MONDAY.isoformat() and "planStart" not in ftoday and ftoday["plan"]["currentWeek"] == 1)
+
+        # -- the Coach's lines lead with the reason ---------------------------------------------
+        check("a Coach line that opens with \"Your call\" is not shown",
+              "style" in coach_lines.findings("today", "Your call. Sleep was short and HRV is low.", {})
+              and "style" in coach_lines.findings("today", "It's your call, sleep was short.", {})
+              and coach_lines.findings("today", "Sleep was short and HRV is low.", {}) == [])
+        check("and the rule is in what the model is told, under a new version so old lines aren't served",
+              'Never open with "Your call"' in coach_lines.SYSTEM and coach_lines.PROMPT_VERSION == "coach-lines-2")
+    finally:
+        DEMO.scheduled = kept
+        forget_garmin()
+
+
 def main() -> int:
     client = TestClient(hosted.build_app(), base_url="http://localhost")
     for path in ROUTES_GET:
@@ -1123,6 +1344,7 @@ def main() -> int:
     connections_checks(client, auth)
     reconnect_checks(client, auth)
     new_runner_checks(client, auth)
+    plan_truth_checks(client, auth)
 
     web = client.get("/app/api/today", headers=auth)
     check("the web app's Today answers as before", web.status_code == 200 and "headline" in web.json(), web.text[:120])
