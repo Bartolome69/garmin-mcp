@@ -23,7 +23,8 @@ export default function Index() {
     })();
     return () => { live = false; };
   }, [db]);
-  // Sample data (Expo Go with nobody signed in): no sign-in wall; the persona is onboarded. You has "Try onboarding".
+  // Sample data (Expo Go with nobody signed in): no sign-in wall; the persona is onboarded.
+  // (A development build's debug menu, You → Debug, has "Try onboarding" to walk the steps.)
   if (sampleData()) return <Redirect href="/today" />;
   if (onboarded == null) return null;
   return <Redirect href={onboarded ? '/today' : '/onboarding'} />;

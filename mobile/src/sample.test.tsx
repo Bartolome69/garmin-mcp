@@ -49,7 +49,8 @@ describe('the "Sample data" label', () => {
     expect(screen.getAllByTestId('sample-data')[0].props.accessibilityLabel).toBe('Sample data. These numbers are from a sample runner, not yours.');
     await openScreen(you);
     expect(screen.getAllByTestId('sample-data').length).toBeGreaterThan(0);
-    expect(screen.getByTestId('button-Try onboarding')).toBeTruthy();
+    // "Try onboarding" lives in the debug menu (development builds), not on You.
+    expect(screen.queryByTestId('button-Try onboarding')).toBeNull();
   });
 
   it('on Today it sits in the kicker row inside the scroll view (safe area on iOS, no height above the fold)', async () => {
