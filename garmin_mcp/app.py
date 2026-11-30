@@ -703,15 +703,12 @@ async def _session_parts(day: str, schedule_id: int | None = None):
 async def session_payload(day: str, schedule_id: int | None = None) -> dict[str, Any]:
     today = clock.today()
     # Today's readiness asked for beside the plan, not after it.
-    parts, readiness, miles = await asyncio.gather(
+    parts, readiness = await asyncio.gather(
         _session_parts(day, schedule_id),
         server_mod.get_readiness() if day == today.isoformat() else asyncio.sleep(0),
-        server_mod._in_miles(),
         return_exceptions=True)
     if isinstance(parts, BaseException):
         raise parts
-    # Only the share image reads this: the screen itself stays in km. Km whenever Garmin can't say.
-    miles = miles is True
     plan, chosen, on_day, workout, error = parts
     if error:
         return {"error": error}
@@ -744,7 +741,6 @@ async def session_payload(day: str, schedule_id: int | None = None) -> dict[str,
         "name": name, **t,
         "km": (totals or {}).get("km"), "minutes": (totals or {}).get("minutes"),
         "estimated": (totals or {}).get("estimated"),
-        "units": "mi" if miles else None,
         "why": _note(workout),
         "segments": _segments(card.get("segments"), kind),
         "structure_title": "Exercises" if kind == "strength" else "Structure",

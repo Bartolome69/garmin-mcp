@@ -188,8 +188,10 @@ session. Not on a rest day, a finished run or a past day, and not inside a
 confirm or send flow. The preview sheet has an **Include paces** switch (off
 removes every pace, heart-rate and power number, from the title too) and a Dark
 or Light look. The picture is drawn on the phone, on a canvas, from the session
-the screen already holds (`shareModel` and `shDraw` in `app.js`; miles follow
-the Garmin's setting through `units` on the session answer). No server makes it
+the screen already holds (`shareModel` and `shDraw` in `app.js`). Miles follow
+the app's own units (`X-Daash-Units`, `MILES`, `D()` and `U()`): the picture
+reads the session's words as the server wrote them in the person's unit, and
+converts only its km figure, so it says what the screen says. No server makes it
 and nothing is sent to make it: only what the person sends reaches anyone. It
 goes to the phone's share sheet as a PNG file (iOS 15+ and Android Chrome), or
 downloads where files can't be shared. `share_session` is counted with `where`

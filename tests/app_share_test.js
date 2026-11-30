@@ -65,7 +65,8 @@ const SESSIONS = {
     steps: [step("Run", "17 km", { colour: "long" })] }),
   "2026-12-04": base("2026-12-04", { name: "Strength 40 min", type: "strength", type_label: "Strength", colour: "strength", minutes: 40,
     steps: [step("Goblet squat", "10 reps", { colour: "strength" }), step("Plank", "45 s", { colour: "strength", kind: "other" })] }),
-  "2026-12-05": INTERVALS("2026-12-05", { units: "mi" }),
+  // As the server writes it for a Garmin set to miles: the words in miles, the name as the person wrote it, km in km.
+  "2026-12-05": INTERVALS("2026-12-05", { steps: [wu("15 min"), head(5), inRep(step("Run", "0.6 mi", { target: "6:34\u20136:50 /mi", colour: "hard" })), rec("2 min"), cd("10 min")] }),
   "2026-12-06": base("2026-12-06", { name: "Easy 8 km @ 5:30", type: "easy", type_label: "Easy", colour: "easy", km: 8, minutes: 44,
     steps: [step("Run", "8 km", { target: "5:25–5:35 /km" })] }),
   "2026-12-07": base("2026-12-07", { name: "Fartlek", type: "other", type_label: "Other", colour: "rec", km: 55, minutes: 300, steps: TEN }),
@@ -91,8 +92,8 @@ const TITLES = [
 const TITLE_DAY = (i) => `2027-01-${String(10 + i).padStart(2, "0")}`;
 const TITLE_SESSIONS = Object.fromEntries(TITLES.map(([name], i) => [TITLE_DAY(i), base(TITLE_DAY(i), { name, type: "easy", type_label: "Easy", colour: "easy", km: 6, minutes: 33,
   steps: [step("Run", "6 km")] })]));
-SESSIONS["2026-12-13"] = base("2026-12-13", { name: "Easy 8 km @ 5:30", type: "easy", type_label: "Easy", colour: "easy", km: 8, minutes: 44, units: "mi",
-  steps: [step("Run", "8 km")] });
+SESSIONS["2026-12-13"] = base("2026-12-13", { name: "Easy 8 km @ 5:30", type: "easy", type_label: "Easy", colour: "easy", km: 8, minutes: 44,
+  steps: [step("Run", "5 mi")] });
 SESSIONS["2026-12-14"] = INTERVALS("2026-12-14", { name: "Short reps", km: 9, minutes: 50,
   steps: [wu("10 min"), head(5), rep("400 m", { target: "3:40–3:50 /km" }), rec("200 m"), rep("200 m"), rest("1 min"), cd("10 min")] });
 SESSIONS["2026-12-15"] = INTERVALS("2026-12-15", { name: "Long set", km: 9, minutes: 50,
@@ -126,7 +127,10 @@ const STUBS = { "2026-11-30": SESSIONS[TODAY], "2026-12-01": SESSIONS["2026-12-0
 
 // -- the browser ------------------------------------------------------------------
 
-async function open(browser, { hash, today = TODAY, todayPayload, sessions = SESSIONS, canShare = true, viewport = { width: 390, height: 844 }, scale = 1 }) {
+// units: "mi" is a Garmin set to miles. The server says so on every answer (X-Daash-Units) and writes the
+// words in miles itself, so a miles session below arrives already as "0.6 mi" and "6:34 /mi" (app_test.py
+// checks the server's side); its km figure stays in km for the page's own D().
+async function open(browser, { hash, today = TODAY, todayPayload, sessions = SESSIONS, canShare = true, viewport = { width: 390, height: 844 }, scale = 1, units = "km" }) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: scale, serviceWorkers: "block", timezoneId: "Europe/London", acceptDownloads: true });
   await ctx.addInitScript(({ can }) => {
     localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y");
@@ -153,11 +157,12 @@ async function open(browser, { hash, today = TODAY, todayPayload, sessions = SES
     if (u.pathname.startsWith("/app/api/")) {
       const key = u.pathname.replace("/app/api/", "");
       seen.push({ method: req.method(), key, body: req.postData() || "", at: Date.now() });
-      if (key === "event") return r.fulfill({ json: { ok: true } });
-      if (key === "today" && todayPayload) return r.fulfill({ json: todayPayload });
+      const headers = { "X-Daash-Units": units };
+      if (key === "event") return r.fulfill({ json: { ok: true }, headers });
+      if (key === "today" && todayPayload) return r.fulfill({ json: todayPayload, headers });
       const m = key.match(/^session\/(.+)$/);
-      if (m && sessions[m[1]]) return r.fulfill({ json: sessions[m[1]] });
-      return r.fulfill({ json: { error: "not in this test" } });
+      if (m && sessions[m[1]]) return r.fulfill({ json: sessions[m[1]], headers });
+      return r.fulfill({ json: { error: "not in this test" }, headers });
     }
     const fp = path.join(DIR, u.pathname.replace(/^\/app\/?/, "") || "index.html");
     if (fs.existsSync(fp) && fs.statSync(fp).isFile()) return r.fulfill({ body: fs.readFileSync(fp), contentType: TYPES[path.extname(fp)] || "application/octet-stream" });
@@ -266,11 +271,20 @@ const PACE = /\d:\d{2}|bpm|\bHR\b|\d+ W\b/;
     await p.ctx.close();
 
     console.log("miles");
+    p = await sessionSheet(browser, "2026-12-05", { units: "mi" });
+    s = await sheetOf(p.page);
+    check("the units header sets the page's MILES flag", (await p.page.evaluate(() => localStorage.getItem("daash-miles"))) === "1");
+    check("distance in miles, the screen's own D(): 11 km is 6.8 mi", same(s.facts, ["6.8 mi", "about 56 min"]), s.facts);
+    check("amounts and paces as the server wrote them, per mile", same(s.lines, ["Warm-up 15 min easy", "5 × 0.6 mi hard · 6:34–6:50 /mi", "2 min jog between", "Cool-down 10 min easy"]), s.lines);
+    check("no kilometre left but the session's own name", !s.all.some((t) => /\bkm\b/.test(t) && !s.title.includes(t)), s.all);
+    check("the alt text reads miles too", /6\.8 mi\./.test(s.alt) && /6:34–6:50 \/mi/.test(s.alt) && !/\d km\b/.test(s.alt.replace("Intervals 5 × 1 km", "")), s.alt);
+    await redrawn(p.page, () => p.page.click("#share-paces"));
+    s = await sheetOf(p.page);
+    check("paces off in miles: no pace per mile left", same(s.lines, ["Warm-up 15 min easy", "5 × 0.6 mi hard", "2 min jog between", "Cool-down 10 min easy"]) && !s.all.some((t) => PACE.test(t) || /\/mi/.test(t)), s.lines);
+    await p.ctx.close();
     p = await sessionSheet(browser, "2026-12-05");
     s = await sheetOf(p.page);
-    check("distance in miles", same(s.facts, ["6.8 mi", "about 56 min"]), s.facts);
-    check("amounts and paces in miles", same(s.lines, ["Warm-up 15 min easy", "5 × 0.6 mi hard · 6:34–6:50 /mi", "2 min jog between", "Cool-down 10 min easy"]), s.lines);
-    check("no kilometre left", !s.all.some((t) => /\bkm\b/.test(t)), s.all);
+    check("the same session answered without the miles header reads km (nothing converts the page's own text)", same(s.facts, ["11 km", "about 56 min"]) && s.lines.includes("5 × 0.6 mi hard · 6:34–6:50 /mi"), s);
     await p.ctx.close();
 
     console.log("a pace in the title, heart rate and power");
@@ -309,12 +323,12 @@ const PACE = /\d:\d{2}|bpm|\bHR\b|\d+ W\b/;
       }
       await p.ctx.close();
     }
-    p = await sessionSheet(browser, "2026-12-13");
+    p = await sessionSheet(browser, "2026-12-13", { units: "mi" });
     s = await sheetOf(p.page);
-    check("miles, a bare pace in the title follows the distance", same(s.title, ["Easy 5 mi @ 8:51 /mi"]) && !s.all.some((t) => /\bkm\b/.test(t)), s.title);
+    check("miles: the title stays the person's own words, as the screen shows it", same(s.title, ["Easy 8 km @ 5:30"]) && same(s.facts, ["5 mi", "about 44 min"]), [s.title, s.facts]);
     await redrawn(p.page, () => p.page.click("#share-paces"));
     s = await sheetOf(p.page);
-    check("miles, paces off: no pace left", same(s.title, ["Easy 5 mi"]), s.title);
+    check("miles, paces off: no pace left", same(s.title, ["Easy 8 km"]) && !s.all.some((t) => PACE.test(t)), s.title);
     await p.ctx.close();
 
     console.log("a repeat of more than two steps");
@@ -539,10 +553,10 @@ const PACE = /\d:\d{2}|bpm|\bHR\b|\d+ W\b/;
       await shoot("intervals-light.png", "2026-12-01", {}, (pg) => redrawn(pg, () => pg.click('[data-look="light"]')));
       await shoot("easy-paces-off.png", TODAY, {}, (pg) => redrawn(pg, () => pg.click("#share-paces")));
       await shoot("race-day.png", "2027-04-25");
-      await shoot("long-run-miles.png", "2026-12-03", { sessions: { ...SESSIONS, "2026-12-03": { ...SESSIONS["2026-12-03"], units: "mi", km: 17.7, steps: [step("Run", "17.7 km", { colour: "long" })] } } });
+      await shoot("long-run-miles.png", "2026-12-03", { sessions: { ...SESSIONS, "2026-12-03": { ...SESSIONS["2026-12-03"], km: 17.7, steps: [step("Run", "11 mi", { colour: "long" })] } }, units: "mi" });
       await shoot("strength.png", "2026-12-04");
       await shoot("ten-steps.png", "2026-12-07");
-      await shoot("intervals-miles.png", "2026-12-05");
+      await shoot("intervals-miles.png", "2026-12-05", { units: "mi" });
     }
   } finally {
     await browser.close();

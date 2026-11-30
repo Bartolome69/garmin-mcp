@@ -641,21 +641,41 @@ def api_checks() -> None:
           str(session["steps"])[:300])
     heads = [x for x in session["steps"] if x.get("head")]
     check("and a repeat its count, beside its label", all(isinstance(x.get("times"), int) and x["label"] == f"{x['times']} \u00d7" for x in heads), str(heads))
-    check("the session says km unless the Garmin is set to miles", "units" not in session, str(session.get("units")))
-    real_miles = server._in_miles
+    check("the session carries no unit of its own: the screen's units header says it", "units" not in session
+          and client.get(f"/app/api/session/{later}", headers=auth).headers.get("X-Daash-Units") == "km")
+    # The share image reads what the screen reads: figures the server wrote in the person's unit, the km figure
+    # for the page's D(). A Garmin set to miles changes the words, never the km or the structure.
+    real_miles = app_routes._APP_MILES
 
-    async def _statute():
-        return True
+    class _Statute:
+        def get(self):
+            return True
 
-    server._in_miles = _statute
+    app_routes._APP_MILES = _Statute()
     try:
-        in_miles = client.get(f"/app/api/session/{later}", headers=auth).json()
+        miles_reply = client.get(f"/app/api/session/{later}", headers=auth)
+        in_miles = miles_reply.json()
         in_miles_today = client.get("/app/api/today", headers=auth).json()
     finally:
-        server._in_miles = real_miles
-    check("a Garmin set to miles says so, and the screen's own numbers stay in km",
-          in_miles.get("units") == "mi" and in_miles.get("km") == session.get("km") and in_miles.get("steps") == session.get("steps"),
-          str(in_miles.get("units")))
+        app_routes._APP_MILES = real_miles
+    check("a Garmin set to miles says so in the units header, and the session's km stays in km",
+          miles_reply.headers.get("X-Daash-Units") == "mi" and "units" not in in_miles and in_miles.get("km") == session.get("km"),
+          str(miles_reply.headers.get("X-Daash-Units")))
+
+    def _roles(rows):
+        return [(x.get("kind"), x.get("times"), x.get("head"), x.get("indent"), x.get("colour")) for x in rows]
+
+    check("the steps keep their roles, repeat counts and nesting in miles",
+          _roles(in_miles["steps"]) == _roles(session["steps"]), str(in_miles["steps"])[:300])
+    km_amounts = [x["right"] for x in session["steps"] if x.get("right", "").endswith(" km")]
+    mi_amounts = [x["right"] for x in in_miles["steps"] if x.get("right", "").endswith(" mi")]
+    km_targets = [x["target"] for x in session["steps"] if x.get("target") and "/km" in x["target"]]
+    mi_targets = [x["target"] for x in in_miles["steps"] if x.get("target") and "/mi" in x["target"]]
+    check("a step's length and pace window are written in miles, both ends of a window, as the screen shows them",
+          len(km_amounts) == len(mi_amounts) and len(km_targets) == len(mi_targets) and (km_amounts or km_targets)
+          and not any("/km" in x.get("target", "") or x.get("right", "").endswith(" km") for x in in_miles["steps"])
+          and all(re.fullmatch(r"\d+:\d{2}(\u2013\d+:\d{2})? /mi", t) for t in mi_targets),
+          f"{km_amounts} {mi_amounts} {km_targets} {mi_targets}")
     check("Today's calendar names each session's type, for the tomorrow shortcut",
           all(c.get("type") for w in in_miles_today.get("calendar") or [] for d in w["days"] for c in d["chips"])
           and any(c for w in in_miles_today.get("calendar") or [] for d in w["days"] for c in d["chips"]),

@@ -960,21 +960,14 @@ function shShort(iso) {
   const [y, m, d] = iso.split("-").map(Number);
   return `${DOW[(new Date(y, m - 1, d).getDay() + 6) % 7]} ${d} ${MON[m - 1]}`;
 }
-function shMilesTarget(t) {
-  // 4:05–4:15 /km is 6:34–6:50 /mi, the way the share page reads it. Heart rate and power stay as they are.
-  if (!/\/km/.test(t)) return t;
-  return t.replace(/(\d{1,2}):(\d{2})/g, (_, m, s) => {
-    const sec = Math.round((Number(m) * 60 + Number(s)) * 1.609344);
-    return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
-  }).replace(/\/km/g, "/mi");
-}
-const shMilesText = (t) => shMilesTarget(t).replace(/(\d+(?:\.\d+)?) km\b/g, (_, k) => `${shNum(Number(k) / 1.609344)} mi`);
-function shAmount(amount, mi) {
+// Text arrives in the person's unit already (the server writes "0.6 mi" and "6:34 /mi" for a Garmin set to
+// miles, as it does for every screen), so nothing here converts text; only the session's km figure goes through D().
+function shAmount(amount) {
   const a = String(amount || "").trim();
   if (!a || /until lap/i.test(a)) return "";
   const clock = a.match(/^(\d+):(\d{2})$/);
   if (clock) return `${Number(clock[1])} min ${Number(clock[2])} s`;
-  return mi ? a.replace(/(\d+(?:\.\d+)?) km$/, (_, k) => `${shNum(Number(k) / 1.609344)} mi`) : a;
+  return a;
 }
 function shTime(min) {
   if (!min) return null;
@@ -992,7 +985,7 @@ const SH_OFF = [
   new RegExp(`(^|[^\\w.:])(?:(?:@|\\bat\\b)\\s*)?HR\\s*${SH_RANGE}(?![\\w:])`, "gi"),
   new RegExp(`(^|[^\\w.:])(?:(?:@|\\bat\\b)\\s*)?${SH_RANGE}\\s*(?:W|[Ww]atts?)\\b`, "g"),
 ];
-function shTitle(name, paces, mi) {
+function shTitle(name, paces) {
   let t = String(name || "Workout").replace(/^Race:\s*/i, "");
   if (!paces) {
     // Each removed span leaves a space, so neighbouring words never fuse; then the loose ends go.
@@ -1006,12 +999,7 @@ function shTitle(name, paces, mi) {
       t = t.replace(/(?:^|\s)(?:@|at|in|for|with)$/i, "").replace(/\s*[·–,:-]+$/, "").trim();
     } while (t !== before);
     if (!t) t = "Workout";
-  } else if (mi && !/\/\s*km/.test(t) && /\d\s*km\b/.test(t)) {
-    // "Easy 8 km @ 5:30" is a kilometre pace beside a distance now in miles.
-    t = t.replace(new RegExp(`((?:@|\\bat\\b)\\s*)(${SH_CLOCK})(?![\\d:]|\\s*(?:min|per|\\/))`, "gi"),
-      (_, lead, span) => `${lead}${shMilesTarget(`${span} /km`)}`);
   }
-  if (mi) t = shMilesText(t);
   return t.replace(/\s+/g, " ").trim();
 }
 // The flat step rows back into repeat groups: a head row, then the rows indented under it.
@@ -1037,23 +1025,23 @@ function shRole(s) {
 const shTypeKey = (c) => ({ hard: "quality", race: "race", easy: "easy", long: "long", strength: "strength", rec: "rec" }[c] || "easy");
 
 // The structure in plain words, one grammar for every session.
-function shLines(d, paces, mi) {
+function shLines(d, paces) {
   const strength = d.type === "strength";
   const effort = d.type === "easy" || d.type === "recovery" ? "easy" : d.type === "intervals" ? "hard" : "";
-  const target = (s) => (paces && !strength && s.target ? ` · ${mi ? shMilesTarget(s.target) : s.target}` : "");
+  const target = (s) => (paces && !strength && s.target ? ` · ${s.target}` : "");
   const work = (s, withTarget) => {
-    const t = [shAmount(s.right, mi), effort].filter(Boolean).join(" ") || s.label || "Run";
+    const t = [shAmount(s.right), effort].filter(Boolean).join(" ") || s.label || "Run";
     return shCap(t) + (withTarget ? target(s) : "");
   };
   const part = (s) => {
     if (s.repeat) return `${s.repeat} × ${s.steps.map(part).join(", ")}`;
-    const a = shAmount(s.right, mi), role = shRole(s);
+    const a = shAmount(s.right), role = shRole(s);
     if (strength) return s.label;
     return role === "wu" ? `warm-up${a ? " " + a : ""}` : role === "cd" ? `cool-down${a ? " " + a : ""}`
       : role === "rec" ? `${a ? a + " " : ""}jog` : role === "rest" ? `${a ? a + " " : ""}rest` : work(s, false).toLowerCase();
   };
   const leaf = (s) => {
-    const a = shAmount(s.right, mi), role = shRole(s);
+    const a = shAmount(s.right), role = shRole(s);
     if (strength) return { t: s.label + (a ? ` · ${a}` : ""), role: "work", plain: false };
     if (role === "wu") return { t: `Warm-up${a ? " " + a : ""} easy`, role: "wu" };
     if (role === "cd") return { t: `Cool-down${a ? " " + a : ""} easy`, role: "cd" };
@@ -1069,7 +1057,7 @@ function shLines(d, paces, mi) {
       return [{ ...one, t: `${g.repeat} × ${one.t}`, plain: false }];
     }
     if (!strength && steps.length === 2 && hard.length === 1 && soft.length === 1) {
-      const a = shAmount(soft[0].right, mi);
+      const a = shAmount(soft[0].right);
       return [{ t: `${g.repeat} × ${work(hard[0], true)}`, role: "work" },
         { t: shCap(`${a ? a + " " : ""}${shRole(soft[0]) === "rest" ? "rest" : "jog"} between`), role: "rec" }];
     }
@@ -1088,31 +1076,30 @@ function shLines(d, paces, mi) {
   if (lines.length > 6) lines = build(false);
   // A single line that only says the total again is no structure at all.
   if (lines.length === 1 && lines[0].plain) {
-    const km = /^([\d.]+) km$/.exec(lines[0].raw || ""), min = /^(\d+) min$/.exec(lines[0].raw || "");
-    if ((km && d.km && Math.abs(Number(km[1]) - d.km) < 0.06) || (min && d.minutes && Number(min[1]) === d.minutes)) return [];
+    const dist = new RegExp(`^([\\d.]+) ${U()}$`).exec(lines[0].raw || ""), min = /^(\d+) min$/.exec(lines[0].raw || "");
+    if ((dist && d.km && Math.abs(Number(dist[1]) - Number(D(d.km))) < 0.06) || (min && d.minutes && Number(min[1]) === d.minutes)) return [];
   }
   return lines;
 }
 
 // Everything the picture says, for either look: the draw and the alt text both read this.
 function shareModel(d, { today, paces }) {
-  const mi = d.units === "mi";
   const day = d.date;
   const ok = !!d && !d.rest && !d.done && !d.missed && !!day && day >= today;
   const when = day === today ? "Today" : day === shDay(today, 1) ? "Tomorrow" : "";
   const short = day ? shShort(day) : "";
-  const lines = ok ? shLines(d, paces, mi) : [];
+  const lines = ok ? shLines(d, paces) : [];
   const shown = lines.length > 6 ? [...lines.slice(0, 5), { t: `+ ${lines.length - 5} more steps`, role: "more" }] : lines;
-  const distance = d.km ? `${shNum(mi ? d.km / 1.609344 : d.km)} ${mi ? "mi" : "km"}` : null;
+  const distance = d.km ? `${shNum(D(d.km))} ${U()}` : null;
   const time = shTime(d.minutes);
-  const title = shTitle(d.name, paces, mi);
+  const title = shTitle(d.name, paces);
   const segs = (d.segments || []).filter((s) => s.w > 0);
   const m = {
     shareable: ok, when, short, kicker: (when ? `${when} · ${short}` : short).toUpperCase(), title,
     typeLabel: d.type_label || "Run", tcolour: shTypeKey(d.colour), distance, time,
     bar: segs.length >= 2 ? segs.map((s) => ({ w: s.w, h: s.h >= 15 ? 100 : s.h <= 7 ? 25 : 50, c: shTypeKey(s.colour) })) : [],
     lines: shown,
-    hasTargets: (d.steps || []).some((s) => !s.head && s.target) || shTitle(d.name, false, mi) !== shTitle(d.name, true, mi),
+    hasTargets: (d.steps || []).some((s) => !s.head && s.target) || shTitle(d.name, false) !== shTitle(d.name, true),
   };
   m.alt = [when ? `${when}, ${short}` : short, title, m.typeLabel, distance, time ? shCap(time) : null, ...shown.map((l) => l.t)]
     .filter(Boolean).join(". ") + ".";
