@@ -46,7 +46,7 @@ from .domain import coach_guard
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = "coach-lines-1"
+PROMPT_VERSION = "coach-lines-2"   # 2: the reason first, never a "Your call" opener
 LONDON = ZoneInfo("Europe/London")
 
 # Per surface: how long a line may be, how long it is kept, how long a screen waits for it,
@@ -74,6 +74,7 @@ SYSTEM = """You write one short line for a running app, about one runner's own t
 Rules:
 - Sentence case, plain text. No exclamation marks, no emoji, no markdown, no lists, no line breaks.
 - Use only the numbers in DATA, written exactly as they appear there. Never work out a new number.
+- Lead with what the data shows: the reason comes first. Never open with "Your call" or any verdict before it.
 - Say what the data shows. Never say what caused something: no "because of", "due to", "that's why", "so your legs".
 - No medical advice and no diagnosis. Never name an injury or an illness.
 - No certainty: no "must", "definitely", "will be fine".
@@ -87,7 +88,7 @@ AVOID_WORDS = {
     "diagnosis": "naming a condition",
     "certainty": "certainty words",
     "numbers": "any number not written in DATA, in digits or in words",
-    "style": "exclamation marks, markdown, emoji or line breaks",
+    "style": "exclamation marks, markdown, emoji, line breaks, or opening with \"Your call\" before the reason",
     "length": "going over the length or stopping mid-sentence",
     "self": "mentioning AI, a model or an assistant",
     "empty": "an empty answer",
@@ -98,6 +99,8 @@ _MARKDOWN = re.compile(r"[*_`#>\[\]]|^\s*[-•]\s")
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿️‍]")
 _ENDS = re.compile(r"[.?](?=\s|$)")
 _FINISHED = re.compile(r"[.?]$")
+# A line leads with the reason. "Your call." before any of it is a verdict with nothing under it.
+_VERDICT_FIRST = re.compile(r"^\s*(?:it'?s\s+|it’s\s+)?(?:your|you)\s+(?:call|choice|decide)\b", re.IGNORECASE)
 # Numbers written as words count as numbers: a line may use one only where its DATA has the same word.
 _NUMBER_WORDS = re.compile(
     r"\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen"
@@ -165,7 +168,7 @@ def findings(surface: str, text: str, inputs: Any) -> list[str]:
     if coach_guard.unmatched_numbers(text, inputs) or number_words(text, inputs):
         out.append("numbers")
     if "!" in text or "\n" in text or "\r" in text or _MARKDOWN.search(text) or _EMOJI.search(text) \
-            or not text[0].isalpha() or not text[0].isupper():
+            or not text[0].isalpha() or not text[0].isupper() or _VERDICT_FIRST.search(text):
         out.append("style")
     if _SELF.search(text):
         out.append("self")

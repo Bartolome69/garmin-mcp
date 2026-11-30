@@ -66,6 +66,7 @@ session_mod.build_client = lambda **_: DEMO
 
 import garmin_mcp.hosted as hosted  # noqa: E402
 from garmin_mcp import analytics, native, oauth, store  # noqa: E402
+from garmin_mcp.domain import workout as workout_rules  # noqa: E402
 from garmin_mcp import server as server_mod  # noqa: E402
 from garmin_mcp.bounded import BoundedDict  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
@@ -154,7 +155,11 @@ def shape_checks(client: TestClient, auth: dict) -> None:
     check("options are the three fixed rows", [o["kind"] for o in today.get("options") or []] == ["as_planned", "swap", "rest"])
     check("no Coach line without the Coach", "coachLine" not in ready)
     coach = client.get("/app/api/v1/today?coach=1", headers=auth).json()
-    check("every number is the same with the Coach on", coach == today)
+    # Read again, so both have the whole of Garmin's plan (its later weeks are read a few workouts a call).
+    today = client.get("/app/api/v1/today", headers=auth).json()
+    check("every number is the same with the Coach on", coach == today,
+          str({k: ({x: (v.get(x), today[k].get(x)) for x in v if v.get(x) != today[k].get(x)} if isinstance(v, dict) else v)
+               for k, v in coach.items() if v != today.get(k)})[:400])
 
     r = client.get("/app/api/v1/plan", headers=auth)
     plan = r.json()
@@ -541,7 +546,10 @@ def adjust_checks(client: TestClient, auth: dict) -> None:
     expected = []
     for before, after in pairs:
         z = native._zone_of(native._step_pace(before), z0) if native._step_pace(before) else None
-        expected.append((after.get("pace") == [native.mmss(z1[z][0]), native.mmss(z1[z][1])]) if z else after == before)
+        # What goes to Garmin is the step as the watch gets it (workout.received): the stepped zone's
+        # range, a narrow one as its centre ±5 s; every other step as planned, in the same form.
+        as_sent = native._final_steps("w", [before])[0]
+        expected.append((after.get("pace") == [native.mmss(b) for b in workout_rules.widen(*z1[z])]) if z else after == as_sent)
     # What Garmin holds: the range the app draws, except that one under 10 s wide goes on as its
     # centre ±5 s (workouts.PACE_WINDOW_SECONDS), as in every workout Daash writes. Worked out here.
     written = DEMO.uploaded[max(DEMO.uploaded)] if len(DEMO.uploaded) > uploads else {}
@@ -552,9 +560,11 @@ def adjust_checks(client: TestClient, auth: dict) -> None:
         if z:
             lo, hi = z1[z]
             if hi - lo < 10:
-                lo, hi = (lo + hi) / 2 - 5, (lo + hi) / 2 + 5
+                centre = int((lo + hi) / 2 + 0.5)      # half up, in whole seconds
+                lo, hi = centre - 5, centre + 5
             got = sorted(1000 / v for v in (step.get("targetValueOne"), step.get("targetValueTwo")) if v)
-            widened.append(len(got) == 2 and abs(got[0] - lo) < 0.5 and abs(got[1] - hi) < 0.5)
+            # Whole seconds exactly: what was written reads back as it was written.
+            widened.append(len(got) == 2 and abs(got[0] - lo) < 1e-6 and abs(got[1] - hi) < 1e-6)
     check("a confirmed Easier on a stored session makes one workout on its day",
           r.status_code == 200 and r.json() == {"synced": False} and len(DEMO.uploaded) == uploads + 1
           and made_with.get("date") == stored_s["date"], f"{r.status_code} {r.text[:120]}")
@@ -877,8 +887,10 @@ def coach_checks(auth: dict) -> None:
             reveal_off = cc.post("/app/api/v1/onboarding/plan", headers=auth, json=body).json()
             reveal_on = cc.post("/app/api/v1/onboarding/plan", headers=auth, json={**body, "coach": True}).json()
             check("the reveal with the Coach: a coachNote, every number the same",
-                  isinstance(reveal_on.get("coachNote"), str) and _without(reveal_on, "coachNote") == reveal_off,
-                  json.dumps(reveal_on)[:200])
+                  # Two plans made, so two plan ids: everything else is the same.
+                  isinstance(reveal_on.get("coachNote"), str) and reveal_on["plan"]["id"] != reveal_off["plan"]["id"]
+                  and {**_without(reveal_on, "coachNote"), "plan": {**reveal_on["plan"], "id": ""}}
+                  == {**reveal_off, "plan": {**reveal_off["plan"], "id": ""}}, json.dumps(reveal_on)[:200])
             check("and the stored plan's reveal keeps no Coach text",
                   "coachNote" not in (store.native_plan(native_person()) or {}).get("reveal", {"coachNote": 1}))
             reveal_q = cc.post("/app/api/v1/onboarding/plan?coach=1", headers=auth, json=body).json()

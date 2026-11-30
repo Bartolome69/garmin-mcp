@@ -56,6 +56,19 @@ def mmss(seconds: float) -> str:
     return f"{total // 60}:{total % 60:02d}"
 
 
+def finish_time(seconds: float) -> str:
+    """A finish time as runners say it, the one way every screen writes a predicted or target time:
+    hours and minutes from an hour up ("3:20", "1:52"), minutes and seconds below ("24:38").
+
+    Whole seconds first (half up, as the app's twin rounds), then the seconds are dropped, never
+    rounded up: 3:20:59 is "3:20". Held to the app's finishTime by fixtures/times.json.
+    """
+    total = round_half_up(seconds)
+    if total >= 3600:
+        return f"{total // 3600}:{total % 3600 // 60:02d}"
+    return f"{total // 60}:{total % 60:02d}"
+
+
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
