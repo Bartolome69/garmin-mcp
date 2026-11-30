@@ -1,9 +1,8 @@
 // The app's root: theme, flags, Plus, fonts and the local database, then the tabs.
-// Only the three faces the app uses: the packages' index files pull in every weight (about
+// One font file: the serif for words the Coach wrote (theme/typography.ts); everything else is
+// the system sans. Imported by its own path: the package's index pulls in every weight (about
 // 60 font files in each update a phone downloads).
-import { GeistMono_500Medium } from '@expo-google-fonts/geist-mono/500Medium';
 import { SourceSerif4_400Regular } from '@expo-google-fonts/source-serif-4/400Regular';
-import { SourceSerif4_400Regular_Italic } from '@expo-google-fonts/source-serif-4/400Regular_Italic';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -40,7 +39,7 @@ const flagsFetcher: FlagsFetcher = () => (sampleData() || (__DEV__ && process.en
   : getJson<unknown>('/app/api/features').catch(() => null));
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({ GeistMono_500Medium, SourceSerif4_400Regular, SourceSerif4_400Regular_Italic });
+  const [fontsLoaded, fontError] = useFonts({ SourceSerif4_400Regular });
   const [db, setDb] = useState<Db | null>(null);
   const [appearance, setAppearance] = useState<Appearance | null>(null);
   // Whether this launch shows sample data, read before any provider asks (data/sample.ts).

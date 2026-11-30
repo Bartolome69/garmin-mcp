@@ -364,7 +364,8 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
   ) : empty ? (
     <View testID="coach-empty" style={{ gap: 8, paddingTop: 8 }}>
       <Text variant="kicker" tone="muted">Coach</Text>
-      <Text variant="coach">Ask about your plan, your runs or how today looks. The Coach reads the same numbers as the rest of Daash and proposes changes you can review.</Text>
+      {/* The app's words about the Coach, not the Coach's own: the system sans. */}
+      <Text variant="body" testID="coach-intro">Ask about your plan, your runs or how today looks. The Coach reads the same numbers as the rest of Daash and proposes changes you can review.</Text>
       <Text variant="footnote" tone="muted">{MEDICAL}</Text>
     </View>
   ) : (searching || filter) && !rows.length ? (

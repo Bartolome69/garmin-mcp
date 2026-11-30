@@ -4,7 +4,19 @@ import { Platform } from 'react-native';
 import { derived, withAlpha, ZONE_OPACITY } from './derived';
 import { resolveScheme } from './ThemeProvider';
 import { colors } from './tokens';
-import { MAX_FONT_SCALE, TABULAR, typeStyle } from './typography';
+import { FONT_FILES, MAX_FONT_SCALE, TABULAR, typeStyle, type TypeVariant } from './typography';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const fs = require('fs') as typeof import('fs');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const path = require('path') as typeof import('path');
+const SRC = path.join(__dirname, '..');
+const sources = (dir: string = SRC): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+  const p = path.join(dir, e.name);
+  if (e.isDirectory()) return e.name === '__matrix__' || e.name === '__snapshots__' ? [] : sources(p);
+  return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [p] : [];
+});
+const rel = (p: string) => path.relative(SRC, p).split(path.sep).join('/');
 
 const APPROVED = ['bg', 'surface', 'sunken', 'hairline', 'button', 'text', 'text2', 'muted', 'brand', 'brandText',
   'onBrand', 'success', 'warning', 'warningTint', 'cEasy', 'cTempo', 'cInt', 'cLong', 'cStr', 'cRest', 'race',
@@ -50,10 +62,59 @@ describe('appearance', () => {
 });
 
 describe('type', () => {
-  it('uses the system font for UI, mono for kickers and serif for the Coach', () => {
-    expect(typeStyle('body').fontFamily).toBeUndefined();
-    expect(typeStyle('kicker').fontFamily).toBe('GeistMono_500Medium');
-    expect(typeStyle('coach').fontFamily).toBe('SourceSerif4_400Regular');
+  const VARIANTS: TypeVariant[] = ['largeTitle', 'title', 'headline', 'body', 'callout', 'subhead', 'footnote', 'caption', 'kicker', 'stepTarget', 'coach'];
+
+  // Milestone 14: the serif only for the Coach's words; everything else is the system sans.
+  it.each(['ios', 'android'])('on %s every variant is the system sans except coach, the serif', (platform) => {
+    for (const v of VARIANTS) {
+      expect([v, typeStyle(v, platform).fontFamily]).toEqual([v, v === 'coach' ? 'SourceSerif4_400Regular' : undefined]);
+    }
+    expect(FONT_FILES).toEqual({ serif: 'SourceSerif4_400Regular' });
+  });
+
+  it('kickers and step targets keep their look without a face of their own: caps and weight, tabular figures', () => {
+    for (const platform of ['ios', 'android']) {
+      expect(typeStyle('kicker', platform)).toMatchObject({ textTransform: 'uppercase', fontWeight: '600', letterSpacing: 0.6 });
+      expect(typeStyle('stepTarget', platform).fontVariant).toEqual(['tabular-nums']);
+    }
+  });
+
+  it('the app loads one font file, the serif', () => {
+    const layout = fs.readFileSync(path.join(SRC, 'app', '_layout.tsx'), 'utf8');
+    expect([...layout.matchAll(/@expo-google-fonts\/([a-z0-9-]+)\/(\w+)/g)].map((m) => `${m[1]}/${m[2]}`)).toEqual(['source-serif-4/400Regular']);
+    expect(/useFonts\(\{ SourceSerif4_400Regular \}\)/.test(layout)).toBe(true);
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const deps = Object.keys((require('../../package.json') as { dependencies: Record<string, string> }).dependencies);
+    expect(deps.filter((d) => d.startsWith('@expo-google-fonts/'))).toEqual(['@expo-google-fonts/source-serif-4']);
+  });
+
+  it('no file sets a font family but the type scale', () => {
+    const setters = sources().filter((f) => /fontFamily/.test(fs.readFileSync(f, 'utf8'))).map(rel);
+    expect(setters).toEqual(['theme/typography.ts']);
+  });
+
+  // Where the Coach's own words are drawn. Anything else in the serif is a mistake: app copy
+  // about the Coach (its empty-state intro, its settings) is the system sans.
+  const COACH_WORDS: Record<string, string[]> = {
+    'features/coach/CoachView.tsx': ['reply-text-'],          // a reply in the thread
+    'features/today/ReadinessStrip.tsx': ['coach-line'],      // Today's coach line
+    'features/plan/SessionDetailView.tsx': ['coachNote'],     // a session's note
+    'features/watch/DiffView.tsx': ['coachNote'],             // a proposal's note
+    'features/builder/BuilderView.tsx': ['coachNote'],        // a built session's note
+    'features/onboarding/views.tsx': ['coachNote'],           // the reveal's note
+    'features/run/RunView.tsx': ['debrief-text'],             // a run's debrief
+  };
+  it('the serif is only where the Coach’s own words are drawn', () => {
+    const used: Record<string, string[]> = {};
+    for (const f of sources()) {
+      const lines = fs.readFileSync(f, 'utf8').split('\n').filter((l) => /variant=["']coach["']|variant: 'coach'/.test(l));
+      if (lines.length) used[rel(f)] = lines;
+    }
+    expect(Object.keys(used).sort()).toEqual(Object.keys(COACH_WORDS).sort());
+    for (const [file, lines] of Object.entries(used)) {
+      expect([file, lines.length]).toEqual([file, 1]);
+      expect(COACH_WORDS[file].some((mark) => lines[0].includes(mark))).toBe(true);
+    }
   });
   it(`follows the platform's scale (${Platform.OS})`, () => {
     expect(typeStyle('largeTitle').fontSize).toBe(Platform.OS === 'ios' ? 34 : 28);

@@ -11,7 +11,6 @@ import Svg, { Circle, G, Line, Path, Polyline, Rect, Text as SvgText } from 'rea
 import { mmss } from '../../domain/format';
 import { useTheme } from '../../theme/ThemeProvider';
 import { MIN_TOUCH } from '../../ui/Button';
-import { FONT_FILES } from '../../theme/typography';
 import { Card } from '../../ui/Card';
 import { Icon } from '../../ui/Icon';
 import { TypeChip } from '../../ui/session/TypeChip';
@@ -204,7 +203,7 @@ function ChartSvg({ vm, metric, chart, km }: { vm: RunVM; metric: Metric; chart:
       {dom.ticks.map((t) => (
         <G key={t.label}>
           <Line x1={LEFT} y1={y(t.value)} x2={RIGHT} y2={y(t.value)} stroke={colors.hairline} strokeDasharray="2 3" />
-          <SvgText x={LEFT - 4} y={y(t.value) + 3} textAnchor="end" fill={colors.muted} fontSize={10} fontFamily={FONT_FILES.mono}>{t.label}</SvgText>
+          <SvgText x={LEFT - 4} y={y(t.value) + 3} textAnchor="end" fill={colors.muted} fontSize={10}>{t.label}</SvgText>
         </G>
       ))}
       {runs.map((r, k) => (
@@ -213,10 +212,10 @@ function ChartSvg({ vm, metric, chart, km }: { vm: RunVM; metric: Metric; chart:
       <Line testID={`scrub-${metric}`} x1={sx} y1={TOP} x2={sx} y2={BOTTOM} stroke={colors.text} strokeWidth={1.2} />
       {v != null ? <Circle cx={sx} cy={y(v)} r={4} fill={colors.text} /> : null}
       <Rect x={lx} y={TOP - 4} width={lw} height={18} rx={5} fill={colors.sunken} />
-      <SvgText testID={`scrub-label-${metric}`} x={lx + 6} y={TOP + 9} fill={colors.text} fontSize={10.5} fontFamily={FONT_FILES.mono}>{label}</SvgText>
-      <SvgText x={LEFT + 2} y={H - 6} fill={colors.muted} fontSize={10} fontFamily={FONT_FILES.mono}>0</SvgText>
-      <SvgText x={(LEFT + RIGHT) / 2} y={H - 6} textAnchor="middle" fill={colors.muted} fontSize={10} fontFamily={FONT_FILES.mono}>{kmWords(total / 2)}</SvgText>
-      <SvgText x={RIGHT} y={H - 6} textAnchor="end" fill={colors.muted} fontSize={10} fontFamily={FONT_FILES.mono}>{`${kmWords(total)} km`}</SvgText>
+      <SvgText testID={`scrub-label-${metric}`} x={lx + 6} y={TOP + 9} fill={colors.text} fontSize={10.5}>{label}</SvgText>
+      <SvgText x={LEFT + 2} y={H - 6} fill={colors.muted} fontSize={10}>0</SvgText>
+      <SvgText x={(LEFT + RIGHT) / 2} y={H - 6} textAnchor="middle" fill={colors.muted} fontSize={10}>{kmWords(total / 2)}</SvgText>
+      <SvgText x={RIGHT} y={H - 6} textAnchor="end" fill={colors.muted} fontSize={10}>{`${kmWords(total)} km`}</SvgText>
     </Svg>
   );
 }
