@@ -3073,7 +3073,6 @@ async def main() -> int:
         # Nov 30: "today" on the person's clock. At 00:56 UTC on a Monday it
         # was still Sunday evening for Chris, and his Sunday run read as
         # "yesterday" (Gemini).
-        import time_machine as _tm
         from datetime import datetime as _dt, timezone as _utc, timedelta as _tdz
         from garmin_mcp import clock as _clock
         from garmin_mcp.formatting import parse_date as _parse_day
@@ -3084,7 +3083,17 @@ async def main() -> int:
               and _clock.from_activity({"startTimeLocal": "x", "startTimeGMT": "y"}) is None
               and _clock.from_activity({"startTimeLocal": "2026-11-29 08:00:00",
                                         "startTimeGMT": "2026-11-27 08:00:00"}) is None, str(_ny))
-        with _tm.travel(_dt(2026, 11, 30, 0, 56, tzinfo=_utc.utc), tick=False):
+        class _At(_dt):  # 00:56 UTC on Monday 30 Nov, when Chris asked
+            @classmethod
+            def now(cls, tz=None):
+                return _dt(2026, 11, 30, 0, 56, tzinfo=_utc.utc).astimezone(tz)
+        _real_dt, _real_date = _clock.datetime, _clock.date
+        class _Day(_real_date):
+            @classmethod
+            def today(cls):
+                return _real_date(2026, 11, 30)
+        _clock.datetime, _clock.date = _At, _Day
+        try:
             _t = _clock.use(_ny)
             try:
                 _days = (_parse_day("today"), _parse_day("yesterday"), _parse_day(None), _parse_day("+1"))
@@ -3096,6 +3105,8 @@ async def main() -> int:
             finally:
                 _clock.reset(_t)
             _server_day = _parse_day("today")
+        finally:
+            _clock.datetime, _clock.date = _real_dt, _real_date
         check("today, yesterday and the default date are the person's own",
               _days == ("2026-11-29", "2026-11-28", "2026-11-29", "2026-11-30") and _la == "2026-11-29",
               str(_days))
