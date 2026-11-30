@@ -1,8 +1,8 @@
-// Onboarding's server calls. TODO(server): POST /app/api/v1/onboarding/import (the
-// signed-in runner's last 12 weeks, through onboarding.import_summary) and
-// /app/api/v1/onboarding/plan ({answers, basis, goal} → onboarding.reveal, which also
-// saves the plan). Until they exist, a development build reads onboarding.fixture.json,
-// written by scripts/domain_fixtures.py from those engines for the design's persona.
+// Onboarding's server calls: POST /app/api/v1/onboarding/import (the signed-in runner's
+// last 12 weeks, through onboarding.import_summary) and /app/api/v1/onboarding/plan
+// ({answers, basis, goal, coach} → onboarding.reveal; the server keeps the plan, and
+// nothing reaches Garmin until week 1 is confirmed). Development builds and sample data
+// read onboarding.fixture.json, written by scripts/domain_fixtures.py from those engines.
 import { postJson } from '../../api/client';
 import FIXTURE from './onboarding.fixture.json';
 import type { Goal, PaceResult, Reveal } from './model';

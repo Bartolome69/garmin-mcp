@@ -11,36 +11,16 @@
 // out, 429, 5xx). Writes (POST) never retry here: the one write that reaches the watch
 // goes through the watch queue, which retries the confirmed operation itself, so a
 // retry can never send something the runner didn't confirm.
-// Sign-in lands with onboarding (milestone 9); setAccessToken is its hook.
-import * as SecureStore from 'expo-secure-store';
+//
+// The tokens come from Daash's own sign-in (api/auth.ts) and refresh by themselves
+// (api/tokens.ts): early when the access token is about to run out, and once after a 401.
+import { API_BASE } from './base';
+import { ApiError, NotSignedIn, Offline, ReconnectNeeded, SERVER_TROUBLE, TimedOut } from './errors';
+import { getFreshToken, readTokens, recoverFrom401 } from './tokens';
 
-export const API_BASE = process.env.EXPO_PUBLIC_DAASH_API ?? 'https://mcp.garmin.daash.run';
-export const ACCESS_KEY = 'daash.access';
-
-export class NotSignedIn extends Error {
-  constructor() { super('Not signed in'); }
-}
-
-/** Garmin needs the runner to sign in again; Daash itself is reachable. */
-export class ReconnectNeeded extends Error {
-  constructor(public provider = 'Garmin') { super(`${provider} needs you to sign in again.`); }
-}
-
-/** The server didn't answer in time (the request was abandoned). */
-export class TimedOut extends Error {
-  constructor() { super('Daash took too long to answer. Try again in a moment.'); }
-}
-
-/** The request never reached Daash. */
-export class Offline extends Error {
-  constructor() { super('You’re offline. Showing what’s on your phone.'); }
-}
-
-export class ApiError extends Error {
-  constructor(message: string, public status: number, public retryable: boolean) { super(message); }
-}
-
-const SERVER_TROUBLE = 'Daash didn’t answer. Try again in a moment.';
+export { API_BASE } from './base';
+export { ACCESS_KEY } from './tokens';
+export { ApiError, NotSignedIn, Offline, ReconnectNeeded, TimedOut } from './errors';
 
 /** Delays between a read's tries. Tests swap sleep for a stand-in. */
 export const clientConfig = {
@@ -48,17 +28,14 @@ export const clientConfig = {
   sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
 };
 
+/** The stored access token, or null when nobody is signed in on this phone. */
 export async function accessToken(): Promise<string | null> {
-  try { return await SecureStore.getItemAsync(ACCESS_KEY); } catch { return null; }
+  try { return (await readTokens())?.access ?? null; } catch { return null; }
 }
 
-export async function setAccessToken(token: string | null): Promise<void> {
-  if (token) await SecureStore.setItemAsync(ACCESS_KEY, token);
-  else await SecureStore.deleteItemAsync(ACCESS_KEY).catch(() => {});
-}
-
-export async function getJson<T>(path: string, init?: { timeoutMs?: number }): Promise<T> {
-  return request<T>(path, { timeoutMs: init?.timeoutMs });
+export async function getJson<T>(path: string, init?: { timeoutMs?: number; fresh?: boolean }): Promise<T> {
+  // fresh: a pull to refresh, which asks the server not to answer from its cache.
+  return request<T>(path, { timeoutMs: init?.timeoutMs, headers: init?.fresh ? { 'X-Daash-Fresh': '1' } : undefined });
 }
 
 export async function postJson<T>(path: string, body: unknown, init?: { timeoutMs?: number }): Promise<T> {
@@ -67,7 +44,7 @@ export async function postJson<T>(path: string, body: unknown, init?: { timeoutM
 
 export const mayRetry = (err: unknown) => err instanceof Offline || err instanceof TimedOut || (err instanceof ApiError && err.retryable);
 
-async function request<T>(path: string, opts: { method?: string; body?: unknown; timeoutMs?: number }): Promise<T> {
+async function request<T>(path: string, opts: Opts): Promise<T> {
   const tries = (opts.method ?? 'GET') === 'GET' ? clientConfig.retryDelaysMs.length + 1 : 1;
   for (let i = 0; ; i++) {
     try {
@@ -79,21 +56,28 @@ async function request<T>(path: string, opts: { method?: string; body?: unknown;
   }
 }
 
-async function once<T>(path: string, { method = 'GET', body, timeoutMs = 15000 }: { method?: string; body?: unknown; timeoutMs?: number }): Promise<T> {
-  const token = await accessToken();
+type Opts = { method?: string; body?: unknown; timeoutMs?: number; headers?: Record<string, string> };
+
+async function once<T>(path: string, opts: Opts, retried = false): Promise<T> {
+  const { method = 'GET', body, timeoutMs = 15000, headers } = opts;
+  const token = await getFreshToken();
   if (!token) throw new NotSignedIn();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       method,
-      headers: { Authorization: `Bearer ${token}`, 'X-Daash-Layout': 'native', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { Authorization: `Bearer ${token}`, 'X-Daash-Layout': 'native', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     }).catch(() => { throw controller.signal.aborted ? new TimedOut() : new Offline(); });
     const answer = await res.json().catch(() => ({})) as { error?: string; code?: string; provider?: string };
-    if (res.status === 401) throw new NotSignedIn();
-    // TODO(server): an expired Garmin login answers {code: "reconnect_needed", provider}.
+    if (res.status === 401) {
+      // Once: refresh (or pick up tokens another request just refreshed), then try again.
+      if (!retried && await recoverFrom401(token)) return await once<T>(path, opts, true);
+      throw new NotSignedIn();
+    }
+    // An expired Garmin login answers 409 {code: "reconnect_needed", provider}.
     if (answer.code === 'reconnect_needed') throw new ReconnectNeeded(answer.provider ?? 'Garmin');
     if (res.status === 429) throw new ApiError('Daash is busy. Trying again shortly.', 429, true);
     if (res.status >= 500) throw new ApiError(SERVER_TROUBLE, res.status, true);

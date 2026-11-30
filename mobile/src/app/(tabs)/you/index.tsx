@@ -52,7 +52,7 @@ export default function YouScreen() {
           signOut: () => router.push('/you/sign-out'),
           tryOnboarding: sampleData() ? () => router.push('/onboarding') : undefined,
         }} />
-      )} actions={{ connections: () => router.push('/you/connections'), reconnect }}
+      )} actions={{ connections: () => router.push('/you/connections'), reconnect: (p) => reconnect(p, c.refresh) }}
       plus={(
         <>
           <PlusSection status={status} plus={e.plus} canManage={!!e.manageUrl} actions={{

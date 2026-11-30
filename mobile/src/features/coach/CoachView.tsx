@@ -379,7 +379,7 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
           </Banner>
         </View>
       ) : null}
-      <FailureBanner failure={authFailure} />
+      <FailureBanner failure={authFailure} onSignedIn={actions.retryLoad} />
       {searching ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8 }}>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.sunken, minHeight: MIN_TOUCH }}>

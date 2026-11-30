@@ -7,7 +7,8 @@ import { describe, expect, it } from '@jest/globals';
 
 import { migratedNodeDb } from '../../db/testing/nodeDb';
 import { PERSONA_PLAN } from '../plan/fixture';
-import { findSession } from '../plan/model';
+import { findSession, type PlanSession } from '../plan/model';
+import { replacedBy } from './apply';
 import { opWords, type OpDraft } from './model';
 import { fixtureProposal, moveProposal, sendProposal, skipProposal, unwatchProposal } from './proposals';
 import { accepted, backoff, BACKOFF_MS, confirmOps, failed, failureWords, isDue, onWatch, resend, watchFor, type WatchOp } from './queue';
@@ -86,6 +87,23 @@ describe('proposals built on the device', () => {
   it('new targets replace the session on the watch, and say how', () => {
     expect(opWords(sendProposal(TEMPO, -1).ops[0])).toBe('Replace · Fri 27 · 3 × 2 km at threshold with 3 × 2 km at threshold, 2% easier');
     expect(sendProposal(TEMPO).changesPlan).toBe(false);
+  });
+
+  it('once the server took new targets, its next plan\'s new version (a new id) is the session', () => {
+    const [op] = confirmOps(sendProposal(TEMPO, -1).ops, 'adjust:x@1', 1);
+    const swapIn = (s: PlanSession) => ({ ...PERSONA_PLAN, weeks: PERSONA_PLAN.weeks.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d,
+      sessions: d.sessions.map((x) => (x.id === TEMPO.id ? s : x)) })) })) });
+    const named = swapIn({ ...TEMPO, id: 'g9001', title: '3 × 2 km at threshold, 2% easier' });
+    // Not until the server took it.
+    expect(replacedBy(named, [op], TEMPO.id)).toBeNull();
+    expect(replacedBy(named, [failed(op, 'refused', 2, 'no')], TEMPO.id)).toBeNull();
+    const took = accepted(op, false, 2);
+    expect(replacedBy(named, [took], TEMPO.id)!.id).toBe('g9001');
+    // Named another way (a tag), it's still the one session of that type that day.
+    expect(replacedBy(swapIn({ ...TEMPO, id: 'g9002', title: 'Threshold 3 × 2 km' }), [took], TEMPO.id)!.id).toBe('g9002');
+    // The plan hasn't caught up yet: nothing else stands in for it.
+    expect(replacedBy(PERSONA_PLAN, [took], TEMPO.id)).toBeNull();
+    expect(replacedBy(named, [took], 'something-else')).toBeNull();
   });
 
   it('the server’s proposals (the persona fixture) carry the engine’s words', () => {

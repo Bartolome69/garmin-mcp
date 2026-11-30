@@ -38,6 +38,27 @@ export function applyToPlan(vm: PlanVM, applied: Proposal[], ops: WatchOp[]): Pl
   };
 }
 
+/**
+ * The session a replace the server took put in place of `id`. Easier / Harder (and the
+ * builder's Edit) make a new version on Garmin with its own id, so once the plan is
+ * fetched again the old id is gone: this finds the new one on the same day, by the
+ * title the change gave it, or the one session of that type that day. Null when
+ * nothing replaced `id`, or the plan doesn't have the new version yet.
+ */
+export function replacedBy(vm: PlanVM, ops: WatchOp[], id: string): PlanSession | null {
+  let op: WatchOp | null = null;
+  for (const o of ops) {
+    if (o.sessionId === id && o.kind === 'replace' && o.after && (o.state === 'changed_pending_sync' || o.state === 'on_watch')
+      && (!op || o.updatedAt >= op.updatedAt)) op = o;
+  }
+  if (!op?.after) return null;
+  const after = op.after;
+  const day = vm.weeks.flatMap((w) => w.days).find((d) => d.date === op!.date);
+  const there = (day?.sessions ?? []).filter((s) => s.id !== id && s.type !== 'rest');
+  const sameType = there.filter((s) => s.type === after.type);
+  return there.find((s) => s.title === after.title) ?? (sameType.length === 1 ? sameType[0] : null);
+}
+
 /** Today with confirmed changes to today's session, and its watch status from the queue. */
 export function applyToToday(vm: TodayVM, applied: Proposal[], ops: WatchOp[]): TodayVM {
   let session = vm.session;

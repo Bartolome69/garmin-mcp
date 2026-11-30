@@ -1,32 +1,33 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Linking } from 'react-native';
 
-import { accessToken, API_BASE } from '../../api/client';
+import { accessToken } from '../../api/client';
+import { useSignIn } from '../../api/useSignIn';
 import { useOnboarding } from '../../features/onboarding/OnboardingProvider';
 import { Welcome } from '../../features/onboarding/views';
 
-// Sign in is Garmin's own sign-in on the server: connecting is the account. A runner
-// who signs in has an account (and maybe a plan) already, so once the app has a
-// token, "I've signed in" marks the phone onboarded and goes to Today; a runner with
-// no plan yet finds "Create a plan" on Plan.
-// TODO(server): hand the app its token back (a daash:// link after /connect).
+// Sign in is Daash's own sign-in, with Garmin's behind it (api/auth.ts): connecting is the
+// account. A runner who signs in has an account (and maybe a plan) already, so once the
+// app has its tokens back the phone is onboarded and goes to Today; a runner with no plan
+// yet finds "Create a plan" on Plan. "I've signed in" stays as a fallback, for a sign-in
+// that finished in the browser while the app wasn't listening.
 export default function WelcomeScreen() {
   const router = useRouter();
   const focused = useIsFocused();
   const ob = useOnboarding();
-  const [signingIn, setSigningIn] = useState(false);
+  const auth = useSignIn();
   const [problem, setProblem] = useState<string | null>(null);
+  const [asked, setAsked] = useState(false);
+  const toToday = async () => { await ob.finish(); router.replace('/today'); };
   const signedIn = async () => {
     const token = await accessToken().catch(() => null);
-    if (!token) { setProblem('Not signed in yet. Sign in on Garmin’s page, then come back here.'); return; }
+    if (!token) { setProblem('Not signed in yet. Tap Sign in to try again.'); return; }
     setProblem(null);
-    await ob.finish();
-    router.replace('/today');
+    await toToday();
   };
   return (
     <Welcome brand={focused} onTry={() => router.push('/onboarding/try')} onSetUp={() => router.push('/onboarding/goal')}
-      onSignIn={() => { setSigningIn(true); setProblem(null); Linking.openURL(`${API_BASE}/connect?app=native`).catch(() => {}); }}
-      signingIn={signingIn} signInProblem={problem} onSignedIn={signedIn} />
+      onSignIn={() => { setAsked(true); setProblem(null); void auth.start({ back: '/today', after: toToday }); }}
+      signingIn={asked && (auth.busy || !!auth.problem || !!problem)} signInProblem={problem ?? auth.problem} onSignedIn={signedIn} />
   );
 }

@@ -118,8 +118,10 @@ export type ConnectionsActions = {
   tell: (what: string) => void;
 };
 
-export function ConnectionsView({ vm, asked, actions, os = Platform.OS, updated = null }: {
+export function ConnectionsView({ vm, asked, actions, os = Platform.OS, updated = null, onSignedIn }: {
   vm: ConnectionsVM; asked: string[]; actions: ConnectionsActions; os?: string;
+  /** Connect Garmin finished (a reload). */
+  onSignedIn?: () => void;
   /** "Updated 2h ago" when what's shown is the phone's copy and it's old. */
   updated?: string | null;
 }) {
@@ -135,7 +137,7 @@ export function ConnectionsView({ vm, asked, actions, os = Platform.OS, updated 
         <Card testID="connections-empty" style={{ gap: 8 }}>
           <Text variant="headline">Nothing connected yet</Text>
           <Text variant="footnote" tone="muted">Connect your watch and Daash reads your runs, sleep and readiness, and sends the sessions you confirm.</Text>
-          <Button label="Connect Garmin" kind="primary" onPress={openGarminSignIn} />
+          <Button label="Connect Garmin" kind="primary" onPress={() => openGarminSignIn(onSignedIn)} />
         </Card>
       ) : null}
       <List>

@@ -19,6 +19,7 @@ import { Text } from '../../ui/Text';
 import { lapAt, pointAt, type Chart, type Metric, type RunVM, type Takeaway } from './model';
 import { countCall, useRenderCount } from '../../ui/hooks';
 import { READABLE } from '../../ui/Screen';
+import { coachText } from '../coach/lines';
 
 // -- route --------------------------------------------------------------------------------
 
@@ -312,11 +313,12 @@ export function ZonesCard({ zones }: { zones: NonNullable<RunVM['zones']> }) {
 export function RunView({ vm, coach, onAsk }: { vm: RunVM; coach: boolean; onAsk: () => void }) {
   const { colors } = useTheme();
   const [km, setKm] = useState(vm.scrubKm);
+  const debrief = coach ? coachText(vm.coach?.debrief) : null;
   return (
     <ScrollView testID="run" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ ...READABLE, padding: 16, paddingTop: 4, gap: 10 }}>
       {vm.route ? <RouteMap route={vm.route} km={vm.totalKm} /> : null}
-      {coach && vm.coach?.debrief ? <Debrief text={vm.coach.debrief} onAsk={onAsk} /> : null}
+      {debrief ? <Debrief text={debrief} onAsk={onAsk} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
         <View style={{ gap: 4, flexShrink: 1 }}>
           <TypeChip type={vm.type} label={vm.typeLabel} />
@@ -324,7 +326,7 @@ export function RunView({ vm, coach, onAsk }: { vm: RunVM; coach: boolean; onAsk
         </View>
         <Text variant="footnote" tone="muted" numeric>{vm.when}</Text>
       </View>
-      {coach && !vm.coach?.debrief ? (
+      {coach && !debrief ? (
         // No debrief from the server for this run: the way into the Coach is still here.
         <View testID="coach-ask" style={{ alignSelf: 'flex-start' }}>
           <AskRun onAsk={onAsk} />

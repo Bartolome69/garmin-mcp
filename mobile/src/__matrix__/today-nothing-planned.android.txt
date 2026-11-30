@@ -4,7 +4,7 @@
 ## light · 100% · Coach on | dark · 100% · Coach on
 brand fills: 1
 clipped: none
-cut to lines: none
+cut to lines: Sleep was 2h under your usual  (2 lines)
 header "Today"
 text "Fri 27 Nov · Week 4 of 21"
 text "12:18"

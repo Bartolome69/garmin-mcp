@@ -6,10 +6,10 @@ import type { ConnectionsVM } from './model';
 import { fixturesOn } from '../../data/sample';
 
 /**
- * Connections from the server. TODO(server): GET /app/api/v1/connections returns
+ * Connections from the server: GET /app/api/v1/connections returns
  * garmin_mcp/domain/connections.py view(...); POST /app/api/v1/connections/priority
  * {order} and /app/api/v1/connections/keep-apart {pairs} store the runner's changes.
- * Until they exist, a development build reads connections.fixture.json, written by
+ * Development builds and sample data read connections.fixture.json, written by
  * scripts/domain_fixtures.py from that engine for the design's persona.
  */
 const CASES = (FIXTURE as unknown as { cases: Record<'ios' | 'android', ConnectionsVM> }).cases;

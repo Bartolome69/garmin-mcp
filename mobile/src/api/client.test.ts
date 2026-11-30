@@ -10,7 +10,8 @@ jest.mock('expo-secure-store', () => ({
 
 import { migratedNodeDb } from '../db/testing/nodeDb';
 import { kv } from '../db/kv';
-import { ACCESS_KEY, ApiError, accessToken, clientConfig, getJson, NotSignedIn, Offline, postJson, ReconnectNeeded, setAccessToken, TimedOut } from './client';
+import { ACCESS_KEY, ApiError, accessToken, clientConfig, getJson, NotSignedIn, Offline, postJson, ReconnectNeeded, TimedOut } from './client';
+import { clearTokens, forgetTokenCache, setTokens } from './tokens';
 import { clearRunnerData, signOut } from './session';
 
 type Reply = { status?: number; body?: unknown } | 'network' | 'hang';
@@ -21,6 +22,7 @@ const slept: number[] = [];
 beforeEach(() => {
   mockStore.clear();
   mockStore.set(ACCESS_KEY, 'tok-123');
+  forgetTokenCache();
   replies = [];
   calls = [];
   slept.length = 0;
@@ -48,10 +50,11 @@ describe('auth', () => {
   });
   it('no token: NotSignedIn, and nothing is sent', async () => {
     mockStore.clear();
+    forgetTokenCache();
     await expect(getJson('/x')).rejects.toBeInstanceOf(NotSignedIn);
     expect(calls).toHaveLength(0);
   });
-  it('a 401: NotSignedIn, never retried', async () => {
+  it('a 401 with no refresh token on the phone: NotSignedIn, never retried', async () => {
     replies = [{ status: 401 }];
     await expect(getJson('/x')).rejects.toBeInstanceOf(NotSignedIn);
     expect(calls).toHaveLength(1);
@@ -63,11 +66,13 @@ describe('auth', () => {
     expect(err.message).toBe('Garmin needs you to sign in again.');
     expect(calls).toHaveLength(1);
   });
-  it('setAccessToken stores and clears the token', async () => {
-    await setAccessToken('new');
+  it('setTokens stores the tokens in SecureStore, clearTokens removes them', async () => {
+    await setTokens({ access_token: 'new', refresh_token: 'r1', expires_in: 3600, token_type: 'Bearer' }, 1000);
     expect(await accessToken()).toBe('new');
-    await setAccessToken(null);
+    expect([mockStore.get('daash.access'), mockStore.get('daash.refresh'), mockStore.get('daash.expires')]).toEqual(['new', 'r1', String(1000 + 3600 * 1000)]);
+    await clearTokens();
     expect(await accessToken()).toBeNull();
+    expect([...mockStore.keys()]).toEqual([]);
   });
 });
 

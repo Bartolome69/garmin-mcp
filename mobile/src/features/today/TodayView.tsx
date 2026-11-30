@@ -63,7 +63,7 @@ export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, 
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={actions.refresh} tintColor={colors.muted} colors={[colors.text]} />}
     >
       {/* Inside the scroll view, so on iOS the safe area insets it with the rest of the screen. */}
-      <FailureBanner failure={failure} style={{ marginHorizontal: 0, marginTop: 0 }} />
+      <FailureBanner failure={failure} style={{ marginHorizontal: 0, marginTop: 0 }} onSignedIn={actions.refresh} />
       <View testID="today-header" style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
           <Text variant="kicker" tone="muted" testID="kicker" style={{ flex: 1 }}>{kickerText(vm.kicker)}</Text>

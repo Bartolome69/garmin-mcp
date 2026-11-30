@@ -11,6 +11,7 @@ jest.mock('expo-secure-store', () => ({
 }));
 
 import { ACCESS_KEY, ApiError, NotSignedIn, Offline } from '../../api/client';
+import { forgetTokenCache } from '../../api/tokens';
 import { CoachLimitReached, CoachUnavailable, readStream, serverCoachApi, type StreamResponse } from './api';
 import { FakeCoach, HRV_CHART, REP_HR_CHART, scriptFor } from './fake';
 import { contextFrom, countSend, dayOf, filterByTag, limitFor, mergeThread, retain, searchThread, sentToday, tagKey, tagsOf, threadRows,
@@ -193,7 +194,7 @@ function streamOf(chunks: string[], status = 200, body: unknown = {}): StreamRes
 
 describe('serverCoachApi against the pilot’s shapes', () => {
   let calls: Call[];
-  beforeEach(() => { mockStore.clear(); mockStore.set(ACCESS_KEY, 'tok'); calls = []; });
+  beforeEach(() => { mockStore.clear(); mockStore.set(ACCESS_KEY, 'tok'); forgetTokenCache(); calls = []; });
   const api = (res: StreamResponse | 'network') => serverCoachApi({ base: 'https://d', fetch: async (url, init) => {
     calls.push({ url, init });
     if (res === 'network') throw new TypeError('Network request failed');
@@ -223,6 +224,7 @@ describe('serverCoachApi against the pilot’s shapes', () => {
     const empty = api(streamOf([], 400, { error: 'Type a message first.', code: 'empty' })).send({ text: '' }, () => {});
     await expect(empty).rejects.toEqual(new ApiError('Type a message first.', 400, false));
     mockStore.clear();
+    forgetTokenCache();
     await expect(api(streamOf([])).send({ text: 'Hi' }, () => {})).rejects.toBeInstanceOf(NotSignedIn);
   });
   it('reads a body that can’t stream as one piece', async () => {
@@ -268,6 +270,7 @@ describe('memory and preferences', () => {
 describe('which Coach the app talks to', () => {
   it('with sample data showing, only the stand-in, even with a token on the phone (never the real account)', async () => {
     mockStore.set(ACCESS_KEY, 'token');
+    forgetTokenCache();
     const realFetch = global.fetch;
     const fetchSpy = jest.fn(async () => { throw new Error('the server must not be asked'); });
     global.fetch = fetchSpy as unknown as typeof fetch;

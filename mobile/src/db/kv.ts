@@ -13,5 +13,8 @@ export function kv(db: Db) {
         + 'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
       [key, JSON.stringify(value), Date.now()]);
     },
+    async delete(key: string): Promise<void> {
+      await db.run('DELETE FROM kv WHERE key = ?', [key]);
+    },
   };
 }

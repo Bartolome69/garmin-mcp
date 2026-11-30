@@ -58,8 +58,8 @@ export function routeFiles(dir = APP_DIR, base = ''): string[] {
   }).sort();
 }
 
-/** Screens (not layouts) a runner can land on. The root index only redirects. */
-export const screenRoutes = () => routeFiles().filter((r) => !/(^|\/)_layout$/.test(r) && r !== 'index');
+/** Screens (not layouts) a runner can land on. The root index only redirects; +native-intent only rewrites links. */
+export const screenRoutes = () => routeFiles().filter((r) => !/(^|\/)_layout$/.test(r) && r !== 'index' && r !== '+native-intent');
 
 export function app(scheme: 'dark' | 'light', coach = true, opts: {
   messages?: () => ServerMessage[]; api?: CoachApi; garmin?: WatchTransport; watchStore?: WatchStore;
@@ -84,7 +84,7 @@ export function app(scheme: 'dark' | 'light', coach = true, opts: {
   // anchor a sheet opened by link sits over) is lost when only `default` is mapped.
   const map: Record<string, ComponentType<any> | { default: ComponentType<any> }> = {};
   for (const r of routeFiles()) {
-    if (r === '_layout' || r === 'index') continue;
+    if (r === '_layout' || r === 'index' || r === '+native-intent') continue;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     map[r] = require(path.join(APP_DIR, r));
   }
@@ -182,6 +182,7 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Onboarding · result', route: 'onboarding/result', url: '/onboarding/result', id: 'ob-result', primary: true },
   { name: 'Onboarding · reveal', route: 'onboarding/reveal', url: '/onboarding/reveal', id: 'ob-reveal', primary: true },
   { name: 'Onboarding · landed, sending', route: 'onboarding/landed', url: '/onboarding/landed', id: 'ob-landed' },
+  { name: 'Sign-in return, not finished', route: 'oauth/callback', url: '/oauth/callback?error=server_error', id: 'oauth-problem' },
   { name: 'New week (diff)', route: '(tabs)/plan/new-week', url: '/plan/new-week?id=', id: 'diff', staged: true, primary: true },
   { name: 'New week from Today (diff)', route: '(tabs)/today/new-week', url: '/today/new-week?id=', id: 'diff', staged: true, primary: true },
   { name: 'New week from the Coach (diff)', route: '(tabs)/coach/new-week', url: '/coach/new-week?id=', id: 'diff', staged: true, coachOnly: true, primary: true },

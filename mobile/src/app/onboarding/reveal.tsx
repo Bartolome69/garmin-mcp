@@ -3,6 +3,7 @@
 import { Redirect, useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { signIn } from '../../api/auth';
 import { failureKind, type FailureKind } from '../../data/resource';
 import { useOnboarding } from '../../features/onboarding/OnboardingProvider';
 import { makePlan } from '../../features/onboarding/source';
@@ -10,7 +11,6 @@ import { RevealView, RevealWait } from '../../features/onboarding/views';
 import { weekOneProposal } from '../../features/onboarding/week1';
 import { useWatch } from '../../features/watch/WatchProvider';
 import { useFlags } from '../../flags/FlagsProvider';
-import { openGarminSignIn } from '../../ui/StateViews';
 
 export default function RevealScreen() {
   const ob = useOnboarding();
@@ -32,6 +32,10 @@ export default function RevealScreen() {
       .then((r) => { revealFor(result, goal, r); })
       .catch((err) => { if (current(result, goal)) setFailure(failureKind(err)); });
   }, [result, goal, flags.coach_enabled, revealFor, current]);
+  // Not connected yet (the four questions), or Garmin's login expired: sign in, then make the plan.
+  const connect = useCallback(() => {
+    void signIn({ back: '/onboarding/reveal' }).then((r) => { if (r === 'ok') load(); });
+  }, [load]);
   // A plan already made from these answers is kept; changed answers drop it (OnboardingProvider).
   useEffect(() => { if (!reveal) load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -48,7 +52,7 @@ export default function RevealScreen() {
   if (!result) return <Redirect href="/onboarding/paces" />;
   if (!goal) return <Redirect href="/onboarding/goal" />;
   if (!reveal) {
-    return <RevealWait failure={failure ?? 'loading'} brand={focused} onRetry={load} onConnect={openGarminSignIn} />;
+    return <RevealWait failure={failure ?? 'loading'} brand={focused} onRetry={load} onConnect={connect} />;
   }
   return (
     <RevealView r={reveal} coach={flags.coach_enabled} brand={focused} onSend={() => {

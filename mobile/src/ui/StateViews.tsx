@@ -3,18 +3,22 @@
 // content), and on failure what happened and the one thing to do about it. A Garmin
 // login that expired, or a signed-out app, is said plainly with its own button, so
 // nothing waits forever on an answer that can't come.
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 
-import { API_BASE } from '../api/client';
+import { signIn } from '../api/auth';
+import { useSignIn } from '../api/useSignIn';
 import type { FailureKind } from '../data/resource';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import { Text } from './Text';
 
-/** Garmin's own sign-in, on the server. TODO(server): back to the app with a token (milestone 9). */
-export function openGarminSignIn(): void {
-  Linking.openURL(`${API_BASE}/connect?app=native`).catch(() => {});
+/**
+ * Daash's sign-in, with Garmin's behind it (api/auth.ts); `after` runs once the app has its
+ * tokens back (a reload, say). Screens that say why a sign-in didn't finish use useSignIn.
+ */
+export function openGarminSignIn(after?: () => void): void {
+  void signIn().then((r) => { if (r === 'ok') after?.(); });
 }
 
 export const FAILURE_WORDS: Record<FailureKind, { title: (what: string) => string; body: string; action: string }> = {
@@ -39,22 +43,26 @@ export function LoadState({ what, failure, error, onRetry, testID }: {
   what: string; failure: FailureKind | null; error: string | null; onRetry: () => void; testID: string;
 }) {
   const { colors } = useTheme();
+  const auth = useSignIn();
   if (!error && !failure) return <Skeleton testID={`${testID}-loading`} label={`Loading ${what}`} />;
   const kind = failure ?? 'server';
   const w = FAILURE_WORDS[kind];
-  const act = kind === 'reconnect' || kind === 'signedOut' ? openGarminSignIn : onRetry;
+  const signs = kind === 'reconnect' || kind === 'signedOut';
+  const act = signs ? () => { void auth.start({ after: onRetry }); } : onRetry;
   return (
     <View testID={`${testID}-error`} style={{ flex: 1, backgroundColor: colors.bg, padding: 16, gap: 12, justifyContent: 'center' }}>
       <Text variant="headline" accessibilityRole="header">{w.title(what)}</Text>
       <Text variant="body" tone="muted">{kind === 'server' && error ? error : w.body}</Text>
-      <Button label={w.action} kind={kind === 'reconnect' || kind === 'signedOut' ? 'primary' : 'secondary'} onPress={act} />
+      <Button label={w.action} kind={signs ? 'primary' : 'secondary'} disabled={auth.busy} onPress={act} />
+      {signs && auth.problem ? <Text testID={`${testID}-sign-in-problem`} variant="footnote" tone="muted" accessibilityLiveRegion="polite">{auth.problem}</Text> : null}
     </View>
   );
 }
 
 /** Over cached content: Garmin's login expired, or the app is signed out. Offline is the "Updated …" label's job. */
-export function FailureBanner({ failure, style }: { failure: FailureKind | null; style?: object }) {
+export function FailureBanner({ failure, style, onSignedIn }: { failure: FailureKind | null; style?: object; onSignedIn?: () => void }) {
   const { colors } = useTheme();
+  const auth = useSignIn();
   if (failure !== 'reconnect' && failure !== 'signedOut') return null;
   const w = FAILURE_WORDS[failure];
   return (
@@ -64,9 +72,9 @@ export function FailureBanner({ failure, style }: { failure: FailureKind | null;
       <Icon name="warning" tone="warning" />
       <View style={{ flex: 1 }}>
         <Text variant="subhead" style={{ fontWeight: '600' }}>{w.title('')}</Text>
-        <Text variant="footnote" tone="muted">Showing what’s on your phone.</Text>
+        <Text variant="footnote" tone="muted">{auth.problem ?? 'Showing what’s on your phone.'}</Text>
       </View>
-      <Button label={w.action} small onPress={openGarminSignIn} />
+      <Button label={w.action} small disabled={auth.busy} onPress={() => { void auth.start({ after: onSignedIn }); }} />
     </View>
   );
 }

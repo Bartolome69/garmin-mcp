@@ -5,9 +5,9 @@ import { fixturesOn } from '../../data/sample';
 
 /**
  * Plan from the server: a window of weeks around this one, the block and the
- * trends, each session with its steps so the detail opens offline. TODO(server):
- * GET /app/api/v1/plan, built from garmin_mcp/domain/ (docs/native-app/DECISIONS.md).
- * Until it exists, and until sign-in lands, development builds and sample data (data/sample.ts) show the persona.
+ * trends, each session with its steps so the detail opens offline: GET /app/api/v1/plan
+ * (?coach=1, ?plus=1), built from garmin_mcp/domain/ (docs/native-app/API_INVENTORY.md).
+ * Development builds and sample data (data/sample.ts) fall back to the persona.
  */
 
 export function planSource(coach: boolean, plus: boolean): () => Promise<PlanVM> {

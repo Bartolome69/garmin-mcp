@@ -12,8 +12,8 @@ export default function ConnectionsScreen() {
   const router = useRouter();
   if (!c.vm) return <LoadState what="your connections" failure={c.failure} error={c.error} onRetry={c.refresh} testID="connections-missing" />;
   return (
-    <ConnectionsView vm={c.vm} asked={c.asked} updated={(() => { const f = freshness(c.fetchedAt, Date.now()); return f?.stale ? f.label : null; })()} actions={{
-      reconnect,
+    <ConnectionsView vm={c.vm} asked={c.asked} onSignedIn={c.refresh} updated={(() => { const f = freshness(c.fetchedAt, Date.now()); return f?.stale ? f.label : null; })()} actions={{
+      reconnect: (p) => reconnect(p, c.refresh),
       priority: () => router.push('/you/priority'),
       see: () => router.push('/you/see'),
       trouble: () => router.push('/you/trouble'),

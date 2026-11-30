@@ -17,6 +17,7 @@ import { WatchCard } from '../watch/WatchCard';
 import type { Basis, PlanSession } from './model';
 import { StepsCard } from './StepsCard';
 import { READABLE } from '../../ui/Screen';
+import { coachText } from '../coach/lines';
 
 export { targetWords } from './StepsCard';
 
@@ -35,12 +36,15 @@ export type SessionActions = {
   ask?: () => void;
 };
 
-export function SessionDetailView({ session, basis, coach, step, onStep, device = null, error = null, retrying = false, brand = true, actions }: {
+export function SessionDetailView({ session, basis, coach, step, onStep, adjusting = false, device = null, error = null, retrying = false, brand = true, actions }: {
   session: PlanSession;
   basis: Basis | null;
   coach: boolean;
   step: number;
   onStep: (step: number) => void;
+  /** New targets for this session are on their way, or through and the plan hasn't caught up:
+   *  no Easier / Harder until then, so a second change can't follow the first. */
+  adjusting?: boolean;
   /** The watch by name, when Garmin says which: "Forerunner 965". */
   device?: string | null;
   /** The last send's failure in words, from the watch queue. */
@@ -53,6 +57,7 @@ export function SessionDetailView({ session, basis, coach, step, onStep, device 
   const { colors } = useTheme();
   const d = session.detail;
   const adjusted = stepLabel(step);
+  const coachNote = coach ? coachText(d?.coachNote) : null;
   const watch = session.watch;
   return (
     <ScrollView testID="session" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
@@ -64,7 +69,7 @@ export function SessionDetailView({ session, basis, coach, step, onStep, device 
       </View>
       {d ? <StructureBar parts={d.structure} type={session.type} legend={d.legend} /> : null}
       {d ? <StepsCard steps={d.steps} type={session.type} basis={basis} step={step} /> : null}
-      {d?.adjustable && basis ? (
+      {d?.adjustable && basis && !adjusting ? (
         <View testID="adjust" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, paddingLeft: 12, borderRadius: 12,
           backgroundColor: colors.sunken, flexWrap: 'wrap' }}>
           <Text variant="footnote" style={{ flex: 1, minWidth: 160 }} numeric>
@@ -89,10 +94,10 @@ export function SessionDetailView({ session, basis, coach, step, onStep, device 
       ) : null}
       {/* The Coach comes last (milestone 12 review): turning it on adds this block and moves
           nothing above it, so the 10-rep session still fits on one screen with the Coach on. */}
-      {coach && d?.coachNote ? (
+      {coachNote ? (
         <View testID="coach-note" style={{ gap: 6, padding: 14, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline }}>
           <Text variant="kicker" accessibilityRole="header" tone="muted">Coach · why this session</Text>
-          <Text variant="coach">{d.coachNote}</Text>
+          <Text variant="coach">{coachNote}</Text>
           {actions.ask ? <Button label="Ask about this session" small onPress={actions.ask} style={{ alignSelf: 'flex-start' }} /> : null}
         </View>
       ) : coach && actions.ask ? (

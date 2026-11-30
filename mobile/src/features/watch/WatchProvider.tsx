@@ -44,7 +44,7 @@ const DEFAULT_CONNECTION: Connection = { provider: 'Garmin', device: null, synce
 export const PUMP_EVERY_MS = 5000;
 export const POLL_SYNC_EVERY_MS = 30000;
 
-function defaultTransport(): WatchTransport {
+export function defaultTransport(): WatchTransport {
   // A development build sends to a stand-in Garmin; EXPO_PUBLIC_DAASH_WATCH=fail makes the first try fail.
   if (fixturesOn()) return new FakeGarmin(process.env.EXPO_PUBLIC_DAASH_WATCH === 'fail' ? ['timeout'] : [], 'ok', 2);
   return serverTransport(DEFAULT_CONNECTION);
@@ -93,8 +93,10 @@ export function WatchProvider({ children, transport: given, store: givenStore, c
     setOps(opsRef.current);
     for (const batch of new Set(changed.map((o) => o.batch))) {
       const all = opsRef.current.filter((o) => o.batch === batch);
-      // A batch that put something on the watch, all through: offer the way back once.
-      const offer = !toasted.current.has(batch) && all.every(isSettled) && all.some((o) => o.kind !== 'remove');
+      // A batch that put something on the watch, all through: offer the way back once. Not new
+      // targets (Easier / Harder): the server put a new version in the old one's place, so
+      // removing "it" wouldn't take the old targets back. Send the targets you want instead.
+      const offer = !toasted.current.has(batch) && !batch.startsWith('adjust:') && all.every(isSettled) && all.some((o) => o.kind !== 'remove');
       if (offer) {
         toasted.current.add(batch);
         setToast({ batch });

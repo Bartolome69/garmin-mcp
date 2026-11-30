@@ -1,10 +1,10 @@
 // Plan's data for the screen, the session detail and the Move sheet: one fetch,
 // cached on the device (offline first), and the one move waiting for a confirm.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { kv } from '../../db/kv';
 import { useDb } from '../../db/DbContext';
-import { onPlanChanged } from '../../data/planChanged';
+import { onPlanChanged, planChanged } from '../../data/planChanged';
 import { useResource, type Cached, type Resource, type ResourceStore } from '../../data/resource';
 import { useFlags } from '../../flags/FlagsProvider';
 import { useEntitlement } from '../plus/EntitlementsProvider';
@@ -56,6 +56,22 @@ export function PlanProvider({ children, fetcher }: { children: ReactNode; fetch
   // A plan made elsewhere (onboarding from "Create a plan"): fetch it rather than keep the empty one.
   useEffect(() => onPlanChanged(() => { refresh(); }), [refresh]);
   const watch = useWatch();
+  // Easier / Harder went through: the server made a new version of the session (its new
+  // targets, a new id, not stepped again), so Plan and Today ask for it rather than keep
+  // drawing the old one. Only a send seen going through here: ops read back from the
+  // device at launch are already in the plan the launch fetches.
+  const adjustStates = useRef(new Map<string, string>());
+  useEffect(() => {
+    const through = (state: string | undefined) => state === 'changed_pending_sync' || state === 'on_watch';
+    let fresh = false;
+    for (const o of watch.ops) {
+      if (!o.batch.startsWith('adjust:')) continue;
+      const was = adjustStates.current.get(o.id);
+      if (was !== undefined && !through(was) && through(o.state)) fresh = true;
+      adjustStates.current.set(o.id, o.state);
+    }
+    if (fresh) planChanged();
+  }, [watch.ops]);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [warned, setWarned] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
