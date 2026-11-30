@@ -4,7 +4,7 @@
 // carries its tag; replies are serif prose with source chips and, where the server
 // sent one, a chart the app draws from the server's numbers; a proposed change is a
 // card that opens the shared diff and the watch confirm. Prompt chips sit docked above
-// the composer, never over the thread. The Coach has no hue: a muted mono label, serif
+// the composer, never over the thread. The Coach has no hue: a muted label, serif
 // prose and a neutral send button. The screen's one brand fill is the newest
 // proposal's "Review" button, and it loses it behind a sheet.
 //
@@ -135,8 +135,8 @@ const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: Co
       {m.error ? (
         <View style={{ gap: 6, marginTop: 8 }}>
           <View accessible accessibilityLabel={m.error} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-            <Icon name="error" tone="brandText" />
-            <Text variant="footnote" tone="brandText" style={{ flex: 1 }} testID={`reply-error-${m.id}`}>{m.error}</Text>
+            <Icon name="error" tone="warning" />
+            <Text variant="footnote" tone="warning" style={{ flex: 1 }} testID={`reply-error-${m.id}`}>{m.error}</Text>
           </View>
           <Button label="Try again" small onPress={() => actions.retry(m.id)} style={{ alignSelf: 'flex-start' }} />
         </View>
@@ -164,8 +164,8 @@ const Question = memo(function Question({ m, actions, blocked }: { m: CoachMessa
       {m.status === 'not_sent' ? (
         <View style={{ alignSelf: 'flex-end', alignItems: 'flex-end', gap: 4 }}>
           <View accessible accessibilityLabel={`Not sent. ${m.error ?? ''}`} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-            <Icon name="error" tone="brandText" />
-            <Text variant="footnote" tone="brandText" testID={`not-sent-${m.id}`}>{`Not sent. ${m.error ?? ''}`.trim()}</Text>
+            <Icon name="error" tone="warning" />
+            <Text variant="footnote" tone="warning" testID={`not-sent-${m.id}`}>{`Not sent. ${m.error ?? ''}`.trim()}</Text>
           </View>
           {!blocked ? <Button label="Send again" small onPress={() => actions.sendAgain(m.id)} /> : null}
         </View>
@@ -211,7 +211,7 @@ const Card = memo(function Card({ m, card, actions, brand }: { m: CoachMessage; 
           <WatchStatus state={card.batch.state} at={card.batch.at} />
           {card.batch.state === 'failed' ? (
             <>
-              {card.batch.error ? <Text variant="footnote" tone="brandText">{card.batch.error}</Text> : null}
+              {card.batch.error ? <Text variant="footnote" tone="warning">{card.batch.error}</Text> : null}
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 <Button label="Resend" kind="primary" brand={brand} small onPress={() => card.batch?.opId && actions.resend(card.batch.opId)} />
                 <Button label="Do it in Plan" small onPress={() => actions.inPlan(m)} />
@@ -248,7 +248,7 @@ const MemoryNote = memo(function MemoryNote({ m, actions }: { m: CoachMessage; a
       <Text variant="footnote" tone="muted" style={{ flexShrink: 1 }}>{`Saved to memory: ${m.text}`}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={`Edit memory: ${m.text}`} onPress={onEdit}
         style={{ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
-        <Text variant="footnote" tone="brandText" style={{ fontWeight: '600' }}>Edit</Text>
+        <Text variant="footnote" tone="text" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>Edit</Text>
       </Pressable>
     </View>
   );

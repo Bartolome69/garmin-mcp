@@ -44,8 +44,8 @@ export function WatchCard({ watch, device, error, retrying, adjusted, brand = tr
       <View testID="watch-card" style={{ gap: 8 }}>
         <View accessible accessibilityLabel={`${error ?? 'Not sent.'}${at ? ` ${at}` : ''}`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: colors.sunken }}>
-          <Icon name="warning" tone="brandText" />
-          <Text variant="subhead" tone="brandText" style={{ flex: 1, fontWeight: '600' }}>{error ?? 'Not sent.'}</Text>
+          <Icon name="warning" tone="warning" />
+          <Text variant="subhead" tone="warning" style={{ flex: 1, fontWeight: '600' }}>{error ?? 'Not sent.'}</Text>
           {at ? <Text variant="stepTarget" tone="muted" numeric>{at}</Text> : null}
         </View>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>

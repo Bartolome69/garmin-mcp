@@ -1,6 +1,6 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
-exports[`Today at 200% text on android stacks the signals, clamps the explanation to two lines, keeps one brand fill: today-200-android 1`] = `
+exports[`Today at 200% text on android stacks the signals, clamps the explanation to two lines, and has no brand fill on a back-off day: today-200-android 1`] = `
 <RCTScrollView
   contentContainerStyle={
     {
@@ -159,7 +159,7 @@ exports[`Today at 200% text on android stacks the signals, clamps the explanatio
           style={
             {
               "alignItems": "center",
-              "borderColor": "#E8C35F",
+              "borderColor": "#A6A59F",
               "borderRadius": 30,
               "borderWidth": 3.5,
               "height": 60,
@@ -167,6 +167,7 @@ exports[`Today at 200% text on android stacks the signals, clamps the explanatio
               "width": 60,
             }
           }
+          testID="readiness-ring"
         >
           <Text
             maxFontSizeMultiplier={1.4}
@@ -178,7 +179,7 @@ exports[`Today at 200% text on android stacks the signals, clamps the explanatio
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#E8C35F",
+                  "color": "#F4F3EE",
                 },
                 {
                   "fontVariant": [
@@ -750,8 +751,8 @@ exports[`Today at 200% text on android stacks the signals, clamps the explanatio
             [
               {
                 "alignItems": "center",
-                "backgroundColor": "#DD2C25",
-                "borderColor": "#DD2C25",
+                "backgroundColor": "#4A4844",
+                "borderColor": "#A6A59F",
                 "borderRadius": 999,
                 "borderWidth": 1,
                 "flexBasis": "auto",
@@ -778,7 +779,7 @@ exports[`Today at 200% text on android stacks the signals, clamps the explanatio
                   "lineHeight": 24,
                 },
                 {
-                  "color": "#FFFFFF",
+                  "color": "#F4F3EE",
                 },
                 false,
                 {
@@ -2038,13 +2039,14 @@ exports[`Today at 200% text on android stacks the signals, clamps the explanatio
           <View
             style={
               {
-                "borderColor": "#FF6A61",
+                "borderColor": "#F4F3EE",
                 "borderRadius": 13,
                 "borderWidth": 1.5,
                 "minWidth": 26,
                 "paddingHorizontal": 2,
               }
             }
+            testID="today-ring"
           >
             <Text
               maxFontSizeMultiplier={1.5}
@@ -2055,7 +2057,7 @@ exports[`Today at 200% text on android stacks the signals, clamps the explanatio
                     "lineHeight": 20,
                   },
                   {
-                    "color": "#FF6A61",
+                    "color": "#F4F3EE",
                   },
                   {
                     "fontVariant": [
@@ -2063,7 +2065,7 @@ exports[`Today at 200% text on android stacks the signals, clamps the explanatio
                     ],
                   },
                   {
-                    "fontWeight": "600",
+                    "fontWeight": "700",
                     "textAlign": "center",
                   },
                 ]

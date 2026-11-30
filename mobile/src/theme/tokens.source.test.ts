@@ -78,6 +78,8 @@ const TEXT: [keyof typeof colors.dark, keyof typeof colors.dark][] = [
   ['muted', 'bg'], ['muted', 'surface'], ['muted', 'sunken'], ['onBrand', 'brand'], ['brandText', 'bg'], ['brandText', 'sunken'],
   ['success', 'bg'], ['success', 'surface'], ['warning', 'bg'], ['warning', 'surface'], ['warning', 'warningTint'],
   ['bg', 'text'], ['race', 'raceTint'],
+  // A tonal button's label on its fill (ui/Button), and a problem said on a sunken tile (watch/WatchCard).
+  ['text', 'button'], ['warning', 'sunken'],
 ];
 // Controls and marks: outlines, type bars, icons, chart lines.
 const UI: [keyof typeof colors.dark, keyof typeof colors.dark][] = [

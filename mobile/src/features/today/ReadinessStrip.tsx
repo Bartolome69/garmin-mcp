@@ -1,7 +1,9 @@
-// The compact readiness strip (build prompt, section 5.1): ring with Garmin's
-// number, the decision word in its colour, three tappable signals, one primary
-// button for the recommended action and a secondary "Other options". With the
-// Coach on, one serif observation line and "Ask why"; nothing else changes.
+// The compact readiness strip (build prompt, section 5.1): a neutral ring with Garmin's
+// number, the decision word in its colour, three tappable signals, the recommended
+// action and a secondary "Other options". The recommended action is the screen's
+// primary (the one red fill) when it is "Go as planned"; "Make it easier" is tonal
+// (milestone 14), so a back-off day has no red on Today. With the Coach on, one serif
+// observation line and "Ask why"; nothing else changes.
 import { Pressable, View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
@@ -9,22 +11,23 @@ import { typeStyle } from '../../theme/typography';
 import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Text } from '../../ui/Text';
-import type { Decision, Readiness, Signal, SignalKey } from './model';
+import type { Readiness, Signal, SignalKey } from './model';
 import { coachText } from '../coach/lines';
 
 const DECISION_TONE = { push: 'success', hold: 'text2', back_off: 'warning' } as const;
 
 const FOOTNOTE_LINE = typeStyle('footnote').lineHeight ?? 18;
 
-export function ReadinessRing({ decision, score, large }: { decision: Decision | null; score: number | null; large?: boolean }) {
+/** Garmin's readiness number in a ring. Neutral whatever the decision: the word beside it carries the decision's colour and says it. */
+export function ReadinessRing({ score, large }: { score: number | null; large?: boolean }) {
   const { colors } = useTheme();
-  const tone = decision ? DECISION_TONE[decision] : 'muted';
   const size = large ? 60 : 40;
   return (
     <View accessible accessibilityLabel={score != null ? `Garmin readiness ${score}` : 'Garmin readiness not available'}
-      style={{ width: size, height: size, borderRadius: size / 2, borderWidth: large ? 3.5 : 2.5, borderColor: colors[tone],
+      testID="readiness-ring"
+      style={{ width: size, height: size, borderRadius: size / 2, borderWidth: large ? 3.5 : 2.5, borderColor: colors.muted,
         alignItems: 'center', justifyContent: 'center' }}>
-      <Text variant="caption" tone={tone} numeric style={{ fontWeight: '700' }} maxFontSizeMultiplier={1.4}>
+      <Text variant="caption" tone="text" numeric style={{ fontWeight: '700' }} maxFontSizeMultiplier={1.4}>
         {score != null ? String(score) : '–'}
       </Text>
     </View>
@@ -65,7 +68,7 @@ export function ReadinessStrip({ readiness, coach, brand, xl, onSignal, onRecomm
   return (
     <Card tone={r.decision === 'back_off' ? 'warning' : 'surface'} testID="readiness" style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <ReadinessRing decision={r.decision} score={r.garminScore} large={xl} />
+        <ReadinessRing score={r.garminScore} large={xl} />
         <View style={{ flex: 1 }}>
           <Text variant="title" tone={tone} testID="readiness-word">{r.word ?? 'Not enough data yet'}</Text>
           <Text variant="footnote" tone="muted" numeric>{xl ? sub.map((p) => p.replace(/ /g, ' ')).join(' · ') : sub.join(' · ')}</Text>
@@ -98,7 +101,7 @@ export function ReadinessStrip({ readiness, coach, brand, xl, onSignal, onRecomm
         </View>
       ) : null}
       <View style={{ flexDirection: xl ? 'column' : 'row', gap: 8, marginTop: 2 }}>
-        <Button label={r.recommended.label} kind="primary" brand={brand} full={!xl} onPress={onRecommended} />
+        <Button label={r.recommended.label} kind={r.recommended.kind === 'easier' ? 'tonal' : 'primary'} brand={brand} full={!xl} onPress={onRecommended} />
         <Button label="Other options" full={!xl} onPress={onOptions} />
       </View>
       {xl && <Button label="How it works" onPress={onHow} />}

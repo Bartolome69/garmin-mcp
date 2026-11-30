@@ -128,7 +128,8 @@ export type ScreenCase = {
 };
 
 export const SCREENS: ScreenCase[] = [
-  { name: 'Today', route: '(tabs)/today/index', url: '/today', id: 'today', primary: true },
+  // The persona's day is a back-off day: "Make it easier" is tonal, so Today has no brand fill (milestone 14).
+  { name: 'Today', route: '(tabs)/today/index', url: '/today', id: 'today' },
   { name: 'Readiness sheet', route: '(tabs)/today/readiness', url: '/today/readiness?signal=sleep', id: 'readiness-sheet', sheet: true },
   { name: 'Other options', route: '(tabs)/today/options', url: '/today/options', id: 'options-sheet', sheet: true },
   { name: 'Plan · Week', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', primary: 'android' },

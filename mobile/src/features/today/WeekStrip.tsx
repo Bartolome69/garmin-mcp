@@ -1,7 +1,8 @@
 // This week (build prompt, section 5.1): seven days, each a type-coloured square
 // (filled with a tick when done, outlined when planned, dashed for rest) and a
-// word. Today's date is outlined in brand-text on Today, which already has its
-// one brand fill. Rest days count: no "Missed!".
+// word. Today's date sits on a sunken tile with a neutral ring (the text colour, never
+// red: red is the screen's primary action only, milestone 14), and is said as
+// ", today". Rest days count: no "Missed!".
 import { Pressable, View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
@@ -32,9 +33,10 @@ function Day({ d, onRun }: { d: WeekDay; onRun?: (id: string) => void }) {
       style={{ flex: 1, minHeight: MIN_TOUCH, alignItems: 'center', gap: 5, paddingVertical: 6, borderRadius: 10,
         backgroundColor: d.today ? colors.sunken : 'transparent' }}>
       <Text variant="caption" tone="muted" maxFontSizeMultiplier={1.5}>{d.letter}</Text>
-      <View style={{ minWidth: 26, paddingHorizontal: 2, borderRadius: 13, borderWidth: 1.5, borderColor: d.today ? colors.brandText : 'transparent' }}>
-        <Text variant="subhead" tone={d.today ? 'brandText' : 'text'} numeric maxFontSizeMultiplier={1.5}
-          style={{ fontWeight: '600', textAlign: 'center' }}>{String(d.day)}</Text>
+      <View style={{ minWidth: 26, paddingHorizontal: 2, borderRadius: 13, borderWidth: 1.5, borderColor: d.today ? colors.text : 'transparent' }}
+        testID={d.today ? 'today-ring' : undefined}>
+        <Text variant="subhead" tone="text" numeric maxFontSizeMultiplier={1.5}
+          style={{ fontWeight: d.today ? '700' : '600', textAlign: 'center' }}>{String(d.day)}</Text>
       </View>
       <View style={{ width: 24, height: 24, borderRadius: 7, alignItems: 'center', justifyContent: 'center',
         backgroundColor: done && !rest ? colour : 'transparent',

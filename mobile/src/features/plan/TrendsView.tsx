@@ -117,7 +117,7 @@ export function TrendsView({ vm, plus, onTrim, onPlus }: { vm: TrendsVM; plus: b
               <Text variant="subhead">{vm.load.warning}</Text>
               {over?.trim ? (
                 <Pressable testID="trim" accessibilityRole="link" onPress={onTrim} hitSlop={12} style={{ alignSelf: 'flex-start', minHeight: 24 }}>
-                  <Text variant="subhead" tone="brandText" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>{over.trim}</Text>
+                  <Text variant="subhead" tone="text" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>{over.trim}</Text>
                 </Pressable>
               ) : null}
             </View>

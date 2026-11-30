@@ -64,12 +64,12 @@ function Field({ label, value, onChange, placeholder, testID, hint }: { label: s
   );
 }
 
-/** A problem in words with its icon, in the error colour (never colour alone). `live: false` when something else says it. */
+/** A problem in words with its icon, in the warning colour (never colour alone, never red: red is the primary action only). `live: false` when something else says it. */
 function Problem({ testID, children, live = true }: { testID: string; children: string; live?: boolean }) {
   return (
     <View testID={testID} accessible accessibilityLiveRegion={live ? 'polite' : undefined} accessibilityLabel={children} style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
-      <Icon name="error" tone="brandText" />
-      <Text variant="footnote" tone="brandText" style={{ flex: 1 }}>{children}</Text>
+      <Icon name="error" tone="warning" />
+      <Text variant="footnote" tone="warning" style={{ flex: 1 }}>{children}</Text>
     </View>
   );
 }
@@ -92,7 +92,7 @@ export function Welcome({ brand, onTry, onSetUp, onSignIn, signingIn = false, si
         {/* The mark: decoration, so it doesn't grow with the text and isn't read out. */}
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: colors.sunken, alignItems: 'center', justifyContent: 'center' }}>
-          <Text variant="largeTitle" tone="brandText" maxFontSizeMultiplier={1} style={{ fontWeight: '800' }}>D</Text>
+          <Text variant="largeTitle" tone="text" maxFontSizeMultiplier={1} style={{ fontWeight: '800' }}>D</Text>
         </View>
         <Text variant="largeTitle" accessibilityRole="header">{'Plan the run.\nSend it to your watch.'}</Text>
         <Text variant="body" tone="muted">Build a session in plain words and see it as steps. No account needed to try.</Text>

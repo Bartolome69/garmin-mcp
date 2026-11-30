@@ -10,6 +10,7 @@
 //
 // Every cell must hold:
 //   - one brand fill on a screen with a primary action, at most one otherwise, none behind a sheet;
+//   - no red anywhere else: no red words, icons or rings (milestone 14; a11y.ts redMarks);
 //   - no scalable text in a box of fixed height (it clips at 200%);
 //   - every control (anything that answers a press, a switch or a text field, role or not) at
 //     least MIN_TOUCH tall, and wide where its width is set;
@@ -28,7 +29,7 @@ import path from 'path';
 import { screen } from 'expo-router/testing-library';
 import { Platform } from 'react-native';
 
-import { a11yElements, brandFills, clipped, coachSurfaces, headerTitle, line, locate, plainNumbers, sharedNames, smallTargets, truncated, unnamed } from './a11y';
+import { a11yElements, brandFills, clipped, coachSurfaces, headerTitle, line, locate, plainNumbers, redMarks, sharedNames, smallTargets, truncated, unnamed } from './a11y';
 import { openScreen, SCREENS, screenRoutes, setWindow, STATE_SCREENS, type ScreenCase } from './screens';
 import { MIN_TOUCH } from '../ui/Button';
 
@@ -95,6 +96,7 @@ function cases(group: string) {
       const where = cellName(cell);
       const fills = brandFills(front, cell.scheme);
       const behindFills = behind.reduce((n, b) => n + brandFills(b, cell.scheme), 0);
+      const reds = redMarks(front, cell.scheme);
       const clip = clipped(front);
       const small = smallTargets(front);
       const coachBits = cell.coach ? [] : coachSurfaces(front);
@@ -102,6 +104,7 @@ function cases(group: string) {
       if (behindFills) problems.push(`${where}: ${behindFills} brand fill(s) behind the screen`);
       const wantsOne = c.primary === true || c.primary === os;
       if (fills > 1 || (wantsOne && fills !== 1)) problems.push(`${where}: ${fills} brand fills${wantsOne ? ', expected 1' : ''}`);
+      if (reds.length) problems.push(`${where}: red outside the primary action: ${reds.join('; ')}`);
       if (clip.length) problems.push(`${where}: clipped ${clip.join('; ')}`);
       if (small.length) problems.push(`${where}: under ${MIN_TOUCH}: ${small.join('; ')}`);
       if (coachBits.length) problems.push(`${where}: Coach off but shows ${coachBits.join('; ')}`);
@@ -113,6 +116,7 @@ function cases(group: string) {
       const title = headerTitle(front);
       const body = [
         `brand fills: ${fills}${c.sheet ? ` (behind the sheet: ${behindFills} on ${behind.length} screen${behind.length === 1 ? '' : 's'})` : ''}`,
+        `red outside the primary: ${reds.length ? reds.join('; ') : 'none'}`,
         `clipped: ${clip.length ? clip.join('; ') : 'none'}`,
         `cut to lines: ${truncated(front).join('; ') || 'none'}`,
         ...(title ? [`header "${title}"`] : []),

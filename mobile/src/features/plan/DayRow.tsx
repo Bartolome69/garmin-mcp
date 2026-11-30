@@ -34,7 +34,7 @@ function Status({ s }: { s: PlanSession }) {
       {state === 'sending' ? <ActivityIndicator size="small" color={colors.muted} />
         : <Icon
             name={state === 'done' ? 'done' : state === 'on_watch' ? 'onWatch' : state === 'failed' ? 'error' : 'sync'}
-            tone={state === 'done' ? 'success' : state === 'on_watch' ? 'text2' : state === 'failed' ? 'brandText'
+            tone={state === 'done' ? 'success' : state === 'on_watch' ? 'text2' : state === 'failed' ? 'warning'
               : state === 'changed_pending_sync' ? 'warning' : 'muted'} />}
     </View>
   );
@@ -103,8 +103,9 @@ export function DayRow({ day, session, first, onOpen, onAction, drag, lifted = f
       }]}
     >
       <View style={{ width: 38, alignItems: 'center' }}>
-        <Text variant="kicker" tone={today ? 'brandText' : 'muted'} maxFontSizeMultiplier={1.5}>{day.dow}</Text>
-        <Text variant="headline" tone={today ? 'brandText' : 'text'} numeric maxFontSizeMultiplier={1.5}>{day.day}</Text>
+        {/* Today: the sunken row and bolder text, never red (red is the screen's primary action only). */}
+        <Text variant="kicker" tone={today ? 'text' : 'muted'} maxFontSizeMultiplier={1.5} style={today ? { fontWeight: '700' } : undefined}>{day.dow}</Text>
+        <Text variant="headline" tone="text" numeric maxFontSizeMultiplier={1.5} style={today ? { fontWeight: '700' } : undefined}>{day.day}</Text>
       </View>
       <View style={{ width: 4, height: 36, borderRadius: 2,
         backgroundColor: !s || rest ? 'transparent' : colors[TYPE_TOKEN[s.type]],

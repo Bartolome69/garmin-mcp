@@ -8,6 +8,7 @@ import { DEFAULT_FLAGS } from '../../flags/flags';
 import { FlagsProvider } from '../../flags/FlagsProvider';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/tokens';
+import { redMarks } from '../../testing/a11y';
 import { PERSONA_TODAY, PERSONA_TODAY_COACH } from './fixture';
 import { kickerText, numbersOf, type TodayVM } from './model';
 import { OptionsSheet, ReadinessSheet, SAME_EITHER_WAY, FIXED_RULES } from './Sheets';
@@ -49,6 +50,11 @@ function brandFills(tree: unknown, scheme: 'dark' | 'light'): number {
   return nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].brand).length;
 }
 
+// A day with nothing below usual: the recommended action is "Go as planned" (the server's
+// {kind: 'as_planned'}), which is Today's primary. The persona's own day is a back-off day.
+const PUSH_DAY: TodayVM = { ...PERSONA_TODAY, readiness: { ...PERSONA_TODAY.readiness, decision: 'push', word: 'Push',
+  recommended: { kind: 'as_planned', label: 'Go as planned' } } };
+
 /** The words a runner reads, in order. */
 function texts(tree: unknown): string[] {
   return nodes(tree).filter((n) => n.type === 'Text')
@@ -75,19 +81,45 @@ describe.each(['dark', 'light'] as const)(`Today on ${os}, %s`, (scheme) => {
     expect(StyleSheet.flatten(screen.getByTestId('readiness-word').props.style).color).toBe(colors[scheme].warning);
   });
 
-  it('has exactly one brand fill, the recommended action, and none behind an open sheet', async () => {
+  // Milestone 14: red is the single primary action and nothing else.
+  it('"Make it easier" is tonal, not red: a back-off day has no brand fill and no red at all', async () => {
     const { toJSON } = await draw(PERSONA_TODAY, { scheme });
+    expect(brandFills(toJSON(), scheme)).toBe(0);
+    expect(redMarks(toJSON(), scheme)).toEqual([]);
+    const easier = StyleSheet.flatten(screen.getByTestId('button-Make it easier').props.style);
+    expect(easier.backgroundColor).toBe(colors[scheme].button);
+    expect(easier.borderColor).toBe(colors[scheme].muted);
+    expect(StyleSheet.flatten(within(screen.getByTestId('button-Make it easier')).getByText('Make it easier').props.style).color).toBe(colors[scheme].text);
+    // "Other options" beside it stays an outline.
+    expect(StyleSheet.flatten(screen.getByTestId('button-Other options').props.style).backgroundColor).toBe('transparent');
+  });
+
+  it('"Go as planned" is the one brand fill on a day to go, and gives it up behind an open sheet', async () => {
+    const { toJSON } = await draw(PUSH_DAY, { scheme });
     expect(brandFills(toJSON(), scheme)).toBe(1);
-    expect(StyleSheet.flatten(screen.getByTestId('button-Make it easier').props.style).backgroundColor).toBe(colors[scheme].brand);
-    const behind = await draw(PERSONA_TODAY, { scheme, brand: false });
+    expect(redMarks(toJSON(), scheme)).toEqual([]);
+    expect(StyleSheet.flatten(screen.getByTestId('button-Go as planned').props.style).backgroundColor).toBe(colors[scheme].brand);
+    const behind = await draw(PUSH_DAY, { scheme, brand: false });
     expect(brandFills(behind.toJSON(), scheme)).toBe(0);
   });
 
-  it("today's date is an outline, not a fill", async () => {
-    const { toJSON } = await draw(PERSONA_TODAY, { scheme });
+  it("today's date has a neutral ring (the text colour), not a red one and not a fill", async () => {
+    await draw(PERSONA_TODAY, { scheme });
     const today = within(screen.getByTestId('day-2026-11-27'));
-    expect(today.getByText('27')).toBeTruthy();
-    expect(brandFills(toJSON(), scheme)).toBe(1);
+    expect(StyleSheet.flatten(today.getByText('27').props.style).color).toBe(colors[scheme].text);
+    const ring = StyleSheet.flatten(today.getByTestId('today-ring').props.style);
+    expect(ring.borderColor).toBe(colors[scheme].text);
+    expect(ring.backgroundColor).toBeUndefined();
+    expect(screen.getByTestId('day-2026-11-27').props.accessibilityLabel).toMatch(/, today$/);
+  });
+
+  it.each([['back off', PERSONA_TODAY], ['push', PUSH_DAY]] as const)('the readiness ring is neutral on a %s day; the word keeps the decision’s colour', async (_name, vm) => {
+    await draw(vm, { scheme });
+    const ring = screen.getByTestId('readiness-ring');
+    expect(StyleSheet.flatten(ring.props.style).borderColor).toBe(colors[scheme].muted);
+    expect(StyleSheet.flatten(within(ring).getByText(String(vm.readiness.garminScore)).props.style).color).toBe(colors[scheme].text);
+    expect(StyleSheet.flatten(screen.getByTestId('readiness-word').props.style).color)
+      .toBe(colors[scheme][vm.readiness.decision === 'push' ? 'success' : 'warning']);
   });
 
   it('each signal opens its reasons; the buttons do what they say', async () => {
@@ -122,12 +154,14 @@ describe(`Coach on and off on ${os}`, () => {
 });
 
 describe(`Today at 200% text on ${os}`, () => {
-  it('stacks the signals, clamps the explanation to two lines, keeps one brand fill', async () => {
+  it('stacks the signals, clamps the explanation to two lines, and has no brand fill on a back-off day', async () => {
     const { toJSON } = await draw(PERSONA_TODAY_COACH, { coach: true, fontScale: 2 });
     expect(StyleSheet.flatten(screen.getByTestId('signals').props.style).flexDirection).toBe('column');
     expect(screen.getByTestId('coach-line').props.numberOfLines).toBe(2);
     expect(screen.getByTestId('button-How it works')).toBeTruthy();
-    expect(brandFills(toJSON(), 'dark')).toBe(1);
+    expect(brandFills(toJSON(), 'dark')).toBe(0);
+    expect(brandFills((await draw(PUSH_DAY, { coach: true, fontScale: 2 })).toJSON(), 'dark')).toBe(1);
+    await draw(PERSONA_TODAY_COACH, { coach: true, fontScale: 2 });
     expect(toJSON()).toMatchSnapshot(`today-200-${os}`);
   });
   it('the kicker only wraps between phrases', async () => {
