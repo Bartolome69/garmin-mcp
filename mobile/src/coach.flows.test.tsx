@@ -566,7 +566,10 @@ describe('12. The Coach switch in You', () => {
     await act(async () => { router.push('/coach'); });
     expect(screen.queryByTestId('coach')).toBeNull();
     await act(async () => { router.push('/you'); });
-    await fireEvent(screen.getByTestId('coach-switch', { includeHiddenElements: true }), 'valueChange', true); // the switch itself still works
+    // The switch drawn in the row only shows the state: it takes no touches, so the row is the one control.
+    const drawn = screen.getByTestId('coach-switch', { includeHiddenElements: true });
+    expect(drawn.props.value).toBe(false);
+    await fireEvent.press(screen.getByTestId('coach-switch-row'));
     await act(async () => { router.push('/coach'); });
     expect(await screen.findByTestId('coach')).toBeTruthy();
   });
