@@ -51,7 +51,7 @@ from .formatting import (
 from . import analytics, conditions, crews, easy_check, strength, cycling, official, official_data, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
 from . import garmin_cache
 from . import matching
-from . import day_ranges, tools_v2
+from . import clock, day_ranges, tools_v2
 from . import gate as gate_mod
 from . import session as session_mod
 from .session import GarminError, GarminNotFound, mask_email, session
@@ -277,11 +277,14 @@ class _Server(MCPServer):
         else:
             call = lambda: super(_Server, self).call_tool(name, arguments, context)
         meta_token = _CALL_META.set(_meta_of(context))
+        zone_token = clock.use(await _user_zone())
         try:
             result = await call()
         finally:
+            clock.reset(zone_token)
             _CALL_META.reset(meta_token)
         result = _stamped(result)
+        result = await _with_units(result)
         try:
             await _refresh_tool_list(context, _listing())
         except Exception:  # noqa: BLE001 - the hint is extra; the answer must still arrive
@@ -335,6 +338,28 @@ def _stamped(result: Any) -> Any:
     try:
         return result.model_copy(update={"structured_content": {**structured, "as_of": int(time.time())}})
     except Exception:  # noqa: BLE001 - the stamp is extra
+        return result
+
+
+async def _with_units(result: Any) -> Any:
+    """Any answer, for a Garmin set to miles, saying so (Nov 29).
+
+    Only the card tools said it, so an answer from get_activities or
+    get_daily_summary went to the model in km with nothing to say the person
+    reads miles: asked to convert, it mostly did, and km still leaked through
+    (Chris, on Claude and Gemini). Every answer with data says it now.
+    """
+    structured = getattr(result, "structured_content", None)
+    if not isinstance(structured, dict) or getattr(result, "is_error", False) or "error" in structured \
+            or structured.get("units"):
+        return result
+    try:
+        if not await _in_miles():
+            return result
+        return result.model_copy(update={"structured_content": {**structured, "units": "mi",
+                                                                 "units_note": MILES_NOTE}})
+    except Exception:  # noqa: BLE001 - the answer stands in km without it
+        log.debug("could not say the units", exc_info=True)
         return result
 
 
@@ -1172,6 +1197,47 @@ async def _in_miles() -> bool:
     return str(system or "").lower().startswith("statute")
 
 
+# Where each person is, for their own "today" (clock.py), kept for hours: the
+# zone their phone gave, else their newest activity's offset. Asked of Garmin
+# once a while per person, and given up on rather than kept waiting for.
+ZONE_MEMORY = 6 * 3600
+ZONE_WAIT = 3.0
+_ZONES: dict[str, tuple[float, Any]] = {}
+
+
+def _phone_zone(user_token: str) -> Any:
+    owner = store.push_owner(user_token)
+    for sub in store.push_subs():
+        if sub.get("owner") == owner and sub.get("tz"):
+            return clock.named(sub["tz"])
+    return None
+
+
+async def _user_zone() -> Any:
+    """The person's time zone for this request, or None (the server's day)."""
+    who = official.current()
+    if not who:
+        return None
+    hit = _ZONES.get(who)
+    if hit is not None and time.monotonic() - hit[0] < ZONE_MEMORY:
+        return hit[1]
+    zone = None
+    try:
+        zone = await anyio.to_thread.run_sync(_phone_zone, who)
+    except Exception:  # noqa: BLE001 - the watch may still say
+        log.debug("could not read the phone's zone", exc_info=True)
+    if zone is None:
+        try:
+            with anyio.fail_after(ZONE_WAIT):
+                latest = await anyio.to_thread.run_sync(
+                    functools.partial(_run, lambda c: c.get_activities(0, 1)), abandon_on_cancel=True)
+            zone = clock.from_activity(latest[0] if isinstance(latest, list) and latest else None)
+        except Exception:  # noqa: BLE001 - the server's day, as before
+            log.debug("could not read where the watch was", exc_info=True)
+    _ZONES[who] = (time.monotonic(), zone)
+    return zone
+
+
 def _view_meta() -> dict[str, Any] | None:
     """What a view may reach outside its frame: the hosted server, and only to
     say whether the card drew. Nothing on a server run at home."""
@@ -1407,7 +1473,7 @@ CALENDAR_PAST_MEMORY = 60 * 60
 
 def _calendar_memory(year: int, month: int, today: date_cls | None = None) -> float:
     """How long a month of the calendar may be answered from memory."""
-    today = today or date_cls.today()
+    today = today or clock.today()
     ahead = (year - today.year) * 12 + (month - today.month)
     if ahead < 0:
         return CALENDAR_PAST_MEMORY
@@ -2350,7 +2416,7 @@ def _trimmed(answer: Any) -> Any:
         return answer
     started = str((answer.get("summary") or {}).get("start_local") or "")[:10]
     try:
-        age = (date_cls.today() - date_cls.fromisoformat(started)).days
+        age = (clock.today() - date_cls.fromisoformat(started)).days
     except ValueError:
         return answer
     if age <= SHARE_WINDOW_DAYS:
@@ -2378,7 +2444,7 @@ async def _activity_details(activity_id: int, together: bool = False) -> dict[st
             "terrain": found["terrain"],
             "same_route": found["same_route"],
             "source": OFFICIAL_SOURCE,
-        }))
+        }), miles=await _in_miles())
 
     warnings: list[str] = []
 
@@ -2482,7 +2548,7 @@ async def _activity_details(activity_id: int, together: bool = False) -> dict[st
             **around.get("last", {}),
             "warnings": warnings or None,
         }
-    ), planned)
+    ), planned, await _in_miles())
 
 
 # How long a run's answer waits to learn which planned session it was, for
@@ -2571,7 +2637,8 @@ def _flat_activity(summary: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_brief(activity: dict[str, Any], splits: Any, recording: Any,
-              planned: dict[str, Any] | None = None, device: str | None = None) -> dict[str, Any]:
+              planned: dict[str, Any] | None = None, device: str | None = None,
+              miles: bool = False) -> dict[str, Any]:
     """A run's summary, laps and share link from the three reads the app already
     makes, without the zones, shoes, weather and earlier runs get_activity_details
     adds for a chat (Nov 3: those, one after another, were most of the app's wait)."""
@@ -2588,17 +2655,19 @@ def run_brief(activity: dict[str, Any], splits: Any, recording: Any,
         "splits": [_summarise_lap(lap, i, ride) for i, lap in enumerate(laps, start=1)] or None,
         "inside": inside,
         "easy_check": None if ride else easy_check.check(planned, laps, flat),
-    }), planned)
+    }), planned, miles)
 
 
-def _with_share_image(result: dict[str, Any], planned: dict[str, Any] | None = None) -> dict[str, Any]:
+def _with_share_image(result: dict[str, Any], planned: dict[str, Any] | None = None,
+                      miles: bool = False) -> dict[str, Any]:
     """A run's answer with the link to its share image, as the plan card's
     Share this run makes it, and its caption, which says what was planned
-    when the run was a session on the plan."""
-    url = share.run_link(result, planned) if isinstance(result, dict) and "error" not in result else None
+    when the run was a session on the plan. miles: in miles, for a Garmin set
+    to miles (Nov 29)."""
+    url = share.run_link(result, planned, miles) if isinstance(result, dict) and "error" not in result else None
     if url:
         result["share_image"] = {"url": url, "note": SHARE_IMAGE_NOTE}
-        text = share.run_caption(result, planned)
+        text = share.run_caption(result, planned, miles)
         if text:
             result["strava_caption"] = {"text": text, "note": SHARE_CAPTION_NOTE}
     return result
@@ -3873,7 +3942,7 @@ async def create_plan(
         existing: If told runs are already on those days, ask the user:
             "replace" unschedules them, "keep" leaves both.
     """
-    today = date_cls.today()
+    today = clock.today()
     v2 = tools_v2.on()
     if v2:
         sessions = [training_plan.common_session_keys(s, today) for s in sessions or []]
@@ -4099,7 +4168,7 @@ async def get_plan(label: str | None = None) -> dict[str, Any]:
     result = await _plan_answer(label)
     if preview.enabled() and isinstance(result, dict) and "error" not in result and result.get("weeks"):
         try:
-            result = {**result, **_checked(plan_checks.check_answer(result, date_cls.today()))}
+            result = {**result, **_checked(plan_checks.check_answer(result, clock.today()))}
         except Exception:  # noqa: BLE001 - the plan stands without its notes
             log.warning("plan checks failed", exc_info=True)
     return result if label else await _with_situation(result)
@@ -4147,7 +4216,7 @@ async def check_plan(
         recent_weekly_km: What the user says they've run a week lately, in km.
         longest_recent_run_km: Their longest run in the last month or so, in km.
     """
-    today = date_cls.today()
+    today = clock.today()
     v2 = tools_v2.on()
     if v2:
         sessions = [training_plan.common_session_keys(s, today) for s in sessions or []]
@@ -4175,7 +4244,7 @@ async def _with_situation(result: Any) -> Any:
     """
     if not isinstance(result, dict):
         return result
-    today = date_cls.today()
+    today = clock.today()
     events: list[dict[str, Any]] = []
     if "error" in result or result.get("source") == "log":
         try:
@@ -4204,7 +4273,7 @@ def _crew_tip() -> str | None:
 
 
 async def _plan_answer(label: str | None) -> dict[str, Any]:
-    today = date_cls.today()
+    today = clock.today()
     items = await _plan_calendar(today - PLAN_SCAN_BACK, today + PLAN_SCAN_AHEAD)
     # Matching version 2 (Nov 26), for those who have it: their choices, and
     # the sessions a run already counted for, off the watch but still on the plan.
@@ -4645,7 +4714,7 @@ async def remove_plan(label: str, confirm: str = "") -> dict[str, Any]:
         confirm: The plan code again, to go ahead.
     """
     code = training_plan.normalise_label(label, "")
-    today = date_cls.today()
+    today = clock.today()
     items = await _plan_calendar(today - PLAN_SCAN_BACK, today + PLAN_SCAN_AHEAD)
     sessions = training_plan.plans_in(items).get(code) or [
         i for i in items if training_plan.label_of(i.get("title")) == code
@@ -5371,7 +5440,7 @@ async def _read_my_week() -> None:
     after joining, or after days away, that hasn't happened, and their own row
     would say "no week yet" on the very card they're looking at.
     """
-    if not crews.available() or crews.my_week_read_on() == date_cls.today().isoformat():
+    if not crews.available() or crews.my_week_read_on() == clock.today().isoformat():
         return
     try:
         plan = await get_plan.__wrapped__()

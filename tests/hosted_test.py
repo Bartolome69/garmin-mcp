@@ -398,6 +398,22 @@ async def main() -> int:
             check("get_session answers with a session card, or says nothing is on the calendar",
                   session_answer.get("card") == "session" or "Nothing is scheduled" in str(session_answer.get("error")),
                   str(session_answer)[:300])
+            # Nov 30: a whole tool call over http reads "today" on the
+            # person's clock. Kiribati (+14) and Baker Island (-12) are on
+            # different days at every hour, so the answer's date must follow.
+            from datetime import datetime as _dtz, timedelta as _tdz2, timezone as _tzz
+            check("the first call works out the person's zone and keeps it",
+                  alice in garmin_server._ZONES, str(list(garmin_server._ZONES)))
+            _dates = {}
+            for _hours in (14, -12):
+                _zone = _tzz(_tdz2(hours=_hours))
+                garmin_server._ZONES[alice] = (time.monotonic(), _zone)
+                _dates[_hours] = ((await call(alice, "get_session", {"date": "today"})).get("date"),
+                                  _dtz.now(_zone).date().isoformat())
+            garmin_server._ZONES.pop(alice, None)
+            check("a tool call's today is the person's own, end to end",
+                  all(got == want for got, want in _dates.values()) and _dates[14][0] != _dates[-12][0],
+                  str(_dates))
             # "Where's the app?" asked in a chat had no answer (Nov 3).
             # Nov 6: preview accounts alone had it, and nobody else ever
             # reached the app from a chat. Now everyone, unless switched off.
@@ -2157,6 +2173,22 @@ async def main() -> int:
               share.run_caption(threshold_run) == ("Sub-T 3 × 3 km\n14.1 km · 1:03:17 · 4:29 /km · 148 bpm\n"
                                                     "Reps at 4:03, 4:03, 4:04 /km · heart rate 157, 163, 163\n\n"
                                                     "via daash.run"), repr(share.run_caption(threshold_run)))
+        # Nov 29 (Chris): a Garmin set to miles drew its mile laps as "1.6 km".
+        # The words are in miles; the numbers stay km for the page to turn.
+        in_mi = share.run_payload(threshold_run, miles=True)
+        check("for a Garmin set to miles: the figures in miles, the link marked so",
+              in_mi["f"] == [["8.8", "mi"], ["1:03:17", "time"], ["7:13", "/mi average"], ["148", "bpm average"]]
+              and in_mi.get("mi") == 1 and "mi" not in drawn, str(in_mi["f"]))
+        check("the reps line per mile, the laps and average pace left in km for the page",
+              in_mi["n"] == [["c", "Reps at 6:31, 6:31, 6:33 /mi · heart rate 157, 163, 163"]]
+              and in_mi["l"] == drawn["l"] and in_mi["a"] == drawn["a"], str(in_mi["n"]))
+        check("and its Strava caption in miles",
+              share.run_caption(threshold_run, miles=True) == ("Sub-T 3 × 3 km\n8.8 mi · 1:03:17 · 7:13 /mi · 148 bpm\n"
+                                                                "Reps at 6:31, 6:31, 6:33 /mi · heart rate 157, 163, 163\n\n"
+                                                                "via daash.run"), repr(share.run_caption(threshold_run, miles=True)))
+        _planned_mi = share.caption({**in_mi, "pl": {"n": "Sub-T 3 × 3 km", "ty": "threshold", "k": 15.4}})
+        check("a planned interval session's reps per mile too",
+              "Reps: 6:31 · 6:31 · 6:33 /mi" in _planned_mi and "8.8 mi total" in _planned_mi, _planned_mi)
         # Nov 8: a run that was a session on the plan says what was planned.
         week_plan = {"current_plan": {"name": "London build", "starts": "2026-10-12", "ends": "2027-02-28", "weeks_total": 20},
                      "weeks": [{"sessions": [{"date": "2026-10-28", "name": "Sub-T 3x3km", "type": "threshold", "kind": "run",
@@ -3031,8 +3063,101 @@ async def main() -> int:
         check("a Garmin set to miles is read as miles, metric or unknown as km",
               await _calls_with("statute_uk") and await _calls_with("statute_us")
               and not await _calls_with("metric") and not await _calls_with(None))
+        # Nov 29: every answer says miles, not only the card tools' (Chris's
+        # km leaked through from get_activities and the like).
+        from mcp.types import CallToolResult as _CTR, TextContent as _TC
+        async def _units_of(system, structured, error=False):
+            async def fake(fn):
+                return fn(type("Client", (), {"unit_system": system})())
+            garmin_server._call = fake
+            try:
+                done = await garmin_server._with_units(_CTR(content=[_TC(type="text", text="{}")],
+                                                           structuredContent=structured, isError=error))
+                return done.structured_content
+            finally:
+                garmin_server._call = _real_call
+        _acts = {"activities": [{"distance_km": 16.4}]}
+        check("any answer with data says miles for a Garmin set to miles",
+              (await _units_of("statute_us", _acts)).get("units") == "mi"
+              and (await _units_of("statute_us", _acts)).get("units_note") == garmin_server.MILES_NOTE)
+        check("but not for km, not on an error, and a card's own note isn't doubled",
+              "units" not in await _units_of("metric", _acts) and "units" not in await _units_of(None, _acts)
+              and "units" not in await _units_of("statute_us", {"error": "x"})
+              and (await _units_of("statute_us", {**_acts, "units": "mi", "units_note": "card"}))["units_note"] == "card")
         check("a pace per mile is taken as one",
               round(_pp("8:00/mi")) == 298 and round(_pp("8:00 /mile")) == 298 and _pp("5:00 /km") == 300)
+        # Nov 30: "today" on the person's clock. At 00:56 UTC on a Monday it
+        # was still Sunday evening for Chris, and his Sunday run read as
+        # "yesterday" (Gemini).
+        from datetime import datetime as _dt, timezone as _utc, timedelta as _tdz
+        from garmin_mcp import clock as _clock
+        from garmin_mcp.formatting import parse_date as _parse_day
+        _ny = _clock.from_activity({"startTimeLocal": "2026-11-29 08:02:11", "startTimeGMT": "2026-11-29 13:02:09"})
+        check("where the watch was is read from an activity's local and UTC starts",
+              _ny is not None and _ny.utcoffset(None) == _tdz(hours=-5)
+              and _clock.from_activity({"startTimeLocal": "2026-11-29 08:00:00"}) is None
+              and _clock.from_activity({"startTimeLocal": "x", "startTimeGMT": "y"}) is None
+              and _clock.from_activity({"startTimeLocal": "2026-11-29 08:00:00",
+                                        "startTimeGMT": "2026-11-27 08:00:00"}) is None, str(_ny))
+        class _At(_dt):  # 00:56 UTC on Monday 30 Nov, when Chris asked
+            @classmethod
+            def now(cls, tz=None):
+                return _dt(2026, 11, 30, 0, 56, tzinfo=_utc.utc).astimezone(tz)
+        _real_dt, _real_date = _clock.datetime, _clock.date
+        class _Day(_real_date):
+            @classmethod
+            def today(cls):
+                return _real_date(2026, 11, 30)
+        _clock.datetime, _clock.date = _At, _Day
+        try:
+            _t = _clock.use(_ny)
+            try:
+                _days = (_parse_day("today"), _parse_day("yesterday"), _parse_day(None), _parse_day("+1"))
+            finally:
+                _clock.reset(_t)
+            _t = _clock.use(_clock.named("America/Los_Angeles"))
+            try:
+                _la = _parse_day("today")
+            finally:
+                _clock.reset(_t)
+            _server_day = _parse_day("today")
+        finally:
+            _clock.datetime, _clock.date = _real_dt, _real_date
+        check("today, yesterday and the default date are the person's own",
+              _days == ("2026-11-29", "2026-11-28", "2026-11-29", "2026-11-30") and _la == "2026-11-29",
+              str(_days))
+        check("and with no zone known it stays the server's day",
+              _server_day == "2026-11-30" and _clock.named("Not/AZone") is None and _clock.named(None) is None)
+        _real_subs = garmin_server.store.push_subs
+        async def _zone_for(token, subs, latest):
+            async def no_call(fn):
+                raise AssertionError("not asked")
+            garmin_server.store.push_subs = lambda: subs
+            real_run = garmin_server._run
+            garmin_server._run = lambda fn: latest
+            garmin_server._ZONES.clear()
+            _o = garmin_server.official.use(token)
+            try:
+                return await garmin_server._user_zone()
+            finally:
+                garmin_server.official.reset(_o)
+                garmin_server.store.push_subs = _real_subs
+                garmin_server._run = real_run
+                garmin_server._ZONES.clear()
+        _owner = garmin_server.store.push_owner("tok-zone")
+        _act = [{"startTimeLocal": "2026-11-29 08:00:00", "startTimeGMT": "2026-11-29 13:00:00"}]
+        _phone = await _zone_for("tok-zone", [{"owner": _owner, "tz": "Europe/Paris"}], _act)
+        _watch = await _zone_for("tok-zone", [{"owner": "someone-else", "tz": "Europe/Paris"}], _act)
+        _none = await _zone_for("tok-zone", [], [{"startTimeLocal": "2026-11-29 08:00:00"}])
+        check("the phone's zone comes first, then where the watch was, else none",
+              str(_phone) == "Europe/Paris" and _watch is not None and _watch.utcoffset(None) == _tdz(hours=-5)
+              and _none is None, f"{_phone} {_watch} {_none}")
+        _o = garmin_server.official.use(None)
+        try:
+            check("and a run at home (nobody signed in) keeps the computer's own day",
+                  await garmin_server._user_zone() is None)
+        finally:
+            garmin_server.official.reset(_o)
         between = _tp.phase_spans([
             {"week": 1, "sessions": [{"phase": "Endurance"}]}, {"week": 2, "unread": 3, "sessions": [{}]},
             {"week": 3, "sessions": [{"phase": "Endurance"}]}, {"week": 4, "unread": 2, "sessions": [{}]},

@@ -41,7 +41,7 @@ from starlette.requests import Request
 from starlette.background import BackgroundTask
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
-from . import analytics, backfill, crews, geo, hooks, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly
+from . import analytics, clock, backfill, crews, geo, hooks, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly
 from . import memwatch
 from . import day_ranges, tools_v2
 from . import app as app_routes
@@ -5852,9 +5852,14 @@ class SessionBinding:
         listed_token = server_mod.use_listed(named == oauth.LISTED_PATH)
         # Gemini, the Gemini CLI and Grok draw no cards: their answers ask for words instead.
         cards_token = server_mod.use_cards(app not in NO_CARDS)
+        # The app's screens read "today" on the person's clock too (clock.py);
+        # a tool call works its own out, in the server's call_tool.
+        zone_token = clock.use(await server_mod._user_zone()) if for_app else None
         try:
             await self.app(scope, receive, send)
         finally:
+            if zone_token is not None:
+                clock.reset(zone_token)
             server_mod.reset_cards(cards_token)
             server_mod.reset_listed(listed_token)
             server_mod.reset_alone(alone_token)
