@@ -16,6 +16,7 @@ import type { ServerMessage } from '../features/coach/model';
 import { CoachApiContext } from '../features/coach/source';
 import { OnboardingProvider } from '../features/onboarding/OnboardingProvider';
 import { CASES } from '../features/onboarding/source';
+import { weekOneProposal } from '../features/onboarding/week1';
 import { PERSONA_PLAN } from '../features/plan/fixture';
 import { findSession } from '../features/plan/model';
 import { EntitlementsProvider } from '../features/plus/EntitlementsProvider';
@@ -127,6 +128,14 @@ export type ScreenCase = {
   setup?: () => Promise<void>;
 };
 
+/** Week 1 of the persona's new plan, confirmed and sent: the stand-in Garmin takes it and the watch has it at once. */
+async function sendWeekOne() {
+  const p = weekOneProposal(CASES.reveal);
+  await act(async () => { watchQueue().stage(p); watchQueue().confirm(p.id); });
+  await act(async () => { await watchQueue().pump(); });
+  await screen.findByTestId('success-check');
+}
+
 export const SCREENS: ScreenCase[] = [
   // The persona's day is a back-off day: "Make it easier" is tonal, so Today has no brand fill (milestone 14).
   { name: 'Today', route: '(tabs)/today/index', url: '/today', id: 'today' },
@@ -184,6 +193,8 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Onboarding · result', route: 'onboarding/result', url: '/onboarding/result', id: 'ob-result', primary: true },
   { name: 'Onboarding · reveal', route: 'onboarding/reveal', url: '/onboarding/reveal', id: 'ob-reveal', primary: true },
   { name: 'Onboarding · landed, sending', route: 'onboarding/landed', url: '/onboarding/landed', id: 'ob-landed' },
+  // Week 1 confirmed and on the watch: the success screen, listing what was sent (milestone 14).
+  { name: 'Onboarding · landed', route: 'onboarding/landed', url: '/onboarding/landed', id: 'ob-landed', primary: true, setup: sendWeekOne },
   { name: 'Sign-in return, not finished', route: 'oauth/callback', url: '/oauth/callback?error=server_error', id: 'oauth-problem' },
   { name: 'New week (diff)', route: '(tabs)/plan/new-week', url: '/plan/new-week?id=', id: 'diff', staged: true, primary: true },
   { name: 'New week from Today (diff)', route: '(tabs)/today/new-week', url: '/today/new-week?id=', id: 'diff', staged: true, primary: true },

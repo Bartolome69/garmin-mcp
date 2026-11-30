@@ -17,7 +17,8 @@ import {
 import { NOTIFICATIONS_KEY, ONBOARDED_KEY, OnboardingProvider, useOnboarding, type OnboardingState } from './OnboardingProvider';
 import { CASES } from './source';
 import { failedLine, GoalStep, INDEPENDENT, LandedView, PacesStep, QuestionsStep, ResultStep, RevealView, RevealWait, restLine, TryCard, Welcome } from './views';
-import { landingFor, weekOneProposal } from './week1';
+import { landingFor, sentRows, weekOneProposal } from './week1';
+import { dayDate, opRows, rowWords } from '../watch/SentList';
 import type { WatchOp } from '../watch/queue';
 
 const TODAY = '2026-11-27';
@@ -194,6 +195,32 @@ describe('where week 1 is', () => {
       failed: others.filter((x) => x === 'failed').length,
       rest: others.filter((x) => x === 'changed_pending_sync' || x === 'sending').length,
     });
+  });
+  // Milestone 14: the landing screen lists what was sent.
+  it('week 1 as sent: every session with its own date and where it is on the way to the watch', () => {
+    const states: WatchOp['state'][] = ['on_watch', 'changed_pending_sync', 'sending', 'failed', 'on_watch'];
+    const rows = sentRows(week, (id) => op(id, { state: states[week.findIndex((s) => s.id === id)], onWatchAt: at, updatedAt: at }));
+    expect(rows.map((r) => [r.id, r.date, r.title, r.sub, r.type])).toEqual(week.map((s) => [s.id, s.date, s.title, s.sub, s.type]));
+    expect(rows.map((r) => [r.state, r.at])).toEqual([['on_watch', '20:14'], ['changed_pending_sync', null], ['sending', null], ['failed', '20:14'], ['on_watch', '20:14']]);
+    // The date is the session's own, printed with its weekday: never worked out from a week index.
+    expect(rows.map((r) => dayDate(r.date))).toEqual(['Mon 7 Dec', 'Tue 8 Dec', 'Wed 9 Dec', 'Fri 11 Dec', 'Sun 13 Dec']);
+    expect(rowWords(rows[0])).toBe('Mon 7 Dec, Easy 8 km, Easy · 8 km · 5:10 to 5:20, On your watch · 20:14');
+  });
+  it('a session with no send is listed as not on the watch, never left out', () => {
+    const rows = sentRows(week, (id) => (id === week[0].id ? op(id, { state: 'on_watch', onWatchAt: at }) : null));
+    expect(rows).toHaveLength(week.length);
+    expect(rows.slice(1).map((r) => [r.state, r.at])).toEqual(week.slice(1).map(() => ['not_sent', null]));
+  });
+  it('a confirmed batch as rows: in date order; a removal that went through reads "Not on your watch"', () => {
+    const a = { id: 's1', date: '2026-12-09', type: 'tempo' as const, typeLabel: 'Tempo', title: 'Tempo 2 × 6 min', sub: 'Tempo · 7.7 km', distanceKm: 7.7 };
+    const rows = opRows([
+      op('s1', { kind: 'add', date: '2026-12-09', what: a.title, after: a, state: 'on_watch', onWatchAt: at }),
+      op('s0', { kind: 'remove', date: '2026-12-08', what: 'Easy 7 km + strides', before: { ...a, id: 's0', type: 'easy', title: 'Easy 7 km + strides' }, state: 'on_watch', onWatchAt: at }),
+    ]);
+    expect(rows.map((r) => [r.date, r.title, r.type, r.state, r.at])).toEqual([
+      ['2026-12-08', 'Easy 7 km + strides, off your watch', null, 'not_sent', null],
+      ['2026-12-09', 'Tempo 2 × 6 min', 'tempo', 'on_watch', '20:14'],
+    ]);
   });
   it('failed: the queue\'s words, and whether Daash tries again on its own', () => {
     expect(landingFor(week, (id) => op(id, { state: 'failed', error: 'Not sent. Garmin didn\'t answer.', nextAttemptAt: 5, updatedAt: at }), null))
@@ -486,6 +513,53 @@ describe('the landing', () => {
     expect([h.onAllow.mock.calls.length, h.onNotNow.mock.calls.length]).toEqual([1, 1]);
     expect(brandFills()).toBe(1);
   });
+  // Milestone 14: the send success screen shows the sent workouts with dates and a watch icon, not empty space.
+  const week = CASES.reveal.week1;
+  const sent = (states: WatchOp['state'][]) => week.map((s, i) => ({ id: s.id, date: s.date, type: s.type, title: s.title, sub: s.sub,
+    state: states[i] ?? 'on_watch', at: (states[i] ?? 'on_watch') === 'on_watch' ? '20:14' : null }));
+  type N = { type: string; props: Record<string, any>; children: (N | string)[] | null };
+  const all = (t: unknown): N[] => { const out: N[] = []; const walk = (n: unknown) => { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) { n.forEach(walk); return; }
+    out.push(n as N); ((n as N).children ?? []).forEach(walk); }; walk(t); return out; };
+  // An empty box that only takes up room: the spacer the list replaced.
+  const spacers = (t: unknown) => all(t).filter((n) => n.type === 'View' && !(n.children ?? []).length && StyleSheet.flatten(n.props.style)?.flexGrow === 1);
+
+  it('landed: lists every session of week 1 with its date and a watch icon and status, and no empty space', async () => {
+    const { toJSON } = await render(wrap(<LandedView first={first} sent={sent([])} landing={{ state: 'landed', at: '20:14', device: 'Forerunner 965', rest: 0, failed: 0, total: week.length }}
+      brand device="Forerunner 965" {...handlers()} />));
+    const list = within(screen.getByTestId('landed-list'));
+    expect(list.getByText('Week 1')).toBeTruthy();
+    const DATES = ['Mon 7 Dec', 'Tue 8 Dec', 'Wed 9 Dec', 'Fri 11 Dec', 'Sun 13 Dec'];
+    week.forEach((s, i) => {
+      const row = list.getByTestId(`sent-${s.id}`);
+      expect(within(row).getByTestId(`sent-date-${s.id}`)).toHaveTextContent(DATES[i]);
+      expect(within(row).getByText(s.title)).toBeTruthy();
+      expect(within(row).getByText(s.sub)).toBeTruthy();
+      // The watch status every other screen shows: the watch icon with its words.
+      expect(within(row).getByTestId('watch-on_watch').props.accessibilityLabel).toBe('On your watch · 20:14');
+      // One element for a screen reader, saying all of it.
+      expect(row.props.accessibilityLabel).toBe(`${DATES[i]}, ${s.title}, ${s.sub.replace('–', ' to ')}, On your watch · 20:14`);
+    });
+    expect(spacers(toJSON())).toEqual([]);
+    // The check, the list, then the ask: still one brand fill.
+    expect(brandFills()).toBe(1);
+  });
+
+  it('each row says where that session is: on the watch, on its way, sending or not sent, in words with its icon', async () => {
+    await render(wrap(<LandedView first={first} sent={sent(['on_watch', 'changed_pending_sync', 'sending', 'failed', 'not_sent'])}
+      landing={{ state: 'landed', at: '20:14', device: 'Forerunner 965', rest: 2, failed: 1, total: week.length }} brand device="Forerunner 965" {...handlers()} />));
+    const words = week.map((s) => within(screen.getByTestId(`sent-${s.id}`)).getByTestId(/^watch-/).props.accessibilityLabel);
+    expect(words).toEqual(['On your watch · 20:14', 'Changed · arrives at next sync', 'Sending', 'Not sent', 'Not on your watch']);
+  });
+
+  it.each([['sending', { state: 'sending' }], ['pending', { state: 'pending' }],
+    ['failed', { state: 'failed', error: 'Not sent. Garmin didn’t answer.', at: '20:14', retrying: true }]] as const)(
+    '%s: the week is listed there too, in place of the empty space', async (_name, landing) => {
+      const { toJSON } = await render(wrap(<LandedView first={first} sent={sent(week.map(() => (landing.state === 'failed' ? 'failed' : landing.state === 'pending' ? 'changed_pending_sync' : 'sending')))}
+        landing={landing} brand device="Forerunner 965" {...handlers()} />));
+      expect(within(screen.getByTestId('landed-list')).getAllByTestId(/^sent-date-/)).toHaveLength(week.length);
+      expect(spacers(toJSON())).toEqual([]);
+    });
+
   it('asked once already on this device: no ask again, straight on', async () => {
     const h = handlers();
     await render(wrap(<LandedView first={first} landing={{ state: 'landed', at: '20:14', device: null, rest: 0, failed: 0, total: 4 }} ask={false} home="Plan" brand device={null} {...h} />));

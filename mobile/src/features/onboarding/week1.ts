@@ -2,7 +2,8 @@
 // (daash.workout.v1), through the same watch confirm as every other write.
 import { DAYS, parseDate, weekday } from '../../domain/format';
 import type { Proposal } from '../watch/model';
-import type { WatchOp } from '../watch/queue';
+import { opWatch, type WatchOp } from '../watch/queue';
+import type { SentRow } from '../watch/SentList';
 import type { Landing, Reveal, RevealSession } from './model';
 
 export function weekOneProposal(r: Reveal): Proposal {
@@ -17,6 +18,18 @@ export function weekOneProposal(r: Reveal): Proposal {
       return { kind: 'add' as const, sessionId: s.id, date: s.date, dayLabel, what: s.title, withWhat: null, before: null, after, workout: s.workout };
     }),
   };
+}
+
+/**
+ * Week 1 as the landing screen lists it: every session with its own date and where it is
+ * on the way to the watch (the queue's state for it; "Not on your watch" for one that
+ * was never sent). The week's own order.
+ */
+export function sentRows(week: RevealSession[], opFor: (sessionId: string) => WatchOp | null): SentRow[] {
+  return week.map((s) => {
+    const op = opFor(s.id);
+    return { id: s.id, date: s.date, type: s.type, title: s.title, sub: s.sub, ...(op ? opWatch(op) : { state: 'not_sent' as const, at: null }) };
+  });
 }
 
 const hhmm = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };

@@ -15,6 +15,7 @@ import { Icon } from '../../ui/Icon';
 import { StructureBar } from '../../ui/session/StructureBar';
 import { TypeChip } from '../../ui/session/TypeChip';
 import { TYPE_TOKEN } from '../../ui/session/types';
+import { SentList, type SentRow } from '../watch/SentList';
 import { FAILURE_WORDS } from '../../ui/StateViews';
 import { Text } from '../../ui/Text';
 import { WatchCard } from '../watch/WatchCard';
@@ -441,8 +442,10 @@ export function failedLine(failed: number): string {
     : `${failed} sessions of week 1 weren’t sent. Nothing changed on your watch for those.`;
 }
 
-export function LandedView({ first, landing, brand, device, home = 'Today', ask = true, onResend, onTrouble, onAllow, onNotNow, onLeave }: {
+export function LandedView({ first, landing, sent = [], brand, device, home = 'Today', ask = true, onResend, onTrouble, onAllow, onNotNow, onLeave }: {
   first: Reveal['week1'][number]; landing: Landing; brand: boolean; device: string | null;
+  /** Week 1 as sent: each session with its date and its watch status (week1.ts sentRows). Listed in every state. */
+  sent?: SentRow[];
   /** Where onboarding ends: Today, or Plan when it was started from Plan's "Create a plan". */
   home?: 'Today' | 'Plan';
   /** Whether to ask about notifications: true until answered once on this device; null while that's being read. */
@@ -459,6 +462,8 @@ export function LandedView({ first, landing, brand, device, home = 'Today', ask 
       {children}
     </ScrollView>
   );
+  // What was sent, in place of empty space: the week's sessions, each with its date and its watch status.
+  const list = <SentList testID="landed-list" kicker="Week 1" rows={sent} />;
   if (landing.state === 'landed') {
     return page(
       <>
@@ -476,7 +481,7 @@ export function LandedView({ first, landing, brand, device, home = 'Today', ask 
             </View>
           </View>
         ) : null}
-        <View style={{ flexGrow: 1 }} />
+        {list}
         {ask === true ? (
           <Card testID="notify-ask" style={{ gap: 10 }}>
             <Text variant="headline">Want a heads-up when sessions land or change?</Text>
@@ -496,7 +501,7 @@ export function LandedView({ first, landing, brand, device, home = 'Today', ask 
         <Text variant="largeTitle" accessibilityRole="header">{`${day}’s run isn’t on your watch yet.`}</Text>
         <WatchCard watch={{ state: 'failed', at: landing.at }} device={device} error={landing.error} retrying={landing.retrying} adjusted={false}
           brand={brand} onSend={onResend} onResend={onResend} onRemove={() => {}} onTrouble={onTrouble} />
-        <View style={{ flexGrow: 1 }} />
+        {list}
         <Button label={`Go to ${home}`} onPress={onLeave} />
       </>,
     );
@@ -514,7 +519,7 @@ export function LandedView({ first, landing, brand, device, home = 'Today', ask 
             : 'Sending to Garmin. No need to wait here.'}
         </Text>
       </View>
-      <View style={{ flexGrow: 1 }} />
+      {list}
       <Button label={`Go to ${home}`} onPress={onLeave} />
     </>,
   );
