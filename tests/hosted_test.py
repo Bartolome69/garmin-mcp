@@ -398,6 +398,22 @@ async def main() -> int:
             check("get_session answers with a session card, or says nothing is on the calendar",
                   session_answer.get("card") == "session" or "Nothing is scheduled" in str(session_answer.get("error")),
                   str(session_answer)[:300])
+            # Nov 30: a whole tool call over http reads "today" on the
+            # person's clock. Kiribati (+14) and Baker Island (-12) are on
+            # different days at every hour, so the answer's date must follow.
+            from datetime import datetime as _dtz, timedelta as _tdz2, timezone as _tzz
+            check("the first call works out the person's zone and keeps it",
+                  alice in garmin_server._ZONES, str(list(garmin_server._ZONES)))
+            _dates = {}
+            for _hours in (14, -12):
+                _zone = _tzz(_tdz2(hours=_hours))
+                garmin_server._ZONES[alice] = (time.monotonic(), _zone)
+                _dates[_hours] = ((await call(alice, "get_session", {"date": "today"})).get("date"),
+                                  _dtz.now(_zone).date().isoformat())
+            garmin_server._ZONES.pop(alice, None)
+            check("a tool call's today is the person's own, end to end",
+                  all(got == want for got, want in _dates.values()) and _dates[14][0] != _dates[-12][0],
+                  str(_dates))
             # "Where's the app?" asked in a chat had no answer (Nov 3).
             # Nov 6: preview accounts alone had it, and nobody else ever
             # reached the app from a chat. Now everyone, unless switched off.
