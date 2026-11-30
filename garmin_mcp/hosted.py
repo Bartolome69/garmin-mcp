@@ -2402,11 +2402,29 @@ def run_message(run: dict[str, Any]) -> dict[str, Any] | None:
             "url": f"/app/#/run/{run.get('activity_id')}?from=push_run", "tag": f"run-{run.get('activity_id')}"}
 
 
+def _in_their_units(owner: str, message: dict[str, Any]) -> dict[str, Any]:
+    """The message's title and body in miles for a Garmin set to miles (Nov 30); as written otherwise,
+    and as written whenever their units can't be read."""
+    try:
+        token = store.token_for_owner(owner)
+        if token and _as_person(token, server_mod._in_miles):
+            return {**message, **{k: share_mod_text(message[k]) for k in ("title", "body") if k in message}}
+    except Exception:  # noqa: BLE001 - the notification goes out in km rather than not at all
+        log.debug("could not read units for a notification", exc_info=True)
+    return message
+
+
+def share_mod_text(text: Any) -> Any:
+    from . import share
+    return share.miles_text(text)
+
+
 def _send_all(owner: str, subs: list[dict[str, Any]], message: dict[str, Any], kind: str,
               type_: str | None = None) -> int:
     """Send to each of someone's phones. push_sent for every try, with its type (today, plan,
     weekly) under pwa-v2; push_failed with the push service's status when one didn't go."""
     sent = 0
+    message = _in_their_units(owner, message)
     for sub in subs:
         result, status = push.send_status(sub, message)
         sent += result == "sent"
@@ -5861,9 +5879,12 @@ class SessionBinding:
             # work from the same day (chat_pilot, native).
             sent_token = clock.use_sent(next((v.decode("latin-1") for k, v in scope.get("headers", [])
                                               if k.lower() == b"x-daash-today"), None))
+        miles_token = app_routes.use_app_miles(await server_mod._in_miles()) if for_app else None
         try:
             await self.app(scope, receive, send)
         finally:
+            if miles_token is not None:
+                app_routes.reset_app_miles(miles_token)
             if sent_token is not None:
                 clock.reset_sent(sent_token)
             if zone_token is not None:
