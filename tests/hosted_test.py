@@ -3110,6 +3110,11 @@ async def main() -> int:
               and _share.miles_text("on course for 69") == "on course for 69"
               and _share.miles_text("12 of 15 km") == "7.5 of 9.3 mi",
               [_share.miles_text(t) for t in ("20\u201332 km a week", "long runs 16-24 km", "12 of 15 km")])
+        check("a pace window is converted at both ends, not just the one that carries the unit",
+              _share.miles_text("4:05\u20134:15 /km") == "6:34\u20136:50 /mi"
+              and _share.miles_text("4:05-4:15 /km") == "6:34-6:50 /mi"
+              and _share.miles_text("Averaged 7:08 /km") == "Averaged 11:29 /mi",
+              [_share.miles_text(t) for t in ("4:05\u20134:15 /km", "4:05-4:15 /km")])
         from garmin_mcp import app as _app
         _tok = _app.use_app_miles(True)
         try:
