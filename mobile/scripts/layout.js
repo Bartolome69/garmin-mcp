@@ -3,7 +3,7 @@
 // milestone): exports the web build with sample data (the persona, Coach on), then
 // runs layout-check.js (Today above the fold at 390x844) and plan-check.js (the week
 // fits on one screen, the FAB covers no row, a 10-rep session fits without scrolling)
-// and text-check.js (no Coach chip or pace line is cut off at 360 or 390 pt, milestone 14).
+// and text-check.js (no Coach chip and nothing in the workout editor is cut off at 360 or 390 pt, milestone 14).
 // Needs Playwright's Chromium: `npx playwright install chromium` once (CI does it).
 //
 //   npm run layout [-- screenshots-dir]

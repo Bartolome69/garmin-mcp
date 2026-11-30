@@ -5,8 +5,9 @@
 //   - the Coach's suggestion chips: every chip ends inside the screen, and none of its
 //     words is wider than its chip (they wrap; before, the row scrolled sideways and the
 //     chip at the edge was always cut);
-//   - "Try it": the line that says where the paces come from ("Threshold from a 10K of
-//     45:00 until a watch is connected") is as wide as its card and not clipped.
+//   - the workout editor (Try it, and Plan's New workout): every chip ends inside the screen,
+//     and nothing in it is clipped or cut to one line, with a picker open and without one
+//     (the line that says where the paces come from wraps, like the rest).
 //
 // At 360 and 390 pt wide (a small Android phone and the boards' iPhone), in the browser's
 // own text size and at twice that. An approximation of a phone (the web uses the browser's
@@ -68,7 +69,10 @@ function cutOff(rootId, itemPrefix) {
 const CASES = [
   // The Coach tab is there once the flags have answered, so it's opened from its tab, as a runner does.
   { name: 'Coach chips', url: '/today', tab: 'Coach', wait: 'coach-chips', root: 'coach-chips', items: 'chip-', shot: 'coach-chips' },
-  { name: 'Try it: where the paces come from', url: '/onboarding/try', wait: 'adjust-source', root: 'adjust', items: null, shot: 'try-paces' },
+  { name: 'Try it: the workout editor', url: '/onboarding/try', wait: 'paces', root: 'builder', items: 'chip-', shot: 'try-editor' },
+  { name: 'Workout editor', url: '/plan/builder?start=intervals', wait: 'paces', root: 'builder', items: 'chip-', shot: 'workout-editor' },
+  // A picker open under its row: the target list with the pace under each word.
+  { name: 'Workout editor, target picker open', url: '/plan/builder?start=intervals', wait: 'paces', root: 'builder', items: 'chip-', click: 'chip-rep.target', shot: 'workout-editor-target' },
 ];
 
 (async () => {
@@ -87,6 +91,7 @@ const CASES = [
           await page.goto(`${base}${c.url}`);
           if (c.tab) await page.getByRole('tab', { name: c.tab }).click({ timeout: 20000 });
           await page.waitForSelector(`[data-testid="${c.wait}"]`, { timeout: 20000 });
+          if (c.click) await page.locator(`[data-testid="${c.click}"]`).last().click({ timeout: 20000 });
           // Twice the text size: the words themselves are zoomed (React Native Web sets their sizes in px,
           // so the browser's own text-size setting doesn't reach them), and the layout flows around them.
           if (scale !== 1) await page.addStyleTag({ content: `[data-testid="${c.root}"] [dir="auto"] { zoom: ${scale}; }` });
@@ -94,7 +99,7 @@ const CASES = [
           const r = await page.evaluate(cutOffIn, [cutOff.toString(), c.root, c.items]);
           if (r.missing) { console.log(`  FAIL  ${where}: nothing drawn`); failed++; continue; }
           if (r.problems.length) { console.log(`  FAIL  ${where}: ${r.problems.join('; ')}`); failed++; }
-          else console.log(`  PASS  ${where}${c.items ? `: ${r.items} chips, each inside the screen, no word cut` : ': on a line of its own, not clipped'}`);
+          else console.log(`  PASS  ${where}${`: ${r.items} chips, each inside the screen, no word cut`}`);
           if (SHOTS) {
             fs.mkdirSync(SHOTS, { recursive: true });
             await page.screenshot({ path: path.join(SHOTS, `${c.shot}-${width}-${scale * 100}.png`) });
@@ -110,7 +115,7 @@ const CASES = [
   }
   await browser.close();
   server.close();
-  console.log(failed ? `\n${failed} failed` : '\nno chip or pace line is cut off at 360 or 390 pt, at 100% or 200% text');
+  console.log(failed ? `\n${failed} failed` : '\nno Coach chip and nothing in the workout editor is cut off at 360 or 390 pt, at 100% or 200% text');
   process.exit(failed ? 1 : 0);
 })();
 

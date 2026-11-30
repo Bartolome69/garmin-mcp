@@ -2040,3 +2040,143 @@ the strings it sends and the honest fallback, never a sample number.
   Today, Plan, You, Connections, the Coach, a post-run or the onboarding reveal (the dated words,
   the generated plan's weeks, the strip), new `today-plan-starts-later`; the `today` and `plan`
   tree snapshots (London in 149 days, Sun 25 Apr).
+
+### Section 4: the workout editor in place of the text builder
+
+The owner's request: no free-text parsing for the MVP; two routes to a workout (ask the Coach, or a
+structured editor); one quiet guardrail line; validation before sending; the confirm sheet lists exactly
+what Garmin receives; round-trip tests over 15+ real sessions. Server half: `garmin_mcp/domain/workout.py`
+(`validate`, `received`, `garmin_steps`, `from_garmin`, `step_lines`) and the shared fixtures, taken from
+`claude/native-fixes` and never edited here.
+
+- **The parser is gone.** `domain/parser.ts`, its corpus tests, `EditSteps`, `BuilderView`, `useBuilder`,
+  the "Type a session" input and "Read as … parsed on your phone" are deleted. `src/noParser.test.ts` keeps
+  them out: nothing imports a parser, the words are gone, no `TextInput` in the editor, Try it or the builder
+  route, and nothing under `features/coach` turns the Coach's words into steps. The Python parser on the
+  server is not the app's and is left alone (decision 16).
+- **Easier / Harder** are out of the builder, the editor and Try it (decision 15). The session screen's
+  server-driven row is behind one flag, `session_adjust` (default off, `flags.ts`; the server can turn it
+  on). `SessionDetailView` takes `adjust`; `session/[id].tsx` passes the flag and keeps the step at 0 when it
+  is off. The server support, `sendProposal(step)` and the tests for the row stay, run with the flag on
+  (`live.flows`, `plan.test`); one test checks the row is absent by default. Editing a session's targets goes
+  through the editor.
+- **Two routes** (decision 17). New workout shows the six types, each with its template's own words, then
+  "Ask the Coach" (Coach on) or one muted line, "You can also make workouts in Claude or ChatGPT with the
+  Daash connector" (Coach off; no button). Ask the Coach opens the Coach with `Make me a workout: ` in the
+  composer, not sent. The Coach's `create_workout` proposal carries `workout` (daash.workout.v1, received
+  form) and `date`; the card's "Review the workout" opens the editor (`/plan/builder?coach=<message id>`):
+  the chips when the editor can hold it, else the steps listed as they are ("The editor can't change this
+  one. It goes to the watch as it is."), the day picker and Save and send, through the same confirm sheet.
+  Once Garmin has it (`CoachSettle`, in the tabs layout) the card is settled and the app tells the server
+  `decision: "applied"`; an older server answers 404, which is ignored. The app still never calls the
+  pilot's Confirm. The stand-in Coach (`fake.ts`) answers a request for a workout with 3 × 2 km at threshold.
+- **The editor's shape is fixed**: warm-up, one continuous run, one set of reps with its recovery, an
+  optional faster finish (long run only, off until added), cool-down. No add-a-step, no reorder, one repeat
+  level, so drag-to-reorder, nested repeat sets and a custom step-builder screen are not buildable from
+  here (all deferred, as asked). Sessions outside that shape (pyramid, fartlek, progression, race-pace
+  blocks with a recovery at a pace) come from the Coach or the connector, are listed read-only and sent
+  unchanged.
+- **Templates** (`features/builder/editor.ts`): Easy 8 km; Tempo 1 × 20 min at threshold; Intervals 10 min
+  warm-up, 5 × 1 km at threshold with 2 min jog, 10 min cool-down (the owner's example); Long 20 km, with an
+  optional 5 km at marathon pace; Strides 6 km easy then 6 × 20 s by feel with 60 s walking; Hills 8 × 60 s
+  by feel with 90 s jog. Warm-up and cool-down are on for Tempo, Intervals and Hills and addable for the
+  others. Strides and Hills default to **by feel** (no alert on the watch): a pace alert cannot be met on a
+  20 s stride or an uphill. That is a fourth target choice beside the five efforts, heart rate and custom pace.
+- **Chips and pickers.** Every value is a button that says what it holds ("5 ×", "1 km", "Threshold" with
+  "4:32–4:37 /km" under it) and opens one inline panel under its row (no modal, so it works in Try it, behind
+  the confirm sheet and on the web build). Ranges (exported and tested): reps 1 to 20; rep length by distance
+  100 m to 5 km or by time 10 s to 60 min, with a toggle; the long run 1 to 50 km or 5 min to 4 h; recovery
+  by time 15 s to 10 min or by distance 100 m to 1 km with jog, walk or stand (standing is by time only);
+  warm-up and cool-down 5 to 30 min or 0.5 to 5 km, removable and addable; target: Easy, Marathon, Threshold,
+  Interval, Rep (the word, the runner's pace under it), heart rate (top 90 to 200 bpm, with an optional lower
+  limit, or a cap only), custom pace (2:30 to 9:00 /km in 5 s steps, "goes to the watch as 5 seconds either
+  side"), by feel. Steppers are plus and minus buttons at `MIN_TOUCH` with the value in a polite live
+  region; chips carry `accessibilityState.expanded`. Totals (distance and time) at the top change as the
+  chips do. One brand fill per screen: Save and send (the type picker has none; Try it's is Create free
+  account).
+- **Recovery at 1 rep** is the one place a recovery can be none: a repeat of 1 is never sent (the server
+  refuses it), so the steps go flat, and a recovery after a single hard run is an option, off in the Tempo
+  template. It comes back when reps go to 2 or more.
+- **Paces.** Efforts come from the runner's basis race (`vm.basis`) or a 10K of 45:00, and one line under
+  the steps says which: "Paces from your 10K of 43:30 (12 Oct)", "Paces from a 10K of 45:00. Yours come
+  with your plan." and, in Try it, "… until you connect a watch." Interval is the 3K to 5K zone and Rep is
+  mile pace (`efforts()` in `paces.py` and `paces.ts`, held by `paces.json`): sports-science placeholders. A
+  runner with a connected watch and no stored plan has no basis, so gets the 10K of 45:00 paces with that
+  line; real paces for them would need a new optional server field. Paces are per km only.
+- **Heart rate** has no server data (no HR zones reach the app), so the picker starts unset and validation
+  says "Set a heart rate for the reps." Nothing is made up.
+- **Validation, three gates, each all or nothing** (`validate` in `domain/workout.ts`, the twin of the
+  server's, held by `workouts.json`'s 22 cases): the editor (the first problem as a line, tapping it opens
+  the chip; Save and send stays tappable and says why); `WatchProvider.confirm` (`confirmProblem`: any
+  problem and no operation exists for the whole proposal; the sheet says "Not sent. <fix>" with Confirm
+  off); and `serverTransport.send` (refuses without a call, which also covers an operation restored from
+  the device's queue). **The owner's rule "every step needs a duration and a target" is read as**: strict
+  for what the editor or the Coach made (a warm-up, cool-down or run has a pace, heart rate or power, or
+  says by feel; a recovery needs none); structural only for server-issued plan steps (the generator issues
+  target-less easy runs and zone-string heart rates, and week 1 is compared to the issued steps byte for
+  byte on the deployed server).
+- **The confirm sheet lists exactly what Garmin receives** (decision 18). `received()` (the TS twin of the
+  server's one function) is applied to the workout an operation carries; the sheet lists its steps, one
+  line each ("Run · 1 km · 4:30–4:40 /km", "6 ×", "Recover · 2 min · jog"). Threshold 4:32–4:37 in the
+  editor is 4:30–4:40 on the sheet and on the watch: a range under 10 s/km goes on as its middle, 5 s either
+  side. The built op carries the received object itself, so the deployed server passes it through unchanged
+  and the new one widens nothing again. A send of a plan session lists `detail.workout`
+  (`OpDraft.listed`, shown and never sent) when the server sends it, else the one-line targets as before. A
+  batch (week 1, a fill) folds each operation's steps behind "Show steps".
+- **Edit** opens a planned session in the editor only when `fromWorkout` gives it back exactly (it checks
+  `received(toWorkout(state))` against the input), so opening Edit can never change a session by itself. It
+  needs `detail.workout` from the server; the deployed server sends none, so there is no Edit until the
+  server half is deployed (Move, Swap, Skip and New workout still work). In sample mode the sample plan
+  carries it.
+- **The guardrail** (`guardrail.ts`, no AI, the same with the Coach on or off): one muted line with an info
+  icon, absent when nothing stands out, never blocking. First match wins: the back-to-back check (the
+  existing words); the hardest effort's volume against the median of the same effort in the plan's sessions
+  that carry steps plus what this phone sent in six weeks ("About half as much again as / About double /
+  About three times / More than three times your usual threshold volume", at 1.4, 1.75, 2.5 and 3.5 times,
+  needing two sessions); the whole distance against the longest run lately ("About a quarter longer than /
+  half as long again as / About double your longest run lately (26 km)", at 1.25, 1.5 and 1.9); and with
+  nothing to compare against (Try it, no plan) a lot of one effort in one session (threshold over 60 min,
+  interval over 30, rep over 15). "Usual" is what is planned and sent, not what was run (done sessions carry
+  no steps). The numbers are placeholders in one `GUARDRAIL` object (`TODO(sports-science)`).
+- **Try it** opens on Intervals, with the six types, the 10K of 45:00 line, live totals, no day picker, no
+  Coach row; its one primary is "Create free account". Nothing is saved or sent from it.
+- **The builder's Coach note card** (a sample-mode stand-in for a server note) went with the text builder;
+  the Coach's part in building a workout is Ask the Coach. The Welcome copy and button are now "Pick a
+  session, tune it and see the steps. No account needed to try." and "Try the workout editor".
+
+### Section 4: tests
+
+- `domain/workout.test.ts`: the 18 sessions of `workouts.json` (the 15 asked for plus continuous tempo,
+  HR intervals and lap-button recoveries) go authored to received, to Garmin's JSON and back in
+  TypeScript, equal to the Python answers field for field; 22 validation cases; the pace-bounds table.
+  `paces` parity gains the five efforts.
+- `features/builder/editor.test.ts`: every range, each template's steps, reps 1 never a repeat, totals, and
+  `fromWorkout` on every fixture session (held by the editor and comes back exactly; the ones the editor
+  can't hold are `null`). `guardrail.test.ts`: each rule and each wording boundary. `builder.test.tsx` (per
+  OS, dark and light, Coach on and off): chips, pickers, live totals, the fix line, one brand fill, every
+  control named and at `MIN_TOUCH`.
+- Flows: `builder.flows` (the editor through the confirm sheet to the one watch operation, an invalid
+  workout, Edit, Ask the Coach and the connector line), `coach.flows` (Coach workout to editor to sheet to
+  Garmin, then "applied"), `onboarding.flows` (Try it), `features/watch/confirmSteps.test.tsx` (the
+  sheet's list, `confirmProblem`, the queue refusing a bad proposal), `contract.test.ts` (the transport
+  refuses a bad workout without a call).
+- Smoke, matrix and focus walk the new states from `testing/screens.tsx`: Builder (the types), Builder ·
+  intervals, Builder · edit. Persona sessions carry `detail.workout` (tempo and 10 × 400 m).
+- Snapshots and matrix files changed on purpose: `builder`, `builder-edit`, `onboarding-try`,
+  `onboarding-welcome`, `session-detail` (the Easier / Harder row is off), new `builder-intervals`; tree
+  snapshots `plan` (the persona's `workout`) and `watch` (a wrapper around each confirm line). The old
+  `builder` tree snapshot is replaced by the editor's. `scripts/text-check.js` replaces its Try it case with
+  the editor, and a picker open, at 360 and 390 pt and 200% text.
+
+### Section 4: needs a device check, the server, and the owner
+
+- Needs a device: the pickers with a screen reader on both platforms (the chips announce "expanded" and
+  the stepper's value is a live region); the confirm sheet's step list scrolling inside the sheet at the
+  largest text size; the Coach composer taking the draft and its keyboard.
+- Waits on the server (deployed): `detail.workout` (no Edit until then), `workout` and `date` on the
+  Coach's pending event, and `decision: "applied"` (404 on an older server, ignored). Notes (Walk, Strides,
+  Uphill) are listed on the sheet; the deployed server drops a note on a running step, so the watch may not
+  show the word until the server half is deployed.
+- For the owner: the guardrail's ratios and caps; whether "usual" should mean what was run (a server
+  computation); Material bottom sheets for the pickers on Android (inline panels were chosen for the web
+  build, Try it and the tests).

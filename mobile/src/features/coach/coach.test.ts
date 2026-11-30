@@ -13,7 +13,7 @@ jest.mock('expo-secure-store', () => ({
 import { ACCESS_KEY, ApiError, NotSignedIn, Offline } from '../../api/client';
 import { forgetTokenCache } from '../../api/tokens';
 import { CoachLimitReached, CoachUnavailable, readStream, serverCoachApi, type StreamResponse } from './api';
-import { devThread, FakeCoach, HRV_CHART, READINESS_CHOICE, REP_HR_CHART, scriptFor, STARTERS } from './fake';
+import { coachWorkout as coachWorkoutOf, devThread, FakeCoach, HRV_CHART, READINESS_CHOICE, REP_HR_CHART, scriptFor, STARTERS } from './fake';
 import REPLIES from '../../domain/replies.fixture.json';
 import { opensWithVerdict } from './lines';
 import { COACH_MESSAGES } from '../../testing/screens';
@@ -240,6 +240,38 @@ describe('serverCoachApi against the pilot’s shapes', () => {
     const events: CoachEvent[] = [];
     await readStream({ ...streamOf(['event: delta\ndata: {"text":"a"}\n\n']), body: null }, (e) => events.push(e));
     expect(events).toEqual([{ type: 'delta', text: 'a' }]);
+  });
+});
+
+describe('a workout the Coach proposes (create_workout)', () => {
+  const workout = coachWorkoutOf();
+  it('the pending event carries the workout and the day as the server sends them, and the card keeps them', () => {
+    const e = toEvent({ event: 'pending', data: JSON.stringify({ id: 9, tool: 'create_workout', text: 'Add 3 × 2 km at threshold.', status: 'pending', workout, date: '2026-12-02' }) });
+    expect(e).toMatchObject({ type: 'pending', id: '9', tool: 'create_workout', workout, date: '2026-12-02' });
+    const turn: Turn = { userId: 'u', replyId: 'r' };
+    const next = applyEvent([], turn, e!, 1000);
+    expect(next.thread[0]).toMatchObject({ role: 'action', tool: 'create_workout', status: 'pending', workout, date: '2026-12-02' });
+  });
+  it('an older server sends neither: the card has none, and the editor opens without one', () => {
+    const e = toEvent({ event: 'pending', data: JSON.stringify({ id: 9, tool: 'create_workout', text: 'Add it.', status: 'pending' }) });
+    expect(e).toMatchObject({ workout: null, date: null });
+  });
+  it('the thread from GET /app/api/chat keeps the workout of a card, and the phone’s own link to its proposal', () => {
+    const server: ServerMessage[] = [{ id: 5, role: 'action', text: 'Add it.', status: 'pending', tool: 'create_workout', workout, date: '2026-12-02' }];
+    const first = mergeThread([], server);
+    expect(first[0]).toMatchObject({ workout, date: '2026-12-02' });
+    const linked = [{ ...first[0], proposalId: 'built-1' }];
+    expect(mergeThread(linked, server)[0]).toMatchObject({ workout, proposalId: 'built-1' });
+  });
+  it('the stand-in answers "applied" by settling the card, not by declining it', async () => {
+    const fake = new FakeCoach({ messages: [{ id: 3, role: 'action', text: 'Add it.', status: 'pending', tool: 'create_workout' }] });
+    await expect(fake.decide('3', 'applied')).resolves.toMatchObject({ status: 'done' });
+    expect(fake.messages[0].status).toBe('done');
+  });
+  it('its workout is the stand-in’s reply to a request for one, and it is daash.workout.v1', () => {
+    const s = scriptFor({ text: 'Make me a workout: threshold' });
+    expect(s.pending).toMatchObject({ tool: 'create_workout', workout: { schema: 'daash.workout.v1', name: '3 × 2 km at threshold' } });
+    expect(s.text).not.toMatch(/^Your call/);
   });
 });
 
