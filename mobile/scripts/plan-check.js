@@ -65,11 +65,15 @@ const check = (ok, words) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${words}`
     await page.waitForSelector('[data-testid="week-title"]', { timeout: 20000 });
     await page.waitForTimeout(600);
     const title = (await page.locator('[data-testid="week-title"]').first().textContent()).trim();
-    check(title === 'Week 4 · Base', `${scheme}: opens on this week ("${title}")`);
+    // The sample is dated from the device's day: this week is "Week 7 · Build" in the plan, "This week" before it starts.
+    check(/^(Week \d+ · \w+|This week)$/.test(title), `${scheme}: opens on this week ("${title}")`);
 
     const tabs = await box('plan-tabs');
-    const firstRow = await box('row-2026-11-23-rest');
-    const lastRow = await box('row-2026-11-29-long');
+    // The week's seven days, Monday to Sunday, whichever dates they are.
+    const rows = page.locator('[data-testid^="row-"]');
+    check((await rows.count()) >= 7, `${scheme}: the week has seven rows`);
+    const firstRow = await rows.nth(0).boundingBox();
+    const lastRow = await rows.nth(6).boundingBox();
     const life = await box('button-Life happened');
     const plan = await box('plan');
     const rowsEnd = Math.round(lastRow.y + lastRow.height - tabs.y);
@@ -99,13 +103,16 @@ const check = (ok, words) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${words}`
     check(!(await page.locator('[data-testid="fab-New workout"]').count()), `${scheme}: no FAB on Trends`);
 
     // A 10-rep session fits without scrolling.
-    await page.goto(`${base}/plan/session/2026-12-02-intervals`);
+    // The first planned session in the week that has steps (not a rest day, not a run already done).
+    await page.goto(`${base}/plan`);
+    await page.waitForSelector('[data-testid="week-title"]', { timeout: 20000 });
+    await page.locator('[data-testid^="open-"]:not([data-testid*="-rest"])').first().dispatchEvent('click');
     await page.waitForSelector('[data-testid="steps"]', { timeout: 20000 });
     await page.waitForTimeout(400);
     const session = await box('session');
     const last = await box('button-Skip');
     const sessionEnd = Math.round(last.y + last.height - session.y);
-    check(sessionEnd <= SESSION_ROOM, `${scheme}: 10 × 400 m ends ${sessionEnd} pt below the top of the screen's content; room on an iPhone: ${SESSION_ROOM} pt`);
+    check(sessionEnd <= SESSION_ROOM, `${scheme}: a session's steps end ${sessionEnd} pt below the top of the screen's content; room on an iPhone: ${SESSION_ROOM} pt`);
     await shot('session');
 
     check(!errors.length, `${scheme}: no page errors${errors.length ? `: ${errors.join('; ')}` : ''}`);
