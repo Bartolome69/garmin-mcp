@@ -84,12 +84,16 @@ describe.each(['dark', 'light'] as const)(`Plan · Week on ${os}, %s`, (scheme) 
     expect(page.getAllByLabelText('On your watch')).toHaveLength(3);
   });
 
-  it("today's row is on the sunken tone with its date in brand text, not a fill", async () => {
+  // Milestone 14: today is the sunken row with its date bolder in the text colour; red is the primary action only.
+  it("today's row is on the sunken tone with its date bold in the text colour, never red, and not a fill", async () => {
     const { toJSON } = await draw(PERSONA_PLAN, { scheme });
     const row = screen.getByTestId('row-2026-11-27-tempo');
     expect(StyleSheet.flatten(row.props.style).backgroundColor).toBe(colors[scheme].sunken);
     const date = within(row).getByText('27');
-    expect(StyleSheet.flatten(date.props.style).color).toBe(colors[scheme].brandText);
+    expect(StyleSheet.flatten(date.props.style)).toMatchObject({ color: colors[scheme].text, fontWeight: '700' });
+    expect(StyleSheet.flatten(within(row).getByText('FRI').props.style)).toMatchObject({ color: colors[scheme].text, fontWeight: '700' });
+    const other = within(screen.getByTestId('row-2026-11-28-strength')).getByText('28');
+    expect(StyleSheet.flatten(other.props.style).fontWeight).not.toBe('700');
     expect(brandFills(toJSON(), scheme)).toBe(os === 'android' ? 1 : 0);
   });
 

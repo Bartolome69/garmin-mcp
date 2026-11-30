@@ -2,7 +2,8 @@
 # /today
 
 ## light · 100% · Coach on | dark · 100% · Coach on
-brand fills: 1
+brand fills: 0
+red outside the primary: none
 clipped: none
 cut to lines: Sleep was 2h under your usual  (2 lines)
 text "Fri 27 Nov · Week 4 of 21"
@@ -32,7 +33,8 @@ group "Strength, 28, planned"
 group "Long run, 29, planned"
 
 ## light · 100% · Coach off | dark · 100% · Coach off
-brand fills: 1
+brand fills: 0
+red outside the primary: none
 clipped: none
 cut to lines: none
 text "Fri 27 Nov · Week 4 of 21"
@@ -60,7 +62,8 @@ group "Strength, 28, planned"
 group "Long run, 29, planned"
 
 ## light · 200% · Coach on | dark · 200% · Coach on
-brand fills: 1
+brand fills: 0
+red outside the primary: none
 clipped: none
 cut to lines: Sleep was 2h under your usual  (2 lines)
 text "Fri 27 Nov · Week 4 of 21"
@@ -90,7 +93,8 @@ group "Strength, 28, planned"
 group "Long run, 29, planned"
 
 ## light · 200% · Coach off | dark · 200% · Coach off
-brand fills: 1
+brand fills: 0
+red outside the primary: none
 clipped: none
 cut to lines: none
 text "Fri 27 Nov · Week 4 of 21"

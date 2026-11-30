@@ -3,6 +3,7 @@
 
 ## light · 100% · Coach on | light · 200% · Coach on
 brand fills: 1
+red outside the primary: none
 clipped: none
 cut to lines: none
 header "You"
@@ -28,12 +29,15 @@ button "Appearance, Light"
 header "Privacy"
 button "What Daash uses, Runs, sleep and readiness from Garmin"
 button "Help"
+header "Development"
+button "Debug, Only in development builds"
 button "Sign out"
 text "Daash"
 text "Daash is independent and not endorsed by any watch maker."
 
 ## light · 100% · Coach off | light · 200% · Coach off
 brand fills: 1
+red outside the primary: none
 clipped: none
 cut to lines: none
 header "You"
@@ -58,12 +62,15 @@ button "Appearance, Light"
 header "Privacy"
 button "What Daash uses, Runs, sleep and readiness from Garmin"
 button "Help"
+header "Development"
+button "Debug, Only in development builds"
 button "Sign out"
 text "Daash"
 text "Daash is independent and not endorsed by any watch maker."
 
 ## dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 1
+red outside the primary: none
 clipped: none
 cut to lines: none
 header "You"
@@ -89,12 +96,15 @@ button "Appearance, Dark"
 header "Privacy"
 button "What Daash uses, Runs, sleep and readiness from Garmin"
 button "Help"
+header "Development"
+button "Debug, Only in development builds"
 button "Sign out"
 text "Daash"
 text "Daash is independent and not endorsed by any watch maker."
 
 ## dark · 100% · Coach off | dark · 200% · Coach off
 brand fills: 1
+red outside the primary: none
 clipped: none
 cut to lines: none
 header "You"
@@ -119,6 +129,8 @@ button "Appearance, Dark"
 header "Privacy"
 button "What Daash uses, Runs, sleep and readiness from Garmin"
 button "Help"
+header "Development"
+button "Debug, Only in development builds"
 button "Sign out"
 text "Daash"
 text "Daash is independent and not endorsed by any watch maker."

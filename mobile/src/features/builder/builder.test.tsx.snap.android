@@ -809,8 +809,11 @@ exports[`snapshot: the builder on android: builder-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 14,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "500",
                 "lineHeight": 20,
               },
               {
@@ -859,8 +862,8 @@ exports[`snapshot: the builder on android: builder-android 1`] = `
             style={
               [
                 {
-                  "fontFamily": "GeistMono_500Medium",
                   "fontSize": 12,
+                  "fontWeight": "600",
                   "letterSpacing": 0.6,
                   "lineHeight": 16,
                   "textTransform": "uppercase",
@@ -963,8 +966,11 @@ exports[`snapshot: the builder on android: builder-android 1`] = `
             style={
               [
                 {
-                  "fontFamily": "GeistMono_500Medium",
                   "fontSize": 14,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "500",
                   "lineHeight": 20,
                 },
                 {
@@ -1141,8 +1147,11 @@ exports[`snapshot: the builder on android: builder-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 14,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "500",
                 "lineHeight": 20,
               },
               {
@@ -1193,11 +1202,11 @@ exports[`snapshot: the builder on android: builder-android 1`] = `
               ],
             },
             {
-              "flex": 1,
-              "minWidth": 160,
+              "flexBasis": "100%",
             },
           ]
         }
+        testID="adjust-source"
       >
         Threshold from your 10K of 43:30
       </Text>

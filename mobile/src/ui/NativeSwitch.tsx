@@ -13,15 +13,15 @@
 //     green: red is a screen's primary action only.
 // tokens.source.test.ts checks every pair for contrast.
 //
-// Milestone 14 asked for the native Material 3 switch. This is React Native's Switch
-// (android.widget's SwitchCompat) in Material 3's colours, which is the fallback the lead's
-// decision 13 names. The Compose Material 3 switch from @expo/ui was not added, for two
-// reasons (docs/native-app/DECISIONS.md, milestone 14): the installed expo-router only
-// accepts @expo/ui 58.0.30 or later, which was four days old (new dependencies must be two
-// weeks old), and whether the store Expo Go app ships the module couldn't be confirmed.
-// When it can be added, only this file changes: on Android, where
-// requireOptionalNativeModule('ExpoUI') answers, draw its Switch (value only, these
-// colours) and keep this one as the fallback.
+// Milestone 14 asked for the native Material 3 switch. On Android this is React Native's
+// Switch (AppCompat's SwitchCompat: the platform's switch, with the older thin track) in
+// Material 3's colours, the fallback that milestone settled on. The Compose Material 3
+// switch from @expo/ui was not added, for two reasons (docs/native-app/DECISIONS.md,
+// milestone 14): the installed expo-router only accepts @expo/ui 58.0.30 or later, which
+// was four days old (new dependencies must be two weeks old), and whether the store Expo
+// Go app ships the module couldn't be confirmed. When it can be added, only this file
+// changes: on Android, where the optional ExpoUI native module is there, draw its Switch
+// (value only, these colours) and keep this one as the fallback.
 import { Platform, Switch } from 'react-native';
 
 import { useTheme } from '../theme/ThemeProvider';

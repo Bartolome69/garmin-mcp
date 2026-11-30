@@ -3,6 +3,7 @@
 
 ## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
 brand fills: 1
+red outside the primary: none
 clipped: none
 cut to lines: Base (1 line); 6 wks (1 line); Build (1 line); 7 wks (1 line); Peak (1 line); 4 wks (1 line); Taper (1 line); 3 wks (1 line)
 text "Step 3 of 3 · Your plan · 20 weeks"

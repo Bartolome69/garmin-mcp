@@ -33,8 +33,8 @@ exports[`The shared diff on ios snapshot on ios: diff-ios 1`] = `
         style={
           [
             {
-              "fontFamily": "GeistMono_500Medium",
               "fontSize": 12,
+              "fontWeight": "600",
               "letterSpacing": 0.6,
               "lineHeight": 16,
               "textTransform": "uppercase",
@@ -130,8 +130,8 @@ exports[`The shared diff on ios snapshot on ios: diff-ios 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -153,8 +153,8 @@ exports[`The shared diff on ios snapshot on ios: diff-ios 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -176,8 +176,8 @@ exports[`The shared diff on ios snapshot on ios: diff-ios 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -218,8 +218,8 @@ exports[`The shared diff on ios snapshot on ios: diff-ios 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -327,8 +327,8 @@ exports[`The shared diff on ios snapshot on ios: diff-ios 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -436,8 +436,8 @@ exports[`The shared diff on ios snapshot on ios: diff-ios 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -545,8 +545,8 @@ exports[`The shared diff on ios snapshot on ios: diff-ios 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -656,8 +656,8 @@ exports[`The shared diff on ios snapshot on ios: diff-ios 1`] = `
         style={
           [
             {
-              "fontFamily": "GeistMono_500Medium",
               "fontSize": 12,
+              "fontWeight": "600",
               "letterSpacing": 0.6,
               "lineHeight": 16,
               "textTransform": "uppercase",
@@ -1255,8 +1255,8 @@ exports[`The shared diff on ios snapshot on ios: diff-ios 1`] = `
         style={
           [
             {
-              "fontFamily": "GeistMono_500Medium",
               "fontSize": 12,
+              "fontWeight": "600",
               "letterSpacing": 0.6,
               "lineHeight": 16,
               "textTransform": "uppercase",

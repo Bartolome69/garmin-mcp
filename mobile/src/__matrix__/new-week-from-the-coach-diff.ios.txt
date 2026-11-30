@@ -3,6 +3,7 @@
 
 ## light · 100% · Coach on | light · 200% · Coach on | dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 1
+red outside the primary: none
 clipped: none
 cut to lines: 10 × 400 m (2 lines); Rest (2 lines)
 header "New week"

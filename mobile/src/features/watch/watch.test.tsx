@@ -208,9 +208,10 @@ describe(`Send states on ${os}`, () => {
     expect(brandFills(toJSON())).toBe(0);
   });
 
-  it('failed: icon and words in brand text, "Resend", "Trouble connecting?", nothing changed on the watch', async () => {
+  // Milestone 14: a problem is the warning colour with its icon and words; red is the primary action only (Resend, here).
+  it('failed: icon and words in the warning colour, "Resend", "Trouble connecting?", nothing changed on the watch', async () => {
     const { onResend, onTrouble } = await draw({ state: 'failed', at: '20:14' }, { error: 'Not sent. Garmin didn’t answer.', retrying: true });
-    expect(StyleSheet.flatten(screen.getByText('Not sent. Garmin didn’t answer.').props.style).color).toBe(colors.dark.brandText);
+    expect(StyleSheet.flatten(screen.getByText('Not sent. Garmin didn’t answer.').props.style).color).toBe(colors.dark.warning);
     expect(screen.getByText('Nothing changed on your watch. Daash retries when Garmin is back.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('button-Resend'));
     await fireEvent.press(screen.getByTestId('button-Trouble connecting?'));

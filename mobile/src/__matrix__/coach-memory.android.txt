@@ -3,6 +3,7 @@
 
 ## light · 100% · Coach on | light · 200% · Coach on | dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 0
+red outside the primary: none
 clipped: none
 cut to lines: none
 header "Coach memory"
@@ -23,6 +24,7 @@ text "Daash doesn't give medical advice. If you're unwell or hurt, check with a 
 
 ## light · 100% · Coach off | light · 200% · Coach off | dark · 100% · Coach off | dark · 200% · Coach off
 brand fills: 0
+red outside the primary: none
 clipped: none
 cut to lines: none
 header "Training preferences"
