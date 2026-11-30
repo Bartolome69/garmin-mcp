@@ -1,49 +1,57 @@
-// The workout builder, from Plan's "New workout" (the iOS button, the Android FAB)
-// and from a session's Edit (prefilled; saving replaces it). Cancel on the left on
-// iOS, the back arrow on Android, and no top-right action (build prompt, section 5.7).
-// Save and send stages the change and opens the watch confirm; once it's confirmed
-// the builder closes.
+// The workout editor, from Plan's "New workout" (the iOS button, the Android FAB), from a
+// session's Edit (its workout opens in the editor; saving replaces it) and from a workout the
+// Coach proposed (?coach=<message id>: the same editor when it can hold it, else the steps
+// listed as they are). Cancel on the left on iOS, the back arrow on Android, and no top-right
+// action (build prompt, section 5.7). Save and send stages the change and opens the watch
+// confirm, which lists exactly the steps Garmin receives; once it's confirmed the editor closes.
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable } from 'react-native';
 
-import { BuilderView } from '../../../features/builder/BuilderView';
+import { EditorView } from '../../../features/builder/EditorView';
 import { buildProposal } from '../../../features/builder/model';
-import { devCoachNote, useBuilder } from '../../../features/builder/useBuilder';
+import { useEditor } from '../../../features/builder/useEditor';
+import { useCoachOptional } from '../../../features/coach/CoachProvider';
 import { findSession } from '../../../features/plan/model';
 import { usePlan } from '../../../features/plan/PlanProvider';
 import { useWatch } from '../../../features/watch/WatchProvider';
 import { useFlags } from '../../../flags/FlagsProvider';
 import { MIN_TOUCH } from '../../../ui/Button';
 import { Text } from '../../../ui/Text';
-import { sampleData } from '../../../data/sample';
 import { localToday } from '../../../data/today';
 
-
 export default function BuilderScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, coach: coachId } = useLocalSearchParams<{ id?: string; coach?: string }>();
   const plan = usePlan();
   const watch = useWatch();
+  const coach = useCoachOptional();
   const { flags } = useFlags();
   const router = useRouter();
   const focused = useIsFocused();
   const vm = plan.shown;
   const replacing = id && vm ? findSession(vm, id) : null;
-  const b = useBuilder({ vm, today: vm?.today ?? localToday(), replacing });
+  const message = coachId ? coach?.messages.find((m) => m.id === coachId) ?? null : null;
+  const ed = useEditor({
+    vm, today: vm?.today ?? localToday(), replacing, ops: watch.ops,
+    review: message?.workout ? { workout: message.workout, date: message.date ?? null } : null,
+  });
   const [submitted, setSubmitted] = useState<string | null>(null);
   const closed = useRef(false);
 
-  // Confirmed: the change is in the watch queue, so the builder's job is done.
+  // Confirmed: the change is in the watch queue, so the editor's job is done.
   useEffect(() => {
     if (!submitted || closed.current) return;
     if (watch.ops.some((o) => o.batch.startsWith(`${submitted}@`))) { closed.current = true; router.back(); }
   }, [submitted, watch.ops, router]);
 
   const save = () => {
-    if (!b.built) return;
-    const p = buildProposal(b.built, { id: `built-${Date.now().toString(36)}`, date: b.day, replacing });
+    const built = ed.save();
+    if (!built) return;
+    const p = buildProposal(built, { id: `built-${Date.now().toString(36)}`, date: ed.day, replacing });
     watch.stage(p);
     setSubmitted(p.id);
+    // The Coach's card follows this proposal through the watch queue, and is settled once Garmin has it.
+    if (message) coach?.linkProposal(message.id, p.id);
     router.push({ pathname: '/watch/confirm', params: { id: p.id } });
   };
 
@@ -61,10 +69,10 @@ export default function BuilderScreen() {
           ),
         } : {}),
       }} />
-      <BuilderView
-        {...b.view}
+      <EditorView
+        ed={ed}
         coach={flags.coach_enabled}
-        coachNote={flags.coach_enabled && sampleData() ? devCoachNote(vm, b.built, b.day) : null}
+        onAskCoach={() => router.push({ pathname: '/coach', params: { draft: 'Make me a workout: ' } })}
         onSave={save}
         brand={focused}
       />

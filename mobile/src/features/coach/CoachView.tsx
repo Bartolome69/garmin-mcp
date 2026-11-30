@@ -15,7 +15,7 @@
 // (a virtualised list) shrinks and stays on the newest message, the composer sits on
 // the keyboard, and the tab bar hides while it's up. Each message row is memoised, so a
 // streamed token redraws only the reply it belongs to.
-import { memo, useCallback, useRef, useState, type ComponentRef } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 
 import type { FailureKind } from '../../data/resource';
@@ -228,7 +228,7 @@ const Card = memo(function Card({ m, card, actions, brand }: { m: CoachMessage; 
           {!card.canReview ? <Text variant="footnote" tone="muted" testID={`proposal-hint-${m.id}`}>{inPlan.hint}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             {card.canReview
-              ? <Button label={n ? `Review ${n} watch change${n === 1 ? '' : 's'}` : 'Review the change'} kind="primary" brand={brand} small onPress={() => actions.review(m)} />
+              ? <Button label={n ? `Review ${n} watch change${n === 1 ? '' : 's'}` : m.workout ? 'Review the workout' : 'Review the change'} kind="primary" brand={brand} small onPress={() => actions.review(m)} />
               : <Button label={inPlan.label} small onPress={() => actions.inPlan(m)} />}
             <Button label="Not now" small onPress={() => actions.decline(m.id)} />
           </View>
@@ -288,7 +288,7 @@ function Banner({ testID, children, onPress, label }: { testID: string; children
 }
 
 export function CoachView({ rows, empty, starters, limit, offline, streaming, context, searching, query, onQuery, filter, cards, latestPending,
-  brand, actions: given, loadFailed, authFailure = null, authProvider = null }: {
+  brand, actions: given, loadFailed, authFailure = null, authProvider = null, draft = null }: {
   rows: ThreadRow[];
   /** No conversation yet (not a search with no results). */
   empty: boolean;
@@ -312,9 +312,12 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
   authFailure?: Extract<FailureKind, 'signedOut' | 'reconnect'> | null;
   /** With authFailure 'reconnect': the provider the server named. */
   authProvider?: string | null;
+  /** Opened from "Ask the Coach" in the workout editor: words put in the composer, not sent until the runner sends them. */
+  draft?: string | null;
 }) {
   const { colors } = useTheme();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(draft ?? '');
+  useEffect(() => { if (draft) setText(draft); }, [draft]);
   const list = useRef<ComponentRef<typeof FlatList<ThreadRow>>>(null);
   const actions = useStableActions(given);
   const locked = limit.reached;
@@ -447,7 +450,7 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, paddingLeft: 16, paddingRight: 4, borderRadius: 24,
           backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, minHeight: MIN_TOUCH + 8 }}>
-          <TextInput testID="composer" value={text} onChangeText={setText} multiline editable={!locked}
+          <TextInput testID="composer" value={text} onChangeText={setText} multiline editable={!locked} autoFocus={!!draft}
             placeholder={offline ? 'The Coach needs a connection' : 'Ask the Coach'} placeholderTextColor={colors.muted}
             accessibilityLabel="Message the Coach" style={{ flex: 1, color: colors.text, fontSize: 16, paddingVertical: 10, minHeight: MIN_TOUCH, maxHeight: 120 }} />
           {limit.remaining != null && !locked ? (

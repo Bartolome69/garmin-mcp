@@ -97,19 +97,19 @@ export function Welcome({ brand, onTry, onSetUp, onSignIn, signingIn = false, si
           <Text variant="largeTitle" tone="text" maxFontSizeMultiplier={1} style={{ fontWeight: '800' }}>D</Text>
         </View>
         <Text variant="largeTitle" accessibilityRole="header">{'Plan the run.\nSend it to your watch.'}</Text>
-        <Text variant="body" tone="muted">Build a session in plain words and see it as steps. No account needed to try.</Text>
+        <Text variant="body" tone="muted">Pick a session, tune it and see the steps. No account needed to try.</Text>
         <Card style={{ gap: 8 }} testID="welcome-example">
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <TypeChip type="tempo" label="Tempo" />
             <Text variant="footnote" tone="muted">example</Text>
           </View>
-          <Text variant="headline">5 × 1 km at threshold, 2 min easy</Text>
+          <Text variant="headline">5 × 1 km at threshold, 2 min jog</Text>
           <StructureBar type="tempo" parts={[{ part: 'wu', weight: 10 }, ...Array.from({ length: 5 }, (_, i) => [{ part: 'work' as const, weight: 4.4 }, ...(i < 4 ? [{ part: 'rec' as const, weight: 2 }] : [])]).flat(), { part: 'cd', weight: 10 }]} legend={[]}
-            label="Session structure: Warm-up, 5 × 1 km with 2 min easy between, Cool-down" />
+            label="Session structure: Warm-up, 5 × 1 km with 2 min jog between, Cool-down" />
         </Card>
       </View>
       <View style={{ gap: 10 }}>
-        <Button label="Try building a session" kind="primary" brand={brand} onPress={onTry} />
+        <Button label="Try the workout editor" kind="primary" brand={brand} onPress={onTry} />
         <Button label="Set up my plan" onPress={onSetUp} />
         <Pressable testID="sign-in" accessibilityRole="button" onPress={onSignIn} style={{ minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' }}>
           <Text variant="headline">Sign in</Text>

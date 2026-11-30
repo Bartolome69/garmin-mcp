@@ -8,7 +8,10 @@
 // (milestone 14; the server's prompts say the same).
 import { Offline } from '../../api/client';
 import { localToday } from '../../data/today';
-import { DAYS, parseDate, weekday } from '../../domain/format';
+import { addDays, DAYS, parseDate, weekday } from '../../domain/format';
+import { defaultEfforts } from '../../domain/paces';
+import { received, type WorkoutV1 } from '../../domain/workout';
+import { setLength, setReps, template, toWorkout } from '../builder/editor';
 import { SAMPLE_READINESS } from '../sample/readiness';
 import { sampleProposal } from '../sample/proposals';
 import { rawRuns, sampleRunOf } from '../sample/runs';
@@ -45,7 +48,14 @@ export const REP_HR_CHART: InlineChart = {
 /** How the readiness reply ends: the choice, after the reasons. */
 export const READINESS_CHOICE = 'Keep the tempo or make today easier.';
 
-type Script = { tools: [string, string][]; text: string; chart?: InlineChart; pending?: { tool: string; text: string; request: { kind: 'easier' } }; memory?: { kind: string; text: string } };
+type Pending = { tool: string; text: string; request?: { kind: 'easier' }; workout?: WorkoutV1; date?: string };
+type Script = { tools: [string, string][]; text: string; chart?: InlineChart; pending?: Pending; memory?: { kind: string; text: string } };
+
+/** The workout the stand-in Coach builds: daash.workout.v1 as Garmin would receive it, 3 × 2 km at threshold. */
+export function coachWorkout(): WorkoutV1 {
+  const state = setLength(setReps(template('intervals'), 3), 'rep', { by: 'distance', metres: 2000 });
+  return received(toWorkout(state, defaultEfforts()));
+}
 
 const last = peaks.length - 1;
 /** The persona's replies, chosen by what's asked. */
@@ -65,6 +75,12 @@ export function scriptFor(body: SendBody): Script {
     return { tools: [['get_plan', 'Reading your plan']],
       text: `I’ve proposed making today easier: ${op.what} becomes ${op.after.title}. It’s waiting for your confirm.`,
       pending: { tool: 'easier', text: `Make today easier: ${op.what} becomes ${op.after.title}.`, request: { kind: 'easier' } } };
+  }
+  if (/\b(make|build|create)\b.*\b(workout|session)\b|\bworkout\b/.test(t)) {
+    const workout = coachWorkout();
+    return { tools: [['get_plan', 'Reading your plan']],
+      text: 'Threshold is the next step in your block, so I’ve built 3 × 2 km at threshold with 2 min jog between. Review the steps, change anything, then send it or leave it.',
+      pending: { tool: 'create_workout', text: `Add ${workout.name} to your plan.`, workout, date: addDays(localToday(), 1) } };
   }
   if (/travel/.test(t)) {
     return { tools: [], memory: { kind: 'travel', text: 'Travelling 1 to 3 Dec' },
@@ -161,8 +177,9 @@ export class FakeCoach implements CoachApi {
     this.messages.push({ id, role: 'assistant', text: s.text, status: 'done' });
     if (s.pending) {
       const pid = String(this.nextId++);
-      this.messages.push({ id: pid, role: 'action', text: s.pending.text, status: 'pending', tool: s.pending.tool });
-      onEvent({ type: 'pending', id: pid, tool: s.pending.tool, text: s.pending.text, status: 'pending', proposal: null, request: s.pending.request });
+      const { workout = null, date = null, request = null } = s.pending;
+      this.messages.push({ id: pid, role: 'action', text: s.pending.text, status: 'pending', tool: s.pending.tool, ...(workout ? { workout, date } : {}) });
+      onEvent({ type: 'pending', id: pid, tool: s.pending.tool, text: s.pending.text, status: 'pending', proposal: null, request, workout, date });
     }
     onEvent({ type: 'done', id, status: 'done' });
   }
@@ -170,8 +187,8 @@ export class FakeCoach implements CoachApi {
   async decide(id: string, decision: string) {
     this.decisions.push([id, decision]);
     const m = this.messages.find((x) => String(x.id) === id);
-    if (m) m.status = 'declined';
-    return { status: 'declined', message: 'Cancelled. Nothing changed.' };
+    if (m) m.status = decision === 'applied' ? 'done' : 'declined';
+    return decision === 'applied' ? { status: 'done', message: 'Sent from the app.' } : { status: 'declined', message: 'Cancelled. Nothing changed.' };
   }
 
   async feedback(id: string, value: 'up' | 'down') {

@@ -6,6 +6,7 @@
 // watch confirm. Pure: no React, no network, no clock of its own.
 import { guardKinds, type GuardKind } from '../../domain/replyGuard';
 import { DAYS, parseDate, weekday } from '../../domain/format';
+import type { WorkoutV1 } from '../../domain/workout';
 import type { Proposal } from '../watch/model';
 import type { ProposalRequest } from '../watch/proposals';
 
@@ -55,6 +56,9 @@ export type CoachMessage = {
   tool?: string | null;
   proposal?: Proposal | null;
   request?: ProposalRequest | null;
+  /** A workout the Coach proposed (create_workout): daash.workout.v1 as Garmin would receive it, and the day. The editor opens it; the app never reads the words. */
+  workout?: WorkoutV1 | null;
+  date?: string | null;
   /** The proposal the card staged on the phone, followed through the watch queue by its id. */
   proposalId?: string | null;
   /** A reply that failed or was cut off: what the server said, in words. */
@@ -82,6 +86,8 @@ export type ServerMessage = {
   chart?: InlineChart | null;
   proposal?: Proposal | null;
   request?: ProposalRequest | null;
+  workout?: WorkoutV1 | null;
+  date?: string | null;
 };
 
 const ROLES: Role[] = ['user', 'assistant', 'action', 'memory'];
@@ -106,6 +112,8 @@ export function mergeThread(local: CoachMessage[], server: ServerMessage[]): Coa
       chart: s.chart ?? mine?.chart ?? null,
       proposal: s.proposal ?? mine?.proposal ?? null,
       request: s.request ?? mine?.request ?? null,
+      workout: s.workout ?? mine?.workout ?? null,
+      date: s.date ?? mine?.date ?? null,
       working: null,
       // The phone's second-line check, on every reply it shows.
       flags: role === 'assistant' ? guardKinds(text) : undefined,
@@ -280,7 +288,7 @@ export function addSource(sources: string[] | undefined, tool: string): string[]
  */
 export function inPlanFor(tool: string | null | undefined): { href: '/plan' | '/plan/builder'; label: string; hint: string } {
   if (tool === 'create_workout' || tool === 'create_strength_workout' || tool === 'update_workout') {
-    return { href: '/plan/builder', label: 'Build it in Plan', hint: 'Build this workout in Plan, with the change above. It goes through the same review there.' };
+    return { href: '/plan/builder', label: 'Open the workout editor', hint: 'Open the workout editor in Plan. Whatever you make there goes through the same review.' };
   }
   if (tool === 'move_session' || tool === 'schedule_workout' || tool === 'unschedule_workout' || tool === 'delete_workout') {
     return { href: '/plan', label: 'Do it in Plan', hint: 'In Plan, open the session above and use Move, Swap or Skip. It goes through the same review there.' };

@@ -96,6 +96,8 @@ export function sampleDetail(row: SampleSession, basis: Basis): SessionDetail {
     legend: row.legend,
     steps: stepItems(row.workout.steps as unknown as V1Step[], row, z),
     adjustable: row.type !== 'race',
+    // The steps as Garmin has them, so Edit and the confirm sheet work in sample mode too.
+    workout: row.type === 'race' ? null : row.received ?? null,
   };
 }
 

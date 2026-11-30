@@ -19,6 +19,7 @@ export const ICONS = {
   chevronRight: { ios: 'chevron.right', android: 'chevron_right' },
   chevronLeft: { ios: 'chevron.left', android: 'chevron_left' },
   add: { ios: 'plus', android: 'add' },
+  remove: { ios: 'minus', android: 'remove' },
   more: { ios: 'ellipsis', android: 'more_horiz' },
   send: { ios: 'arrow.up', android: 'send' },
   stop: { ios: 'stop.fill', android: 'stop' },

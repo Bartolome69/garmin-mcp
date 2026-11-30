@@ -47,6 +47,8 @@ export type CoachContext = {
   /** Stop the reply that's streaming: what's written stays, marked stopped. */
   stop: () => void;
   decline: (id: string) => Promise<void>;
+  /** A workout the Coach proposed was sent from the app: settle its card, and tell the server so the thread says so. */
+  applied: (id: string) => Promise<void>;
   feedback: (id: string, value: 'up' | 'down') => Promise<void>;
   /** Clears the thread once the server has; false (and the thread kept) if it couldn't. */
   clear: () => Promise<boolean>;
@@ -236,6 +238,11 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       commit(before.map((m) => (m.id === id ? { ...m, status: 'declined' } : m)));
       try { await api.decide(id, 'decline'); } catch { commit(before); }
     },
+    applied: async (id) => {
+      commit(ref.current.map((m) => (m.id === id ? { ...m, status: 'done' } : m)));
+      // An older server answers 404 for this: the card is settled on the phone either way.
+      try { await api.decide(id, 'applied'); } catch { /* nothing to undo */ }
+    },
     feedback: async (id, value) => {
       commit(ref.current.map((m) => (m.id === id ? { ...m, feedback: value } : m)));
       await api.feedback(id, value).catch(() => {});
@@ -260,6 +267,11 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
   }), [messages, starters, loaded, failure, provider, error, streaming, limit, context, refresh, send, commit, api, searching, query, filter, showEarlier]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** The Coach's thread when there is one: null outside its provider (a screen that works with the Coach off or absent). */
+export function useCoachOptional(): CoachContext | null {
+  return useContext(Ctx);
 }
 
 export function useCoach(): CoachContext {

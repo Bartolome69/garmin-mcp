@@ -162,7 +162,7 @@ describe('the watch', () => {
     sentAt: null, onWatchAt: null, ...over,
   });
   const t = serverTransport({ provider: 'Garmin', device: null, syncedAt: null });
-  const workout = { schema: 'daash.workout.v1' as const, name: 'Easy 8 km', sport: 'running', steps: [{ type: 'interval', duration: { km: 8 } }] };
+  const workout = { schema: 'daash.workout.v1' as const, name: 'Easy 8 km', sport: 'running' as const, steps: [{ type: 'interval' as const, distance_meters: 8000, pace: ['5:39', '6:23'] as [string, string] }] };
 
   it('ops: POST /app/api/v1/watch/ops {id, kind, session_id, date, workout}; {synced: false} is accepted', async () => {
     reply({ synced: false });
@@ -173,6 +173,12 @@ describe('the watch', () => {
     reply({ synced: true });
     await expect(t.send(op({ kind: 'remove', sessionId: 'g123' }))).resolves.toEqual({ synced: true });
     expect(last().body).toEqual({ id: 'p-easier@1:0', kind: 'remove', session_id: 'g123', date: '2026-12-01' });
+  });
+  it('ops: a workout with a step missing something is refused in words, without a call', async () => {
+    const before = calls.length;
+    const broken = { ...workout, steps: [{ type: 'interval' as const, pace: ['5:39', '6:23'] as [string, string] }] };
+    await expect(t.send(op({ workout: broken }))).rejects.toEqual(new SendFailure('refused', 'Set a length for the run.'));
+    expect(calls.length).toBe(before);
   });
   it('ops: {refused} in words; 4xx {error} refused; 502 {watch_failed} is retried by the queue (offline)', async () => {
     reply({ refused: 'This change has expired. Start again from the plan.' });

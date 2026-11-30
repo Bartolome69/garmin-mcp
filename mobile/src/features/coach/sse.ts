@@ -12,6 +12,7 @@
 //   done    {id, status}              finished (status "partial": cut off)
 //   error   {code, message}           the turn failed; what was written stays
 import { guardKinds } from '../../domain/replyGuard';
+import type { WorkoutV1 } from '../../domain/workout';
 import type { Proposal } from '../watch/model';
 import type { ProposalRequest } from '../watch/proposals';
 import { addSource, type CoachMessage, type InlineChart } from './model';
@@ -80,7 +81,7 @@ export type CoachEvent =
   | { type: 'start'; userId: string; id: string }
   | { type: 'delta'; text: string }
   | { type: 'tool'; name: string; label: string }
-  | { type: 'pending'; id: string; tool: string; text: string; status: string; proposal: Proposal | null; request: ProposalRequest | null }
+  | { type: 'pending'; id: string; tool: string; text: string; status: string; proposal: Proposal | null; request: ProposalRequest | null; workout: WorkoutV1 | null; date: string | null }
   | { type: 'memory'; id: string; kind: string; text: string }
   | { type: 'chart'; chart: InlineChart }
   | { type: 'done'; id: string; status: 'done' | 'partial' }
@@ -97,7 +98,8 @@ export function toEvent(f: SseFrame): CoachEvent | null {
     case 'delta': return { type: 'delta', text: s(d.text) };
     case 'tool': return { type: 'tool', name: s(d.name), label: s(d.label) };
     case 'pending': return { type: 'pending', id: s(d.id), tool: s(d.tool), text: s(d.text), status: s(d.status) || 'pending',
-      proposal: (d.proposal as Proposal | undefined) ?? null, request: (d.request as ProposalRequest | undefined) ?? null };
+      proposal: (d.proposal as Proposal | undefined) ?? null, request: (d.request as ProposalRequest | undefined) ?? null,
+      workout: d.workout && typeof d.workout === 'object' ? d.workout as WorkoutV1 : null, date: typeof d.date === 'string' ? d.date : null };
     case 'memory': return { type: 'memory', id: s(d.id), kind: s(d.kind), text: s(d.text) };
     case 'chart': return d.chart ? { type: 'chart', chart: d.chart as InlineChart } : null;
     case 'done': return { type: 'done', id: s(d.id), status: d.status === 'partial' ? 'partial' : 'done' };
@@ -132,7 +134,7 @@ export function applyEvent(thread: CoachMessage[], turn: Turn, e: CoachEvent, no
       return { turn, thread: patch(turn.replyId, (m) => ({ ...m, chart: e.chart })) };
     case 'pending': {
       const card: CoachMessage = { id: e.id, role: 'action', text: e.text, status: e.status as CoachMessage['status'], at: now,
-        tool: e.tool, proposal: e.proposal, request: e.request };
+        tool: e.tool, proposal: e.proposal, request: e.request, workout: e.workout, date: e.date };
       return { turn, thread: [...thread.filter((m) => m.id !== e.id), card] };
     }
     case 'memory': {

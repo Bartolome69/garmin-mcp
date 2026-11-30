@@ -9,7 +9,7 @@ import { daysBetween, mondayOf } from '../../data/today';
 import type { Basis } from '../plan/model';
 import type { PlanSummary } from '../plan/summary';
 import type { StructurePart } from '../today/model';
-import type { WorkoutV1 } from '../builder/model';
+import type { WorkoutV1 } from '../../domain/workout';
 import FIXTURE from './plan.fixture.json';
 import { sampleRace, type SampleRace } from './race';
 

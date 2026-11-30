@@ -1,23 +1,20 @@
-// The builder before sign-up (build prompt, section 5.13): paces from a 10K of 45:00,
-// everything else as in Plan's builder; sending needs an account.
+// The workout editor before sign-up (build prompt, section 5.13; milestone 14): pick a type and
+// tweak its template with the paces of a 10K of 45:00; sending needs an account, so the one
+// primary here is "Create free account". Nothing is saved or sent from this screen.
 import { useIsFocused, useRouter } from 'expo-router';
 
-import { BuilderView } from '../../features/builder/BuilderView';
-import { useBuilder } from '../../features/builder/useBuilder';
 import { localToday } from '../../data/today';
+import { EditorView } from '../../features/builder/EditorView';
+import { useEditor } from '../../features/builder/useEditor';
 import { TryCard } from '../../features/onboarding/views';
-import { useFlags } from '../../flags/FlagsProvider';
-
-export const TRY_EXAMPLE = '5x1km at threshold, 2 min easy';
 
 export default function TryScreen() {
   const router = useRouter();
   const focused = useIsFocused();
-  const { flags } = useFlags();
-  const b = useBuilder({ vm: null, today: localToday(), initial: TRY_EXAMPLE });
+  // Opens on Intervals, so the first screen already shows steps and totals.
+  const ed = useEditor({ vm: null, today: localToday(), start: 'intervals', trying: true });
   return (
-    <BuilderView {...b.view} coach={flags.coach_enabled} coachNote={null} onSave={() => {}} brand={focused}
-      hint="Type a session. Paces use a 10K of 45:00 until you connect a watch."
+    <EditorView ed={ed} coach={false} onSave={() => {}} brand={focused}
       trying={<TryCard brand={focused} onCreate={() => router.push('/onboarding/goal')} />} />
   );
 }

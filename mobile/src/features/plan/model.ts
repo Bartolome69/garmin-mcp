@@ -6,6 +6,7 @@
 // steps on a session (domain/paces.ts).
 
 import type { Zone } from '../../domain/paces';
+import type { WorkoutV1 } from '../../domain/workout';
 import type { SessionType, StructurePart, WatchState } from '../today/model';
 import type { PlanSummary } from './summary';
 
@@ -34,6 +35,8 @@ export type SessionDetail = {
   steps: StepItem[];
   adjustable: boolean;           // pace targets from the basis race, so Easier / Harder apply
   coachNote?: string | null;     // only sent with coach_enabled: why this session, never a cause
+  /** The steps as Garmin receives them (daash.workout.v1, received form), for Edit, the confirm sheet and the editor's guardrail. Absent from an older server. */
+  workout?: WorkoutV1 | null;
 };
 
 export type PlanSession = {

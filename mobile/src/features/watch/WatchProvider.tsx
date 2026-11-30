@@ -10,7 +10,7 @@ import { announce } from '../../ui/motion';
 import { useDb } from '../../db/DbContext';
 import { useFlags } from '../../flags/FlagsProvider';
 import type { Watch } from '../plan/model';
-import { changesPlan, type Proposal } from './model';
+import { changesPlan, confirmProblem, type Proposal } from './model';
 import { proposalSource, type ProposalRequest } from './proposals';
 import { accepted, batchWords, confirmOps, failed, isDue, isSettled, latestFor, onWatch, resend as resendOp, watchFor, type WatchOp } from './queue';
 import { memoryStore, sqlStore, type WatchStore } from './store';
@@ -159,6 +159,8 @@ export function WatchProvider({ children, transport: given, store: givenStore, c
     confirm: (id) => {
       const p = drafts.current.get(id);
       if (!p || !p.ops.length) return null;
+      // A workout with a problem is never sent, and no part of the proposal is: all or nothing.
+      if (confirmProblem(p)) return null;
       const batch = `${id}@${clock()}`;
       update(confirmOps(p.ops, batch, clock())).then(() => { if (auto) pump(); });
       if (changesPlan(p)) setApplied((a) => [...a, p]);
@@ -187,6 +189,11 @@ export function WatchProvider({ children, transport: given, store: givenStore, c
   }), [ops, transport, applied, fetchProposal, update, pump, auto, toast, clock]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** The watch queue when there is one: null outside its provider. */
+export function useWatchOptional(): WatchContext | null {
+  return useContext(Ctx);
 }
 
 export function useWatch(): WatchContext {

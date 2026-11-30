@@ -100,7 +100,6 @@ describe('type', () => {
     'features/today/ReadinessStrip.tsx': ['coach-line'],      // Today's coach line
     'features/plan/SessionDetailView.tsx': ['coachNote'],     // a session's note
     'features/watch/DiffView.tsx': ['coachNote'],             // a proposal's note
-    'features/builder/BuilderView.tsx': ['coachNote'],        // a built session's note
     'features/onboarding/views.tsx': ['coachNote'],           // the reveal's note
     'features/run/RunView.tsx': ['debrief-text'],             // a run's debrief
   };

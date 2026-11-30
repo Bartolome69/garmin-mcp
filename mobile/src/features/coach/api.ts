@@ -4,7 +4,7 @@
 //   GET  /app/api/chat            {messages: [{id, role, text, status, feedback?, tool?}], starters}
 //   POST /app/api/chat/send       {text, starter?, context?}: a server-sent event stream (sse.ts);
 //                                 400 {code: "empty"}, 429 {code: "cap"} (the daily limit), 404 off
-//   POST /app/api/chat/action     {id, decision: "decline"} (see below)
+//   POST /app/api/chat/action     {id, decision: "decline" | "applied"} (see below)
 //   POST /app/api/chat/feedback   {id, value: "up" | "down"}
 //   POST /app/api/chat/new        the pilot's fresh thread: the app's "Clear conversation"
 //
@@ -16,8 +16,10 @@
 // the stored call on Garmin directly, which would skip the watch confirm sheet and the
 // watch queue. A Coach proposal opens the shared diff and the watch confirm instead
 // (CoachScreen), and only "Not now" reaches /action, as a decline. The type below has
-// no "confirm" on purpose; src/states.test.tsx checks the source for it.
-// TODO(server): /action takes {decision: "applied", batch} once the app has sent it.
+// no "confirm" on purpose; src/states.test.tsx checks the source for it. Once the app has
+// sent a workout the Coach proposed, it says so with {decision: "applied"}: the server settles
+// the proposal as done without running it and the thread records "Sent from the app" (an older
+// server answers 404, which the app ignores).
 import { ApiError, API_BASE, getJson, NotSignedIn, Offline, postJson, TimedOut } from '../../api/client';
 import { getFreshToken, recoverFrom401 } from '../../api/tokens';
 import { localToday } from '../../data/today';
@@ -28,7 +30,7 @@ export const CHAT = '/app/api/chat';
 
 export type ThreadAnswer = { messages: ServerMessage[]; starters: string[] };
 export type SendBody = { text: string; starter?: boolean; context?: ContextTag | null };
-export type Decision = 'decline';
+export type Decision = 'decline' | 'applied';
 
 export interface CoachApi {
   thread(): Promise<ThreadAnswer>;

@@ -8,6 +8,7 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { CoachProvider } from '../../features/coach/CoachProvider';
+import { CoachSettle } from '../../features/coach/CoachSettle';
 import { MemoryProvider } from '../../features/coach/MemoryProvider';
 import { tabsFor, type TabName } from '../../flags/flags';
 import { useFlags } from '../../flags/FlagsProvider';
@@ -33,6 +34,7 @@ export default function TabsLayout() {
   return (
     <MemoryProvider>
     <CoachProvider>
+    <CoachSettle />
     <NativeTabs
       hidden={keyboardUp}
       disableHiddenAnimation={keyboardUp}

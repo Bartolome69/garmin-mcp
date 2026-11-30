@@ -7,7 +7,7 @@ import { paces } from '../../domain/paces';
 import type { Basis } from '../plan/model';
 import type { PlanSummary } from '../plan/summary';
 import type { SessionType } from '../today/model';
-import type { WorkoutV1 } from '../builder/model';
+import type { WorkoutV1 } from '../../domain/workout';
 
 /** The race the paces come from; `easy` is the range read from the runs (the plan's easy runs use it); `assumed`: no real race, so no prediction. */
 export type OnboardingBasis = Basis & { easy: [number, number] | null; assumed: boolean };

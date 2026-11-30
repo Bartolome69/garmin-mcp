@@ -149,7 +149,8 @@ export function sendProposal(s: PlanSession, step = 0, targets = 'as planned'): 
     id: `${adjusted ? 'adjust' : 'send'}:${s.id}:${step}`, source: adjusted ? 'adjust' : 'send',
     kicker: dayLabel(s.date), title: s.title, subtitle: adjusted ? `${targets}, ${change}` : targets,
     days: [], load: null, rule: null, disclaimer: null,
-    ops: [adjusted ? op('replace', s, s.date, after, what) : op('add', s, s.date)], changesPlan: false,
+    // A plan session that carries its steps lists them on the confirm sheet: what Garmin receives.
+    ops: [adjusted ? op('replace', s, s.date, after, what) : { ...op('add', s, s.date), ...(s.detail?.workout ? { listed: s.detail.workout } : {}) }], changesPlan: false,
   };
 }
 

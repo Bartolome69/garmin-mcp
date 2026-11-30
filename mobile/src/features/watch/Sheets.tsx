@@ -4,14 +4,15 @@
 // Forerunner 965?") and a removal ("Remove from your watch?"). Also the Life
 // happened sheet and the one toast after a send.
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { DAYS, parseDate, weekday } from '../../domain/format';
+import { receivedOrNull, stepLines } from '../../domain/workout';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { Text } from '../../ui/Text';
-import { VERB, type Proposal } from './model';
+import { VERB, type OpDraft, type Proposal } from './model';
 import { MEDICAL, REASONS, sinceChoices, type Reason } from './proposals';
 import type { Connection } from './transport';
 
@@ -37,11 +38,50 @@ function Line({ first, children, label }: { first: boolean; children: React.Reac
   );
 }
 
-export function ConfirmSheet({ p, connection, onConfirm, onBack }: {
+export type StepLineView = { text: string; depth: number; repeat: boolean };
+
+/** The steps Garmin receives for an operation: the workout it carries (or the plan session's) in its received form, one line a step. */
+export function stepsFor(o: Pick<OpDraft, 'workout' | 'listed'>): StepLineView[] {
+  const w = receivedOrNull(o.workout ?? o.listed);
+  return w ? stepLines(w).map((l) => ({ text: l.text, depth: l.depth, repeat: l.repeat != null })) : [];
+}
+
+/** What Garmin receives, one line a step, in the order the watch runs them. Scrolls past its own height, so the sheet still fits. */
+function StepList({ lines, testID }: { lines: StepLineView[]; testID: string }) {
+  const { colors } = useTheme();
+  if (!lines.length) return null;
+  return (
+    <View testID={testID} style={{ borderRadius: 12, backgroundColor: colors.sunken, maxHeight: 260 }}>
+      <ScrollView nestedScrollEnabled contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 6 }}>
+        {lines.map((l, i) => (
+          <View key={i} accessible accessibilityLabel={l.repeat ? `Repeat ${l.text.replace(' ×', '')} times` : l.text} style={{ minHeight: 28, paddingVertical: 4, justifyContent: 'center' }}>
+            <Text variant="subhead" numeric style={{ paddingLeft: l.depth * 16, fontWeight: l.repeat ? '700' : '400' }}>{l.text}</Text>
+          </View>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Why nothing was sent, before anything is: said in words, and Confirm is off. */
+function Problem({ words }: { words: string }) {
+  return (
+    <View testID="confirm-problem" accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
+      <Icon name="warning" tone="text2" />
+      <Text variant="footnote" style={{ flex: 1, fontWeight: '600' }}>{`Not sent. ${words}`}</Text>
+    </View>
+  );
+}
+
+export function ConfirmSheet({ p, connection, onConfirm, onBack, problem = null }: {
   p: Proposal; connection: Connection; onConfirm: () => void; onBack: () => void;
+  /** Why it can't be sent (a workout with a step missing something): said, and Confirm is off. */
+  problem?: string | null;
 }) {
   const n = p.ops.length;
   const watch = connection.device ?? 'your watch';
+  // A batch's steps are folded away by default; one operation's can be opened at a time.
+  const [opened, setOpened] = useState<number | null>(null);
   if (p.source === 'unwatch') {
     return (
       <View testID="confirm-sheet" style={{ padding: 20, gap: 12 }}>
@@ -70,22 +110,21 @@ export function ConfirmSheet({ p, connection, onConfirm, onBack }: {
     return (
       <View testID="confirm-sheet" style={{ padding: 20, gap: 12 }}>
         <Text variant="title" accessibilityRole="header">{`Send to ${watch}?`}</Text>
+        {problem ? <Problem words={problem} /> : null}
         <List>
           <Line first label={`${longDay(o.date)}, ${p.title}${size ? `, ${size}` : ''}`}>
             <Text variant="subhead" style={{ flex: 1, fontWeight: '600' }}>{`${longDay(o.date)} · ${p.title}`}</Text>
             <Text variant="subhead" tone="muted" numeric>{size}</Text>
-          </Line>
-          <Line first={false} label={`Targets, ${p.subtitle}`}>
-            <Text variant="subhead" style={{ flex: 1 }}>Targets</Text>
-            <Text variant="subhead" tone="muted" numeric>{p.subtitle}</Text>
           </Line>
           <Line first={false} label={`Replaces, ${replaces}`}>
             <Text variant="subhead" style={{ flex: 1 }}>Replaces</Text>
             <Text variant="subhead" tone="muted" style={{ flexShrink: 1, textAlign: 'right' }}>{replaces}</Text>
           </Line>
         </List>
+        <Text variant="footnote" tone="muted" accessibilityRole="header">{`This is exactly what ${watch} gets`}</Text>
+        <StepList testID="confirm-steps" lines={stepsFor(o)} />
         <Text variant="footnote" tone="muted">{`Connected to ${connection.provider}. It goes into your plan and shows up on the watch next time it syncs with your phone.`}</Text>
-        <Button label="Confirm and send" kind="primary" onPress={onConfirm} />
+        <Button label="Confirm and send" kind="primary" disabled={!!problem} onPress={onConfirm} />
         <Button label="Not now" onPress={onBack} />
       </View>
     );
@@ -93,6 +132,7 @@ export function ConfirmSheet({ p, connection, onConfirm, onBack }: {
   if (p.source === 'send' || p.source === 'adjust') {
     const o = p.ops[0];
     const size = (o.after ?? o.before)?.sub.split(' · ')[1] ?? '';
+    const steps = stepsFor(o);
     return (
       <View testID="confirm-sheet" style={{ padding: 20, gap: 12 }}>
         <Text variant="title" accessibilityRole="header">{`Send to ${watch}?`}</Text>
@@ -101,15 +141,24 @@ export function ConfirmSheet({ p, connection, onConfirm, onBack }: {
             <Text variant="subhead" style={{ flex: 1, fontWeight: '600' }}>{`${longDay(o.date)} · ${o.withWhat ? o.what.replace(/, \d+% (easier|harder)$/, '') : o.what}`}</Text>
             <Text variant="subhead" tone="muted" numeric>{size}</Text>
           </Line>
-          <Line first={false} label={`Targets, ${p.subtitle}`}>
-            <Text variant="subhead" style={{ flex: 1 }}>Targets</Text>
-            <Text variant="subhead" tone="muted">{p.subtitle}</Text>
-          </Line>
+          {/* A session that carries its steps lists them below; one that doesn't says its targets. */}
+          {steps.length ? null : (
+            <Line first={false} label={`Targets, ${p.subtitle}`}>
+              <Text variant="subhead" style={{ flex: 1 }}>Targets</Text>
+              <Text variant="subhead" tone="muted">{p.subtitle}</Text>
+            </Line>
+          )}
           <Line first={false} label={`Replaces, ${o.kind === 'replace' ? 'the version on your watch' : 'nothing'}`}>
             <Text variant="subhead" style={{ flex: 1 }}>Replaces</Text>
             <Text variant="subhead" tone="muted">{o.kind === 'replace' ? 'the version on your watch' : 'nothing'}</Text>
           </Line>
         </List>
+        {steps.length ? (
+          <>
+            <Text variant="footnote" tone="muted" accessibilityRole="header">{`This is exactly what ${watch} gets`}</Text>
+            <StepList testID="confirm-steps" lines={steps} />
+          </>
+        ) : null}
         <Text variant="footnote" tone="muted">{`Connected to ${connection.provider}. It shows up on the watch next time it syncs with your phone.`}</Text>
         <Button label="Confirm and send" kind="primary" onPress={onConfirm} />
         <Button label="Not now" onPress={onBack} />
@@ -120,22 +169,38 @@ export function ConfirmSheet({ p, connection, onConfirm, onBack }: {
     <View testID="confirm-sheet" style={{ padding: 20, gap: 12 }}>
       <Text variant="title" accessibilityRole="header">{`${n} change${n === 1 ? '' : 's'} on your watch`}</Text>
       <Text variant="footnote" tone="muted">{`This is exactly what ${watch} gets. Nothing else on the watch changes.`}</Text>
+      {problem ? <Problem words={problem} /> : null}
       <List>
-        {p.ops.map((o, i) => (
-          <Line key={i} first={i === 0} label={`${VERB[o.kind]}, ${o.dayLabel}, ${o.what}${o.withWhat ? `, with ${o.withWhat}` : ''}`}>
-            <Text variant="subhead" style={{ flex: 1 }} testID={`confirm-op-${i}`}>
-              <Text variant="subhead" style={{ fontWeight: '600' }}>{VERB[o.kind]}</Text>
-              {` · ${o.dayLabel} · ${o.what}`}
-              {o.withWhat ? <Text variant="subhead" tone="muted">{` with ${o.withWhat}`}</Text> : null}
-            </Text>
-          </Line>
-        ))}
+        {p.ops.map((o, i) => {
+          const steps = o.kind === 'remove' ? [] : stepsFor(o);
+          return (
+            <View key={i}>
+              <Line first={i === 0} label={`${VERB[o.kind]}, ${o.dayLabel}, ${o.what}${o.withWhat ? `, with ${o.withWhat}` : ''}`}>
+                <Text variant="subhead" style={{ flex: 1 }} testID={`confirm-op-${i}`}>
+                  <Text variant="subhead" style={{ fontWeight: '600' }}>{VERB[o.kind]}</Text>
+                  {` · ${o.dayLabel} · ${o.what}`}
+                  {o.withWhat ? <Text variant="subhead" tone="muted">{` with ${o.withWhat}`}</Text> : null}
+                </Text>
+              </Line>
+              {steps.length ? (
+                <View style={{ paddingBottom: 6 }}>
+                  <Pressable testID={`steps-toggle-${i}`} accessibilityRole="button" accessibilityState={{ expanded: opened === i }}
+                    accessibilityLabel={`${opened === i ? 'Hide' : 'Show'} the steps for ${o.dayLabel}, ${o.what}`}
+                    onPress={() => setOpened(opened === i ? null : i)} style={{ minHeight: MIN_TOUCH, justifyContent: 'center', alignSelf: 'flex-start' }}>
+                    <Text variant="subhead" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>{opened === i ? 'Hide steps' : 'Show steps'}</Text>
+                  </Pressable>
+                  {opened === i ? <StepList testID={`confirm-steps-${i}`} lines={steps} /> : null}
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
       </List>
       <View accessible accessibilityLabel={connectionWords(connection)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Icon name="onWatch" tone="muted" />
         <Text variant="footnote" tone="muted">{connectionWords(connection)}</Text>
       </View>
-      <Button label={`Confirm and send ${n} change${n === 1 ? '' : 's'}`} kind="primary" onPress={onConfirm} />
+      <Button label={`Confirm and send ${n} change${n === 1 ? '' : 's'}`} kind="primary" disabled={!!problem} onPress={onConfirm} />
       <Button label="Back" onPress={onBack} />
     </View>
   );
