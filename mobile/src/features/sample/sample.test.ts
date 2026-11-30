@@ -11,7 +11,7 @@ import { PINNED_TODAY } from '../../testing/sample';
 import { CASES } from '../onboarding/source';
 import { fixtureConnections } from '../connections/source';
 import { sampleImport, sampleReveal } from './onboarding';
-import { samplePlan, sampleFill } from './plan';
+import { clearSamplePlan, onboardingPlan, samplePlan, sampleFill, setUpSamplePlan } from './plan';
 import { samplePlanVM } from './planVM';
 import { lastSundayOfApril, LONDON_DATES, sampleRace } from './race';
 import { rebase, weeksFrom } from './rebase';
@@ -137,6 +137,31 @@ describe.each(DAYS_TO_TRY)('the sample on %s', (day) => {
         expect(at >= addDays(monday, -7 * 13) && at <= addDays(monday, 7)).toBe(true);
       }
     }
+  });
+});
+
+describe('the import, dated from the device', () => {
+  it.each([['2026-11-30', 'September'], ['2027-01-22', 'November'], ['2027-03-15', 'December'], ['2027-09-10', 'June']])(
+    'on %s it says "Found 56 runs since %s": the first run of the twelve weeks, not a month written for a design', (day, month) => {
+      expect(sampleImport(day).title).toBe(`Found 56 runs since ${month}`);
+      // The first run falls inside the 12 weeks the server reads.
+      const first = addDays(mondayOf(day), -77);
+      expect(daysBetween(first, day) <= 84 && daysBetween(first, day) >= 0).toBe(true);
+    });
+});
+
+describe('once the runner has taken the plan onboarding showed', () => {
+  it.each(DAYS_TO_TRY)('on %s the sample is that plan on every screen, and goes back to its own after', (day) => {
+    const own = JSON.stringify(samplePlan(day).summary);
+    setUpSamplePlan(day);
+    expect(samplePlan(day).summary).toEqual(onboardingPlan(day).summary);
+    expect(samplePlan(day).start >= addDays(mondayOf(day), 7) || samplePlan(day).start === onboardingPlan(day).start).toBe(true);
+    // A runner who has just set up a plan from next Monday is told when it starts, like any new plan.
+    const today = sampleToday(day, false);
+    expect(today.plan).toEqual(samplePlan(day).summary);
+    expect(today.planStart?.date ?? null).toBe(samplePlan(day).start > mondayOf(day) ? samplePlan(day).start : null);
+    clearSamplePlan();
+    expect(JSON.stringify(samplePlan(day).summary)).toBe(own);
   });
 });
 

@@ -26,9 +26,9 @@ button "Not now"
 text "How was my week?"
 text "This week you’ve run 40 of 70 km"
 group "Writing" (live polite)
-button "Why Back off?" [disabled]
+button "Why back off?" [disabled]
 button "How’s my week?" [disabled]
-button "Should I still do the tempo?" [disabled]
+button "Should I still do the intervals?" [disabled]
 button "Make it easier" [disabled]
 textfield "Message the Coach"
 text "7 left today"

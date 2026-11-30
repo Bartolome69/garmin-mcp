@@ -8,7 +8,7 @@
 // (milestone 14; the server's prompts say the same).
 import { Offline } from '../../api/client';
 import { localToday } from '../../data/today';
-import { addDays, DAYS, parseDate, weekday } from '../../domain/format';
+import { addDays, DAYS, parseDate, shortDate, weekday } from '../../domain/format';
 import { defaultEfforts, type Efforts } from '../../domain/paces';
 import { received, type WorkoutV1 } from '../../domain/workout';
 import { setLength, setReps, template, toWorkout } from '../builder/editor';
@@ -16,11 +16,22 @@ import { SAMPLE_READINESS } from '../sample/readiness';
 import { sampleProposal } from '../sample/proposals';
 import { rawRuns, sampleRunOf } from '../sample/runs';
 import { sampleToday } from '../sample/today';
+import type { SessionType } from '../today/model';
 import { CoachLimitReached, type CoachApi, type SendBody, type ThreadAnswer } from './api';
 import type { InlineChart, ServerMessage } from './model';
 import { ERROR_WORDS, type CoachEvent } from './sse';
 
-export const STARTERS = ['Why Back off?', 'How’s my week?', 'Should I still do the tempo?', 'Make it easier'];
+const SESSION_WORDS: Partial<Record<SessionType, string>> = { tempo: 'tempo', intervals: 'intervals', long: 'long run', easy: 'easy run', recovery: 'recovery run', race: 'race' };
+
+/**
+ * The chips the stand-in Coach starts a thread with, for the day it is: the decision in lower case
+ * ("Why back off?"), and a chip that names today's session, if there is one.
+ */
+export function starters(today = localToday()): string[] {
+  const type = sampleToday(today, false).session?.type;
+  const word = type ? SESSION_WORDS[type] : undefined;
+  return [`Why ${(SAMPLE_READINESS.word ?? 'back off').toLowerCase()}?`, 'How’s my week?', ...(word ? [`Should I still do the ${word}?`] : []), 'Make it easier'];
+}
 
 const hrv = SAMPLE_READINESS.signals.find((s) => s.key === 'hrv')!.sheet;
 const last7 = hrv.series.slice(-7) as number[];
@@ -45,8 +56,19 @@ export const REP_HR_CHART: InlineChart = {
   summary: `Peak heart rate per rep: ${peaks.join(', ')} bpm.`,
 };
 
-/** How the readiness reply ends: the choice, after the reasons. */
-export const READINESS_CHOICE = 'Keep the tempo or make today easier.';
+/** The three days from tomorrow, as a runner says them: "1 to 3 Dec", or "30 Nov to 2 Dec" across a month end. */
+export function travelWords(today: string): string {
+  const from = addDays(today, 1), to = addDays(today, 3);
+  return parseDate(from).m === parseDate(to).m ? `${parseDate(from).d} to ${shortDate(to)}` : `${shortDate(from)} to ${shortDate(to)}`;
+}
+
+/** How the readiness reply ends: the choice, after the reasons, naming the session that is actually planned today. */
+export function readinessChoice(today = localToday()): string {
+  const type = sampleToday(today, false).session?.type;
+  const word = type ? SESSION_WORDS[type] : undefined;
+  if (!type || !word) return 'Nothing is planned today, so rest is the plan.';
+  return type === 'tempo' || type === 'intervals' || type === 'race' ? `Keep the ${word} or make today easier.` : `Keep the ${word} or rest today.`;
+}
 
 type Pending = { tool: string; text: string; request?: { kind: 'easier' }; workout?: WorkoutV1; date?: string };
 type Script = { tools: [string, string][]; text: string; chart?: InlineChart; pending?: Pending; memory?: { kind: string; text: string } };
@@ -83,12 +105,13 @@ export function scriptFor(body: SendBody, found: Efforts = defaultEfforts()): Sc
       pending: { tool: 'create_workout', text: `Add ${workout.name} to your plan.`, workout, date: addDays(localToday(), 1) } };
   }
   if (/travel/.test(t)) {
-    return { tools: [], memory: { kind: 'travel', text: 'Travelling 1 to 3 Dec' },
-      text: 'Saved to memory: travelling 1 to 3 Dec. The plan for those days stays as it is until you ask to change it.' };
+    const days = travelWords(localToday());
+    return { tools: [], memory: { kind: 'travel', text: `Travelling ${days}` },
+      text: `Saved to memory: travelling ${days}. The plan for those days stays as it is until you ask to change it.` };
   }
-  if (/back off|tempo|why|hrv|sleep/.test(t) || body.context?.kind === 'readiness') {
+  if (/back off|tempo|why|hrv|sleep|still do/.test(t) || body.context?.kind === 'readiness') {
     return { tools: [['get_readiness', 'Checking readiness'], ['get_sleep_data', 'Checking sleep']], chart: HRV_CHART,
-      text: `HRV has been under your range of ${band[0]}–${band[1]} ms for two nights: ${last7.slice(-2).join(' and ')} ms. Sleep was 4:45, 2h under your usual. ${READINESS_CHOICE}` };
+      text: `HRV has been under your range of ${band[0]}–${band[1]} ms for two nights: ${last7.slice(-2).join(' and ')} ms. Sleep was 4:45, 2h under your usual. ${readinessChoice()}` };
   }
   const day = sampleToday(localToday(), false);
   return { tools: [['get_plan', 'Reading your plan']],
@@ -133,7 +156,7 @@ export class FakeCoach implements CoachApi {
 
   constructor(o: FakeCoachOptions = {}) {
     this.messages = [...(o.messages ?? [])];
-    this.starters = o.starters ?? STARTERS;
+    this.starters = o.starters ?? starters();
     this.failures = [...(o.failures ?? [])];
     this.hold = !!o.hold;
     this.offlineThread = !!o.offlineThread;

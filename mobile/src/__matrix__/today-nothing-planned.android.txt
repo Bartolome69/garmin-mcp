@@ -6,7 +6,7 @@ brand fills: 0
 sample data strip: shown
 red outside the primary: none
 clipped: none
-cut to lines: Sleep was 2h under your usual  (2 lines)
+cut to lines: none
 header "Today"
 text "Fri 22 Jan · Week 7 of 20"
 text "12:18"
@@ -20,7 +20,6 @@ button "HRV 49 ms, below range. Opens details"
 button "Load 1.12, in range. Opens details"
 text "Sleep was 2h under your usual and HRV is below your range."
 link "Ask why"
-button "Make it easier"
 button "Other options"
 text "Rest day"
 text "Nothing planned today. Rest counts toward your active week."
@@ -51,7 +50,6 @@ link "How it works"
 button "Sleep 4:45, 2h under. Opens details"
 button "HRV 49 ms, below range. Opens details"
 button "Load 1.12, in range. Opens details"
-button "Make it easier"
 button "Other options"
 text "Rest day"
 text "Nothing planned today. Rest counts toward your active week."
@@ -70,7 +68,7 @@ brand fills: 0
 sample data strip: shown
 red outside the primary: none
 clipped: none
-cut to lines: Sleep was 2h under your usual  (2 lines)
+cut to lines: none
 header "Today"
 text "Fri 22 Jan · Week 7 of 20"
 text "12:18"
@@ -83,7 +81,6 @@ button "HRV 49 ms, below range. Opens details"
 button "Load 1.12, in range. Opens details"
 text "Sleep was 2h under your usual and HRV is below your range."
 link "Ask why"
-button "Make it easier"
 button "Other options"
 button "How it works"
 text "Rest day"
@@ -114,7 +111,6 @@ text "Garmin readiness 26 · 2 of 3 below usual"
 button "Sleep 4:45, 2h under. Opens details"
 button "HRV 49 ms, below range. Opens details"
 button "Load 1.12, in range. Opens details"
-button "Make it easier"
 button "Other options"
 button "How it works"
 text "Rest day"

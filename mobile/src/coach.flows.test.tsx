@@ -47,7 +47,8 @@ import { NotSignedIn } from './api/client';
 import { numbersIn, numbersOfPayload } from './domain/replyGuard';
 import type { CoachApi } from './features/coach/api';
 import { STOPPED } from './features/coach/CoachProvider';
-import { coachWorkout, FakeCoach } from './features/coach/fake';
+import { localToday } from './data/today';
+import { coachWorkout, FakeCoach, readinessChoice, travelWords } from './features/coach/fake';
 import { efforts } from './domain/paces';
 import { received, stepLines } from './domain/workout';
 import type { CoachEvent } from './features/coach/sse';
@@ -159,7 +160,7 @@ describe('1. Ask', () => {
     const reply = within(lastReply());
     expect(screen.queryByTestId('streaming')).toBeNull();
     // The reason first (what the data shows), the choice last; no "Your call." opener.
-    expect(reply.getByText('HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Sleep was 4:45, 2h under your usual. Keep the tempo or make today easier.')).toBeTruthy();
+    expect(reply.getByText('HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Sleep was 4:45, 2h under your usual. ' + readinessChoice())).toBeTruthy();
     expect(reply.getByLabelText('HRV, last 7 nights: 64, 61, 60, 58, 56, 52, 49 ms. Below your range of 54 to 66 on the last 2.')).toBeTruthy();
     expect(reply.getByLabelText('Sources: Readiness · Garmin, Sleep · Garmin')).toBeTruthy();
     expect(screen.getByTestId('coach-remaining')).toHaveTextContent('9 left today');
@@ -568,15 +569,17 @@ describe('9. The ⋯ menu', () => {
 describe('10. Saved to memory from the chat', () => {
   it('the thread says so, with Edit into You', async () => {
     await openCoach(new FakeCoach());
-    await ask('I’m travelling 1 to 3 Dec');
-    expect(await screen.findByText('Saved to memory: Travelling 1 to 3 Dec')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Edit memory: Travelling 1 to 3 Dec'));
+    // The three days from tomorrow on the device's own calendar, not a date written for a design.
+    const trip = `Travelling ${travelWords(localToday())}`;
+    await ask('I’m travelling for a few days');
+    expect(await screen.findByText(`Saved to memory: ${trip}`)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(`Edit memory: ${trip}`));
     const input = await screen.findByTestId('memory-text');
-    expect(input.props.value).toBe('Travelling 1 to 3 Dec');
-    await fireEvent.changeText(input, 'Travelling 1 to 3 Dec · treadmill only');
+    expect(input.props.value).toBe(trip);
+    await fireEvent.changeText(input, `${trip} · treadmill only`);
     await fireEvent.press(screen.getByTestId('button-Save'));
     await act(async () => { router.push('/you/memory'); });
-    expect(await screen.findByLabelText('Travel: Travelling 1 to 3 Dec · treadmill only · you said in chat')).toBeTruthy();
+    expect(await screen.findByLabelText(`Travel: ${trip} · treadmill only · you said in chat`)).toBeTruthy();
   });
 });
 
@@ -677,7 +680,7 @@ describe('13. The Coach tab shows only the server’s numbers', () => {
     const fake = new FakeCoach();
     const events: CoachEvent[] = [];
     await openCoach(recording(fake, events));
-    for (const q of ['Should I still do the tempo?', 'Why was rep 6 hard on Wednesday?', 'Make it easier', 'I’m travelling 1 to 3 Dec', 'How’s my week?']) await ask(q);
+    for (const q of ['Should I still do the tempo?', 'Why was rep 6 hard on Wednesday?', 'Make it easier', 'I’m travelling for a few days', 'How’s my week?']) await ask(q);
     await screen.findByTestId(/^proposal-days-/);
     const shown = coachNumbers(screen.toJSON());
     expect(shown.length).toBeGreaterThan(20);

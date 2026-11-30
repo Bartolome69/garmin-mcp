@@ -1,4 +1,4 @@
-import { Text as RNText, type TextProps } from 'react-native';
+import { Platform, Text as RNText, type TextProps } from 'react-native';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { MAX_FONT_SCALE, TABULAR, typeStyle, type TypeVariant } from '../theme/typography';
@@ -19,10 +19,14 @@ export function Text({ variant = 'body', tone = 'text', numeric = false, style, 
   numeric?: boolean;
 }) {
   const { colors } = useTheme();
+  // The web build has no system text size, so scripts/text-check.js zooms the words itself; it reads the cap
+  // each one has (maxFontSizeMultiplier) from here, so a word capped at 1.5 is zoomed 1.5 and not 2, as on a phone.
+  const web = Platform.OS === 'web' ? { dataSet: { maxscale: String(rest.maxFontSizeMultiplier ?? MAX_FONT_SCALE) } } : null;
   return (
     <RNText
       maxFontSizeMultiplier={MAX_FONT_SCALE}
       style={[typeStyle(variant), { color: colors[tone] }, numeric && TABULAR, style]}
+      {...(web as object)}
       {...rest}
     />
   );

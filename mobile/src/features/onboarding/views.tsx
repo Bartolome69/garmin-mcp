@@ -33,7 +33,8 @@ function Step({ kicker, title, sub, children, footer, testID }: { kicker?: strin
     <View testID={testID} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...READABLE, padding: 20, paddingTop: 24, gap: 12 }}>
         {kicker ? <Text variant="kicker" tone="muted">{kicker}</Text> : null}
-        <Text variant="largeTitle" accessibilityRole="header">{title}</Text>
+        {/* Capped at 1.5: at the largest text sizes a long word ("September") in a large title is wider than the screen. */}
+        <Text variant="largeTitle" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{title}</Text>
         {sub ? <Text variant="body" tone="muted">{sub}</Text> : null}
         {children}
       </ScrollView>
@@ -347,14 +348,20 @@ export function RevealView({ r, coach, brand, onSend }: { r: Reveal; coach: bool
       footer={<Button label="Send week 1 to my watch" kind="primary" brand={brand} onPress={onSend} />}>
       <Card style={{ gap: 12 }}>
         <View testID="phases" accessible accessibilityRole="image" accessibilityLabel={`Phases: ${w.phases.map((p) => `${p.label} ${p.weeks} weeks`).join(', ')}`}
-          style={{ flexDirection: 'row', gap: 3 }}>
-          {w.phases.map((p, i) => (
-            <View key={p.label} style={{ flex: p.weeks / total, gap: 4, minWidth: 0 }}>
-              <View style={{ height: 10, borderRadius: 3, backgroundColor: colors.text, opacity: RAMP[i] ?? 1 }} />
-              <Text variant="footnote" style={{ fontWeight: '600' }} numberOfLines={1}>{p.label}</Text>
-              <Text variant="caption" tone="muted" numberOfLines={1}>{`${p.weeks} wks`}</Text>
-            </View>
-          ))}
+          style={{ gap: 8 }}>
+          {/* The bar is the shape of the plan; the words are a legend under it that wraps, so a short phase's name is never squeezed into its sliver. */}
+          <View style={{ flexDirection: 'row', gap: 3 }}>
+            {w.phases.map((p, i) => <View key={p.label} style={{ flex: p.weeks / total, height: 10, borderRadius: 3, backgroundColor: colors.text, opacity: RAMP[i] ?? 1 }} />)}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4 }}>
+            {w.phases.map((p, i) => (
+              <View key={p.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: colors.text, opacity: RAMP[i] ?? 1 }} />
+                <Text variant="footnote" style={{ fontWeight: '600' }}>{p.label}</Text>
+                <Text variant="caption" tone="muted">{`${p.weeks} wks`}</Text>
+              </View>
+            ))}
+          </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 24, flexWrap: 'wrap' }}>
           {w.predicted ? big(w.predicted, 'Predicted now', 'predicted') : null}
@@ -488,7 +495,7 @@ export function LandedView({ first, landing, sent = [], brand, device, home = 'T
     return page(
       <>
         <SuccessCheck />
-        <Text variant="largeTitle" accessibilityRole="header">{`${day}’s run is on your watch.`}</Text>
+        <Text variant="largeTitle" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{`${day}’s run is on your watch.`}</Text>
         <Text testID="landed-detail" variant="body" tone="muted" numeric>
           {`${first.title} landed on ${landing.device ?? 'your watch'} at ${landing.at}.${restLine(landing.rest, landing.total, landing.failed)}`}
         </Text>
@@ -518,7 +525,7 @@ export function LandedView({ first, landing, sent = [], brand, device, home = 'T
   if (landing.state === 'failed') {
     return page(
       <>
-        <Text variant="largeTitle" accessibilityRole="header">{`${day}’s run isn’t on your watch yet.`}</Text>
+        <Text variant="largeTitle" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{`${day}’s run isn’t on your watch yet.`}</Text>
         <WatchCard watch={{ state: 'failed', at: landing.at }} device={device} error={landing.error} retrying={landing.retrying} adjusted={false}
           brand={brand} onSend={onResend} onResend={onResend} onRemove={() => {}} onTrouble={onTrouble} />
         {list}
@@ -533,7 +540,7 @@ export function LandedView({ first, landing, sent = [], brand, device, home = 'T
       <View testID="landed-waiting" accessible
         accessibilityLabel={pending ? `${day}’s run arrives at the next sync` : `Sending ${day}’s run to your watch`} style={{ gap: 12 }}>
         {pending ? null : <ActivityIndicator testID="landed-spinner" size="small" color={colors.muted} style={{ alignSelf: 'flex-start' }} />}
-        <Text variant="largeTitle" accessibilityRole="header">{pending ? `${day}’s run arrives at the next sync.` : `Sending ${day}’s run to your watch…`}</Text>
+        <Text variant="largeTitle" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{pending ? `${day}’s run arrives at the next sync.` : `Sending ${day}’s run to your watch…`}</Text>
         <Text variant="body" tone="muted">
           {pending ? 'Garmin has it. It shows on the watch next time it syncs with your phone. No need to wait here.'
             : 'Sending to Garmin. No need to wait here.'}

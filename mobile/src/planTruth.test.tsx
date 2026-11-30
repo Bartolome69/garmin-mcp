@@ -8,7 +8,8 @@ import { render, screen, within } from '@testing-library/react-native';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { finishTime } from './domain/format';
+import { daysBetween, mondayOf } from './data/today';
+import { addDays, finishTime } from './domain/format';
 import { BlockView } from './features/plan/BlockView';
 import type { PlanVM } from './features/plan/model';
 import { hasSummary, predictedText, type PlanSummary } from './features/plan/summary';
@@ -16,6 +17,7 @@ import { TrendsView } from './features/plan/TrendsView';
 import { RevealView } from './features/onboarding/views';
 import type { Reveal } from './features/onboarding/model';
 import { sampleReveal } from './features/sample/onboarding';
+import { MIN_PLAN_WEEKS, samplePlan, setUpSamplePlan } from './features/sample/plan';
 import { samplePlanVM } from './features/sample/planVM';
 import { sampleRace } from './features/sample/race';
 import { sampleToday } from './features/sample/today';
@@ -105,9 +107,13 @@ function agree(out: Awaited<ReturnType<typeof said>>, s: PlanSummary) {
   if (s.currentWeek) expect(out.today.kicker).toContain(`Week ${s.currentWeek} of ${s.weeks}`);
 }
 
+const DAYS = ['2026-11-30', '2026-12-07', '2026-12-31', '2027-01-22', '2027-03-15', '2027-04-19', '2027-04-25'];
+
 describe('the sample: one plan on all four surfaces', () => {
-  it.each(['2026-11-30', '2026-12-07', '2026-12-31', '2027-01-22', '2027-03-15', '2027-04-19', '2027-04-25'])('on %s', async (day) => {
+  it.each(DAYS)('on %s, once the runner has taken the plan the reveal showed', async (day) => {
     const race = sampleRace(day);
+    // What "Looks right" does in sample mode (onboarding/source.ts): the plan shown is the plan the sample is.
+    setUpSamplePlan(day);
     const reveal = sampleReveal({ kind: 'race', ...race }, day, false);
     const plan = samplePlanVM(day, false, false);
     const today = sampleToday(day, false);
@@ -116,6 +122,46 @@ describe('the sample: one plan on all four surfaces', () => {
     expect(plan.plan).toEqual(today.plan);
     expect(reveal.plan).toEqual(plan.plan);
     agree(await said(reveal, plan, today), plan.plan!);
+  });
+});
+
+describe('the sample\'s onboarding is dated from the device, on any day', () => {
+  it.each(DAYS)('on %s: the plan starts next Monday, runs to the race, and week 1 has not passed', (day) => {
+    const next = addDays(mondayOf(day), 7);
+    const reveal = sampleReveal({ kind: 'race', ...sampleRace(day) }, day, false);
+    const plan = reveal.plan!;
+    expect(plan.start >= next).toBe(true);
+    expect(reveal.starts).toBe(plan.start);
+    expect(reveal.week1.every((s) => s.date >= plan.start && s.date <= addDays(plan.start, 6))).toBe(true);
+    expect(reveal.week1.length).toBeGreaterThan(0);
+    // To the race's own week, the weeks counted from where it starts.
+    expect(plan.raceDate).not.toBeNull();
+    expect(plan.weeks).toBe(daysBetween(plan.start, mondayOf(plan.raceDate!)) / 7 + 1);
+    expect(plan.phases[0].from).toBe(1);
+    expect(plan.phases[plan.phases.length - 1].to).toBe(plan.weeks);
+    expect(reveal.phases.reduce((n, p) => n + p.weeks, 0)).toBe(plan.weeks);
+    expect(reveal.kicker).toBe(`Your plan · ${plan.weeks} weeks`);
+    expect(reveal.because).toContain(`your ${plan.weeks} weeks`);
+    expect(plan.currentWeek).toBe(0);
+    expect(plan.peakKm).toBe(77);
+    expect(reveal.predicted).toBe('3:20');
+  });
+  it('a plan that has begun is not what a new runner gets: its remaining weeks, with the first week\'s own distance', () => {
+    const day = '2027-01-22';
+    const demo = samplePlanVM(day, false, false).plan!;
+    const reveal = sampleReveal({ kind: 'race', ...sampleRace(day) }, day, false).plan!;
+    expect(demo.currentWeek).toBeGreaterThan(0);
+    expect(reveal.weeks).toBeLessThan(demo.weeks);
+    expect(reveal.raceDate).toBe(demo.raceDate);
+    expect(reveal.peakKm).toBe(demo.peakKm);
+    expect(reveal.predictedSeconds).toBe(demo.predictedSeconds);
+    expect(reveal.startKm).toBe(Math.round(samplePlan(day).weeks[reveal.start === demo.start ? 0 : (daysBetween(demo.start, reveal.start) / 7)].km));
+  });
+  it('with the race close the plan is made for next year\'s', () => {
+    const day = '2027-04-19';
+    const reveal = sampleReveal({ kind: 'race', ...sampleRace(day) }, day, false).plan!;
+    expect(reveal.raceDate! > '2027-06-01').toBe(true);
+    expect(reveal.weeks).toBeGreaterThanOrEqual(MIN_PLAN_WEEKS);
   });
 });
 

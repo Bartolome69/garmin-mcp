@@ -78,7 +78,7 @@ export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, 
       {error ? (
         <Text variant="footnote" tone="muted" testID="refresh-error">{`Couldn’t refresh just now. ${fresh?.label ?? ''}`.trim()}</Text>
       ) : null}
-      <ReadinessStrip readiness={vm.readiness} coach={coach} brand={brand} xl={xl}
+      <ReadinessStrip readiness={vm.readiness} coach={coach} brand={brand} xl={xl} planned={!!vm.session}
         onSignal={actions.signal} onRecommended={actions.recommended} onOptions={actions.options}
         onHow={actions.how} onAskWhy={actions.askWhy} />
       {vm.session ? <SessionCard session={vm.session} onOpen={actions.openSession} /> : null}

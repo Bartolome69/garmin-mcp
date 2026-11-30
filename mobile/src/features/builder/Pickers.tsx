@@ -160,6 +160,8 @@ export function RecoveryPicker({ length, how, reps, paceSecondsPerKm, onLength, 
 // -- target -----------------------------------------------------------------------------------
 
 const BANDS: Effort[] = [...EFFORTS];
+/** The lowest the top of a heart-rate range goes: a cap goes down to the floor, a range stays at least 1 bpm wide. */
+const floorOf = (low: number | null) => (low == null ? HR.min : low + 1);
 
 export function TargetPicker({ id, noun, target, found, onChange }: { id: string; noun: string; target: EditorTarget; found: Efforts; onChange: (t: EditorTarget) => void }) {
   const { colors } = useTheme();
@@ -190,18 +192,18 @@ export function TargetPicker({ id, noun, target, found, onChange }: { id: string
         {hr ? (
           <View style={{ gap: 8, paddingBottom: 6 }}>
             <Stepper id={`${id}-hr-high`} value={hr.high == null ? 'Not set' : `${hr.high} bpm`} less="Lower top heart rate" more="Higher top heart rate"
-              canLess={hr.high != null && hr.high > Math.max(HR.min, hr.low ?? HR.min)} canMore={hr.high == null || hr.high < HR.max}
-              onLess={() => onChange({ ...hr, high: Math.max(hr.low ?? HR.min, (hr.high ?? 150) - 1) })}
+              canLess={hr.high != null && hr.high > floorOf(hr.low)} canMore={hr.high == null || hr.high < HR.max}
+              onLess={() => onChange({ ...hr, high: Math.max(floorOf(hr.low), (hr.high ?? 150) - 1) })}
               onMore={() => onChange({ ...hr, high: hr.high == null ? 150 : Math.min(HR.max, hr.high + 1) })}
               caption={hr.low == null ? 'Top of the range: a cap, no lower limit.' : 'Top of the range'} />
             {hr.low == null ? (
-              <Button label="Add a lower limit" small onPress={() => onChange({ ...hr, low: Math.max(HR.min, (hr.high ?? 150) - 10) })} style={{ alignSelf: 'flex-start' }} />
+              <Button label="Add a lower limit" small onPress={() => { const high = Math.max(hr.high ?? 150, HR.min + 1); onChange({ ...hr, high, low: Math.max(HR.min, high - 10) }); }} style={{ alignSelf: 'flex-start' }} />
             ) : (
               <>
                 <Stepper id={`${id}-hr-low`} value={`${hr.low} bpm`} less="Lower bottom heart rate" more="Higher bottom heart rate"
-                  canLess={hr.low > HR.min} canMore={hr.high != null && hr.low < hr.high}
+                  canLess={hr.low > HR.min} canMore={hr.high != null && hr.low < hr.high - 1}
                   onLess={() => onChange({ ...hr, low: Math.max(HR.min, (hr.low ?? 0) - 1) })}
-                  onMore={() => onChange({ ...hr, low: Math.min(hr.high ?? HR.max, (hr.low ?? 0) + 1) })} caption="Bottom of the range" />
+                  onMore={() => onChange({ ...hr, low: Math.min((hr.high ?? HR.max) - 1, (hr.low ?? 0) + 1) })} caption="Bottom of the range" />
                 <Button label="Cap only" small onPress={() => onChange({ ...hr, low: null })} style={{ alignSelf: 'flex-start' }} />
               </>
             )}

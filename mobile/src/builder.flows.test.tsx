@@ -176,6 +176,24 @@ describe('6. A workout with something missing is never sent', () => {
   });
 });
 
+describe('6b. A heart rate range is never as wide as nothing', () => {
+  it('the steppers keep the top above the bottom, so 150 to 150 cannot be set', async () => {
+    const g = new FakeGarmin([], 'ok', 1);
+    await openBuilder(g);
+    await press('type-intervals');
+    await press('chip-rep.target');
+    await press('rep-target-hr');
+    await press('rep-target-hr-high-more');                      // 150
+    await press('button-Add a lower limit');                     // 140 to 150
+    for (let i = 0; i < 15; i++) await press('rep-target-hr-low-more');     // up to the top: stops one short
+    for (let i = 0; i < 15; i++) await press('rep-target-hr-high-less');    // down to the bottom: stops one above
+    expect(builder().queryByTestId('fix')).toBeNull();
+    await press('button-Save and send');
+    expect(await screen.findByTestId('confirm-sheet')).toBeTruthy();
+    expect(listed()).toContain('Run · 1 km · 149–150 bpm');
+  });
+});
+
 describe('7. A proposal whose workout is invalid never reaches the queue', () => {
   it('says what to fix on the sheet, with Confirm off, and nothing is sent, whole or in part', async () => {
     const g = new FakeGarmin([], 'ok', 1);

@@ -19,6 +19,35 @@ function sources(dir = SRC): string[] {
   });
 }
 
+const REPO = path.join(SRC, '..', '..');
+const MONTH = '(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)';
+// A calendar date in words ("Fri 27 Nov", "27 Nov") or digits; the old Saturday; a count of days to the race.
+const FROZEN: [string, RegExp][] = [
+  ['an ISO date', /\b20\d\d-\d\d-\d\d\b/],
+  ['a weekday and a date in words', new RegExp(`\\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]* \\d{1,2} ${MONTH}\\b`)],
+  ['a day and month (said without the year)', new RegExp(`(^|[^\\w])\\d{1,2} ${MONTH}\\b`)],
+  ['London on a Saturday', /Sat(urday)? \d{1,2} Apr|Sat(urday)?\b.{0,30}London|London.{0,30}\bSat(urday)?\b/],
+  ['a count of days to the race', /in \d+ days/],
+];
+
+describe('the device flows and the walkthroughs hold no frozen date either', () => {
+  // The Maestro flows (e2e/) and the screen reader walkthroughs read the sample from the device's day.
+  const files = [
+    ...fs.readdirSync(path.join(SRC, '..', 'e2e')).filter((f) => /\.ya?ml$/.test(f)).map((f) => path.join('mobile', 'e2e', f)),
+    path.join('docs', 'native-app', 'WALKTHROUGHS.md'),
+  ];
+  it('there are flows and a walkthrough to read', () => {
+    expect(files.length).toBeGreaterThanOrEqual(6);
+  });
+  it.each(FROZEN.map(([what, re]) => [what, re] as const))('none says %s', (_what, re) => {
+    const found = files.flatMap((f) => fs.readFileSync(path.join(REPO, f), 'utf8').split('\n')
+      // Lines that are comments in a flow say what they replaced; the assertions and taps are what run.
+      .filter((line) => !/^\s*#/.test(line))
+      .filter((line) => re.test(line)).map((line) => `${f}: ${line.trim()}`));
+    expect(found).toEqual([]);
+  });
+});
+
 describe('what ships holds no frozen date', () => {
   const files = sources();
   it('no calendar date is written into a source file (the sample moves with the device\'s day)', () => {

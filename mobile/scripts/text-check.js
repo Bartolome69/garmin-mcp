@@ -7,7 +7,15 @@
 //     chip at the edge was always cut);
 //   - the workout editor (Try it, and Plan's New workout): every chip ends inside the screen,
 //     and nothing in it is clipped or cut to one line, with a picker open and without one
-//     (the line that says where the paces come from wraps, like the rest).
+//     (the line that says where the paces come from wraps, like the rest);
+//   - Today (mid-plan, and the day before week 1): the readiness card, the Coach line and the
+//     week strip;
+//   - onboarding's result (the import) and the plan reveal;
+//   - the send toast, the one the Make it easier send ends on.
+//
+// On every screen: no word is broken across lines (a word wider than its box), nothing is
+// clipped or cut to one line with an ellipsis or a line clamp, and nothing ends outside the
+// screen. The sample is dated from the device, so the page's date is pinned (pin-day.js).
 //
 // At 360 and 390 pt wide (a small Android phone and the boards' iPhone), in the browser's
 // own text size and at twice that. An approximation of a phone (the web uses the browser's
@@ -21,6 +29,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { chromium } = require('playwright');
+const { MID_PLAN, PLAN_STARTS_LATER, pinDay } = require('./pin-day');
 
 const ROOT = path.resolve(process.argv[2] || 'dist');
 const SHOTS = process.argv[3];
@@ -40,7 +49,7 @@ function serve() {
   });
 }
 
-/** In the page: everything under `root` that is cut off sideways, or ends outside the screen. */
+/** In the page: everything under `root` that is cut off sideways, broken mid-word, clamped, or ends outside the screen. */
 function cutOff(rootId, itemPrefix) {
   // The screen the runner is on: the web build keeps the other tabs' screens mounted beside it.
   const roots = Array.from(document.querySelectorAll(`[data-testid="${rootId}"]`)).filter((el) => el.getBoundingClientRect().width > 0);
@@ -58,12 +67,78 @@ function cutOff(rootId, itemPrefix) {
     // Leaves that hold words.
     if (el.children.length || !el.textContent.trim()) continue;
     const s = getComputedStyle(el);
-    if (el.scrollWidth > el.clientWidth + 1 && s.overflow !== 'visible') problems.push(`"${el.textContent.trim().slice(0, 40)}" is clipped (${el.scrollWidth} wide in ${el.clientWidth})`);
-    if (s.textOverflow === 'ellipsis' && s.whiteSpace === 'nowrap') problems.push(`"${el.textContent.trim().slice(0, 40)}" is cut to one line`);
+    if (el.scrollWidth > el.clientWidth + 1 && s.overflow !== 'visible') problems.push(`"${el.textContent.trim().slice(0, 40)}" is clipped or cut with an ellipsis (${el.scrollWidth} wide in ${el.clientWidth})`);
+    const clamp = s.webkitLineClamp || s.getPropertyValue('-webkit-line-clamp');
+    if (clamp && clamp !== 'none' && el.scrollHeight > el.clientHeight + 1) problems.push(`"${el.textContent.trim().slice(0, 40)}" is cut to ${clamp} lines`);
     const b = el.getBoundingClientRect();
     if (b.width > 0 && b.right > width + 0.5) problems.push(`"${el.textContent.trim().slice(0, 40)}" ends off the screen (${Math.round(b.right)} of ${width})`);
   }
+  // A word drawn across two lines: its box was narrower than the word. (A break at a hyphen, a dash or a slash is a place to break.)
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent.trim()) continue;
+    const re = /[^\s\-‐-―/]+/g;
+    for (let m = re.exec(node.textContent); m; m = re.exec(node.textContent)) {
+      if (m[0].length < 3) continue;
+      const range = document.createRange();
+      range.setStart(node, m.index);
+      range.setEnd(node, m.index + m[0].length);
+      const tops = new Set(Array.from(range.getClientRects()).filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+      if (tops.size > 1) problems.push(`"${m[0]}" is broken across lines`);
+    }
+  }
   return { missing: false, problems: Array.from(new Set(problems)), items: items.length };
+}
+
+const pick = (id) => `[data-testid="${id}"]`;
+// dispatchEvent rather than a pointer click, as plan-check.js: the web build stacks screens, and a pointer can land on one above.
+const tapId = (page, id) => page.locator(pick(id)).last().dispatchEvent('click', undefined, { timeout: 20000 });
+const tapStarting = (page, prefix) => page.locator(`[data-testid^="${prefix}"]`).last().dispatchEvent('click', undefined, { timeout: 20000 });
+
+/** A date about five months out, as the goal field reads it ("21 Jun 2027"). */
+function raceDateText(today) {
+  const d = new Date(Date.parse(`${today}T00:00:00Z`) + 150 * 86400000);
+  return `${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/** Welcome to the import: Set up my plan, the goal, the paces, Import my runs. Leaves the import's result on the screen. */
+async function toResult(page, base) {
+  await page.goto(`${base}/onboarding`);
+  await tapId(page, 'button-Set up my plan');
+  await page.waitForSelector(pick('ob-goal'), { timeout: 20000 });
+  await tapId(page, 'distance-Marathon');
+  await page.locator(pick('race-name')).fill('London Marathon');
+  await page.locator(pick('race-date')).fill(raceDateText(MID_PLAN));
+  await page.locator(pick('race-target')).fill('3:15');
+  await tapId(page, 'button-Continue');
+  await page.waitForSelector(pick('ob-paces'), { timeout: 20000 });
+  await tapId(page, 'button-Import my runs');
+  await page.waitForSelector(pick('ob-result'), { timeout: 20000 });
+}
+
+async function toReveal(page, base) {
+  await toResult(page, base);
+  await tapId(page, 'button-Looks right');
+  await page.waitForSelector(pick('ob-reveal'), { timeout: 20000 });
+}
+
+/** Today, Make it easier, the watch confirm, Confirm and send: the toast the send ends on. */
+async function toToast(page, base) {
+  await page.goto(`${base}/today`);
+  await page.waitForSelector(pick('week'), { timeout: 20000 });
+  await tapId(page, 'button-Make it easier');
+  await tapId(page, 'button-Review watch changes');
+  await tapStarting(page, 'button-Confirm and send');
+  await page.waitForSelector(pick('send-toast'), { timeout: 30000 });
+}
+
+/** The onboarding landing: week 1 sent. */
+async function toLanded(page, base) {
+  await toReveal(page, base);
+  await tapStarting(page, 'button-Send week 1');
+  await tapStarting(page, 'button-Confirm and send');
+  await page.waitForSelector(pick('ob-landed'), { timeout: 30000 });
+  await page.waitForSelector(pick('landed-list'), { timeout: 30000 });
 }
 
 const CASES = [
@@ -73,6 +148,13 @@ const CASES = [
   { name: 'Workout editor', url: '/plan/builder?start=intervals', wait: 'paces', root: 'builder', items: 'chip-', shot: 'workout-editor' },
   // A picker open under its row: the target list with the pace under each word.
   { name: 'Workout editor, target picker open', url: '/plan/builder?start=intervals', wait: 'paces', root: 'builder', items: 'chip-', click: 'chip-rep.target', shot: 'workout-editor-target' },
+  // Today: the readiness card, the Coach line, the week strip.
+  { name: 'Today', url: '/today', wait: 'week', root: 'today', shot: 'today' },
+  { name: 'Today, before the plan starts', day: PLAN_STARTS_LATER, url: '/today', wait: 'plan-start', root: 'today', shot: 'today-later' },
+  { name: 'Onboarding: the import', go: toResult, root: 'ob-result', shot: 'ob-result' },
+  { name: 'Onboarding: the plan reveal', go: toReveal, root: 'ob-reveal', shot: 'ob-reveal' },
+  { name: 'Onboarding: week 1 sent', go: toLanded, root: 'ob-landed', shot: 'ob-landed' },
+  { name: 'Send toast', go: toToast, root: 'send-toast', shot: 'send-toast' },
 ];
 
 (async () => {
@@ -82,24 +164,35 @@ const CASES = [
   let failed = 0;
   for (const width of [360, 390]) {
     for (const scale of [1, 2]) {
-      const page = await browser.newPage({ viewport: { width, height: H }, colorScheme: 'dark', deviceScaleFactor: SHOTS ? 2 : 1 });
-      const errors = [];
-      page.on('pageerror', (e) => errors.push(e.message));
       for (const c of CASES) {
+        // A page of its own for each case: the web build keeps what a flow sent, and the date is pinned before anything loads.
+        const page = await browser.newPage({ viewport: { width, height: H }, colorScheme: 'dark', deviceScaleFactor: SHOTS ? 2 : 1, timezoneId: 'UTC' });
+        const errors = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        await pinDay(page, c.day || MID_PLAN);
         const where = `${c.name} at ${width} pt, ${scale * 100}% text`;
         try {
-          await page.goto(`${base}${c.url}`);
-          if (c.tab) await page.getByRole('tab', { name: c.tab }).click({ timeout: 20000 });
-          await page.waitForSelector(`[data-testid="${c.wait}"]`, { timeout: 20000 });
-          if (c.click) await page.locator(`[data-testid="${c.click}"]`).last().click({ timeout: 20000 });
+          if (c.go) await c.go(page, base);
+          else {
+            await page.goto(`${base}${c.url}`);
+            if (c.tab) await page.getByRole('tab', { name: c.tab }).click({ timeout: 20000 });
+            await page.waitForSelector(pick(c.wait), { timeout: 20000 });
+            if (c.click) await tapId(page, c.click);
+          }
           // Twice the text size: the words themselves are zoomed (React Native Web sets their sizes in px,
           // so the browser's own text-size setting doesn't reach them), and the layout flows around them.
-          if (scale !== 1) await page.addStyleTag({ content: `[data-testid="${c.root}"] [dir="auto"] { zoom: ${scale}; }` });
+          // Each word is zoomed by the text size, up to the cap it has (maxFontSizeMultiplier, which ui/Text.tsx writes as data-maxscale on the web).
+          if (scale !== 1) {
+            await page.evaluate(([root, size]) => {
+              for (const el of document.querySelectorAll(`[data-testid="${root}"] [dir="auto"]`)) el.style.zoom = String(Math.min(size, Number(el.dataset.maxscale || size)));
+            }, [c.root, scale]);
+          }
           await page.waitForTimeout(400);
           const r = await page.evaluate(cutOffIn, [cutOff.toString(), c.root, c.items]);
-          if (r.missing) { console.log(`  FAIL  ${where}: nothing drawn`); failed++; continue; }
-          if (r.problems.length) { console.log(`  FAIL  ${where}: ${r.problems.join('; ')}`); failed++; }
-          else console.log(`  PASS  ${where}${`: ${r.items} chips, each inside the screen, no word cut`}`);
+          if (r.missing) { console.log(`  FAIL  ${where}: nothing drawn`); failed++; }
+          else if (r.problems.length) { console.log(`  FAIL  ${where}: ${r.problems.join('; ')}`); failed++; }
+          else console.log(`  PASS  ${where}${c.items ? `: ${r.items} chips, each inside the screen, no word cut` : ': nothing cut, clipped or broken mid-word'}`);
+          if (errors.length) { console.log(`  FAIL  ${where}: page errors: ${errors.join('; ')}`); failed++; }
           if (SHOTS) {
             fs.mkdirSync(SHOTS, { recursive: true });
             await page.screenshot({ path: path.join(SHOTS, `${c.shot}-${width}-${scale * 100}.png`) });
@@ -108,14 +201,13 @@ const CASES = [
           console.log(`  FAIL  ${where}: ${err.message.split('\n')[0]}`);
           failed++;
         }
+        await page.close();
       }
-      if (errors.length) { console.log(`  FAIL  ${width} pt: page errors: ${errors.join('; ')}`); failed++; }
-      await page.close();
     }
   }
   await browser.close();
   server.close();
-  console.log(failed ? `\n${failed} failed` : '\nno Coach chip and nothing in the workout editor is cut off at 360 or 390 pt, at 100% or 200% text');
+  console.log(failed ? `\n${failed} failed` : '\nnothing is cut off, clipped or broken mid-word on Today, onboarding, the send toast, the Coach chips or the workout editor, at 360 or 390 pt, at 100% or 200% text');
   process.exit(failed ? 1 : 0);
 })();
 

@@ -268,15 +268,18 @@ export function LifeSheet({ today, busy, onSee }: { today: string; busy: boolean
   );
 }
 
-/** The only toast after a send (build prompt, section 5.8). Said with the send's status by the queue. */
+/**
+ * The only toast after a send (build prompt, section 5.8). Said with the send's status by the queue.
+ * It wraps: at large text sizes "Remove from watch" drops under the question instead of running off the screen.
+ */
 export function SendToast({ onRemove, onDismiss }: { onRemove: () => void; onDismiss: () => void }) {
   const { colors } = useTheme();
   return (
     <View testID="send-toast" style={{ position: 'absolute', left: 16, right: 16, bottom: 100,
-      flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 14, borderRadius: 12, backgroundColor: colors.surface,
+      flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, paddingLeft: 14, borderRadius: 12, backgroundColor: colors.surface,
       borderWidth: 1, borderColor: colors.hairline, elevation: 6 }}>
-      <Text variant="subhead" tone="text2" style={{ flex: 1 }}>Changed your mind?</Text>
-      <Pressable testID="toast-remove" accessibilityRole="button" onPress={onRemove} style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 }}>
+      <Text variant="subhead" tone="text2" style={{ flexGrow: 1, flexShrink: 1, minWidth: 120 }}>Changed your mind?</Text>
+      <Pressable testID="toast-remove" accessibilityRole="button" onPress={onRemove} style={{ flexShrink: 1, minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 }}>
         <Text variant="subhead" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>Remove from watch</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" onPress={onDismiss} style={{ minHeight: 48, minWidth: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' }}>

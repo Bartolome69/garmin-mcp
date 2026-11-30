@@ -220,8 +220,10 @@ function stepProblems(st: Obj, path: number[], name: string, strict: boolean): P
  * exactly one end and at most one readable target; repeats of 1 to 99, no repeat inside.
  * strict (the editor and the Coach): every warm-up, cool-down and run also carries a
  * pace, a heart rate or power, or says open: true for by feel. Recoveries need none.
+ * names (optional): what a caller calls a step by its path, where it knows better than the count
+ * does: the editor's second run on a long run is "the faster finish", not "rep 2".
  */
-export function validate(workout: unknown, opts: { strict?: boolean } = {}): Problem[] {
+export function validate(workout: unknown, opts: { strict?: boolean; names?: { path: number[]; name: string }[] } = {}): Problem[] {
   const strict = opts.strict ?? false;
   if (!isObj(workout) || workout.schema !== WORKOUT_SCHEMA) return [problem([], 'not_workout', null, '', NOT_A_WORKOUT)];
   const out: Problem[] = [];
@@ -230,6 +232,7 @@ export function validate(workout: unknown, opts: { strict?: boolean } = {}): Pro
   const steps = workout.steps;
   if (!Array.isArray(steps) || !steps.length) return [...out, problem([], 'empty', null, '', 'Add at least one step.')];
   const named = names(steps);
+  for (const n of opts.names ?? []) named.set(key(n.path), n.name);
 
   const walk = (items: unknown[], prefix: number[]) => {
     items.forEach((st, i) => {

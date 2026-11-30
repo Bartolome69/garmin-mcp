@@ -12,8 +12,11 @@ jest.mock('expo-secure-store', () => ({
 
 import { ACCESS_KEY, ApiError, NotSignedIn, Offline } from '../../api/client';
 import { forgetTokenCache } from '../../api/tokens';
+import { localToday } from '../../data/today';
+import { addDays } from '../../domain/format';
+import { sampleToday } from '../sample/today';
 import { CoachLimitReached, CoachUnavailable, readStream, serverCoachApi, type StreamResponse } from './api';
-import { coachWorkout as coachWorkoutOf, devThread, FakeCoach, HRV_CHART, READINESS_CHOICE, REP_HR_CHART, scriptFor, STARTERS } from './fake';
+import { coachWorkout as coachWorkoutOf, devThread, FakeCoach, HRV_CHART, readinessChoice, REP_HR_CHART, scriptFor, starters, travelWords } from './fake';
 import REPLIES from '../../domain/replies.fixture.json';
 import { opensWithVerdict } from './lines';
 import { COACH_MESSAGES } from '../../testing/screens';
@@ -283,8 +286,8 @@ describe('the stand-in Coach', () => {
     expect(scriptFor({ text: 'why?', context: { kind: 'run', id: 'r', label: 'x' } }).text).toBe('Rep pace averaged 4:01. Your peak heart rate on rep 6 was 172, 4 bpm above rep 5.');
   });
   // Milestone 14: a reply leads with the reason and ends with the choice; none opens "Your call".
-  const ASKS = ['Why did rep 6 feel harder?', 'Make it easier', 'I’m travelling next week', 'Why Back off?', 'Should I still do the tempo?', 'How’s my HRV?',
-    'How did I sleep?', 'How’s my week?', 'Anything else?', ...STARTERS];
+  const ASKS = ['Why did rep 6 feel harder?', 'Make it easier', 'I’m travelling next week', 'Why back off?', 'Should I still do the tempo?', 'Should I still do the intervals?', 'How’s my HRV?',
+    'How did I sleep?', 'How’s my week?', 'Anything else?', ...starters()];
   it('no reply it can give opens with "Your call"', () => {
     const replies = [
       ...ASKS.map((text) => scriptFor({ text }).text),
@@ -303,11 +306,38 @@ describe('the stand-in Coach', () => {
     expect(replies.length).toBeGreaterThan(30);
     expect(replies.filter((r) => r.label.length === 0 && opensWithVerdict(r.text)).map((r) => r.text)).toEqual([]);
   });
+  it('the starter chips say the decision in lower case and name the session that is planned today', () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 28; i++) {
+      const day = addDays('2027-01-18', i);
+      const chips = starters(day);
+      expect(chips[0]).toBe('Why back off?');
+      expect(chips).toContain('Make it easier');
+      const session = sampleToday(day, false).session;
+      const named = chips.filter((c) => c.startsWith('Should I still do the'));
+      expect(named).toHaveLength(session ? 1 : 0);
+      if (session) {
+        const word = { tempo: 'tempo', intervals: 'intervals', long: 'long run', easy: 'easy run' }[session.type as 'tempo'];
+        expect(named[0]).toBe(`Should I still do the ${word}?`);
+        seen.add(session.type);
+      }
+      // Whatever session it names, the reply to the chip is the readiness reply, ending in that day's choice.
+      for (const c of chips.filter((x) => /^(Why|Should)/.test(x))) expect(scriptFor({ text: c }).text).toContain('HRV has been under');
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(3);
+    expect(starters('2026-11-30').some((c) => c.startsWith('Should I still do the'))).toBe(false);   // nothing planned that Monday
+  });
+  it('the travel dates are the three days from tomorrow on the device\'s calendar', () => {
+    expect(travelWords('2026-11-30')).toBe('1 to 3 Dec');
+    expect(travelWords('2027-01-22')).toBe('23 to 25 Jan');
+    expect(travelWords('2026-12-29')).toBe('30 Dec to 1 Jan');
+    expect(scriptFor({ text: 'I’m travelling' }).memory?.text).toBe(`Travelling ${travelWords(localToday())}`);
+  });
   it('the readiness reply gives the reasons first (HRV, then sleep) and ends with the choice', () => {
-    for (const text of ['Why Back off?', 'Should I still do the tempo?']) {
+    for (const text of ['Why back off?', 'Should I still do the tempo?', 'Should I still do the intervals?']) {
       const reply = scriptFor({ text }).text;
-      expect(reply).toBe(`HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Sleep was 4:45, 2h under your usual. ${READINESS_CHOICE}`);
-      expect(reply.endsWith('Keep the tempo or make today easier.')).toBe(true);
+      expect(reply).toBe(`HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Sleep was 4:45, 2h under your usual. ${readinessChoice()}`);
+      expect(reply.endsWith(readinessChoice())).toBe(true);
       expect(reply.indexOf('HRV')).toBe(0);
     }
   });

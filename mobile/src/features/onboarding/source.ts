@@ -9,6 +9,7 @@ import { postJson } from '../../api/client';
 import { sampleData } from '../../data/sample';
 import { localToday } from '../../data/today';
 import { sampleImport, sampleReveal } from '../sample/onboarding';
+import { setUpSamplePlan } from '../sample/plan';
 import FIXTURE from './onboarding.fixture.json';
 import type { Goal, PaceResult, Reveal } from './model';
 
@@ -21,7 +22,11 @@ export async function importRuns(): Promise<PaceResult> {
 }
 
 export async function makePlan(result: PaceResult, goal: Goal, coach: boolean): Promise<Reveal> {
-  if (sampleData()) return sampleReveal(goal, localToday(), coach);
+  if (sampleData()) {
+    // The plan shown is the plan the sample then is on every screen (Today, Plan, Block, Trends).
+    if (goal.kind === 'race') setUpSamplePlan(localToday());
+    return sampleReveal(goal, localToday(), coach);
+  }
   const body = { answers: result.answers, basis: result.basis, goal: goal.kind === 'race' ? goal : null, coach };
   return postJson<Reveal>('/app/api/v1/onboarding/plan', body);
 }

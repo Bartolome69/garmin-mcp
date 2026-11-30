@@ -6,7 +6,7 @@ brand fills: 0
 sample data strip: shown
 red outside the primary: none
 clipped: none
-cut to lines: Sleep was 2h under your usual  (2 lines)
+cut to lines: none
 header "Today"
 text "Fri 22 Jan · Week 7 of 20"
 text "12:18"
@@ -76,7 +76,7 @@ brand fills: 0
 sample data strip: shown
 red outside the primary: none
 clipped: none
-cut to lines: Sleep was 2h under your usual  (2 lines)
+cut to lines: none
 header "Today"
 text "Fri 22 Jan · Week 7 of 20"
 text "12:18"

@@ -700,6 +700,20 @@ def week_target(volume: float, rows: Sequence[Mapping[str, Any]], week_km: float
     return volume, "volume"
 
 
+LIFT_OVER = 0.25
+
+
+def lifted(weeks: Sequence[Mapping[str, Any]]) -> list[int]:
+    """The weeks (by number) that run well above the progression's own distance for them.
+
+    Every run has a least length, so a runner doing very little, or a plan with few weeks, gets
+    weeks longer than a gradual build. The week's target says so honestly (week_target); this
+    says how far, so the reveal can tell the runner. Race weeks are a race, not a build.
+    """
+    return [w["n"] for w in weeks if w["target_rule"] == "minimum" and w["progression"] > 0
+            and w["km"] > w["progression"] * (1 + LIFT_OVER)]
+
+
 @dataclass
 class Built:
     shape: Shape
@@ -868,6 +882,7 @@ def build(a: Answers, fitness: Fitness, today: date, starts: date | None = None,
         long_row = next((r for r in rows if r["kind"] == "long"), None)
         long_top = max(long_top, long_row["km"] if long_row else 0)
         weeks.append({"n": i + 1, "starts": monday, "phase": phase, "km": week_km, "target": aim, "target_rule": rule,
+                      "progression": target,
                       "recovery": recovery[i], "rows": rows, "b_race": b_race,
                       "a_race": s.race if is_race_week else None})
         for r in rows:

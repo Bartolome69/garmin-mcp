@@ -734,6 +734,15 @@ def workout_checks() -> None:
     check("a run with no target can be sent as the plan issues it, but not from the editor; by feel and a zone can",
           said["easy_no_target"] == [] and said["easy_no_target_strict"] == ["Set a pace for the run."]
           and said["easy_by_feel_strict"] == [] and said["zone_strict"] == [])
+    named = {c["key"]: c for c in cases["validationNamed"]}
+    check("a step the caller names is named in the fix: a long run's second run is the faster finish",
+          [p["message"] for p in named["finish_no_hr"]["problems"]] == ["Set a heart rate for the faster finish."]
+          and [p["message"] for p in named["finish_no_length"]["problems"]] == ["Set a length for the faster finish."]
+          and [p["message"] for p in workout_rules.validate(named["finish_no_hr"]["workout"], strict=True)] == ["Set a heart rate for rep 2."],
+          str({k: [p["message"] for p in c["problems"]] for k, c in named.items()}))
+    check("the named fixtures are the validator's", all(
+        workout_rules.validate(c["workout"], strict=c["strict"], names={tuple(n["path"]): n["name"] for n in c["names"]})
+        == c["problems"] for c in named.values()))
     wrong = [k for k, c in found.items() if workout_rules.validate(c["workout"], strict=c["strict"]) != c["problems"]]
     check("the fixture's problems are the validator's", not wrong, str(wrong))
     refused = []
@@ -799,6 +808,8 @@ def _follow(plan: list[Session], pace: float, since: date, upto: date) -> list[S
 
 def generator_checks() -> None:
     plans = out_of_band = moved_target = warned = 0
+    steady = [0, 0]        # plans from 30 km a week up, and how many of them have a week lifted above the progression
+    said = [0, 0]          # plans with lifted weeks, and the plans where the reveal's words disagree with that
     worst: list[str] = []
     rules: dict[str, int] = {}
     for answers, basis, goal, today in _plans():
@@ -810,7 +821,17 @@ def generator_checks() -> None:
         a = plan_builder.Answers.from_json(onboarding.raw_answers(answers, goal, answers["level"]))
         volumes, _ = plan_builder.volumes(plan_builder.start_km(a), plan_builder.peak_for(a, built.shape), built.shape.phases,
                                           plan_builder.cycle(a), a.gentle, built.shape.dist, first_easy=a.after_plan)
+        lifted = plan_builder.lifted(built.weeks)
+        if answers["avg_km"] >= 30:
+            steady[0] += 1
+            steady[1] += bool(lifted)
+        because = onboarding.reveal(answers, basis, today, goal, level=answers["level"])["because"]
+        said[0] += bool(lifted)
+        said[1] += bool(lifted) != ("longer than a gradual build" in because)
         for w, volume in zip(built.weeks, volumes):
+            if w["target_rule"] != "race" and w["progression"] != volume:
+                moved_target += 1
+                worst.append(f"{answers} week {w['n']}: progression {w['progression']} recorded, {volume} made")
             low, high = plan_builder.band(w["target"])
             rules[w["target_rule"]] = rules.get(w["target_rule"], 0) + 1
             if not low <= w["km"] <= high:
@@ -850,6 +871,10 @@ def generator_checks() -> None:
     check("each week's target is the progression's distance, or one of the named rules (minimum, race, days)",
           not moved_target and rules.get("volume", 0) > rules.get("minimum", 0) > 0 and rules.get("race", 0) > 0,
           f"{moved_target} {rules} {worst[:3]}")
+    check("the progression's own distance is kept beside each week's target, and a runner doing 30 km a week or more "
+          "never gets a week more than a quarter above it", steady[0] >= 2000 and not steady[1], f"{steady} {worst[:3]}")
+    check("where a week is lifted well above the progression (very low volume, a short plan), the reveal says so, "
+          "and only then", said[0] > 100 and not said[1], f"{said}")
     check("a plan followed as written never warns about itself: no week over, no trim, at any pace, on any day",
           not warned, f"{warned}, e.g. {worst[:3]}")
 

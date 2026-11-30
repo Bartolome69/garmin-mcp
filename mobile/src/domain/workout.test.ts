@@ -14,10 +14,12 @@ import { fromGarmin, garminWorkout, paceBounds, received, stepLines, validate, t
 
 type Session = { key: string; title: string; editor: string | null; workout: WorkoutV1; received: WorkoutV1; garmin: unknown; back: WorkoutV1; lines: StepLine[] };
 type Invalid = { key: string; strict: boolean; workout: unknown; problems: unknown[] };
+type Named = Invalid & { names: { path: number[]; name: string }[] };
 const fixture = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'garmin_mcp', 'domain', 'fixtures', 'workouts.json'), 'utf8')).cases as {
-  sessions: Session[]; validation: Invalid[]; paceBounds: { pace: unknown; bounds: [number, number] }[];
+  sessions: Session[]; validation: Invalid[]; validationNamed: Named[]; paceBounds: { pace: unknown; bounds: [number, number] }[];
 };
 
+const named = fixture.validationNamed;
 const seconds = (p: unknown) => { const [m, x] = String(p).split(':').map(Number); return m * 60 + x; };
 
 describe('15+ real sessions, v1 to Garmin and back', () => {
@@ -52,6 +54,14 @@ describe('15+ real sessions, v1 to Garmin and back', () => {
 describe('validation says what to fix', () => {
   it.each(fixture.validation.map((v) => [v.key, v] as const))('%s', (_key, v) => {
     expect(validate(v.workout, { strict: v.strict })).toEqual(v.problems);
+  });
+  it.each(named.map((v) => [v.key, v] as const))('%s: a step the caller names is named in the fix', (_key, v) => {
+    expect(validate(v.workout, { strict: v.strict, names: v.names })).toEqual(v.problems);
+  });
+  it('a long run\'s faster finish is "rep 2" to the count, and "the faster finish" to the editor', () => {
+    const v = named.find((x) => x.key === 'finish_no_hr')!;
+    expect(validate(v.workout, { strict: true }).map((p) => p.message)).toEqual(['Set a heart rate for rep 2.']);
+    expect(validate(v.workout, { strict: true, names: v.names }).map((p) => p.message)).toEqual(['Set a heart rate for the faster finish.']);
   });
   it('a rep with no pace is named', () => {
     const v = fixture.validation.find((x) => x.key === 'rep_3_no_pace')!;

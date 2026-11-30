@@ -2,11 +2,11 @@
 # /today
 
 ## light · 100% · Coach on | dark · 100% · Coach on
-brand fills: 1
+brand fills: 0
 sample data strip: shown
 red outside the primary: none
 clipped: none
-cut to lines: Sleep was 2h under your usual  (2 lines)
+cut to lines: none
 text "Mon 30 Nov"
 text "12:18"
 header "Week 1 starts Mon 7 Dec"
@@ -19,7 +19,6 @@ button "HRV 49 ms, below range. Opens details"
 button "Load 1.12, in range. Opens details"
 text "Sleep was 2h under your usual and HRV is below your range."
 link "Ask why"
-button "Go as planned"
 button "Other options"
 header "Your plan starts Mon 7 Dec"
 text "Nothing is planned before then."
@@ -35,7 +34,7 @@ group "Rest, 5, rest day"
 group "Rest, 6, rest day"
 
 ## light · 100% · Coach off | dark · 100% · Coach off
-brand fills: 1
+brand fills: 0
 sample data strip: shown
 red outside the primary: none
 clipped: none
@@ -50,7 +49,6 @@ link "How it works"
 button "Sleep 4:45, 2h under. Opens details"
 button "HRV 49 ms, below range. Opens details"
 button "Load 1.12, in range. Opens details"
-button "Go as planned"
 button "Other options"
 header "Your plan starts Mon 7 Dec"
 text "Nothing is planned before then."
@@ -66,11 +64,11 @@ group "Rest, 5, rest day"
 group "Rest, 6, rest day"
 
 ## light · 200% · Coach on | dark · 200% · Coach on
-brand fills: 1
+brand fills: 0
 sample data strip: shown
 red outside the primary: none
 clipped: none
-cut to lines: Sleep was 2h under your usual  (2 lines)
+cut to lines: none
 text "Mon 30 Nov"
 text "12:18"
 header "Week 1 starts Mon 7 Dec"
@@ -82,7 +80,6 @@ button "HRV 49 ms, below range. Opens details"
 button "Load 1.12, in range. Opens details"
 text "Sleep was 2h under your usual and HRV is below your range."
 link "Ask why"
-button "Go as planned"
 button "Other options"
 button "How it works"
 header "Your plan starts Mon 7 Dec"
@@ -99,7 +96,7 @@ group "Rest, 5, rest day"
 group "Rest, 6, rest day"
 
 ## light · 200% · Coach off | dark · 200% · Coach off
-brand fills: 1
+brand fills: 0
 sample data strip: shown
 red outside the primary: none
 clipped: none
@@ -113,7 +110,6 @@ text "Garmin readiness 26 · 2 of 3 below usual"
 button "Sleep 4:45, 2h under. Opens details"
 button "HRV 49 ms, below range. Opens details"
 button "Load 1.12, in range. Opens details"
-button "Go as planned"
 button "Other options"
 button "How it works"
 header "Your plan starts Mon 7 Dec"

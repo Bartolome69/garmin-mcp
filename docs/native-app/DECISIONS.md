@@ -2033,9 +2033,8 @@ the strings it sends and the honest fallback, never a sample number.
   starts again under the new mode and ends on Today with the runner's own data.
 - Edits made outside the app (in Garmin Connect, by a Coach tool) are not recorded as edited
   weeks by the server, so they never raise Trim (server side).
-- The sample plan's first week is in the past when the device date is mid-plan: onboarding
-  tried from the debug menu then shows a "week 1" that is already over. It is the same plan, not
-  a new one made today.
+- (Fixed in the review pass, below.) The sample plan's first week was in the past when the device
+  date was mid-plan: onboarding tried from the debug menu showed a "week 1" that was already over.
 - Snapshot and matrix files rewritten on purpose: every file under `src/__matrix__` that draws
   Today, Plan, You, Connections, the Coach, a post-run or the onboarding reveal (the dated words,
   the generated plan's weeks, the strip), new `today-plan-starts-later`; the `today` and `plan`
@@ -2180,3 +2179,54 @@ what Garmin receives; round-trip tests over 15+ real sessions. Server half: `gar
 - For the owner: the guardrail's ratios and caps; whether "usual" should mean what was run (a server
   computation); Material bottom sheets for the pickers on Android (inline panels were chosen for the web
   build, Try it and the tests).
+
+### Review fixes (the second pass)
+
+- **Onboarding in the sample is dated from the device.** A runner who sets up a plan is given one that
+  starts next Monday and runs to the race's week (`onboardingPlan`, `features/sample/plan.ts`). With the
+  sample's whole 20 weeks still ahead that is the sample plan itself; once it has begun, its remaining
+  weeks, renumbered from 1 (phases, start, first week's distance and peak week read from what is left; the
+  race, the peak, the predicted time and every session's date are the same plan's); with fewer than 8 weeks
+  to the race, next year's. Taking the plan ("Looks right" in `onboarding/source.ts`) makes it the plan the
+  sample is on every screen until the app restarts, or "Reset to new user" or Sign out (`clearSamplePlan`), so
+  Today, Plan, Block, Trends and the reveal stay one plan after onboarding, and Today says "Your plan starts
+  Mon 25 Jan" the way it does for any new plan. Nothing is written to the phone in sample mode, so a restart
+  goes back to the sample's own mid-plan day. `src/testing/after.ts` clears it after every test.
+- **The import says the month of the first run in the last 12 weeks** ("Found 56 runs since November"),
+  the server's own rule, from the device's day. The stand-in Coach's travel memory is the three days from
+  tomorrow on the device's calendar (`travelWords`), not "1 to 3 Dec".
+- **Today's button.** With nothing planned today there is no "Go as planned" (nor "Make it easier"): only
+  "Other options". On a back-off day with a hard session the recommended action is tonal, so Today has no
+  brand fill. That stays as decided: the owner asked for "Make it easier" to be secondary, and the one
+  action left to fill, "Go as planned", would contradict the word beside it. The rule is at most one fill
+  per screen, not exactly one.
+- **The Coach's chips** say the decision in lower case ("Why back off?") and name today's session
+  ("Should I still do the intervals?"; none when nothing is planned), and the reply ends with the choice for
+  that session (`starters`, `readinessChoice` in `coach/fake.ts`).
+- **Heart-rate steppers** keep the top at least 1 bpm above the bottom, and "Add a lower limit" starts
+  10 bpm under the top (never equal to it). The editor also says so (`problemsOf`: "Make the heart rate range
+  for the reps wider") for a state that came from elsewhere, so a zero-width range is never sent from the app.
+  **Waits on the server branch:** `validate()` on both twins still accepts `[150, 150]` (the server writes it
+  as a 150 to 150 band); rejecting or widening it there, held by a `workouts.json` case, is the server
+  engine's change (`claude/native-fixes`), and the app's twin follows by taking those files.
+- **A 1-rep Strides or Hills workout opens in the editor.** A repeat of 1 is flattened to its steps, so
+  `fromWorkout` also reads the run, the one stride (its note is what tells it from a faster finish) and its
+  recovery, and hills with one rep and no recovery. Held by a round trip of every template at 1 to 20 reps.
+- **Text at 200%.** `scripts/text-check.js` now covers Today (mid-plan and before week 1), the onboarding import,
+  reveal and landing, and the send toast, and fails a word broken across lines, a clamp or an ellipsis that
+  cuts, and anything off the screen. Each word is zoomed up to its own cap (`ui/Text.tsx` writes
+  `maxFontSizeMultiplier` as `data-maxscale` on the web), as a phone does. Changed to pass it: the readiness
+  card's header wraps (so "How it works" drops under the word); the Coach line is never clamped; the week strip
+  wraps, seven in a row, four and three when the text is large (a day is as wide as its words on the web);
+  the reveal's phase names are a legend under the bar, not squeezed into it; large onboarding titles are
+  capped at 1.5; the send toast wraps and the watch status shrinks to its room.
+- **The device checks.** `scripts/pin-day.js` pins the page's date (Fri 22 Jan 2027, mid-plan; Mon 30 Nov 2026,
+  before week 1), so `layout-check.js` (both days) and `plan-check.js` (this week's rows by their dates, not the
+  first seven in the page, which are last week's) no longer depend on the day they run. In a worktree the web
+  export needs a real `node_modules` copy (a symlink makes Metro lose the routes).
+- **The Maestro flows and the walkthroughs hold no date.** Ids and words are matched by their shape (Maestro
+  reads them as regular expressions), the weekday is the race's own Sunday, and `src/dates.test.ts` scans
+  `e2e/` and `WALKTHROUGHS.md` as well as `src/`. Flow 1 needs a day with a hard session, flow 4 a day with a
+  session planned.
+- **The server twin of `validate()` takes names** (`names`: "the faster finish"), from the re-taken engine files;
+  the app's `validate` takes the same option and is held to the same `validationNamed` cases.

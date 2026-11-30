@@ -49,11 +49,13 @@ function SignalLink({ s, onPress, row }: { s: Signal; onPress: () => void; row: 
   );
 }
 
-export function ReadinessStrip({ readiness, coach, brand, xl, onSignal, onRecommended, onOptions, onHow, onAskWhy }: {
+export function ReadinessStrip({ readiness, coach, brand, xl, planned = true, onSignal, onRecommended, onOptions, onHow, onAskWhy }: {
   readiness: Readiness;
   coach: boolean;
   brand: boolean;
   xl: boolean;
+  /** Something is planned today. With nothing planned there is nothing to go ahead with or to make easier, so no recommended button. */
+  planned?: boolean;
   onSignal: (key: SignalKey) => void;
   onRecommended: () => void;
   onOptions: () => void;
@@ -67,9 +69,10 @@ export function ReadinessStrip({ readiness, coach, brand, xl, onSignal, onRecomm
   const sub = [r.garminScore != null ? `Garmin readiness ${r.garminScore}` : null, r.summary].filter(Boolean) as string[];
   return (
     <Card tone={r.decision === 'back_off' ? 'warning' : 'surface'} testID="readiness" style={{ gap: 6 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      {/* Wraps: at large text "How it works" drops under the word instead of leaving it a column too narrow for its own words. */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 }}>
         <ReadinessRing score={r.garminScore} large={xl} />
-        <View style={{ flex: 1 }}>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 150 }}>
           <Text variant="title" tone={tone} testID="readiness-word">{r.word ?? 'Not enough data yet'}</Text>
           <Text variant="footnote" tone="muted" numeric>{xl ? sub.map((p) => p.replace(/ /g, ' ')).join(' · ') : sub.join(' · ')}</Text>
         </View>
@@ -88,11 +91,11 @@ export function ReadinessStrip({ readiness, coach, brand, xl, onSignal, onRecomm
           ) : <SignalLink key={s.key} s={s} row={false} onPress={() => onSignal(s.key)} />
         ))}
       </View>
-      {/* Two lines at most at any size (the Today fold has 2 pt to spare with the Coach on); none
-          when the server sent null or the guard drops it, so nothing above or below moves. */}
+      {/* The whole line at any size (never cut mid-word or clamped, milestone 14); none when the server sent null
+          or the guard drops it, so nothing above or below moves. It is an observation of a sentence or two. */}
       {coachLine ? (
         <View style={{ gap: 2 }}>
-          <Text variant="coach" tone="text2" numberOfLines={2} testID="coach-line">{coachLine}</Text>
+          <Text variant="coach" tone="text2" testID="coach-line">{coachLine}</Text>
           {/* Its own control rather than a link inside the line, so it has a full-size target. */}
           <Pressable testID="ask-why" accessibilityRole="link" onPress={onAskWhy} hitSlop={{ top: (MIN_TOUCH - FOOTNOTE_LINE) / 2, bottom: (MIN_TOUCH - FOOTNOTE_LINE) / 2 }}
             style={{ alignSelf: 'flex-start', minWidth: MIN_TOUCH }}>
@@ -101,7 +104,7 @@ export function ReadinessStrip({ readiness, coach, brand, xl, onSignal, onRecomm
         </View>
       ) : null}
       <View style={{ flexDirection: xl ? 'column' : 'row', gap: 8, marginTop: 2 }}>
-        <Button label={r.recommended.label} kind={r.recommended.kind === 'easier' ? 'tonal' : 'primary'} brand={brand} full={!xl} onPress={onRecommended} />
+        {planned ? <Button label={r.recommended.label} kind={r.recommended.kind === 'easier' ? 'tonal' : 'primary'} brand={brand} full={!xl} onPress={onRecommended} /> : null}
         <Button label="Other options" full={!xl} onPress={onOptions} />
       </View>
       {xl && <Button label="How it works" onPress={onHow} />}

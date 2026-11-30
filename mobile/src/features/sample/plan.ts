@@ -45,17 +45,37 @@ export type SamplePlan = {
   answers: Fixture['answers'];
 };
 
-/** The sample plan on `today`: week 1 is 19 weeks before the race's own week. */
-export function samplePlan(today: string): SamplePlan {
-  const race = sampleRace(today);
+type SetUp = { from: string; race: SampleRace };
+// The plan a sample runner was given in onboarding, so that Today, Plan, Block, Trends and the reveal stay one
+// plan after it: its remaining weeks, from next Monday. Nothing is written to the phone in sample mode, so it
+// lives as long as the app does; null is the sample's own plan (mid-plan, the demo's day).
+let setUp: SetUp | null = null;
+
+/**
+ * The sample plan on `today`: week 1 is 19 weeks before the race's own week, unless the runner was
+ * given a plan in onboarding (setUpSamplePlan), then the one they were given.
+ *
+ * `from` (a Monday) is for a plan being made now, in onboarding: a plan that has already started
+ * by then keeps only the weeks from `from` on, renumbered, with the phases, start and first week's
+ * distance read from what is left, so week 1 is never a week that has passed. Everything else
+ * (the race, the peak, the predicted time, the dates of every session) is the same plan's.
+ * `race` is for the next year's race, when too little of this year's is left to plan.
+ */
+export function samplePlan(today: string, opts: Partial<SetUp> = {}): SamplePlan {
+  const given = opts.from || opts.race ? opts : setUp ?? {};
+  const race = given.race ?? sampleRace(today);
   const total = CASES.weeks.length;
-  const start = addDays(mondayOf(race.date), -7 * (total - 1));
-  const weeks: SampleWeek[] = CASES.weeks.map((w, i) => {
+  const full = addDays(mondayOf(race.date), -7 * (total - 1));
+  const dropped = given.from && given.from > full ? Math.round(daysBetween(full, given.from) / 7) : 0;
+  const start = addDays(full, 7 * dropped);
+  const weeks: SampleWeek[] = CASES.weeks.slice(dropped).map((w, i) => {
     const monday = addDays(start, 7 * i);
-    return { ...w, start: monday, rows: w.rows.map((r) => ({ ...r, date: addDays(monday, r.dow) })) };
+    return { ...w, n: i + 1, start: monday, rows: w.rows.map((r) => ({ ...r, date: addDays(monday, r.dow) })) };
   });
   const k = Math.floor(daysBetween(start, mondayOf(today)) / 7) + 1;
   const s = CASES.summary;
+  const phases = s.phases.map((p) => ({ ...p, from: Math.max(1, p.from - dropped), to: p.to - dropped })).filter((p) => p.to >= 1);
+  const peakWeek = dropped ? weeks.findIndex((w) => Math.round(w.km) === s.peakKm) + 1 || s.peakWeek : s.peakWeek;
   const summary: PlanSummary = {
     ...s,
     id: `sample-${race.date}`,
@@ -64,13 +84,40 @@ export function samplePlan(today: string): SamplePlan {
     raceDay: dayDate(race.date),
     start,
     startLabel: dayDate(start),
-    currentWeek: k >= 1 && k <= total ? k : 0,
-    phases: s.phases.map((p) => ({ ...p, starts: addDays(start, 7 * (p.from - 1)) })),
+    weeks: weeks.length,
+    startKm: dropped ? Math.round(weeks[0].km) : s.startKm,
+    peakWeek,
+    currentWeek: k >= 1 && k <= weeks.length ? k : 0,
+    phases: phases.map((p) => ({ ...p, starts: addDays(start, 7 * (p.from - 1)) })),
   };
   // The 10K the paces come from was run six weeks before the week the sample's data was made.
   const basis: Basis = { raceKm: CASES.basis.raceKm, raceSeconds: CASES.basis.raceSeconds, raceDate: addDays(mondayOf(today), -42) };
   return { race, today, start, summary, weeks, basis, easy: CASES.basis.easy, answers: CASES.answers };
 }
+
+/** Fewer weeks than this to the race and onboarding plans for the next one. */
+export const MIN_PLAN_WEEKS = 8;
+
+/** Where a plan made on `today` starts (next Monday) and for which race. */
+function onboardingChoice(today: string): SetUp {
+  const from = addDays(mondayOf(today), 7);
+  let race = sampleRace(today);
+  if (daysBetween(from, mondayOf(race.date)) / 7 + 1 < MIN_PLAN_WEEKS) race = sampleRace(addDays(race.date, 1));
+  return { from, race };
+}
+
+/**
+ * The plan a runner who sets up on `today` is given: it starts next Monday and runs to the race.
+ * With the whole plan still ahead that is the sample plan itself; once it has begun, its remaining
+ * weeks; with too few left (the race is close), the next year's race.
+ */
+export const onboardingPlan = (today: string): SamplePlan => samplePlan(today, onboardingChoice(today));
+
+/** The runner took the plan onboarding showed: from now on the sample is that plan. */
+export function setUpSamplePlan(today: string): void { setUp = onboardingChoice(today); }
+
+/** Back to the sample's own plan ("Reset to new user", and between tests). */
+export function clearSamplePlan(): void { setUp = null; }
 
 /** The sample week a day falls in, or null before week 1 and after the last. */
 export function weekAt(plan: SamplePlan, date: string): SampleWeek | null {

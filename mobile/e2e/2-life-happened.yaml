@@ -1,3 +1,5 @@
+# The sample is dated from the device's own day: the week and the number of changes are matched by their
+# shape, not as they were on the day a design was drawn.
 appId: run.daash.app
 ---
 - launchApp
@@ -11,9 +13,9 @@ appId: run.daash.app
 - assertVisible: "Niggle or injury · since today"
 - assertVisible: "Daash doesn't give medical advice. If you're unwell or hurt, check with a doctor or physio."
 - tapOn: { id: "button-Review watch changes" }
-- assertVisible: "2 changes on your watch"
-- tapOn: { id: "button-Confirm and send 2 changes" }
-- assertVisible: "Week 4 · Base"
+- assertVisible: "[0-9]+ changes? on your watch"
+- tapOn: { id: "button-Confirm and send [0-9]+ changes?" }
+- assertVisible: "Week [0-9]+ · .*"
 - extendedWaitUntil:
     visible: "Changed · arrives at next sync"
     timeout: 15000

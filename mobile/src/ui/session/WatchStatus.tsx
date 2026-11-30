@@ -27,11 +27,11 @@ export function WatchStatus({ state, at }: { state: WatchState; at: string | nul
   const tone = state === 'on_watch' ? 'text2' : state === 'changed_pending_sync' ? 'warning'
     : state === 'failed' ? 'warning' : 'muted';
   return (
-    <View accessible accessibilityLabel={words} testID={`watch-${state}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+    <View accessible accessibilityLabel={words} testID={`watch-${state}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
       {state === 'sending' ? <ActivityIndicator size="small" color={colors.muted} />
         : <Icon name={state === 'failed' ? 'error' : state === 'changed_pending_sync' ? 'sync' : 'onWatch'}
           tone={state === 'on_watch' ? 'muted' : tone} />}
-      <Text variant="footnote" tone={tone} numeric style={{ fontWeight: '500' }}>{words}</Text>
+      <Text variant="footnote" tone={tone} numeric style={{ fontWeight: '500', flexShrink: 1 }}>{words}</Text>
     </View>
   );
 }

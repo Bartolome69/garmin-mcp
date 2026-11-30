@@ -9,6 +9,7 @@ import { signOut } from '../../api/session';
 import { useDb } from '../../db/DbContext';
 import { useFlags } from '../../flags/FlagsProvider';
 import { useEntitlement } from '../plus/EntitlementsProvider';
+import { clearSamplePlan } from '../sample/plan';
 import { useWatch } from '../watch/WatchProvider';
 
 export function useForgetRunner(): () => Promise<void> {
@@ -20,6 +21,7 @@ export function useForgetRunner(): () => Promise<void> {
     watch.reset();
     entitlements.reset();
     flags.reset();
+    clearSamplePlan();         // the sample goes back to its own plan
     await signOut(db).catch(() => {});
   }, [db, watch, entitlements, flags]);
 }

@@ -17,7 +17,7 @@ export function SessionCard({ session, onOpen }: { session: TodaySession; onOpen
         <TypeChip type={session.type} label={session.typeLabel} />
         <WatchStatus state={session.watch.state} at={session.watch.at} />
       </View>
-      <Pressable accessibilityRole="link" accessibilityHint="Opens the session" onPress={onOpen}
+      <Pressable testID="session-open" accessibilityRole="link" accessibilityHint="Opens the session" onPress={onOpen}
         hitSlop={{ top: (MIN_TOUCH - 28) / 2, bottom: (MIN_TOUCH - 28) / 2 }}>
         <Text variant="title" numeric>{session.title}</Text>
       </Pressable>

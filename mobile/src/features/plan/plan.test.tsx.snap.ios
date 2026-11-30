@@ -10063,6 +10063,7 @@ exports[`snapshot: session detail on ios: session-ios 1`] = `
                 "alignItems": "center",
                 "flexDirection": "row",
                 "gap": 6,
+                "maxWidth": "100%",
               }
             }
             testID="watch-not_sent"
@@ -10101,6 +10102,7 @@ exports[`snapshot: session detail on ios: session-ios 1`] = `
                     ],
                   },
                   {
+                    "flexShrink": 1,
                     "fontWeight": "500",
                   },
                 ]

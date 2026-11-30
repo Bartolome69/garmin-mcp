@@ -7,6 +7,13 @@ the real routes and watch queue (`src/flows.test.tsx`, and `src/onboarding.flows
 for onboarding); keep the two in step. Flows 1 to 4 open `daash://today` to start past
 onboarding; flow 5 starts from a fresh install.
 
+The sample is dated from the phone's own day, so no flow holds a date, a weekday or a plan week
+written for a design: ids (`open-<date>-<type>`) and words ("Found 56 runs since …", "London
+Marathon, Sun … Apr") are matched by their shape (Maestro reads them as regular expressions).
+`src/dates.test.ts` fails if a date or the old Saturday turns up in these files or in the
+walkthrough docs. Flow 1 needs a day with a hard session planned and flow 4 a day with any
+session planned; everything else runs on any day.
+
 Run against a development build, which shows the design's persona and sends to
 a stand-in Garmin (`EXPO_PUBLIC_DAASH_WATCH=fail` makes the first send fail):
 

@@ -10,7 +10,7 @@ import { defaultEfforts } from '../../domain/paces';
 import { received, validate, type WorkoutV1 } from '../../domain/workout';
 import {
   convertLength, CUSTOM_PACE, estimateWords, fromWorkout, HR, MAIN_DISTANCES, MAIN_TIMES, nearest, problemsOf, RECOVERY_DISTANCES, RECOVERY_TIMES,
-  REP_DISTANCES, REP_TIMES, REPS, setRecoveryHow, setRecoveryOff, setReps, setTarget, stepLength, targetKind, TEMPLATES, template, titleOf, toWorkout, totals,
+  REP_DISTANCES, REP_TIMES, REPS, setRecoveryHow, setRecoveryOff, setRecoveryOn, setReps, setTarget, stepLength, targetKind, TEMPLATES, template, titleOf, toWorkout, totals,
   typeOf, WARM_DISTANCES, WARM_TIMES, type EditorState,
 } from './editor';
 
@@ -148,6 +148,28 @@ describe('the target', () => {
     expect(p[0].fieldId).toBe('rep.target');
     expect(validate(toWorkout(s, found), { strict: true })).not.toEqual([]);
   });
+  it('a heart rate range as wide as nothing is a problem that names the chip, and nothing is sent from the editor', () => {
+    for (const [low, high] of [[150, 150], [90, 90], [160, 150]]) {
+      const s = setTarget(template('intervals'), 'rep', { kind: 'hr', low, high, effort: 'threshold' });
+      const p = problemsOf(s, found);
+      expect(p.map((x) => x.message)).toEqual(['Make the heart rate range for the reps wider.']);
+      expect(p[0].fieldId).toBe('rep.target');
+    }
+    expect(problemsOf(setTarget(template('intervals'), 'rep', { kind: 'hr', low: 150, high: 151, effort: 'threshold' }), found)).toEqual([]);
+    // A cap has no bottom: it is not a range.
+    expect(problemsOf(setTarget(template('intervals'), 'rep', { kind: 'hr', low: null, high: 90, effort: 'threshold' }), found)).toEqual([]);
+    // One rep, and the long run's faster finish.
+    const one = setTarget(setReps(template('intervals'), 1), 'rep', { kind: 'hr', low: 140, high: 140, effort: 'threshold' });
+    expect(problemsOf(one, found).map((x) => x.path)).toEqual([[1]]);
+    const long = setTarget({ ...template('long'), finish: { ...template('long').finish!, on: true } }, 'finish', { kind: 'hr', low: 150, high: 150, effort: 'marathon' });
+    expect(problemsOf(long, found).map((x) => x.message)).toEqual(['Make the heart rate range for the faster finish wider.']);
+  });
+  it('a long run\'s faster finish is called that in the fix, not "rep 2"', () => {
+    const long = { ...template('long'), finish: { ...template('long').finish!, on: true } };
+    const p = problemsOf(setTarget(long, 'finish', targetKind({ kind: 'effort', effort: 'marathon' }, 'hr', found)), found);
+    expect(p.map((x) => x.message)).toEqual(['Set a heart rate for the faster finish.']);
+    expect(p[0].fieldId).toBe('finish.target');
+  });
   it('switching the kind keeps the effort and starts a custom pace near the word’s middle', () => {
     const t = targetKind({ kind: 'effort', effort: 'threshold' }, 'pace', found);
     expect(t).toEqual({ kind: 'pace', effort: 'threshold', secondsPerKm: 275 });
@@ -184,6 +206,35 @@ describe('Edit: the reverse reading', () => {
   });
   it.each(fixture.filter((s) => !s.editor).map((s) => [s.key, s] as const))('%s is shown read-only, never reshaped', (_k, s) => {
     expect(fromWorkout(s.received, found)).toBeNull();
+  });
+  it('Strides and Hills with 1 rep (a repeat of 1 is flattened) open again, with every recovery', () => {
+    for (const key of ['strides', 'hills'] as const) {
+      for (const how of [null, 'jog', 'walk', 'stand'] as const) {
+        for (const [on, off] of [[true, true], [false, false]]) {
+          let s = template(key);
+          s = setReps(s, 1);
+          s = how ? setRecoveryHow(setRecoveryOn(s), how) : setRecoveryOff(s);
+          s = { ...s, warmup: { ...s.warmup, on }, cooldown: { ...s.cooldown, on: off } };
+          const w = sent(s);
+          expect(w.steps.some((x) => x.type === 'repeat')).toBe(false);
+          const back = fromWorkout(w, found);
+          expect([key, how, back?.template]).toEqual([key, how, key]);
+          expect(received(toWorkout(back!, found)).steps).toEqual(w.steps);
+          expect(back!.set!.reps).toBe(1);
+        }
+      }
+    }
+  });
+  it('every template at every rep count rebuilds to the same steps', () => {
+    for (const key of TEMPLATES) {
+      for (let reps = 1; reps <= 20; reps++) {
+        const s = setReps(template(key), reps);
+        const w = sent(s);
+        const back = fromWorkout(w, found);
+        expect([key, reps, back !== null]).toEqual([key, reps, true]);
+        expect(sent(back!).steps).toEqual(w.steps);
+      }
+    }
   });
   it('a long run that reads as easy keeps its type when it is a long run', () => {
     const w = sent(template('easy'));

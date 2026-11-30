@@ -247,13 +247,33 @@ export type EditorProblem = Problem & { fieldId: FieldId | null };
 export function problemsOf(s: EditorState, found: Efforts): EditorProblem[] {
   const tagged = build(s, found);
   const w: WorkoutV1 = { schema: WORKOUT_SCHEMA, name: titleOf(s), sport: 'running', steps: tagged.map((t) => t.step) };
-  return validate(w, { strict: true }).map((p) => {
-    const t = tagged[p.path[0]];
-    const role: Role | undefined = !t ? undefined : t.role === 'repeat' ? t.inner?.[p.path[1] ?? 0] : t.role;
+  const roleAt = (path: number[]): Role | undefined => {
+    const t = tagged[path[0]];
+    return !t ? undefined : t.role === 'repeat' ? t.inner?.[path[1] ?? 0] : t.role;
+  };
+  // The long run's second run is "the faster finish" to a runner, not "rep 2" (the count the validator would use).
+  const names = tagged.flatMap((t, i) => (t.role === 'finish' ? [{ path: [i], name: ROLE_NAME.finish }] : []));
+  const found_ = validate(w, { strict: true, names }).map((p) => {
+    const role = roleAt(p.path);
     const fieldId: FieldId | null = p.field === 'reps' ? 'reps' : role && (p.field === 'length' || p.field === 'target') ? `${role}.${p.field}` : null;
     return { ...p, fieldId };
   });
+  // A heart-rate range as wide as nothing (150 to 150) is an alert the watch can't use: the editor says so.
+  // (The steppers keep the top above the bottom, so this is for a state that came from somewhere else.)
+  const flat: EditorProblem[] = [];
+  const check = (path: number[], role: Role, step: WorkoutStep | WorkoutRepeat) => {
+    if (isRepeat(step) || !Array.isArray(step.hr) || step.hr[0] < step.hr[1]) return;
+    flat.push({ path, code: 'hr_range', field: 'target', step: ROLE_NAME[role], message: `Make the heart rate range for ${ROLE_NAME[role]} wider.`, fieldId: `${role}.target` });
+  };
+  tagged.forEach((t, i) => {
+    if (isRepeat(t.step)) t.step.steps.forEach((inner, j) => { const role = roleAt([i, j]); if (role) check([i, j], role, inner); });
+    else if (t.role !== 'repeat') check([i], t.role, t.step);
+  });
+  const order = (a: Problem, b: Problem) => (a.path[0] - b.path[0]) || ((a.path[1] ?? -1) - (b.path[1] ?? -1));
+  return [...found_, ...flat].sort(order);
 }
+
+const ROLE_NAME: Record<Role, string> = { warmup: 'the warm-up', main: 'the run', rep: 'the reps', recovery: 'the recovery', finish: 'the faster finish', cooldown: 'the cool-down' };
 
 // -- totals -----------------------------------------------------------------------------------
 
@@ -388,6 +408,10 @@ export function fromWorkout(w: WorkoutV1, found: Efforts, hint: TemplateKey | Se
   if (steps.length === 1 && a && isRepeat(a)) {
     const set = setOf(a.steps[0], a.steps[1], a.times);
     if (set && a.steps.length <= 2) state = candidate(tempoOrIntervals(set), { set });
+  } else if (steps.length === 1 && a && !isRepeat(a) && a.note === 'Uphill') {
+    // Hills with one rep and no recovery: a repeat of 1 is flattened to its one step.
+    const set = setOf(a, undefined, 1);
+    if (set) state = candidate('hills', { set });
   } else if (steps.length === 1 && a && !isRepeat(a)) {
     const main = blockOf(a);
     if (main) {
@@ -403,7 +427,11 @@ export function fromWorkout(w: WorkoutV1, found: Efforts, hint: TemplateKey | Se
       const main = blockOf(a), set = setOf(b.steps[0], b.steps[1], b.times);
       if (main && set && b.steps.length <= 2) state = candidate('strides', { main, set });
     } else if (!isRepeat(a) && !isRepeat(b)) {
-      if (b.type === 'interval') {
+      if (b.type === 'interval' && b.note === 'Strides') {
+        // Strides with one rep and no recovery: the run, then the one stride (its note is what tells it from a faster finish).
+        const main = blockOf(a), set = setOf(b, undefined, 1);
+        if (main && set) state = candidate('strides', { main, set });
+      } else if (b.type === 'interval') {
         const main = blockOf(a), fin = blockOf(b);
         if (main && fin) state = candidate('long', { main, finish: { ...fin, on: true } });
       } else {
@@ -411,6 +439,10 @@ export function fromWorkout(w: WorkoutV1, found: Efforts, hint: TemplateKey | Se
         if (set) state = candidate(tempoOrIntervals(set), { set });
       }
     }
+  } else if (steps.length === 3 && a && b && steps[2] && !isRepeat(a) && !isRepeat(b) && !isRepeat(steps[2]) && b.note === 'Strides') {
+    // Strides with one rep and its recovery: the run, the stride, the recovery.
+    const main = blockOf(a), set = setOf(b, steps[2], 1);
+    if (main && set) state = candidate('strides', { main, set });
   }
   if (!state) return null;
   const again = receivedOrNull(toWorkout(state, found));

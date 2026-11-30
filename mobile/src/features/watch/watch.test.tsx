@@ -11,7 +11,8 @@ import { findSession, type Watch } from '../plan/model';
 import { DiffView } from './DiffView';
 import type { Proposal } from './model';
 import { fixtureProposal, MEDICAL, sendProposal, unwatchProposal } from './proposals';
-import { ConfirmSheet, LifeSheet } from './Sheets';
+import { ConfirmSheet, LifeSheet, SendToast } from './Sheets';
+import { WatchStatus } from '../../ui/session/WatchStatus';
 import type { Connection } from './transport';
 import { WatchCard } from './WatchCard';
 
@@ -224,5 +225,18 @@ describe(`Send states on ${os}`, () => {
   it.each(['not_sent', 'sending', 'changed_pending_sync', 'on_watch', 'failed'] as const)('%s carries no live region', async (state) => {
     const { toJSON } = await draw({ state, at: '20:14' }, { error: 'Not sent. Garmin didn’t answer.' });
     expect(nodes(toJSON()).filter((n) => n.props.accessibilityLiveRegion).map((n) => n.type)).toEqual([]);
+  });
+});
+
+describe(`The send toast and the watch status at large text on ${Platform.OS}`, () => {
+  it('the toast wraps, so "Remove from watch" drops under the question and is never cut at the edge', async () => {
+    await render(<ThemeProvider initial="dark"><SendToast onRemove={jest.fn()} onDismiss={jest.fn()} /></ThemeProvider>);
+    expect(StyleSheet.flatten(screen.getByTestId('send-toast').props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    expect(StyleSheet.flatten(screen.getByTestId('toast-remove').props.style).flexShrink).toBe(1);
+  });
+  it('the status words shrink to the room they have, instead of running off the screen', async () => {
+    await render(<ThemeProvider initial="dark"><WatchStatus state="changed_pending_sync" at={null} /></ThemeProvider>);
+    expect(StyleSheet.flatten(screen.getByText('Changed · arrives at next sync').props.style).flexShrink).toBe(1);
+    expect(StyleSheet.flatten(screen.getByTestId('watch-changed_pending_sync').props.style).maxWidth).toBe('100%');
   });
 });

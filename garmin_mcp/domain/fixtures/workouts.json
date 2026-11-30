@@ -5734,6 +5734,96 @@
     "problems": []
    }
   ],
+  "validationNamed": [
+   {
+    "key": "finish_no_hr",
+    "strict": true,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Long run",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 16000,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "distance_meters": 4000,
+       "hr": null
+      }
+     ]
+    },
+    "names": [
+     {
+      "path": [
+       1
+      ],
+      "name": "the faster finish"
+     }
+    ],
+    "problems": [
+     {
+      "path": [
+       1
+      ],
+      "code": "no_target",
+      "field": "target",
+      "step": "the faster finish",
+      "message": "Set a heart rate for the faster finish."
+     }
+    ]
+   },
+   {
+    "key": "finish_no_length",
+    "strict": true,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Long run",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 16000,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "pace": [
+        "4:51",
+        "4:57"
+       ]
+      }
+     ]
+    },
+    "names": [
+     {
+      "path": [
+       1
+      ],
+      "name": "the faster finish"
+     }
+    ],
+    "problems": [
+     {
+      "path": [
+       1
+      ],
+      "code": "no_end",
+      "field": "length",
+      "step": "the faster finish",
+      "message": "Set a length for the faster finish."
+     }
+    ]
+   }
+  ],
   "paceBounds": [
    {
     "pace": "4:05",

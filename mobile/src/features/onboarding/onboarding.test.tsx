@@ -471,7 +471,7 @@ describe('the plan reveal', () => {
     await render(wrap(<RevealView r={CASES.reveal_empty} coach={false} brand onSend={() => {}} />));
     expect(screen.queryByTestId('predicted')).toBeNull();
     expect(screen.getByLabelText('Target, 3:15')).toBeTruthy();
-    expect(screen.getByTestId('because')).toHaveTextContent('Phases follow from your 20 weeks. No prediction without a recent race; paces use a 10K of 45:00 for now.');
+    expect(screen.getByTestId('because')).toHaveTextContent('Phases follow from your 20 weeks. Some weeks, from week 1, run longer than a gradual build, because every run has a least length. No prediction without a recent race; paces use a 10K of 45:00 for now.');
   });
   it('step 3 of 3, with the server\'s kicker', async () => {
     await render(wrap(<RevealView r={CASES.reveal} coach={false} brand onSend={() => {}} />));
