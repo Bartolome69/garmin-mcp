@@ -15,6 +15,7 @@ everyone outside CHAT_PILOT_USER_IDS.
 from __future__ import annotations
 
 import asyncio
+from contextvars import ContextVar
 from zoneinfo import ZoneInfo
 import hashlib
 import json
@@ -31,7 +32,7 @@ from urllib.parse import quote
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 
-from . import analysis, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, run_view, store, training_plan
+from . import analysis, units, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, run_view, store, training_plan
 from . import plan as plan_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -2792,10 +2793,26 @@ def _build() -> str:
 APP_BUILD = _build()
 
 
+# Set per app request by the hosted server (Nov 30): whether the person's Garmin is set to
+# miles, so the sentences the app's answers carry say miles too.
+_APP_MILES = units.MILES  # one flag for the app's text (_json) and for what the run screen draws (units.py)
+
+
+def use_app_miles(value: bool):
+    return units.use(value)
+
+
+def reset_app_miles(token) -> None:
+    units.reset(token)
+
+
 def _json(body: Any, status: int = 200) -> JSONResponse:
     if isinstance(body, dict) and body.get("error") and status == 200:
         status = 502
-    return JSONResponse(body, status_code=status, headers={"Cache-Control": "no-store", "X-Daash-Build": APP_BUILD})
+    if _APP_MILES.get():
+        body = share_mod.miles_json(body)
+    return JSONResponse(body, status_code=status, headers={
+        "Cache-Control": "no-store", "X-Daash-Build": APP_BUILD, "X-Daash-Units": "mi" if _APP_MILES.get() else "km"})
 
 
 def _day(request: Request) -> str | None:

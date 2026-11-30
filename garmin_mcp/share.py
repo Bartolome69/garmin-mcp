@@ -376,8 +376,18 @@ def run_caption(details: dict[str, Any], planned: dict[str, Any] | None = None, 
     return caption(run_payload(details, planned, miles) or {})
 
 
-_KM_TEXT = re.compile(r"(?<![\w/])(\d+(?:\.\d+)?) km(?![\w/])")
+_NUM = r"\d+(?:\.\d+)?"
+_KM_TEXT = re.compile(rf"(?<![\w/])({_NUM}) km(?![\w/])")
 _PACE_TEXT = re.compile(r"\b(\d{1,2}):(\d{2}) ?/km\b")
+_SECS_TEXT = re.compile(rf"(?<![\w/])({_NUM}) s/km\b")
+# Figures that carry their unit once, on the second: "49 of 66 km", "20\u201332 km", "on course for 69".
+_OF_TEXT = re.compile(rf"(?<![\w/])({_NUM}) of ({_NUM}) km(?![\w/])")
+_RANGE_TEXT = re.compile(rf"(?<![\w/])({_NUM})([\u2013-])({_NUM}) km(?![\w/])")
+_COURSE_TEXT = re.compile(rf"(on course for )({_NUM})(?![\d.]| ?(?:km|mi)\b)")
+
+
+def _mi(value: str) -> str:
+    return f"{float(value) / KM_PER_MI:.1f}".rstrip("0").rstrip(".")
 
 
 def miles_text(text: Any) -> Any:
@@ -390,11 +400,30 @@ def miles_text(text: Any) -> Any:
     if not isinstance(text, str):
         return text
 
-    def distance(m: re.Match) -> str:
-        return f"{float(m.group(1)) / KM_PER_MI:.1f}".rstrip("0").rstrip(".") + " mi"
-
     def pace(m: re.Match) -> str:
         secs = round((int(m.group(1)) * 60 + int(m.group(2))) * KM_PER_MI)
         return f"{secs // 60}:{secs % 60:02d} /mi"
 
-    return _PACE_TEXT.sub(pace, _KM_TEXT.sub(distance, text))
+    if "km" in text:  # a figure with no unit of its own is only a km figure beside one that has
+        text = _COURSE_TEXT.sub(lambda m: m.group(1) + _mi(m.group(2)), text)
+    text = _OF_TEXT.sub(lambda m: f"{_mi(m.group(1))} of {_mi(m.group(2))} mi", text)
+    text = _RANGE_TEXT.sub(lambda m: f"{_mi(m.group(1))}{m.group(2)}{_mi(m.group(3))} mi", text)
+    text = _KM_TEXT.sub(lambda m: f"{_mi(m.group(1))} mi", text)
+    text = _SECS_TEXT.sub(lambda m: f"{round(float(m.group(1)) * KM_PER_MI)} s/mi", text)
+    return _PACE_TEXT.sub(pace, text)
+
+
+# Keys whose strings are somebody's own words, not Daash's: session and workout names
+# ("3 x 1 km"), which the watch shows as they are written.
+_OWN_WORDS = {"name", "n", "workout_name", "activity_name", "session", "title_raw"}
+
+
+def miles_json(value: Any, key: str | None = None) -> Any:
+    """miles_text through a whole answer: every sentence Daash wrote, none of the names."""
+    if isinstance(value, str):
+        return value if key in _OWN_WORDS else miles_text(value)
+    if isinstance(value, dict):
+        return {k: miles_json(v, k) for k, v in value.items()}
+    if isinstance(value, list):
+        return [miles_json(v, key) for v in value]
+    return value
