@@ -14,6 +14,7 @@
 //
 // The tokens come from Daash's own sign-in (api/auth.ts) and refresh by themselves
 // (api/tokens.ts): early when the access token is about to run out, and once after a 401.
+import { localToday } from '../data/today';
 import { API_BASE } from './base';
 import { ApiError, NotSignedIn, Offline, ReconnectNeeded, SERVER_TROUBLE, TimedOut } from './errors';
 import { getFreshToken, readTokens, recoverFrom401 } from './tokens';
@@ -67,7 +68,8 @@ async function once<T>(path: string, opts: Opts, retried = false): Promise<T> {
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       method,
-      headers: { Authorization: `Bearer ${token}`, 'X-Daash-Layout': 'native', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
+      // X-Daash-Today: the phone's own date, so the server works out "today" for the runner's day (it uses it within a day of its own clock).
+      headers: { Authorization: `Bearer ${token}`, 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     }).catch(() => { throw controller.signal.aborted ? new TimedOut() : new Offline(); });

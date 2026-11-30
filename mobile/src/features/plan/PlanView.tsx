@@ -12,6 +12,7 @@ import { BlockView } from './BlockView';
 import type { PlanVM } from './model';
 import type { Pending } from './PlanProvider';
 import { PlanTabs, type PlanTab } from './PlanTabs';
+import { hasSummary } from './summary';
 import { TrendsView } from './TrendsView';
 import { WeekView, type WeekActions } from './WeekView';
 
@@ -39,6 +40,8 @@ export function PlanView({ vm, tab, onTab, index, onIndex, pending, proposalText
   const { colors } = useTheme();
   const [dragging, setDragging] = useState(false);
   const deciding = pending?.kind === 'warn' || !!proposalText;
+  // The plan in one object, when the payload has it (an older server's doesn't).
+  const plan = hasSummary(vm.plan) ? vm.plan : null;
   const tabs = <PlanTabs value={tab} onChange={onTab} os={os} />;
   return (
     <View testID="plan" style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -60,9 +63,9 @@ export function PlanView({ vm, tab, onTab, index, onIndex, pending, proposalText
             <WeekView vm={vm} index={index} onIndex={onIndex} pending={pending} proposalText={proposalText} width={width} os={os} brand={brand}
               actions={actions} onDragging={setDragging} />
           ) : tab === 'Block' ? (
-            <BlockView block={vm.block} onChange={actions.change} plus={plus} onPlanStyles={() => actions.plus('plan_styles')} />
+            <BlockView block={vm.block} plan={plan} onChange={actions.change} plus={plus} onPlanStyles={() => actions.plus('plan_styles')} />
           ) : (
-            <TrendsView vm={vm.trends} plus={plus} onTrim={actions.trim} onPlus={() => actions.plus('trend')} />
+            <TrendsView vm={vm.trends} plan={plan} plus={plus} onTrim={actions.trim} onPlus={() => actions.plus('trend')} />
           )}
         </View>
       </ScrollView>

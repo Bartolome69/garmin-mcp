@@ -5,6 +5,7 @@
 import { mmss } from '../../domain/format';
 import { paces } from '../../domain/paces';
 import type { Basis } from '../plan/model';
+import type { PlanSummary } from '../plan/summary';
 import type { SessionType } from '../today/model';
 import type { WorkoutV1 } from '../builder/model';
 
@@ -26,7 +27,7 @@ export type RevealSession = {
 };
 export type Reveal = {
   kicker: string;                // "Your plan · 20 weeks"
-  title: string;                 // "London Marathon, Sat 24 Apr"
+  title: string;                 // "London Marathon, Sun 25 Apr"
   phases: { label: string; weeks: number }[];
   predicted: string | null;
   target: string | null;
@@ -37,6 +38,8 @@ export type Reveal = {
   week1: RevealSession[];
   /** Coach on only, from the server: why this shape. Never a number of its own. */
   coachNote?: string | null;
+  /** The plan in one object, the same as on Plan and Today. Absent from an older server: then the fields above are what's shown. */
+  plan?: PlanSummary | null;
 };
 /** Where week 1's first session is: the watch queue's state, in the words this screen needs. */
 export type Landing =
@@ -100,7 +103,7 @@ const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '
 
 /** A race day as typed: "2027-04-24", "24/04/2027" (day first) or "24 Apr 2027". ISO, or null when it isn't a real day. */
 export function parseRaceDate(text: string): string | null {
-  // A weekday in front ("Sat 24 Apr 2027", as the goal step shows a date it read) is fine.
+  // A weekday in front ("Sun 25 Apr 2027", as the goal step shows a date it read) is fine.
   const t = text.trim().toLowerCase().replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+/, '');
   let y: number; let m: number; let d: number;
   let r: RegExpExecArray | null;
@@ -141,9 +144,4 @@ export function goalValid(g: Goal | null, today: string): boolean {
   if (g.kind === 'fit') return true;
   return g.name.trim().length > 0 && g.km > 0 && parseRaceDate(g.date) === g.date && g.date > today
     && (g.target == null || raceSeconds(g.target, g.km) != null);
-}
-
-/** Today on this phone, as YYYY-MM-DD in its own time zone. */
-export function localToday(now: Date = new Date()): string {
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }

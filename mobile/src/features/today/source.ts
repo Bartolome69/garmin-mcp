@@ -1,22 +1,15 @@
 import { getJson } from '../../api/client';
-import { PERSONA_TODAY, PERSONA_TODAY_COACH } from './fixture';
+import { sampleData } from '../../data/sample';
+import { localToday } from '../../data/today';
+import { sampleToday } from '../sample/today';
 import type { TodayVM } from './model';
-import { fixturesOn } from '../../data/sample';
 
 /**
  * Today from the live API: GET /app/api/v1/today (?coach=1), the TodayVM the server builds
- * from the engines in garmin_mcp/domain/ (docs/native-app/API_INVENTORY.md). Development
- * builds and sample data (data/sample.ts) fall back to the persona; a preview or store build
- * says why it can't answer instead.
+ * from the engines in garmin_mcp/domain/ (docs/native-app/API_INVENTORY.md). With sample data
+ * (data/sample.ts) it is the sample runner's day, dated from the device. With a token it is the
+ * server's answer or the error: never the sample.
  */
-
 export function todaySource(coach: boolean): () => Promise<TodayVM> {
-  return async () => {
-    try {
-      return await getJson<TodayVM>(`/app/api/v1/today${coach ? '?coach=1' : ''}`);
-    } catch (err) {
-      if (fixturesOn()) return coach ? PERSONA_TODAY_COACH : PERSONA_TODAY;
-      throw err;
-    }
-  };
+  return async () => (sampleData() ? sampleToday(localToday(), coach) : getJson<TodayVM>(`/app/api/v1/today${coach ? '?coach=1' : ''}`));
 }

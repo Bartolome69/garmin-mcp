@@ -16,7 +16,8 @@ import { useWatch } from '../../../features/watch/WatchProvider';
 import { useFlags } from '../../../flags/FlagsProvider';
 import { MIN_TOUCH } from '../../../ui/Button';
 import { Text } from '../../../ui/Text';
-import { fixturesOn } from '../../../data/sample';
+import { sampleData } from '../../../data/sample';
+import { localToday } from '../../../data/today';
 
 
 export default function BuilderScreen() {
@@ -28,7 +29,7 @@ export default function BuilderScreen() {
   const focused = useIsFocused();
   const vm = plan.shown;
   const replacing = id && vm ? findSession(vm, id) : null;
-  const b = useBuilder({ vm, today: vm?.today ?? new Date().toISOString().slice(0, 10), replacing });
+  const b = useBuilder({ vm, today: vm?.today ?? localToday(), replacing });
   const [submitted, setSubmitted] = useState<string | null>(null);
   const closed = useRef(false);
 
@@ -63,7 +64,7 @@ export default function BuilderScreen() {
       <BuilderView
         {...b.view}
         coach={flags.coach_enabled}
-        coachNote={flags.coach_enabled && fixturesOn() ? devCoachNote(vm, b.built, b.day) : null}
+        coachNote={flags.coach_enabled && sampleData() ? devCoachNote(vm, b.built, b.day) : null}
         onSave={save}
         brand={focused}
       />

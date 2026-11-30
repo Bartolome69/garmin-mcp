@@ -4,7 +4,7 @@ import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-route
 import { useEffect } from 'react';
 import { Pressable } from 'react-native';
 
-import { localToday } from '../../features/onboarding/model';
+import { localToday } from '../../data/today';
 import { useOnboarding } from '../../features/onboarding/OnboardingProvider';
 import { GoalStep } from '../../features/onboarding/views';
 import { MIN_TOUCH } from '../../ui/Button';

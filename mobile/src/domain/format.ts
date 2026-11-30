@@ -34,3 +34,22 @@ export function addDays(iso: string, n: number): string {
   const { y, m, d } = parseDate(iso);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
+
+/**
+ * A finish time as runners say it, the one way every screen writes a predicted or target
+ * time: hours and minutes from an hour up ("3:20", "1:52"), minutes and seconds below
+ * ("24:38"). Whole seconds first (half up), then the seconds of an hour-plus time are
+ * dropped, never rounded up: 3:20:59 is "3:20". The twin of model.finish_time, held to
+ * garmin_mcp/domain/fixtures/times.json.
+ */
+export function finishTime(seconds: number): string {
+  const total = roundHalfUp(seconds);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  if (total >= 3600) return `${Math.floor(total / 3600)}:${pad(Math.floor((total % 3600) / 60))}`;
+  return `${Math.floor(total / 60)}:${pad(total % 60)}`;
+}
+
+/** "Sun 25 Apr": a day with its own weekday, printed from the date and nothing else. */
+export function dayDate(iso: string): string {
+  return `${DAYS[weekday(iso)]} ${shortDate(iso)}`;
+}

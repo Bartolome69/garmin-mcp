@@ -168,14 +168,12 @@ export function ConnectionsView({ vm, asked, actions, os = Platform.OS, updated 
  * providers the runner has connected (model needsReconnect), and only the first has the
  * screen's one brand fill; a second one's Reconnect is a plain button.
  */
-export function YouView({ vm, brand, actions, children, plus, top, settings }: {
+export function YouView({ vm, brand, actions, children, plus, settings }: {
   vm: ConnectionsVM | null; brand: boolean; actions: { connections: () => void; reconnect: (p: Provider) => void };
   /** You's other sections (the Coach and Training preferences, milestone 11), after Connections. */
   children?: React.ReactNode;
   /** You's Plus section (the YouPlus board). */
   plus?: React.ReactNode;
-  /** Above everything: the "Sample data" label when it shows. */
-  top?: React.ReactNode;
   /** Activities, settings, privacy, help and Sign out, last (milestone 12). */
   settings?: React.ReactNode;
 }) {
@@ -184,7 +182,6 @@ export function YouView({ vm, brand, actions, children, plus, top, settings }: {
   return (
     <ScrollView testID="you" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ ...READABLE, padding: 16, gap: 10 }}>
-      {top}
       {broken.map((p, i) => (
         <Card key={p.key} testID={`trust-${p.key}`} style={{ gap: 8, borderWidth: 1, borderColor: colors.warning }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

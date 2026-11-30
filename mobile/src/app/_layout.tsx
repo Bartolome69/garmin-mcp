@@ -12,7 +12,7 @@ import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { getJson } from '../api/client';
-import { resolveSampleData, sampleData } from '../data/sample';
+import { resolveSampleData, sampleData, useSampleData } from '../data/sample';
 import { openDb } from '../db/expo';
 import { DbContext } from '../db/DbContext';
 import { kv } from '../db/kv';
@@ -22,6 +22,7 @@ import { EntitlementsProvider } from '../features/plus/EntitlementsProvider';
 import { WatchToast } from '../features/watch/WatchToast';
 import { WatchProvider } from '../features/watch/WatchProvider';
 import { ThemeProvider, useTheme, type Appearance } from '../theme/ThemeProvider';
+import { AppFrame, SessionGate } from '../ui/SessionGate';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -58,25 +59,30 @@ export default function RootLayout() {
   const ready = (fontsLoaded || !!fontError) && appearance !== null && sampleKnown;
   useEffect(() => { if (ready) SplashScreen.hideAsync().catch(() => {}); }, [ready]);
 
-  const flagsStore = useMemo<FlagsStore | undefined>(() => db
+  // Sample data is never kept on the phone (db/DbContext.tsx): its flags and Coach choice aren't either.
+  const sample = useSampleData();
+  const flagsStore = useMemo<FlagsStore | undefined>(() => db && !sample
     ? { load: () => kv(db).get(FLAGS_KEY), save: (raw) => kv(db).set(FLAGS_KEY, raw) }
-    : undefined, [db]);
-  const coachChoice = useMemo<CoachChoiceStore | undefined>(() => db
+    : undefined, [db, sample]);
+  const coachChoice = useMemo<CoachChoiceStore | undefined>(() => db && !sample
     ? { load: () => kv(db).get<boolean>(COACH_OFF_KEY), save: (off) => kv(db).set(COACH_OFF_KEY, off) }
-    : undefined, [db]);
+    : undefined, [db, sample]);
 
   if (!ready) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <DbContext.Provider value={db}>
         <ThemeProvider initial={appearance} onChange={(a) => { if (db) kv(db).set(APPEARANCE_KEY, a); }}>
-          <FlagsProvider store={flagsStore} fetcher={flagsFetcher} choice={coachChoice}>
-            <EntitlementsProvider>
-              <WatchProvider>
-                <Root />
-              </WatchProvider>
-            </EntitlementsProvider>
-          </FlagsProvider>
+          {/* Sample data on or off (a sign-in, a sign-out): everything below starts again, in the new mode. */}
+          <SessionGate>
+            <FlagsProvider store={flagsStore} fetcher={flagsFetcher} choice={coachChoice}>
+              <EntitlementsProvider>
+                <WatchProvider>
+                  <Root />
+                </WatchProvider>
+              </EntitlementsProvider>
+            </FlagsProvider>
+          </SessionGate>
         </ThemeProvider>
       </DbContext.Provider>
     </GestureHandlerRootView>
@@ -86,7 +92,7 @@ export default function RootLayout() {
 function Root() {
   const { scheme, colors } = useTheme();
   return (
-    <>
+    <AppFrame>
       <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="(tabs)" />
@@ -104,6 +110,6 @@ function Root() {
         }} />
       </Stack>
       <WatchToast />
-    </>
+    </AppFrame>
   );
 }

@@ -8,7 +8,10 @@
 // Kept on the phone in SQLite (memory_items, milestone 1's table).
 // TODO(server): GET/PUT/DELETE /app/api/v1/memory, so the Coach reads them (with the
 // last 14 days of the thread) and plans use the preferences; until then they stay here.
+import { localToday } from '../../data/today';
 import type { Db } from '../../db/types';
+import { addDays, dayDate, shortDate } from '../../domain/format';
+import { sampleRace } from '../sample/race';
 
 export type MemoryKind = 'goal' | 'days' | 'injury' | 'preferences' | 'travel' | 'tone' | 'note';
 export type MemoryItem = { id: string; kind: MemoryKind; text: string; source: 'you' | 'chat'; createdAt: number; updatedAt: number };
@@ -74,12 +77,15 @@ export function sqlMemoryStore(db: Db): MemoryStore {
 
 /** The design's persona (build prompt, section 16), for development builds only. */
 export function personaMemory(now: number): MemoryItem[] {
+  // Dated from the device's day, and the race on its own date (features/sample/race.ts).
+  const today = localToday();
+  const race = sampleRace(today);
   const item = (id: string, kind: MemoryKind, text: string, source: 'you' | 'chat' = 'you'): MemoryItem =>
     ({ id, kind, text, source, createdAt: now, updatedAt: now });
   return [
-    item('persona-goal', 'goal', 'London Marathon · Sat 24 Apr · 3:15'),
+    item('persona-goal', 'goal', `${race.name} · ${dayDate(race.date)} · ${race.target}`),
     item('persona-days', 'days', '6 a week · long run Sunday with the crew'),
-    item('persona-injury', 'injury', 'Left achilles · 12 Nov', 'chat'),
+    item('persona-injury', 'injury', `Left achilles · ${shortDate(addDays(today, -15))}`, 'chat'),
     item('persona-prefs', 'preferences', 'Mornings · km · no treadmill intervals'),
     item('persona-tone', 'tone', 'Short answers, numbers first'),
   ];

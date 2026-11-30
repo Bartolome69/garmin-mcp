@@ -1,6 +1,8 @@
 // Today's view model (build prompt, section 5.1): what the server sends, already
 // worked out by the engines (garmin_mcp/domain/), with the words to show. The app
 // draws it and never recomputes a number, so Coach on and off read the same numbers.
+import type { RevealSession } from '../onboarding/model';
+import { weekOf, type PlanSummary } from '../plan/summary';
 
 export type Decision = 'push' | 'hold' | 'back_off';
 export type SignalKey = 'sleep' | 'hrv' | 'load';
@@ -66,12 +68,30 @@ export type TodayOption = { kind: 'as_planned' | 'swap' | 'rest'; title: string;
 export type TodayVM = {
   date: string;
   kicker: string[];              // phrases: ["Fri 27 Nov", "Week 4 of 21"]; wrapped only between them
-  title: string;                 // "London in 148 days"
+  title: string;                 // "London in 149 days"
   readiness: Readiness;
   session: TodaySession | null;
   week: { doneKm: number; plannedKm: number; activeWeeks: number; days: WeekDay[] };
   options: TodayOption[];
+  /** The plan in one object, the same as on Plan and the reveal. Absent from an older server. */
+  plan?: PlanSummary | null;
+  /**
+   * Only when week 1 is after this week: when the plan starts, and what this week could hold
+   * until then (the sessions are an offer; nothing is sent without the confirm sheet).
+   */
+  planStart?: { date: string; label: string; fill: RevealSession[] } | null;
 };
+
+/**
+ * The kicker's phrases. When the payload carries the plan in one object, the week phrase is
+ * said from it (the same words as Block and the reveal); otherwise the server's phrases stand.
+ */
+export function kickerFor(vm: TodayVM): string[] {
+  if (!vm.plan) return vm.kicker;
+  const week = weekOf(vm.plan);
+  const rest = vm.kicker.filter((k) => !/^Week\s\d+\sof\s\d+$/.test(k.replace(/\u00a0/g, ' ')));
+  return week ? [...rest, week] : rest;
+}
 
 /** Join phrases so a line breaks only between them, never inside one. */
 export function kickerText(phrases: string[]): string {

@@ -4,7 +4,7 @@ import { useIsFocused, useRouter } from 'expo-router';
 
 import { BuilderView } from '../../features/builder/BuilderView';
 import { useBuilder } from '../../features/builder/useBuilder';
-import { localToday } from '../../features/onboarding/model';
+import { localToday } from '../../data/today';
 import { TryCard } from '../../features/onboarding/views';
 import { useFlags } from '../../flags/FlagsProvider';
 

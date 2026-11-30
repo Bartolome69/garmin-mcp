@@ -4,7 +4,7 @@ import { Alert, useWindowDimensions } from 'react-native';
 
 import { freshness } from '../../../data/freshness';
 import { EmptyPlan } from '../../../features/plan/EmptyPlan';
-import { findSession, weekIndexOf } from '../../../features/plan/model';
+import { findSession, trimWeek, weekIndexOf } from '../../../features/plan/model';
 import { proposalWords } from '../../../features/plan/moves';
 import { usePlan } from '../../../features/plan/PlanProvider';
 import type { PlanTab } from '../../../features/plan/PlanTabs';
@@ -76,7 +76,7 @@ export default function PlanScreen() {
         newWorkout: () => router.push('/plan/builder'),
         refresh: plan.refresh,
         trim: async () => {
-          const week = vm.trends.load.weeks.find((w) => w.trim);
+          const week = trimWeek(vm.trends.load.weeks);
           if (!week) return;
           try {
             const p = await watch.propose({ kind: 'trim', week: week.starts });

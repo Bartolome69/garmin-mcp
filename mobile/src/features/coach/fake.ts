@@ -7,16 +7,19 @@
 // and, where there is a decision, ends with the choice; none opens with "Your call"
 // (milestone 14; the server's prompts say the same).
 import { Offline } from '../../api/client';
-import { PERSONA_TODAY } from '../today/fixture';
-import RUNS from '../run/runs.fixture.json';
-import type { RunVM } from '../run/model';
+import { localToday } from '../../data/today';
+import { DAYS, parseDate, weekday } from '../../domain/format';
+import { SAMPLE_READINESS } from '../sample/readiness';
+import { sampleProposal } from '../sample/proposals';
+import { rawRuns, sampleRunOf } from '../sample/runs';
+import { sampleToday } from '../sample/today';
 import { CoachLimitReached, type CoachApi, type SendBody, type ThreadAnswer } from './api';
 import type { InlineChart, ServerMessage } from './model';
 import { ERROR_WORDS, type CoachEvent } from './sse';
 
 export const STARTERS = ['Why Back off?', 'How’s my week?', 'Should I still do the tempo?', 'Make it easier'];
 
-const hrv = PERSONA_TODAY.readiness.signals.find((s) => s.key === 'hrv')!.sheet;
+const hrv = SAMPLE_READINESS.signals.find((s) => s.key === 'hrv')!.sheet;
 const last7 = hrv.series.slice(-7) as number[];
 const NIGHTS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 const band = hrv.band!;
@@ -28,7 +31,8 @@ export const HRV_CHART: InlineChart = {
   summary: `HRV, last 7 nights: ${last7.join(', ')} ms. Below your range of ${band[0]} to ${band[1]} on the last ${below.length}.`,
 };
 
-const run = (RUNS as unknown as { cases: Record<string, RunVM> }).cases['2026-11-25-intervals'];
+// The intervals run's laps and series hold no dates, so the engine's own copy serves for the chart.
+const run = Object.values(rawRuns()).find((r) => r.type === 'intervals')!;
 const reps = run.laps.filter((l) => l.kind === 'work');
 const peaks = reps.map((l) => Math.max(...run.series.km.map((k, i) => (k >= l.fromKm && k <= l.toKm ? run.series.hr[i] ?? 0 : 0))));
 
@@ -52,9 +56,15 @@ export function scriptFor(body: SendBody): Script {
       text: `Rep pace averaged 4:01. Your peak heart rate on ${reps[last].label.toLowerCase()} was ${peaks[last]}, ${peaks[last] - peaks[last - 1]} bpm above ${reps[last - 1].label.toLowerCase()}.` };
   }
   if (/easier|make it/.test(t)) {
+    // The change the sample plan would make today, so the reply says what the confirm will list.
+    const change = (() => { try { return sampleProposal({ kind: 'easier' }, false, localToday()); } catch { return null; } })();
+    const op = change?.ops[0];
+    if (!op?.after) {
+      return { tools: [['get_plan', 'Reading your plan']], text: 'Nothing hard is planned today, so there is nothing to make easier.' };
+    }
     return { tools: [['get_plan', 'Reading your plan']],
-      text: 'I’ve proposed making today easier: the tempo becomes Easy 6 km. It’s waiting for your confirm.',
-      pending: { tool: 'easier', text: 'Make today easier: 3 × 2 km at threshold becomes Easy 6 km.', request: { kind: 'easier' } } };
+      text: `I’ve proposed making today easier: ${op.what} becomes ${op.after.title}. It’s waiting for your confirm.`,
+      pending: { tool: 'easier', text: `Make today easier: ${op.what} becomes ${op.after.title}.`, request: { kind: 'easier' } } };
   }
   if (/travel/.test(t)) {
     return { tools: [], memory: { kind: 'travel', text: 'Travelling 1 to 3 Dec' },
@@ -64,8 +74,9 @@ export function scriptFor(body: SendBody): Script {
     return { tools: [['get_readiness', 'Checking readiness'], ['get_sleep_data', 'Checking sleep']], chart: HRV_CHART,
       text: `HRV has been under your range of ${band[0]}–${band[1]} ms for two nights: ${last7.slice(-2).join(' and ')} ms. Sleep was 4:45, 2h under your usual. ${READINESS_CHOICE}` };
   }
+  const day = sampleToday(localToday(), false);
   return { tools: [['get_plan', 'Reading your plan']],
-    text: `This week you’ve run ${PERSONA_TODAY.week.doneKm} of ${PERSONA_TODAY.week.plannedKm} km planned. The tempo today and the long run on Sunday are what’s left.` };
+    text: `This week you’ve run ${day.week.doneKm} of ${day.week.plannedKm} km planned. ${day.session ? `Today is ${day.session.title}.` : 'Today is a rest day.'}` };
 }
 
 export type FakeCoachOptions = {
@@ -179,7 +190,9 @@ export class FakeCoach implements CoachApi {
 /** The persona's thread in a development build: one exchange about Wednesday's run, two days ago. */
 export function devThread(now: number): ServerMessage[] {
   const at = Math.floor(now / 1000) - 2 * 86_400;
-  const q: SendBody = { text: 'Why did rep 6 feel so much harder?', context: { kind: 'run', id: '2026-11-25-intervals', label: 'About · Wed 25 · 6 × 800 m' } };
+  const ran = sampleRunOf(localToday(), 'intervals');
+  const q: SendBody = { text: 'Why did rep 6 feel so much harder?',
+    context: { kind: 'run', id: ran?.id ?? '', label: ran ? `About · ${DAYS[weekday(ran.date)]} ${parseDate(ran.date).d} · 6 × 800 m` : 'About · 6 × 800 m' } };
   const s = scriptFor(q);
   return [
     { id: 1, role: 'user', text: q.text, status: 'sent', at, context: q.context },

@@ -1,21 +1,25 @@
-// Sample data: the London persona's fixtures. Used:
-//   - in development builds (__DEV__): a fallback when the server can't answer;
-//   - when the bundle was made with EXPO_PUBLIC_DAASH_FIXTURE=1 (eas.json's "sample"
-//     profile, on its own "sample" channel);
-//   - in the store Expo Go app when nobody is signed in on this phone (the owner's test
-//     setup: an EAS update opened in Expo Go, which is a production bundle).
-// In the last two the app says so ("Sample data" on Today and You), so test numbers are
-// never mistaken for real ones, and the onboarding's sign-in wall is skipped. A signed-in
-// phone in Expo Go uses the real paths, as a store build does.
+// Sample data: the London persona, dated from the device's own day (features/sample/).
 //
-// Never in a preview or production build: a build on the "preview" or "production"
-// channel ignores the flag, so neither an APK built with it by mistake nor an update
-// published with it can open a fresh install on the persona. Those builds start the
-// new-runner flow (welcome, then Daash's sign-in) against the live API, and a screen
-// whose answer can't come says why, never with sample numbers.
+// ONE switch for the whole app, decided again whenever the sign-in state changes, never per
+// screen and never only at launch:
+//   sample data  =  no token on this phone, and the build may show a sample:
+//                   a development build, the "sample" profile (EXPO_PUBLIC_DAASH_FIXTURE=1),
+//                   or the store Expo Go app (an EAS update opened in it).
+// Never in a preview or production build (channels in eas.json): those start the new-runner
+// flow against the live API, and a screen whose answer can't come says why.
+//
+// While it is on the app says so ("Sample data", on every screen, from the root), nothing the
+// sample shows is written to the phone (db/DbContext.tsx answers no database), and the watch
+// is a stand-in. The moment a token is on the phone (sign-in) it is off: every screen asks the
+// server, a failure shows that screen's own error or empty state and never a sample number,
+// and the badge is gone. Signing out (or a refused token) turns it on again where the build
+// allows. The root layout remounts everything under it on each change (ui/SessionGate.tsx), so
+// no provider keeps the other mode's state.
 import { isRunningInExpoGo } from 'expo';
+import { useSyncExternalStore } from 'react';
 
 import { accessToken } from '../api/client';
+import { onAuthChange } from '../api/tokens';
 
 const FIXTURE_ENV = process.env.EXPO_PUBLIC_DAASH_FIXTURE === '1';
 
@@ -46,17 +50,47 @@ let expoGoForTests: boolean | null = null;
 /** Tests only: pretend to be (or not be) in Expo Go; null goes back to asking. */
 export function setExpoGoForTests(on: boolean | null): void { expoGoForTests = on; }
 
-// Whether a token was on this phone at launch, once read. Unknown counts as not signed in.
-let signedInAtLaunch: boolean | null = null;
+// Whether a token is on this phone: read once at launch, then kept by api/tokens.ts. Unknown counts as not signed in.
+let signedIn = false;
 // Tests set the mode directly.
 let forced: boolean | null = null;
+const listeners = new Set<() => void>();
+let last: boolean | null = null;
 
 /** The app is showing sample data, and says so. */
 export function sampleData(): boolean {
   if (forced != null) return forced;
   if (REAL_CHANNELS.includes(buildChannel() ?? '')) return false;
-  return fixtureEnv() || (inExpoGo() && signedInAtLaunch !== true);
+  return !signedIn && (fixtureEnv() || inExpoGo() || devBuild());
 }
+
+/** Tell whoever listens when the answer changed (a sign-in, a sign-out, a test's switch). */
+function emit() {
+  const now = sampleData();
+  if (now === last) return;
+  last = now;
+  for (const cb of [...listeners]) cb();
+}
+
+/** For useSyncExternalStore and the root layout: told when sample data turns on or off. */
+export function subscribeMode(cb: () => void): () => void {
+  last ??= sampleData();
+  listeners.add(cb);
+  return () => { listeners.delete(cb); };
+}
+
+/** The mode, as a hook: a component that draws or reads differently in sample mode redraws when it changes. */
+export function useSampleData(): boolean {
+  return useSyncExternalStore(subscribeMode, sampleData, sampleData);
+}
+
+/** A token arrived or went (api/tokens.ts calls this on every change). */
+export function setSignedIn(on: boolean): void {
+  if (signedIn === on) return;
+  signedIn = on;
+  emit();
+}
+onAuthChange(setSignedIn);
 
 /** Whether this bundle was made with EXPO_PUBLIC_DAASH_FIXTURE=1. Tests can pretend. */
 export function fixtureEnv(): boolean {
@@ -65,11 +99,6 @@ export function fixtureEnv(): boolean {
 let fixtureForTests: boolean | null = null;
 /** Tests only: pretend the bundle was (or wasn't) made with the flag; null goes back to the real one. */
 export function setFixtureEnvForTests(on: boolean | null): void { fixtureForTests = on; }
-
-/** Sources may fall back to the fixtures: development builds, and sample data. */
-export function fixturesOn(): boolean {
-  return devBuild() || sampleData();
-}
 
 /** __DEV__, which tests can turn off to be a release build. */
 export function devBuild(): boolean {
@@ -81,12 +110,13 @@ export function setDevBuildForTests(on: boolean | null): void { devForTests = on
 
 /** Read once at launch, before the providers mount (the root layout waits for it). */
 export async function resolveSampleData(read: () => Promise<string | null> = accessToken): Promise<boolean> {
-  signedInAtLaunch = !!(await read().catch(() => null));
+  setSignedIn(!!(await read().catch(() => null)));
   return sampleData();
 }
 
-/** Tests only: force sample data on or off; null goes back to the real rule. */
-export function setSampleDataForTests(on: boolean | null, signedIn: boolean | null = null): void {
+/** Tests only: force sample data on or off; null goes back to the real rule. `signedIn` sets whether a token is on the phone. */
+export function setSampleDataForTests(on: boolean | null, token: boolean | null = null): void {
   forced = on;
-  signedInAtLaunch = signedIn;
+  signedIn = token ?? false;
+  emit();
 }

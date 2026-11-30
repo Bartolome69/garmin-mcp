@@ -99,10 +99,10 @@ export function WidgetPreviews({ s, os = Platform.OS }: { s: WidgetSnapshot; os?
         <Updated s={s} />
       </Tile>
       {s.countdown ? (
-        <Tile testID="widget-countdown" label={`${s.countdown.race}, ${s.countdown.days} days, ${s.countdown.date}`}>
+        <Tile testID="widget-countdown" label={[s.countdown.race, `${s.countdown.days} days`, s.countdown.date].filter(Boolean).join(', ')}>
           <Text variant="caption" tone="muted" maxFontSizeMultiplier={1.2}>{s.countdown.race}</Text>
           <Text variant="largeTitle" numeric maxFontSizeMultiplier={1.2}>{String(s.countdown.days)}</Text>
-          <Text variant="caption" tone="muted" maxFontSizeMultiplier={1.2}>{`days · ${s.countdown.date}`}</Text>
+          <Text variant="caption" tone="muted" maxFontSizeMultiplier={1.2}>{s.countdown.date ? `days · ${s.countdown.date}` : 'days'}</Text>
           <Updated s={s} />
         </Tile>
       ) : null}

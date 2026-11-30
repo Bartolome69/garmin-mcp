@@ -7,10 +7,11 @@ import type { Freshness } from '../../data/freshness';
 import type { FailureKind } from '../../data/resource';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useRenderCount } from '../../ui/hooks';
-import { FailureBanner, LoadState, SampleDataLabel } from '../../ui/StateViews';
+import { FailureBanner, LoadState } from '../../ui/StateViews';
 import { Card } from '../../ui/Card';
 import { Text } from '../../ui/Text';
-import { kickerText, type SignalKey, type TodayVM } from './model';
+import { kickerFor, kickerText, type SignalKey, type TodayVM } from './model';
+import { PlanStartCard } from './PlanStartCard';
 import { ReadinessStrip } from './ReadinessStrip';
 import { SessionCard } from './SessionCard';
 import { WeekStrip } from './WeekStrip';
@@ -26,6 +27,8 @@ export type TodayActions = {
   how: () => void;
   askWhy: () => void;
   openSession: () => void;
+  /** "Fill this week", when the plan starts later: stages the offered sessions for the confirm. */
+  fillWeek?: () => void;
   /** A done day in the week strip: its run. */
   openRun?: (id: string) => void;
   refresh: () => void;
@@ -33,7 +36,7 @@ export type TodayActions = {
 
 // Memoised: the screen keeps its props the same while nothing Today shows changed (a watch-queue
 // tick for another day's session, a refresh that brought the same day), so it doesn't redraw.
-export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, fresh, refreshing, error, actions, sample = false, failure = null, provider = null, os = Platform.OS }: {
+export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, fresh, refreshing, error, actions, failure = null, provider = null, os = Platform.OS }: {
   vm: TodayVM;
   coach: boolean;
   /** false while a sheet is open over Today */
@@ -43,9 +46,6 @@ export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, 
   refreshing: boolean;
   error: string | null;
   actions: TodayActions;
-  /** Sample data is showing (data/sample.ts): the label sits in the kicker row, where the
-   *  time it was fetched would go, so it adds no height above the fold. */
-  sample?: boolean;
   /** Garmin sign-in lapsed or signed out: the banner, first thing inside the scroll view. */
   failure?: FailureKind | null;
   /** With failure 'reconnect': the provider the server named. */
@@ -68,8 +68,8 @@ export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, 
       <FailureBanner failure={failure} provider={provider} style={{ marginHorizontal: 0, marginTop: 0 }} onSignedIn={actions.refresh} />
       <View testID="today-header" style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-          <Text variant="kicker" tone="muted" testID="kicker" style={{ flex: 1 }}>{kickerText(vm.kicker)}</Text>
-          {sample ? <SampleDataLabel inline /> : fresh && (ios || !fresh.stale) ? (
+          <Text variant="kicker" tone="muted" testID="kicker" style={{ flex: 1 }}>{kickerText(kickerFor(vm))}</Text>
+          {fresh && (ios || !fresh.stale) ? (
             <Text variant="footnote" tone="muted" numeric testID="freshness">{fresh.label}</Text>
           ) : null}
         </View>
@@ -81,9 +81,11 @@ export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, 
       <ReadinessStrip readiness={vm.readiness} coach={coach} brand={brand} xl={xl}
         onSignal={actions.signal} onRecommended={actions.recommended} onOptions={actions.options}
         onHow={actions.how} onAskWhy={actions.askWhy} />
-      {vm.session ? <SessionCard session={vm.session} onOpen={actions.openSession} />
-        : <Card testID="session-card"><Text variant="headline">Rest day</Text>
-          <Text variant="footnote" tone="muted">Nothing planned today. Rest counts toward your active week.</Text></Card>}
+      {vm.session ? <SessionCard session={vm.session} onOpen={actions.openSession} /> : null}
+      {vm.planStart ? <PlanStartCard start={vm.planStart} planned={!!vm.session} onFill={() => actions.fillWeek?.()} />
+        : vm.session ? null
+          : <Card testID="session-card"><Text variant="headline">Rest day</Text>
+            <Text variant="footnote" tone="muted">Nothing planned today. Rest counts toward your active week.</Text></Card>}
       <WeekStrip week={vm.week} onRun={actions.openRun} />
     </ScrollView>
   );

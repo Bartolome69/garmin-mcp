@@ -20,6 +20,7 @@
 // TODO(server): /action takes {decision: "applied", batch} once the app has sent it.
 import { ApiError, API_BASE, getJson, NotSignedIn, Offline, postJson, TimedOut } from '../../api/client';
 import { getFreshToken, recoverFrom401 } from '../../api/tokens';
+import { localToday } from '../../data/today';
 import type { ContextTag, ServerMessage } from './model';
 import { createSseParser, toEvent, type CoachEvent } from './sse';
 
@@ -85,7 +86,7 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
       // never read the message, so one more try after a refresh can't ask the model twice.
       const post = async (token: string, controller: AbortController) => fetch(`${base}${CHAT}/send`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-Daash-Layout': 'native' },
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday() },
         body: JSON.stringify(body),
         signal: controller.signal,
       }).catch(() => { throw controller.signal.aborted ? new TimedOut() : new Offline(); });

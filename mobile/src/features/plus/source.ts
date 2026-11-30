@@ -1,28 +1,24 @@
 import { getJson, postJson } from '../../api/client';
 import { FREE, parseEntitlement, type Entitlement } from './entitlement';
 import type { Purchase } from './store';
-import { fixturesOn } from '../../data/sample';
+import { sampleData } from '../../data/sample';
 
 
 /**
  * The server's answer. TODO(server): GET /app/api/v1/entitlements answers
  * {tier, expires_at, source, since, will_renew, product_id}, from the receipts it
- * has checked with Apple and Google and from web subscriptions. Until it exists a
- * development build is Free (EXPO_PUBLIC_DAASH_PLUS=1 makes it Plus), so the
- * locks show; a release build keeps the cached answer and the features flags'
- * `plus`.
+ * has checked with Apple and Google and from web subscriptions. Until it exists the
+ * request fails and the app keeps the cached answer and the features flags' `plus`.
+ * With sample data the sample runner is Free (EXPO_PUBLIC_DAASH_PLUS=1 makes it Plus),
+ * so the locks show.
  */
 export async function fetchEntitlement(): Promise<Entitlement> {
-  try {
-    return parseEntitlement(await getJson<unknown>('/app/api/v1/entitlements'));
-  } catch (err) {
-    if (fixturesOn()) {
-      return process.env.EXPO_PUBLIC_DAASH_PLUS === '1'
-        ? { tier: 'plus', expiresAt: null, source: 'server', since: Date.UTC(2026, 10, 1), willRenew: true, productId: 'run.daash.plus.monthly' }
-        : FREE;
-    }
-    throw err;
+  if (sampleData()) {
+    return process.env.EXPO_PUBLIC_DAASH_PLUS === '1'
+      ? { tier: 'plus', expiresAt: null, source: 'server', since: Date.now(), willRenew: true, productId: 'run.daash.plus.monthly' }
+      : FREE;
   }
+  return parseEntitlement(await getJson<unknown>('/app/api/v1/entitlements'));
 }
 
 /**

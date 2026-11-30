@@ -7,6 +7,7 @@
 
 import type { Zone } from '../../domain/paces';
 import type { SessionType, StructurePart, WatchState } from '../today/model';
+import type { PlanSummary } from './summary';
 
 export type Watch = { state: WatchState; at: string | null };
 
@@ -68,7 +69,7 @@ export type Phase = { name: string; from: number; to: number; starts: string; fo
 
 export type BlockVM = {
   title: string;                 // "21 weeks to London"
-  raceDate: string;              // "Sat 24 Apr"
+  raceDate: string;              // "Sun 25 Apr"; empty with no dated goal race
   totalWeeks: number;
   currentWeek: number;
   phases: Phase[];
@@ -86,11 +87,21 @@ export type LoadWeek = {
   state: 'done' | 'current' | 'planned';
   over: boolean;
   trim: string | null;           // "Trim week 7"
+  /**
+   * The runner changed this week (a move, a swap, a skip, an easier day) since the plan
+   * was made. "Trim week N" is for those weeks only. Absent from an older server: then
+   * the server's own `trim` stands.
+   */
+  edited?: boolean;
 };
 
 export type TrendsVM = {
   load: { weeks: LoadWeek[]; caption: string; warning: string | null };
-  prediction: { race: string; today: string; target: string | null; basis: string } | null;
+  prediction: {
+    race: string; today: string; target: string | null; basis: string;
+    /** The same two times as seconds, from the one plan object. Absent from an older server. */
+    todaySeconds?: number | null; targetSeconds?: number | null;
+  } | null;
   /** Plus only: the server leaves it out for Free, and the app shows a locked preview instead. */
   trend: { points: { label: string; seconds: number }[]; target: number | null; start: string; projection: string } | null;
 };
@@ -104,7 +115,19 @@ export type PlanVM = {
   block: BlockVM | null;
   trends: TrendsVM;
   basis: Basis | null;           // the race the pace targets come from
+  /** The plan in one object (weeks, phases, peak, start, race day, predicted time). Absent from an older server. */
+  plan?: PlanSummary | null;
 };
+
+/**
+ * The week "Trim week N" is offered for: over its band AND changed by the runner. A week the
+ * generator made is never trimmed; `edited` is absent from an older server, whose own
+ * `trim` then stands.
+ */
+export const trimWeek = (weeks: LoadWeek[]): LoadWeek | null => weeks.find((w) => w.trim && w.edited !== false) ?? null;
+
+/** A week drawn as over the band (the warning colour): only one the runner changed. */
+export const flagged = (w: LoadWeek): boolean => w.over && w.edited !== false;
 
 export function allSessions(vm: PlanVM): PlanSession[] {
   return vm.weeks.flatMap((w) => w.days.flatMap((d) => d.sessions));
