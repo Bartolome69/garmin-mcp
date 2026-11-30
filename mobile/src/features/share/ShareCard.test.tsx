@@ -115,9 +115,9 @@ describe('the card\'s shape', () => {
     const m = shareCardOf(intervals(), { today: TODAY, units: 'km', targets: true });
     await render(<ThemeProvider initial="dark"><ShareCardPreview model={m} look="dark" /></ThemeProvider>);
     const box = StyleSheet.flatten(screen.getByTestId('share-preview').props.style);
-    // 390 wide window: (390 - 32) / 360
-    expect(box.width).toBeCloseTo(358);
-    expect(box.height).toBeCloseTo(358 * 1.25);
+    // 390 wide window, less 16 a side and the hairline: (390 - 34) / 360
+    expect(box.width).toBeCloseTo(356);
+    expect(box.height).toBeCloseTo(356 * 1.25);
     const inner = StyleSheet.flatten(screen.getByTestId('share-card').parent!.props.style);
     expect(inner.width).toBe(CARD.width);
   });

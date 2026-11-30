@@ -21,6 +21,8 @@ export function SessionCard({ session, onOpen, onShare }: { session: TodaySessio
         <WatchStatus state={session.watch.state} at={session.watch.at} />
         {onShare ? (
           <Button label="Share" small kind="tonal" icon="share" testID="share-today" onPress={onShare}
+            // Still a full-height target, but it adds no height to the card: Today's session card and This week stay above the fold.
+            style={{ marginVertical: -10 }}
             accessibilityLabel="Share today’s session as an image" />
         ) : null}
       </View>

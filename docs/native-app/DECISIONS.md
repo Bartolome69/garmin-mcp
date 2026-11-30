@@ -2275,6 +2275,8 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   its own, so the 10-rep session still fits). Today: "Share" in the session card's header row, and "Share tomorrow's
   run" (or "session" for strength and other) under the session or rest card when tomorrow is planned in the week
   strip. All are tonal or secondary: the screen's one red fill is untouched. Nothing in the confirm or send flows.
+  On Today the card's Share has a -10 pt vertical margin, so it is a full-height target that adds no height to the
+  card (a plain 44 pt button in the header row pushed This week 17 pt past the fold; `npm run layout` passes).
 - **One route, in the plan stack.** `(tabs)/plan/share` (`?id=` a session, or `?date=` the planned session that day,
   and `?where=session|today|tomorrow`). It lives in the plan stack because it reads the plan the stack holds; Today
   reaches it the way it reaches `/plan/session/[id]`. A modal on iOS and a card on Android, because the content is

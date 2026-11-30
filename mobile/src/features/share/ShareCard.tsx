@@ -16,6 +16,7 @@
 import type { ComponentRef, Ref } from 'react';
 import { Text as RNText, useWindowDimensions, View, type TextProps } from 'react-native';
 
+import { useTheme } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/tokens';
 import { TABULAR } from '../../theme/typography';
 import type { SessionType } from '../today/model';
@@ -109,11 +110,15 @@ export function ShareCard({ model, look, cardRef }: { model: ShareCardModel; loo
  */
 export function ShareCardPreview({ model, look, cardRef }: { model: ShareCardModel; look: Look; cardRef?: Ref<ComponentRef<typeof View>> }) {
   const { width } = useWindowDimensions();
-  const s = Math.min(1, Math.max(0.5, (Math.min(width, 680) - 32) / CARD.width));
+  const theme = useTheme();
+  const s = Math.min(1, Math.max(0.5, (Math.min(width, 680) - 34) / CARD.width));
   return (
-    <View testID="share-preview" style={{ alignSelf: 'center', width: CARD.width * s, height: CARD.height * s, overflow: 'hidden', borderRadius: 12 * s }}>
-      <View style={{ position: 'absolute', top: 0, left: 0, width: CARD.width, height: CARD.height, transform: [{ scale: s }], transformOrigin: 'top left' }}>
-        <ShareCard cardRef={cardRef} model={model} look={look} />
+    // A hairline round the preview, so a dark card still reads as a card on the dark screen (it is not part of the image).
+    <View style={{ alignSelf: 'center', borderWidth: 1, borderColor: theme.colors.hairline, borderRadius: 13 * s }}>
+      <View testID="share-preview" style={{ width: CARD.width * s, height: CARD.height * s, overflow: 'hidden', borderRadius: 12 * s }}>
+        <View style={{ position: 'absolute', top: 0, left: 0, width: CARD.width, height: CARD.height, transform: [{ scale: s }], transformOrigin: 'top left' }}>
+          <ShareCard cardRef={cardRef} model={model} look={look} />
+        </View>
       </View>
     </View>
   );
