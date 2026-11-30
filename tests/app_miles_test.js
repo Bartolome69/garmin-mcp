@@ -60,7 +60,7 @@ function helpers(miles) {
   const src = fs.readFileSync(path.join(DIR, "app.js"), "utf8");
   const block = src.slice(src.indexOf("const KM_PER_MI"), src.indexOf("async function api("));
   const store = { "daash-miles": miles ? "1" : "0" };
-  return new Function("localStorage", block + "; return { D, U };")({ getItem: (k) => store[k], setItem: (k, v) => { store[k] = v; } });
+  return new Function("localStorage", block + "; return { D, U, stepKm, typedKm };")({ getItem: (k) => store[k], setItem: (k, v) => { store[k] = v; } });
 }
 {
   console.log("the distance helper");
@@ -68,6 +68,12 @@ function helpers(miles) {
   check("in miles it converts numbers and number-strings to one decimal, and leaves a dash, a sentence and nothing alone",
     JSON.stringify([mi.D(16.09344), mi.D("12.5"), mi.D("–"), mi.D(null), mi.D(""), mi.D("a sentence"), mi.D(0), mi.U()])
     === JSON.stringify([10, 7.8, "–", null, "", "a sentence", 0, "mi"]));
+  check("a stepper in miles moves whole miles and holds km: 30 mi + 5 is 35 mi, 56.33 km; below zero stays workable",
+    mi.stepKm(48.28, 5) === 56.33 && mi.D(mi.stepKm(48.28, 5)) === 35 && mi.D(mi.stepKm(mi.stepKm(48.28, 5), -1)) === 34
+    && mi.stepKm(0, -1) < 0, JSON.stringify([mi.stepKm(48.28, 5), mi.D(mi.stepKm(48.28, 5)), mi.stepKm(0, -1)]));
+  check("a stepper in km is plain addition", km.stepKm(40, 5) === 45 && km.stepKm(40, -1) === 39);
+  check("an ultra typed in miles is stored as km: 31 mi is 50, 27 mi is 43, 155 mi is 249; in km as typed",
+    mi.typedKm("31") === 50 && mi.typedKm("27") === 43 && mi.typedKm("155") === 249 && km.typedKm("50") === 50 && km.typedKm("43.4") === 43);
   check("in km it leaves everything as it is", JSON.stringify([km.D(16.1), km.D("12.5"), km.D("–"), km.U()]) === JSON.stringify([16.1, "12.5", "–", "km"]));
 }
 
