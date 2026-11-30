@@ -45,6 +45,7 @@ from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
+from . import clock
 from . import crews
 from . import server as server_mod
 from . import store
@@ -552,7 +553,8 @@ def _compact(name: str, result: Any, limit: int, today: date) -> str:
 # Worked out by rule from the stored call, not by the model, so the card says what will run.
 
 def _today() -> date:
-    return datetime.now(LONDON).date()
+    """The runner's today: the phone's date when it sent one, else their own clock (clock.py)."""
+    return clock.phone_today()
 
 
 def _day_text(value: Any) -> str:
@@ -1076,7 +1078,7 @@ def estimate_cost(cfg: Mapping[str, Any], input_tokens: int, output_tokens: int,
 # -- the system prompt ------------------------------------------------------------
 
 PROMPT = """You are Coach, the training companion inside the Daash app, talking with one runner about their Garmin training.
-Today is {today} (Europe/London). Dates for tools are YYYY-MM-DD.
+Today is {today}{zone}. Dates for tools are YYYY-MM-DD.
 
 How to answer:
 - Short: two to five sentences or a few short lines. Plain words, no exclamation marks, no emoji, no headings.
@@ -1318,7 +1320,8 @@ async def build_system(cfg: Mapping[str, Any], person: str | None = None) -> tup
     context = "\n".join(_lines(_plan_lines, plan, today) + _lines(_activity_lines, activities)
                         + _lines(_readiness_line, readiness) + _lines(_fitness_lines, fitness))
     when = f"{app_routes.DAY_NAMES[today.weekday()]} {today.day} {datetime(2000, today.month, 1).strftime('%B')} {today.year}"
-    return PROMPT.format(today=when, context=context), plan
+    name = clock.zone_name()
+    return PROMPT.format(today=when, zone=f" ({name})" if name else "", context=context), plan
 
 
 # -- the conversation as the model sees it --------------------------------------------
@@ -1780,7 +1783,8 @@ async def api_chat_send(request: Request) -> Response:
     if not text:
         return app_routes._json({"error": "Type a message first.", "code": "empty"}, 400)
     cfg = env()
-    start_of_day = int(datetime.now(LONDON).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    # The day's messages are counted from the runner's own midnight (London's where no zone is known).
+    start_of_day = int(datetime.now(clock.zone() or LONDON).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
     if store.chat_sent_since(person, start_of_day) >= cfg["daily_cap"]:
         _track("chat_cap_reached", {"cap": cfg["daily_cap"]})
         return app_routes._json({"error": f"That's today's limit of {cfg['daily_cap']} messages. "

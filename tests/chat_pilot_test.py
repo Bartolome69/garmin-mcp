@@ -256,6 +256,33 @@ def adapter_checks() -> None:
         chat_pilot.make_provider = real
 
 
+def clock_checks() -> None:
+    """The Coach's today is the runner's own: their zone, or the date their phone sent, never a fixed one."""
+    from zoneinfo import ZoneInfo
+    from garmin_mcp import clock
+
+    zone = clock.use(ZoneInfo("Pacific/Auckland"))
+    sent = clock.use_sent(None)
+    try:
+        own = clock.today()
+        check("with no date sent, the Coach's today is the runner's own clock, not London's", chat_pilot._today() == own
+              and clock.zone_name() == "Pacific/Auckland")
+        for said, expect, why in (((own + timedelta(days=1)).isoformat(), own + timedelta(days=1), "a day ahead"),
+                                  (own.isoformat(), own, "the same day"),
+                                  ((own + timedelta(days=3)).isoformat(), own, "three days off"),
+                                  ("tomorrow", own, "not a date")):
+            token = clock.use_sent(said)
+            try:
+                check(f"the phone's date is the Coach's today when it is real and near: {why}", chat_pilot._today() == expect,
+                      f"{chat_pilot._today()} {expect}")
+            finally:
+                clock.reset_sent(token)
+    finally:
+        clock.reset_sent(sent)
+        clock.reset(zone)
+    check("with no zone known there is no zone to name", clock.zone_name() is None)
+
+
 def context_checks() -> None:
     """What the model is told before it answers (Nov 28): a chat said a "Half check" had no target
     and missed the goal race, because get_plan's goal and races sat after its weeks and were cut
@@ -800,6 +827,7 @@ def in_their_words(text: str) -> bool:
 def main() -> int:
     adapter_checks()
     context_checks()
+    clock_checks()
     ask_checks()
     crew_unit_checks()
     client = TestClient(hosted.build_app(), base_url="http://localhost")
@@ -850,7 +878,9 @@ def main() -> int:
     server.get_activities = counted_get_activities
     scripted = use_script([{"text": "", "tools": [("get_activities", {"limit": 5})]},
                            {"text": "Four runs, all easy. A solid week."}])
-    r = client.post("/app/api/chat/send", headers=bart, json={"text": "How did this week go?", "starter": True})
+    phone = date.today()
+    r = client.post("/app/api/chat/send", headers={**bart, "x-daash-today": phone.isoformat()},
+                    json={"text": "How did this week go?", "starter": True})
     got = events(r.text)
     kinds = [k for k, _ in got]
     check("the answer streams as server-sent events: start, the tool, text, done",
@@ -858,7 +888,9 @@ def main() -> int:
           and "delta" in kinds and kinds[-1] == "done", str(kinds))
     check("the read ran through the same tool function", CALLS["get_activities"][-1:] == [{"limit": 5}])
     check("the system prompt has today's date, the plan week and readiness, not raw JSON",
-          "Europe/London" in scripted.system and "This week" in scripted.system and "Readiness today" in scripted.system
+          "Today is " in scripted.system and "Europe/London" not in scripted.system
+          and f"{phone.day} {phone.strftime('%B')} {phone.year}" in scripted.system
+          and "This week" in scripted.system and "Readiness today" in scripted.system
           and "Fitness" in scripted.system
           and '"weeks"' not in scripted.system, scripted.system[:400])
     check("the model is offered the MCP tools' own descriptions, writes marked as proposals",

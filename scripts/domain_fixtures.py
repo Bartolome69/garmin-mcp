@@ -548,6 +548,17 @@ def _validation() -> list[tuple[str, bool, dict]]:
     ]
 
 
+def _validation_named() -> list[tuple[str, bool, dict, dict]]:
+    """Problems where the caller names a step better than the count: (key, strict, workout, {path: name})."""
+    easy = {"type": "interval", "distance_meters": 16000, "pace": _pace("easy")}
+    return [
+        ("finish_no_hr", True, _v1("Long run", [dict(easy), {"type": "interval", "distance_meters": 4000, "hr": None}]),
+         {(1,): "the faster finish"}),
+        ("finish_no_length", True, _v1("Long run", [dict(easy), {"type": "interval", "pace": _pace("marathon")}]),
+         {(1,): "the faster finish"}),
+    ]
+
+
 PACES_SENT = ("4:05", 245, ["4:32", "4:37"], ["4:37", "4:32"], ["4:00", "4:10"], ["4:00", "4:09"], ["4:11", "4:19"],
               ["4:00", "4:04"], ["5:39", "6:23"], ["4:51", "4:57"], ["4:30", "4:31"], ["4:31", "4:32"], "6:10",
               ["3:59", "4:04"], ["9:55", "10:02"], 274.5, [272.4, 276.5])
@@ -567,6 +578,11 @@ def workout_cases() -> dict:
         "sessions": sessions,
         "validation": [{"key": key, "strict": strict, "workout": w, "problems": workout_rules.validate(w, strict=strict)}
                        for key, strict, w in _validation()],
+        # The editor names a long run's second run "the faster finish"; the wording is held here, for both sides.
+        "validationNamed": [{"key": key, "strict": strict, "workout": w,
+                             "names": [{"path": list(path), "name": name} for path, name in names.items()],
+                             "problems": workout_rules.validate(w, strict=strict, names=names)}
+                            for key, strict, w, names in _validation_named()],
         # Every pace as the watch gets it: whole seconds, never under 10 s wide.
         "paceBounds": [{"pace": p, "bounds": list(workout_rules.pace_bounds(p))} for p in PACES_SENT],
     }

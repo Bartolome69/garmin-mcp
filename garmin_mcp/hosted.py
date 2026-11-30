@@ -5855,9 +5855,17 @@ class SessionBinding:
         # The app's screens read "today" on the person's clock too (clock.py);
         # a tool call works its own out, in the server's call_tool.
         zone_token = clock.use(await server_mod._user_zone()) if for_app else None
+        sent_token = None
+        if for_app:
+            # The phone's own date (X-Daash-Today) is read once here, so the Coach and every screen
+            # work from the same day (chat_pilot, native).
+            sent_token = clock.use_sent(next((v.decode("latin-1") for k, v in scope.get("headers", [])
+                                              if k.lower() == b"x-daash-today"), None))
         try:
             await self.app(scope, receive, send)
         finally:
+            if sent_token is not None:
+                clock.reset_sent(sent_token)
             if zone_token is not None:
                 clock.reset(zone_token)
             server_mod.reset_cards(cards_token)

@@ -475,9 +475,14 @@ class Plan:
 
 async def _plan(today: date) -> Plan:
     person = _person()
-    garmin = _checked(await server_mod.get_plan())
-    if garmin.get("source") in ("log", "none", "waiting"):
-        garmin = {**garmin, "weeks": []}
+    garmin = await server_mod.get_plan()
+    if isinstance(garmin, dict) and garmin.get("source") in ("log", "none", "waiting"):
+        # Nothing scheduled and nothing recently run (a new runner, a runner back from a break) is
+        # an answer, not Garmin failing: the stored plan is all there is to draw.
+        garmin = {k: v for k, v in garmin.items() if k != "error"}
+        garmin["weeks"] = []
+    else:
+        garmin = _checked(garmin)
     return Plan(garmin, store.native_plan(person), person, today)
 
 
@@ -1732,8 +1737,10 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
         if gone:
             s = {"id": sid, "source": "garmin", "workout_id": gone["workout_id"], "schedule_id": None, "label": None,
                  "type": "other", "done": False}
+    taken_off = False
     if s is None and (sid.startswith("ob-") or sid.startswith("p")) and stored:
         s = next((x for x in _stored_sessions(person, {**stored, "removed": []}) if x["id"] == sid), None)
+        taken_off = s is not None
         if s and kind == "remove":
             return {"synced": False}, None, None
     if s is not None and s.get("done") and kind != "remove":
@@ -1752,7 +1759,11 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
     label = (s or {}).get("label")
     if kind == "add":
         if workout is not None:
-            if s is not None and s["source"] == "stored" and sid.startswith("ob-"):
+            if s is not None and s["source"] == "stored" and sid.startswith("ob-") and not taken_off:
+                # The reveal's week 1 goes as issued. A session already taken off by an earlier op of the
+                # same change is the editor's move of it (a remove, then an add on the new day, possibly
+                # with edited steps): the add is checked as any workout is, not against what was issued,
+                # so the remove is never left standing alone.
                 issued = s["workout"]
                 if not _same_steps(workout.get("steps"), issued["steps"]):
                     raise Refused("This workout doesn't match your plan. Make the plan again, then send it.")
@@ -2209,16 +2220,7 @@ def _today(request: Request | None = None) -> date:
     date, or anything else in the header, changes nothing. Never the server's own UTC day
     when the person's is known.
     """
-    own = clock.today()
-    sent = request.headers.get(TODAY_HEADER) if request is not None else None
-    if sent:
-        try:
-            said = date.fromisoformat(sent.strip())
-        except ValueError:
-            return own
-        if abs((said - own).days) <= 1:
-            return said
-    return own
+    return clock.near(request.headers.get(TODAY_HEADER) if request is not None else None, clock.today())
 
 
 def _now() -> datetime:

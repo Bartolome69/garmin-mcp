@@ -461,6 +461,22 @@ def onboarding_checks(client: TestClient, auth: dict) -> None:
           not any(s["id"] == w1["id"] for s in on_day) and any(s["id"].startswith("g") and s["title"] == w1["title"]
                                                                for s in on_day), str([(s["id"], s["title"]) for s in on_day]))
 
+    # The editor moves a week-1 session to another day, with its steps edited: a remove, then an add.
+    w2 = reveal["week1"][1]
+    moved = (date.fromisoformat(w2["date"]) + timedelta(days=1)).isoformat()
+    edited = {**w2["workout"], "steps": [{"type": "interval", "distance_meters": 8000}]}
+    uploads = len(DEMO.uploaded)
+    r1 = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": "builder:ob-move@1:0", "kind": "remove",
+                                                                  "session_id": w2["id"], "date": w2["date"]})
+    r2 = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": "builder:ob-move@1:1", "kind": "add",
+                                                                  "session_id": w2["id"], "date": moved, "workout": edited})
+    check("moving a week-1 session and editing it is taken whole: the remove, then the edited add",
+          r1.status_code == 200 and r2.status_code == 200 and r2.json() == {"synced": False}, f"{r1.text[:80]} {r2.text[:120]}")
+    made = DEMO.uploaded[max(DEMO.uploaded)] if len(DEMO.uploaded) == uploads + 1 else {}
+    check("and the edited workout is on Garmin on its new day, not lost",
+          made and _steps_on_garmin(made) == workout_rules.garmin_steps(edited["steps"])
+          and any(x["date"] == moved for x in DEMO.scheduled), str(made)[:200])
+
 
 def _plan_sessions(client: TestClient, auth: dict) -> tuple[dict, list[dict]]:
     plan = client.get("/app/api/v1/plan", headers=auth).json()
@@ -1092,6 +1108,43 @@ def new_runner_checks(client: TestClient, auth: dict) -> None:
 
 
 
+def no_history_checks(client: TestClient, auth: dict) -> None:
+    """A runner with no run in the last weeks and nothing on Garmin's calendar still gets their stored plan."""
+    from garmin_mcp import garmin_cache
+
+    subject = store.load_oauth_token(auth["Authorization"][7:], "access")["subject"]
+
+    def forget_garmin() -> None:
+        garmin_cache.forget(subject)
+        for held in list(hosted._SESSIONS.values()):
+            held.forget()
+
+    found = client.post("/app/api/v1/onboarding/import", headers=auth, json={}).json()
+    race = MONDAY + timedelta(weeks=18, days=6)
+    goal = {"kind": "race", "name": "Spring half", "date": race.isoformat(), "km": 21.1, "target": "1:45:00"}
+    tue = {**auth, native.TODAY_HEADER: (TODAY + timedelta(days=1)).isoformat()}
+    reveal = client.post("/app/api/v1/onboarding/plan", headers=tue,
+                         json={"answers": found["answers"], "basis": found["basis"], "goal": goal})
+    kept_runs, kept_scheduled = dict(DEMO.demo_activities), list(DEMO.scheduled)
+    DEMO.demo_activities, DEMO.scheduled = {}, []
+    forget_garmin()
+    try:
+        check("the plan is made for a runner with no history", reveal.status_code == 200, reveal.text[:120])
+        today = client.get("/app/api/v1/today", headers=tue)
+        plan = client.get("/app/api/v1/plan", headers=tue)
+        check("with no run in four weeks and nothing scheduled, Today and Plan answer, not 502",
+              today.status_code == 200 and plan.status_code == 200, f"{today.status_code} {plan.status_code} {today.text[:120]}")
+        start = (MONDAY + timedelta(weeks=1)).isoformat()
+        check("and they carry the stored plan and when it starts",
+              today.status_code == 200 and plan.status_code == 200
+              and plan.json().get("plan", {}).get("start") == start
+              and (today.json().get("planStart") or {}).get("date") == start,
+              json.dumps(today.json().get("planStart"))[:200])
+    finally:
+        DEMO.demo_activities, DEMO.scheduled = kept_runs, kept_scheduled
+        forget_garmin()
+
+
 def _steps_on_garmin(upload: dict) -> list:
     return [st for seg in upload.get("workoutSegments") or [] for st in seg["workoutSteps"]]
 
@@ -1345,6 +1398,7 @@ def main() -> int:
     reconnect_checks(client, auth)
     new_runner_checks(client, auth)
     plan_truth_checks(client, auth)
+    no_history_checks(client, auth)
 
     web = client.get("/app/api/today", headers=auth)
     check("the web app's Today answers as before", web.status_code == 200 and "headline" in web.json(), web.text[:120])

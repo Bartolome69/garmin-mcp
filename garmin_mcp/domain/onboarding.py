@@ -383,6 +383,11 @@ def reveal(answers: dict[str, Any], basis: dict[str, Any], today: date, goal: di
     race_name = _race_name(basis["raceKm"], mid=True)
     avg = answers.get("avg_km") or 0
     because = f"Phases follow from your {s.weeks} weeks" + (f" and recent {avg:.0f} km weeks." if avg >= 1 else ".")
+    above = plan_builder.lifted(b.weeks)
+    if above:
+        # Said, not hidden: the progression asks for less than the runs of these weeks add up to.
+        because += (f" Week {above[0]} runs" if len(above) == 1 else f" Some weeks, from week {above[0]}, run") + \
+            " longer than a gradual build, because every run has a least length."
     if goal:
         because += (f" No prediction without a recent race; paces use a {race_name} of {mmss(basis['raceSeconds'])} for now."
                     if assumed else f" Prediction uses your {race_name} of {mmss(basis['raceSeconds'])}.")

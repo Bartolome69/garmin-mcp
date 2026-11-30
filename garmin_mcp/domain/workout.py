@@ -253,7 +253,7 @@ def _step_problems(st: Mapping[str, Any], path: tuple[int, ...], name: str, stri
     return out
 
 
-def validate(workout: Any, strict: bool = False) -> list[dict[str, Any]]:
+def validate(workout: Any, strict: bool = False, names: Mapping[Sequence[int], str] | None = None) -> list[dict[str, Any]]:
     """Why this workout can't be sent, as problems in step order. Empty: it can.
 
     Always: the schema, a name, running, at least one step; each step a known type
@@ -261,6 +261,8 @@ def validate(workout: Any, strict: bool = False) -> list[dict[str, Any]]:
     readable target; repeats of 1 to 99 with steps and no repeat inside.
     strict (the editor and the Coach): every warm-up, cool-down and run also carries
     a pace, a heart rate or power, or says "open": true for by feel. Recoveries need none.
+    names (optional): what a caller calls a step by its path, where it knows better than the
+    count does: the editor's second run on a long run is "the faster finish", not "rep 2".
 
     Each problem: {"path": [2] or [1, 0], "code", "field": "length" | "target" | "reps"
     | "name" | "type" | None, "step": "rep 3", "message": "Set a pace for rep 3."}.
@@ -275,7 +277,7 @@ def validate(workout: Any, strict: bool = False) -> list[dict[str, Any]]:
     steps = workout.get("steps")
     if not isinstance(steps, list) or not steps:
         return out + [_problem((), "empty", None, "", "Add at least one step.")]
-    names = _names(steps)
+    named = {**_names(steps), **{tuple(k): v for k, v in (names or {}).items()}}
 
     def walk(items: Sequence[Any], prefix: tuple[int, ...]) -> None:
         for i, st in enumerate(items):
@@ -296,7 +298,7 @@ def validate(workout: Any, strict: bool = False) -> list[dict[str, Any]]:
                 else:
                     walk(inner, path)
             elif kind in STEP_TYPES:
-                out.extend(_step_problems(st, path, names.get(path, f"step {i + 1}"), strict))
+                out.extend(_step_problems(st, path, named.get(path, f"step {i + 1}"), strict))
             else:
                 out.append(_problem(path, "bad_type", "type", f"step {i + 1}",
                                     f"Step {i + 1} isn't a kind Daash knows. Use warm-up, run, recovery, rest, "
