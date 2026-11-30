@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from . import units
 from .analysis import PACE_GRACE_S, _RESTING, _stride_steps, _weighted_hr, pace
 from .formatting import HR_CAP_FLOOR, hr_text
 
@@ -198,14 +199,17 @@ def chart(pairs, after: Sequence[Mapping[str, Any]], laps: Sequence[Mapping[str,
     if not planned_strides and pairs:
         planned_strides = len(_stride_steps(pairs))
     shown = list(strides) if len(strides) >= (1 if planned_strides else MIN_FOUND_STRIDES) else []
-    parts += [{"k": "stride", "at": s["at_km"], "s": s["s"], "p": s["p"], "hr": s.get("hr")} for s in shown]
+    # Stride paces are per km; a person on miles has the bars by the mile (units.py), so these follow.
+    per = units.per()
+    parts += [{"k": "stride", "at": s["at_km"] if per == 1.0 else round(s["at_km"] / per, 2), "s": s["s"],
+               "p": s["p"] if per == 1.0 or not s["p"] else round(s["p"] * per), "hr": s.get("hr")} for s in shown]
     out: dict[str, Any] = {"mode": "km", "parts": parts}
     if shown:
         out["strides"] = f"{len(shown)} \u00d7 strides"
     elif planned_strides:
         out["caption"] = "Strides not detected \u2013 lap the watch for each one next time."
     # The axis ends at the run's whole distance (Nov 22: it said "Km 0.2", its last part km).
-    total = sum(l.get("metres") or 0 for l in laps) / 1000
+    total = sum(l.get("metres") or 0 for l in laps) / 1000 / per
     if total:
         out["total_km"] = round(total, 1)
     # A run that went on past its plan: where the plan ended, as a count of km bars.
@@ -268,6 +272,7 @@ def effort_verdict(whole: Sequence[Mapping[str, Any]], target: Mapping[str, Any]
 
 
 def _steps_chart(pairs, after, work) -> dict[str, Any]:
+    per = units.per()  # a person on miles has these paces per mile; whether a rep was on target was judged per km
     strides = _stride_steps(pairs)
     target = _shared_target(work)
     parts = []
@@ -288,18 +293,18 @@ def _steps_chart(pairs, after, work) -> dict[str, Any]:
             label = f"Rep {step['rep']}"
         elif k == "easy" and lap["seconds"] >= 240:
             label = {"warmup": "Warm-up", "cooldown": "Cool-down"}.get(step["kind"], "Run")
-        parts.append({"k": k, "s": round(lap["seconds"]), "p": round(p) if p else None,
+        parts.append({"k": k, "s": round(lap["seconds"]), "p": (round(p * per) if p else None),
                       "hr": round(lap["hr"]) if lap.get("hr") else None, "label": label,
                       "on": _on(step["target"], p) if k == "work" and p and (step.get("target") or {}).get("kind") == "pace" else None})
     for lap in after or []:
         if lap.get("seconds") and _secs(lap):
-            parts.append({"k": "easy", "s": round(lap["seconds"]), "p": round(_secs(lap)),
+            parts.append({"k": "easy", "s": round(lap["seconds"]), "p": round(_secs(lap) * per),
                           "hr": round(lap["hr"]) if lap.get("hr") else None, "label": None})
     out: dict[str, Any] = {"mode": "steps", "parts": parts}
-    paces = [pace(_secs(l)) for _, l in work]
+    paces = [pace(_secs(l) * per) for _, l in work]
     if target:
-        out["band"] = {"kind": "pace", "lo": round(target["lo"]), "hi": round(target["hi"]),
-                       "text": f"{pace(target['lo'])}–{pace(target['hi'])}"}
+        out["band"] = {"kind": "pace", "lo": round(target["lo"] * per), "hi": round(target["hi"] * per),
+                       "text": f"{pace(target['lo'] * per)}–{pace(target['hi'] * per)}"}
         inside = sum(1 for _, l in work if _on(target, _secs(l)))
         n = len(work)
         lead = (f"All {_word(n)} reps inside the target" if inside == n else
@@ -374,7 +379,8 @@ def last_time(this: Mapping[str, Any] | None, before: Mapping[str, Any] | None, 
 
     def said(f: Mapping[str, Any]) -> str:
         hr = f" at {f['hr']} bpm" if f.get("hr") else ""
-        return f"{pace(f['p'])}{hr} over {f['km']:g} km{on}"
+        per = units.per()
+        return f"{pace(f['p'] * per)}{hr} over {round(f['km'] / per, 1):g} {units.unit()}{on}"
 
     quicker, slower = this["p"] < before["p"] - 2, this["p"] > before["p"] + 2
     lower = bool(this.get("hr") and before.get("hr") and this["hr"] < before["hr"] - 1)
@@ -435,17 +441,19 @@ def easy_trend(steady: Mapping[str, Any] | None, then: Mapping[str, Any] | None,
     worse = (dp >= 5 and dh >= -1) or (dh >= 3 and dp >= -3)
     if better == worse:
         return None
+    per, unit = units.per(), units.unit()  # only what is said is in the person's unit; better/worse were judged per km
     if better:
-        tail = (f"{abs(round(dp))} s/km quicker, for a lower heart rate" if dp <= -5 and dh <= -2
-                else f"{abs(round(dp))} s/km quicker, at the same heart rate" if dp <= -5
+        tail = (f"{abs(round(dp * per))} s/{unit} quicker, for a lower heart rate" if dp <= -5 and dh <= -2
+                else f"{abs(round(dp * per))} s/{unit} quicker, at the same heart rate" if dp <= -5
                 else f"the same pace, {abs(dh)} bpm lower")
         head = "Easy running is getting quicker." if dp <= -5 else "Easy running is costing less."
     else:
-        tail = (f"{round(dp)} s/km slower, for a higher heart rate" if dp >= 5 and dh >= 2
-                else f"{round(dp)} s/km slower, at the same heart rate" if dp >= 5
+        tail = (f"{round(dp * per)} s/{unit} slower, for a higher heart rate" if dp >= 5 and dh >= 2
+                else f"{round(dp * per)} s/{unit} slower, at the same heart rate" if dp >= 5
                 else f"the same pace, {dh} bpm higher")
         head = "Easy running is costing more than a month ago."
-    what = f"Your steady {steady['km']:g} km" if long_run else f"Today's {steady['km']:g} km"
+    shown_km = round(steady["km"] / per, 1)
+    what = f"Your steady {shown_km:g} {unit}" if long_run else f"Today's {shown_km:g} {unit}"
     return {"icon": "↗" if better else "↘", "tone": "easy" if better else "muted", "head": head,
-            "text": f"{what}: {pace(steady['p'])} at {steady['hr']} bpm. Your {then['runs']} easy runs 3 to 7 weeks ago "
-                    f"averaged {pace(then['p'])} at {then['hr']} bpm: {tail}."}
+            "text": f"{what}: {pace(steady['p'] * per)} at {steady['hr']} bpm. Your {then['runs']} easy runs 3 to 7 weeks ago "
+                    f"averaged {pace(then['p'] * per)} at {then['hr']} bpm: {tail}."}

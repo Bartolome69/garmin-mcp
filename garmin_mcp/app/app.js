@@ -180,6 +180,14 @@ function setUnits(mi) {
   try { localStorage.setItem("daash-miles", mi ? "1" : "0"); } catch (e) { /* kept for this visit only */ }
 }
 function U() { return MILES ? "mi" : "km"; }
+// A distance in km moved by whole units of the person's own: +5 is five km, or five miles for a person on miles.
+// Held in km underneath (to 2 decimals), so a stored plan never knows which they use.
+function stepKm(km, delta) {
+  if (!MILES) return km + delta;
+  return Math.round((Math.round(Number(D(km)) || 0) + delta) * KM_PER_MI * 100) / 100;
+}
+// What a person typed, in their unit, as whole km.
+function typedKm(value) { return MILES ? Math.round(Number(value) * KM_PER_MI) : Math.round(Number(value)); }
 // A distance in km, as a number in the person's unit, to one decimal; anything else (a dash, a sentence) as it is.
 function D(km) {
   if (!MILES) return km;
@@ -919,7 +927,7 @@ function analysisView(d, from, panel = false) {
     `<p class="verdict">${esc(d.verdict)}</p>`,
     statsRow(d.stats)];
   const chart = runChart(d.chart, d.colour);
-  if (chart && !d.planned_and_run) parts.push(`<section class="stack"><span class="section-title">${esc(d.chart_title || "Km by km")}</span>${chart}</section>`);
+  if (chart && !d.planned_and_run) parts.push(`<section class="stack"><span class="section-title">${esc(d.chart_title || (MILES ? "Mile by mile" : "Km by km"))}</span>${chart}</section>`);
   if (d.planned_and_run) {
     parts.push(`<section class="stack"><span class="section-title">Planned and run</span>${chart}<div class="card table">
       <div class="cmp head"><span>STEP</span><span>TARGET</span><span style="text-align:right">PACE</span><span style="text-align:right">HR</span></div>
@@ -932,10 +940,10 @@ function analysisView(d, from, panel = false) {
   if (told) parts.push(told);
   if (d.splits) {
     parts.push(`<div class="card table"><button class="splits-toggle" aria-expanded="false" aria-controls="splits" id="splits-toggle">
-      <span class="strong">Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} km</span></span>
+      <span class="strong">Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} ${U()}</span></span>
       <span class="meta" style="display:flex;align-items:center;gap:6px;font-size:13.5px"><span id="splits-word">Show</span>${ICON.down()}</span></button>
-      <div id="splits" hidden><div class="splits-row head">${(d.split_cols || ["KM", "PACE", "HR"]).map((h) => `<span>${esc(h)}</span>`).join("")}</div>
-      ${d.splits.map((s) => `<div class="splits-row"><span class="meta" style="font-size:14px">${esc(s.rest ? "Jogs" : s.km)}</span><span style="font-weight:600">${esc(s.rest ? s.pace : s.partial ? `${s.time} (${s.pace} /km)` : s.pace)}</span><span class="meta" style="font-size:14px">${esc(s.hr || "–")}</span></div>`).join("")}
+      <div id="splits" hidden><div class="splits-row head">${(d.split_cols || [MILES ? "MILE" : "KM", "PACE", "HR"]).map((h) => `<span>${esc(h)}</span>`).join("")}</div>
+      ${d.splits.map((s) => `<div class="splits-row"><span class="meta" style="font-size:14px">${esc(s.rest ? "Jogs" : s.km)}</span><span style="font-weight:600">${esc(s.rest ? s.pace : s.partial ? `${s.time} (${s.pace} /${U()})` : s.pace)}</span><span class="meta" style="font-size:14px">${esc(s.hr || "–")}</span></div>`).join("")}
       </div></div>`);
   }
   if (d.easy_check) parts.push(easyCheck(d.easy_check));
@@ -1085,17 +1093,17 @@ function runChart(c, colour) {
       labelY = hBot + 16;
       height = labelY + 4;
       // Nov 24: no key for the bars past the plan: the dashed "Plan ends" says it.
-      key = `<span><i style="background:${tone("km")}"></i>${esc(c.bar_label || "Km pace")}</span>${strides.length ? `<span><i style="background:var(--hard);width:3px"></i>${esc(c.strides || `${strides.length} \u00d7 strides`)}</span>` : ""}<span><i style="background:var(--ink-2);height:2px"></i>Heart rate</span>${band ? `<span><i style="background:var(--band-easy)"></i>Target ${esc(band.text)}</span>` : ""}`;
+      key = `<span><i style="background:${tone("km")}"></i>${esc(c.bar_label || (MILES ? "Mile pace" : "Km pace"))}</span>${strides.length ? `<span><i style="background:var(--hard);width:3px"></i>${esc(c.strides || `${strides.length} \u00d7 strides`)}</span>` : ""}<span><i style="background:var(--ink-2);height:2px"></i>Heart rate</span>${band ? `<span><i style="background:var(--band-easy)"></i>Target ${esc(band.text)}</span>` : ""}`;
     }
     // The axis runs from the first km to the whole distance (Nov 22: it ended at the last part km, "Km 0.2").
-    body += `<text x="0" y="${labelY}">Km ${esc(kms[0].label)}</text><text x="${(roomKm).toFixed(1)}" y="${labelY}" text-anchor="end">Km ${esc(c.total_km != null ? String(c.total_km) : kms[kms.length - 1].label)}</text>`;
+    body += `<text x="0" y="${labelY}">${MILES ? "Mile" : "Km"} ${esc(kms[0].label)}</text><text x="${(roomKm).toFixed(1)}" y="${labelY}" text-anchor="end">${MILES ? "Mile" : "Km"} ${esc(c.total_km != null ? String(c.total_km) : kms[kms.length - 1].label)}</text>`;
     if (ends) {
       // A dashed line where the plan ended, through the bars and the heart rate under them.
       const lx = ends * (kmW + 3) - 1.5;
       body += `<line x1="${lx.toFixed(1)}" y1="6" x2="${lx.toFixed(1)}" y2="${(labelY - 12).toFixed(1)}" stroke="var(--ink-2)" stroke-width="1.2" stroke-dasharray="4 3"/>`
         + `<text x="${(lx - 4).toFixed(1)}" y="14" text-anchor="end" style="fill:var(--ink-2)">Plan ends</text>`;
     }
-    body = `<svg viewBox="0 0 ${W} ${height}" role="img" aria-label="${esc(c.caption || (c.unit === "kmh" ? "Each lap's speed and heart rate" : "Each km's pace and heart rate"))}">${body}</svg>`;
+    body = `<svg viewBox="0 0 ${W} ${height}" role="img" aria-label="${esc(c.caption || (c.unit === "kmh" ? "Each lap's speed and heart rate" : (MILES ? "Each mile's pace and heart rate" : "Each km's pace and heart rate")))}">${body}</svg>`;
   }
   return `<div class="card run-chart">${body}${key ? `<div class="chart-key">${key}</div>` : ""}${c.caption ? `<span class="chart-caption">${esc(c.caption)}</span>` : ""}</div>`;
 }
@@ -1134,8 +1142,8 @@ function analysisPanel(d, ask) {
     ${runChart(d.chart, d.colour)}
     ${insightsView(d.insights)}
     <div class="panel-two">${rows ? `<section class="stack-8"><span class="strong">Planned and run</span><div class="card table">${rows}</div></section>` : ""}
-      ${splits ? `<section class="stack-8"><span class="strong">Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} km</span></span>
-        <div class="card table"><div class="psplit head">${(d.split_cols || ["KM", "PACE", "HR"]).map((h, i) => `<span${i === 2 ? ' style="text-align:right"' : ""}>${esc(h)}</span>`).join("")}</div>${splits}</div></section>` : ""}</div>
+      ${splits ? `<section class="stack-8"><span class="strong">Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} ${U()}</span></span>
+        <div class="card table"><div class="psplit head">${(d.split_cols || [MILES ? "MILE" : "KM", "PACE", "HR"]).map((h, i) => `<span${i === 2 ? ' style="text-align:right"' : ""}>${esc(h)}</span>`).join("")}</div>${splits}</div></section>` : ""}</div>
     ${d.easy_check ? easyCheck(d.easy_check) : ""}
     ${d.effect ? `<div class="card effect"><span class="tick bg-${esc(d.colour)}">${ICON.check()}</span>
       <span class="stack-tight" style="gap:2px"><span class="strong">${esc(d.effect.head)}</span><span class="meta" style="font-size:13.5px;line-height:1.45">${esc(d.effect.sub)}</span></span></div>` : ""}
@@ -3136,7 +3144,7 @@ function wirePlanChat() {
   if (date) date.onchange = () => { PC.touched.race = true; PC.a.date = date.value; drawPlanChat(true); };
   const other = $("pc-other");
   if (other) other.oninput = () => { PC.touched.race = true; PC.a.other = other.value; const nx = root.querySelector('[data-pc="next"]'); if (nx) nx.disabled = !pcValid(1); };
-  root.querySelectorAll("[data-pc-km]").forEach((b) => { b.onclick = () => { PC.touched.km = true; PC.a.km = Math.max(0, Math.min(300, (PC.a.km ?? 0) + Number(b.dataset.pcKm))); drawPlanChat(true); }; });
+  root.querySelectorAll("[data-pc-km]").forEach((b) => { b.onclick = () => { PC.touched.km = true; PC.a.km = Math.max(0, Math.min(300, stepKm(PC.a.km ?? 0, Number(b.dataset.pcKm)))); drawPlanChat(true); }; });
   root.querySelectorAll("[data-pc-day]").forEach((b) => {
     b.onclick = () => {
       PC.touched.days = true;
@@ -3660,7 +3668,7 @@ function editSheet() {
     dialog.setAttribute("aria-label", "Adjust your numbers");
     const wire = () => {
       dialog.querySelectorAll("[data-s]").forEach((b) => { b.onclick = () => { const k = b.dataset.s;
-        draft[k] = Math.max(0, Math.min(k === "avg_km" ? 250 : 60, draft[k] + Number(b.dataset.d))); dialog.innerHTML = body(); wire(); dialog.querySelector(`[data-s="${k}"][data-d="${b.dataset.d}"]`).focus(); }; });
+        draft[k] = Math.max(0, Math.min(k === "avg_km" ? 250 : 60, stepKm(draft[k], Number(b.dataset.d)))); dialog.innerHTML = body(); wire(); dialog.querySelector(`[data-s="${k}"][data-d="${b.dataset.d}"]`).focus(); }; });
       dialog.querySelectorAll('[data-b="level"]').forEach((b) => { b.onclick = () => { draft.level = b.dataset.v; dialog.innerHTML = body(); wire(); }; });
       dialog.querySelector("[data-close]").onclick = close;
       dialog.querySelector("[data-save]").onclick = () => { Object.assign(a, draft); saveAnswers(); close(); buildDid("numbers", { typed: B.inputs.none ? "yes" : "no" }); drawBuild(); };
@@ -3678,7 +3686,7 @@ function addRaceSheet() {
     <label class="stack-8"><span class="field-label">Date</span><input class="field" id="race-date" type="date" min="${min}" ${max ? `max="${max}"` : ""}></label>
     <div class="stack-8"><span class="field-label">Distance</span>${seg([...DISTS.map(([id, l]) => [id, l]), ["ultra", "Ultra"]], dist, "dist", "small")}</div>
     <label class="stack-8" id="ultra-km" hidden><span class="field-label">How far</span>
-      <span class="b-km"><input class="field" id="race-km" type="number" inputmode="numeric" min="43" max="250" step="1" value="50"><span class="meta">km</span></span></label>
+      <span class="b-km"><input class="field" id="race-km" type="number" inputmode="numeric" min="${MILES ? 27 : 43}" max="${MILES ? 155 : 250}" step="1" value="${MILES ? 31 : 50}"><span class="meta">${U()}</span></span></label>
     <button type="button" class="pill tall light" data-save>Add it</button>`;
   sheet(body(), (holder, close) => {
     const dialog = holder.querySelector(".sheet");
@@ -3695,8 +3703,8 @@ function addRaceSheet() {
         if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(when)) { toast("Give the race a name and a date."); return; }
         if (when < min || (max && when > max)) { toast(B.inputs.window?.said || "Pick a date from this plan's start to 30 weeks ahead."); return; }
         const ultra = dist === "ultra";
-        const km = ultra ? Math.round(Number(dialog.querySelector("#race-km").value)) : DISTS.find((x) => x[0] === dist)[2];
-        if (ultra && !(km >= 43 && km <= 250)) { toast("An ultra is 43 to 250 km."); return; }
+        const km = ultra ? typedKm(dialog.querySelector("#race-km").value) : DISTS.find((x) => x[0] === dist)[2];
+        if (ultra && !(km >= 43 && km <= 250)) { toast(MILES ? "An ultra is 27 to 155 miles." : "An ultra is 43 to 250 km."); return; }
         const a = B.answers;
         const id = `u${Date.now()}`;
         a.races.push({ id, name, date: when, km, meta: `${ultra ? `Ultra · ${D(km)} ${U()}` : DISTS.find((x) => x[0] === dist)[1]} · added`, tier: km >= 10 ? "B" : "C" });

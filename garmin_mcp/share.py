@@ -379,6 +379,7 @@ def run_caption(details: dict[str, Any], planned: dict[str, Any] | None = None, 
 _NUM = r"\d+(?:\.\d+)?"
 _KM_TEXT = re.compile(rf"(?<![\w/])({_NUM}) km(?![\w/])")
 _PACE_TEXT = re.compile(r"\b(\d{1,2}):(\d{2}) ?/km\b")
+_SECS_TEXT = re.compile(rf"(?<![\w/])({_NUM}) s/km\b")
 # Figures that carry their unit once, on the second: "49 of 66 km", "20\u201332 km", "on course for 69".
 _OF_TEXT = re.compile(rf"(?<![\w/])({_NUM}) of ({_NUM}) km(?![\w/])")
 _RANGE_TEXT = re.compile(rf"(?<![\w/])({_NUM})([\u2013-])({_NUM}) km(?![\w/])")
@@ -408,6 +409,7 @@ def miles_text(text: Any) -> Any:
     text = _OF_TEXT.sub(lambda m: f"{_mi(m.group(1))} of {_mi(m.group(2))} mi", text)
     text = _RANGE_TEXT.sub(lambda m: f"{_mi(m.group(1))}{m.group(2)}{_mi(m.group(3))} mi", text)
     text = _KM_TEXT.sub(lambda m: f"{_mi(m.group(1))} mi", text)
+    text = _SECS_TEXT.sub(lambda m: f"{round(float(m.group(1)) * KM_PER_MI)} s/mi", text)
     return _PACE_TEXT.sub(pace, text)
 
 

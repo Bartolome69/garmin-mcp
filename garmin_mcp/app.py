@@ -32,7 +32,7 @@ from urllib.parse import quote
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 
-from . import analysis, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, run_view, store, training_plan
+from . import analysis, units, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, run_view, store, training_plan
 from . import plan as plan_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -2787,15 +2787,15 @@ APP_BUILD = _build()
 
 # Set per app request by the hosted server (Nov 30): whether the person's Garmin is set to
 # miles, so the sentences the app's answers carry say miles too.
-_APP_MILES: ContextVar[bool] = ContextVar("daash_app_miles", default=False)
+_APP_MILES = units.MILES  # one flag for the app's text (_json) and for what the run screen draws (units.py)
 
 
 def use_app_miles(value: bool):
-    return _APP_MILES.set(bool(value))
+    return units.use(value)
 
 
 def reset_app_miles(token) -> None:
-    _APP_MILES.reset(token)
+    units.reset(token)
 
 
 def _json(body: Any, status: int = 200) -> JSONResponse:

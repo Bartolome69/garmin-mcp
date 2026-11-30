@@ -16,13 +16,14 @@ function check(name, ok, detail) {
   if (!ok) failed += 1;
 }
 
+const RUNS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "run_screens_miles.json"), "utf8"));
 const TODAY = "2026-11-23";
 const SESSION = { date: TODAY, today: true, status: "ahead", kicker: "MON 23 NOV · QUALITY", name: "3 × 3 km", type: "threshold",
   type_label: "Quality", colour: "hard", km: 16.1, minutes: 63, steps: [], schedule_id: 7, workout_id: 70,
   watch: { head: "On your watch", sub: "Scheduled." }, easier: { applied: false, label: "Easier", preview: "3 × 2 km" }, assistant: "Claude",
   ask: { claude: "https://claude.ai/new?q=x", chatgpt: "https://chatgpt.com/?q=x", claude_app: "claude://claude.ai/new?q=x" } };
 
-async function open(browser, units, remembered) {
+async function open(browser, units, remembered, hash) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
   await ctx.addInitScript((m) => {
     localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y");
@@ -36,6 +37,8 @@ async function open(browser, units, remembered) {
       const key = `${r.request().method()} ${u.pathname.replace("/app/api/", "")}`;
       const headers = units ? { "X-Daash-Units": units } : {};
       if (key === `GET session/${TODAY}`) return r.fulfill({ json: SESSION, headers });
+      const run = key.match(/^GET run\/(\d+)/);
+      if (run) { const found = Object.values(RUNS).find((x) => String(x.activity_id) === run[1]); if (found) return r.fulfill({ json: found, headers }); }
       return r.fulfill({ json: { error: "not in this test" }, headers });
     }
     const fp = path.join(DIR, u.pathname.replace(/^\/app\/?/, "") || "index.html");
@@ -46,7 +49,7 @@ async function open(browser, units, remembered) {
   await page.clock.install({ time: new Date(`${TODAY}T08:30:00Z`) });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`http://localhost/app/#/session/${TODAY}?from=today`);
+  await page.goto(`http://localhost/app/#${hash || `/session/${TODAY}?from=today`}`);
   await page.waitForTimeout(1200);
   return { ctx, page, errors };
 }
@@ -79,6 +82,26 @@ function helpers(miles) {
     check("the unit is remembered for the next first paint", await p.page.evaluate(() => localStorage.getItem("daash-miles")) === "1");
     check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
     await p.ctx.close();
+
+    console.log("the run screen, in miles");
+    for (const [key, run] of Object.entries(RUNS)) {
+      p = await open(browser, "mi", "", `/run/${run.activity_id}`);
+      await p.page.waitForSelector(".title-xl, h1", { timeout: 4000 }).catch(() => {});
+      // open the splits table so its rows are in the page text
+      await p.page.click("#splits-toggle").catch(() => {});
+      const text = await p.page.evaluate(() => document.querySelector("#screen").innerText.replace(/\s+/g, " "));
+      const stray = text.match(/.{0,30}(\d\s?km\b|\/km|\bkm\b).{0,20}/g) || [];
+      // a workout's own name ("10km easy + strides") is somebody's words and stays as written
+      const real = stray.filter((x) => !/\d+km easy|Tower Hamlets/.test(x));
+      check(`run ${key}: nothing on the screen says km`, real.length === 0, real.join(" | "));
+      check(`run ${key}: it says miles somewhere a distance is drawn`, /\bmi\b|\/mi/.test(text), text.slice(0, 200));
+      if (run.chart && run.chart.mode === "km" && !run.planned_and_run) {
+        check(`run ${key}: the chart is titled by the mile`, /Mile by mile/.test(text), text.slice(0, 200));
+        check(`run ${key}: the splits table's first column is MILE`, /MILE PACE HR/.test(text), text.slice(0, 300));
+      }
+      check(`run ${key}: no page threw an error`, p.errors.length === 0, p.errors.join("; "));
+      await p.ctx.close();
+    }
 
     console.log("a Garmin set to km");
     p = await open(browser, "km");
