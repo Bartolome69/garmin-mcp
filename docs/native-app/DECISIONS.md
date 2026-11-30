@@ -2301,7 +2301,7 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   The card is one image to a screen reader, labelled with its words ("Tomorrow, Tue 1 Dec. Intervals 5 × 1 km.
   Intervals. 11 km. About 56 min. Warm-up 15 min easy. ...").
 - **Quiet failures.** Cancelling the system sheet says nothing (the platforms resolve a cancel and a send the same
-  way, so nothing is counted for either unless the share resolved). A failed share: "Sharing didn't work. Try again."
+  way, so a cancel counts as a share started in analytics; the event measures shares opened, not delivered). A failed share: "Sharing didn't work. Try again."
   A capture that fails: "Couldn't make the image." No share target (web export, a simulator without one):
   "Sharing isn't available on this device." in place of the button. Nothing throws.
 - **Behind one interface.** `features/share/io.ts`: `ShareIO { available, capture, share }`, `DeviceShareIO`
@@ -2313,7 +2313,7 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   `node_modules/expo/bundledNativeModules.json` (`~58.0.23` and `6.1.1`), so Expo Go ships them, and neither needs an
   `app.json` plugin. 58.0.23 is the newest `expo-sharing` over two weeks old. `src/expoGo.test.ts`'s list has both.
 - **Analytics.** `share_session` with `{ where: 'session' | 'today' | 'tomorrow', include_targets: boolean }`, fired
-  only after a share resolved. Not `include_paces` as first asked: `track()` drops any key with "pace" in it (the
+  when the system sheet resolved without an error, which includes a cancel (it counts shares started). Not `include_paces` as first asked: `track()` drops any key with "pace" in it (the
   health filter), so the name is `include_targets`, on the web build too. No words, ids or dates. The sink is still a
   no-op.
 - **Typeface.** The system sans on native, Geist on the web image: the two share their layout and numbers, not their
@@ -2336,8 +2336,9 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   the analytics event). "Share session" is in `SCREENS`, so the smoke, matrix and focus suites cover it in light and
   dark, with no brand fill.
 - **Needs a device build or check.** None of this can run here (no Xcode, no Android SDK, no Expo Go):
-  - the PNG is exactly 1080 x 1350 on a 3x phone and on a 2x phone (`captureRef` is asked for width and height; the
-    result is the card at 360 x 450 points scaled to them);
+  - the PNG is exactly 1080 x 1350 on a 3x phone and on a 2x phone (`captureRef` takes pixels on Android and points
+    on iOS, which draws at the device scale, so `captureSize()` asks iOS for 1080 / scale x 1350 / scale points; read
+    the PNG header from a share on a 2x and a 3x iPhone and on an Android phone);
   - the captured fonts (the system sans in the weights drawn) and the tabular figures;
   - Android capture of a view whose ancestor carries the preview's scale transform (the capture is of the card
     itself; if Android returns the scaled bitmap, draw an unscaled copy off-screen instead);

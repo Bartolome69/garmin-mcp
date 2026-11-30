@@ -59,8 +59,9 @@ export function ShareSheet({ session, today, where, onClose, units = shareUnits(
     }
     try {
       await io.share(uri);
-      // Only a share that went through; closing the system sheet without sending says nothing and counts nothing
-      // (the platforms don't all tell the two apart). Where and whether paces were on: no words, ids or dates.
+      // The system sheet was opened and closed without an error. The platforms resolve a cancel and a send the
+      // same way, so this counts shares started, cancels included. Where and whether targets were on: no words,
+      // ids or dates.
       track('share_session', { where, include_targets: targets });
     } catch {
       setStatus('Sharing didn’t work. Try again.');

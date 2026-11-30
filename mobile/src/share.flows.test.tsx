@@ -6,9 +6,9 @@
 //   4. Today's card, and "Share tomorrow's run" only when tomorrow has a session
 //   5. No Share on a rest day, a recorded run or a day that has passed
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { cleanup, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { render } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { PixelRatio, Platform, StyleSheet } from 'react-native';
 
 import { setAnalyticsSink, type EventProps } from './analytics/analytics';
 import { addDays } from './domain/format';
@@ -170,7 +170,7 @@ describe('from the session screen', () => {
     const sharing = jest.requireMock('expo-sharing') as { shareAsync: jest.Mock };
     const shot = jest.requireMock('react-native-view-shot') as { captureRef: jest.Mock };
     await screen.findByTestId('share-send');
-    expect(shot.captureRef).toHaveBeenCalledWith(expect.anything(), { format: 'png', quality: 1, result: 'tmpfile', width: 1080, height: 1350 });
+    expect(shot.captureRef).toHaveBeenCalledWith(expect.anything(), { format: 'png', quality: 1, result: 'tmpfile', ...(Platform.OS === 'ios' ? { width: 1080 / PixelRatio.get(), height: 1350 / PixelRatio.get() } : { width: 1080, height: 1350 }) });
     expect(sharing.shareAsync).toHaveBeenCalledWith('file:///tmp/session.png', { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Share session' });
     expect(events).toEqual([['share_session', { where: 'today', include_targets: true }]]);
   });
@@ -218,6 +218,20 @@ describe('from Today', () => {
 });
 
 describe('where there is nothing to share', () => {
+  it('the share route itself refuses a rest day, a recorded run and a day that has passed', async () => {
+    for (const id of [`${addDays(PINNED_TODAY, 1)}-rest`, SAMPLE_IDS.runTue, SAMPLE_IDS.runThu]) {
+      const io = await open(`/plan/share?id=${id}`);
+      expect(await screen.findByTestId('share-missing')).toBeTruthy();
+      expect(screen.queryByTestId('share-sheet')).toBeNull();
+      expect(io.captured).toEqual([]);
+      await cleanup();
+    }
+  });
+  it('today\'s and a coming session still open the route', async () => {
+    await open(`/plan/share?id=${SAMPLE_IDS.today}`);
+    expect(await screen.findByTestId('share-sheet')).toBeTruthy();
+  });
+
   it('a rest day, a recorded day and a day that has passed have no Share', async () => {
     await open(`/plan/session/${addDays(PINNED_TODAY, 1)}-rest`);
     await screen.findByTestId('session');

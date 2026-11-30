@@ -3,6 +3,7 @@
 // implementation uses react-native-view-shot and expo-sharing; the fake records what it was
 // asked and can be told to fail, cancel or be unavailable.
 import { createContext, useContext, type RefObject } from 'react';
+import { PixelRatio, Platform } from 'react-native';
 import { loadNative, type CardView } from './native';
 
 export interface ShareIO {
@@ -14,8 +15,20 @@ export interface ShareIO {
   share(uri: string): Promise<void>;
 }
 
-/** The image is 1080 x 1350 px (4:5): the 360 x 450 pt card at 3x, whatever the phone's own density. */
+/** The image is 1080 x 1350 px (4:5), whatever the phone's own density. */
 export const IMAGE_PX = { width: 1080, height: 1350 } as const;
+
+/**
+ * What to ask react-native-view-shot for. Android takes pixels and scales the bitmap to them.
+ * iOS takes points and draws at the device's scale (3x on most iPhones, 2x on others), so
+ * asking it for 1080 x 1350 would give 3240 x 4050 px with the card stretched; ask for the
+ * points that come to exactly 1080 x 1350 px at that scale (360 x 450 pt at 3x).
+ */
+export function captureSize(os: string = Platform.OS, ratio: number = PixelRatio.get()): { width: number; height: number } {
+  if (os !== 'ios') return { ...IMAGE_PX };
+  const scale = ratio > 0 ? ratio : 1;
+  return { width: IMAGE_PX.width / scale, height: IMAGE_PX.height / scale };
+}
 
 const fileUri = (uri: string): string => (uri.startsWith('/') ? `file://${uri}` : uri);
 
@@ -29,7 +42,7 @@ export class DeviceShareIO implements ShareIO {
   async capture(ref: RefObject<CardView | null>): Promise<string> {
     const n = loadNative();
     if (!n) throw new Error('Capturing a view isn’t available here');
-    return fileUri(await n.captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile', ...IMAGE_PX }));
+    return fileUri(await n.captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile', ...captureSize() }));
   }
 
   async share(uri: string): Promise<void> {
