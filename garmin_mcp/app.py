@@ -2803,7 +2803,8 @@ def _json(body: Any, status: int = 200) -> JSONResponse:
         status = 502
     if _APP_MILES.get():
         body = share_mod.miles_json(body)
-    return JSONResponse(body, status_code=status, headers={"Cache-Control": "no-store", "X-Daash-Build": APP_BUILD})
+    return JSONResponse(body, status_code=status, headers={
+        "Cache-Control": "no-store", "X-Daash-Build": APP_BUILD, "X-Daash-Units": "mi" if _APP_MILES.get() else "km"})
 
 
 def _day(request: Request) -> str | None:
