@@ -1,5 +1,7 @@
 {
  "_generated": "scripts/domain_fixtures.py; do not edit",
+ "_anchor": "2026-11-23",
+ "_today": "2026-11-27",
  "cases": {
   "import": {
    "source": "import",
@@ -174,7 +176,7 @@
   },
   "reveal": {
    "kicker": "Your plan \u00b7 20 weeks",
-   "title": "London Marathon, Sat 24 Apr",
+   "title": "London Marathon, Sun 25 Apr",
    "phases": [
     {
      "label": "Base",
@@ -346,7 +348,51 @@
       ]
      }
     }
-   ]
+   ],
+   "plan": {
+    "id": null,
+    "name": "London Marathon",
+    "raceDate": "2027-04-25",
+    "raceDay": "Sun 25 Apr",
+    "start": "2026-12-07",
+    "startLabel": "Mon 7 Dec",
+    "weeks": 20,
+    "currentWeek": 0,
+    "phases": [
+     {
+      "name": "Base",
+      "from": 1,
+      "to": 6,
+      "starts": "2026-12-07"
+     },
+     {
+      "name": "Build",
+      "from": 7,
+      "to": 13,
+      "starts": "2027-01-18"
+     },
+     {
+      "name": "Peak",
+      "from": 14,
+      "to": 17,
+      "starts": "2027-03-08"
+     },
+     {
+      "name": "Taper",
+      "from": 18,
+      "to": 20,
+      "starts": "2027-04-05"
+     }
+    ],
+    "startKm": 48,
+    "peakKm": 77,
+    "peakWeek": 10,
+    "predicted": "3:20",
+    "predictedSeconds": 12007,
+    "target": "3:15",
+    "targetSeconds": 11700,
+    "basis": "From your 10K of 43:30"
+   }
   },
   "reveal_fit": {
    "kicker": "Your plan \u00b7 12 weeks",
@@ -514,11 +560,43 @@
       ]
      }
     }
-   ]
+   ],
+   "plan": {
+    "id": null,
+    "name": null,
+    "raceDate": null,
+    "raceDay": null,
+    "start": "2026-11-30",
+    "startLabel": "Mon 30 Nov",
+    "weeks": 12,
+    "currentWeek": 0,
+    "phases": [
+     {
+      "name": "Base",
+      "from": 1,
+      "to": 6,
+      "starts": "2026-11-30"
+     },
+     {
+      "name": "Build",
+      "from": 7,
+      "to": 12,
+      "starts": "2027-01-11"
+     }
+    ],
+    "startKm": 48,
+    "peakKm": 77,
+    "peakWeek": 10,
+    "predicted": null,
+    "predictedSeconds": null,
+    "target": null,
+    "targetSeconds": null,
+    "basis": null
+   }
   },
   "reveal_empty": {
    "kicker": "Your plan \u00b7 20 weeks",
-   "title": "London Marathon, Sat 24 Apr",
+   "title": "London Marathon, Sun 25 Apr",
    "phases": [
     {
      "label": "Base",
@@ -540,7 +618,7 @@
    "predicted": null,
    "target": "3:15",
    "startKm": 13,
-   "peakKm": 48,
+   "peakKm": 13,
    "starts": "2026-12-07",
    "because": "Phases follow from your 20 weeks. No prediction without a recent race; paces use a 10K of 45:00 for now.",
    "week1": [
@@ -624,11 +702,55 @@
       ]
      }
     }
-   ]
+   ],
+   "plan": {
+    "id": null,
+    "name": "London Marathon",
+    "raceDate": "2027-04-25",
+    "raceDay": "Sun 25 Apr",
+    "start": "2026-12-07",
+    "startLabel": "Mon 7 Dec",
+    "weeks": 20,
+    "currentWeek": 0,
+    "phases": [
+     {
+      "name": "Base",
+      "from": 1,
+      "to": 6,
+      "starts": "2026-12-07"
+     },
+     {
+      "name": "Build",
+      "from": 7,
+      "to": 13,
+      "starts": "2027-01-18"
+     },
+     {
+      "name": "Peak",
+      "from": 14,
+      "to": 17,
+      "starts": "2027-03-08"
+     },
+     {
+      "name": "Taper",
+      "from": 18,
+      "to": 20,
+      "starts": "2027-04-05"
+     }
+    ],
+    "startKm": 13,
+    "peakKm": 13,
+    "peakWeek": 1,
+    "predicted": null,
+    "predictedSeconds": null,
+    "target": "3:15",
+    "targetSeconds": 11700,
+    "basis": null
+   }
   },
   "reveal_questions": {
    "kicker": "Your plan \u00b7 20 weeks",
-   "title": "London Marathon, Sat 24 Apr",
+   "title": "London Marathon, Sun 25 Apr",
    "phases": [
     {
      "label": "Base",
@@ -800,7 +922,560 @@
       ]
      }
     }
-   ]
+   ],
+   "plan": {
+    "id": null,
+    "name": "London Marathon",
+    "raceDate": "2027-04-25",
+    "raceDay": "Sun 25 Apr",
+    "start": "2026-12-07",
+    "startLabel": "Mon 7 Dec",
+    "weeks": 20,
+    "currentWeek": 0,
+    "phases": [
+     {
+      "name": "Base",
+      "from": 1,
+      "to": 6,
+      "starts": "2026-12-07"
+     },
+     {
+      "name": "Build",
+      "from": 7,
+      "to": 13,
+      "starts": "2027-01-18"
+     },
+     {
+      "name": "Peak",
+      "from": 14,
+      "to": 17,
+      "starts": "2027-03-08"
+     },
+     {
+      "name": "Taper",
+      "from": 18,
+      "to": 20,
+      "starts": "2027-04-05"
+     }
+    ],
+    "startKm": 60,
+    "peakKm": 96,
+    "peakWeek": 10,
+    "predicted": null,
+    "predictedSeconds": null,
+    "target": "3:15",
+    "targetSeconds": 11700,
+    "basis": null
+   }
+  },
+  "lead_in": {
+   "2026-11-27": [
+    {
+     "id": "fill-2026-11-27",
+     "date": "2026-11-27",
+     "dow": "FRI",
+     "day": 27,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 7 km",
+     "distanceKm": 7.0,
+     "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 7 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 7000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "fill-2026-11-29",
+     "date": "2026-11-29",
+     "dow": "SUN",
+     "day": 29,
+     "type": "long",
+     "typeLabel": "Long",
+     "title": "Long run 17 km",
+     "distanceKm": 17.0,
+     "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Long run 17 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 17000,
+        "open": true
+       }
+      ]
+     }
+    }
+   ],
+   "2026-11-30": [
+    {
+     "id": "fill-2026-11-30",
+     "date": "2026-11-30",
+     "dow": "MON",
+     "day": 30,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 8 km",
+     "distanceKm": 8.0,
+     "sub": "Easy \u00b7 8 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 8 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 8000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "fill-2026-12-01",
+     "date": "2026-12-01",
+     "dow": "TUE",
+     "day": 1,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 7 km + strides",
+     "distanceKm": 8.4,
+     "sub": "Easy \u00b7 8.4 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 7 km + strides",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 7000,
+        "open": true
+       },
+       {
+        "type": "repeat",
+        "times": 6,
+        "steps": [
+         {
+          "type": "interval",
+          "duration_seconds": 20,
+          "open": true
+         },
+         {
+          "type": "recovery",
+          "duration_seconds": 60
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "fill-2026-12-02",
+     "date": "2026-12-02",
+     "dow": "WED",
+     "day": 2,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 8 km",
+     "distanceKm": 8.0,
+     "sub": "Easy \u00b7 8 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 8 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 8000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "fill-2026-12-04",
+     "date": "2026-12-04",
+     "dow": "FRI",
+     "day": 4,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 7 km",
+     "distanceKm": 7.0,
+     "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 7 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 7000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "fill-2026-12-06",
+     "date": "2026-12-06",
+     "dow": "SUN",
+     "day": 6,
+     "type": "long",
+     "typeLabel": "Long",
+     "title": "Long run 17 km",
+     "distanceKm": 17.0,
+     "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Long run 17 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 17000,
+        "open": true
+       }
+      ]
+     }
+    }
+   ],
+   "2026-12-01": [
+    {
+     "id": "fill-2026-12-01",
+     "date": "2026-12-01",
+     "dow": "TUE",
+     "day": 1,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 7 km + strides",
+     "distanceKm": 8.4,
+     "sub": "Easy \u00b7 8.4 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 7 km + strides",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 7000,
+        "open": true
+       },
+       {
+        "type": "repeat",
+        "times": 6,
+        "steps": [
+         {
+          "type": "interval",
+          "duration_seconds": 20,
+          "open": true
+         },
+         {
+          "type": "recovery",
+          "duration_seconds": 60
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "fill-2026-12-02",
+     "date": "2026-12-02",
+     "dow": "WED",
+     "day": 2,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 8 km",
+     "distanceKm": 8.0,
+     "sub": "Easy \u00b7 8 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 8 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 8000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "fill-2026-12-04",
+     "date": "2026-12-04",
+     "dow": "FRI",
+     "day": 4,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 7 km",
+     "distanceKm": 7.0,
+     "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 7 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 7000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "fill-2026-12-06",
+     "date": "2026-12-06",
+     "dow": "SUN",
+     "day": 6,
+     "type": "long",
+     "typeLabel": "Long",
+     "title": "Long run 17 km",
+     "distanceKm": 17.0,
+     "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Long run 17 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 17000,
+        "open": true
+       }
+      ]
+     }
+    }
+   ],
+   "2026-12-02": [
+    {
+     "id": "fill-2026-12-02",
+     "date": "2026-12-02",
+     "dow": "WED",
+     "day": 2,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 8 km",
+     "distanceKm": 8.0,
+     "sub": "Easy \u00b7 8 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 8 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 8000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "fill-2026-12-04",
+     "date": "2026-12-04",
+     "dow": "FRI",
+     "day": 4,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 7 km",
+     "distanceKm": 7.0,
+     "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 7 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 7000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "fill-2026-12-06",
+     "date": "2026-12-06",
+     "dow": "SUN",
+     "day": 6,
+     "type": "long",
+     "typeLabel": "Long",
+     "title": "Long run 17 km",
+     "distanceKm": 17.0,
+     "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Long run 17 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 17000,
+        "open": true
+       }
+      ]
+     }
+    }
+   ],
+   "2026-12-03": [
+    {
+     "id": "fill-2026-12-04",
+     "date": "2026-12-04",
+     "dow": "FRI",
+     "day": 4,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 7 km",
+     "distanceKm": 7.0,
+     "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 7 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 7000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "fill-2026-12-06",
+     "date": "2026-12-06",
+     "dow": "SUN",
+     "day": 6,
+     "type": "long",
+     "typeLabel": "Long",
+     "title": "Long run 17 km",
+     "distanceKm": 17.0,
+     "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Long run 17 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 17000,
+        "open": true
+       }
+      ]
+     }
+    }
+   ],
+   "2026-12-04": [
+    {
+     "id": "fill-2026-12-04",
+     "date": "2026-12-04",
+     "dow": "FRI",
+     "day": 4,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 7 km",
+     "distanceKm": 7.0,
+     "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 7 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 7000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "fill-2026-12-06",
+     "date": "2026-12-06",
+     "dow": "SUN",
+     "day": 6,
+     "type": "long",
+     "typeLabel": "Long",
+     "title": "Long run 17 km",
+     "distanceKm": 17.0,
+     "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Long run 17 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 17000,
+        "open": true
+       }
+      ]
+     }
+    }
+   ],
+   "2026-12-05": [
+    {
+     "id": "fill-2026-12-06",
+     "date": "2026-12-06",
+     "dow": "SUN",
+     "day": 6,
+     "type": "long",
+     "typeLabel": "Long",
+     "title": "Long run 17 km",
+     "distanceKm": 17.0,
+     "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Long run 17 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 17000,
+        "open": true
+       }
+      ]
+     }
+    }
+   ],
+   "2026-12-06": [
+    {
+     "id": "fill-2026-12-06",
+     "date": "2026-12-06",
+     "dow": "SUN",
+     "day": 6,
+     "type": "long",
+     "typeLabel": "Long",
+     "title": "Long run 17 km",
+     "distanceKm": 17.0,
+     "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Long run 17 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 17000,
+        "open": true
+       }
+      ]
+     }
+    }
+   ],
+   "2026-12-07": []
   }
  }
 }

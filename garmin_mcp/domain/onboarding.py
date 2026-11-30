@@ -8,6 +8,10 @@
     reveal           the plan itself, from the server's plan builder (plan_builder.py,
                      the PWA's): the phase bar, predicted against target, week 1 and its
                      workouts as daash.workout.v1, ready for the watch confirm
+    summary          the one plan object: weeks, phases, start, race day, peak and predicted
+                     time, the same on the reveal, Block, Trends and Today
+    lead_in          what to run between today and a plan that starts in a later week
+    row_view, parts  a plan row as the Plan screen shows it: words, minutes, structure
 
 Every number here is worked out by rule; the Coach's "why this shape" is the
 server's and is never one of them. TODO(server): POST /app/api/v1/onboarding/import,
@@ -24,8 +28,10 @@ from datetime import date, timedelta
 from typing import Any, Sequence
 
 from .. import plan_builder
+from . import load as load_engine
 from . import paces as pace_engine
-from .model import DAYS, mmss, short_date
+from . import workout as workout_rules
+from .model import DAYS, Session, finish_time, mmss, monday, round_half_up, short_date
 
 WEEKS_READ = 12
 USUAL_WEEKS = 8
@@ -136,41 +142,244 @@ def _session_type(kind: str, name: str) -> str:
     return _TYPE.get(kind, "easy")
 
 
-def reveal(answers: dict[str, Any], basis: dict[str, Any], today: date, goal: dict[str, Any] | None = None,
-           level: str = "regular") -> dict[str, Any]:
-    """The plan reveal: phases, predicted against target, week 1, and week 1's workouts for the watch."""
+TYPE_LABELS = {"easy": "Easy", "long": "Long", "tempo": "Tempo", "intervals": "Intervals", "race": "Race"}
+
+
+def raw_answers(answers: dict[str, Any], goal: dict[str, Any] | None, level: str = "regular") -> dict[str, Any]:
+    """What the plan builder is asked: the app's answers, a Sunday long run, a steady build."""
     raw = {**answers, "level": answers.get("level", level), "long_day": 6, "amount": "build", "style": "balanced"}
     if goal:
         raw["races"] = [{"name": goal["name"], "date": goal["date"], "km": goal["km"], "tier": "A"}]
         raw["goal_time"] = goal.get("target")
     else:
         raw["open_goal"] = "fit"
-    a = plan_builder.Answers.from_json(raw)
-    fitness = plan_builder.Fitness(recent_race={"name": "", "date": basis.get("raceDate"), "km": basis["raceKm"], "secs": basis["raceSeconds"]})
-    b = plan_builder.build(a, fitness, today)
+    return raw
+
+
+def fitness_of(basis: dict[str, Any]) -> plan_builder.Fitness:
+    return plan_builder.Fitness(recent_race={"name": "", "date": basis.get("raceDate"), "km": basis["raceKm"],
+                                             "secs": basis["raceSeconds"]})
+
+
+def build(answers: dict[str, Any], basis: dict[str, Any], today: date, goal: dict[str, Any] | None = None,
+          level: str = "regular") -> plan_builder.Built:
+    """The plan itself: the same answers on the same day always give the same plan."""
+    return plan_builder.build(plan_builder.Answers.from_json(raw_answers(answers, goal, level)), fitness_of(basis), today)
+
+
+def easy_range(basis: dict[str, Any]) -> tuple[int, int]:
+    """The easy range the runner confirmed on the result, when it was read from their runs; else the race's."""
+    return tuple(basis["easy"]) if basis.get("easy") else pace_engine.paces(basis["raceKm"], basis["raceSeconds"]).zones["easy"]
+
+
+# -- a plan row as the screens show it -------------------------------------------------------------
+
+def step_pace(st: dict[str, Any]) -> tuple[int, int] | None:
+    """A step's pace as the plan wrote it: (fast, slow) seconds per km, a single pace as 5 s either
+    side. None when it has none. (What the watch gets is workout.pace_bounds.)"""
+    raw = st.get("pace")
+    pair = workout_rules._pace_pair(raw) if raw is not None else None
+    if pair is None:
+        return None
+    fast, slow = round_half_up(pair[0]), round_half_up(pair[1])
+    if isinstance(raw, (list, tuple)):
+        return fast, slow
+    return fast - workout_rules.PACE_WINDOW, slow + workout_rules.PACE_WINDOW
+
+
+def amount(st: dict[str, Any]) -> str:
+    if st.get("distance_meters"):
+        m = float(st["distance_meters"])
+        return f"{m / 1000:g} km" if m >= 1000 else f"{m:g} m"
+    if st.get("duration_seconds"):
+        secs = int(st["duration_seconds"])
+        return f"{secs // 60} min" if secs >= 60 and secs % 60 == 0 else f"{secs} s" if secs < 60 else mmss(secs)
+    return "Lap button"
+
+
+def parts(s: dict[str, Any]) -> dict[str, Any]:
+    """A plan session's steps, its structure bar and its totals. `s`: type, km, pace (its easy range
+    or None) and workout. Time for a step with no pace of its own is at the session's pace."""
+    steps = s["workout"]["steps"]
+    pace = s.get("pace")
+    shape: list[dict[str, Any]] = []
+    secs_total = 0.0
+
+    def walk(items: Sequence[dict[str, Any]], times: int = 1) -> None:
+        nonlocal secs_total
+        for _ in range(times):
+            for st in items:
+                if st.get("type") == "repeat":
+                    walk(st.get("steps") or [], int(st.get("times") or 1))
+                    continue
+                target = step_pace(st) or pace or (330, 360)
+                secs = st.get("duration_seconds") or (st.get("distance_meters") or 0) / 1000 * (sum(target) / 2)
+                secs_total += secs or 0
+                part = {"warmup": "wu", "cooldown": "cd", "recovery": "rec", "rest": "rec"}.get(st.get("type"))
+                shape.append({"part": part or ("work" if st.get("pace") and s["type"] not in ("easy", "long") else "easy"),
+                              "secs": secs})
+
+    walk(steps)
+    minutes = round(secs_total / 60) if secs_total else None
+    return {"steps": steps, "shape": shape, "totals": {"km": s["km"], "minutes": minutes}, "format": "plan"}
+
+
+def structure(found: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The structure bar: each part of the session weighted by its minutes."""
+    return [{"part": seg["part"], "weight": max(1, round(seg["secs"] / 60))}
+            for seg in (found or {}).get("shape") or [] if seg.get("secs")]
+
+
+def legend(found: dict[str, Any] | None) -> list[str]:
+    out = []
+    for st in (found or {}).get("steps") or []:
+        kind = st.get("type")
+        if kind == "repeat":
+            inner = st.get("steps") or []
+            work = next((x for x in inner if x.get("type") not in ("recovery", "rest")), None)
+            rec = next((x for x in inner if x.get("type") in ("recovery", "rest")), None)
+            words = f"{st.get('times')} × " + (amount(work) if work else "")
+            if rec:
+                words += f" · {amount(rec)} recover"
+            out.append(words.strip())
+            continue
+        name = {"warmup": "Warm-up", "cooldown": "Cool-down", "recovery": "Recover", "rest": "Rest"}.get(kind, "Run")
+        out.append(f"{name} {amount(st)}".strip())
+    return out[:6]
+
+
+def row_view(r: dict[str, Any], easy: tuple[int, int]) -> dict[str, Any]:
+    """A plan_builder row in the app's words: its type, title, distance, minutes and workout."""
+    kind = _session_type(r["kind"], r["name"])
+    km = round(r["km"], 1)
+    title = plan_builder._plain(r["name"])
+    title = f"Long run {km:g} km" if title == "Long run" else re.sub(r"(\d+(?:\.\d+)?)k\b", r"\1 km", title)
+    pace = easy if kind in ("easy", "long") else None
+    view = {"type": kind, "title": title, "km": km, "pace": pace,
+            "workout": {"schema": "daash.workout.v1", "name": title, "sport": "running", "steps": r["steps"]}}
+    view["minutes"] = parts(view)["totals"]["minutes"]
+    return view
+
+
+def week_loads(built: plan_builder.Built, easy: tuple[int, int]) -> list[dict[str, Any]]:
+    """Each week's load in the plan of record, and the band drawn round it: what Trends holds a week to."""
+    out = []
+    for w in built.weeks:
+        views = [row_view(r, easy) for r in w["rows"]]
+        load = round(sum(load_engine.session_load(Session(r["date"], v["type"], v["title"], v["km"], v["minutes"]))
+                         for r, v in zip(w["rows"], views)), 1)
+        low, high = load_engine.band(load)
+        out.append({"starts": w["starts"], "load": load, "low": low, "high": high})
+    return out
+
+
+# -- the one plan object ---------------------------------------------------------------------------
+
+def predicted_seconds(built: plan_builder.Built, basis: dict[str, Any], goal: dict[str, Any] | None) -> int | None:
+    """The goal race's predicted time from the basis race. None for a fitness plan, or when the
+    race was assumed for want of one (none in 12 weeks, or none answered)."""
+    if not goal or basis.get("assumed"):
+        return None
+    found = fitness_of(basis).predicted(built.shape.dist, built.shape.km)
+    return round_half_up(found) if found else None
+
+
+def summary(built: plan_builder.Built, basis: dict[str, Any], goal: dict[str, Any] | None, today: date,
+            plan_id: str | None = None) -> dict[str, Any]:
+    """The plan in one object: the same values on the onboarding reveal, Block, Trends and Today.
+
+    Weeks, phases, start and peak are the generated plan's. The race day is printed from the
+    race's own date, never worked out from a week count. Predicted and target times are written
+    one way (model.finish_time), from the basis race the runner confirmed.
+    """
+    s = built.shape
+    k = (monday(today) - s.start).days // 7 + 1
+    phases, n = [], 1
+    for name, group in itertools.groupby(s.phases):
+        weeks = len(list(group))
+        phases.append({"name": name, "from": n, "to": n + weeks - 1, "starts": (s.start + timedelta(weeks=n - 1)).isoformat()})
+        n += weeks
+    # The peak is a training week: a race week's distance is mostly the race.
+    training = [w for w in built.weeks if w.get("target_rule") != "race"] or built.weeks
+    peak = max(training, key=lambda w: (w["km"], -w["n"]))
+    race_day = date.fromisoformat(goal["date"]) if goal and goal.get("date") else None
+    predicted = predicted_seconds(built, basis, goal)
+    target = plan_builder.goal_secs(goal.get("target"), s.dist) if goal and goal.get("target") else None
+    return {
+        "id": plan_id,
+        "name": goal["name"] if goal else None,
+        "raceDate": race_day.isoformat() if race_day else None,
+        "raceDay": f"{DAYS[race_day.weekday()]} {short_date(race_day)}" if race_day else None,
+        "start": s.start.isoformat(),
+        "startLabel": f"{DAYS[s.start.weekday()]} {short_date(s.start)}",
+        "weeks": s.weeks,
+        "currentWeek": k if 1 <= k <= s.weeks else 0,
+        "phases": phases,
+        "startKm": round(built.weeks[0]["km"]),
+        "peakKm": round(peak["km"]),
+        "peakWeek": peak["n"],
+        "predicted": finish_time(predicted) if predicted else None,
+        "predictedSeconds": predicted,
+        "target": finish_time(target) if target else None,
+        "targetSeconds": target,
+        "basis": f"From your {_race_name(basis['raceKm'], mid=True)} of {mmss(basis['raceSeconds'])}" if predicted else None,
+    }
+
+
+def _reveal_session(sid: str, d: date, view: dict[str, Any], easy: tuple[int, int], workout: dict[str, Any]) -> dict[str, Any]:
+    kind, km = view["type"], view["km"]
+    z = easy if kind in ("easy", "long") else None
+    label = TYPE_LABELS[kind]
+    return {
+        "id": sid, "date": d.isoformat(), "dow": DAYS[d.weekday()].upper(), "day": d.day,
+        "type": kind, "typeLabel": label, "title": view["title"], "distanceKm": km,
+        "sub": " · ".join([label, f"{km:g} km", *([f"{mmss(z[0])}–{mmss(z[1])}"] if z else [])]),
+        "workout": workout,
+    }
+
+
+def lead_in(built: plan_builder.Built, today: date, easy: tuple[int, int]) -> list[dict[str, Any]]:
+    """What to run from today to Sunday when the plan starts in a later week: week 1's own days.
+
+    Each day from today on takes week 1's session for that weekday: an easy or long run as it
+    is, a harder session as an easy run of the same distance, so the first hard day stays in
+    week 1. Ids are fill-<date>; each carries its workout in the form the watch gets
+    (workout.received), every run by feel. Nothing is sent until the runner confirms it.
+    Empty when the plan starts this week or has started, or nothing falls on the days left.
+    """
+    start = built.shape.start
+    if start <= monday(today) or not built.weeks:
+        return []
+    by_weekday = {r["date"].weekday(): r for r in built.weeks[0]["rows"]}
+    out = []
+    for i in range(today.weekday(), 7):
+        d = monday(today) + timedelta(days=i)
+        r = by_weekday.get(i)
+        if r is None or d >= start:
+            continue
+        view = row_view(r, easy)
+        if view["type"] not in ("easy", "long"):
+            km = max(plan_builder.MIN_RUN_KM, round(view["km"]))
+            view = {"type": "easy", "title": f"Easy {km:g} km", "km": float(km), "pace": easy,
+                    "workout": {"schema": workout_rules.SCHEMA, "name": f"Easy {km:g} km", "sport": "running",
+                                "steps": [{"type": "interval", "distance_meters": km * 1000}]}}
+        out.append(_reveal_session(f"fill-{d.isoformat()}", d, view, easy, workout_rules.received(view["workout"])))
+    return out
+
+
+def reveal(answers: dict[str, Any], basis: dict[str, Any], today: date, goal: dict[str, Any] | None = None,
+           level: str = "regular") -> dict[str, Any]:
+    """The plan reveal: phases, predicted against target, week 1, and week 1's workouts for the watch."""
+    b = build(answers, basis, today, goal, level)
     s = b.shape
-    zones = pace_engine.paces(basis["raceKm"], basis["raceSeconds"]).zones
-    # The easy range the runner confirmed on the result, when it was read from their runs.
-    easy = tuple(basis["easy"]) if basis.get("easy") else zones["easy"]
+    easy = easy_range(basis)
     # A 10K assumed for want of a race (none in 12 weeks, or none answered) makes no prediction.
     assumed = bool(basis.get("assumed"))
-    predicted = fitness.predicted(s.dist, s.km) if goal and not assumed else None
-    target = plan_builder.goal_secs(goal.get("target"), s.dist) if goal and goal.get("target") else None
+    plan = summary(b, basis, goal, today)
     week1 = []
     for r in b.weeks[0]["rows"]:
-        kind = _session_type(r["kind"], r["name"])
-        km = round(r["km"], 1)
-        title = plan_builder._plain(r["name"])
-        title = f"Long run {km:g} km" if title == "Long run" else re.sub(r"(\d+(?:\.\d+)?)k\b", r"\1 km", title)
-        z = easy if kind in ("easy", "long") else None
-        label = {"easy": "Easy", "long": "Long", "tempo": "Tempo", "intervals": "Intervals", "race": "Race"}[kind]
-        d = r["date"]
-        week1.append({
-            "id": f"ob-{d.isoformat()}", "date": d.isoformat(), "dow": DAYS[d.weekday()].upper(), "day": d.day,
-            "type": kind, "typeLabel": label, "title": title, "distanceKm": km,
-            "sub": " · ".join([label, f"{km:g} km", *([f"{mmss(z[0])}–{mmss(z[1])}"] if z else [])]),
-            "workout": {"schema": "daash.workout.v1", "name": title, "sport": "running", "steps": r["steps"]},
-        })
+        view = row_view(r, easy)
+        week1.append(_reveal_session(f"ob-{r['date'].isoformat()}", r["date"], view, easy, view["workout"]))
     race_name = _race_name(basis["raceKm"], mid=True)
     avg = answers.get("avg_km") or 0
     because = f"Phases follow from your {s.weeks} weeks" + (f" and recent {avg:.0f} km weeks." if avg >= 1 else ".")
@@ -179,14 +388,16 @@ def reveal(answers: dict[str, Any], basis: dict[str, Any], today: date, goal: di
                     if assumed else f" Prediction uses your {race_name} of {mmss(basis['raceSeconds'])}.")
     return {
         "kicker": f"Your plan · {s.weeks} weeks",
-        "title": f"{goal['name']}, {DAYS[s.race.day.weekday()]} {short_date(s.race.day)}" if goal and s.race else
-                 "Your fitness plan",
+        # The race's weekday is printed from the race's own date (summary), never worked out.
+        "title": f"{goal['name']}, {plan['raceDay']}" if goal and plan["raceDay"] else "Your fitness plan",
         "phases": [{"label": ph, "weeks": len(list(g))} for ph, g in itertools.groupby(s.phases)],
-        "predicted": plan_builder.clock(predicted) if predicted else None,
-        "target": plan_builder.clock(target) if target else None,
-        "startKm": round(b.weeks[0]["km"]),
-        "peakKm": round(b.peak_km),
+        "predicted": plan["predicted"],
+        "target": plan["target"],
+        "startKm": plan["startKm"],
+        "peakKm": plan["peakKm"],
         "starts": s.start.isoformat(),
         "because": because,
         "week1": week1,
+        # The one plan object, the same on Block, Trends and Today (native.py adds its id).
+        "plan": plan,
     }
