@@ -697,23 +697,33 @@ way; nothing says why a body did what it did.
 
 - `garmin_mcp/run_detail.py`: the assembler. The same reads as the web run
   screen always made (plan, laps, recording, activity, workout, device,
-  units), through the same caches; the last session like this one (up to two
-  candidates, two cached reads each) and the easy runs of the weeks before
-  are read beside them and left out rather than waited for past three seconds.
+  units), through the same caches; the last session like this one (the one
+  most recent candidate: its laps and its workout, both cached) and the easy
+  runs of the weeks before are read beside them and left out rather than
+  waited for past three seconds. No more reads than the web screen made before.
 - `garmin_mcp/analysis.py`: the rows, the stats, the verdict and how the
   laps line up with the steps (`pairing`). `garmin_mcp/run_view.py`: the
   chart, the rep insights, the comparison and the easy trend.
 - Without `?detail=1` the phone endpoint answers exactly what the deployed
   app reads (the post-run engine's view), and a server that has not been
   deployed yet ignores it, so the app and the server can ship in either order.
+  `coach` (the run's question for Ask the coach) is in the phone's answer only
+  with `?coach=1` and the Coach on; the web app's answer has it for people
+  with the Coach. The web payload is not purely additive: its `insights` items
+  now carry `tone` `note` or `good` (no `icon`), and the comparison and the easy
+  trend moved out of `insights` into `compare` and `easy_trend`. The web script
+  and its API ship in one deploy, so only a tab left open across it shows the
+  old screen until it is reopened.
 
 What the answer carries (a key is absent when its value is empty or unknown,
 never zero): `kicker`, `when` ("Tue 1 Dec · 07:10"), `name`, `type`,
 `type_label`, `colour`, `view` (`steps`: a planned session of reps matched to
 its steps; `easy`: easy, recovery or long, or an unplanned run Garmin read as
 easy; `plain`: everything else), `verdict`, `stats` (four tiles, three when
-the run has no heart rate), `chart` (steps mode with the band and every bar's
-`w`, `y`, `pace` and `hr_text`), `planned_and_run` (rows in the order they
+the run has no heart rate, or no distance or time), `chart` (steps mode with the band and every bar's
+`w`, `y`, `pace` and `hr_text`; a km chart's bars carry `h`, their heart
+rate points `hy` and the easy range `ylo`/`yhi`, all shares of the region
+they are drawn in, from `run_view.km_geometry`), `planned_and_run` (rows in the order they
 were run, recoveries and extra laps as `compact` rows), `insights`,
 `compare`, `easy_trend`, `alignment`, `completion`, `partial_of`, `effect`
 (with `next`), `splits`, `has_hr`, `unit` and `pace_unit`, `share_url`,
@@ -728,7 +738,7 @@ and tested at their edges.
 |---|---|
 | Fade | the last rep is 5 s/km or more slower than the first, and there is no opening-rep line |
 | Opening rep | three reps or more, rep 1 the quickest, 6 s/km or more under the mean of the rest |
-| Heart rate | the last rep's heart rate is 5 bpm or more above the first's |
+| Heart rate | the last rep's heart rate is 4 bpm or more above the mean of the reps before it (`analysis.hr_drift`, rounded half up as shown; the verdict's "drifted 7 bpm higher" is the same number) |
 | Even pacing | three reps or more, slowest minus quickest 5 s/km or less, no fade or opening-rep line |
 
 **Compared with last time** is one sentence ("3:50 at 160 bpm vs 3:52 at 166
@@ -736,10 +746,15 @@ on 25 Nov: quicker for a lower heart rate") from the most recent earlier
 session of the same family: the plan row must be a threshold, sub-threshold,
 interval or long session; threshold and sub-threshold are one family, the
 others match only themselves; the candidate must have a run, be another
-activity, and have been run on an earlier day. Up to two candidates are tried
-for one with reps (a long run: a quicker stretch). Pace differs at 2 s/km or
+activity, and have been run on an earlier day. Only the most recent one is
+read (a long run is compared on its quicker stretch, reps on their reps); when
+it has none to compare on, the line is left out. Pace differs at 2 s/km or
 more on the displayed paces, heart rate at 2 bpm or more, and heart rate is
-left out of the sentence unless both runs have it. A session whose recoveries
+left out of the sentence unless both runs have it. When the earlier session's
+reps were a different length or count (4 x 1 km against 3 x 3 km), `compare.note`
+says so under the sentence. The chart's caption says "give or take 2 s/km" when
+a rep counted as inside the target sits a second outside the shown range (the
+watch's own pace alert is that coarse). A session whose recoveries
 make it intervals rather than threshold has nothing to be compared with.
 
 **Missing data**, each with a fallback and a test (`tests/run_detail_test.py`):

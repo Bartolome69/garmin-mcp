@@ -13,7 +13,7 @@ import { useRun } from './useRun';
 export function RunScreen({ id, fetcher }: { id: string; fetcher?: Parameters<typeof useRun>[1] }) {
   const { flags } = useFlags();
   const router = useRouter();
-  const run = useRun(id, fetcher);
+  const run = useRun(id, fetcher, flags.coach_enabled);
   const res = run.data;
   const detail = res?.detail;
   // The Coach button needs the Coach switch on and the question the server wrote for this run.

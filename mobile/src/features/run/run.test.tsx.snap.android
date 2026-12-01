@@ -442,7 +442,7 @@ exports[`snapshot: Run Detail easy_run on android dark: run-easy_run-dark-androi
         }
       >
         <View
-          accessibilityLabel="Easy running is costing less.. Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:24 at 142 bpm: the same pace, 5 bpm lower."
+          accessibilityLabel="Easy running is getting quicker.. Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate."
           accessible={true}
           style={
             {
@@ -515,7 +515,7 @@ exports[`snapshot: Run Detail easy_run on android dark: run-easy_run-dark-androi
                 ]
               }
             >
-              Easy running is costing less.
+              Easy running is getting quicker.
             </Text>
             <Text
               maxFontSizeMultiplier={2}
@@ -537,7 +537,7 @@ exports[`snapshot: Run Detail easy_run on android dark: run-easy_run-dark-androi
                 ]
               }
             >
-              Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:24 at 142 bpm: the same pace, 5 bpm lower.
+              Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate.
             </Text>
           </View>
         </View>
@@ -686,6 +686,7 @@ exports[`snapshot: Run Detail easy_run on android dark: run-easy_run-dark-androi
             "width": 28,
           }
         }
+        testID="effect-tick"
       >
         <View
           accessible={false}
@@ -1411,7 +1412,7 @@ exports[`snapshot: Run Detail easy_run on android light, Coach off: run-easy_run
         }
       >
         <View
-          accessibilityLabel="Easy running is costing less.. Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:24 at 142 bpm: the same pace, 5 bpm lower."
+          accessibilityLabel="Easy running is getting quicker.. Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate."
           accessible={true}
           style={
             {
@@ -1484,7 +1485,7 @@ exports[`snapshot: Run Detail easy_run on android light, Coach off: run-easy_run
                 ]
               }
             >
-              Easy running is costing less.
+              Easy running is getting quicker.
             </Text>
             <Text
               maxFontSizeMultiplier={2}
@@ -1506,7 +1507,7 @@ exports[`snapshot: Run Detail easy_run on android light, Coach off: run-easy_run
                 ]
               }
             >
-              Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:24 at 142 bpm: the same pace, 5 bpm lower.
+              Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate.
             </Text>
           </View>
         </View>
@@ -1655,6 +1656,7 @@ exports[`snapshot: Run Detail easy_run on android light, Coach off: run-easy_run
             "width": 28,
           }
         }
+        testID="effect-tick"
       >
         <View
           accessible={false}
@@ -1994,7 +1996,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
       }
       testID="verdict"
     >
-      Ran three of four reps, all on target. The last one drifted 4 bpm higher.
+      Ran three of four reps, all on target. The last one drifted 5 bpm higher.
     </Text>
     <View
       style={
@@ -2276,7 +2278,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
         Planned and run
       </Text>
       <View
-        accessibilityLabel="All three reps inside the target: 3:51, 3:53 and 3:56."
+        accessibilityLabel="All three reps inside the target, give or take 2 s/km: 3:51, 3:53 and 3:56."
         accessibilityRole="image"
         accessible={true}
         style={
@@ -3107,7 +3109,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
             ]
           }
         >
-          All three reps inside the target: 3:51, 3:53 and 3:56.
+          All three reps inside the target, give or take 2 s/km: 3:51, 3:53 and 3:56.
         </Text>
       </View>
       <View
@@ -4529,7 +4531,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
           </View>
         </View>
         <View
-          accessibilityLabel="Heart rate. Heart rate rose from 157 on rep 1 to 163 on rep 3, up 6 bpm."
+          accessibilityLabel="Heart rate. Heart rate on rep 3 was 163, 5 bpm above the average of the reps before it."
           accessible={true}
           style={
             {
@@ -4624,7 +4626,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                 ]
               }
             >
-              Heart rate rose from 157 on rep 1 to 163 on rep 3, up 6 bpm.
+              Heart rate on rep 3 was 163, 5 bpm above the average of the reps before it.
             </Text>
           </View>
         </View>
@@ -5196,7 +5198,7 @@ exports[`snapshot: Run Detail missed_session on android light, Coach off: run-mi
       }
       testID="verdict"
     >
-      Ran three of four reps, all on target. The last one drifted 4 bpm higher.
+      Ran three of four reps, all on target. The last one drifted 5 bpm higher.
     </Text>
     <View
       style={
@@ -5478,7 +5480,7 @@ exports[`snapshot: Run Detail missed_session on android light, Coach off: run-mi
         Planned and run
       </Text>
       <View
-        accessibilityLabel="All three reps inside the target: 3:51, 3:53 and 3:56."
+        accessibilityLabel="All three reps inside the target, give or take 2 s/km: 3:51, 3:53 and 3:56."
         accessibilityRole="image"
         accessible={true}
         style={
@@ -6309,7 +6311,7 @@ exports[`snapshot: Run Detail missed_session on android light, Coach off: run-mi
             ]
           }
         >
-          All three reps inside the target: 3:51, 3:53 and 3:56.
+          All three reps inside the target, give or take 2 s/km: 3:51, 3:53 and 3:56.
         </Text>
       </View>
       <View
@@ -7731,7 +7733,7 @@ exports[`snapshot: Run Detail missed_session on android light, Coach off: run-mi
           </View>
         </View>
         <View
-          accessibilityLabel="Heart rate. Heart rate rose from 157 on rep 1 to 163 on rep 3, up 6 bpm."
+          accessibilityLabel="Heart rate. Heart rate on rep 3 was 163, 5 bpm above the average of the reps before it."
           accessible={true}
           style={
             {
@@ -7826,7 +7828,7 @@ exports[`snapshot: Run Detail missed_session on android light, Coach off: run-mi
                 ]
               }
             >
-              Heart rate rose from 157 on rep 1 to 163 on rep 3, up 6 bpm.
+              Heart rate on rep 3 was 163, 5 bpm above the average of the reps before it.
             </Text>
           </View>
         </View>
@@ -10921,6 +10923,25 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
       >
         3:50 vs 3:52 on 25 Nov: quicker
       </Text>
+      <Text
+        maxFontSizeMultiplier={2}
+        style={
+          [
+            {
+              "fontSize": 12,
+              "lineHeight": 16,
+            },
+            {
+              "color": "#A6A59F",
+            },
+            false,
+            undefined,
+          ]
+        }
+        testID="compare-note"
+      >
+        Threshold 3 × 3 km had longer reps, so the two are not like for like.
+      </Text>
     </View>
     <View
       style={
@@ -11065,6 +11086,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
             "width": 28,
           }
         }
+        testID="effect-tick"
       >
         <View
           accessible={false}
@@ -14101,6 +14123,25 @@ exports[`snapshot: Run Detail no_hr_run on android light, Coach off: run-no_hr_r
       >
         3:50 vs 3:52 on 25 Nov: quicker
       </Text>
+      <Text
+        maxFontSizeMultiplier={2}
+        style={
+          [
+            {
+              "fontSize": 12,
+              "lineHeight": 16,
+            },
+            {
+              "color": "#5E5D57",
+            },
+            false,
+            undefined,
+          ]
+        }
+        testID="compare-note"
+      >
+        Threshold 3 × 3 km had longer reps, so the two are not like for like.
+      </Text>
     </View>
     <View
       style={
@@ -14245,6 +14286,7 @@ exports[`snapshot: Run Detail no_hr_run on android light, Coach off: run-no_hr_r
             "width": 28,
           }
         }
+        testID="effect-tick"
       >
         <View
           accessible={false}
@@ -17272,7 +17314,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
         }
       >
         <View
-          accessibilityLabel="Heart rate. Heart rate rose from 156 on rep 1 to 165 on rep 4, up 9 bpm."
+          accessibilityLabel="Heart rate. Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it."
           accessible={true}
           style={
             {
@@ -17367,7 +17409,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 ]
               }
             >
-              Heart rate rose from 156 on rep 1 to 165 on rep 4, up 9 bpm.
+              Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it.
             </Text>
           </View>
         </View>
@@ -17523,6 +17565,25 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
       >
         3:50 at 160 bpm vs 3:52 at 166 on 25 Nov: quicker for a lower heart rate
       </Text>
+      <Text
+        maxFontSizeMultiplier={2}
+        style={
+          [
+            {
+              "fontSize": 12,
+              "lineHeight": 16,
+            },
+            {
+              "color": "#A6A59F",
+            },
+            false,
+            undefined,
+          ]
+        }
+        testID="compare-note"
+      >
+        Threshold 3 × 3 km had longer reps, so the two are not like for like.
+      </Text>
     </View>
     <View
       style={
@@ -17667,6 +17728,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
             "width": 28,
           }
         }
+        testID="effect-tick"
       >
         <View
           accessible={false}
@@ -20781,7 +20843,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android light, Coach off: run-s
         }
       >
         <View
-          accessibilityLabel="Heart rate. Heart rate rose from 156 on rep 1 to 165 on rep 4, up 9 bpm."
+          accessibilityLabel="Heart rate. Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it."
           accessible={true}
           style={
             {
@@ -20876,7 +20938,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android light, Coach off: run-s
                 ]
               }
             >
-              Heart rate rose from 156 on rep 1 to 165 on rep 4, up 9 bpm.
+              Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it.
             </Text>
           </View>
         </View>
@@ -21032,6 +21094,25 @@ exports[`snapshot: Run Detail sharpener_4x1km on android light, Coach off: run-s
       >
         3:50 at 160 bpm vs 3:52 at 166 on 25 Nov: quicker for a lower heart rate
       </Text>
+      <Text
+        maxFontSizeMultiplier={2}
+        style={
+          [
+            {
+              "fontSize": 12,
+              "lineHeight": 16,
+            },
+            {
+              "color": "#5E5D57",
+            },
+            false,
+            undefined,
+          ]
+        }
+        testID="compare-note"
+      >
+        Threshold 3 × 3 km had longer reps, so the two are not like for like.
+      </Text>
     </View>
     <View
       style={
@@ -21176,6 +21257,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android light, Coach off: run-s
             "width": 28,
           }
         }
+        testID="effect-tick"
       >
         <View
           accessible={false}
@@ -24207,6 +24289,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
             "width": 28,
           }
         }
+        testID="effect-tick"
       >
         <View
           accessible={false}
@@ -27325,6 +27408,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android light, Coach off: run-t
             "width": 28,
           }
         }
+        testID="effect-tick"
       >
         <View
           accessible={false}

@@ -40,9 +40,13 @@ LIKE_NAMES = {"long": "long run", "threshold": "threshold session", "sub": "thre
 # beside "Threshold 3 x 3 km"). Every other type matches only itself, so the same session with
 # 120 s recoveries (classed intervals) is compared with nothing in this family.
 FAMILIES = {"sub": "threshold", "threshold": "threshold"}
-# Earlier sessions of the family tried, most recent first, until one has reps (or a quicker
-# stretch) to compare on. Each costs two Garmin reads, both cached.
-MAX_LIKE_CANDIDATES = 2
+# The one earlier session of the family compared with: the most recent. As on the web app since
+# Nov 14 it costs two Garmin reads (its laps and its workout, both cached) and no more; a most
+# recent session that can't be compared on leaves the line out rather than reach further back.
+MAX_LIKE_CANDIDATES = 1
+# Reps whose length differs by more than this share of the earlier session's are not like for
+# like (4 x 1 km against 3 x 3 km): the line says so.
+SAME_REPS_SHARE = 0.15
 # The seconds the earlier sessions' reads are given before the line is left out.
 LIKE_WAIT_S = 3
 # A run on the day of a session the plan lists as missed is part of it when it covered
@@ -175,10 +179,26 @@ def compare(this: Mapping[str, Any] | None, before: Mapping[str, Any] | None) ->
     line = run_view.last_time(this, before["figures"], before["day_text"])
     if not line:
         return None
-    name = before["name"]
-    return {"text": line["text"], "day": before["day"], "day_text": before["day_text"],
-            "name": share_mod.miles_text(name) if units.miles() else name, "activity_id": before["activity_id"],
-            **{k: v for k, v in line.items() if k != "text"}}
+    name = share_mod.miles_text(before["name"]) if units.miles() else before["name"]
+    return drop_empty({"text": line["text"], "day": before["day"], "day_text": before["day_text"],
+                       "name": name, "activity_id": before["activity_id"], "note": _structure_note(line, name),
+                       **{k: v for k, v in line.items() if k != "text"}})
+
+
+def _structure_note(line: Mapping[str, Any], name: str) -> str | None:
+    """What the sentence can't say: that the earlier session was built differently, so pace and
+    heart rate are not like for like. None when the reps (or the quicker stretch) are about the same."""
+    now, then = line["this"], line["before"]
+    if line["basis"] == "quicker stretch":
+        ratio = now["km"] / then["km"] if then["km"] else 1.0
+        word = ("a longer quicker stretch" if ratio < 1 - SAME_REPS_SHARE
+                else "a shorter quicker stretch" if ratio > 1 + SAME_REPS_SHARE else None)
+    else:
+        a, b = now["km"] / max(now.get("reps") or 1, 1), then["km"] / max(then.get("reps") or 1, 1)
+        word = "longer reps" if b > a * (1 + SAME_REPS_SHARE) else "shorter reps" if b < a * (1 - SAME_REPS_SHARE) else None
+        if not word and now.get("reps") != then.get("reps"):
+            return f"{name} had {then['reps']} reps against {now['reps']} today."
+    return f"{name} had {word}, so the two are not like for like." if word else None
 
 
 async def easy_before(day: str) -> dict[str, Any] | None:
@@ -287,11 +307,13 @@ def share_text(name: str, when: str | None, verdict: str | None) -> str:
 # -- the run ----------------------------------------------------------------------------
 
 async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, Any]]] | None = None,
-                  today: date | None = None) -> dict[str, Any]:
+                  today: date | None = None, coach: bool = True) -> dict[str, Any]:
     """The run's analysis. A ride is handed to on_ride (the web app draws one in its own terms);
     without it a ride, or any other activity that is not a run, raises NotARun. Raises
     RunUnavailable when the laps cannot be read. today is the day the screen's "Next:" counts from
-    (the phone's own date, when it sends one); the person's clock otherwise."""
+    (the phone's own date, when it sends one); the person's clock otherwise. coach: whether the answer
+    carries the Coach's question for this run (the web app's own switch, the server's; the phone asks
+    with ?coach=1 and gets it only when the person has the Coach, so with it off nothing of the Coach's is sent)."""
     from . import app as app_mod
     from . import clock
 
@@ -334,7 +356,7 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
         except ValueError:
             started = None
     run_day = str((row or {}).get("done_on") or (row or {}).get("date") or (started.date().isoformat() if started else ""))[:10]
-    laps_in = analysis._laps(laps)
+    laps_in = [l for l in analysis._laps(laps) if l["metres"] or l["seconds"]]
     ran_km = sum(l["metres"] for l in laps_in) / 1000
     # A run on the day of a session the plan lists as missed may be part of it.
     missed = missed_session(sessions, activity_id, started.date().isoformat() if started else "") if not row else None
@@ -404,7 +426,8 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
     if started:
         when = f"{app_mod._short_date(started.date())} · {started.strftime('%H:%M')}"
     kicker = (f"{app_mod._short_date(started.date()).upper()} · {started.strftime('%H:%M')}" if started else "") + f" · {t['type_label'].upper()}"
-    done = effect(plan, row, today or clock.today(), partial)
+    # A run Garmin gave no laps for has nothing to count: no "Counts as done" for it.
+    done = effect(plan, row, today or clock.today(), partial) if laps_in else None
     share = (details.get("share_image") or {}).get("url")
     verdict = result.get("verdict")
     return drop_empty({
@@ -423,8 +446,8 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
         "easy_check": app_mod.easy_check.card(details.get("easy_check")),
         "assistant": app_mod.assistant(),
         "ask": app_mod._ask_links(f"Use Daash to look at my run {activity_id} ({name}). How did it go against the plan?"),
-        "coach": app_mod._coach(f"How did my run{app_mod._on_day(run_day)} ({name}) go against the plan?",
-                                activity_id=activity_id, date=app_mod._day_of(run_day) and run_day),
+        "coach": (app_mod._coach(f"How did my run{app_mod._on_day(run_day)} ({name}) go against the plan?",
+                                 activity_id=activity_id, date=app_mod._day_of(run_day) and run_day) if coach else None),
     })
 
 

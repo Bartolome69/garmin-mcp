@@ -117,7 +117,9 @@
     "p": 323,
     "pace": "5:23",
     "hr": 130,
-    "label": "1"
+    "label": "1",
+    "h": 0.5357,
+    "hy": 0.4571
    },
    {
     "k": "km",
@@ -125,7 +127,9 @@
     "p": 322,
     "pace": "5:22",
     "hr": 134,
-    "label": "2"
+    "label": "2",
+    "h": 0.5536,
+    "hy": 0.5714
    },
    {
     "k": "km",
@@ -133,7 +137,9 @@
     "p": 323,
     "pace": "5:23",
     "hr": 136,
-    "label": "3"
+    "label": "3",
+    "h": 0.5357,
+    "hy": 0.6286
    },
    {
     "k": "km",
@@ -141,7 +147,9 @@
     "p": 322,
     "pace": "5:22",
     "hr": 138,
-    "label": "4"
+    "label": "4",
+    "h": 0.5536,
+    "hy": 0.6857
    },
    {
     "k": "km",
@@ -149,7 +157,9 @@
     "p": 318,
     "pace": "5:18",
     "hr": 139,
-    "label": "5"
+    "label": "5",
+    "h": 0.625,
+    "hy": 0.7143
    },
    {
     "k": "km",
@@ -157,7 +167,9 @@
     "p": 317,
     "pace": "5:17",
     "hr": 140,
-    "label": "6"
+    "label": "6",
+    "h": 0.6429,
+    "hy": 0.7429
    },
    {
     "k": "km",
@@ -165,7 +177,9 @@
     "p": 318,
     "pace": "5:18",
     "hr": 141,
-    "label": "7"
+    "label": "7",
+    "h": 0.625,
+    "hy": 0.7714
    },
    {
     "k": "km",
@@ -173,7 +187,9 @@
     "p": 317,
     "pace": "5:17",
     "hr": 142,
-    "label": "8"
+    "label": "8",
+    "h": 0.6429,
+    "hy": 0.8
    }
   ],
   "total_km": 8.0,
@@ -181,7 +197,9 @@
    "kind": "hr",
    "lo": 120,
    "hi": 145,
-   "text": "120–145"
+   "text": "120–145",
+   "ylo": 0.1714,
+   "yhi": 0.8857
   }
  },
  "unit": "km",
@@ -189,8 +207,8 @@
  "easy_trend": {
   "direction": "better",
   "tone": "easy",
-  "head": "Easy running is costing less.",
-  "text": "Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:24 at 142 bpm: the same pace, 5 bpm lower."
+  "head": "Easy running is getting quicker.",
+  "text": "Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate."
  },
  "effect": {
   "head": "Counts as done",

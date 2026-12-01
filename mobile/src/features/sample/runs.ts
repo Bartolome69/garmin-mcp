@@ -10,6 +10,12 @@
 // 3 × 3 km, an easy run, a run that stopped short, a run with no heart rate). A sample week's
 // intervals run opens as the Sharpener and its easy runs as the easy run, on the day and at the
 // time the list says; `fixture-<name>` opens one of the five exactly as the server wrote it.
+//
+// Known gap, sample data only: the persona's week (Plan, Today, the list rows, the sample Coach's
+// scripted reply about a run) is built on a 6 × 800 m session, which the engine fixture owns and
+// the app must not edit. So a sample intervals run lists as 6 × 800 m, opens as the 4 × 1 km
+// Sharpener, and the sample Coach's reply to "Ask the coach" there still reads the persona's six
+// reps. A live server has one analysis for all of them.
 import type { RunDetail } from '../run/model';
 import DETAILS from '../run/runDetail.fixture.json';
 import FIXTURE from '../run/runs.fixture.json';

@@ -68,7 +68,7 @@ describe.each(['dark', 'light'] as const)(`Run Detail on ${os}, %s`, (scheme) =>
     expect(screen.getByText('Quality')).toBeTruthy();
     expect(screen.getByText('Tue 1 Dec · 07:10 · Garmin Forerunner 265')).toBeTruthy();
     expect(screen.getByTestId('verdict')).toHaveTextContent('Hit all four reps on target. The last one drifted 7 bpm higher.');
-    expect(screen.getByTestId('compare')).toHaveTextContent('Compared with last time3:50 at 160 bpm vs 3:52 at 166 on 25 Nov: quicker for a lower heart rate');
+    expect(screen.getByTestId('compare')).toHaveTextContent(/^Compared with last time3:50 at 160 bpm vs 3:52 at 166 on 25 Nov: quicker for a lower heart rate/);
     expect(screen.getByText('Counts as done')).toBeTruthy();
     expect(screen.getByText('The rest of the week stays as planned. Next: Thursday, Easy run 8 km.')).toBeTruthy();
   });
@@ -150,7 +150,7 @@ describe(`Run Detail on ${os}: the five runs`, () => {
       sharpener_4x1km: 'Hit all four reps on target. The last one drifted 7 bpm higher.',
       threshold_3x3km: 'Hit all three reps on target. Heart rate held steady across them.',
       easy_run: 'Easy effort held all the way. HR 130⁠–⁠142, inside your easy range.',
-      missed_session: 'Ran three of four reps, all on target. The last one drifted 4 bpm higher.',
+      missed_session: 'Ran three of four reps, all on target. The last one drifted 5 bpm higher.',
       no_hr_run: 'Hit all four reps on target.',
     };
     for (const name of NAMES) {
@@ -174,8 +174,8 @@ describe(`Run Detail on ${os}: the five runs`, () => {
     expect(order).toEqual(['verdict', 'stats', 'easy-trend', 'splits', 'effect']);
     for (const gone of ['planned-and-run', 'planned-chart', 'steps', 'insights', 'compare']) expect(screen.queryByTestId(gone)).toBeNull();
     expect(screen.getByText('Against your recent easy runs')).toBeTruthy();
-    expect(screen.getByText('Easy running is costing less.')).toBeTruthy();
-    expect(screen.getByText(/^Today's 8 km: 5:20 at 137 bpm\. Your 4 easy runs 3 to 7 weeks ago averaged 5:24 at 142 bpm/)).toBeTruthy();
+    expect(screen.getByText('Easy running is getting quicker.')).toBeTruthy();
+    expect(screen.getByText(/^Today's 8 km: 5:20 at 137 bpm\. Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm/)).toBeTruthy();
     expect(screen.getByLabelText('137 bpm avg, 120–145 easy range')).toBeTruthy();
   });
 
@@ -199,7 +199,7 @@ describe(`Run Detail on ${os}: the five runs`, () => {
     // Only the plan's own heart-rate targets (the warm-up's 120–145 bpm) are left; no measured one.
     expect(a11yElements(toJSON()).map((e) => e.label).join(' | ')).not.toMatch(/per km, \d+ bpm/);
     expect(screen.getByLabelText('Rep 1, 1 km, target 3:45–3:55, pace 3:52 per km')).toBeTruthy();
-    expect(screen.getByTestId('compare')).toHaveTextContent(/3:50 vs 3:52 on 25 Nov: quicker$/);
+    expect(screen.getByTestId('compare')).toHaveTextContent(/3:50 vs 3:52 on 25 Nov: quicker/);
     await fireEvent.press(screen.getByTestId('splits-toggle'));
     expect(within(screen.getByTestId('splits-table')).queryByText('HR')).toBeNull();
   });
@@ -332,6 +332,35 @@ describe(`Run Detail on ${os}: missing data`, () => {
     expect(screen.getByTestId('splits-toggle')).toBeTruthy();
     expect(screen.getByTestId('stats')).toBeTruthy();
     expect(texts(toJSON()).join(' ')).not.toMatch(/NaN|undefined/);
+  });
+
+  it('an unplanned run Garmin reads as easy: the easy sections, and "Not on the plan" is a plain note with no completion tick', async () => {
+    const d: RunDetail = { ...CASES.easy_run, effect: { head: 'Not on the plan', sub: 'It counts toward this week’s distance. Nothing on the plan changes.' } };
+    await draw(of(d));
+    expect(d.view).toBe('easy');
+    expect(screen.getByTestId('easy-trend')).toBeTruthy();
+    expect(screen.getByText('Not on the plan')).toBeTruthy();
+    expect(screen.queryByTestId('effect-tick')).toBeNull();
+  });
+
+  it('the tick is only for a run that counts as done: the easy fixture has it, the part of a session and the no-plan notes do not', async () => {
+    const first = await draw(res('easy_run'));
+    expect(screen.getByText('Counts as done')).toBeTruthy();
+    expect(screen.getByTestId('effect-tick')).toBeTruthy();
+    await first.unmount();
+    await draw(res('missed_session'));
+    expect(screen.getByText('Part of the session')).toBeTruthy();
+    expect(screen.queryByTestId('effect-tick')).toBeNull();
+  });
+
+  it('compared with last time: when the earlier session was built differently the server says so, under the sentence', async () => {
+    const first = await draw(res('sharpener_4x1km'));
+    expect(screen.getByTestId('compare-note')).toHaveTextContent('Threshold 3 × 3 km had longer reps, so the two are not like for like.');
+    await first.unmount();
+    const same: RunDetail = { ...CASES.sharpener_4x1km, compare: { ...CASES.sharpener_4x1km.compare!, note: undefined } };
+    await draw(of(same));
+    expect(screen.queryByTestId('compare-note')).toBeNull();
+    expect(screen.getByTestId('compare')).toBeTruthy();
   });
 
   it('laps that did not line up: the run is shown as recorded, with the server\'s note and no table', async () => {

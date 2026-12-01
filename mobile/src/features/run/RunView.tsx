@@ -78,7 +78,9 @@ function Detail({ d, coach, onShare, onAsk }: { d: RunDetail; coach: boolean; on
   const token = sessionToken(d);
   const chart = d.chart?.mode === 'steps' && (d.chart.parts?.length ?? 0) >= 2 ? d.chart : null;
   const rows = view === 'steps' && d.planned_and_run?.length ? d.planned_and_run : null;
-  const done = view !== 'plain' && !d.partial_of && !d.completion;
+  // The tick is the server's own word for it: only a run that counts as done is ticked (a run that is
+  // not on the plan, or part of a session, is a plain note, whatever the view).
+  const done = d.effect?.head === 'Counts as done';
   return (
     <>
       <Header d={d} />

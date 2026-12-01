@@ -2324,16 +2324,17 @@ async def api_run(request: Request) -> Response:
         raise Refused("That run isn't in Garmin Connect.", 404)
     if request.query_params.get("detail") == "1":
         # 1 Dec: the run screen's analysis, the same object the web app reads (run_detail.py).
-        return await run_detail_response(int(raw), _today(request))
+        return await run_detail_response(int(raw), _today(request), _coach_on(request))
     return _json(await run_payload(int(raw), _coach_on(request), _today(request)))
 
 
-async def run_detail_response(activity_id: int, today: date) -> JSONResponse:
+async def run_detail_response(activity_id: int, today: date, coach: bool = False) -> JSONResponse:
     """{"id", "detail"}: what Run Detail draws. Read the way the web app's run screen is (the same
     reads, through the same caches, and no model), in the person's own unit: the app renders the
-    strings and numbers it is given, so a person on miles is sent miles."""
+    strings and numbers it is given, so a person on miles is sent miles. The Coach's question for the
+    run is in it only when the app asked for the Coach (?coach=1) and the person has it."""
     try:
-        detail = await run_detail_mod.payload(activity_id, today=today)
+        detail = await run_detail_mod.payload(activity_id, today=today, coach=coach)
     except run_detail_mod.NotARun:
         raise Refused(NOT_RUN, 404) from None
     except run_detail_mod.RunUnavailable as exc:

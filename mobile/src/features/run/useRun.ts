@@ -10,10 +10,12 @@ import { useResource, type Cached, type Resource, type ResourceStore } from '../
 import type { RunResponse } from './model';
 import { runSource } from './source';
 
-export function useRun(id: string, fetcher?: () => Promise<RunResponse>): Resource<RunResponse> {
+// `coach`: the Coach switch is on, so the server's answer carries the run's question. It is part of
+// the key: an answer cached with the Coach off has no question to start it with.
+export function useRun(id: string, fetcher?: () => Promise<RunResponse>, coach = false): Resource<RunResponse> {
   const db = useDb();
-  const key = `run2:${id}`;
-  const source = useMemo(() => fetcher ?? runSource(id), [fetcher, id]);
+  const key = `run2:${id}${coach ? ':coach' : ''}`;
+  const source = useMemo(() => fetcher ?? runSource(id, coach), [fetcher, id, coach]);
   const store = useMemo<ResourceStore<RunResponse> | undefined>(() => db ? {
     load: () => kv(db).get<Cached<RunResponse>>(key),
     save: (value) => kv(db).set(key, value),

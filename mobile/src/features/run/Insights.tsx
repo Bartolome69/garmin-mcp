@@ -49,6 +49,7 @@ export function CompareLine({ compare }: { compare: Compare }) {
   return (
     <Section title="Compared with last time" testID="compare">
       <Text variant="body" numeric>{compare.text}</Text>
+      {compare.note ? <Text testID="compare-note" variant="footnote" tone="muted">{compare.note}</Text> : null}
     </Section>
   );
 }

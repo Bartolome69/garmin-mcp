@@ -334,6 +334,7 @@
   "day_text": "25 Nov",
   "name": "Threshold 3 × 3 km",
   "activity_id": 5001,
+  "note": "Threshold 3 × 3 km had longer reps, so the two are not like for like.",
   "basis": "reps",
   "this": {
    "pace": "3:50",

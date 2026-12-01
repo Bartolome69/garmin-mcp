@@ -268,15 +268,16 @@ check("the step table: warm-up, each rep with a compact recovery after it, cool-
 check("a recovery row is its duration, pace and heart rate", s1["planned_and_run"][2]
       == {"label": "Recovery", "kind": "recovery", "compact": True, "amount": "90 s", "duration": "1:30", "pace": "7:54",
           "hr": 148, "colour": "easy"}, str(s1["planned_and_run"][2]))
-check("the insights: heart rate up 9 from rep 1 to rep 4, and even pacing; no fade, no opening rep",
-      [(i["kind"], i["value"]) for i in s1["insights"]] == [("drift", 9), ("evenness", 4)]
-      and s1["insights"][0]["text"] == "Heart rate rose from 156 on rep 1 to 165 on rep 4, up 9 bpm."
+check("the insights: heart rate 7 above the earlier reps (the verdict's 7), and even pacing; no fade, no opening rep",
+      [(i["kind"], i["value"]) for i in s1["insights"]] == [("drift", 7), ("evenness", 4)]
+      and s1["insights"][0]["text"] == "Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it."
       and s1["insights"][1]["text"] == "Rep paces within 4 s/km of each other (3:48 to 3:52).", str(s1["insights"]))
 check("compared with last time: the owner's sentence, from the 25 Nov threshold session",
       s1["compare"]["text"] == "3:50 at 160 bpm vs 3:52 at 166 on 25 Nov: quicker for a lower heart rate"
       and (s1["compare"]["day"], s1["compare"]["day_text"], s1["compare"]["activity_id"], s1["compare"]["basis"])
       == ("2026-11-25", "25 Nov", 5001, "reps")
-      and (s1["compare"]["pace"], s1["compare"]["hr"], s1["compare"]["pace_delta_s"], s1["compare"]["hr_delta"]) == ("quicker", "lower", -2, -6),
+      and (s1["compare"]["pace"], s1["compare"]["hr"], s1["compare"]["pace_delta_s"], s1["compare"]["hr_delta"]) == ("quicker", "lower", -2, -6)
+      and s1["compare"]["note"] == "Threshold 3 × 3 km had longer reps, so the two are not like for like.",
       str(s1["compare"]))
 check("what it counts for, and the next session", s1["effect"] == {
     "head": "Counts as done", "sub": "The rest of the week stays as planned. Next: Thursday, Easy run 8 km.",
@@ -294,11 +295,11 @@ check("25 Nov threshold: three reps on target and heart rate held; 164 to 168 is
 check("easy run: verdict, stat row with the easy range, pace at heart rate against the easy runs 3 to 7 weeks before, no compare",
       s3["view"] == "easy" and s3["verdict"] == "Easy effort held all the way. HR 130⁠–⁠142, inside your easy range."
       and [t["l"] for t in s3["stats"]] == ["km", "time", "/km avg", "bpm avg"] and s3["stats"][3].get("plan") == "120–145 easy range"
-      and s3["easy_trend"] == {"direction": "better", "tone": "easy", "head": "Easy running is costing less.",
-                               "text": "Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:24 at 142 bpm: the same pace, 5 bpm lower."}
+      and s3["easy_trend"] == {"direction": "better", "tone": "easy", "head": "Easy running is getting quicker.",
+                               "text": "Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate."}
       and "compare" not in s3 and "insights" not in s3 and s3["splits"], str(s3.get("easy_trend")))
 check("missed session's run: part of it, said by what was done of what was planned",
-      s4["verdict"] == "Ran three of four reps, all on target. The last one drifted 4 bpm higher."
+      s4["verdict"] == "Ran three of four reps, all on target. The last one drifted 5 bpm higher."
       and s4["completion"] == {"status": "partial", "reps_done": 3, "reps_planned": 4, "not_run": ["Rep 4", "Cool down"]}
       and s4["partial_of"] == {"date": "2026-11-26", "name": "Sharpener 4 x 1 km", "planned_km": 9.2, "ran_km": 5.4}
       and s4["effect"] == {"head": "Part of the session", "sub": "Covered 5.4 of 9.2 km of Sharpener 4 × 1 km. The plan still shows it as not done."}
@@ -331,7 +332,8 @@ def kinds(reps: list[dict[str, Any]]) -> list[str]:
 
 print("Fade: the last rep against the first (5 s/km)")
 check("the constants are the ones the screens are tested against", (
-    run_view.FADE_S, run_view.OPENING_FAST_S, run_view.EVEN_REPS_S, run_view.HR_DRIFT_BPM, run_view.MAX_REP_INSIGHTS) == (5, 6, 5, 5, 3))
+    run_view.FADE_S, run_view.OPENING_FAST_S, run_view.EVEN_REPS_S, analysis.HR_DRIFT_BPM, run_view.MAX_REP_INSIGHTS) == (5, 6, 5, 4, 3)
+      and run_view.HR_DRIFT_BPM is analysis.HR_DRIFT_BPM)
 check("4 s/km slower is not a fade", "fade" not in kinds(R([230, 232, 233, 234])), kinds(R([230, 232, 233, 234])))
 check("5 s/km slower is", kinds(R([230, 232, 234, 235])) == ["fade"], kinds(R([230, 232, 234, 235])))
 fade = run_view.rep_insights(R([230, 232, 234, 236]))[0]
@@ -358,14 +360,24 @@ check("it says the spread and the range, and is a good note", ev["text"] == "Rep
       and ev["tone"] == "good" and ev["head"] == "Even pacing" and ev["value"] == 2, str(ev))
 check("identical reps read as one pace", run_view.rep_insights(R([230, 230, 230]))[0]["text"] == "Every rep ran at 3:50.")
 check("a fade is never also called even: 5 s/km apart and the last 5 slower is the fade", kinds(R([230, 232, 233, 235])) == ["fade"])
-print("Heart-rate drift across the reps (last rep 5 bpm above the first)")
-check("4 bpm up is not drift", kinds(R([230, 230, 230], [150, 152, 154])) == ["evenness"])
-dr = run_view.rep_insights(R([230, 231, 230], [150, 152, 155]))
-check("5 bpm up is, and says the reps and the number", [i["kind"] for i in dr] == ["drift", "evenness"]
-      and dr[0]["text"] == "Heart rate rose from 150 on rep 1 to 155 on rep 3, up 5 bpm." and dr[0]["value"] == 5, str(dr))
-check("a first rep with no heart rate gives no drift", "drift" not in kinds(R([230, 231, 230], [None, 152, 160])))
-check("nor a last rep with none", "drift" not in kinds(R([230, 231, 230], [150, 152, None])))
+print("Heart-rate drift across the reps (the last rep 4 bpm above the mean of the reps before it: one rule, the verdict's too)")
+check("3 bpm above the earlier reps is not drift", kinds(R([230, 230, 230], [150, 150, 153])) == ["evenness"])
+dr = run_view.rep_insights(R([230, 231, 230], [150, 150, 154]))
+check("4 bpm above is, and says the rep, its heart rate, the number and what it is measured against",
+      [i["kind"] for i in dr] == ["drift", "evenness"]
+      and dr[0]["text"] == "Heart rate on rep 3 was 154, 4 bpm above the average of the reps before it." and dr[0]["value"] == 4, str(dr))
+check("it is judged on the figure as shown, rounded half up: 3.5 above reads 4 and is drift, 3.4 reads 3 and is not",
+      analysis.hr_drift([150, 151, 154]) == 4 and analysis.hr_drift([150, 150, 153.4]) is None and analysis.hr_drift([150, 151, 153]) is None)
+check("the rise can come late: 155, 160, 160, 160 is 1.7 above the mean of the first three, so no drift anywhere",
+      analysis.hr_drift([155, 160, 160, 160]) is None and "drift" not in kinds(R([230] * 4, [155, 160, 160, 160])))
+check("160, 160, 160, 164 is drift in the insight as it is in the verdict", analysis.hr_drift([160, 160, 160, 164]) == 4
+      and "drift" in kinds(R([230] * 4, [160, 160, 160, 164])))
+check("a lower last rep is no drift", analysis.hr_drift([160, 160, 150]) is None)
+check("a first rep with no heart rate: the reps that have one are compared", "drift" in kinds(R([230, 231, 230], [None, 152, 160])))
+check("nor a last rep with none: it is the last with a heart rate that counts", "drift" not in kinds(R([230, 231, 230], [150, 152, None])))
 check("a middle rep with none doesn't matter", "drift" in kinds(R([230, 231, 230], [150, None, 156])))
+check("one heart rate, or none, is nothing to compare", analysis.hr_drift([160]) is None and analysis.hr_drift([]) is None
+      and "drift" not in kinds(R([230, 231, 230], [None, None, 160])))
 check("rep numbers are the reps as run: a session stopped after rep 3 says rep 3",
       "on rep 3" in run_view.rep_insights(R([230, 231, 230], [150, 152, 160]))[0]["text"])
 print("At most three, in order; none without reps")
@@ -442,10 +454,10 @@ pick = lambda row, aid=7: [s["activity_id"] for s in run_detail.pick_like(plan_r
 check("sub-threshold and threshold are one family", run_detail.same_family("sub", "threshold") and run_detail.same_family("threshold", "sub")
       and not run_detail.same_family("threshold", "intervals") and not run_detail.same_family("easy", "long")
       and not run_detail.same_family(None, None))
-check("the most recent earlier session of the family, by the day it was run (done_on over date), most recent first, two at most",
-      pick(this_row) == [3, 2], pick(this_row))
+check("the most recent earlier session of the family, by the day it was run (done_on over date): one, so one Garmin read pair",
+      pick(this_row) == [3] and run_detail.MAX_LIKE_CANDIDATES == 1, pick(this_row))
 check("a later session, this one, and one with no run are never picked", all(a not in pick(this_row) for a in (7, 8, None)))
-check("two on the same day are not 'last time'", pick(S("threshold", 9, "2026-11-25"), 9) == [2, 1], pick(S("threshold", 9, "2026-11-25"), 9))
+check("two on the same day are not 'last time'", pick(S("threshold", 9, "2026-11-25"), 9) == [2], pick(S("threshold", 9, "2026-11-25"), 9))
 check("intervals match only intervals", pick(S("intervals", 9, "2026-12-01"), 9) == [4])
 check("a long run matches long runs", pick(S("long", 9, "2026-12-01"), 9) == [6])
 check("easy, recovery, race and strength get no comparison; nor a run that is not on the plan",
@@ -493,8 +505,8 @@ def no_reps_before(d):
 
 
 skipped = variant("sharpener_4x1km", no_reps_before).run()
-check("an earlier session that can't be read is skipped for the one before it",
-      (skipped.get("compare") or {}).get("day_text") == "22 Nov" and skipped["compare"]["activity_id"] == 5000, str(skipped.get("compare")))
+check("the most recent session can't be read: no line, rather than reach back for an older one (no extra Garmin reads)",
+      "compare" not in skipped, str(skipped.get("compare")))
 
 
 def only_one_before(d):
@@ -732,6 +744,109 @@ od = variant("missed_session", other_day).run()
 check("a run on another day is not part of a session on this one", "partial_of" not in od and od["effect"]["head"] == "Not on the plan")
 check("a run the plan already has is never 'part of' anything", "partial_of" not in answers["sharpener_4x1km"])
 
+
+print("The verdict and the insights are one rule: they cannot disagree")
+def rep_hrs(*values):
+    def tweak(d):
+        for a in d["activities"]:
+            if a["activityId"] == 5002:
+                for lap, h in zip([l for l in a["laps"] if l["intensityType"] == "INTERVAL"], values):
+                    lap["averageHR"] = h
+    return tweak
+
+
+late = variant("sharpener_4x1km", rep_hrs(155, 160, 160, 160)).run()
+check("155, 160, 160, 160: the verdict says heart rate held, and no insight says it rose",
+      late["verdict"] == "Hit all four reps on target. Heart rate held steady across them."
+      and "drift" not in [i["kind"] for i in late["insights"]], str((late["verdict"], late["insights"])))
+edge = variant("sharpener_4x1km", rep_hrs(160, 160, 160, 164)).run()
+check("160, 160, 160, 164: the verdict and the insight both say 4 bpm, against the earlier reps",
+      edge["verdict"] == "Hit all four reps on target. The last one drifted 4 bpm higher."
+      and [(i["kind"], i["value"], i["text"]) for i in edge["insights"] if i["kind"] == "drift"]
+      == [("drift", 4, "Heart rate on rep 4 was 164, 4 bpm above the average of the reps before it.")], str(edge["insights"]))
+for hs in [(150, 160, 170, 180), (170, 160, 150, 140), (156, 158, 161, 165), (160, 160, 160, 163), (140, 150, 140, 150)]:
+    got = variant("sharpener_4x1km", rep_hrs(*hs)).run()
+    said_drift = "drifted" in got["verdict"]
+    check(f"heart rates {hs}: the verdict drifts if and only if there is a drift insight, and by the same number",
+          said_drift == any(i["kind"] == "drift" for i in got["insights"])
+          and (not said_drift or f"drifted {next(i for i in got['insights'] if i['kind'] == 'drift')['value']} bpm" in got["verdict"]),
+          str((hs, got["verdict"], got["insights"])))
+
+print("The caption and the verdict say 'on target' by the watch's own 2 s/km, and the caption says so when it matters")
+cap = answers["missed_session"]["chart"]
+check("a rep a second outside the shown range is still on target: the caption says give or take 2 s/km",
+      cap["band"]["text"] == "3:45–3:55" and cap["caption"] == "All three reps inside the target, give or take 2 s/km: 3:51, 3:53 and 3:56.", cap["caption"])
+check("when every rep is inside the shown range it says nothing about a tolerance", "give or take" not in answers["sharpener_4x1km"]["chart"]["caption"]
+      and "give or take" not in answers["threshold_3x3km"]["chart"]["caption"])
+
+print("In miles the sentences are worked out from the paces as the table shows them")
+token = units.use(True)
+try:
+    fractional = run_view.rep_insights(R([232.4, 233.0, 238.0, 240.0]))
+    shown_first, shown_last = run_view.pace(232.4 * units.per()), run_view.pace(240.0 * units.per())
+    mile_gap = round(240.0 * units.per()) - round(232.4 * units.per())
+finally:
+    units.reset(token)
+check("a fade between 6:14 and 6:26 is 12 s/mi, as the table's own paces read, not 13 from rounding the km paces first",
+      fractional[0]["kind"] == "fade" and (shown_first, shown_last, mile_gap) == ("6:14", "6:26", 12)
+      and fractional[0]["text"] == "The last rep was 12 s/mi slower than the first (6:26 against 6:14).", str(fractional))
+
+print("A run Garmin gave no laps for, and a lap with no time")
+def laps_gone(d):
+    for a in d["activities"]:
+        if a["activityId"] == 5002:
+            a["laps"] = []
+
+
+for label, ask in (("web", lambda w: w.run()), ("phone", lambda w: w.native().json()["detail"])):
+    zero = ask(variant("sharpener_4x1km", laps_gone))
+    check(f"zero laps ({label}): no distance or time tile, no '0.0 km' or '0:00', and no 'Counts as done' for nothing",
+          zero["stats"] == [] and zero["view"] == "plain" and "effect" not in zero and sensible(zero)
+          and not re.search(r"0\.0 km|0:00", json.dumps(readable(zero))), str({k: zero.get(k) for k in ("stats", "verdict", "effect", "view")}))
+
+
+bad = []
+for name in NAMES:
+    base = load(name)
+    for i in range(len(next(a for a in base["activities"] if a["activityId"] == base["run"])["laps"])):
+        def tweak(d, i=i, run=base["run"]):
+            for a in d["activities"]:
+                if a["activityId"] == run:
+                    a["laps"][i].update(duration=0.0, movingDuration=0.0)
+                    a["laps"][i].pop("elapsedDuration", None)
+        w = opened(name, tweak)
+        got = w.client.get(f"/app/api/run/{base['run']}", headers=w.auth)
+        if got.status_code != 200 or not sensible(got.json()):
+            bad.append((name, i, got.status_code))
+check("every lap of every fixture with its time taken away, one at a time: an answer each time, never 0:00, NaN or undefined", not bad, str(bad[:5]))
+
+print("Compared with last time: when the earlier session was built differently")
+def before(reps, km, name="Threshold 3 × 3 km"):
+    return {"figures": fig(232, 166, reps, km), "name": name, "day": "2026-11-25", "day_text": "25 Nov", "activity_id": 5001}
+
+
+def note_of(reps, km, now=fig(230, 160, 4, 4.0)):
+    return (run_detail.compare(now, before(reps, km)) or {}).get("note")
+
+
+check("the same reps, the same length: no note", note_of(4, 4.0) is None and note_of(4, 4.2) is None)
+check("longer reps (3 x 3 km against 4 x 1 km) say so, with the session's name",
+      note_of(3, 9.0) == "Threshold 3 × 3 km had longer reps, so the two are not like for like.", note_of(3, 9.0))
+check("shorter reps do too", note_of(4, 2.0) == "Threshold 3 × 3 km had shorter reps, so the two are not like for like.", note_of(4, 2.0))
+check("the same length with another count says the counts", note_of(3, 3.0) == "Threshold 3 × 3 km had 3 reps against 4 today.", note_of(3, 3.0))
+check("an edge: reps 15% longer are not a different session, 16% are", note_of(4, 4.6) is None and note_of(4, 4.7) is not None)
+quick_part = run_detail.compare({"part": True, "km": 3.0, "p": 231, "hr": 173}, {"figures": {"part": True, "km": 6.0, "p": 236, "hr": 170},
+                                "name": "Long run", "day": "2026-11-22", "day_text": "22 Nov", "activity_id": 7})
+check("a long run's quicker stretch of a different length says so", quick_part["note"] == "Long run had a longer quicker stretch, so the two are not like for like.", str(quick_part))
+
+print("The easy runs then are read in the same seconds as today's laps")
+elapsed_vs_moving = run_view.easy_then([{"activityType": {"typeKey": "running"}, "distance": 8000.0, "duration": 2560.0, "movingDuration": 2400.0,
+                                          "averageHR": 140, "trainingEffectLabel": "BASE", "startTimeLocal": "2026-10-20 07:00:00"}] * 3)
+check("elapsed time (the laps' own) when there is one, moving time only without it",
+      round(elapsed_vs_moving["p"]) == 320 and round(run_view.easy_then([{"activityType": {"typeKey": "running"}, "distance": 8000.0, "movingDuration": 2400.0,
+                                                                         "averageHR": 140, "trainingEffectLabel": "BASE", "startTimeLocal": "2026-10-20 07:00:00"}] * 3)["p"]) == 300,
+      str(elapsed_vs_moving))
+
 # -- units, the Coach, the numbers and the reads ------------------------------------------------------
 
 print("A person on miles")
@@ -754,6 +869,17 @@ check("with the Coach on there is a question to start it with, and nothing more 
       on.get("coach") == {"text": "How did my run on Tue 1 Dec (Sharpener 4 × 1 km) go against the plan?",
                           "context": {"activity_id": 5002, "date": "2026-12-01"}}, str(on.get("coach")))
 check("every number is the same with the Coach on or off", {k: v for k, v in on.items() if k != "coach"} == s1)
+os.environ["CHAT_API_KEY"] = "test-key"
+try:
+    coached = opened("sharpener_4x1km", coach=True)
+    asked_for = coached.native(query="?detail=1&coach=1").json()["detail"]
+    not_asked = coached.native().json()["detail"]
+    wrong_one = opened("sharpener_4x1km").native(query="?detail=1&coach=1").json()["detail"]
+finally:
+    os.environ.pop("CHAT_API_KEY", None)
+check("the phone gets the run's question only when it asks (?coach=1) and the person has the Coach; otherwise nothing of the Coach's",
+      asked_for.get("coach") == on["coach"] and "coach" not in not_asked and "coach" not in wrong_one, str((asked_for.get("coach"), not_asked.get("coach"), wrong_one.get("coach"))))
+check("and the numbers are the same either way", {k: v for k, v in asked_for.items() if k != "coach"} == not_asked)
 
 print("The phone app's endpoint")
 nat = opened("sharpener_4x1km")
@@ -780,7 +906,7 @@ w = opened("sharpener_4x1km")
 w.garmin.reads.clear()
 w.run()
 asked = sorted(n for n, _ in w.garmin.reads)
-check("a cold run opens with the web app's four reads, one workout read each, and two each for up to two earlier sessions",
+check("a cold run opens with the web app's four reads, one workout read each for this run, the next session and the one earlier session, and its laps: as main did",
       asked.count("get_activity") == 1 and asked.count("get_activity_splits") == 2 and asked.count("get_activity_details") == 1
       and not any(n == "get_activity_hr_in_timezones" for n in asked) and asked.count("get_workout_by_id") <= 3, str(asked))
 w.garmin.reads.clear()

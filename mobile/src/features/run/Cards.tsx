@@ -15,7 +15,7 @@ export function EffectCard({ effect, done, token }: { effect: Effect; done: bool
   return (
     <Card testID="effect" style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
       {done ? (
-        <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors[token as Exclude<ColorName, 'band'>] }}>
+        <View testID="effect-tick" style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors[token as Exclude<ColorName, 'band'>] }}>
           <Icon name="check" tone="bg" />
         </View>
       ) : <View style={{ width: 28, alignItems: 'center', paddingTop: 2 }}><Icon name="info" tone="muted" /></View>}

@@ -1460,6 +1460,11 @@ function runChart(c, colour) {
   const W = 340;
   const tone = (k) => k === "work" || k === "km" ? `var(--${colour || "easy"})` : k === "stride" ? "var(--hard)" : "var(--rec)";
   const parts = c.parts;
+  // A saved copy of the answer from before the server worked out where the bars go has no w, y or h:
+  // no chart rather than a blank one full of NaN, until the fresh answer replaces it.
+  if (!parts.every((p) => c.mode === "steps" ? Number.isFinite(p.w) && Number.isFinite(p.y)
+    : p.k !== "km" || Number.isFinite(p.h))) return "";
+  if (c.mode === "steps" && c.band && c.band.kind === "pace" && !(Number.isFinite(c.band.top) && Number.isFinite(c.band.bottom))) return "";
   let body = "";
   let key = "";
   if (c.mode === "steps") {
@@ -1498,29 +1503,19 @@ function runChart(c, colour) {
     const kms = parts.filter((p) => p.k === "km");
     // Nov 24: strides are drawn over the km bars where they happened (at: the
     // km they fell at), not in a block of their own after the run.
-    const strides = parts.filter((p) => p.k === "stride" && p.at != null && p.p);
+    const strides = parts.filter((p) => p.k === "stride" && p.at != null && p.p && Number.isFinite(p.bar));
     const roomKm = W;
     const kmW = (roomKm - 3 * (kms.length - 1)) / kms.length;
-    const quick = Math.min(...kms.map((k) => k.p)), slow = Math.max(...kms.map((k) => k.p));
-    const lo = quick - 20, hi = slow + 30;
+    // How tall each bar is (k.h, 0 to 1, quicker taller) is worked out on the server (run_view.km_geometry).
     const top = 26, bot = 110;
-    const yKm = (p) => bot - (hi - p) / (hi - lo) * (bot - top);
+    const yKm = (k) => bot - k.h * (bot - top);
     // Nov 22: a run past its plan. The bars after the plan's last km are the extra, tinted apart.
     const ends = c.plan_ends && c.plan_ends < kms.length ? c.plan_ends : 0;
     const past = (i) => ends && i >= ends;
     // The session's own colour, faded, outlined in it: the same run, past what was asked.
     const extraFill = `color-mix(in srgb, ${tone("km")} 32%, transparent)`;
-    // Where a point in the run sits along the bars: each bar is one km row,
-    // the last one however long it was.
-    const lengths = kms.map((k) => Math.min(1, parseFloat(k.label) || 1));
-    const barAt = (km) => {
-      let done = 0;
-      for (let i = 0; i < kms.length; i++) {
-        if (km <= done + lengths[i] || i === kms.length - 1) return [i, i * (kmW + 3) + Math.min(1, Math.max(0, (km - done) / lengths[i])) * kmW];
-        done += lengths[i];
-      }
-      return [kms.length - 1, roomKm];
-    };
+    // Where a stride sits along the bars: the server says which bar (bar) and how far along it (frac).
+    const barAt = (p) => [p.bar, p.bar * (kmW + 3) + p.frac * kmW];
     // Each stride a short tick in the strides' colour on top of the bar it
     // happened in: where a stride was, not its pace on another scale. That
     // bar's pace label goes above the ticks, so nothing overlaps.
@@ -1528,18 +1523,18 @@ function runChart(c, colour) {
     const spikeTop = {};
     let spikes = "";
     strides.forEach((p) => {
-      const [i, at] = barAt(p.at);
-      const barTop = yKm(kms[i].p);
+      const [i, at] = barAt(p);
+      const barTop = yKm(kms[i]);
       const y = barTop - TICK;
       spikeTop[i] = Math.min(spikeTop[i] ?? y, y);
       const x = Math.min(roomKm - 3, Math.max(0, at - 1.5));
       spikes += `<rect class="stride-spike" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="3" height="${(TICK + 3).toFixed(1)}" rx="1.5" fill="${tone("stride")}"/>`;
     });
     kms.forEach((k, i) => {
-      const x = i * (kmW + 3), y = yKm(k.p);
+      const x = i * (kmW + 3), y = yKm(k);
       body += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${kmW.toFixed(1)}" height="${(bot - y).toFixed(1)}" rx="3" fill="${past(i) ? extraFill : tone("km")}" ${past(i) ? `stroke="${tone("km")}" stroke-width="1"` : ""}/>`;
-      // A ride's bars are its speed (Nov 15); a run's its pace.
-      const shown = c.unit === "kmh" ? (3600 / k.p).toFixed(1) : k.pace;
+      // A ride's bars are its speed (Nov 15); a run's its pace: the server's text either way.
+      const shown = k.pace;
       if (kmW >= 24 && shown) body += `<text class="v" x="${(x + kmW / 2).toFixed(1)}" y="${((spikeTop[i] ?? y) - 5).toFixed(1)}" text-anchor="middle" style="font-size:11px">${shown}</text>`;
     });
     body += spikes;
@@ -1547,25 +1542,26 @@ function runChart(c, colour) {
     // with a faint guide down to it, and the km named once, under both (Nov 12).
     const hrs = kms.filter((k) => k.hr);
     let labelY = 124, height = 130;
-    if (hrs.length >= 2) {
-      const band = c.band && c.band.kind === "hr" ? c.band : null;
-      const vals = hrs.map((k) => k.hr).concat(band ? [band.lo, band.hi] : []);
-      const hLo = Math.min(...vals) - 6, hHi = Math.max(...vals) + 4, hTop = bot + 20, hBot = bot + 64;
-      const yHr = (h) => hBot - (h - hLo) / (hHi - hLo) * (hBot - hTop);
+    if (hrs.length >= 2 && hrs.every((k) => Number.isFinite(k.hy))) {
+      const band = c.band && c.band.kind === "hr" && Number.isFinite(c.band.ylo) ? c.band : null;
+      const hTop = bot + 20, hBot = bot + 64;
+      // The points' and the easy range's heights (hy, ylo, yhi, 0 to 1) are the server's.
+      const yHr = (k) => hBot - k.hy * (hBot - hTop);
+      const yBand = (share) => hBot - share * (hBot - hTop);
       const midOf = (i) => i * (kmW + 3) + kmW / 2;
       const peak = Math.max(...hrs.map((k) => k.hr));
       const named = (k, i) => i === 0 || i === kms.length - 1 || (k.hr === peak && hrs.findIndex((h) => h.hr === peak) === hrs.indexOf(k));
       kms.forEach((k, i) => {
         if (!k.hr) return;
-        const end = yHr(k.hr) - (named(k, i) ? 17 : 3);
+        const end = yHr(k) - (named(k, i) ? 17 : 3);
         if (end > bot + 4) body += `<line class="guide" x1="${midOf(i).toFixed(1)}" y1="${(bot + 3).toFixed(1)}" x2="${midOf(i).toFixed(1)}" y2="${end.toFixed(1)}" stroke="var(--hairline)" stroke-width="1" stroke-dasharray="2 3"/>`;
       });
       // The easy range runs the whole width (Nov 24): it still applied after the plan ended.
-      if (band) body += `<rect x="0" y="${yHr(band.hi).toFixed(1)}" width="${roomKm.toFixed(1)}" height="${(yHr(band.lo) - yHr(band.hi)).toFixed(1)}" rx="4" fill="var(--band-easy)" stroke="var(--band-easy-line)" stroke-width="0.8"/>`;
-      const pts = kms.map((k, i) => k.hr ? `${midOf(i).toFixed(1)},${yHr(k.hr).toFixed(1)}` : "").filter(Boolean).join(" ");
+      if (band) body += `<rect x="0" y="${yBand(band.yhi).toFixed(1)}" width="${roomKm.toFixed(1)}" height="${(yBand(band.ylo) - yBand(band.yhi)).toFixed(1)}" rx="4" fill="var(--band-easy)" stroke="var(--band-easy-line)" stroke-width="0.8"/>`;
+      const pts = kms.map((k, i) => k.hr ? `${midOf(i).toFixed(1)},${yHr(k).toFixed(1)}` : "").filter(Boolean).join(" ");
       body += `<polyline points="${pts}" fill="none" stroke="var(--ink-2)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
       kms.forEach((k, i) => {
-        if (k.hr && named(k, i)) body += `<text x="${midOf(i).toFixed(1)}" y="${(yHr(k.hr) - 5).toFixed(1)}" text-anchor="middle" style="fill:var(--ink-2)">${k.hr}</text>`;
+        if (k.hr && named(k, i)) body += `<text x="${midOf(i).toFixed(1)}" y="${(yHr(k) - 5).toFixed(1)}" text-anchor="middle" style="fill:var(--ink-2)">${k.hr}</text>`;
       });
       labelY = hBot + 16;
       height = labelY + 4;
@@ -1595,7 +1591,7 @@ function insightsView(list) {
 // Compared with the last session of the same kind: one sentence, from the server.
 function compareView(c) {
   if (!c || !c.text) return "";
-  return `<section class="stack"><span class="section-title">Compared with last time</span><div class="card insights"><div class="insight"><span class="ic" style="background:var(--muted)" aria-hidden="true">↺</span><span>${esc(c.text)}</span></div></div></section>`;
+  return `<section class="stack"><span class="section-title">Compared with last time</span><div class="card insights"><div class="insight"><span class="ic" style="background:var(--muted)" aria-hidden="true">↺</span><span>${esc(c.text)}${c.note ? `<span class="meta compare-note" style="display:block;margin-top:4px;font-size:13px">${esc(c.note)}</span>` : ""}</span></div></div></section>`;
 }
 
 // An easy run's pace at heart rate against the easy runs of 3 to 7 weeks before.
@@ -1619,9 +1615,8 @@ function runStepRow(c, hr) {
 
 // Strides as one row (Nov 11): each one's pace as a little bar, quicker taller.
 function spark(c) {
-  if (!c.spark || c.spark.length < 2) return "";
-  const lo = Math.min(...c.spark), hi = Math.max(...c.spark), span = Math.max(hi - lo, 1);
-  return `<span class="spark" aria-hidden="true">${c.spark.map((p) => `<i class="bg-${esc(c.colour)}" style="height:${Math.round(35 + 65 * (hi - p) / span)}%"></i>`).join("")}</span>`;
+  if (!c.spark_h || c.spark_h.length < 2) return "";
+  return `<span class="spark" aria-hidden="true">${c.spark_h.map((h) => `<i class="bg-${esc(c.colour)}" style="height:${h}%"></i>`).join("")}</span>`;
 }
 
 // An easy session run harder than its target (Nov 9).

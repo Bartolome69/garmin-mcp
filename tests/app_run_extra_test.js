@@ -22,15 +22,28 @@ function check(name, ok, detail) {
 const TODAY = "2026-11-22";
 const SECS = [305, 310, 311, 316, 314, 306, 303, 303, 286, 302, 292, 291, 286, 264, 45];
 const HRS = [120, 126, 133, 136, 136, 134, 138, 135, 143, 144, 144, 147, 144, 149, 159];
+// What the server adds to a km chart (run_view.km_geometry): each bar's height (h), each heart-rate point's
+// height (hy) and the easy range's ylo and yhi, as shares of the region they are drawn in. This stub stands
+// in for the server here; the page only turns them into pixels.
+function kmChart(chart) {
+  const ps = chart.parts.map((x) => x.p);
+  const lo = Math.min(...ps) - 20, hi = Math.max(...ps) + 30;
+  const hrs = chart.parts.map((x) => x.hr).concat([chart.band.lo, chart.band.hi]);
+  const hLo = Math.min(...hrs) - 6, hHi = Math.max(...hrs) + 4;
+  chart.parts.forEach((x) => { x.h = (hi - x.p) / (hi - lo); x.hy = (x.hr - hLo) / (hHi - hLo); });
+  chart.band.ylo = (chart.band.lo - hLo) / (hHi - hLo);
+  chart.band.yhi = (chart.band.hi - hLo) / (hHi - hLo);
+  return chart;
+}
 const RUN = {
   activity_id: 25163176203, date: TODAY, kicker: "SUN 22 NOV · 12:34 · EASY", name: "14.2 km easy",
   planned_line: "Planned 12 km · ran 2.2 km extra", type: "easy", type_label: "Easy", colour: "easy",
   verdict: "Effort went above easy from km 12: heart rate over 145 for about 14% of the run.",
   stats: [{ v: "14.2", l: "km" }, { v: "1:10:34", l: "time" }, { v: "4:59", l: "/km avg" },
     { v: "138", l: "bpm avg", plan: "120–145 easy range" }],
-  chart: { mode: "km", total_km: 14.2, plan_ends: 12, plan_km: 12,
+  chart: kmChart({ mode: "km", total_km: 14.2, plan_ends: 12, plan_km: 12,
     band: { kind: "hr", lo: 120, hi: 145, text: "120–145" },
-    parts: SECS.map((s, i) => { const p = i === 14 ? 281 : s; return { k: "km", s, p, pace: `${Math.floor(p / 60)}:${String(p % 60).padStart(2, "0")}`, hr: HRS[i], label: i === 14 ? "0.2" : String(i + 1) }; }) },
+    parts: SECS.map((s, i) => { const p = i === 14 ? 281 : s; return { k: "km", s, p, pace: `${Math.floor(p / 60)}:${String(p % 60).padStart(2, "0")}`, hr: HRS[i], label: i === 14 ? "0.2" : String(i + 1) }; }) }),
   planned_and_run: [{ label: "Run", kind: "interval", note: "12 km", target: "120–145 bpm", pace: "5:03", hr: 136, colour: "easy" },
     { label: "Ran on", kind: "extra", note: "2.2 km after the workout", pace: "4:35", hr: 147, colour: "rec" }],
   km: 14.2, assistant: "Claude", ask: { claude: "https://claude.ai/new?q=x", chatgpt: "https://chatgpt.com/?q=x", claude_app: "claude://claude.ai/new?q=x" },

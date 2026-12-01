@@ -74,8 +74,8 @@ check("warm-up, three reps, the jogs and the cool-down, in order",
 check("each rep marked on target", [p.get("on") for p in c["parts"] if p["k"] == "work"] == [True, True, True])
 check("the caption says so, with each rep's pace", c.get("caption") == "All three reps inside the target: 4:03, 4:03 and 4:04.",
       c.get("caption"))
-check("only rep insights that apply (1 Dec): heart rate 157 to 163 is 6 up, 4:03 to 4:04 is even",
-      [i["kind"] for i in t.get("insights") or []] == ["drift", "evenness"], str(t.get("insights")))
+check("only rep insights that apply (1 Dec): heart rate 157, 163, 163 is 3 above the earlier reps (no drift), 4:03 to 4:04 is even",
+      [i["kind"] for i in t.get("insights") or []] == ["evenness"], str(t.get("insights")))
 check("compared on its reps", t.get("figures", {}).get("reps") == 3 and t["figures"]["km"] == 9.0 and t["figures"]["hr"] == 161,
       str(t.get("figures")))
 

@@ -14,7 +14,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from . import units
-from .analysis import PACE_GRACE_S, _RESTING, _stride_steps, _weighted_hr, pace
+from .analysis import HR_DRIFT_BPM, PACE_GRACE_S, _RESTING, _stride_steps, _weighted_hr, hr_drift, pace
 from .formatting import HR_CAP_FLOOR, hr_text
 
 WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
@@ -233,6 +233,7 @@ def chart(pairs, after: Sequence[Mapping[str, Any]], laps: Sequence[Mapping[str,
     if target:
         out["band"] = {"kind": "hr", "lo": round(target["lo"]), "hi": round(target["hi"]),
                        "text": hr_text(target["lo"], target["hi"]).removesuffix(" bpm")}
+    km_geometry(parts, out.get("band"))
     return out
 
 
@@ -317,6 +318,50 @@ def chart_geometry(parts: list[dict[str, Any]], band: Mapping[str, Any] | None) 
             p["hr_text"] = f"{p['hr']} bpm"
 
 
+# Where the km chart's bars and heart-rate line sit (1 Dec, moved here from the web app's script, as the
+# steps chart's were): shares of the region each is drawn in, so no client does the arithmetic.
+# A bar's height runs from the slowest km (plus this many s/km under it) to the quickest (this many over).
+KM_BAR_UNDER_S, KM_BAR_OVER_S = 30, 20
+# The heart-rate line's room: this many bpm under its lowest point (or the easy range's) and over its highest.
+KM_HR_UNDER, KM_HR_OVER = 6, 4
+
+
+def km_geometry(parts: list[dict[str, Any]], band: dict[str, Any] | None) -> None:
+    """Gives each km part h (its bar's height, 0 to 1, quicker taller) and, where the run has heart
+    rate on two or more km, hy (its heart-rate point's height, 0 to 1) and the easy range's ylo and
+    yhi on band; and each stride part the bar it fell in (bar) and how far along it (frac, 0 to 1)."""
+    kms = [p for p in parts if p["k"] == "km" and p.get("p")]
+    if not kms:
+        return
+    lo, hi = min(k["p"] for k in kms) - KM_BAR_OVER_S, max(k["p"] for k in kms) + KM_BAR_UNDER_S
+    for k in kms:
+        k["h"] = round((hi - k["p"]) / (hi - lo), 4)
+    hrs = [k for k in kms if k.get("hr")]
+    if len(hrs) >= 2:
+        shown = band if band and band.get("kind") == "hr" else None
+        values = [k["hr"] for k in hrs] + ([shown["lo"], shown["hi"]] if shown else [])
+        low, high = min(values) - KM_HR_UNDER, max(values) + KM_HR_OVER
+        for k in hrs:
+            k["hy"] = round((k["hr"] - low) / (high - low), 4)
+        if shown:
+            shown["ylo"], shown["yhi"] = round((shown["lo"] - low) / (high - low), 4), round((shown["hi"] - low) / (high - low), 4)
+    lengths = []
+    for k in kms:
+        try:
+            lengths.append(min(1.0, float(k["label"])) or 1.0)
+        except (TypeError, ValueError):
+            lengths.append(1.0)
+    for s in parts:
+        if s["k"] != "stride" or s.get("at") is None or not s.get("p"):
+            continue
+        done = 0.0
+        for i, length in enumerate(lengths):
+            if s["at"] <= done + length or i == len(lengths) - 1:
+                s["bar"], s["frac"] = i, round(min(1.0, max(0.0, (s["at"] - done) / length)), 4)
+                break
+            done += length
+
+
 def _steps_chart(pairs, after, work) -> dict[str, Any]:
     per = units.per()  # a person on miles has these paces per mile; whether a rep was on target was judged per km
     strides = _stride_steps(pairs)
@@ -355,6 +400,11 @@ def _steps_chart(pairs, after, work) -> dict[str, Any]:
         n = len(work)
         lead = (f"All {_word(n)} reps inside the target" if inside == n else
                 f"{_word(inside).capitalize()} of {_word(n)} reps inside the target")
+        # A rep within the watch's own 2 s/km (PACE_GRACE_S) of the range counts as inside it, though its
+        # shown pace can sit a second outside the shown band: when one does, the caption says so.
+        lo, hi = out["band"]["lo"], out["band"]["hi"]
+        if any(_on(target, _secs(l)) and not lo <= int(round(_secs(l) * per)) <= hi for _, l in work):
+            lead += f", give or take {max(1, round(PACE_GRACE_S * per))} s/{units.unit()}"
         out["caption"] = f"{lead}: {_list(paces)}."
     chart_geometry(parts, out.get("band"))
     if out.get("band"):
@@ -382,8 +432,8 @@ FADE_S = 5
 OPENING_FAST_S = 6
 # Quickest and slowest rep within this many s/km: even pacing. Set below FADE_S so even pacing never contradicts a fade.
 EVEN_REPS_S = 5
-# The last rep's heart rate this many bpm above the first's.
-HR_DRIFT_BPM = 5
+# Heart-rate drift (HR_DRIFT_BPM, in analysis.py, 4 bpm): the last rep against the mean of the reps
+# before it. The verdict says it too, from the same rule (analysis.hr_drift).
 # At most this many rep insights on a screen.
 MAX_REP_INSIGHTS = 3
 # Opening-rep and evenness lines need at least this many reps; a fade needs two.
@@ -392,8 +442,8 @@ MIN_REPS_FADE = 2
 
 
 def _shown(p: float) -> int:
-    """A km pace in whole seconds in the person's unit, rounded half up (as pace() reads them)."""
-    return int(p * units.per() + 0.5)
+    """A km pace as the screens show it: whole seconds in the person's unit, rounded as pace() rounds."""
+    return int(round(p * units.per()))
 
 
 def rep_insights(reps: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -401,12 +451,16 @@ def rep_insights(reps: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 
     Each is {kind, head, text, tone, value}; value is signed: seconds per km
     for fade (last minus first), opening (first minus the others' mean) and
-    evenness (slowest minus quickest), bpm for drift (last minus first).
+    evenness (slowest minus quickest), bpm for drift (the last rep minus the mean of the
+    earlier ones, analysis.hr_drift). Whether one applies is judged on whole s/km, in km;
+    what a sentence says is worked out from the paces as the table shows them, in the person's
+    unit, so a sentence never contradicts its own numbers.
     """
     if len(reps) < MIN_REPS_FADE:
         return []
-    ps = [int(round(r["p"])) for r in reps]
-    first, last, n = reps[0], reps[-1], len(reps)
+    raw = [float(r["p"]) for r in reps]
+    ps = [int(round(p)) for p in raw]
+    first, n = reps[0], len(reps)
     unit = units.unit()
     out: list[dict[str, Any]] = []
     rest = ps[1:]
@@ -414,20 +468,22 @@ def rep_insights(reps: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     opening = n >= MIN_REPS_PATTERN and ps[0] <= min(rest) and rest_mean - ps[0] >= OPENING_FAST_S
     fade = ps[-1] - ps[0] >= FADE_S and not opening
     if opening:
-        quick, slow = _shown(ps[0]), _shown(rest_mean)
+        quick, slow = _shown(raw[0]), _shown(sum(raw[1:]) / len(raw[1:]))
         out.append({"kind": "opening", "head": "Opening rep", "tone": "note", "value": round(ps[0] - rest_mean, 1),
                     "text": f"Rep {first['n']} was the quickest: {slow - quick} s/{unit} faster than the rest on average "
                             f"({pace(quick)} against {pace(slow)})."})
     if fade:
-        a, b = _shown(ps[0]), _shown(ps[-1])
+        a, b = _shown(raw[0]), _shown(raw[-1])
         out.append({"kind": "fade", "head": "Fade", "tone": "note", "value": ps[-1] - ps[0],
                     "text": f"The last rep was {b - a} s/{unit} slower than the first ({pace(b)} against {pace(a)})."})
-    if first.get("hr") and last.get("hr") and last["hr"] - first["hr"] >= HR_DRIFT_BPM:
-        out.append({"kind": "drift", "head": "Heart rate", "tone": "note", "value": last["hr"] - first["hr"],
-                    "text": f"Heart rate rose from {first['hr']} on rep {first['n']} to {last['hr']} on rep {last['n']}, "
-                            f"up {last['hr'] - first['hr']} bpm."})
+    with_hr = [r for r in reps if r.get("hr")]
+    drift = hr_drift([r["hr"] for r in with_hr])
+    if drift:
+        out.append({"kind": "drift", "head": "Heart rate", "tone": "note", "value": drift,
+                    "text": f"Heart rate on rep {with_hr[-1]['n']} was {with_hr[-1]['hr']}, "
+                            f"{drift} bpm above the average of the reps before it."})
     if n >= MIN_REPS_PATTERN and max(ps) - min(ps) <= EVEN_REPS_S and not opening and not fade:
-        lo, hi = _shown(min(ps)), _shown(max(ps))
+        lo, hi = _shown(min(raw)), _shown(max(raw))
         out.append({"kind": "evenness", "head": "Even pacing", "tone": "good", "value": max(ps) - min(ps),
                     "text": (f"Every rep ran at {pace(lo)}." if lo == hi else
                              f"Rep paces within {hi - lo} s/{unit} of each other ({pace(lo)} to {pace(hi)}).")})
@@ -549,7 +605,11 @@ def last_time(this: Mapping[str, Any] | None, before: Mapping[str, Any] | None, 
 
 # -- C: easy running, against a month ago -----------------------------------------
 
-# The weeks easy running is compared with: 3 to 7 weeks before this run.
+# The weeks easy running is compared with: 3 to 7 weeks before this run, a four-week stretch that
+# leaves out the last three, so a run is never measured against its own build-up (the web app's
+# window since Nov 14, kept). Today's pace comes from the run's laps, which Garmin times in
+# elapsed seconds; the runs then are read in elapsed seconds too (duration), so both sides
+# of the line are on one basis.
 TREND_FROM_DAYS, TREND_TO_DAYS = 49, 21
 # At least this many easy runs then, each at least this long, to say anything.
 TREND_MIN_RUNS, TREND_MIN_KM = 3, 4
@@ -578,7 +638,7 @@ def easy_then(activities: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
     runs = []
     for a in activities or []:
         key = str(((a.get("activityType") or {}).get("typeKey")) or "").lower()
-        metres, secs, hr = float(a.get("distance") or 0), float(a.get("movingDuration") or a.get("duration") or 0), a.get("averageHR")
+        metres, secs, hr = float(a.get("distance") or 0), float(a.get("duration") or a.get("movingDuration") or 0), a.get("averageHR")
         if "run" not in key or "trail" in key or "treadmill" in key or not garmin_reads_easy(a):
             continue
         if metres < TREND_MIN_KM * 1000 or not secs or not hr:

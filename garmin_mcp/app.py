@@ -854,10 +854,15 @@ def _ride_chart(splits: list[Mapping[str, Any]]) -> tuple[dict[str, Any] | None,
     for lap in laps:
         done += float(lap.get("distance_km") or 0)
         speed = float(lap["avg_speed_kmh"])
-        parts.append(drop_empty({"k": "km", "p": round(3600 / speed, 1), "hr": lap.get("avg_hr"), "label": f"{done:.1f}".rstrip("0").rstrip(".")}))
+        # "pace" is what a bar is labelled with: a ride's speed, worked out here and not in the browser.
+        parts.append(drop_empty({"k": "km", "p": round(3600 / speed, 1), "pace": f"{speed:.1f}", "hr": lap.get("avg_hr"),
+                                 "label": f"{done:.1f}".rstrip("0").rstrip(".")}))
         rows.append(drop_empty({"km": f"{done:.1f}".rstrip("0").rstrip("."), "pace": f"{speed:.1f} km/h", "hr": lap.get("avg_hr"),
                                 "w": ((lap.get("power") or {}).get("average_w"))}))
     whole_km = all(0.9 <= float(lap.get("distance_km") or 0) <= 1.1 for lap in laps[:-1])
+    from . import run_view
+
+    run_view.km_geometry(parts, None)
     chart = {"mode": "km", "unit": "kmh", "bar_label": "Speed", "parts": parts,
              "caption": None}
     return chart, rows, "Km by km" if whole_km else "Lap by lap"

@@ -8,7 +8,7 @@
  "type_label": "Quality",
  "colour": "hard",
  "view": "steps",
- "verdict": "Ran three of four reps, all on target. The last one drifted 4 bpm higher.",
+ "verdict": "Ran three of four reps, all on target. The last one drifted 5 bpm higher.",
  "stats": [
   {
    "v": "5.4",
@@ -259,7 +259,7 @@
    "top": 0.2267,
    "bottom": 0.52
   },
-  "caption": "All three reps inside the target: 3:51, 3:53 and 3:56.",
+  "caption": "All three reps inside the target, give or take 2 s/km: 3:51, 3:53 and 3:56.",
   "floor": 1.0
  },
  "insights": [
@@ -274,8 +274,8 @@
    "kind": "drift",
    "head": "Heart rate",
    "tone": "note",
-   "value": 6,
-   "text": "Heart rate rose from 157 on rep 1 to 163 on rep 3, up 6 bpm."
+   "value": 5,
+   "text": "Heart rate on rep 3 was 163, 5 bpm above the average of the reps before it."
   }
  ],
  "unit": "km",
@@ -291,7 +291,7 @@
   "sub": "Covered 5.4 of 9.2 km of Sharpener 4 × 1 km. The plan still shows it as not done."
  },
  "share_url": "https://garmin.daash.run/share/#eyJ2IjoxLCJydW4iOjEsInQiOiJTaGFycGVuZXIgNMKgw5fCoDHCoGttIiwicyI6IlRodXJzZGF5IDI2IE5vdiIsImsiOiJSdW4gcmVjYXAiLCJjIjoiZWFzeSIsImYiOltbIjUuNCIsImttIl0sWyIyNToyMCIsInRpbWUiXSxbIjQ6NDEiLCIva20gYXZlcmFnZSJdLFsiMTQ1IiwiYnBtIGF2ZXJhZ2UiXV0sImwiOltbNjQwLDMyMCwwLDIuMCwxMjZdLFsyMzEsMjMxLDEsMS4wLDE1N10sWzkwLDQ3NCwwLDAuMTksMTQ4XSxbMjMzLDIzMywxLDEuMCwxNjBdLFs5MCw0NzQsMCwwLjE5LDE1MF0sWzIzNiwyMzYsMSwxLjAsMTYzXV0sImEiOjI4MSwibiI6W1siYyIsIlJlcHMgYXQgMzo1MSwgMzo1MywgMzo1NiAva20gwrcgaGVhcnQgcmF0ZSAxNTcsIDE2MCwgMTYzIl1dLCJnIjoiR2FybWluIEZvcmVydW5uZXIgMjY1In0",
- "share_text": "Sharpener 4 × 1 km, Thu 26 Nov: Ran three of four reps, all on target. The last one drifted 4 bpm higher.",
+ "share_text": "Sharpener 4 × 1 km, Thu 26 Nov: Ran three of four reps, all on target. The last one drifted 5 bpm higher.",
  "credit": "Garmin Forerunner 265",
  "assistant": "Claude",
  "ask": {

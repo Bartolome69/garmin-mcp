@@ -27,12 +27,20 @@ async function open(browser, run, look = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", deviceScaleFactor: look.scale || 1,
     colorScheme: look.dark ? "dark" : "light" });
   await ctx.addInitScript(() => { localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y"); });
+  // A saved copy of the answer, as an older server sent it (look.stale), drawn first while the fresh one is awaited (look.delay ms).
+  if (look.stale) {
+    await ctx.addInitScript(([id, value]) => { localStorage.setItem(`daash.c.run/${id}`, value); localStorage.setItem("daash.c.#", `run/${id}`); },
+      [run.activity_id, JSON.stringify(look.stale)]);
+  }
   await ctx.route("**/*", async (r) => {
     const u = new URL(r.request().url());
     if (u.hostname !== "localhost") return r.fulfill({ status: 200, body: "" });
     if (u.pathname === "/app/api/event") return r.fulfill({ json: { ok: true } });
     if (u.pathname.startsWith("/app/api/")) {
-      if (u.pathname === `/app/api/run/${run.activity_id}`) return r.fulfill({ json: run });
+      if (u.pathname === `/app/api/run/${run.activity_id}`) {
+        if (look.delay) await new Promise((done) => setTimeout(done, look.delay));
+        return r.fulfill({ json: run });
+      }
       return r.fulfill({ json: { error: "not in this test" } });
     }
     const fp = path.join(DIR, u.pathname.replace(/^\/app\/?/, "") || "index.html");
@@ -43,6 +51,7 @@ async function open(browser, run, look = {}) {
   await page.clock.install({ time: new Date("2026-12-01T08:30:00Z") });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.goto(`http://localhost/app/#/run/${run.activity_id}?from=plan`);
   await page.waitForSelector(".verdict");
   return { ctx, page, errors };
@@ -82,11 +91,13 @@ const texts = (page, sel) => page.$$eval(sel, (xs) => xs.map((x) => x.textConten
     check("a recovery row is its time, pace and heart rate", rows[2].text === "Recovery · 90 s 1:30 7:54 148", rows[2].text);
     check("a rep row has its step, target, pace and heart rate", rows[1].text.includes("Rep 1") && rows[1].text.includes("3:45–3:55") && rows[1].text.includes("3:52") && rows[1].text.includes("156"), rows[1].text);
     const told = await texts(p.page, ".insight");
-    check("the rep insights, each a sentence with its number", told.length === 3 && told[0].includes("Heart rate rose from 156 on rep 1 to 165 on rep 4, up 9 bpm.")
+    check("the rep insights, each a sentence with its number", told.length === 3 && told[0].includes("Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it.")
       && told[1].includes("Rep paces within 4 s/km of each other (3:48 to 3:52)."), JSON.stringify(told));
+    check("compared with last time says when the earlier session was built differently",
+      (await p.page.textContent(".compare-note")) === "Threshold 3 × 3 km had longer reps, so the two are not like for like.");
     const titles = await texts(p.page, ".section-title");
     check("compared with last time is its own section, one sentence", titles.includes("Compared with last time")
-      && told.includes("3:50 at 160 bpm vs 3:52 at 166 on 25 Nov: quicker for a lower heart rate".replace(/^/, "↺")), JSON.stringify(told));
+      && told.some((t) => t.startsWith("↺3:50 at 160 bpm vs 3:52 at 166 on 25 Nov: quicker for a lower heart rate")), JSON.stringify(told));
     check("splits are collapsed until asked for", (await p.page.getAttribute("#splits-toggle", "aria-expanded")) === "false" && (await p.page.isHidden("#splits")));
     check("what it counts for, and the next session", (await p.page.textContent(".effect")).includes("Counts as done")
       && (await p.page.textContent(".effect")).includes("Next: Thursday, Easy run 8 km."));
@@ -94,6 +105,26 @@ const texts = (page, sel) => page.$$eval(sel, (xs) => xs.map((x) => x.textConten
     check("nothing reads as NaN, undefined or null", !/NaN|undefined|null/.test(body), body.match(/.{20}(NaN|undefined|null).{20}/));
     check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
     await p.ctx.close();
+
+    // -- a saved copy from before the server drew the bars --------------------------------------------
+    console.log("a saved copy from an older answer");
+    const old = answer("sharpener_4x1km");
+    for (const part of old.chart.parts) { delete part.w; delete part.y; }
+    delete old.chart.band.top; delete old.chart.band.bottom;
+    const s1 = await open(browser, S, { stale: old, delay: 2500 });
+    const first = await s1.page.$$eval(".run-chart svg rect", (xs) => xs.map((r) => ["x", "y", "width", "height"].map((a) => r.getAttribute(a))));
+    check("it draws no chart rather than a blank one full of NaN, and throws nothing", first.length === 0 && s1.errors.length === 0, JSON.stringify(first.slice(0, 2)) + s1.errors.join("; "));
+    check("the rest of the saved copy is there at once", (await s1.page.textContent(".verdict")).startsWith("Hit all four reps"));
+    await s1.page.waitForSelector(".run-chart svg rect", { timeout: 15000 });
+    const fresh = await s1.page.$$eval(".run-chart svg rect", (xs) => xs.map((r) => ["x", "y", "width", "height"].map((a) => r.getAttribute(a))).flat());
+    check("and when the fresh answer arrives the bars are drawn, none of them NaN", fresh.length > 0 && !fresh.some((v) => v === null || /NaN/.test(v)), JSON.stringify(fresh.slice(0, 8)));
+    await s1.ctx.close();
+    const oldEasy = answer("easy_run");
+    for (const part of oldEasy.chart.parts) { delete part.h; delete part.hy; }
+    delete oldEasy.chart.band.ylo; delete oldEasy.chart.band.yhi;
+    const s2 = await open(browser, answer("easy_run"), { stale: oldEasy, delay: 2500 });
+    check("a saved km chart with no heights draws nothing either", (await s2.page.$$eval(".run-chart svg rect", (xs) => xs.length)) === 0 && s2.errors.length === 0, s2.errors.join("; "));
+    await s2.ctx.close();
 
     // -- an off-target rep, and a hand-pressed lap joined into its rep -------------------------------
     console.log("an off-target rep and a joined lap");
@@ -130,8 +161,16 @@ const texts = (page, sel) => page.$$eval(sel, (xs) => xs.map((x) => x.textConten
     const e = await open(browser, E);
     const et = await texts(e.page, ".section-title");
     check("pace at heart rate against the easy runs before: its own section, one line",
-      et.includes("Against your recent easy runs") && (await e.page.textContent("body")).includes("Your 4 easy runs 3 to 7 weeks ago averaged 5:24 at 142 bpm: the same pace, 5 bpm lower."), JSON.stringify(et));
+      et.includes("Against your recent easy runs") && (await e.page.textContent("body")).includes("Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate."), JSON.stringify(et));
     check("no comparison with last time, no rep insights", !et.includes("Compared with last time") && !et.includes("What it shows"), JSON.stringify(et));
+    // The km chart's bars and heart-rate line stand where the server put them (h and hy are shares of the bar and line regions).
+    const kmBars = await e.page.$$eval(".run-chart svg rect[rx='3']", (xs) => xs.map((r) => Number(r.getAttribute("y"))));
+    const kms = E.chart.parts.filter((x) => x.k === "km");
+    check("each km bar's top is the server's height for it (h)", kms.length > 1 && kmBars.length >= kms.length
+      && kms.every((k, i) => Math.abs(kmBars[i] - (110 - k.h * (110 - 26))) < 0.2), JSON.stringify(kmBars.slice(0, 4)));
+    const line = await e.page.$eval(".run-chart svg polyline", (l) => l.getAttribute("points").split(" ").map((p) => Number(p.split(",")[1])));
+    const withHr = kms.filter((k) => k.hy != null);
+    check("the heart-rate line's points are the server's (hy)", line.length === withHr.length && withHr.every((k, i) => Math.abs(line[i] - (174 - k.hy * (174 - 130))) < 0.2), JSON.stringify(line.slice(0, 4)));
     check("the stat row shows the easy range under the heart rate", (await e.page.$$eval(".stats4 .plan", (xs) => xs.map((x) => x.textContent))).includes("120–145 easy range"));
     check("no page threw an error", e.errors.length === 0, e.errors.join("; "));
     await e.ctx.close();

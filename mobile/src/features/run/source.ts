@@ -7,7 +7,8 @@ import type { RunResponse } from './model';
 
 /**
  * A recorded run, read back by the server's one run analysis (garmin_mcp/run_detail.py, the same
- * the web app draws): GET /app/api/v1/runs/{Garmin activity id}?detail=1 returns {id, detail}. A
+ * the web app draws): GET /app/api/v1/runs/{Garmin activity id}?detail=1 returns {id, detail}, with
+ * &coach=1 when the Coach switch is on (the run's question for Ask the coach comes only then). A
  * server that doesn't know ?detail=1 yet ignores it and sends the older shape, which the screen
  * says plainly. With sample data the run is one of the five fixtures the server's analysis wrote
  * (features/sample/runs.ts), moved into the device's own week. With a token a failure is the
@@ -20,9 +21,9 @@ export function fixtureRun(id: string, today = localToday()): RunResponse | null
   return detail ? { id, detail } : null;
 }
 
-export function runSource(id: string): () => Promise<RunResponse> {
+export function runSource(id: string, coach = false): () => Promise<RunResponse> {
   return async () => {
-    if (!sampleData()) return getJson<RunResponse>(`/app/api/v1/runs/${encodeURIComponent(id)}?detail=1`);
+    if (!sampleData()) return getJson<RunResponse>(`/app/api/v1/runs/${encodeURIComponent(id)}?detail=1${coach ? '&coach=1' : ''}`);
     const res = fixtureRun(id);
     if (!res) throw new ApiError('That run isn’t in the sample.', 404, false);
     return res;

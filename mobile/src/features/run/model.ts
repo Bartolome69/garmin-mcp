@@ -61,6 +61,8 @@ export type Compare = {
   day: string;
   day_text: string;
   name: string;
+  /** Said when the earlier session was built differently ("Threshold 3 × 3 km had longer reps, so the two are not like for like."). */
+  note?: string;
 };
 
 export type EasyTrend = { head: string; text: string; direction: 'better' | 'worse' | 'level' | 'mixed'; tone: string };

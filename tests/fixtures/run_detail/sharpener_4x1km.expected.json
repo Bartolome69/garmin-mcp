@@ -355,8 +355,8 @@
    "kind": "drift",
    "head": "Heart rate",
    "tone": "note",
-   "value": 9,
-   "text": "Heart rate rose from 156 on rep 1 to 165 on rep 4, up 9 bpm."
+   "value": 7,
+   "text": "Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it."
   },
   {
    "kind": "evenness",
@@ -374,6 +374,7 @@
   "day_text": "25 Nov",
   "name": "Threshold 3 × 3 km",
   "activity_id": 5001,
+  "note": "Threshold 3 × 3 km had longer reps, so the two are not like for like.",
   "basis": "reps",
   "this": {
    "pace": "3:50",
