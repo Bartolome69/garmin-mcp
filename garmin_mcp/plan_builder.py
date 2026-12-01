@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any, Mapping, Sequence
 
+from .domain import plan_frame
 from .domain.config import DEFAULT as DOMAIN
 from .domain.model import finish_time
 
@@ -950,7 +951,10 @@ def preview(a: Answers, fitness: Fitness, today: date, starts: date | None = Non
             "race": "A" if w["a_race"] else "B" if w["b_race"] else None,
             "recovery": w["recovery"] or None, "sessions": cards,
         })
-    peak_i = max(range(len(weeks)), key=lambda i: (weeks[i]["km"], -i))
+    # The peak is chosen by the plan frame, the one rule every surface shares.
+    race_i = next((i + 1 for i, w in enumerate(weeks) if w["race"] == "A"), None)
+    peak_n = plan_frame.choose_peak(list(s.phases), [w["km"] for w in weeks], race_i)
+    peak_i = (peak_n or max(range(len(weeks)), key=lambda i: (weeks[i]["km"], i)) + 1) - 1
     end = s.race.day if s.race else s.start + timedelta(weeks=s.weeks) - timedelta(days=1)
     title = ("Your ultra plan" if s.km > ULTRA_KM else
              {"5k": "Your 5K plan", "10k": "Your 10K plan", "half": "Your half plan", "marathon": "Your marathon plan"}[s.dist]

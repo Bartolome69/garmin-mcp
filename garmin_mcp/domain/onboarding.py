@@ -8,7 +8,7 @@
     reveal           the plan itself, from the server's plan builder (plan_builder.py,
                      the PWA's): the phase bar, predicted against target, week 1 and its
                      workouts as daash.workout.v1, ready for the watch confirm
-    summary          the one plan object: weeks, phases, start, race day, peak and predicted
+    summary          the one plan object (read from domain/plan_frame): weeks, phases, start, race day, peak and predicted
                      time, the same on the reveal, Block, Trends and Today
     lead_in          what to run between today and a plan that starts in a later week
     row_view, parts  a plan row as the Plan screen shows it: words, minutes, structure
@@ -20,7 +20,6 @@ server's and is never one of them. TODO(server): POST /app/api/v1/onboarding/imp
 
 from __future__ import annotations
 
-import itertools
 import re
 import statistics
 from dataclasses import dataclass
@@ -30,6 +29,7 @@ from typing import Any, Sequence
 from .. import plan_builder
 from . import load as load_engine
 from . import paces as pace_engine
+from . import plan_frame
 from . import workout as workout_rules
 from .model import DAYS, Session, finish_time, mmss, monday, round_half_up, short_date
 
@@ -284,6 +284,23 @@ def predicted_seconds(built: plan_builder.Built, basis: dict[str, Any], goal: di
     return round_half_up(found) if found else None
 
 
+FRAME_VERSION = 1
+
+
+def frame_phases(frame: plan_frame.PlanFrame) -> list[dict[str, Any]]:
+    """The frame's phases as the plan object carries them. name, from, to, starts are what the apps
+    already read; ends, kmLow, kmHigh and purpose are additive."""
+    return [{"name": p.name, "from": p.from_week, "to": p.to_week, "starts": p.starts.isoformat(),
+             "ends": p.ends.isoformat(), "kmLow": p.km_low, "kmHigh": p.km_high, "purpose": p.purpose}
+            for p in frame.phases]
+
+
+def frame_calendar(frame: plan_frame.PlanFrame) -> list[dict[str, Any]]:
+    """One row per week 1..M: its number, Monday, phase and planned km (None where not known)."""
+    return [{"n": w.n, "start": w.monday.isoformat(), "phase": w.phase,
+             "km": round(w.km) if w.km is not None else None} for w in frame.weeks]
+
+
 def summary(built: plan_builder.Built, basis: dict[str, Any], goal: dict[str, Any] | None, today: date,
             plan_id: str | None = None) -> dict[str, Any]:
     """The plan in one object: the same values on the onboarding reveal, Block, Trends and Today.
@@ -293,31 +310,27 @@ def summary(built: plan_builder.Built, basis: dict[str, Any], goal: dict[str, An
     one way (model.finish_time), from the basis race the runner confirmed.
     """
     s = built.shape
-    k = (monday(today) - s.start).days // 7 + 1
-    phases, n = [], 1
-    for name, group in itertools.groupby(s.phases):
-        weeks = len(list(group))
-        phases.append({"name": name, "from": n, "to": n + weeks - 1, "starts": (s.start + timedelta(weeks=n - 1)).isoformat()})
-        n += weeks
-    # The peak is a training week: a race week's distance is mostly the race.
-    training = [w for w in built.weeks if w.get("target_rule") != "race"] or built.weeks
-    peak = max(training, key=lambda w: (w["km"], -w["n"]))
-    race_day = date.fromisoformat(goal["date"]) if goal and goal.get("date") else None
+    frame = plan_frame.from_built(built, goal)
+    race_day = frame.race_date
     predicted = predicted_seconds(built, basis, goal)
     target = plan_builder.goal_secs(goal.get("target"), s.dist) if goal and goal.get("target") else None
     return {
         "id": plan_id,
         "name": goal["name"] if goal else None,
         "raceDate": race_day.isoformat() if race_day else None,
-        "raceDay": f"{DAYS[race_day.weekday()]} {short_date(race_day)}" if race_day else None,
+        "raceDay": plan_frame.race_day_words(race_day) if race_day else None,
         "start": s.start.isoformat(),
         "startLabel": f"{DAYS[s.start.weekday()]} {short_date(s.start)}",
         "weeks": s.weeks,
-        "currentWeek": k if 1 <= k <= s.weeks else 0,
-        "phases": phases,
+        "currentWeek": frame.current(today),
+        "phases": frame_phases(frame),
+        # Additive: the frame marker, the race week, and one row per week 1..M (its phase and planned km).
+        "frame": FRAME_VERSION,
+        "raceWeek": frame.race_week,
+        "calendar": frame_calendar(frame),
         "startKm": round(built.weeks[0]["km"]),
-        "peakKm": round(peak["km"]),
-        "peakWeek": peak["n"],
+        "peakKm": frame.peak_km,
+        "peakWeek": frame.peak_week,
         "predicted": finish_time(predicted) if predicted else None,
         "predictedSeconds": predicted,
         "target": finish_time(target) if target else None,
@@ -395,7 +408,7 @@ def reveal(answers: dict[str, Any], basis: dict[str, Any], today: date, goal: di
         "kicker": f"Your plan · {s.weeks} weeks",
         # The race's weekday is printed from the race's own date (summary), never worked out.
         "title": f"{goal['name']}, {plan['raceDay']}" if goal and plan["raceDay"] else "Your fitness plan",
-        "phases": [{"label": ph, "weeks": len(list(g))} for ph, g in itertools.groupby(s.phases)],
+        "phases": [{"label": ph["name"], "weeks": ph["to"] - ph["from"] + 1} for ph in plan["phases"]],
         "predicted": plan["predicted"],
         "target": plan["target"],
         "startKm": plan["startKm"],
