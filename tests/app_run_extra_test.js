@@ -30,7 +30,7 @@ const RUN = {
     { v: "138", l: "bpm avg", plan: "120–145 easy range" }],
   chart: { mode: "km", total_km: 14.2, plan_ends: 12, plan_km: 12,
     band: { kind: "hr", lo: 120, hi: 145, text: "120–145" },
-    parts: SECS.map((s, i) => ({ k: "km", s, p: i === 14 ? 281 : s, hr: HRS[i], label: i === 14 ? "0.2" : String(i + 1) })) },
+    parts: SECS.map((s, i) => { const p = i === 14 ? 281 : s; return { k: "km", s, p, pace: `${Math.floor(p / 60)}:${String(p % 60).padStart(2, "0")}`, hr: HRS[i], label: i === 14 ? "0.2" : String(i + 1) }; }) },
   planned_and_run: [{ label: "Run", kind: "interval", note: "12 km", target: "120–145 bpm", pace: "5:03", hr: 136, colour: "easy" },
     { label: "Ran on", kind: "extra", note: "2.2 km after the workout", pace: "4:35", hr: 147, colour: "rec" }],
   km: 14.2, assistant: "Claude", ask: { claude: "https://claude.ai/new?q=x", chatgpt: "https://chatgpt.com/?q=x", claude_app: "claude://claude.ai/new?q=x" },

@@ -1414,21 +1414,26 @@ function analysisView(d, from, panel = false) {
   const chart = runChart(d.chart, d.colour);
   if (chart && !d.planned_and_run) parts.push(`<section class="stack"><span class="section-title">${esc(d.chart_title || (MILES ? "Mile by mile" : "Km by km"))}</span>${chart}</section>`);
   if (d.planned_and_run) {
+    // 1 Dec: no HR column when the run has none (the server says so), a compact row for each
+    // recovery and extra lap, and "—" for a value there isn't. Amber rows say so in words too.
+    const hr = d.has_hr !== false;
     parts.push(`<section class="stack"><span class="section-title">Planned and run</span>${chart}<div class="card table">
-      <div class="cmp head"><span>STEP</span><span>TARGET</span><span style="text-align:right">PACE</span><span style="text-align:right">HR</span></div>
-      ${d.planned_and_run.map((c) => `<div class="cmp"><span class="lab"><span class="bar bg-${esc(c.colour)}"></span>
-        <span class="stack-tight" style="gap:1px;min-width:0"><span style="font-size:14.5px;font-weight:600">${esc(c.label)}</span><span class="meta ${c.soft ? "soft" : ""}" style="font-size:12.5px">${esc(c.note)}${spark(c)}</span></span></span>
-        <span class="tgt">${esc(c.target || "–")}</span><span class="num ${c.soft && c.miss !== "high" ? "soft" : ""}">${esc(c.pace || "–")}</span><span class="num ${c.miss === "high" ? "soft" : ""}">${esc(c.hr || "–")}</span></div>`).join("")}
-    </div></section>`);
+      <div class="cmp head${hr ? "" : " nohr"}"><span>STEP</span><span>TARGET</span><span style="text-align:right">PACE</span>${hr ? `<span style="text-align:right">HR</span>` : ""}</div>
+      ${d.planned_and_run.map((c) => runStepRow(c, hr)).join("")}
+    </div>${d.alignment && d.alignment.note ? `<span class="meta align-note">${esc(d.alignment.note)}</span>` : ""}</section>`);
   }
   const told = insightsView(d.insights);
   if (told) parts.push(told);
+  const compared = compareView(d.compare);
+  if (compared) parts.push(compared);
+  const trend = trendView(d.easy_trend);
+  if (trend) parts.push(trend);
   if (d.splits) {
     parts.push(`<div class="card table"><button class="splits-toggle" aria-expanded="false" aria-controls="splits" id="splits-toggle">
       <span class="strong">Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} ${U()}</span></span>
       <span class="meta" style="display:flex;align-items:center;gap:6px;font-size:13.5px"><span id="splits-word">Show</span>${ICON.down()}</span></button>
       <div id="splits" hidden><div class="splits-row head">${(d.split_cols || [MILES ? "MILE" : "KM", "PACE", "HR"]).map((h) => `<span>${esc(h)}</span>`).join("")}</div>
-      ${d.splits.map((s) => `<div class="splits-row"><span class="meta" style="font-size:14px">${esc(s.rest ? "Jogs" : s.km)}</span><span style="font-weight:600">${esc(s.rest ? s.pace : s.partial ? `${s.time} (${s.pace} /${U()})` : s.pace)}</span><span class="meta" style="font-size:14px">${esc(s.hr || "–")}</span></div>`).join("")}
+      ${d.splits.map((s) => `<div class="splits-row"><span class="meta" style="font-size:14px">${esc(s.rest ? "Jogs" : s.km)}</span><span style="font-weight:600">${esc(s.rest ? s.pace : s.partial ? `${s.time} (${s.pace} /${U()})` : s.pace)}</span><span class="meta" style="font-size:14px">${esc(s.hr || "—")}</span></div>`).join("")}
       </div></div>`);
   }
   if (d.easy_check) parts.push(easyCheck(d.easy_check));
@@ -1443,14 +1448,13 @@ function analysisView(d, from, panel = false) {
 // The run's numbers, each with what was planned in small grey under it where the plan set one (Nov 22).
 function statsRow(stats) {
   const planned = stats.some((s) => s.plan);
-  return `<div class="stats4">${stats.map((s) => `<div class="stack-tight" style="gap:2px;min-width:0"><span class="v">${esc(s.v)}</span><span class="l">${esc(s.l)}</span>${planned ? `<span class="plan">${esc(s.plan || "")}</span>` : ""}</div>`).join("")}</div>`;
+  // Three tiles when the run has no heart rate (the server leaves that tile out), four otherwise.
+  return `<div class="stats4${stats.length === 3 ? " s3" : ""}">${stats.map((s) => `<div class="stack-tight" style="gap:2px;min-width:0"><span class="v">${esc(s.v)}</span><span class="l">${esc(s.l)}</span>${planned ? `<span class="plan">${esc(s.plan || "")}</span>` : ""}</div>`).join("")}</div>`;
 }
 
 // After a run (Nov 11): the session as planned with what was run inside it,
 // and a few lines on what it shows. Worked out on the server (run_view.py);
 // this only draws them.
-const clockOf = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
-
 function runChart(c, colour) {
   if (!c || !c.parts || c.parts.length < 2) return "";
   const W = 340;
@@ -1459,41 +1463,29 @@ function runChart(c, colour) {
   let body = "";
   let key = "";
   if (c.mode === "steps") {
-    const gap = 2, total = parts.reduce((a, p) => a + p.s, 0);
+    // 1 Dec: where each bar goes (its width as a share of the session, the height its top edge
+    // sits at, the band's top and bottom) is worked out on the server (run_view.chart_geometry),
+    // in fractions of the chart's height. This only turns them into pixels and draws.
+    const gap = 2, H = 150, floor = H;
     const room = W - gap * (parts.length - 1);
-    const band = c.band && c.band.kind === "pace" ? c.band : null;
-    // The target band is drawn tall enough to see where each rep landed in it;
-    // the rest of the session sits below it, quicker taller.
-    const bandTop = 34, bandBot = 78, floor = 150;
-    const others = parts.filter((p) => p.k !== "work" && p.k !== "stride" && p.p);
-    const slowest = Math.max(...others.map((p) => p.p), (band ? band.hi : 0) + 60);
-    const work = parts.filter((p) => p.k === "work" && p.p);
-    const quickest = Math.min(...work.map((p) => p.p), band ? band.lo : 9999);
-    const yWork = (p) => band ? Math.max(14, Math.min(floor - 12, bandTop + (p - band.lo) / Math.max(band.hi - band.lo, 1) * (bandBot - bandTop)))
-      : 24 + (p - quickest) / Math.max(slowest - quickest, 1) * (floor - 40);
-    const yOther = (p) => {
-      const top = band ? bandBot + 8 : 40;
-      const lo = band ? band.hi : quickest;
-      return Math.min(floor - 8, top + Math.max(0, p - lo) / Math.max(slowest - lo, 1) * (floor - 8 - top));
-    };
+    const band = c.band && c.band.kind === "pace" && c.band.top != null ? c.band : null;
+    const bandTop = band ? band.top * H : 0, bandBot = band ? band.bottom * H : 0;
     let x = 0;
     parts.forEach((p) => {
-      const w = Math.max(3, p.s / total * room);
+      const w = Math.max(3, p.w * room);
       const mid = x + w / 2;
+      const y = p.y * H;
       if (p.k === "work") {
-        const y = p.p ? yWork(p.p) : floor - 10;
         if (band) {
-          body += `<rect x="${x.toFixed(1)}" y="${bandTop}" width="${w.toFixed(1)}" height="${floor - bandTop}" rx="3" fill="none" stroke="var(--button)" stroke-dasharray="3 3"/>`;
-          body += `<rect x="${x.toFixed(1)}" y="${bandTop}" width="${w.toFixed(1)}" height="${bandBot - bandTop}" fill="var(--band-${colour === "hard" ? "hard" : "easy"})"/>`;
+          body += `<rect x="${x.toFixed(1)}" y="${bandTop.toFixed(1)}" width="${w.toFixed(1)}" height="${(floor - bandTop).toFixed(1)}" rx="3" fill="none" stroke="var(--button)" stroke-dasharray="3 3"/>`;
+          body += `<rect x="${x.toFixed(1)}" y="${bandTop.toFixed(1)}" width="${w.toFixed(1)}" height="${(bandBot - bandTop).toFixed(1)}" fill="var(--band-${colour === "hard" ? "hard" : "easy"})"/>`;
         }
         body += `<rect x="${(x + Math.min(5, w / 6)).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(2, w - 2 * Math.min(5, w / 6)).toFixed(1)}" height="${(floor - y).toFixed(1)}" rx="3" fill="${tone("work")}" ${p.on === false ? 'opacity="0.55"' : ""}/>`;
-        if (w >= 26 && p.p) body += `<text class="v" x="${mid.toFixed(1)}" y="${((band ? bandTop : y) - 6).toFixed(1)}" text-anchor="middle">${clockOf(p.p)}</text>`;
-        if (w >= 40 && p.hr) body += `<text x="${mid.toFixed(1)}" y="${floor + 16}" text-anchor="middle">${p.hr} bpm</text>`;
+        if (w >= 26 && p.pace) body += `<text class="v" x="${mid.toFixed(1)}" y="${((band ? bandTop : y) - 6).toFixed(1)}" text-anchor="middle">${esc(p.pace)}</text>`;
+        if (w >= 40 && p.hr_text) body += `<text x="${mid.toFixed(1)}" y="${floor + 16}" text-anchor="middle">${esc(p.hr_text)}</text>`;
       } else if (p.k === "stride") {
-        const y = 20 + Math.max(0, (p.p - 170)) / 120 * 80;
         body += `<rect x="${(x + 0.5).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(2, w - 1).toFixed(1)}" height="${(floor - y).toFixed(1)}" rx="1.5" fill="${tone("stride")}"/>`;
       } else {
-        const y = p.p ? yOther(p.p) : floor - 8;
         body += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${(floor - y).toFixed(1)}" rx="2" fill="${tone("rec")}"/>`;
         if (p.label && w >= 56) body += `<text x="${(x + 2).toFixed(1)}" y="${floor + 16}">${esc(p.label)}</text>`;
       }
@@ -1547,8 +1539,8 @@ function runChart(c, colour) {
       const x = i * (kmW + 3), y = yKm(k.p);
       body += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${kmW.toFixed(1)}" height="${(bot - y).toFixed(1)}" rx="3" fill="${past(i) ? extraFill : tone("km")}" ${past(i) ? `stroke="${tone("km")}" stroke-width="1"` : ""}/>`;
       // A ride's bars are its speed (Nov 15); a run's its pace.
-      const shown = c.unit === "kmh" ? (3600 / k.p).toFixed(1) : clockOf(k.p);
-      if (kmW >= 24) body += `<text class="v" x="${(x + kmW / 2).toFixed(1)}" y="${((spikeTop[i] ?? y) - 5).toFixed(1)}" text-anchor="middle" style="font-size:11px">${shown}</text>`;
+      const shown = c.unit === "kmh" ? (3600 / k.p).toFixed(1) : k.pace;
+      if (kmW >= 24 && shown) body += `<text class="v" x="${(x + kmW / 2).toFixed(1)}" y="${((spikeTop[i] ?? y) - 5).toFixed(1)}" text-anchor="middle" style="font-size:11px">${shown}</text>`;
     });
     body += spikes;
     // Heart rate straight under the bars, each km's point under its own bar
@@ -1593,10 +1585,36 @@ function runChart(c, colour) {
   return `<div class="card run-chart">${body}${key ? `<div class="chart-key">${key}</div>` : ""}${c.caption ? `<span class="chart-caption">${esc(c.caption)}</span>` : ""}</div>`;
 }
 
+// What a run shows about itself (1 Dec): the rep insights that apply, each a sentence with its number, worked out on the server.
 function insightsView(list) {
   if (!list || !list.length) return "";
   return `<section class="stack"><span class="section-title">What it shows</span><div class="card insights">${list.map((x) =>
-    `<div class="insight"><span class="ic" style="background:var(--${esc(x.tone)})" aria-hidden="true">${esc(x.icon)}</span><span><b>${esc(x.head)}</b> ${esc(x.text)}</span></div>`).join("")}</div></section>`;
+    `<div class="insight"><span class="ic" style="background:var(--${x.tone === "good" ? "easy" : "muted"})" aria-hidden="true">${x.tone === "good" ? "✓" : "•"}</span><span><b class="ihead">${esc(x.head)}</b>${esc(x.text)}</span></div>`).join("")}</div></section>`;
+}
+
+// Compared with the last session of the same kind: one sentence, from the server.
+function compareView(c) {
+  if (!c || !c.text) return "";
+  return `<section class="stack"><span class="section-title">Compared with last time</span><div class="card insights"><div class="insight"><span class="ic" style="background:var(--muted)" aria-hidden="true">↺</span><span>${esc(c.text)}</span></div></div></section>`;
+}
+
+// An easy run's pace at heart rate against the easy runs of 3 to 7 weeks before.
+function trendView(t) {
+  if (!t || !t.text) return "";
+  const icon = t.direction === "better" ? "↗" : t.direction === "worse" ? "↘" : "→";
+  return `<section class="stack"><span class="section-title">Against your recent easy runs</span><div class="card insights"><div class="insight"><span class="ic" style="background:var(--${t.tone === "easy" ? "easy" : "muted"})" aria-hidden="true">${icon}</span><span><b class="ihead">${esc(t.head)}</b>${esc(t.text)}</span></div></div></section>`;
+}
+
+// One row of the "Planned and run" table. A recovery or extra lap is a small line: its time, pace and heart rate.
+function runStepRow(c, hr) {
+  if (c.compact) {
+    return `<div class="cmp compact${hr ? "" : " nohr"}"><span class="lab"><span class="bar bg-${esc(c.colour)}"></span><span class="meta" style="font-size:12.5px">${esc(c.label)}${c.kind === "extra" && c.note ? ` · ${esc(c.note)}` : c.amount ? ` · ${esc(c.amount)}` : ""}</span></span>
+      <span class="tgt">${esc(c.duration || "—")}</span><span class="num">${esc(c.pace || "—")}</span>${hr ? `<span class="num">${esc(c.hr || "—")}</span>` : ""}</div>`;
+  }
+  // An off-target rep is amber, with its words beside it (never colour alone, never red).
+  return `<div class="cmp${hr ? "" : " nohr"}"><span class="lab"><span class="bar bg-${esc(c.colour)}"></span>
+    <span class="stack-tight" style="gap:1px;min-width:0"><span style="font-size:14.5px;font-weight:600">${esc(c.label)}</span><span class="meta ${c.soft ? "soft" : ""}" style="font-size:12.5px">${esc(c.note)}${spark(c)}</span></span></span>
+    <span class="tgt">${esc(c.target || "—")}</span><span class="num ${c.soft && c.miss !== "high" ? "soft" : ""}">${esc(c.pace || "—")}</span>${hr ? `<span class="num ${c.miss === "high" ? "soft" : ""}">${esc(c.hr || "—")}</span>` : ""}</div>`;
 }
 
 // Strides as one row (Nov 11): each one's pace as a little bar, quicker taller.
@@ -1614,19 +1632,21 @@ function easyCheck(c) {
 
 // The panel's analysis: planned and run beside the splits, the splits open.
 function analysisPanel(d, ask) {
-  const rows = (d.planned_and_run || []).map((c) => `<div class="pcmp"><span class="bar bg-${esc(c.colour)}"></span>
+  const rows = (d.planned_and_run || []).map((c) => c.compact ? `<div class="pcmp compact"><span class="bar bg-${esc(c.colour)}"></span>
+      <span class="meta" style="font-size:12px">${esc([c.label, c.kind === "extra" ? c.note : c.amount].filter(Boolean).join(" · "))}</span>
+      <span class="meta" style="text-align:right;font-size:12px;white-space:nowrap">${esc([c.duration, c.pace, c.hr].filter(Boolean).join(" · "))}</span></div>` : `<div class="pcmp"><span class="bar bg-${esc(c.colour)}"></span>
       <span class="stack-tight" style="gap:1px;min-width:0"><span style="font-size:14px;font-weight:600">${esc(c.label)}</span>
         <span class="meta ${c.soft ? "soft" : ""}" style="font-size:12px">${esc(c.soft ? c.note : [c.note, c.target].filter(Boolean).join(" · "))}${spark(c)}</span></span>
-      <span class="stack-tight" style="gap:1px;align-items:flex-end"><span class="${c.soft && c.miss !== "high" ? "soft" : ""}" style="font-size:14px;font-weight:600">${esc(c.pace || "–")}</span>
+      <span class="stack-tight" style="gap:1px;align-items:flex-end"><span class="${c.soft && c.miss !== "high" ? "soft" : ""}" style="font-size:14px;font-weight:600">${esc(c.pace || "—")}</span>
         <span class="meta ${c.miss === "high" ? "soft" : ""}" style="font-size:12px">${c.hr ? `${esc(c.hr)} bpm` : ""}</span></span></div>`).join("");
   const splits = (d.splits || []).map((s) => `<div class="psplit"><span class="meta">${esc(s.rest ? "Jogs" : s.km)}</span>
-      <span style="font-weight:600;white-space:nowrap">${esc(s.rest ? s.pace.replace(" for ", " · ") : s.partial ? `${s.time} (${s.pace})` : s.pace)}</span><span class="meta" style="text-align:right">${esc(s.hr || "–")}</span></div>`).join("");
+      <span style="font-weight:600;white-space:nowrap">${esc(s.rest ? s.pace.replace(" for ", " · ") : s.partial ? `${s.time} (${s.pace})` : s.pace)}</span><span class="meta" style="text-align:right">${esc(s.hr || "—")}</span></div>`).join("");
   return `<h2 class="title-xl" style="font-size:32px">${esc(d.name)}</h2>${d.planned_line ? `<span class="meta planned-line">${esc(d.planned_line)}</span>` : ""}${credit(d)}
     <p class="verdict" style="font-size:19px">${esc(d.verdict)}</p>
     ${statsRow(d.stats)}
     ${runChart(d.chart, d.colour)}
-    ${insightsView(d.insights)}
-    <div class="panel-two">${rows ? `<section class="stack-8"><span class="strong">Planned and run</span><div class="card table">${rows}</div></section>` : ""}
+    ${insightsView(d.insights)}${compareView(d.compare)}${trendView(d.easy_trend)}
+    <div class="panel-two">${rows ? `<section class="stack-8"><span class="strong">Planned and run</span><div class="card table">${rows}</div>${d.alignment && d.alignment.note ? `<span class="meta align-note">${esc(d.alignment.note)}</span>` : ""}</section>` : ""}
       ${splits ? `<section class="stack-8"><span class="strong">Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} ${U()}</span></span>
         <div class="card table"><div class="psplit head">${(d.split_cols || [MILES ? "MILE" : "KM", "PACE", "HR"]).map((h, i) => `<span${i === 2 ? ' style="text-align:right"' : ""}>${esc(h)}</span>`).join("")}</div>${splits}</div></section>` : ""}</div>
     ${d.easy_check ? easyCheck(d.easy_check) : ""}
