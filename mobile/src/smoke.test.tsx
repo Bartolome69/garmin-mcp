@@ -16,7 +16,7 @@ import { localToday } from './data/today';
 import { sampleReveal } from './features/sample/onboarding';
 import { samplePlanVM } from './features/sample/planVM';
 import { sampleRace } from './features/sample/race';
-import { sampleRuns } from './features/sample/runs';
+import { sampleRunDetail, sampleRuns } from './features/sample/runs';
 import { sampleToday } from './features/sample/today';
 import { SAMPLE_IDS } from './testing/sample';
 import PROPOSALS from './features/watch/proposals.fixture.json';
@@ -80,13 +80,13 @@ describe.each(['light', 'dark'] as const)(`every screen on ${Platform.OS}, %s`, 
 // set aside (they're absent when off); every number they show must be one the screen already
 // shows from the server. Read from what's drawn: text and what screen readers are told.
 // The Coach tab itself ('coach') counts as a Coach block: native tabs draw every tab's screen.
-const COACH_SLOTS = new Set(['coach', 'coach-line', 'ask-why', 'coach-note', 'coach-ask', 'debrief', 'diff-coach']);
+const COACH_SLOTS = new Set(['coach', 'coach-line', 'ask-why', 'coach-note', 'coach-ask', 'diff-coach']);
 // What the server sends each screen (the development fixtures stand in for it): a Coach block
 // is checked against its own screen's data, not every fixture at once.
 const RUN_CASES = sampleRuns(localToday());
 function payloadFor(url: string): Set<string> {
   const run = /\/run\/([^/?]+)/.exec(url)?.[1];
-  if (run) return numbersOfPayload(RUN_CASES[run]);
+  if (run) return numbersOfPayload(sampleRunDetail(localToday(), run));
   if (url.startsWith('/today')) return numbersOfPayload(sampleToday(localToday(), true));
   if (url.startsWith('/plan')) return numbersOfPayload([samplePlanVM(localToday(), true, false), PROPOSALS]);
   if (url.startsWith('/onboarding')) return numbersOfPayload([ONBOARDING, sampleReveal({ kind: 'race', ...sampleRace(localToday()) }, localToday(), true)]);

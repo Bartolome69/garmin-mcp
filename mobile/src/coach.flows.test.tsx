@@ -199,23 +199,24 @@ describe('2. From a run', () => {
     await renderRouter(app(fake), { initialUrl: '/plan' });
     await screen.findByTestId('week-title');
     await act(async () => { router.push({ pathname: '/plan/run/[id]', params: { id: '2026-11-25-intervals' } }); });
-    await fireEvent.press(await screen.findByTestId('ask-run'));
+    await fireEvent.press(within(await screen.findByTestId('coach-ask')).getByTestId('button-Ask the coach'));
     await screen.findByTestId('coach');
-    expect(screen.getByTestId('context-tag').props.accessibilityLabel).toBe('About · Wed 25 · 6 × 800 m');
+    expect(screen.getByTestId('context-tag').props.accessibilityLabel).toBe('About · Wed 25 · Sharpener 4 × 1 km');
+    // The run's question is started in the composer, for the runner to send or change.
+    expect(screen.getByTestId('composer').props.value).toBe('How did my run on Wed 25 Nov (Sharpener 4 × 1 km) go against the plan?');
     await ask('Why did rep 6 feel harder?');
-    expect(fake.sent[0].context).toEqual({ kind: 'run', id: '2026-11-25-intervals', label: 'About · Wed 25 · 6 × 800 m' });
+    expect(fake.sent[0].context).toEqual({ kind: 'run', id: '2026-11-25-intervals', label: 'About · Wed 25 · Sharpener 4 × 1 km' });
     expect(screen.getAllByTestId('context-tag')).toHaveLength(1); // on the question now, gone from the composer
     expect(within(lastReply()).getByLabelText('Peak heart rate per rep: 164, 165, 166, 168, 168, 172 bpm.')).toBeTruthy();
     expect(screen.queryByTestId('context-remove')).toBeNull();
   });
-  it('a run with no debrief and a session with no note still open the Coach with their tag', async () => {
+  it('an easy run and a session with no note still open the Coach with their tag', async () => {
     const fake = new FakeCoach();
     await renderRouter(app(fake), { initialUrl: '/plan' });
     await screen.findByTestId('week-title');
     await act(async () => { router.push({ pathname: '/plan/run/[id]', params: { id: '2026-11-24-easy' } }); });
     await screen.findByTestId('run');
-    expect(screen.queryByTestId('debrief')).toBeNull();
-    await fireEvent.press(within(screen.getByTestId('coach-ask')).getByTestId('ask-run'));
+    await fireEvent.press(within(screen.getByTestId('coach-ask')).getByTestId('button-Ask the coach'));
     expect((await screen.findByTestId('context-tag')).props.accessibilityLabel).toMatch(/^About · Tue 24 · /);
     await act(async () => { router.push({ pathname: '/plan/session/[id]', params: { id: '2026-11-29-long' } }); });
     await screen.findByTestId('coach-ask');

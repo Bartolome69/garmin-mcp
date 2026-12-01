@@ -176,8 +176,9 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Builder', route: '(tabs)/plan/builder', url: '/plan/builder', id: 'builder' },
   { name: 'Builder · intervals', route: '(tabs)/plan/builder', url: '/plan/builder?start=intervals', id: 'builder', primary: true },
   { name: 'Builder · edit', route: '(tabs)/plan/builder', url: `/plan/builder?id=${SAMPLE_IDS.today}`, id: 'builder', primary: true },
-  { name: 'Post-run (Plan)', route: '(tabs)/plan/run/[id]', url: `/plan/run/${SAMPLE_IDS.runWed}`, id: 'run' },
-  { name: 'Post-run (Today)', route: '(tabs)/today/run/[id]', url: `/today/run/${SAMPLE_IDS.runThu}`, id: 'run' },
+  // Run Detail (rebuilt 1 Dec): Share this run is its primary, the one brand fill; Ask the coach is tonal.
+  { name: 'Post-run (Plan)', route: '(tabs)/plan/run/[id]', url: `/plan/run/${SAMPLE_IDS.runWed}`, id: 'run', primary: true },
+  { name: 'Post-run (Today)', route: '(tabs)/today/run/[id]', url: `/today/run/${SAMPLE_IDS.runThu}`, id: 'run', primary: true },
   { name: 'Plus feature to come', route: '(tabs)/plan/next', url: '/plan/next?kind=plan_styles', id: 'plan-next' },
   // The sample's COROS is live (no reconnect card), so You has no primary action.
   { name: 'You', route: '(tabs)/you/index', url: '/you', id: 'you' },
@@ -189,7 +190,7 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Widgets setup', route: '(tabs)/you/widgets', url: '/you/widgets', id: 'widgets' },
   { name: 'Plus feature to come (You)', route: '(tabs)/you/coming', url: '/you/coming', id: 'you-coming' },
   { name: 'Activities', route: '(tabs)/you/activities', url: '/you/activities', id: 'activities' },
-  { name: 'Post-run (You)', route: '(tabs)/you/run/[id]', url: `/you/run/${SAMPLE_IDS.runTue}`, id: 'run' },
+  { name: 'Post-run (You)', route: '(tabs)/you/run/[id]', url: `/you/run/${SAMPLE_IDS.runTue}`, id: 'run', primary: true },
   { name: 'Units and zones', route: '(tabs)/you/training', url: '/you/training', id: 'training' },
   { name: 'Notifications', route: '(tabs)/you/notifications', url: '/you/notifications', id: 'notifications' },
   { name: 'Appearance', route: '(tabs)/you/appearance', url: '/you/appearance', id: 'appearance' },

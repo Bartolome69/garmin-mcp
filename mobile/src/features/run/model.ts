@@ -1,61 +1,145 @@
-// Post-run's view model (build prompt, section 5.9): a recorded run as the server
-// works it out (garmin_mcp/domain/postrun.py view()). Every number in it, the
-// takeaways included, comes from there, so it's the same with the Coach on or off
-// and the app never recomputes one. The app only draws it and reads it at the
-// scrub line.
+// Run Detail's data: a recorded run as the server's one run analysis works it out
+// (garmin_mcp/run_detail.py, the same object the web app draws), asked for with
+// GET /app/api/v1/runs/{id}?detail=1. Every sentence and number in it comes from there, the
+// verdict, the rep insights and the comparison included, so it is the same with the Coach on
+// or off and the app never works one out: it lays them out. A key the server leaves out is
+// absent (never zero), and a section whose key is absent is not drawn.
 import type { SessionType } from '../today/model';
 
-export type Takeaway = { bold: string; rest: string; text: string; tone: 'good' | 'note' };
-export type Tick = { value: number; label: string };
+export type Stat = { v: string; l: string; plan?: string };
+
+/** One line of "Planned and run": a step as planned and as run, in the order it was run. */
+export type Row = {
+  label: string;                      // "Rep 2", "Recovery", "Extra lap"
+  kind: string;                       // warmup | interval | cooldown | strides | recovery | extra
+  rep?: number;
+  note?: string;
+  amount?: string;                    // the plan's amount alone: "1 km", "90 s"
+  duration?: string;                  // "3:52"
+  target?: string;                    // "3:45–3:55" or "120–145 bpm"
+  pace?: string;
+  hr?: number;
+  /** Recoveries and laps the plan never asked for: drawn small. */
+  compact?: true;
+  /** Off its target: drawn in amber, with miss_text beside it. Never red. */
+  soft?: true;
+  miss?: 'slow' | 'quick' | 'high';
+  miss_text?: string;                 // "3 s/km slower than range"
+  colour?: RunColour;
+};
+
+export type RunColour = 'easy' | 'long' | 'hard' | 'race';
+
+/** One bar of the "Planned and run" chart, with where to draw it (fractions the server worked out). */
+export type Part = {
+  k: 'work' | 'rec' | 'easy' | 'stride' | 'km';
+  s: number;
+  p: number;
+  hr?: number;
+  label: string | null;
+  on: boolean | null;                 // inside its target; null where there was none
+  w: number;                          // share of the session's time, 0..1
+  y: number;                          // where the bar's top edge sits, 0..1 down from the top
+  pace?: string;
+  hr_text?: string;
+};
+
+export type Band = { kind: 'pace' | 'hr'; lo: number; hi: number; text: string; top?: number; bottom?: number };
+
 export type Chart = {
-  label: string;                 // "Pace"
-  unit: string;                  // "/km"
-  inverted: boolean;             // pace: faster is up
-  domain: { min: number; max: number; ticks: Tick[] } | null;
-  summary: string;               // for screen readers: "Pace by distance, 6 reps around 4:01 per km"
-  takeaway: Takeaway | null;
+  mode: 'steps' | 'km';
+  parts?: Part[];
+  band?: Band;
+  caption?: string;
+  floor?: number;
 };
-export type Metric = 'pace' | 'hr' | 'cadence' | 'elevation';
-export type Lap = { kind: 'warmup' | 'work' | 'recovery' | 'cooldown' | 'run'; label: string; fromKm: number; toKm: number };
-export type PlannedRow = { label: string; plan: string; done: string; ok: boolean };
 
-export type RunVM = {
+export type RepInsight = { kind: 'opening' | 'fade' | 'drift' | 'evenness'; head: string; text: string; tone: 'note' | 'good'; value: number };
+
+export type Compare = {
+  text: string;                       // "3:50 at 160 bpm vs 3:52 at 166 on 25 Nov: quicker for a lower heart rate"
+  day: string;
+  day_text: string;
+  name: string;
+};
+
+export type EasyTrend = { head: string; text: string; direction: 'better' | 'worse' | 'level' | 'mixed'; tone: string };
+
+export type Split = { km: string; time: string; pace: string; hr?: number; rest?: true; partial?: true };
+
+export type Effect = { head: string; sub: string; next?: { date: string; name: string; when: string } };
+
+export type Alignment = { status: 'matched' | 'loose' | 'none'; extra_laps: number; joined: number; note?: string };
+
+export type Completion = { status: 'partial'; reps_done: number; reps_planned: number; not_run: string[] };
+
+export type RunDetail = {
+  activity_id: number;
+  date?: string;
+  name: string;
+  planned_line?: string;
+  /** The server's word for the session: threshold, sub, intervals, long, easy, race, ... */
+  type: string;
+  type_label: string;                 // "Quality"
+  colour: RunColour;
+  when?: string;                      // "Tue 1 Dec · 07:10"
+  view?: 'steps' | 'easy' | 'plain';
+  has_hr?: boolean;
+  unit?: 'km' | 'mi';
+  pace_unit?: string;                 // "/km"
+  verdict: string;
+  stats: Stat[];
+  chart?: Chart;
+  planned_and_run?: Row[];
+  insights?: RepInsight[];
+  compare?: Compare;
+  easy_trend?: EasyTrend;
+  easy_check?: { head: string; sub: string };
+  splits?: Split[];
+  km?: number;                        // the total, in the person's unit
+  alignment?: Alignment;
+  completion?: Completion;
+  partial_of?: { date: string; name: string; planned_km: number; ran_km: number };
+  effect?: Effect;
+  share_url?: string;
+  share_text?: string;
+  credit?: string;                    // "Garmin Forerunner 265"
+  /** Only with the server's Coach on: the question the run's Ask the coach starts. */
+  coach?: { text: string; context: { activity_id: number; date?: string } };
+};
+
+/**
+ * What GET /app/api/v1/runs/{id}?detail=1 sends: the run's analysis in `detail`. A server that
+ * doesn't know ?detail=1 yet answers with the older shape (a title, when, type and totals and no
+ * `detail`), which the screen says plainly rather than drawing numbers it doesn't have.
+ */
+export type RunResponse = {
   id: string;
-  sessionId: string | null;
-  date: string;
-  when: string;                  // "Wed 25 Nov · 06:30"
-  type: SessionType;
-  typeLabel: string;
-  title: string;
-  totalKm: number;
-  duration: string;              // "57:04"
-  route: { aspect: number; points: [number, number][] } | null;
-  planned: PlannedRow[] | null;
-  /** The same points for every metric, by distance, so one scrub line reads them all. */
-  series: { km: number[]; pace: number[]; hr: (number | null)[]; cadence: (number | null)[]; elevation: (number | null)[] };
-  laps: Lap[];
-  charts: Record<Metric, Chart>;
-  zones: { label: string; minutes: number; share: number }[] | null;
-  scrubKm: number;               // where the scrub line starts: halfway
-  /** Coach on only, from the server: what the run showed, from its own numbers. Never a cause. */
-  coach?: { debrief: string } | null;
+  detail?: RunDetail;
+  title?: string;
+  when?: string;
+  typeLabel?: string;
+  type?: SessionType;
+  totalKm?: number;
+  duration?: string;
 };
 
-/** The series point nearest a distance. */
-export function pointAt(vm: RunVM, km: number): number {
-  const xs = vm.series.km;
-  let best = 0;
-  for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i] - km) < Math.abs(xs[best] - km)) best = i;
-  return best;
+/** Numbers a runner reads on a run, for the Coach on/off parity check: everything but the Coach's own key. */
+export function numbersOf(res: RunResponse): unknown[] {
+  const { detail, ...rest } = res;
+  if (!detail) return [rest];
+  const { coach: _coach, ...numbers } = detail;
+  return [rest, numbers];
 }
 
-/** The lap a distance falls in, if the run had laps. */
-export function lapAt(vm: RunVM, km: number): Lap | null {
-  return vm.laps.find((l) => km >= l.fromKm && km <= l.toKm) ?? null;
-}
-
-/** Numbers a runner reads on post-run, for the Coach on/off parity check. */
-export function numbersOf(vm: RunVM): unknown[] {
-  const { coach: _coach, ...rest } = vm;
-  return [rest];
+/** The app's session type for the server's word, for the chip and the colours. */
+export function chipType(detail: Pick<RunDetail, 'type' | 'colour'>): SessionType {
+  switch (detail.type) {
+    case 'intervals': return 'intervals';
+    case 'threshold': case 'sub': return 'tempo';
+    case 'long': return 'long';
+    case 'race': return 'race';
+    case 'easy': case 'recovery': return 'easy';
+  }
+  return detail.colour === 'hard' ? 'tempo' : detail.colour === 'long' ? 'long' : detail.colour === 'race' ? 'race' : detail.colour === 'easy' ? 'easy' : 'other';
 }

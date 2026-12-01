@@ -1,8 +1,8 @@
-// Post-run end to end (build prompt, section 5.9, milestone 7), over the real routes:
+// Run Detail end to end (milestone 7, rebuilt on 1 Dec), over the real routes:
 //
 //   10. From a done row on Plan, the run
 //   11. From a done day in Today's week strip, the run
-//   12. Coach on: the debrief, and "Ask about this run" into the Coach
+//   12. Coach on: "Ask the coach" into the Coach, the run's question started
 import { describe, expect, it, jest } from '@jest/globals';
 import { router, Stack } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
@@ -79,16 +79,19 @@ function app(garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
 
 
 describe('10. From Plan', () => {
-  it('a done row opens its run, worked out by the server\'s engine', async () => {
+  it('a done row opens its run, read back by the server\'s analysis', async () => {
     await renderRouter(app(new FakeGarmin()), { initialUrl: '/plan' });
     await screen.findByTestId('week-title');
     await fireEvent.press(await screen.findByTestId('row-2026-11-25-intervals'));
     const run = within(await screen.findByTestId('run'));
-    expect(run.getByRole('header')).toHaveTextContent('6 × 800 m');
-    expect(run.getByLabelText('Reps, plan 6 × 800 m, done 6 of 6, on plan')).toBeTruthy();
-    expect(run.getByTestId('takeaway-pace').props.accessibilityLabel).toBe('Even reps. Fastest and slowest 6 s apart.');
-    expect(screen.queryByTestId('debrief')).toBeNull();
-    expect(screen.getByTestId('share')).toBeTruthy();
+    expect(run.getAllByRole('header')[0]).toHaveTextContent('Sharpener 4 × 1 km');
+    expect(run.getByTestId('verdict')).toHaveTextContent('Hit all four reps on target. The last one drifted 7 bpm higher.');
+    expect(run.getByLabelText('Rep 1, 1 km, target 3:45–3:55, pace 3:52 per km, 156 bpm')).toBeTruthy();
+    expect(run.getByText('Counts as done')).toBeTruthy();
+    // Share is in the body, once: not also in the header. Coach off: nothing of the Coach's.
+    expect(screen.queryByTestId('share')).toBeNull();
+    expect(run.getByTestId('button-Share this run')).toBeTruthy();
+    expect(screen.queryByTestId('coach-ask')).toBeNull();
   });
 });
 
@@ -100,18 +103,22 @@ describe('11. From Today', () => {
     expect(today.getByTestId('day-2026-11-26').props.accessibilityRole).toBe('button');
     await fireEvent.press(today.getByTestId('day-2026-11-26'));
     const run = within(await screen.findByTestId('run'));
-    expect(run.getByRole('header')).toHaveTextContent('9 km run club');
-    expect(run.getByLabelText('Pace, plan 5:27 to 6:10, done 5:14 avg, off plan')).toBeTruthy();
+    // An easy run: its pace at heart rate against recent easy runs, no chart and no step table.
+    expect(run.getAllByRole('header')[0]).toHaveTextContent('Easy run 8 km');
+    expect(run.getByText('Against your recent easy runs')).toBeTruthy();
+    expect(run.queryByTestId('planned-chart')).toBeNull();
+    expect(run.queryByTestId('steps')).toBeNull();
   });
 });
 
 describe('12. Coach on', () => {
-  it('the debrief sits under the map, and "Ask about this run" opens the Coach', async () => {
+  it('Ask the coach opens the Coach with the run\'s question started in the composer', async () => {
     await renderRouter(app(new FakeGarmin(), { ...DEFAULT_FLAGS, coach_enabled: true }), { initialUrl: '/plan' });
     await screen.findByTestId('week-title');
     await act(async () => { router.push({ pathname: '/plan/run/[id]', params: { id: '2026-11-25-intervals' } }); });
-    expect(await screen.findByTestId('debrief-text')).toHaveTextContent(/^Reps averaged 4:01, the fastest and slowest 6 s apart/);
-    await fireEvent.press(screen.getByTestId('ask-run'));
+    await fireEvent.press(within(await screen.findByTestId('coach-ask')).getByTestId('button-Ask the coach'));
     expect(await screen.findByTestId('coach')).toBeTruthy();
+    expect(screen.getByTestId('composer').props.value).toBe('How did my run on Wed 25 Nov (Sharpener 4 × 1 km) go against the plan?');
+    expect(screen.getByTestId('context-tag').props.accessibilityLabel).toBe('About · Wed 25 · Sharpener 4 × 1 km');
   });
 });
