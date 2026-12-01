@@ -4254,7 +4254,10 @@ async function chatAction(id, decision) {
       CS.messages.push({ id: "r" + id, role: "assistant", text: r.message, status: "done", local: true });
       // The plan view catches up now, so Today and Plan show the change when opened.
       ["plan", "today"].forEach((p) => fresh(p, true).catch(() => {}));
-      toast("Done. Your plan is updated.");
+      // "Done" only when the change was read back and matched (chat_pilot.readback); otherwise what is known.
+      toast(r.verified === "yes" ? "Done. Your plan is updated."
+        : r.verified === "differs" ? "It went through, but it didn't read back the same. Check your plan."
+        : "Sent to Garmin. Check your plan to be sure.");
     } else toast(r.message || "Cancelled.");
   } catch (e) {
     if (e instanceof SignedOut) return route();

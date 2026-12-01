@@ -1,0 +1,584 @@
+{
+ "id": "extra_run_thin",
+ "intent": "Thin context, free text: no ask, an unplanned 6.2 km run yesterday, no weather, no readiness, no similar sessions, a goal race with no target set.",
+ "today": "2026-11-26",
+ "question": "how was my run yesterday?",
+ "ask": null,
+ "tools": {
+  "get_plan": {
+   "current_plan": {
+    "label": "MA",
+    "name": "Spring Marathon",
+    "starts": "2026-11-09",
+    "ends": "2027-04-25",
+    "weeks_total": 24,
+    "week": 3,
+    "goal": "Marathon, no target yet, 25 April",
+    "method": "Three easy days, one quality day, one long run a week"
+   },
+   "source": "calendar",
+   "phases": [
+    {
+     "label": "Base",
+     "from_week": 1,
+     "to_week": 9,
+     "short": "Base weeks 1-9"
+    },
+    {
+     "label": "Build",
+     "from_week": 10,
+     "to_week": 18,
+     "short": "Build weeks 10-18"
+    },
+    {
+     "label": "Peak",
+     "from_week": 19,
+     "to_week": 22,
+     "short": "Peak weeks 19-22"
+    },
+    {
+     "label": "Taper",
+     "from_week": 23,
+     "to_week": 24,
+     "short": "Taper weeks 23-24"
+    }
+   ],
+   "races": [
+    {
+     "name": "Spring Marathon",
+     "distance_km": 42.2,
+     "date": "2027-04-25",
+     "week": 24,
+     "day": 6,
+     "tier": "goal"
+    }
+   ],
+   "this_week": {
+    "planned": 37,
+    "done": 8.0,
+    "unit": "km",
+    "to_go": 29.0
+   },
+   "starts": "2026-11-09",
+   "ends": "2027-04-25",
+   "sessions_total": 9,
+   "completed": 2,
+   "missed": 1,
+   "remaining": 6,
+   "next_session": {
+    "date": "2026-11-26",
+    "day": "Thu",
+    "name": "Easy run 8 km · MA",
+    "type": "easy",
+    "sport": "run",
+    "kind": "run",
+    "status": "today",
+    "workout_id": 880000004,
+    "schedule_id": 770000004,
+    "planned_km": 8
+   },
+   "completion_percent": 67,
+   "review": {
+    "this_week_remaining": [
+     "Easy run 8 km · MA",
+     "Long run 15 km · MA",
+     "Easy run 6 km · MA"
+    ]
+   },
+   "for_the_assistant": "Answer in a sentence or two; the card is drawn for the user.",
+   "app": "https://example.invalid/app/#/plan",
+   "_card": "plan",
+   "how_to_adapt": "To move a session: unschedule_workout with its schedule_id, then schedule_workout.",
+   "weeks": [
+    {
+     "week": 2,
+     "starts": "2026-11-16",
+     "sessions": [
+      {
+       "date": "2026-11-21",
+       "day": "Sat",
+       "name": "Long run 14 km · MA",
+       "type": "long",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000101,
+       "actual_km": 14.0,
+       "actual_pace": "5:55 /km",
+       "actual_bpm": 142,
+       "workout_id": 880000002,
+       "schedule_id": 770000002,
+       "planned_km": 14
+      }
+     ],
+     "done": 1,
+     "missed": 0,
+     "planned": 1,
+     "current": false,
+     "planned_km": 14,
+     "run_km": 14.0
+    },
+    {
+     "week": 3,
+     "starts": "2026-11-23",
+     "sessions": [
+      {
+       "date": "2026-11-23",
+       "day": "Mon",
+       "name": "Easy run 8 km · MA",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000102,
+       "actual_km": 8.0,
+       "actual_pace": "5:50 /km",
+       "actual_bpm": 137,
+       "workout_id": 880000001,
+       "schedule_id": 770000001,
+       "planned_km": 8
+      },
+      {
+       "date": "2026-11-24",
+       "day": "Tue",
+       "name": "Easy run 6 km · MA",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "missed",
+       "workout_id": 880000003,
+       "schedule_id": 770000003,
+       "planned_km": 6
+      },
+      {
+       "date": "2026-11-26",
+       "day": "Thu",
+       "name": "Easy run 8 km · MA",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "today",
+       "workout_id": 880000004,
+       "schedule_id": 770000004,
+       "planned_km": 8
+      },
+      {
+       "date": "2026-11-28",
+       "day": "Sat",
+       "name": "Long run 15 km · MA",
+       "type": "long",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000005,
+       "schedule_id": 770000005,
+       "planned_km": 15
+      }
+     ],
+     "done": 1,
+     "missed": 1,
+     "planned": 4,
+     "current": true,
+     "planned_km": 37,
+     "run_km": 8.0
+    },
+    {
+     "week": 4,
+     "starts": "2026-11-30",
+     "sessions": [
+      {
+       "date": "2026-11-30",
+       "day": "Mon",
+       "name": "Easy run 6 km · MA",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000006,
+       "schedule_id": 770000006,
+       "planned_km": 6
+      },
+      {
+       "date": "2026-12-01",
+       "day": "Tue",
+       "name": "Tempo 3 x 2 km · MA",
+       "type": "threshold",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000007,
+       "schedule_id": 770000007,
+       "planned_km": 9
+      },
+      {
+       "date": "2026-12-03",
+       "day": "Thu",
+       "name": "Easy run 8 km · MA",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000008,
+       "schedule_id": 770000008,
+       "planned_km": 8
+      },
+      {
+       "date": "2026-12-05",
+       "day": "Sat",
+       "name": "Long run 16 km · MA",
+       "type": "long",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000009,
+       "schedule_id": 770000009,
+       "planned_km": 16
+      }
+     ],
+     "done": 0,
+     "missed": 0,
+     "planned": 4,
+     "current": false,
+     "planned_km": 39,
+     "run_km": 0
+    }
+   ]
+  },
+  "get_activities": {
+   "count": 3,
+   "activities": [
+    {
+     "activity_id": 910000110,
+     "name": "Evening run",
+     "type": "running",
+     "start_local": "2026-11-25 18:20:00",
+     "distance_km": 6.2,
+     "duration": "34m 37s",
+     "pace_per_km": "5:35 /km",
+     "heart_rate": {
+      "average_bpm": 141,
+      "max_bpm": 153
+     }
+    },
+    {
+     "activity_id": 910000102,
+     "name": "Easy run 8 km",
+     "type": "running",
+     "start_local": "2026-11-23 07:30:00",
+     "distance_km": 8.0,
+     "duration": "46m 40s",
+     "pace_per_km": "5:50 /km",
+     "heart_rate": {
+      "average_bpm": 137,
+      "max_bpm": 149
+     }
+    },
+    {
+     "activity_id": 910000111,
+     "name": "Gym session",
+     "type": "strength_training",
+     "start_local": "2026-11-24 12:00:00",
+     "duration": "45m 00s"
+    }
+   ]
+  },
+  "get_readiness": {
+   "error": "Timeout"
+  },
+  "get_fitness": {
+   "race_predictions": {
+    "5k": {
+     "time": "19m 40s"
+    },
+    "10k": {
+     "time": "41m 10s"
+    },
+    "half_marathon": {
+     "time": "1h 31m 20s"
+    },
+    "marathon": {
+     "time": "3h 12m 00s"
+    }
+   },
+   "race_predictions_as_of": "2026-11-27",
+   "lactate_threshold": {
+    "heart_rate_bpm": 168,
+    "pace_per_km": "4:05 /km"
+   },
+   "vo2max": 54.0,
+   "zones": {
+    "heart_rate": {
+     "max_hr": 188,
+     "resting_hr": 48,
+     "zones": [
+      {
+       "zone": 1,
+       "bpm": [
+        95,
+        130
+       ]
+      },
+      {
+       "zone": 2,
+       "bpm": [
+        131,
+        150
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "get_activity_details": {
+   "activity_id": 910000110,
+   "summary": {
+    "activity_id": 910000110,
+    "name": "Evening run",
+    "type": "running",
+    "start_local": "2026-11-25 18:20:00",
+    "location": "Riverside",
+    "distance_km": 6.2,
+    "duration": "34m 40s",
+    "duration_seconds": 2080.0,
+    "moving_time": "34m 40s",
+    "pace_per_km": "5:35 /km",
+    "pace_per_mile": "9:00 /mi",
+    "avg_speed_kmh": 10.73,
+    "heart_rate": {
+     "average_bpm": 141.0,
+     "max_bpm": 151.0
+    },
+    "calories": 384.0,
+    "elevation_gain_m": 43.0,
+    "avg_cadence_spm": 172.0,
+    "training_effect": {
+     "aerobic": 3.1,
+     "anaerobic": 1.2
+    },
+    "vo2max": 54.0
+   },
+   "shoes": {
+    "name": "Daily trainer",
+    "total_km": 412
+   },
+   "hr_zones": [
+    {
+     "zone": 1,
+     "time": "3m 00s"
+    },
+    {
+     "zone": 2,
+     "time": "28m 00s"
+    },
+    {
+     "zone": 3,
+     "time": "12m 00s"
+    },
+    {
+     "zone": 4,
+     "time": "5m 00s"
+    },
+    {
+     "zone": 5,
+     "time": "1m 00s"
+    }
+   ],
+   "splits_count": 7,
+   "splits": [
+    {
+     "split": 1,
+     "distance_km": 1.0,
+     "duration": "5m 40s",
+     "pace_per_km": "5:40 /km",
+     "avg_hr": 136.0,
+     "max_hr": 142.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 2,
+     "distance_km": 1.0,
+     "duration": "5m 36s",
+     "pace_per_km": "5:36 /km",
+     "avg_hr": 139.0,
+     "max_hr": 145.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 3,
+     "distance_km": 1.0,
+     "duration": "5m 35s",
+     "pace_per_km": "5:35 /km",
+     "avg_hr": 141.0,
+     "max_hr": 147.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 4,
+     "distance_km": 1.0,
+     "duration": "5m 35s",
+     "pace_per_km": "5:35 /km",
+     "avg_hr": 142.0,
+     "max_hr": 148.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 5,
+     "distance_km": 1.0,
+     "duration": "5m 34s",
+     "pace_per_km": "5:34 /km",
+     "avg_hr": 143.0,
+     "max_hr": 149.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 6,
+     "distance_km": 1.0,
+     "duration": "5m 34s",
+     "pace_per_km": "5:34 /km",
+     "avg_hr": 143.0,
+     "max_hr": 149.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 7,
+     "distance_km": 0.2,
+     "duration": "1m 06s",
+     "pace_per_km": "5:30 /km",
+     "avg_hr": 145.0,
+     "max_hr": 151.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    }
+   ],
+   "inside": {
+    "km_splits": [
+     {
+      "km": 1,
+      "pace": "5:01"
+     },
+     {
+      "km": 2,
+      "pace": "5:02"
+     },
+     {
+      "km": 3,
+      "pace": "5:03"
+     },
+     {
+      "km": 4,
+      "pace": "5:04"
+     },
+     {
+      "km": 5,
+      "pace": "5:05"
+     },
+     {
+      "km": 6,
+      "pace": "5:06"
+     },
+     {
+      "km": 7,
+      "pace": "5:07"
+     },
+     {
+      "km": 8,
+      "pace": "5:08"
+     },
+     {
+      "km": 9,
+      "pace": "5:09"
+     },
+     {
+      "km": 10,
+      "pace": "5:10"
+     },
+     {
+      "km": 11,
+      "pace": "5:11"
+     }
+    ],
+    "laps": [
+     {
+      "lap": 1,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 2,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 3,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 4,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 5,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 6,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 7,
+      "hr_drift_bpm": 0
+     }
+    ]
+   },
+   "terrain": {
+    "ascent_m": 43,
+    "profile": "rolling"
+   },
+   "same_route": {
+    "runs": 6,
+    "note": "Run on this route six times this year"
+   },
+   "share_image": "https://example.invalid/share/910000110.png",
+   "strava_caption": "Evening run, from Daash"
+  },
+  "get_workout": {},
+  "splits": {}
+ },
+ "expect": {
+  "parts": [
+   "run",
+   "actual",
+   "goal",
+   "next"
+  ],
+  "missing_ok": [
+   "planned",
+   "conditions",
+   "similar",
+   "readiness"
+  ],
+  "contains": [
+   "not on the plan",
+   "no target time set",
+   "Weather: not recorded.",
+   "Readiness: not available.",
+   "none matched"
+  ],
+  "absent": [
+   "activity_id",
+   "workout_id",
+   "schedule_id",
+   "http",
+   "\"weeks\"",
+   "\"splits\"",
+   "\"inside\""
+  ],
+  "similar_count": 0,
+  "max_chars": 4500,
+  "verdict_hint": "An extra run that counts toward the week; a forward cue; one brief uncertainty sentence last."
+ }
+}

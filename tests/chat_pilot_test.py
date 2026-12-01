@@ -145,8 +145,17 @@ async def counted_get_activities(limit: int = 10, start_date: str | None = None,
 
 
 MAKE_PROVIDER = chat_pilot.make_provider
+async def fake_get_session(date: str = "today") -> dict:
+    """What Garmin's calendar shows after the fake write above: the workout on its day (the read-back reads this)."""
+    hit = next((c for c in CALLS["schedule_workout"] if c["date"] == date), None)
+    if hit:
+        return {"date": date, "session": {"workout_id": int(hit["workout_id"]), "schedule_id": 990001}}
+    return {"date": date, "rest": True}
+
+
 server.schedule_workout = fake_schedule_workout
 server.delete_workout = fake_delete_workout
+server.get_session = fake_get_session
 
 
 def adapter_checks() -> None:
@@ -622,7 +631,8 @@ def crew_checks(client: TestClient, bart_who: tuple, tom_who: tuple, other_who: 
     check("not renamed before Confirm", mine_for(bart_token, bart_email)["name"] == "Bart's crew")
     done = confirm(bart, cards[0]["id"])
     check("Confirm renames it", mine_for(bart_token, bart_email)["name"] == "Sunday Club"
-          and done.get("message") == "Done. Changed the crew's name.", str(done))
+          and done.get("message") == "Done, and I checked it. Changed the crew's name." and done.get("verified") == "yes",
+          str(done))
 
     cards, _ = propose(bart, [("update_crew", {"group_link": "on", "confirm": False})], "Make a page for the group")
     stored = store.chat_message(cards[0]["id"], bart_person) if cards else {}
@@ -652,7 +662,7 @@ def crew_checks(client: TestClient, bart_who: tuple, tom_who: tuple, other_who: 
           str((stored or {}).get("args")))
     done = confirm(tom, cards[0]["id"])
     check("Confirm leaves, once", done.get("status") == "done" and mine_for(tom_token, tom_email) is None
-          and done.get("message") == "Done. You've left “Sunday Club”." and mine_for(bart_token, bart_email)["members"] == 1,
+          and done.get("message") == "Done, and I checked it. You've left “Sunday Club”." and mine_for(bart_token, bart_email)["members"] == 1,
           str(done))
 
     # A card waits up to a day: if the person is in another crew by the time they tap it, it doesn't run there.
@@ -802,8 +812,11 @@ def main() -> int:
         "context": {"activity_id": 25163176203, "date": "2026-11-22", "name": "someone@example.com"}})
     check("an asked question streams like any other", events(r.text)[-1][0] == "done", r.text[-200:])
     said = scripted.history[-1]["text"]
+    # The demo account answers for the run, so this is a run review: its details are in the system prompt
+    # (coach_review.py), and the note says where, not how to read the run.
     check("the model sees the person's words, then which run it's about",
-          said.startswith(question) and "activity_id 25163176203" in said and "someone@" not in said, said)
+          said.startswith(question) and "recorded 2026-11-22" in said and "run block" in said
+          and "someone@" not in said and "25163176203" not in said, said)
     asked = [m for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m["role"] == "user"][-1]
     check("the thread keeps only the person's words, no id", asked["text"] == question, str(asked))
     sent = posted("chat_message_sent")[-1]["properties"]
@@ -886,7 +899,7 @@ def main() -> int:
                                                  for e in posted("chat_write_confirmed")))
     after = client.get("/app/api/chat", headers=bart).json()["messages"]
     check("the outcome goes in the thread, so the model knows next time",
-          after[-1]["role"] == "assistant" and after[-1]["text"].startswith("Done."), str(after[-1]))
+          after[-1]["role"] == "assistant" and after[-1]["text"].startswith("Done, and I checked it"), str(after[-1]))
 
     # A proposal more than a day old is refused, not run.
     use_script([{"text": "", "tools": [("schedule_workout", {"workout_id": 555002, "date": future})]}, {"text": "ok"}])

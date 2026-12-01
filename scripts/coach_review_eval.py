@@ -1,0 +1,364 @@
+#!/usr/bin/env python3
+"""Run-review eval: the model's inputs before and after, and a check on the answers.
+
+The fixtures in tests/fixtures/coach_review/ are ten synthetic runs (hit, missed, too fast, heat,
+humid drift, race week, base phase, a fast first rep, thin context) in the shapes the real tools
+return. This script turns each into the exact input the Coach's model gets, in the old flow and in
+the new one, and checks answers against the shape a run review should have.
+
+    --dump DIR      write <id>.before.json and <id>.after.json ({system, user, ...}) for every fixture;
+                    no model is called, and the output is the same every time (today is frozen)
+    --check         validate every outputs/<id>.after.txt that exists (--strict: all ten, and a
+                    .before.txt for each)
+    --live          call the configured provider (the CHAT_* settings the chat uses) with those inputs and
+                    write outputs/<id>.before.txt and <id>.after.txt; --only ID, --which before|after|both
+
+Snapshots are written by --live and by nothing else: they are real model answers, never edited by
+hand. A regenerated set need not be identical (a model varies); it has to pass the same checks.
+
+    .venv/bin/python scripts/coach_review_eval.py --dump /tmp/coach-review-inputs
+    CHAT_API_KEY=... .venv/bin/python scripts/coach_review_eval.py --live
+    .venv/bin/python scripts/coach_review_eval.py --check --strict
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import re
+import sys
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+FIXTURES = ROOT / "tests" / "fixtures" / "coach_review"
+OUTPUTS = FIXTURES / "outputs"
+
+# The Coach's system prompt as it was on main when this eval was written (the base of the run-review
+# change), kept here verbatim so the "before" inputs do not move when the prompt is edited later.
+# For comparison only: nothing outside this script reads it.
+LEGACY_PROMPT = """You are Coach, the training companion inside the Daash app, talking with one runner about their Garmin training.
+Today is {today} (Europe/London). Dates for tools are YYYY-MM-DD.
+
+How to answer:
+- Short: two to five sentences or a few short lines. Plain words, no exclamation marks, no emoji, no headings.
+- Use the tools for any figure, date or plan detail. Never make up numbers. Prefer one well-chosen call over many.
+- Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
+- Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. Never say it's done.
+- One change per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. Something that needs an id from an earlier change waits until that change is confirmed.
+- The plan's goal, block, races (with their targets) and Garmin's fitness markers are below. Use them before saying something isn't known. A session named like a race or a test (a "Half check", a "Tune-up half") is one of the plan's races or milestones: its target, if it has one, is listed with it. "Sessions so far" counts what's done against what was due, not the whole plan.
+- The crew: a few friends who see each other's easy and long runs (day, distance, time of day; hard sessions only as "hard"). get_crew shows who's running when and the runs that line up. join_crew starts or joins one, update_crew changes it, leave_crew leaves it, each as a proposed change. Before a start or a join, say what the crew will see and ask for anything missing (the name to go by, a friend's code).
+- No medical or injury advice. If they mention pain, injury or illness, suggest easing off and checking with a physio or doctor, and don't prescribe training through it.
+
+What Daash can see right now (tools have the latest):
+{context}"""
+
+
+def legacy_ask_note(where: str | None, context: dict[str, Any]) -> str:
+    """The ask note as it was: the model is told the id and that get_activity_details takes it."""
+    bits = []
+    if context.get("activity_id"):
+        bits.append(f"the activity with activity_id {context['activity_id']}"
+                    + (f", recorded {context['date']}" if context.get("date") else "")
+                    + " (get_activity_details takes the id)")
+    screen = f"the app's {where.replace('_', ' ')} screen" if where else "a screen in the app"
+    about = f" It's about {' and '.join(bits)}." if bits else ""
+    return f"[Asked from {screen} with Ask the coach.{about} Don't mention ids to the runner.]"
+
+
+# -- fixtures ----------------------------------------------------------------------------------------
+
+def fixture_ids() -> list[str]:
+    return sorted(p.stem for p in FIXTURES.glob("*.json"))
+
+
+def load(fid: str) -> dict[str, Any]:
+    return json.loads((FIXTURES / f"{fid}.json").read_text())
+
+
+def load_all() -> list[dict[str, Any]]:
+    return [load(i) for i in fixture_ids()]
+
+
+def today_of(fx: dict[str, Any]) -> date:
+    return date.fromisoformat(fx["today"])
+
+
+def held_of(fx: dict[str, Any]):
+    from garmin_mcp import coach_review
+
+    t = fx["tools"]
+    return coach_review.Held(t["get_plan"], t["get_activities"], t["get_readiness"], t["get_fitness"])
+
+
+async def gather_raw(fx: dict[str, Any]) -> dict[str, Any]:
+    """What coach_review.gather reads for this fixture: the raw dict build() takes. Uses coach_review's own
+    seams, so detect, resolve_latest and gather all run; only the three reads that would reach Garmin are
+    the fixture's data."""
+    from garmin_mcp import coach_review
+
+    tools, today = fx["tools"], today_of(fx)
+
+    async def read_details(aid: int) -> Any:
+        return tools["get_activity_details"]
+
+    async def read_workout(wid: Any) -> Any:
+        return tools["get_workout"].get(str(wid)) or {"error": f"No workout {wid} in this Garmin account."}
+
+    async def read_splits(aid: int) -> Any:
+        return tools["splits"].get(str(aid)) or {"error": "No laps"}
+
+    saved = coach_review.read_details, coach_review.read_workout, coach_review.read_splits
+    coach_review.read_details, coach_review.read_workout, coach_review.read_splits = read_details, read_workout, read_splits
+    coach_review._SIMILAR.clear()
+    try:
+        held = held_of(fx)
+        ask = fx.get("ask")
+        rv = coach_review.detect(fx["question"], ask, False)
+        if rv is None:
+            raise RuntimeError(f"{fx['id']}: the question is not detected as a run review")
+        if rv.activity_id is None:
+            rv = coach_review.ReviewAsk(coach_review.resolve_latest(held.activities, today, fx["question"]), rv.day, rv.how)
+        return await coach_review.gather(rv, held, person="eval", today=today, seconds=8.0)
+    finally:
+        coach_review.read_details, coach_review.read_workout, coach_review.read_splits = saved
+
+
+async def assemble(fx: dict[str, Any]) -> dict[str, Any]:
+    """What chat_pilot.build_turn_system does for this fixture, offline.
+
+    Returns {review, system, user, ask, context_string}.
+    """
+    from garmin_mcp import chat_pilot, coach_review
+
+    today, held, ask = today_of(fx), held_of(fx), fx.get("ask")
+    review = coach_review.build(await gather_raw(fx), today)
+    base = chat_pilot.compose(held, today)
+    system = base + "\n\n" + coach_review.RUN_REVIEW_PROMPT + "\n\n" + review.text
+    user = fx["question"]
+    if ask:
+        user += "\n\n" + chat_pilot.ask_note(ask.get("where"), ask.get("context") or {}, held=True)
+    return {"review": review, "system": system, "user": user, "ask": ask, "context_string": review.text}
+
+
+def legacy_inputs(fx: dict[str, Any]) -> dict[str, str]:
+    """The old flow's model input: the old prompt over the unchanged context lines, the question and the old
+    ask note, and the raw get_activity_details answer as the old flow handed it back to the model."""
+    from garmin_mcp import app as app_routes
+    from garmin_mcp import chat_pilot
+
+    today, t = today_of(fx), fx["tools"]
+    held = held_of(fx)
+    context = "\n".join(chat_pilot._lines(chat_pilot._plan_lines, held.plan, today)
+                        + chat_pilot._lines(chat_pilot._activity_lines, held.activities)
+                        + chat_pilot._lines(chat_pilot._readiness_line, held.readiness)
+                        + chat_pilot._lines(chat_pilot._fitness_lines, held.fitness))
+    when = f"{app_routes.DAY_NAMES[today.weekday()]} {today.day} {today.strftime('%B')} {today.year}"
+    user = fx["question"]
+    if fx.get("ask"):
+        user += "\n\n" + legacy_ask_note(fx["ask"].get("where"), fx["ask"].get("context") or {})
+    tool_result = chat_pilot._compact("get_activity_details", t["get_activity_details"], 6000, today)
+    return {"system": LEGACY_PROMPT.format(today=when, context=context), "user": user, "tool_result": tool_result}
+
+
+# -- the check on an answer ----------------------------------------------------------------------------
+
+VERDICT_WORDS = ("spot on", "on target", "on track", "solid", "steady", "slightly", "a touch", "a bit", "hot", "warm", "humid",
+                 "quick", "fast", "slow", "missed", "short", "strong", "controlled", "easy", "even", "ahead", "behind", "good",
+                 "well", "sharp", "ready", "patient", "right", "bang on", "textbook", "classic", "decent", "fine", "great")
+INTERPRETIVE = re.compile(
+    r"\b(fitness|fatigue|fresh|tired|easy|hard|comfortable|controlled|strong|sharp|steady|drift\w*|economy|effort|aerobic|ready"
+    r"|race|pacing|conditions|humid|warm|hot|wind\w*|compared|than|usual|last|similar|against|pattern|trend|better|slower"
+    r"|quicker|faster|lower|higher|fewer|more|less|same|early|late|rising|climb\w*|held|hold|holding|fade|faded)\b", re.I)
+FORWARD = re.compile(
+    r"\b(next|tomorrow|on (?:mon|tue|wed|thu|fri|sat|sun)\w*|this week|saturday|sunday|before|race|taper|keep|aim|try|hold|focus"
+    r"|start|let the|save|stay|when|from|going into|ahead)\b", re.I)
+UNSURE = re.compile(r"couldn't see|can't see|could not see|no (?:data|weather|readiness|similar)|not available|isn't clear|unsure|not sure|"
+                    r"wasn't able to see|didn't have", re.I)
+MAX_WORDS = 200
+MAX_DIGIT_TOKENS = 8
+
+
+def _norm(text: str) -> str:
+    return text.replace("’", "'").replace("‘", "'")
+
+
+def _sentences(line: str) -> list[str]:
+    return [s for s in re.split(r"(?<=[.!?])\s+", line.strip()) if s]
+
+
+def validate(text: str, fixture: dict[str, Any] | None = None) -> list[str]:
+    """The problems with a run review answer, empty when it is the shape asked for. Each rule is measurable:
+    see "The run-review eval" in APP.md. `fixture` is accepted so a rule can use it later; none does yet."""
+    from garmin_mcp import reply_guard
+    from garmin_mcp.domain import coach_guard
+
+    problems: list[str] = []
+    text = _norm(text or "").strip()
+    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    if not lines:
+        return ["empty answer"]
+    first = lines[0]
+    words = first.split()
+    # 1. line one: one sentence, a verdict word, not a list of numbers
+    if first.startswith(("- ", "• ")) or first.lower().startswith(("one thing to work on", "what's next")):
+        problems.append("line 1 must be the verdict sentence")
+    if len(_sentences(first)) != 1 or "!" in first:
+        problems.append("line 1 must be one sentence without an exclamation mark")
+    if not 6 <= len(words) <= 35:
+        problems.append(f"line 1 should be 6 to 35 words, has {len(words)}")
+    if first[:1].isdigit() or not any(w in first.lower() for w in VERDICT_WORDS):
+        problems.append("line 1 should open with a verdict, not a figure")
+    # 2. bullets
+    bullets = [l for l in lines if l.startswith(("- ", "• "))]
+    if len(bullets) < 2:
+        problems.append(f"needs at least 2 bullets, has {len(bullets)}")
+    # 3. and 4. the two labelled lines
+    work = next((l for l in lines if l.lower().startswith("one thing to work on:")), None)
+    nxt = next((l for l in lines if l.lower().startswith("what's next:")), None)
+    if not work or len(work.split(":", 1)[1].split()) < 4:
+        problems.append("needs a line starting 'One thing to work on:' with at least 4 words")
+    if not nxt or len(nxt.split(":", 1)[1].split()) < 3:
+        problems.append("needs a line starting 'What's next:' with at least 3 words")
+    # 5. length
+    if len(text.split()) > MAX_WORDS:
+        problems.append(f"over {MAX_WORDS} words ({len(text.split())})")
+    # 6. at least one bullet interprets, and the reply does not list the numbers back
+    def interprets(b: str) -> bool:
+        tokens = b[2:].split()
+        digit = sum(1 for t in tokens if re.search(r"\d", t))
+        return len(tokens) >= 5 and bool(INTERPRETIVE.search(b)) and digit / max(1, len(tokens)) < 0.35
+    if bullets and not any(interprets(b) for b in bullets):
+        problems.append("no bullet interprets the numbers (a bullet of 5+ words, mostly words, with an interpretive word)")
+    digit_tokens = sum(1 for t in text.split() if re.search(r"\d", t))
+    if digit_tokens > MAX_DIGIT_TOKENS:
+        problems.append(f"lists the numbers back: {digit_tokens} figures (at most {MAX_DIGIT_TOKENS})")
+    # 7. a forward-looking cue
+    if not any(FORWARD.search(l.split(":", 1)[1]) for l in (work, nxt) if l):
+        problems.append("no forward-looking cue in 'One thing to work on' or 'What's next'")
+    # 8. no unverified write claim (a run review runs no writes)
+    claims = reply_guard.find_claims(text, proposed=frozenset(), confirmed=frozenset())
+    if claims:
+        problems.append("claims a change was made: " + claims[0].sentence.strip()[:60])
+    # 9. the Coach's own reply guard: no cause, medical advice, diagnosis or certainty
+    kinds = coach_guard.kinds(text)
+    if kinds:
+        problems.append("coach_guard: " + ", ".join(kinds))
+    # 10. uncertainty is brief and last
+    sentences = [(i, s) for i, l in enumerate(lines) for s in _sentences(l)]
+    for i, s in sentences:
+        if UNSURE.search(s):
+            line = lines[i]
+            if i == 0 or line.startswith(("- ", "• ")) or (i, s) != sentences[-1]:
+                problems.append("uncertainty must be one brief sentence at the very end, not a bullet or the verdict: " + s[:60])
+            break
+    return problems
+
+
+def soft_warnings(text: str, context: str) -> list[str]:
+    """Not failures: numbers in the answer that the model was never given (derived figures are legitimate)."""
+    from garmin_mcp.domain import coach_guard
+
+    return [f"number not in the context: {n}" for n in coach_guard.unmatched_numbers(_norm(text), context)]
+
+
+# -- commands ------------------------------------------------------------------------------------------
+
+def cmd_dump(out: Path) -> int:
+    out.mkdir(parents=True, exist_ok=True)
+    for fx in load_all():
+        after = asyncio.run(assemble(fx))
+        review = after["review"]
+        (out / f"{fx['id']}.after.json").write_text(json.dumps(
+            {"system": after["system"], "user": after["user"], "context_chars": review.chars, "parts": review.parts},
+            indent=1, ensure_ascii=False) + "\n")
+        before = legacy_inputs(fx)
+        (out / f"{fx['id']}.before.json").write_text(json.dumps(before, indent=1, ensure_ascii=False) + "\n")
+        print(f"{fx['id']}: context {review.chars} chars, parts {review.parts_text()}")
+    print(f"wrote {2 * len(fixture_ids())} files to {out}")
+    return 0
+
+
+def cmd_check(strict: bool) -> int:
+    bad = 0
+    ids = fixture_ids()
+    after = {i: OUTPUTS / f"{i}.after.txt" for i in ids}
+    present = [i for i in ids if after[i].exists()]
+    if not present and not strict:
+        print("no snapshots yet: run --live to write them")
+        return 0
+    if strict:
+        for i in ids:
+            for kind in ("after", "before"):
+                if not (OUTPUTS / f"{i}.{kind}.txt").exists():
+                    print(f"MISSING {i}.{kind}.txt")
+                    bad += 1
+    elif present and len(present) != len(ids):
+        print(f"MISSING after snapshots: {', '.join(i for i in ids if i not in present)}")
+        bad += 1
+    for i in present:
+        text = after[i].read_text()
+        problems = validate(text, load(i))
+        for p in problems:
+            print(f"FAIL {i}: {p}")
+        bad += bool(problems)
+        if not problems:
+            warn = soft_warnings(text, asyncio.run(assemble(load(i)))["context_string"])
+            print(f"ok   {i}" + (f"  (warning: {'; '.join(warn)})" if warn else ""))
+    print("all snapshots pass" if not bad else f"{bad} problem(s)")
+    return 1 if bad else 0
+
+
+async def _live(only: str | None, which: str) -> int:
+    from garmin_mcp import chat_pilot
+
+    cfg = chat_pilot.env()
+    if not cfg["api_key"]:
+        print("No key: set CHAT_API_KEY (or the provider's own key variable) and CHAT_PROVIDER / CHAT_MODEL if needed.")
+        return 2
+    OUTPUTS.mkdir(parents=True, exist_ok=True)
+    for fx in load_all():
+        if only and fx["id"] != only:
+            continue
+        if which in ("after", "both"):
+            a = await assemble(fx)
+            text, _ = await chat_pilot.complete(cfg, a["system"], a["user"], max_tokens=400, timeout_s=30)
+            (OUTPUTS / f"{fx['id']}.after.txt").write_text(text.strip() + "\n")
+            print(f"{fx['id']}: after written ({len(text.split())} words)")
+        if which in ("before", "both"):
+            b = legacy_inputs(fx)
+            text, _ = await chat_pilot.complete(cfg, b["system"], b["user"] + "\n\n[Result of get_activity_details]\n"
+                                                + b["tool_result"], max_tokens=400, timeout_s=30)
+            (OUTPUTS / f"{fx['id']}.before.txt").write_text(text.strip() + "\n")
+            print(f"{fx['id']}: before written ({len(text.split())} words)")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--dump", metavar="DIR")
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--strict", action="store_true", help="with --check: all ten answers, before and after")
+    ap.add_argument("--live", action="store_true")
+    ap.add_argument("--only", metavar="ID")
+    ap.add_argument("--which", choices=("before", "after", "both"), default="both")
+    args = ap.parse_args(argv)
+    if args.dump:
+        return cmd_dump(Path(args.dump))
+    if args.check:
+        return cmd_check(args.strict)
+    if args.live:
+        return asyncio.run(_live(args.only, args.which))
+    ap.print_help()
+    return 2
+
+
+if __name__ == "__main__":
+    # The server's own modules read these at import: nothing here needs a database or a key to dump or check.
+    os.environ.setdefault("GARMIN_MCP_DB", str(Path(os.environ.get("TMPDIR", "/tmp")) / "coach-review-eval.sqlite3"))
+    raise SystemExit(main())
