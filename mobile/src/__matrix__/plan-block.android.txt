@@ -1,0 +1,25 @@
+# Plan · Block · android
+# /plan
+
+## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Plan"
+tab "Week"
+tab "Block" [selected]
+tab "Trends"
+text "20 weeks to London Marathon"
+text "Sun 25 Apr"
+image "20 weeks: Base, weeks 1 to 6; Build, weeks 7 to 13; Peak, weeks 14 to 17; Taper, weeks 18 to 20. You're in week 7."
+text "Week 7 of 20 · 70 km"
+text "Peak week 10 · 77 km"
+header "Phases"
+group "Base, weeks 1 to 6, from 7 Dec. Easy volume, one quality session a week"
+group "Build, weeks 7 to 13, now. Threshold and longer long runs"
+group "Peak, weeks 14 to 17, from 8 Mar. The two longest runs, race-pace work"
+group "Taper, weeks 18 to 20, from 5 Apr. Volume down, sharpness kept"
+button "Advanced plan styles, Plus. More shapes for your block, beyond the standard one. Coming in an update."
+button "Change the plan"

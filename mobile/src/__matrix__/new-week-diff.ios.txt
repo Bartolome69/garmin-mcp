@@ -1,0 +1,17 @@
+# New week (diff) · ios
+# /plan/new-week?id=
+
+## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: Tempo 3 × 10 min (2 lines); Rest (2 lines)
+header "New week"
+text "Skip · Tue 2"
+header "1 session comes off"
+text "12.1 km less this week."
+group "TUE 2: Tempo 3 × 10 min, becomes Rest"
+header "Rule used"
+text "Skipped days count toward your active week like rest."
+button "Review watch changes"

@@ -1,0 +1,15 @@
+# Debug · android
+# /you/debug
+
+## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Debug"
+text "Development builds only. Nothing here is in a preview or store build."
+button "Try onboarding"
+text "Walks the onboarding steps. Your data stays as it is."
+button "Reset to new user"
+text "Signs out and takes everything Daash keeps on this phone, then starts at the welcome. Nothing changes on your watch or your account."

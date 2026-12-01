@@ -1,0 +1,23 @@
+# Builder · edit · ios
+# /plan/builder?id=2027-01-22-intervals
+
+## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Edit workout"
+group "Intervals 5 × 1 km. 10.9 km · about 56 min" (live polite)
+header "Steps"
+text "The editor can’t change this one. It goes to the watch as it is."
+text "Warm-up · 15 min · by feel"
+text "5 ×"
+text "Run · 1 km · 4:05–4:15 /km"
+text "Recover · 2 min · jog"
+text "Cool-down · 10 min · by feel"
+text "Paces from your 10K of 43:30 (7 Dec)"
+text "Day"
+radiogroup "Day"
+button "Save and send"
+button "Cancel"

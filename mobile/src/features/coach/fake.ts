@@ -1,0 +1,245 @@
+// A stand-in Coach for development builds and tests: the pilot's API shape, scripted.
+// Its replies are the design's persona, and every number in them is one the persona's
+// fixtures already hold (Today's readiness, Wednesday's run, the plan), so the dev
+// build shows what the server's Coach would: numbers from the data, observations only.
+// The chart comes with the reply as the server will send it, built from the fixture's
+// numbers, not written by a model. A reply leads with the reason (what the data shows)
+// and, where there is a decision, ends with the choice; none opens with "Your call"
+// (milestone 14; the server's prompts say the same).
+import { Offline } from '../../api/client';
+import { localToday } from '../../data/today';
+import { addDays, DAYS, parseDate, shortDate, weekday } from '../../domain/format';
+import { defaultEfforts, type Efforts } from '../../domain/paces';
+import { received, type WorkoutV1 } from '../../domain/workout';
+import { setLength, setReps, template, toWorkout } from '../builder/editor';
+import { SAMPLE_READINESS } from '../sample/readiness';
+import { sampleProposal } from '../sample/proposals';
+import { rawRuns, sampleRunOf } from '../sample/runs';
+import { sampleToday } from '../sample/today';
+import type { SessionType } from '../today/model';
+import { CoachLimitReached, type CoachApi, type SendBody, type ThreadAnswer } from './api';
+import type { InlineChart, ServerMessage } from './model';
+import { ERROR_WORDS, type CoachEvent } from './sse';
+
+const SESSION_WORDS: Partial<Record<SessionType, string>> = { tempo: 'tempo', intervals: 'intervals', long: 'long run', easy: 'easy run', recovery: 'recovery run', race: 'race' };
+
+/**
+ * The chips the stand-in Coach starts a thread with, for the day it is: the decision in lower case
+ * ("Why back off?"), and a chip that names today's session, if there is one.
+ */
+export function starters(today = localToday()): string[] {
+  const type = sampleToday(today, false).session?.type;
+  const word = type ? SESSION_WORDS[type] : undefined;
+  return [`Why ${(SAMPLE_READINESS.word ?? 'back off').toLowerCase()}?`, 'How’s my week?', ...(word ? [`Should I still do the ${word}?`] : []), 'Make it easier'];
+}
+
+const hrv = SAMPLE_READINESS.signals.find((s) => s.key === 'hrv')!.sheet;
+const last7 = hrv.series.slice(-7) as number[];
+const NIGHTS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const band = hrv.band!;
+const below = last7.map((v, i) => (v < band[0] ? i : -1)).filter((i) => i >= 0);
+
+export const HRV_CHART: InlineChart = {
+  kind: 'line', title: 'HRV, last 7 nights', unit: 'ms', caption: `range ${band[0]}–${band[1]}`,
+  labels: NIGHTS, values: last7, band, highlight: below,
+  summary: `HRV, last 7 nights: ${last7.join(', ')} ms. Below your range of ${band[0]} to ${band[1]} on the last ${below.length}.`,
+};
+
+// The intervals run's laps and series hold no dates, so the engine's own copy serves for the chart.
+const run = Object.values(rawRuns()).find((r) => r.type === 'intervals')!;
+const reps = run.laps.filter((l) => l.kind === 'work');
+const peaks = reps.map((l) => Math.max(...run.series.km.map((k, i) => (k >= l.fromKm && k <= l.toKm ? run.series.hr[i] ?? 0 : 0))));
+
+export const REP_HR_CHART: InlineChart = {
+  kind: 'bars', title: 'Peak heart rate per rep', unit: 'bpm', caption: 'bpm',
+  labels: reps.map((l) => l.label), values: peaks, band: null, highlight: [peaks.length - 1],
+  summary: `Peak heart rate per rep: ${peaks.join(', ')} bpm.`,
+};
+
+/** The three days from tomorrow, as a runner says them: "1 to 3 Dec", or "30 Nov to 2 Dec" across a month end. */
+export function travelWords(today: string): string {
+  const from = addDays(today, 1), to = addDays(today, 3);
+  return parseDate(from).m === parseDate(to).m ? `${parseDate(from).d} to ${shortDate(to)}` : `${shortDate(from)} to ${shortDate(to)}`;
+}
+
+/** How the readiness reply ends: the choice, after the reasons, naming the session that is actually planned today. */
+export function readinessChoice(today = localToday()): string {
+  const type = sampleToday(today, false).session?.type;
+  const word = type ? SESSION_WORDS[type] : undefined;
+  if (!type || !word) return 'Nothing is planned today, so rest is the plan.';
+  return type === 'tempo' || type === 'intervals' || type === 'race' ? `Keep the ${word} or make today easier.` : `Keep the ${word} or rest today.`;
+}
+
+type Pending = { tool: string; text: string; request?: { kind: 'easier' }; workout?: WorkoutV1; date?: string };
+type Script = { tools: [string, string][]; text: string; chart?: InlineChart; pending?: Pending; memory?: { kind: string; text: string } };
+
+/** The workout the stand-in Coach builds: daash.workout.v1 as Garmin would receive it, 3 × 2 km at threshold. */
+export function coachWorkout(found: Efforts = defaultEfforts()): WorkoutV1 {
+  const state = setLength(setReps(template('intervals'), 3), 'rep', { by: 'distance', metres: 2000 });
+  return received(toWorkout(state, found));
+}
+
+const last = peaks.length - 1;
+/** The persona's replies, chosen by what's asked. */
+export function scriptFor(body: SendBody, found: Efforts = defaultEfforts()): Script {
+  const t = body.text.toLowerCase();
+  if (body.context?.kind === 'run' || /\brep\b|wednesday|run club/.test(t)) {
+    return { tools: [['get_activity_details', 'Looking at the run']], chart: REP_HR_CHART,
+      text: `Rep pace averaged 4:01. Your peak heart rate on ${reps[last].label.toLowerCase()} was ${peaks[last]}, ${peaks[last] - peaks[last - 1]} bpm above ${reps[last - 1].label.toLowerCase()}.` };
+  }
+  if (/easier|make it/.test(t)) {
+    // The change the sample plan would make today, so the reply says what the confirm will list.
+    const change = (() => { try { return sampleProposal({ kind: 'easier' }, false, localToday()); } catch { return null; } })();
+    const op = change?.ops[0];
+    if (!op?.after) {
+      return { tools: [['get_plan', 'Reading your plan']], text: 'Nothing hard is planned today, so there is nothing to make easier.' };
+    }
+    return { tools: [['get_plan', 'Reading your plan']],
+      text: `I’ve proposed making today easier: ${op.what} becomes ${op.after.title}. It’s waiting for your confirm.`,
+      pending: { tool: 'easier', text: `Make today easier: ${op.what} becomes ${op.after.title}.`, request: { kind: 'easier' } } };
+  }
+  if (/\b(make|build|create)\b.*\b(workout|session)\b|\bworkout\b/.test(t)) {
+    const workout = coachWorkout(found);
+    return { tools: [['get_plan', 'Reading your plan']],
+      text: 'Threshold is the next step in your block, so I’ve built 3 × 2 km at threshold with 2 min jog between. Review the steps, change anything, then send it or leave it.',
+      pending: { tool: 'create_workout', text: `Add ${workout.name} to your plan.`, workout, date: addDays(localToday(), 1) } };
+  }
+  if (/travel/.test(t)) {
+    const days = travelWords(localToday());
+    return { tools: [], memory: { kind: 'travel', text: `Travelling ${days}` },
+      text: `Saved to memory: travelling ${days}. The plan for those days stays as it is until you ask to change it.` };
+  }
+  if (/back off|tempo|why|hrv|sleep|still do/.test(t) || body.context?.kind === 'readiness') {
+    return { tools: [['get_readiness', 'Checking readiness'], ['get_sleep_data', 'Checking sleep']], chart: HRV_CHART,
+      text: `HRV has been under your range of ${band[0]}–${band[1]} ms for two nights: ${last7.slice(-2).join(' and ')} ms. Sleep was 4:45, 2h under your usual. ${readinessChoice()}` };
+  }
+  const day = sampleToday(localToday(), false);
+  return { tools: [['get_plan', 'Reading your plan']],
+    text: `This week you’ve run ${day.week.doneKm} of ${day.week.plannedKm} km planned. ${day.session ? `Today is ${day.session.title}.` : 'Today is a rest day.'}` };
+}
+
+export type FakeCoachOptions = {
+  /** The thread the server starts with. */
+  messages?: ServerMessage[];
+  starters?: string[];
+  /**
+   * What the next sends do, in order: 'offline' (never reached Daash), 'cap' (the 429), 'error' (the stream's
+   * error event), 'drop' (the server stored the question and began the reply, then the connection dropped).
+   */
+  failures?: Failure[];
+  /** Hold every reply after its first words until release(): to see a reply streaming. */
+  hold?: boolean;
+  /** No answer at all for the thread (offline on open). */
+  offlineThread?: boolean;
+  /** /new fails (offline): the thread stays on the server. */
+  clearFails?: boolean;
+  /** The paces the Coach builds workouts with: the runner's, as the server would. Default: a 10K of 45:00. */
+  efforts?: Efforts;
+};
+
+type Failure = 'offline' | 'cap' | 'error' | 'drop';
+
+export class FakeCoach implements CoachApi {
+  messages: ServerMessage[];
+  starters: string[];
+  sent: SendBody[] = [];
+  decisions: [string, string][] = [];
+  feedbacks: [string, string][] = [];
+  cleared = 0;
+  private failures: Failure[];
+  private nextId: number;
+  private hold: boolean;
+  private releases: (() => void)[] = [];
+  offlineThread: boolean;
+  clearFails: boolean;
+  private found: Efforts;
+
+  constructor(o: FakeCoachOptions = {}) {
+    this.messages = [...(o.messages ?? [])];
+    this.starters = o.starters ?? starters();
+    this.failures = [...(o.failures ?? [])];
+    this.hold = !!o.hold;
+    this.offlineThread = !!o.offlineThread;
+    this.clearFails = !!o.clearFails;
+    this.found = o.efforts ?? defaultEfforts();
+    this.nextId = 100 + this.messages.length;
+  }
+
+  /** Lets held replies finish. */
+  release(): void { const r = this.releases; this.releases = []; r.forEach((f) => f()); }
+
+  async thread(): Promise<ThreadAnswer> {
+    if (this.offlineThread) throw new Offline();
+    return { messages: this.messages.map((m) => ({ ...m })), starters: this.starters };
+  }
+
+  async send(body: SendBody, onEvent: (e: CoachEvent) => void): Promise<void> {
+    this.sent.push(body);
+    const failure = this.failures.shift();
+    if (failure === 'offline') throw new Offline();
+    if (failure === 'cap') throw new CoachLimitReached('That’s today’s limit of 10 messages. It resets at midnight.');
+    const s = scriptFor(body, this.found);
+    const userId = String(this.nextId++);
+    const id = String(this.nextId++);
+    this.messages.push({ id: userId, role: 'user', text: body.text, status: 'sent' });
+    onEvent({ type: 'start', userId, id });
+    for (const [name, label] of s.tools) onEvent({ type: 'tool', name, label });
+    if (failure === 'error') {
+      onEvent({ type: 'delta', text: s.text.split('. ')[0] + '.' });
+      this.messages.push({ id, role: 'assistant', text: s.text.split('. ')[0] + '.', status: 'partial' });
+      onEvent({ type: 'error', code: 'provider', message: ERROR_WORDS.provider });
+      return;
+    }
+    const words = s.text.split(' ');
+    const half = Math.max(1, Math.floor(words.length / 2));
+    onEvent({ type: 'delta', text: `${words.slice(0, half).join(' ')} ` });
+    if (failure === 'drop') {
+      this.messages.push({ id, role: 'assistant', text: words.slice(0, half).join(' '), status: 'partial' });
+      throw new Offline();
+    }
+    if (this.hold) await new Promise<void>((r) => this.releases.push(r));
+    onEvent({ type: 'delta', text: words.slice(half).join(' ') });
+    if (s.chart) onEvent({ type: 'chart', chart: s.chart });
+    if (s.memory) onEvent({ type: 'memory', id: `m${this.nextId++}`, ...s.memory });
+    this.messages.push({ id, role: 'assistant', text: s.text, status: 'done' });
+    if (s.pending) {
+      const pid = String(this.nextId++);
+      const { workout = null, date = null, request = null } = s.pending;
+      this.messages.push({ id: pid, role: 'action', text: s.pending.text, status: 'pending', tool: s.pending.tool, ...(workout ? { workout, date } : {}) });
+      onEvent({ type: 'pending', id: pid, tool: s.pending.tool, text: s.pending.text, status: 'pending', proposal: null, request, workout, date });
+    }
+    onEvent({ type: 'done', id, status: 'done' });
+  }
+
+  async decide(id: string, decision: string) {
+    this.decisions.push([id, decision]);
+    const m = this.messages.find((x) => String(x.id) === id);
+    if (m) m.status = decision === 'applied' ? 'done' : 'declined';
+    return decision === 'applied' ? { status: 'done', message: 'Sent from the app.' } : { status: 'declined', message: 'Cancelled. Nothing changed.' };
+  }
+
+  async feedback(id: string, value: 'up' | 'down') {
+    this.feedbacks.push([id, value]);
+    const m = this.messages.find((x) => String(x.id) === id);
+    if (m) m.feedback = value;
+  }
+
+  async clear() {
+    if (this.clearFails) throw new Offline();
+    this.cleared += 1;
+    this.messages = [];
+  }
+}
+
+/** The persona's thread in a development build: one exchange about Wednesday's run, two days ago. */
+export function devThread(now: number): ServerMessage[] {
+  const at = Math.floor(now / 1000) - 2 * 86_400;
+  const ran = sampleRunOf(localToday(), 'intervals');
+  const q: SendBody = { text: 'Why did rep 6 feel so much harder?',
+    context: { kind: 'run', id: ran?.id ?? '', label: ran ? `About · ${DAYS[weekday(ran.date)]} ${parseDate(ran.date).d} · 6 × 800 m` : 'About · 6 × 800 m' } };
+  const s = scriptFor(q);
+  return [
+    { id: 1, role: 'user', text: q.text, status: 'sent', at, context: q.context },
+    { id: 2, role: 'assistant', text: s.text, status: 'done', at: at + 20, chart: s.chart, sources: ['Run · Garmin'] },
+  ];
+}
