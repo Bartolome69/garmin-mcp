@@ -498,6 +498,54 @@ def test_burst_guard() -> None:
           all(_card_refresh_call(call, t0 + 100 + i) for i in range(30)))
 
 
+def test_day_budget() -> None:
+    """Dec 1: eleven 90-day sleep and readiness reads at once, about 2,500 Garmin calls a minute."""
+    SENT.clear()
+    hosted._DAY_BURSTS.clear()
+
+    def read(name: str, args: dict, now: float, who: str = "tok-days") -> bool:
+        token = server.CALL_ARGS.set(args)
+        try:
+            hosted._within_day_budget(who, name, None, "Claude", now=now)
+            return True
+        except hooks.Paused as said:
+            read.said = str(said)
+            return False
+        finally:
+            server.CALL_ARGS.reset(token)
+
+    ninety = {"days": 90}
+    t0 = 8000.0
+    check("days: sleep and readiness over the whole 90 days, both, go through",
+          read("get_sleep_data", ninety, t0) and read("get_readiness", ninety, t0 + 1))
+    check("days: a third 90-day read is still inside the budget of 270", read("get_sleep_data", ninety, t0 + 2))
+    check("days: the fourth is held, with a note that says what to do instead",
+          not read("get_readiness", ninety, t0 + 3) and "answer from the days already read" in read.said
+          and "360 days in 30 seconds" in read.said, getattr(read, "said", ""))
+    blocked = [e for e in SENT if e.get("event") == "tool_burst_blocked"]
+    check("days: tool_burst_blocked says the days asked and the limit",
+          blocked and blocked[-1]["properties"].get("days") == 360 and blocked[-1]["properties"].get("limit") == 270,
+          str(blocked[-1:])[:300])
+    check("days: once the window has passed the reads go through again", read("get_readiness", ninety, t0 + 31.5))
+    check("days: another person is untouched while this one is held", read("get_sleep_data", ninety, t0 + 4, who="tok-else"))
+    check("days: single days cost one each, so a week of them never trips it",
+          all(read("get_sleep_data", {"date": f"-{i}"}, t0 + 100 + i, who="tok-single") for i in range(14)))
+    check("days: a first call over the budget on its own always goes", read("get_sleep_data", {"days": 90}, t0 + 200, who="tok-first"))
+    check("days: other tools aren't counted", all(read("get_daily_summary", ninety, t0 + 300 + i, who="tok-other") for i in range(10)))
+    before = hosted._before_tool_for("tok-days-wired", False, None, "Claude")
+    args_token = server.CALL_ARGS.set(ninety)
+    held = 0
+    try:
+        for _ in range(5):
+            try:
+                before("get_sleep_data")
+            except hooks.Paused:
+                held += 1
+    finally:
+        server.CALL_ARGS.reset(args_token)
+    check("days: the start hook every call goes through holds the fourth and fifth 90-day read", held == 2, held)
+
+
 def _card_refresh_call(call, now: float) -> bool:
     token = server._CALL_META.set({server.AUTO_REFRESH: "auto"})
     try:
@@ -595,7 +643,7 @@ def test_range_edge_cases() -> None:
 
 
 if __name__ == "__main__":
-    for test in (test_days_between, test_range_equals_per_day, test_args_shape, test_loop_guard, test_burst_guard,
+    for test in (test_days_between, test_range_equals_per_day, test_args_shape, test_loop_guard, test_burst_guard, test_day_budget,
                  test_session_not_found, test_remove_plan_twice, test_remove_plan_after_garmin_app_delete,
                  test_unschedule, test_create_plan_inputs_and_questions, test_strength_and_update,
                  test_previous_failures_now_answer, test_create_plan_speed, test_activity_answer_kept,

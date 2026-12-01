@@ -1132,6 +1132,52 @@ def _within_burst_guard(user_token: str, name: str, user: store.User | None = No
     _BURSTS[key] = recent
 
 
+# Days read in a burst (Dec 1): one Claude person asked for 90 days of sleep and readiness in eleven
+# calls at once on 29 Nov, about 2,500 Garmin calls in a minute, 18 s to 22 s each. A range call reads
+# its days one by one underneath, so what costs is the days asked for, not the calls. Sleep and
+# readiness share a budget of three 90-day reads in 30 seconds per person (a question about both over
+# the whole 90 days is two). One call over budget is never refused on its own: a first call always goes.
+DAY_BURST_TOOLS = {"get_sleep_data", "get_readiness"}
+DAY_BURST_BUDGET = 270
+_DAY_BURSTS: dict[str, list[tuple[float, int]]] = BoundedDict(20000)
+
+
+def _days_asked(args: dict[str, Any]) -> int:
+    """How many days this call reads: its range, else the one day."""
+    try:
+        if day_ranges.wants_range(args.get("start_date"), args.get("end_date"), args.get("days")):
+            return len(day_ranges.days_between(args.get("start_date"), args.get("end_date"), args.get("days")))
+    except Exception:  # noqa: BLE001 - a range that doesn't parse is refused by the tool itself
+        return 1
+    return 1
+
+
+def _day_burst_note(name: str, days: int) -> str:
+    return (f"Sleep and readiness were asked for {days} days in {int(BURST_WINDOW)} seconds, more than Garmin "
+            "can answer at once for one person. Daash is pausing them for a few seconds. Each call already "
+            "gives one row a day for its whole period: answer from the days already read, say which "
+            "period they cover, and ask what else the user wants before reading more.")
+
+
+def _within_day_budget(user_token: str, name: str, user: store.User | None = None, client: str | None = None,
+                       now: float | None = None) -> None:
+    """Count the days of one sleep or readiness read; raise hooks.Paused past the budget in the window."""
+    if name not in DAY_BURST_TOOLS or _card_refresh():
+        return
+    cost = _days_asked(server_mod.call_args())
+    now = time.monotonic() if now is None else now
+    recent = [(t, c) for t, c in _DAY_BURSTS.get(user_token, ()) if now - t < BURST_WINDOW]
+    used = sum(c for _, c in recent)
+    if recent and used + cost > DAY_BURST_BUDGET:
+        _DAY_BURSTS[user_token] = recent
+        analytics.capture("tool_burst_blocked", (user.email_hash if user else None) or user_token, drop_empty({
+            "tool": name, "count": len(recent) + 1, "days": used + cost, "limit": DAY_BURST_BUDGET,
+            "client": client, "ai_client": client, "window_s": int(BURST_WINDOW)}))
+        raise hooks.Paused(_day_burst_note(name, used + cost))
+    recent.append((now, cost))
+    _DAY_BURSTS[user_token] = recent
+
+
 def _card_refresh() -> bool:
     """Whether the call being answered is the plan card looking again on its
     own (Nov 19), not the model: not counted as a call or timed as a plan."""
@@ -1151,6 +1197,7 @@ def _before_tool_for(user_token: str, alone: bool = False, user: store.User | No
         # The loop guard first: a call it holds back isn't one of the 300.
         _within_loop_guard(user_token, name, user, client)
         _within_burst_guard(user_token, name, user, client)
+        _within_day_budget(user_token, name, user, client)
         _within_call_limit(user_token, user)
         now = time.monotonic()
         _STARTED.set(now)
