@@ -2055,6 +2055,10 @@ async def main() -> int:
             check("phases band the weeks from the sessions' own phase",
                   card.get("phases") and card["phases"][0]["label"] == "Base"
                   and card["phases"][-1]["label"] == "Build", str(card.get("phases")))
+            pmap = card.get("phase_map") or {}
+            check("the plan's own phase line rides along for the plan frame, counted from the plan's own start",
+                  pmap.get("starts") and pmap.get("phases") and pmap["phases"][0]["label"] == "Base"
+                  and pmap["phases"][0]["from_week"] == 1 and pmap["phases"][-1]["label"] == "Build", str(pmap)[:200])
             rows_b1 = [s for w in card["weeks"] for s in w["sessions"]]
             thr_b1 = next(s for s in rows_b1 if s["name"].startswith("Threshold"))
             check("each session carries its type and shape",

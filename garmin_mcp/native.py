@@ -52,7 +52,7 @@ from . import app as app_mod
 from . import clock, plan_builder, recovery, store, stream, training_plan
 from . import server as server_mod
 from .bounded import BoundedDict
-from .domain import adjust, connections, load as load_engine, onboarding, paces as pace_engine, postrun, proposal, readiness
+from .domain import adjust, connections, load as load_engine, onboarding, paces as pace_engine, plan_frame, postrun, proposal, readiness
 from .domain import workout as workout_rules
 from .domain.model import DAYS, Activity, Session, finish_time, mmss, short_date
 from .server import mcp
@@ -215,10 +215,7 @@ def _day(d: date) -> str:
 
 
 def _range_words(monday: date) -> str:
-    sunday = monday + timedelta(days=6)
-    if monday.month == sunday.month:
-        return f"{monday.day} to {sunday.day} {MONTHS[sunday.month - 1]}"
-    return f"{monday.day} {MONTHS[monday.month - 1]} to {sunday.day} {MONTHS[sunday.month - 1]}"
+    return plan_frame.week_range_words(monday)
 
 
 def _monday(d: date) -> date:
@@ -425,6 +422,13 @@ class Plan:
         else:
             self.leading = "garmin" if self.season else None
         self.lead = stored if self.leading == "stored" else None
+        # The one frame of the leading plan: every week number, phase, the peak, the race week and
+        # day any screen or the Coach states is read from it (domain/plan_frame.py), nowhere else.
+        self.frame: plan_frame.PlanFrame | None = None
+        if self.leading == "stored":
+            self.frame = plan_frame.from_built(_built(person, self.lead), self.lead.get("goal"))
+        elif self.leading == "garmin":
+            self.frame = plan_frame.from_garmin(self.garmin, self.season)
 
     def by_id(self, sid: str) -> dict[str, Any] | None:
         return next((s for s in self.sessions if s["id"] == sid), None)
@@ -437,40 +441,17 @@ class Plan:
                         minutes=s.get("minutes"), id=s["id"]) for s in self.sessions if s["type"] != "rest"]
 
     def week_number(self, monday: date) -> int | None:
-        if self.leading == "garmin":
-            return app_mod._season_week(self.season, monday)
-        if self.lead:
-            starts = date.fromisoformat(self.lead["starts"])
-            k = (monday - _monday(starts)).days // 7 + 1
-            if 1 <= k <= int(self.lead.get("weeks") or 0):
-                return k
-        return None
+        return self.frame.number(monday) if self.frame else None
 
     def total_weeks(self) -> int | None:
-        if self.leading == "garmin":
-            return self.season["total"]
-        return int(self.lead["weeks"]) if self.lead else None
+        return self.frame.total if self.frame else None
 
     def phase_of(self, monday: date) -> str | None:
-        found = [s.get("phase") for s in self.sessions if _monday(s["date"]) == monday and s.get("phase")]
-        if found:
-            return max(set(found), key=found.count)
-        if self.lead:
-            # A week already sent to Garmin: its phase is the stored plan's.
-            n = self.week_number(monday)
-            weeks = _built(self.person, self.lead).weeks
-            if n and n <= len(weeks):
-                return weeks[n - 1].get("phase")
-        return None
+        return self.frame.phase_of(monday) if self.frame else None
 
     def numbers(self) -> dict[date, int]:
-        out = {}
-        for s in self.sessions:
-            m = _monday(s["date"])
-            n = self.week_number(m)
-            if n:
-                out[m] = n
-        return out
+        """Every Monday of the plan with its number, not only those holding a session."""
+        return self.frame.numbers() if self.frame else {}
 
 
 async def _plan(today: date) -> Plan:
@@ -863,13 +844,25 @@ def _today_coach_inputs(payload: Mapping[str, Any], plan: Plan, today: date) -> 
     }
 
 
+def _note_week_title(week: Mapping[str, Any], block: Mapping[str, Any] | None, today: date | None) -> str:
+    """The week's title in the form a cached note was keyed on ("Week 7 · Build"), kept so a plan whose
+    weeks have not changed keeps its notes; the title the screens show is the frame's."""
+    n = week["number"]
+    if n:
+        phase = next((p["name"] for p in (block or {}).get("phases") or [] if p["from"] <= n <= p["to"]), None)
+        return f"Week {n}" + (f" · {phase}" if phase else "")
+    start = date.fromisoformat(week["start"])
+    delta = (start - _monday(today)).days // 7 if today else None
+    return "This week" if delta == 0 else "Last week" if delta == -1 else f"Week of {_range_words(start)}"
+
+
 def _plan_note_inputs(view: Mapping[str, Any], week: Mapping[str, Any], block: Mapping[str, Any] | None,
-                      goal: str | None) -> dict[str, Any]:
+                      goal: str | None, today: date | None = None) -> dict[str, Any]:
     d = view["detail"]
     return {
         "session": {"type": view["type"], "typeLabel": view["typeLabel"], "title": view["title"], "sub": view["sub"],
                     "meta": d["meta"], "legend": d["legend"], "steps": _step_words(d["steps"])},
-        "week": {"title": week["title"], "number": week["number"]},
+        "week": {"title": _note_week_title(week, block, today), "number": week["number"]},
         "block": {"title": block.get("title"), "phases": [p.get("name") for p in block.get("phases") or []],
                   "position": f"Week {week['number']} of {block['totalWeeks']}" if week["number"] and block.get("totalWeeks") else None}
         if block else None,
@@ -1244,19 +1237,12 @@ async def _summary(plan: Plan, today: date) -> dict[str, Any] | None:
         return None
     season = plan.season
     goal = season.get("goal") or {}
-    race_day = app_mod._day_of(goal.get("date"))
-    start = season["first_monday"]
-    phases = [{"name": p.get("label"), "from": p.get("from_week"), "to": p.get("to_week"),
-               "starts": (start + timedelta(weeks=int(p.get("from_week") or 1) - 1)).isoformat()}
-              for p in plan.garmin.get("phases") or []]
-    planned: dict[date, float] = {}
-    for x in plan.sessions:
-        planned[_monday(x["date"])] = planned.get(_monday(x["date"]), 0) + (x["km"] or 0)
-    numbered = {plan.week_number(m): km for m, km in planned.items() if plan.week_number(m)}
-    # Garmin's plan is read a few workouts at a time: until every week's distance is known, the
-    # peak isn't, and a number that would change on the next load isn't shown.
-    unread = any(w.get("unread") for w in plan.garmin.get("weeks") or [])
-    peak = max(numbered.items(), key=lambda kv: (kv[1], -kv[0])) if numbered and not unread else None
+    frame = plan.frame
+    race_day = frame.race_date
+    start = frame.start
+    # Garmin's plan is read a few workouts at a time: a week whose distance is not read has none,
+    # and until every candidate week's is known there is no peak (a number that would change on
+    # the next load isn't shown). The frame holds both.
     found = _goal_km(plan)
     predicted = target = target_secs = None
     if found:
@@ -1268,11 +1254,12 @@ async def _summary(plan: Plan, today: date) -> dict[str, Any] | None:
         "id": f"garmin:{label or start.isoformat()}",
         "name": goal.get("name") or None,
         "raceDate": race_day.isoformat() if race_day else None,
-        "raceDay": f"{DAYS[race_day.weekday()]} {short_date(race_day)}" if race_day else None,
+        "raceDay": plan_frame.race_day_words(race_day) if race_day else None,
         "start": start.isoformat(), "startLabel": _day(start),
-        "weeks": season["total"], "currentWeek": plan.week_number(_monday(today)) or 0, "phases": phases,
-        "startKm": round(numbered[1]) if 1 in numbered else None,
-        "peakKm": round(peak[1]) if peak else None, "peakWeek": peak[0] if peak else None,
+        "weeks": frame.total, "currentWeek": frame.current(today), "phases": onboarding.frame_phases(frame),
+        "frame": onboarding.FRAME_VERSION, "raceWeek": frame.race_week, "calendar": onboarding.frame_calendar(frame),
+        "startKm": round(frame.weeks[0].km) if frame.weeks[0].km is not None else None,
+        "peakKm": frame.peak_km, "peakWeek": frame.peak_week,
         "predicted": finish_time(predicted) if predicted else None, "predictedSeconds": predicted,
         # One format for a target too; one Garmin holds in words Daash can't read stays as written.
         "target": finish_time(target_secs) if target_secs else target, "targetSeconds": target_secs,
@@ -1297,7 +1284,9 @@ def _block(plan: Plan, today: date, summary: Mapping[str, Any] | None) -> dict[s
             # The race's own day, from its own date. A plan with no dated race has none: nothing is worked out.
             "raceDate": summary["raceDay"] or "",
             "totalWeeks": total, "currentWeek": n,
-            "phases": [{**ph, "focus": ph["name"]} for ph in summary["phases"]],
+            # `focus` is the phase's one line of purpose ("" for a label with none, never the name
+            # echoed back); `purpose` says the same for apps that read it by that name.
+            "phases": [{**ph, "focus": ph.get("purpose") or "", "purpose": ph.get("purpose")} for ph in summary["phases"]],
             "now": now,
             "peak": f"Peak week {summary['peakWeek']} · {summary['peakKm']} km" if summary["peakWeek"] else ""}
 
@@ -1404,7 +1393,6 @@ async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
     for i in range(-1, 4):
         monday = this + timedelta(weeks=i)
         n = plan.week_number(monday)
-        phase = plan.phase_of(monday)
         days, done_km, done_n, planned_n = [], 0.0, 0, 0
         planned_km = _week_km(plan, monday, today)
         for k in range(7):
@@ -1418,8 +1406,10 @@ async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
                     done_km += s["km"] or 0
             days.append({"date": d.isoformat(), "dow": DAYS[d.weekday()].upper(), "day": d.day, "today": d == today,
                          "sessions": list(views) or [_rest(d, today)]})
-        title = (f"Week {n}" + (f" · {phase}" if phase else "")) if n else ("This week" if i == 0 else
-                                                                            "Last week" if i == -1 else f"Week of {_range_words(monday)}")
+        # The week's title from the frame: "Week 7 of 20 · Build", "Week 20 of 20 · Race week", or
+        # "Before your plan" / "After your plan". With no plan at all, the week's place in time.
+        title = plan.frame.title_of(monday) if plan.frame else (
+            "This week" if i == 0 else "Last week" if i == -1 else f"Week of {_range_words(monday)}")
         weeks.append({"start": monday.isoformat(), "number": n or 0, "title": title,
                       "summary": f"{_range_words(monday)} · {round(done_km)} of {round(planned_km)} km · {done_n} of {planned_n} done",
                       "days": days})
@@ -1460,7 +1450,7 @@ def _plan_notes(weeks: list[dict[str, Any]], block: Mapping[str, Any] | None, go
             for view in day["sessions"]:
                 if not view.get("detail"):
                     continue
-                inputs = _plan_note_inputs(view, week, block, goal)
+                inputs = _plan_note_inputs(view, week, block, goal, today)
                 found, text = coach_lines.cached("plan_session", person, inputs, view["id"])
                 view["detail"]["coachNote"] = text
                 if not found and started < coach_lines.PLAN_FILLS and view["date"] <= soon:
@@ -2008,6 +1998,8 @@ def _plan_inputs(body: Mapping[str, Any], today: date) -> tuple[dict, dict, dict
         if not isinstance(goal, dict):
             raise Refused("The goal isn't readable.")
         try:
+            # A calendar date only. A timestamp ("2027-04-24T23:00:00.000Z": a British Summer Time midnight
+            # in UTC) is refused here, never cut to its date, which would be the day before.
             when = date.fromisoformat(str(goal.get("date") or ""))
         except ValueError:
             raise Refused("Choose the race's date.") from None

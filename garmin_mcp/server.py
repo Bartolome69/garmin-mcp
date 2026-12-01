@@ -4476,6 +4476,12 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
             result[key] = drop_empty({**context, "goal": goal, **meta})
             if following:
                 result["upcoming_plan"] = drop_empty({**following, **following_meta})
+        # The plan's own phase line, already read from its workouts above (no new read): its phases
+        # by week counted from the plan's own start. The plan frame lays it on the season's weeks.
+        shown = next((c for c in (goal_code, (following or {}).get("label")) if c in phase_maps), None)
+        if shown:
+            found_map, found_start = phase_maps[shown]
+            result["phase_map"] = {"starts": found_start.isoformat(), "phases": found_map}
         if week_mode:
             result["history"] = training_plan.weekly_run_km(
                 activities, training_plan.monday_of(today), HISTORY_WEEKS
@@ -4489,6 +4495,9 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     )), metres, seconds)
     await _after_matching(matched, result, items, today)
     result.update(meta)
+    if code in phase_maps:
+        found_map, found_start = phase_maps[code]
+        result["phase_map"] = {"starts": found_start.isoformat(), "phases": found_map}
     if others:
         result["other_plans"] = others
     return training_plan.card_extras(result, meta.get("milestones"), events)

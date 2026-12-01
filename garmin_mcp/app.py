@@ -33,6 +33,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 
 from . import analysis, units, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, run_view, store, training_plan
+from .domain import plan_frame
 from . import plan as plan_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -80,12 +81,8 @@ def _type(key: str | None) -> dict[str, str]:
     return {"type": key or "run", "type_label": label, "colour": colour}
 
 
-def _day_of(value: Any) -> date | None:
-    """A date from Garmin's date or date-and-time text, or None."""
-    try:
-        return date.fromisoformat(str(value)[:10]) if value else None
-    except ValueError:
-        return None
+# A date from Garmin's date or date-and-time text, or None: the first ten characters, no time zone applied.
+_day_of = plan_frame.race_day
 
 
 def _on_day(value: Any) -> str:
@@ -1107,50 +1104,11 @@ def _row_colours(rows: list[dict[str, Any]], colour: str) -> None:
 CLOSE_TO_PLAN = 0.85
 
 
-def _season(plan: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The whole plan to race day: the block running now and the one after it, counted as one.
-
-    A long build is often two blocks (a base block, then the build to the
-    race), and the person thinks of it as one plan. Week numbers, the block
-    chart and its phases run from the first block's start to the goal race.
-    """
-    current = plan.get("current_plan") or plan.get("upcoming_plan")
-    first = _day_of((current or {}).get("starts"))
-    if not first:
-        return None
-    following = plan.get("upcoming_plan") if plan.get("current_plan") else None
-    goal = _goal_race(plan)
-    last = max(d for d in (_day_of(current.get("ends")), _day_of((following or {}).get("ends")),
-                           _day_of((goal or {}).get("date")), first) if d)
-    first_monday = first - timedelta(days=first.weekday())
-    total = ((last - timedelta(days=last.weekday())) - first_monday).days // 7 + 1
-    return {"first": first, "first_monday": first_monday, "last": last, "total": total, "goal": goal,
-            "blocks": [b for b in (current, following) if b]}
-
-
-def _goal_race(plan: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The race the whole plan builds to: the goal among its races, or the next block's.
-
-    The plan answer lists the races of the block running now; a marathon at
-    the end of the block after it is only in that block's milestones.
-    """
-    goal = next((r for r in plan.get("races") or [] if r.get("tier") == "goal"), None)
-    if goal:
-        return goal
-    for block in (plan.get("upcoming_plan"), plan.get("current_plan")):
-        marked = [m for m in (block or {}).get("milestones") or [] if m.get("date")]
-        found = next((m for m in marked if m.get("tier") == "goal"), None) or (max(marked, key=lambda m: m["date"]) if marked else None)
-        if found:
-            return {"name": found.get("label"), "date": found["date"], "tier": "goal", "target": found.get("target")}
-    return None
-
-
-def _season_week(season: Mapping[str, Any] | None, monday: date) -> int | None:
-    """A week's number in the whole plan, counted from its first Monday."""
-    if not season:
-        return None
-    n = (monday - season["first_monday"]).days // 7 + 1
-    return n if 1 <= n <= season["total"] else None
+# The season, its goal race and a week's number in it are worked out in domain/plan_frame.py, the one
+# place every surface reads; these names stay for the pages here.
+_season = plan_frame.season_of
+_goal_race = plan_frame._goal_race
+_season_week = plan_frame.season_week
 
 
 async def _season_weeks(plan: Mapping[str, Any], season: Mapping[str, Any] | None) -> dict[str, dict[str, Any]]:

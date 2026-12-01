@@ -49,6 +49,7 @@ from . import clock
 from . import coach_review, crews, reply_guard
 from . import server as server_mod
 from . import store
+from .domain import plan_frame
 from .domain import workout as workout_rules
 from .formatting import parse_date
 from .server import mcp
@@ -1134,15 +1135,25 @@ def _plan_head(plan: Mapping[str, Any], monday: date) -> list[str]:
     week and its phase, and the sessions done so far. Without these the model guessed."""
     out = []
     cur = plan.get("current_plan") if isinstance(plan.get("current_plan"), Mapping) else {}
-    week_no = next((w.get("week") for w in plan.get("weeks") or [] if w.get("starts") == monday.isoformat()), None)
-    phase = next((p.get("label") for p in plan.get("phases") or [] if isinstance(p, Mapping) and week_no
-                  and (p.get("from_week") or 0) <= week_no <= (p.get("to_week") or 0)), None)
+    # The week, the plan's length and the phase are the plan frame's, the same the app's Plan, Block
+    # and Today print: a week's number in the whole plan, not in the calendar window that was read.
+    frame = plan_frame.from_garmin(plan, plan_frame.season_of(plan))
+    if frame:
+        week_no, total = frame.number(monday), frame.total
+        phase = frame.phase_of(monday)
+    else:
+        week_no = next((w.get("week") for w in plan.get("weeks") or [] if w.get("starts") == monday.isoformat()), None)
+        total = cur.get("weeks_total")
+        phase = next((p.get("label") for p in plan.get("phases") or [] if isinstance(p, Mapping) and week_no
+                      and (p.get("from_week") or 0) <= week_no <= (p.get("to_week") or 0)), None)
     if cur:
         named = cur.get("name") or cur.get("label")
         head = f"Plan: {app_routes._display(named) if named else 'the current plan'}"
         if cur.get("starts") and cur.get("ends"):
             head += f", {_short_date(cur['starts'])} to {_short_date(cur['ends'])}"
-        if cur.get("week") and cur.get("weeks_total"):
+        if frame and week_no:
+            head += f", week {week_no} of {total}"
+        elif not frame and cur.get("week") and cur.get("weeks_total"):
             head += f", week {cur['week']} of {cur['weeks_total']}"
         head += f", {phase} phase" if phase else ""
         out.append(head + ".")
@@ -1157,7 +1168,11 @@ def _plan_head(plan: Mapping[str, Any], monday: date) -> list[str]:
         if phase:
             bits.append(f"{phase} phase")
         out.append(", ".join(bits) + ".")
-    if plan.get("phases"):
+    if frame and frame.phases:
+        # The words stay as the coach-review digests were written with them; the weeks are the plan's.
+        out.append("Phases (calendar weeks): " + ", ".join(f"{p.name} {p.from_week} to {p.to_week}" for p in frame.phases)
+                   + (f"; this is calendar week {week_no}." if week_no else "."))
+    elif plan.get("phases"):
         out.append("Phases (calendar weeks): " + ", ".join(
             f"{p.get('label')} {p.get('from_week')} to {p.get('to_week')}" for p in plan["phases"] if isinstance(p, Mapping))
             + (f"; this is calendar week {week_no}." if week_no else "."))

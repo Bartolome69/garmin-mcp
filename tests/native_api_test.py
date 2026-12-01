@@ -1116,7 +1116,7 @@ def new_runner_checks(client: TestClient, auth: dict) -> None:
               and block.get("title") == f"{weeks} weeks to Spring half" and len(block.get("phases") or []) == len(reveal["phases"]),
               json.dumps(block)[:300])
         this = next((w for w in plan.get("weeks") or [] if w["start"] == MONDAY.isoformat()), {})
-        check("this week keeps its number and phase", this.get("number") == 1 and this.get("title") == f"Week 1 · {reveal['phases'][0]['label']}",
+        check("this week keeps its number and phase", this.get("number") == 1 and this.get("title") == f"Week 1 of {weeks} · {reveal['phases'][0]['label']}",
               str(this.get("title")))
         today = client.get("/app/api/v1/today", headers=auth).json()
         check("Today counts the weeks of the plan and heads it with the goal race",

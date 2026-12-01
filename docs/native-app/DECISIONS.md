@@ -2346,3 +2346,28 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   - cancel behaviour on both platforms (the sheet should close with nothing said);
   - no crash when Sharing is unavailable (the web export shows the quiet line, and the card still draws);
   - Expo Go loads both modules (they are in its bundled set), and a build without them still starts.
+
+## The plan frame (server): one table of weeks that every surface reads
+
+- **One function.** `garmin_mcp/domain/plan_frame.py` builds the frame: for every week 1..M its Monday, number, phase,
+  planned km, peak flag and race-week flag. Phases are the runs of equal labels, so they tile 1..M with no gap or
+  overlap. A plan made in the app (`from_built`) and a plan read from Garmin (`from_garmin`) both go through
+  `build_frame`; the Plan payload's week titles and numbers, `block`, the plan object (Plan, Today, the reveal),
+  Trends' week numbers, the watch diff's week labels and the Coach's context lines all read it.
+- **Race week is a flag, not a phase.** It is the last Taper week (the week holding the race day): the title says
+  "Week 20 of 20 · Race week", the phase stays Taper. A plan with no dated race has no race week and needs no Taper.
+- **The peak** is the week with the most km in Peak (in Build when there is no Peak, in any training week otherwise),
+  never the race week; a tie goes to the latest. It was the first week at the top distance, which put the 20-week
+  plan's peak in Build. A Garmin plan has no peak until every candidate week's distance is read.
+- **Garmin plans.** The weeks come from the first week read (or the plan's own start when its phase line names an
+  earlier one). A week's phase, in order of trust: the plan's own phase line (`phase_map`, additive on get_plan),
+  the calendar's bands laid on their real Mondays, the sessions' phase, then the weeks around it. A plan whose
+  workouts name no phase has none.
+- **Race day.** `race_day()` reads the first ten characters of a date; no time zone is ever applied. A timestamp
+  with a zone is refused by the plan inputs, never shifted. The wrong-weekday bug was not reproduced anywhere in
+  the server; it is held by tests under UTC, Europe/London (BST and GMT Sundays), Los Angeles and Auckland.
+- **Wire shape (additive).** `plan.frame`, `plan.raceWeek`, `plan.calendar [{n, start, phase, km}]`, and per phase
+  `ends`, `kmLow`, `kmHigh`, `purpose`; `block.phases[].purpose`. Corrected in place: `peakWeek`/`peakKm`, a Garmin
+  plan's phases, `block.phases[].focus` (now the one line of purpose, not the phase name), the week `title`
+  ("Week 7 of 20 · Build", "Before your plan", "After your plan") and Trends' `number` for past weeks.
+- **Purpose lines** live in `plan_frame.PURPOSE`; the app keeps an identical fallback table.

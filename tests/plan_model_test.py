@@ -1,0 +1,549 @@
+"""The plan frame: one plan model that Week, Block, Today, Trends and the Coach all read.
+
+What has to hold, for a 12-, a 20- and a 25-week plan (offline: no Garmin, no network, no model):
+
+- invariants of the frame: week numbers unique and consecutive 1..M; every week in exactly one phase;
+  phases contiguous with no gap or overlap; with a race, Taper last and the race the last week; the
+  peak in Peak (Build when there is no Peak) and the same number everywhere it is stated; the current
+  week from the runner's own today, 0 outside the plan;
+- a plan read from Garmin: whatever window of the calendar was read, the phases cover 1..M and end in
+  Taper, a week not read has no distance, and the peak is not shown until every candidate week is known;
+  the old windowed phases are shown to fail the same check;
+- one source: for a plan made in the app and one read from Garmin, the Plan payload's week numbers and
+  titles, its block, its plan object, Today's kicker, Trends' week numbers, the Coach's inputs and the
+  watch diff's labels all say what the frame says, for every week of the payload;
+- the race day: its weekday and date come from the date alone, the same under Europe/London in summer
+  (UTC+1) and winter (UTC), and under UTC, Los Angeles and Auckland; a timestamp is refused, never shifted;
+- the one line of purpose per phase lives in one place;
+- the fixture the app's twin is held to is what the engine writes.
+
+    .venv/bin/python tests/plan_model_test.py
+"""
+
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import json
+import os
+import secrets
+import sys
+import time
+from datetime import date, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+SCRATCH = Path(os.environ.get("TMPDIR", "/tmp")) / "garmin-plan-model-test"
+SCRATCH.mkdir(parents=True, exist_ok=True)
+
+from cryptography.fernet import Fernet  # noqa: E402
+
+os.environ["GARMIN_MCP_DB"] = str(SCRATCH / f"test-{secrets.token_hex(6)}.sqlite3")
+os.environ["GARMIN_MCP_SECRET"] = Fernet.generate_key().decode()
+os.environ["GARMIN_MCP_BASE_URL"] = "http://localhost"
+
+from garmin_mcp import clock, native, training_plan  # noqa: E402
+from garmin_mcp.domain import onboarding, plan_frame, proposal  # noqa: E402
+from garmin_mcp.domain.model import monday  # noqa: E402
+
+failures: list[str] = []
+
+
+def check(name: str, ok: bool, detail: str = "") -> None:
+    print(("ok   " if ok else "FAIL ") + name + ("" if ok else f"  ({detail})"))
+    if not ok:
+        failures.append(name)
+
+
+def fixtures_script():
+    spec = importlib.util.spec_from_file_location("domain_fixtures", ROOT / "scripts" / "domain_fixtures.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+FX = fixtures_script()
+RACE = date(2027, 4, 25)            # a Sunday, in British Summer Time
+PERSON = "plan-model-test"
+
+
+# -- plans -------------------------------------------------------------------------------------------
+
+def stored_plan(weeks: int) -> tuple[dict, plan_frame.PlanFrame]:
+    """A plan made in the app for the sample race: 12 weeks (made late January) or 20 (made in November)."""
+    imported = onboarding.import_summary(FX._persona_history(), FX.TODAY)
+    goal = dict(FX.SAMPLE_RACE)
+    made_on = {12: date(2027, 1, 29), 20: FX.TODAY}[weeks]
+    built = onboarding.build(imported["answers"], imported["basis"], made_on, goal, level="exp")
+    stored = {"answers": {**imported["answers"], "level": "exp"}, "basis": imported["basis"], "goal": goal, "level": "exp",
+              "made_on": made_on.isoformat(), "made_at": 1_700_000_000_000 + weeks, "label": "LM",
+              "starts": built.shape.start.isoformat(), "weeks": built.shape.weeks, "removed": []}
+    return stored, plan_frame.from_built(built, goal)
+
+
+def synthetic_25() -> plan_frame.PlanFrame:
+    plan, frame, _ = FX._synthetic_25()
+    return frame
+
+
+def raw_garmin_plan(today: date, *, ahead: int = 30, behind: int = 16, with_map: bool = False,
+                    session_phase: bool = True, unread_after: int | None = None) -> dict:
+    """get_plan's answer for the 25-week plan (Mon 2 Nov 2026 to Sun 25 Apr 2027), as the calendar gives it:
+    only the weeks within `behind` and `ahead` weeks of today hold sessions; the bands, week numbers and the
+    block's start are counted from the first of them. `unread_after`: from that plan week on, workouts not
+    read, so no distance."""
+    truth = synthetic_25()
+    first, last = max(1, truth.number(today) - behind), min(25, truth.number(today) + ahead)
+    window_one = truth.week(first).monday
+    weeks, sid = [], 1000
+    for n in range(first, last + 1):
+        fw = truth.week(n)
+        sessions = []
+        for d, share in ((1, 0.3), (3, 0.3), (6, 0.4)):
+            sid += 1
+            sessions.append({"date": (fw.monday + timedelta(days=d)).isoformat(), "day": "Tue", "name": f"Run {n} · LM",
+                             "type": "easy", "kind": "run", "status": "ahead" if fw.monday >= monday(today) else "done",
+                             "schedule_id": sid, "planned_km": round(fw.km * share, 1),
+                             **({"phase": fw.phase} if session_phase else {})})
+        week = {"week": n - first + 1, "starts": fw.monday.isoformat(), "sessions": sessions, "planned_km": float(fw.km)}
+        if unread_after and n >= unread_after:
+            week["unread"] = 3
+            week.pop("planned_km")
+        weeks.append(week)
+    bands = training_plan.phase_spans([{**w, "sessions": [s for s in w["sessions"]]} for w in weeks])
+    days = [s["date"] for w in weeks for s in w["sessions"]]
+    raw = {"weeks": weeks, "phases": bands or [], "starts": min(days), "ends": max(days),
+           "current_plan": {"label": "LM", "name": "London Marathon build", "starts": min(days), "ends": max(days),
+                            "weeks_total": (monday(date.fromisoformat(max(days))) - monday(date.fromisoformat(min(days)))).days // 7 + 1,
+                            "week": truth.number(today) - first + 1},
+           "races": [{"name": "London Marathon", "date": RACE.isoformat(), "tier": "goal", "distance_km": 42.195}],
+           "source": "calendar"}
+    if not bands:
+        raw.pop("phases")
+    if with_map:
+        # The plan's own "Phases: Base 1-8 | ..." line, counted from the plan's own start.
+        raw["phase_map"] = {"starts": truth.start.isoformat(),
+                            "phases": [{"label": p.name, "from_week": p.from_week, "to_week": p.to_week} for p in truth.phases]}
+    return raw
+
+
+# -- the invariants ----------------------------------------------------------------------------------
+
+def invariants(label: str, frame: plan_frame.PlanFrame, race: bool = True) -> None:
+    m = frame.total
+    numbers = [w.n for w in frame.weeks]
+    check(f"{label}: week numbers are unique and consecutive 1..{m}", numbers == list(range(1, m + 1)))
+    check(f"{label}: weeks are consecutive Mondays", all(w.monday.weekday() == 0 and w.monday == frame.start + timedelta(weeks=w.n - 1)
+                                                         for w in frame.weeks))
+    covered = [n for p in frame.phases for n in range(p.from_week, p.to_week + 1)]
+    check(f"{label}: every week is in exactly one phase, with no gap or overlap", covered == list(range(1, m + 1)),
+          str([(p.name, p.from_week, p.to_week) for p in frame.phases]))
+    check(f"{label}: each phase's weeks carry its name",
+          all(frame.week(n).phase == p.name for p in frame.phases for n in range(p.from_week, p.to_week + 1)))
+    check(f"{label}: phases run from the start's Monday to the Sunday of their last week",
+          all(p.starts == frame.week(p.from_week).monday and p.ends in (frame.week(p.to_week).monday + timedelta(days=6), frame.race_date)
+              for p in frame.phases))
+    if race:
+        check(f"{label}: Taper is the last phase and ends on the last week, which is the race week",
+              frame.phases[-1].name == "Taper" and frame.phases[-1].to_week == m and frame.race_week == m
+              and [w.n for w in frame.weeks if w.race] == [m] and frame.phases[-1].ends == frame.race_date)
+        check(f"{label}: the race day is in the last week", frame.at(monday(frame.race_date)) is frame.week(m))
+    names = [p.name for p in frame.phases]
+    home = "Peak" if "Peak" in names else "Build" if "Build" in names else None
+    peak = frame.peak_week
+    check(f"{label}: the peak week is in {home or 'a training week'}, once, and its km are that week's",
+          peak is not None and [w.n for w in frame.weeks if w.peak] == [peak] and not frame.week(peak).race
+          and (home is None or frame.week(peak).phase == home) and frame.peak_km == round(frame.week(peak).km),
+          f"{peak} {frame.peak_km}")
+    pool = [w for w in frame.weeks if w.phase == home and not w.race] if home else [w for w in frame.weeks if not w.race]
+    check(f"{label}: no week of its phase runs further than the peak week",
+          all(w.km <= frame.week(peak).km for w in pool), str([(w.n, w.km) for w in pool]))
+    check(f"{label}: km ranges are low to high and leave the race week out",
+          all(p.km_low <= p.km_high for p in frame.phases if p.km_low is not None)
+          and all(p.km_low is None or p.km_low >= min(w.km for w in frame.weeks if p.from_week <= w.n <= p.to_week and not w.race) - 0.5
+                  for p in frame.phases))
+    here = frame.start + timedelta(weeks=2, days=3)
+    check(f"{label}: the current week counts from the runner's today: 0 before the plan and after it",
+          frame.current(frame.start - timedelta(days=1)) == 0 and frame.current(frame.start) == 1 and frame.current(here) == 3
+          and frame.current(frame.week(m).monday) == m and frame.current(frame.week(m).monday + timedelta(days=6)) == m
+          and frame.current(frame.week(m).monday + timedelta(days=7)) == 0)
+    check(f"{label}: titles: 'Week n of M · Phase', Race week last, and the words for outside",
+          all(frame.week_label(w.n) == f"Week {w.n} of {m} · {'Race week' if w.race else w.phase}" for w in frame.weeks)
+          and frame.title_of(frame.start - timedelta(days=7)) == "Before your plan"
+          and frame.title_of(frame.start + timedelta(weeks=m)) == "After your plan")
+    check(f"{label}: numbers() holds every Monday of the plan", frame.numbers() == {w.monday: w.n for w in frame.weeks})
+
+
+def frame_checks() -> None:
+    cases = {}
+    for weeks in (12, 20):
+        stored, frame = stored_plan(weeks)
+        cases[weeks] = frame
+        check(f"a plan made in the app for {weeks} weeks has {weeks}", frame.total == weeks)
+        invariants(f"{weeks} weeks", frame)
+    invariants("25 weeks", synthetic_25())
+    check("the 20-week plan's peak is in Peak (week 17), not the first week at the top distance in Build (week 10)",
+          cases[20].peak_week == 17 and cases[20].week(10).km == cases[20].week(17).km and cases[20].week(17).phase == "Peak")
+    # A plan with no Peak phase: the peak is in Build. One with no race: any training week, no race week.
+    build_only = plan_frame.build_frame(start=date(2027, 2, 1), phases=["Base"] * 3 + ["Build"] * 3 + ["Taper"],
+                                        km=[30, 34, 38, 42, 46, 40, 30], race_date=date(2027, 3, 21))
+    check("a plan with no Peak phase has its peak in Build", build_only.peak_week == 5 and build_only.week(5).phase == "Build")
+    fit = plan_frame.build_frame(start=date(2027, 2, 1), phases=["Base"] * 3 + ["Build"] * 3, km=[30, 34, 38, 42, 46, 40])
+    check("a plan with no race has no race week and needs no Taper; its peak is a training week",
+          fit.race_week is None and not any(w.race for w in fit.weeks) and fit.peak_week == 5 and fit.phases[-1].name == "Build"
+          and fit.week_label(6) == "Week 6 of 6 · Build")
+    tie = plan_frame.build_frame(start=date(2027, 2, 1), phases=["Peak"] * 4 + ["Taper"], km=[80, 80, 60, 80, 50],
+                                 race_date=date(2027, 3, 7))
+    check("a tie for the most kilometres goes to the latest week", tie.peak_week == 4 and tie.peak_km == 80)
+    base_only = plan_frame.build_frame(start=date(2027, 2, 1), phases=["Base"] * 4, km=[20, 24, 28, 22])
+    check("a Base-only plan: any training week is the peak", base_only.peak_week == 3 and base_only.phases[0].name == "Base")
+    unknown = plan_frame.build_frame(start=date(2027, 2, 1), phases=["Base", "Build", "Peak", "Taper"],
+                                     km=[30, 40, None, 20], race_date=date(2027, 2, 28))
+    check("a candidate week whose distance is unknown means no peak, never a guess; its phase has no km range",
+          unknown.peak_week is None and unknown.peak_km is None and unknown.phases[2].km_low is None
+          and unknown.phases[1].km_low == 40)
+    short = plan_frame.build_frame(start=date(2027, 2, 1), phases=["Taper"], km=[40], race_date=date(2027, 2, 7))
+    check("a plan of only its race week has a peak that is not the race week's: none",
+          short.peak_week is None and short.phases[0].km_low is None)
+    check("a mismatch of weeks and distances is refused, not trimmed", _raises(
+        lambda: plan_frame.build_frame(start=date(2027, 2, 1), phases=["Base"], km=[1, 2])))
+    check("the start is taken to its Monday", plan_frame.build_frame(start=date(2027, 2, 3), phases=["Base"], km=[10]).start == date(2027, 2, 1))
+
+
+def _raises(fn) -> bool:
+    try:
+        fn()
+    except ValueError:
+        return True
+    return False
+
+
+# -- a plan read from Garmin -------------------------------------------------------------------------
+
+def old_windowed_phases(raw: dict) -> list[tuple[str, int, int]]:
+    """What native._summary used to print for a Garmin-led plan: the calendar's bands, as they were."""
+    return [(p["label"], p["from_week"], p["to_week"]) for p in raw.get("phases") or []]
+
+
+def garmin_checks() -> None:
+    truth = synthetic_25()
+    for label, today in (("week 1", date(2026, 11, 4)), ("week 12", date(2027, 1, 22)), ("week 23", date(2027, 4, 7))):
+        for how, kw in (("the calendar's bands", {}), ("the plan's own phase line", {"with_map": True}),
+                        ("sessions without phases and no line", {"session_phase": False, "with_map": True})):
+            for ahead in (30, 8):
+                raw = raw_garmin_plan(today, ahead=ahead, **kw)
+                season = plan_frame.season_of(raw)
+                frame = plan_frame.from_garmin(raw, season)
+                name = f"Garmin plan, today in {label}, read {ahead} weeks ahead, from {how}"
+                covered = [n for p in frame.phases for n in range(p.from_week, p.to_week + 1)]
+                check(f"{name}: phases cover 1..{frame.total} with Taper last",
+                      covered == list(range(1, frame.total + 1)) and frame.phases[-1].name == "Taper"
+                      and frame.race_week == frame.total, str([(p.name, p.from_week, p.to_week) for p in frame.phases]))
+                # From the first week read; from the plan's own start when its phase line names an earlier one.
+                first = truth.start if kw.get("with_map") else season["first_monday"]
+                check(f"{name}: week numbers run from the plan's first Monday and end on the race week",
+                      frame.start == first and frame.total == (monday(RACE) - first).days // 7 + 1
+                      and frame.at(monday(RACE)).n == frame.total and [w.n for w in frame.weeks] == list(range(1, frame.total + 1)))
+    # What it used to print: phases that stop where the calendar's sessions stop, and no Taper.
+    raw = raw_garmin_plan(date(2027, 1, 22), ahead=8)
+    season = plan_frame.season_of(raw)
+    old = old_windowed_phases(raw)
+    check("the old windowed phases fail the same check: they stop before week 25 and have no Taper",
+          old and old[-1][2] < season["total"] and old[-1][0] != "Taper", str(old))
+    frame = plan_frame.from_garmin(raw, season)
+    check("the frame fills the weeks not read from the weeks around them, and the race week is Taper",
+          [(p.name, p.from_week, p.to_week) for p in frame.phases][-2:] == [("Build", 9, 24), ("Taper", 25, 25)]
+          or frame.phases[-1].name == "Taper", str([(p.name, p.from_week, p.to_week) for p in frame.phases]))
+    # With the plan's own phase line the whole plan is right, far beyond what was read.
+    mapped = plan_frame.from_garmin(raw_garmin_plan(date(2027, 1, 22), ahead=8, with_map=True), season)
+    check("with the plan's own phase line, phases are the plan's: Base 8, Build 9, Peak 5, Taper 3 weeks",
+          [(p.name, p.from_week, p.to_week) for p in mapped.phases]
+          == [(p.name, p.from_week, p.to_week) for p in truth.phases])
+    # A week not read has no distance, and no peak is shown until every candidate week is known.
+    read = plan_frame.from_garmin(raw_garmin_plan(date(2027, 1, 22), ahead=30, with_map=True), season)
+    check("every week read: distances, the peak and its week match the plan",
+          read.peak_week == truth.peak_week and read.peak_km == truth.peak_km
+          and [round(w.km) for w in read.weeks] == [round(w.km) for w in truth.weeks])
+    part = raw_garmin_plan(date(2027, 1, 22), ahead=30, with_map=True, unread_after=20)
+    partial = plan_frame.from_garmin(part, season)
+    check("weeks whose workouts were not read have no distance; no peak is shown while a Peak week is unknown",
+          all(w.km is None for w in partial.weeks if w.n >= 20) and partial.peak_week is None and partial.peak_km is None
+          and partial.phases[2].km_low is None and partial.phases[0].km_low is not None, str(partial.peak_week))
+    nearer = plan_frame.from_garmin(raw_garmin_plan(date(2027, 1, 22), ahead=8, with_map=True), season)
+    check("weeks beyond the calendar read have none either", nearer.week(22).km is None and nearer.peak_week is None)
+    # The calendar read reaches back 16 weeks: late in a long plan the first week read is not week 1.
+    late = date(2027, 4, 7)
+    cut = raw_garmin_plan(late)
+    plain = plan_frame.from_garmin(cut, plan_frame.season_of(cut))
+    named = raw_garmin_plan(late, with_map=True)
+    whole = plan_frame.from_garmin(named, plan_frame.season_of(named))
+    check("late in a long plan, the plan's own phase line gives its real start: week 23 of 25, not week 17 of 19",
+          whole.start == truth.start and whole.total == 25 and whole.current(late) == 23 and plain.total < 25
+          and whole.week_label(23) == "Week 23 of 25 · Taper", f"{whole.total} {plain.total}")
+    # No phase named anywhere: one neutral tone, no phases, no invented Taper.
+    bare = raw_garmin_plan(date(2027, 1, 22), session_phase=False)
+    nameless = plan_frame.from_garmin(bare, plan_frame.season_of(bare))
+    check("a plan whose workouts name no phase has none: no phases, every week's phase None, still numbered",
+          nameless.phases == () and all(w.phase is None for w in nameless.weeks) and nameless.total == 25
+          and nameless.week_label(12) == "Week 12 of 25")
+    check("no plan to frame is None", plan_frame.from_garmin({}, None) is None)
+    # A label that returns after another is a reused workout's, not a step back.
+    odd = raw_garmin_plan(date(2027, 1, 22), with_map=False)
+    odd["weeks"][20]["sessions"][0]["phase"] = "Base"
+    again = plan_frame.from_garmin(odd, plan_frame.season_of(odd))
+    check("plans don't go back a phase: a Base session in a Peak week is not a Base week", again.week(21).phase != "Base"
+          or truth.week(21).phase == "Base")
+
+
+# -- one source --------------------------------------------------------------------------------------
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+async def _no_prediction(km):
+    return None
+
+
+native._garmin_prediction = _no_prediction
+
+
+def payload_for(plan: native.Plan, today: date) -> dict:
+    async def fake_plan(_today):
+        return plan
+
+    async def fake_device():
+        return {}
+
+    async def fake_runs(*_a):
+        return []
+
+    native._plan, native._device, native._runs_since = fake_plan, fake_device, fake_runs
+    return run(native.plan_payload(today))
+
+
+def one_source(label: str, plan: native.Plan, today: date) -> None:
+    frame = plan.frame
+    out = payload_for(plan, today)
+    this = monday(today)
+    summary, block = out["plan"], out["block"]
+    check(f"{label}: the plan object is the frame's: weeks, current week, race week, peak, race day",
+          (summary["weeks"], summary["currentWeek"], summary["raceWeek"], summary["peakWeek"], summary["peakKm"],
+           summary["raceDate"], summary["raceDay"], summary["start"], summary["frame"])
+          == (frame.total, frame.current(today), frame.race_week, frame.peak_week, frame.peak_km, frame.race_date.isoformat(),
+              plan_frame.race_day_words(frame.race_date), frame.start.isoformat(), 1))
+    check(f"{label}: one calendar row per week 1..M, with the frame's phase and km",
+          [(c["n"], c["start"], c["phase"], c["km"]) for c in summary["calendar"]]
+          == [(w.n, w.monday.isoformat(), w.phase, None if w.km is None else round(w.km)) for w in frame.weeks])
+    check(f"{label}: the plan object's phases are the frame's, with dates, km range and purpose",
+          [(p["name"], p["from"], p["to"], p["starts"], p["ends"], p["kmLow"], p["kmHigh"], p["purpose"]) for p in summary["phases"]]
+          == [(p.name, p.from_week, p.to_week, p.starts.isoformat(), p.ends.isoformat(), p.km_low, p.km_high, p.purpose)
+              for p in frame.phases])
+    check(f"{label}: the block's phases are the plan object's, and cover 1..M",
+          [(p["name"], p["from"], p["to"]) for p in block["phases"]] == [(p["name"], p["from"], p["to"]) for p in summary["phases"]]
+          and [n for p in block["phases"] for n in range(p["from"], p["to"] + 1)] == list(range(1, frame.total + 1))
+          and block["totalWeeks"] == frame.total and block["currentWeek"] == frame.current(today))
+    check(f"{label}: the block's peak line is the plan object's, and its week is inside Peak (Build without one)",
+          block["peak"] == (f"Peak week {summary['peakWeek']} · {summary['peakKm']} km" if summary["peakWeek"] else "")
+          and (not summary["peakWeek"] or frame.week(summary["peakWeek"]).phase == ("Peak" if any(p.name == "Peak" for p in frame.phases) else "Build")))
+    check(f"{label}: a phase's focus is its one line of purpose, never its name",
+          all(p["focus"] == (PURPOSE.get(p["name"]) or "") and p["purpose"] == PURPOSE.get(p["name"]) and p["focus"] != p["name"]
+              for p in block["phases"]))
+    weeks = out["weeks"]
+    check(f"{label}: five weeks, Monday first, from last week to three ahead",
+          [w["start"] for w in weeks] == [(this + timedelta(weeks=i)).isoformat() for i in range(-1, 4)])
+    for w in weeks:
+        m = date.fromisoformat(w["start"])
+        n = frame.number(m)
+        check(f"{label}: the week of {w['start']}: number {n or 0} and title '{frame.title_of(m)}' are the frame's",
+              w["number"] == (n or 0) and w["title"] == frame.title_of(m) and w["title"] == plan.frame.title_of(m))
+        if n:
+            check(f"{label}: Week {n} on the Week tab is 'Week {n} of {frame.total}' on Block for the same dates",
+                  w["title"].startswith(f"Week {n} of {block['totalWeeks']}") and block["totalWeeks"] == summary["weeks"]
+                  and next(p["name"] for p in block["phases"] if p["from"] <= n <= p["to"]) == frame.phase_of(m)
+                  or frame.week(n).race and w["title"] == f"Week {n} of {frame.total} · Race week")
+    kicker, _ = native._kicker_title(plan, today, summary)
+    n = frame.current(today)
+    check(f"{label}: Today's kicker says the week of the same plan",
+          (f"Week {n} of {frame.total}" in kicker) == bool(n))
+    rows = [r for r in native._load_rows(plan, today, [], PERSON)]
+    check(f"{label}: Trends' week numbers are the frame's for every week of its chart, past ones too",
+          rows and all(r.number == frame.number(r.starts) for r in rows), str([(str(r.starts), r.number) for r in rows][:4]))
+    session = next((v for w in weeks for d in w["days"] for v in d["sessions"] if v.get("detail")), None)
+    if session:
+        week = next(w for w in weeks if any(session in d["sessions"] for d in w["days"]))
+        inputs = native._plan_note_inputs(session, week, block, "Marathon", today)
+        check(f"{label}: the Coach's inputs hold the frame's week number, total and phases",
+              inputs["week"]["number"] == week["number"] and inputs["block"]["phases"] == [p.name for p in frame.phases]
+              and inputs["block"]["position"] == (f"Week {week['number']} of {frame.total}" if week["number"] else None))
+        if week["number"]:
+            check(f"{label}: a note keeps the key it had: 'Week n · Phase' in the old form",
+                  inputs["week"]["title"] == f"Week {week['number']} · {frame.phase_of(date.fromisoformat(week['start']))}",
+                  inputs["week"]["title"])
+    numbers = plan.numbers()
+    check(f"{label}: the watch diff's week labels are the frame's numbers for every Monday of the plan",
+          numbers == frame.numbers() and all(proposal_label(m, today, numbers) in (f"Week {n}", "This week", "Next week")
+                                              for m, n in numbers.items()))
+
+
+PURPOSE = plan_frame.PURPOSE
+
+
+def proposal_label(start: date, today: date, numbers: dict) -> str:
+    """proposal.week_label's rule, which is nested in its view: this week, next week, else the plan's number."""
+    if start == monday(today):
+        return "This week"
+    if start == monday(today) + timedelta(weeks=1):
+        return "Next week"
+    return f"Week {numbers[start]}" if start in numbers else start.strftime("%-d %b")
+
+
+def source_checks() -> None:
+    for weeks, today in ((12, date(2027, 3, 5)), (20, date(2027, 1, 22)), (20, date(2026, 11, 30)), (12, date(2027, 4, 22))):
+        stored, frame = stored_plan(weeks)
+        plan = native.Plan({}, stored, PERSON, today)
+        check(f"a plan made in the app ({weeks} weeks) leads, and its frame is the stored plan's", plan.leading == "stored"
+              and plan.frame.total == weeks and plan.frame.start == frame.start and plan.total_weeks() == weeks)
+        one_source(f"app plan, {weeks} weeks, today {today}", plan, today)
+    for label, today, kw in (("12 of 25", date(2027, 1, 22), {"with_map": True}), ("12 of 25 from bands", date(2027, 1, 22), {}),
+                             ("1 of 25", date(2026, 11, 4), {"with_map": True}), ("race week", date(2027, 4, 22), {"with_map": True})):
+        raw = raw_garmin_plan(today, **kw)
+        for s in raw["weeks"]:
+            pass
+        plan = native.Plan(raw, None, PERSON, today)
+        check(f"Garmin plan ({label}) leads and its frame is get_plan's", plan.leading == "garmin" and plan.frame.total == 25
+              and plan.total_weeks() == 25 and plan.frame.start == date(2026, 11, 2), f"{plan.frame.total} {plan.frame.start}")
+        one_source(f"Garmin plan, {label}", plan, today)
+    # Today and the Plan agree for the week the runner is in, before the plan, and after it.
+    stored, frame = stored_plan(20)
+    for today, expect in ((frame.start - timedelta(days=9), 0), (frame.start + timedelta(days=2), 1), (frame.race_date, 20),
+                          (frame.race_date + timedelta(days=1), 0)):
+        plan = native.Plan({}, stored, PERSON, today)
+        out = payload_for(plan, today)
+        check(f"today {today}: the plan object's current week is {expect}, as the frame's", out["plan"]["currentWeek"] == expect == frame.current(today))
+    # The phone's own date is the runner's today: the frame never reads the server's clock.
+    plan = native.Plan({}, stored, PERSON, frame.start + timedelta(weeks=6, days=2))
+    check("the week is counted from the day it is asked for, not from the server's day",
+          payload_for(plan, frame.start + timedelta(weeks=6, days=2))["plan"]["currentWeek"] == 7)
+
+
+# -- the race day ------------------------------------------------------------------------------------
+
+ZONES = ("UTC", "Europe/London", "America/Los_Angeles", "Pacific/Auckland")
+SUNDAYS = (("2027-04-25", "Sun 25 Apr", "BST"), ("2027-03-28", "Sun 28 Mar", "the changeover"),
+           ("2027-02-21", "Sun 21 Feb", "GMT"), ("2026-10-25", "Sun 25 Oct", "the changeover back"),
+           ("2027-10-31", "Sun 31 Oct", "GMT"))
+
+
+def race_day_checks() -> None:
+    for text, words, note in SUNDAYS:
+        d = plan_frame.race_day(text)
+        check(f"race day {text} ({note}) reads as {words}", d == date.fromisoformat(text) and plan_frame.race_day_words(d) == words)
+    check("Garmin's date and time text is its date: the first ten characters, no zone applied",
+          plan_frame.race_day("2027-04-25T00:00:00") == RACE and plan_frame.race_day("2027-04-25 09:30:00") == RACE
+          and plan_frame.race_day(None) is None and plan_frame.race_day("") is None and plan_frame.race_day("soon") is None)
+    original = os.environ.get("TZ")
+    try:
+        for zone in ZONES:
+            os.environ["TZ"] = zone
+            time.tzset()
+            for text, words, _ in SUNDAYS:
+                d = plan_frame.race_day(text)
+                stored = {"goal": {"name": "Spring marathon", "date": text, "km": 42.195}}
+                check(f"under TZ={zone}: {text} is {words}, its week's Monday and the plan object agree",
+                      plan_frame.race_day_words(d) == words and d.weekday() == 6
+                      and plan_frame.build_frame(start=d - timedelta(days=6), phases=["Taper"], km=[40],
+                                                 race_date=d).race_date.isoformat() == text and stored["goal"]["date"] == text)
+    finally:
+        if original is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = original
+        time.tzset()
+    # Through the engines, under the person's own clock (Europe/London): the reveal prints the real weekday.
+    imported = onboarding.import_summary(FX._persona_history(), FX.TODAY)
+    for text, words, note in SUNDAYS[:3]:
+        d = date.fromisoformat(text)
+        today = d - timedelta(weeks=14, days=3)
+        for zone in ("Europe/London", "Pacific/Auckland"):
+            token = clock.use(ZoneInfo(zone))
+            try:
+                goal = {"kind": "race", "name": "Spring marathon", "date": text, "km": 42.195, "target": None}
+                made = onboarding.reveal(imported["answers"], imported["basis"], today, goal, level="exp")
+                check(f"the reveal for a race on {text} ({note}) under {zone}: '{words}' in its title and plan object",
+                      made["title"] == f"Spring marathon, {words}" and made["plan"]["raceDay"] == words
+                      and made["plan"]["raceDate"] == text and made["plan"]["phases"][-1]["ends"] == text)
+            finally:
+                clock.reset(token)
+    # A timestamp is refused, never shifted to the day before: a BST local midnight is the day before in UTC.
+    for stamp in ("2027-04-24T23:00:00.000Z", "2027-04-25T00:00:00.000+01:00"):
+        try:
+            native._plan_inputs({"answers": {"avg_km": 40, "longest_km": 18, "days": 4, "level": "regular"},
+                                 "basis": {"raceKm": 10, "raceSeconds": 2700, "assumed": True},
+                                 "goal": {"name": "Spring marathon", "date": stamp, "km": 42.195}}, date(2027, 1, 4))
+            refused = False
+        except native.Refused:
+            refused = True
+        check(f"a race date with a time and a zone ({stamp}) is refused, not read as another day", refused)
+    clean = native._plan_inputs({"answers": {"avg_km": 40, "longest_km": 18, "days": 4, "level": "regular"},
+                                 "basis": {"raceKm": 10, "raceSeconds": 2700, "assumed": True},
+                                 "goal": {"name": "Spring marathon", "date": "2027-04-25", "km": 42.195}}, date(2027, 1, 4))
+    check("a plain race date is kept as it is", clean[2]["date"] == "2027-04-25")
+
+
+# -- purpose, words and the fixture -----------------------------------------------------------------
+
+def words_checks() -> None:
+    check("there is one line of purpose per phase kind, in one table", set(plan_frame.PURPOSE) == {"Base", "Build", "Peak", "Taper"}
+          and all(plan_frame.PURPOSE.values()) and len(set(plan_frame.PURPOSE.values())) == 4)
+    check("a label with no wording has no purpose (never its name echoed)",
+          plan_frame.build_frame(start=date(2027, 2, 1), phases=["Endurance"] * 2, km=[30, 32]).phases[0].purpose is None)
+    check("date ranges: within a month, across a month and across a year",
+          plan_frame.range_words(date(2027, 4, 19), RACE) == "19 to 25 Apr"
+          and plan_frame.range_words(date(2027, 3, 29), date(2027, 4, 4)) == "29 Mar to 4 Apr"
+          and plan_frame.week_range_words(date(2026, 12, 28)) == "28 Dec to 3 Jan"
+          and plan_frame.range_words(date(2027, 4, 5), RACE) == "5 to 25 Apr")
+    check("the week range the Plan tab prints is the frame's", native._range_words(date(2026, 12, 28)) == "28 Dec to 3 Jan")
+    check("the outside labels are the words for a Monday before and after", plan_frame.BEFORE == "Before your plan"
+          and plan_frame.AFTER == "After your plan")
+
+
+def fixture_checks() -> None:
+    saved = json.loads((ROOT / "garmin_mcp" / "domain" / "fixtures" / "plan_frames.json").read_text())["cases"]
+    now = json.loads(json.dumps(FX.plan_frames_case()))
+    check("the fixture the app's twin is held to is what the engine writes now", saved == now)
+    check("it holds a 12-, a 20- and a 25-week plan", [c["plan"]["weeks"] for c in saved["cases"]] == [12, 20, 25])
+    for c in saved["cases"]:
+        p = c["plan"]
+        names = {x["name"]: x for x in p["phases"]}
+        in_phase = next(x for x in p["phases"] if x["from"] <= p["peakWeek"] <= x["to"])
+        check(f"fixture {c['key']}: the peak week is inside Peak, the plan's phases tile 1..{p['weeks']} and Taper holds the race week",
+              in_phase["name"] == "Peak" and [n for x in p["phases"] for n in range(x["from"], x["to"] + 1)] == list(range(1, p["weeks"] + 1))
+              and names["Taper"]["to"] == p["weeks"] == p["raceWeek"] and p["frame"] == 1)
+        check(f"fixture {c['key']}: its checks cover every Monday and the Mondays before and after",
+              len(c["checks"]) == p["weeks"] + 2 and c["checks"][0]["n"] == 0 and c["checks"][-1]["n"] == 0
+              and [x["n"] for x in c["checks"][1:-1]] == list(range(1, p["weeks"] + 1)))
+    check("the fixture's race days are Sundays in every month of the year", all(
+        x["words"].startswith("Sun ") for x in saved["raceDays"]))
+
+
+def main() -> int:
+    frame_checks()
+    garmin_checks()
+    source_checks()
+    race_day_checks()
+    words_checks()
+    fixture_checks()
+    print()
+    if failures:
+        print(f"{len(failures)} failed: " + ", ".join(failures[:12]))
+        return 1
+    print("all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

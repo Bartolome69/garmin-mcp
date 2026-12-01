@@ -45,6 +45,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from . import server as server_mod
 from . import training_plan
+from .domain import plan_frame
 from .bounded import BoundedDict
 
 log = logging.getLogger(__name__)
@@ -847,10 +848,20 @@ class _Block:
             self.parts["phase"] = False
             return "Plan: calendar sessions only, so no block phase to name."
         monday = self.today - timedelta(days=self.today.weekday())
-        week_no = next((w.get("week") for w in plan.get("weeks") or [] if isinstance(w, Mapping)
-                        and w.get("starts") == monday.isoformat()), None) or cur.get("week")
-        phases = [p for p in plan.get("phases") or [] if isinstance(p, Mapping)]
-        label = next((p.get("label") for p in phases if week_no and (p.get("from_week") or 0) <= week_no <= (p.get("to_week") or 0)), None)
+        # The plan frame's week, total and phases (a week's place in the whole plan, as the app's Plan,
+        # Block and Today print it), not the calendar window's; without a plan to frame, as read.
+        frame = plan_frame.from_garmin(plan, plan_frame.season_of(plan)) if isinstance(plan, Mapping) else None
+        if frame:
+            week_no, total = frame.number(monday), frame.total
+            label = frame.phase_of(monday)
+            phases = [(p.name, p.from_week, p.to_week) for p in frame.phases]
+        else:
+            week_no = next((w.get("week") for w in plan.get("weeks") or [] if isinstance(w, Mapping)
+                            and w.get("starts") == monday.isoformat()), None) or cur.get("week")
+            found = [p for p in plan.get("phases") or [] if isinstance(p, Mapping)]
+            label = next((p.get("label") for p in found if week_no and (p.get("from_week") or 0) <= week_no <= (p.get("to_week") or 0)), None)
+            phases = [(p.get("label"), p.get("from_week"), p.get("to_week")) for p in found]
+            total = cur.get("weeks_total")
         if togo is not None and 0 <= togo <= 7:
             head = "race week"
         elif (str(label or "").lower() == "taper") or (togo is not None and 8 <= togo <= 14):
@@ -859,12 +870,11 @@ class _Block:
             head = f"{label} phase"
         else:
             head = "block phase not named"
-        total = cur.get("weeks_total")
         head += f", week {week_no} of {total}" if week_no and total else ""
         self.parts["phase"] = True
         line = f"Plan: {head}"
         if phases:
-            line += " (" + ", ".join(f"{p.get('label')} {p.get('from_week')}-{p.get('to_week')}" for p in phases) + ")"
+            line += " (" + ", ".join(f"{name} {a}-{b}" for name, a, b in phases) + ")"
         line += "."
         if plan.get("completed") is not None and plan.get("missed") is not None:
             line += f" Sessions so far: {plan['completed']} done, {plan['missed']} missed."
