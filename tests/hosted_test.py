@@ -34,6 +34,7 @@ os.environ["GARMIN_MCP_SECRET"] = Fernet.generate_key().decode()
 # Turn analytics on so the events can be checked; the network call is replaced
 # below, so nothing leaves the test.
 os.environ["GARMIN_MCP_POSTHOG_KEY"] = "phc_test_key"
+os.environ["GARMIN_MCP_EXTENDED_TOOLS"] = "on"  # off unless an account is listed (Dec 1); run on here
 os.environ.setdefault("GARMIN_EMAIL", "test@example.com")
 os.environ.setdefault("GARMIN_PASSWORD", "hunter2")
 
@@ -355,8 +356,11 @@ async def main() -> int:
               == {"get_crew": "Get crew week", "join_crew": "Join or start crew",
                   "update_crew": "Update crew", "leave_crew": "Leave crew"},
               str({n: hints[n].title for n in ("get_crew", "join_crew", "update_crew", "leave_crew")}))
-        check("all 30 tools are served, each titled",
-              len(hints) == 30 and all((a.title or "").strip() for a in hints.values()), str(len(hints)))
+        # Nov 30: 30 for everyone, and the eight grouped tools for the password route (a Garmin
+        # Connect session) on top, which these accounts have; extended_test.py covers who is offered them.
+        check("all 37 tools are served, each titled: 30, and the seven for the password route",
+              len(hints) == 37 and garmin_server.PASSWORD_ONLY <= set(hints)
+              and all((a.title or "").strip() for a in hints.values()), str(len(hints)))
 
         # Preview features, per account. Alice is on the list (written the way
         # a person types it); Bob is not. The plan view is everyone's now; the

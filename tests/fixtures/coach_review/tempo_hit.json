@@ -1,0 +1,1068 @@
+{
+ "id": "tempo_hit",
+ "intent": "A hit: three tempo reps inside the target, quicker than the last sessions of this kind at a lower heart rate, in a build week.",
+ "today": "2026-12-01",
+ "question": "How did my run on Tue 1 Dec (Tempo 3 x 2 km) go against the plan?",
+ "ask": {
+  "where": "run",
+  "context": {
+   "activity_id": 910000001,
+   "date": "2026-12-01"
+  }
+ },
+ "tools": {
+  "get_plan": {
+   "current_plan": {
+    "label": "SH",
+    "name": "Spring Half",
+    "starts": "2026-10-26",
+    "ends": "2027-01-17",
+    "weeks_total": 12,
+    "week": 6,
+    "goal": "Half marathon, 1:35:00, 17 January",
+    "method": "Three easy days, one quality day, one long run a week"
+   },
+   "source": "calendar",
+   "phases": [
+    {
+     "label": "Base",
+     "from_week": 1,
+     "to_week": 4,
+     "short": "Base weeks 1-4"
+    },
+    {
+     "label": "Build",
+     "from_week": 5,
+     "to_week": 8,
+     "short": "Build weeks 5-8"
+    },
+    {
+     "label": "Peak",
+     "from_week": 9,
+     "to_week": 10,
+     "short": "Peak weeks 9-10"
+    },
+    {
+     "label": "Taper",
+     "from_week": 11,
+     "to_week": 12,
+     "short": "Taper weeks 11-12"
+    }
+   ],
+   "races": [
+    {
+     "name": "Spring Half",
+     "distance_km": 21.1,
+     "target": "1:35:00",
+     "date": "2027-01-17",
+     "week": 12,
+     "day": 6,
+     "tier": "goal"
+    }
+   ],
+   "this_week": {
+    "planned": 40.5,
+    "done": 10.4,
+    "unit": "km",
+    "to_go": 30.1
+   },
+   "starts": "2026-10-26",
+   "ends": "2027-01-17",
+   "sessions_total": 12,
+   "completed": 6,
+   "missed": 0,
+   "remaining": 6,
+   "next_session": {
+    "date": "2026-12-02",
+    "day": "Wed",
+    "name": "Easy run 8 km · SH",
+    "type": "easy",
+    "sport": "run",
+    "kind": "run",
+    "status": "ahead",
+    "workout_id": 880000006,
+    "schedule_id": 770000006,
+    "planned_km": 8
+   },
+   "completion_percent": 100,
+   "review": {
+    "this_week_remaining": [
+     "Easy run 8 km · SH",
+     "Easy run 6 km · SH",
+     "Long run 16 km · SH"
+    ]
+   },
+   "for_the_assistant": "Answer in a sentence or two; the card is drawn for the user.",
+   "app": "https://example.invalid/app/#/plan",
+   "_card": "plan",
+   "how_to_adapt": "To move a session: unschedule_workout with its schedule_id, then schedule_workout.",
+   "weeks": [
+    {
+     "week": 3,
+     "starts": "2026-11-09",
+     "sessions": [
+      {
+       "date": "2026-11-10",
+       "day": "Tue",
+       "name": "Tempo 3 x 2 km · SH",
+       "type": "threshold",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000010,
+       "actual_km": 10.4,
+       "actual_pace": "4:50 /km",
+       "actual_bpm": 148,
+       "workout_id": 880000003,
+       "schedule_id": 770000003,
+       "planned_km": 10.5
+      }
+     ],
+     "done": 1,
+     "missed": 0,
+     "planned": 1,
+     "current": false,
+     "planned_km": 10.5,
+     "run_km": 10.4
+    },
+    {
+     "week": 4,
+     "starts": "2026-11-16",
+     "sessions": [
+      {
+       "date": "2026-11-17",
+       "day": "Tue",
+       "name": "Tempo 4 x 2 km · SH",
+       "type": "threshold",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000011,
+       "actual_km": 12.7,
+       "actual_pace": "4:44 /km",
+       "actual_bpm": 149,
+       "workout_id": 880000002,
+       "schedule_id": 770000002,
+       "planned_km": 10.5
+      }
+     ],
+     "done": 1,
+     "missed": 0,
+     "planned": 1,
+     "current": false,
+     "planned_km": 10.5,
+     "run_km": 12.7
+    },
+    {
+     "week": 5,
+     "starts": "2026-11-23",
+     "sessions": [
+      {
+       "date": "2026-11-24",
+       "day": "Tue",
+       "name": "Tempo 3 x 3 km · SH",
+       "type": "threshold",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000012,
+       "actual_km": 13.4,
+       "actual_pace": "4:38 /km",
+       "actual_bpm": 150,
+       "workout_id": 880000001,
+       "schedule_id": 770000001,
+       "planned_km": 10.5
+      },
+      {
+       "date": "2026-11-26",
+       "day": "Thu",
+       "name": "Easy run 8 km · SH",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000013,
+       "actual_km": 8.0,
+       "actual_pace": "5:30 /km",
+       "actual_bpm": 140,
+       "workout_id": 880000004,
+       "schedule_id": 770000004,
+       "planned_km": 8
+      },
+      {
+       "date": "2026-11-27",
+       "day": "Fri",
+       "name": "Long run 16 km · SH",
+       "type": "long",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000014,
+       "actual_km": 16.0,
+       "actual_pace": "5:35 /km",
+       "actual_bpm": 146,
+       "workout_id": 880000005,
+       "schedule_id": 770000005,
+       "planned_km": 16
+      }
+     ],
+     "done": 3,
+     "missed": 0,
+     "planned": 3,
+     "current": false,
+     "planned_km": 34.5,
+     "run_km": 37.4
+    },
+    {
+     "week": 6,
+     "starts": "2026-11-30",
+     "sessions": [
+      {
+       "date": "2026-12-01",
+       "day": "Tue",
+       "name": "Tempo 3 x 2 km · SH",
+       "type": "threshold",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000001,
+       "actual_km": 10.4,
+       "actual_pace": "4:46 /km",
+       "actual_bpm": 145,
+       "workout_id": 880000100,
+       "schedule_id": 770000012,
+       "planned_km": 10.5
+      },
+      {
+       "date": "2026-12-02",
+       "day": "Wed",
+       "name": "Easy run 8 km · SH",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000006,
+       "schedule_id": 770000006,
+       "planned_km": 8
+      },
+      {
+       "date": "2026-12-03",
+       "day": "Thu",
+       "name": "Easy run 6 km · SH",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000007,
+       "schedule_id": 770000007,
+       "planned_km": 6
+      },
+      {
+       "date": "2026-12-05",
+       "day": "Sat",
+       "name": "Long run 16 km · SH",
+       "type": "long",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000008,
+       "schedule_id": 770000008,
+       "planned_km": 16
+      }
+     ],
+     "done": 1,
+     "missed": 0,
+     "planned": 4,
+     "current": true,
+     "planned_km": 40.5,
+     "run_km": 10.4
+    },
+    {
+     "week": 7,
+     "starts": "2026-12-07",
+     "sessions": [
+      {
+       "date": "2026-12-08",
+       "day": "Tue",
+       "name": "Tempo 4 x 2 km · SH",
+       "type": "threshold",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000009,
+       "schedule_id": 770000009,
+       "planned_km": 11
+      },
+      {
+       "date": "2026-12-09",
+       "day": "Wed",
+       "name": "Easy run 8 km · SH",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000010,
+       "schedule_id": 770000010,
+       "planned_km": 8
+      },
+      {
+       "date": "2026-12-12",
+       "day": "Sat",
+       "name": "Long run 18 km · SH",
+       "type": "long",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000011,
+       "schedule_id": 770000011,
+       "planned_km": 18
+      }
+     ],
+     "done": 0,
+     "missed": 0,
+     "planned": 3,
+     "current": false,
+     "planned_km": 37,
+     "run_km": 0
+    }
+   ]
+  },
+  "get_activities": {
+   "count": 3,
+   "activities": [
+    {
+     "activity_id": 910000001,
+     "name": "Tempo 3 x 2 km",
+     "type": "running",
+     "start_local": "2026-12-01 09:10:33",
+     "distance_km": 10.2,
+     "duration": "53m 43s",
+     "pace_per_km": "5:16 /km",
+     "heart_rate": {
+      "average_bpm": 151,
+      "max_bpm": 163
+     }
+    },
+    {
+     "activity_id": 910000014,
+     "name": "Long run 16 km",
+     "type": "running",
+     "start_local": "2026-11-27 08:02:10",
+     "distance_km": 16.0,
+     "duration": "1h 29m 20s",
+     "pace_per_km": "5:35 /km",
+     "heart_rate": {
+      "average_bpm": 146,
+      "max_bpm": 158
+     }
+    },
+    {
+     "activity_id": 910000013,
+     "name": "Easy run 8 km",
+     "type": "running",
+     "start_local": "2026-11-26 07:40:12",
+     "distance_km": 8.0,
+     "duration": "44m 00s",
+     "pace_per_km": "5:30 /km",
+     "heart_rate": {
+      "average_bpm": 140,
+      "max_bpm": 152
+     }
+    }
+   ]
+  },
+  "get_readiness": {
+   "date": "2026-12-01",
+   "readiness": {
+    "score": 71.0,
+    "level": "High",
+    "message": "READY",
+    "recovery_time_hours": 14.0,
+    "factors": {
+     "sleep": "Good"
+    }
+   },
+   "training_status": {
+    "status": "Productive",
+    "acute_chronic_ratio": 1.05,
+    "ratio_status": "Optimal"
+   },
+   "hrv": {
+    "last_night_ms": 54.0,
+    "weekly_avg_ms": 52.0,
+    "balanced_range_ms": [
+     46.0,
+     60.0
+    ],
+    "status": "Balanced"
+   },
+   "resting_hr": {
+    "today": 48,
+    "seven_day_avg": 49
+   },
+   "sleep": {
+    "score": 82,
+    "total": "7h 42m 00s",
+    "overnight_hrv_ms": 54.0
+   },
+   "how_to_read": "Readiness is Garmin's own 0-100 call for today. Acute/chronic ratio near 1.0 is steady; above ~1.3 is a spike, below ~0.8 is undertraining. HRV below the balanced range with high stress and short sleep is the classic 'make today easy' pattern. Missing fields mean the watch was not worn overnight or the account's device does not report them."
+  },
+  "get_fitness": {
+   "race_predictions": {
+    "5k": {
+     "time": "19m 40s"
+    },
+    "10k": {
+     "time": "41m 10s"
+    },
+    "half_marathon": {
+     "time": "1h 31m 20s"
+    },
+    "marathon": {
+     "time": "3h 12m 00s"
+    }
+   },
+   "race_predictions_as_of": "2026-11-27",
+   "lactate_threshold": {
+    "heart_rate_bpm": 168,
+    "pace_per_km": "4:05 /km"
+   },
+   "vo2max": 54.0,
+   "zones": {
+    "heart_rate": {
+     "max_hr": 188,
+     "resting_hr": 48,
+     "zones": [
+      {
+       "zone": 1,
+       "bpm": [
+        95,
+        130
+       ]
+      },
+      {
+       "zone": 2,
+       "bpm": [
+        131,
+        150
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "get_activity_details": {
+   "activity_id": 910000001,
+   "summary": {
+    "activity_id": 910000001,
+    "name": "Tempo 3 x 2 km",
+    "type": "running",
+    "start_local": "2026-12-01 09:10:33",
+    "location": "Riverside",
+    "distance_km": 10.45,
+    "duration": "49m 50s",
+    "duration_seconds": 2990.0,
+    "moving_time": "49m 50s",
+    "pace_per_km": "4:46 /km",
+    "pace_per_mile": "7:40 /mi",
+    "avg_speed_kmh": 12.58,
+    "heart_rate": {
+     "average_bpm": 145.0,
+     "max_bpm": 169.0
+    },
+    "calories": 648.0,
+    "elevation_gain_m": 73.0,
+    "avg_cadence_spm": 172.0,
+    "training_effect": {
+     "aerobic": 3.1,
+     "anaerobic": 1.2
+    },
+    "vo2max": 54.0
+   },
+   "weather": {
+    "conditions": "Cloudy",
+    "temperature_c": 14.0,
+    "feels_like_c": 13.0,
+    "dew_point_c": 9.0,
+    "humidity_pct": 72.0,
+    "wind_kmh": 10,
+    "gusts_kmh": 16,
+    "wind_from": "SW",
+    "station": "Riverside station"
+   },
+   "shoes": {
+    "name": "Daily trainer",
+    "total_km": 412
+   },
+   "hr_zones": [
+    {
+     "zone": 1,
+     "time": "3m 00s"
+    },
+    {
+     "zone": 2,
+     "time": "28m 00s"
+    },
+    {
+     "zone": 3,
+     "time": "12m 00s"
+    },
+    {
+     "zone": 4,
+     "time": "5m 00s"
+    },
+    {
+     "zone": 5,
+     "time": "1m 00s"
+    }
+   ],
+   "reps": {
+    "count": 3,
+    "total_km": 6.0,
+    "time": "24m 20s",
+    "avg_hr": 161,
+    "avg_pace_per_km": "4:03 /km",
+    "fastest_pace_per_km": "4:03 /km",
+    "slowest_pace_per_km": "4:04 /km"
+   },
+   "splits_count": 7,
+   "splits": [
+    {
+     "split": 1,
+     "intensity": "warmup",
+     "distance_km": 2.0,
+     "duration": "11m 10s",
+     "pace_per_km": "5:35 /km",
+     "avg_hr": 126.0,
+     "max_hr": 132.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 2,
+     "intensity": "interval",
+     "distance_km": 2.0,
+     "duration": "8m 06s",
+     "pace_per_km": "4:03 /km",
+     "avg_hr": 160.0,
+     "max_hr": 166.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 3,
+     "intensity": "recovery",
+     "distance_km": 0.23,
+     "duration": "1m 30s",
+     "pace_per_km": "6:40 /km",
+     "avg_hr": 138.0,
+     "max_hr": 144.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 4,
+     "intensity": "interval",
+     "distance_km": 2.0,
+     "duration": "8m 06s",
+     "pace_per_km": "4:03 /km",
+     "avg_hr": 161.0,
+     "max_hr": 167.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 5,
+     "intensity": "recovery",
+     "distance_km": 0.23,
+     "duration": "1m 30s",
+     "pace_per_km": "6:40 /km",
+     "avg_hr": 139.0,
+     "max_hr": 145.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 6,
+     "intensity": "interval",
+     "distance_km": 2.0,
+     "duration": "8m 08s",
+     "pace_per_km": "4:04 /km",
+     "avg_hr": 163.0,
+     "max_hr": 169.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 7,
+     "intensity": "cooldown",
+     "distance_km": 2.0,
+     "duration": "11m 20s",
+     "pace_per_km": "5:40 /km",
+     "avg_hr": 132.0,
+     "max_hr": 138.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    }
+   ],
+   "inside": {
+    "km_splits": [
+     {
+      "km": 1,
+      "pace": "5:01"
+     },
+     {
+      "km": 2,
+      "pace": "5:02"
+     },
+     {
+      "km": 3,
+      "pace": "5:03"
+     },
+     {
+      "km": 4,
+      "pace": "5:04"
+     },
+     {
+      "km": 5,
+      "pace": "5:05"
+     },
+     {
+      "km": 6,
+      "pace": "5:06"
+     },
+     {
+      "km": 7,
+      "pace": "5:07"
+     },
+     {
+      "km": 8,
+      "pace": "5:08"
+     },
+     {
+      "km": 9,
+      "pace": "5:09"
+     },
+     {
+      "km": 10,
+      "pace": "5:10"
+     },
+     {
+      "km": 11,
+      "pace": "5:11"
+     }
+    ],
+    "laps": [
+     {
+      "lap": 1,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 2,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 3,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 4,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 5,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 6,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 7,
+      "hr_drift_bpm": 0
+     }
+    ]
+   },
+   "terrain": {
+    "ascent_m": 73,
+    "profile": "rolling"
+   },
+   "same_route": {
+    "runs": 6,
+    "note": "Run on this route six times this year"
+   },
+   "card": {
+    "type": "run",
+    "planned": "Tempo 3 x 2 km",
+    "week": "Week 6 of 12",
+    "verdict": "Hit all three reps on target. Heart rate held steady across them.",
+    "app_url": "https://example.invalid/app/#/run/910000001"
+   },
+   "share_image": "https://example.invalid/share/910000001.png",
+   "strava_caption": "Tempo 3 x 2 km, from Daash"
+  },
+  "get_workout": {
+   "880000100": {
+    "workout_id": 880000100,
+    "name": "Tempo 3 x 2 km · SH",
+    "sport": "running",
+    "estimated_duration": "56m 00s",
+    "estimated_distance_km": 10.5,
+    "main_target": "4:00–4:08/km",
+    "steps": [
+     {
+      "kind": "warmup",
+      "label": "Warm up",
+      "amount": "2 km"
+     },
+     {
+      "kind": "repeat",
+      "times": 3,
+      "steps": [
+       {
+        "kind": "interval",
+        "label": "Run",
+        "amount": "2 km",
+        "target": "4:00–4:08/km"
+       },
+       {
+        "kind": "recovery",
+        "label": "Recover",
+        "amount": "90 s"
+       }
+      ]
+     },
+     {
+      "kind": "cooldown",
+      "label": "Cool down",
+      "amount": "2 km"
+     }
+    ]
+   }
+  },
+  "splits": {
+   "910000012": {
+    "lapDTOs": [
+     {
+      "lapIndex": 1,
+      "distance": 2000.0,
+      "duration": 670.0,
+      "movingDuration": 670.0,
+      "elapsedDuration": 670.0,
+      "averageHR": 126.0,
+      "maxHR": 132.0,
+      "intensityType": "WARMUP",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 2,
+      "distance": 3000.0,
+      "duration": 738.0,
+      "movingDuration": 738.0,
+      "elapsedDuration": 738.0,
+      "averageHR": 162.0,
+      "maxHR": 168.0,
+      "intensityType": "INTERVAL",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 3,
+      "distance": 225.0,
+      "duration": 90.0,
+      "movingDuration": 90.0,
+      "elapsedDuration": 90.0,
+      "averageHR": 140.0,
+      "maxHR": 146.0,
+      "intensityType": "RECOVERY",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 4,
+      "distance": 3000.0,
+      "duration": 735.0,
+      "movingDuration": 735.0,
+      "elapsedDuration": 735.0,
+      "averageHR": 163.0,
+      "maxHR": 169.0,
+      "intensityType": "INTERVAL",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 5,
+      "distance": 225.0,
+      "duration": 90.0,
+      "movingDuration": 90.0,
+      "elapsedDuration": 90.0,
+      "averageHR": 141.0,
+      "maxHR": 147.0,
+      "intensityType": "RECOVERY",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 6,
+      "distance": 3000.0,
+      "duration": 732.0,
+      "movingDuration": 732.0,
+      "elapsedDuration": 732.0,
+      "averageHR": 164.0,
+      "maxHR": 170.0,
+      "intensityType": "INTERVAL",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 7,
+      "distance": 2000.0,
+      "duration": 680.0,
+      "movingDuration": 680.0,
+      "elapsedDuration": 680.0,
+      "averageHR": 132.0,
+      "maxHR": 138.0,
+      "intensityType": "COOLDOWN",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     }
+    ]
+   },
+   "910000011": {
+    "lapDTOs": [
+     {
+      "lapIndex": 1,
+      "distance": 2000.0,
+      "duration": 670.0,
+      "movingDuration": 670.0,
+      "elapsedDuration": 670.0,
+      "averageHR": 126.0,
+      "maxHR": 132.0,
+      "intensityType": "WARMUP",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 2,
+      "distance": 2000.0,
+      "duration": 492.0,
+      "movingDuration": 492.0,
+      "elapsedDuration": 492.0,
+      "averageHR": 163.0,
+      "maxHR": 169.0,
+      "intensityType": "INTERVAL",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 3,
+      "distance": 225.0,
+      "duration": 90.0,
+      "movingDuration": 90.0,
+      "elapsedDuration": 90.0,
+      "averageHR": 141.0,
+      "maxHR": 147.0,
+      "intensityType": "RECOVERY",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 4,
+      "distance": 2000.0,
+      "duration": 494.0,
+      "movingDuration": 494.0,
+      "elapsedDuration": 494.0,
+      "averageHR": 163.0,
+      "maxHR": 169.0,
+      "intensityType": "INTERVAL",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 5,
+      "distance": 225.0,
+      "duration": 90.0,
+      "movingDuration": 90.0,
+      "elapsedDuration": 90.0,
+      "averageHR": 141.0,
+      "maxHR": 147.0,
+      "intensityType": "RECOVERY",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 6,
+      "distance": 2000.0,
+      "duration": 496.0,
+      "movingDuration": 496.0,
+      "elapsedDuration": 496.0,
+      "averageHR": 164.0,
+      "maxHR": 170.0,
+      "intensityType": "INTERVAL",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 7,
+      "distance": 225.0,
+      "duration": 90.0,
+      "movingDuration": 90.0,
+      "elapsedDuration": 90.0,
+      "averageHR": 142.0,
+      "maxHR": 148.0,
+      "intensityType": "RECOVERY",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 8,
+      "distance": 2000.0,
+      "duration": 494.0,
+      "movingDuration": 494.0,
+      "elapsedDuration": 494.0,
+      "averageHR": 164.0,
+      "maxHR": 170.0,
+      "intensityType": "INTERVAL",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 9,
+      "distance": 2000.0,
+      "duration": 680.0,
+      "movingDuration": 680.0,
+      "elapsedDuration": 680.0,
+      "averageHR": 132.0,
+      "maxHR": 138.0,
+      "intensityType": "COOLDOWN",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     }
+    ]
+   },
+   "910000010": {
+    "lapDTOs": [
+     {
+      "lapIndex": 1,
+      "distance": 2000.0,
+      "duration": 670.0,
+      "movingDuration": 670.0,
+      "elapsedDuration": 670.0,
+      "averageHR": 126.0,
+      "maxHR": 132.0,
+      "intensityType": "WARMUP",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 2,
+      "distance": 2000.0,
+      "duration": 498.0,
+      "movingDuration": 498.0,
+      "elapsedDuration": 498.0,
+      "averageHR": 165.0,
+      "maxHR": 171.0,
+      "intensityType": "INTERVAL",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 3,
+      "distance": 225.0,
+      "duration": 90.0,
+      "movingDuration": 90.0,
+      "elapsedDuration": 90.0,
+      "averageHR": 143.0,
+      "maxHR": 149.0,
+      "intensityType": "RECOVERY",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 4,
+      "distance": 2000.0,
+      "duration": 498.0,
+      "movingDuration": 498.0,
+      "elapsedDuration": 498.0,
+      "averageHR": 165.0,
+      "maxHR": 171.0,
+      "intensityType": "INTERVAL",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 5,
+      "distance": 225.0,
+      "duration": 90.0,
+      "movingDuration": 90.0,
+      "elapsedDuration": 90.0,
+      "averageHR": 143.0,
+      "maxHR": 149.0,
+      "intensityType": "RECOVERY",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 6,
+      "distance": 2000.0,
+      "duration": 500.0,
+      "movingDuration": 500.0,
+      "elapsedDuration": 500.0,
+      "averageHR": 166.0,
+      "maxHR": 172.0,
+      "intensityType": "INTERVAL",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     },
+     {
+      "lapIndex": 7,
+      "distance": 2000.0,
+      "duration": 680.0,
+      "movingDuration": 680.0,
+      "elapsedDuration": 680.0,
+      "averageHR": 132.0,
+      "maxHR": 138.0,
+      "intensityType": "COOLDOWN",
+      "elevationGain": 5.0,
+      "averageRunCadence": 172.0
+     }
+    ]
+   }
+  }
+ },
+ "expect": {
+  "parts": [
+   "run",
+   "planned",
+   "actual",
+   "goal",
+   "phase",
+   "next",
+   "similar",
+   "readiness"
+  ],
+  "contains": [
+   "Spring Half",
+   "target 1:35:00",
+   "47 days to go",
+   "Build phase",
+   "week 6 of 12",
+   "Tempo 3 x 3 km",
+   "4:00-4:08",
+   "All 3 reps were inside the target range"
+  ],
+  "absent": [
+   "activity_id",
+   "workout_id",
+   "schedule_id",
+   "http",
+   "\"weeks\"",
+   "\"splits\"",
+   "\"inside\""
+  ],
+  "similar_count": 3,
+  "max_chars": 4500,
+  "verdict_hint": "Spot on: reps inside the range, faster than recent sessions at a lower heart rate. Fitness is moving the right way; keep the patience for the half."
+ }
+}

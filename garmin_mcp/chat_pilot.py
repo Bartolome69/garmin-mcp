@@ -46,7 +46,7 @@ from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
 from . import clock
-from . import crews
+from . import coach_review, crews, reply_guard
 from . import server as server_mod
 from . import store
 from .domain import workout as workout_rules
@@ -1085,7 +1085,7 @@ How to answer:
 - Lead with the reason: what the data shows. End with the choice the runner has. Never open with "Your call" or any verdict before the reason.
 - Use the tools for any figure, date or plan detail. Never make up numbers. Prefer one well-chosen call over many.
 - Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
-- Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. Never say it's done.
+- Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. A write tool's answer here is always "proposed": say proposed and that it waits for their Confirm. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If you are not sure whether something changed, say so once, briefly, at the end.
 - One change per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. Something that needs an id from an earlier change waits until that change is confirmed.
 - The plan's goal, block, races (with their targets) and Garmin's fitness markers are below. Use them before saying something isn't known. A session named like a race or a test (a "Half check", a "Tune-up half") is one of the plan's races or milestones: its target, if it has one, is listed with it. "Sessions so far" counts what's done against what was due, not the whole plan.
 - A run you propose with create_workout is shown step by step, exactly as it goes to the watch. Give every warm-up, cool-down and run step a "pace" or "hr", or "open": true when it is run by feel. Recoveries need none.
@@ -1309,19 +1309,72 @@ def _lines(fn: Any, *args: Any) -> list[str]:
         return []
 
 
-async def build_system(cfg: Mapping[str, Any], person: str | None = None) -> tuple[str, Any]:
-    """The compact system prompt, and the plan it read (kept for this request's summaries)."""
-    today = _today()
+async def read_context(cfg: Mapping[str, Any], person: str | None = None) -> coach_review.Held:
+    """What the system prompt is made of, read once: the plan, recent runs, readiness and fitness."""
     seconds = min(10, cfg["tool_timeout"])
     plan, activities, readiness = await asyncio.gather(
         _quietly(server_mod.get_plan(), seconds), _quietly(server_mod.get_activities(limit=6), seconds),
         _quietly(server_mod.get_readiness(), seconds))
     fitness = await _fitness_for(person, min(6, seconds))
-    context = "\n".join(_lines(_plan_lines, plan, today) + _lines(_activity_lines, activities)
-                        + _lines(_readiness_line, readiness) + _lines(_fitness_lines, fitness))
+    return coach_review.Held(plan, activities, readiness, fitness)
+
+
+def compose(held: coach_review.Held, today: date) -> str:
+    """The system prompt from what was read."""
+    context = "\n".join(_lines(_plan_lines, held.plan, today) + _lines(_activity_lines, held.activities)
+                        + _lines(_readiness_line, held.readiness) + _lines(_fitness_lines, held.fitness))
     when = f"{app_routes.DAY_NAMES[today.weekday()]} {today.day} {datetime(2000, today.month, 1).strftime('%B')} {today.year}"
     name = clock.zone_name()
-    return PROMPT.format(today=when, zone=f" ({name})" if name else "", context=context), plan
+    return PROMPT.format(today=when, zone=f" ({name})" if name else "", context=context)
+
+
+async def build_system(cfg: Mapping[str, Any], person: str | None = None) -> tuple[str, Any]:
+    """The compact system prompt, and the plan it read (kept for this request's summaries)."""
+    held = await read_context(cfg, person)
+    return compose(held, _today()), held.plan
+
+
+async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: str, ask: Mapping[str, Any] | None,
+                            starter: bool) -> tuple[str, Any, coach_review.Review | None]:
+    """The system prompt for this message: the usual one, and for a run review the review context
+    and the answer shape too, assembled here before the model is called (coach_review.py).
+
+    Returns (system, plan, review). review is None when the message is not a run review or no run
+    in the last few days matches it (the usual flow); a run that could not be read comes back as a
+    review that does not apply.
+    """
+    rv = coach_review.detect(text, ask, starter)
+    if rv is None:
+        system, plan = await build_system(cfg, person)
+        return system, plan, None
+    today = _today()
+    seconds = min(8, cfg["tool_timeout"])
+
+    def start(aid: int) -> asyncio.Task:
+        return asyncio.ensure_future(coach_review._quiet(coach_review.read_details(aid), seconds))
+
+    early = start(rv.activity_id) if rv.activity_id else None
+    try:
+        held = await read_context(cfg, person)
+        if rv.activity_id is None:
+            rv = coach_review.ReviewAsk(coach_review.resolve_latest(held.activities, today, text), rv.day, rv.how)
+            if rv.activity_id:
+                early = start(rv.activity_id)
+        base = compose(held, today)
+        if rv.activity_id is None:
+            # No run in the last few days matches what was typed: the usual flow, with no review structure
+            # laid over a question that may not be about a run at all.
+            return base, held.plan, None
+        raw = await coach_review.gather(rv, held, person=person, today=today, seconds=seconds, details=early)
+    except BaseException:
+        if early is not None and not early.done():
+            early.cancel()
+        raise
+    review = coach_review.build(raw, today)
+    if not review.applies:
+        # Not a run (a ride, a gym session) or unreadable: the usual flow, and the model can read it itself.
+        return base, held.plan, review
+    return base + "\n\n" + review.text + "\n\n" + coach_review.RUN_REVIEW_PROMPT, held.plan, review
 
 
 # -- the conversation as the model sees it --------------------------------------------
@@ -1337,7 +1390,9 @@ def _history(rows: list[dict[str, Any]], limit: int) -> list[dict[str, str]]:
             out.append({"role": "assistant", "text": text})
         elif row["role"] == "action":
             said = {"pending": "waiting for the runner to confirm", "running": "being made now",
-                    "done": "confirmed and done", "failed": "confirmed but Garmin refused it",
+                    "done": "confirmed and done, and read back to check",
+                    "done_unverified": "confirmed and accepted by Garmin, but not confirmed by reading it back",
+                    "failed": "confirmed but Garmin refused it",
                     "declined": "declined by the runner, nothing changed",
                     "expired": "expired, nothing changed"}.get(row["status"], row["status"])
             out.append({"role": "assistant", "text": f"[Proposed change: {text} Status: {said}.]"})
@@ -1367,6 +1422,8 @@ def _view(row: Mapping[str, Any]) -> dict[str, Any]:
         out["feedback"] = "up" if row["feedback"] > 0 else "down"
     if row["role"] == "action":
         out["tool"] = row.get("tool")
+        if row["status"] == "done_unverified":
+            out["status"] = "done"
         if row["status"] == "pending" and row.get("created_at", 0) < time.time() - ACTION_TTL:
             out["status"] = "expired"
         card = _card_workout(row) if out["status"] == "pending" else None
@@ -1414,10 +1471,15 @@ def ask_context(raw: Any) -> dict[str, Any]:
     return out
 
 
-def ask_note(where: str | None, context: Mapping[str, Any]) -> str:
-    """What the model is told about an ask, after the person's words: which run, session or week it's about."""
+def ask_note(where: str | None, context: Mapping[str, Any], held: bool = False) -> str:
+    """What the model is told about an ask, after the person's words: which run, session or week it's about.
+    `held`: the run has been read already and is in the system prompt, so the note says that, not how to read it."""
     bits = []
-    if context.get("activity_id"):
+    if context.get("activity_id") and held:
+        bits.append("a recorded run"
+                    + (f", recorded {context['date']}" if context.get("date") else "")
+                    + ". Its details are in the run block in the system prompt")
+    elif context.get("activity_id"):
         bits.append(f"the activity with activity_id {context['activity_id']}"
                     + (f", recorded {context['date']}" if context.get("date") else "")
                     + " (get_activity_details takes the id)")
@@ -1454,6 +1516,13 @@ class Turn:
         self.tools_used: list[str] = []
         self.usage: dict[str, Any] = {}
         self.seen: set[str] = set()
+        # A run review (coach_review.py): its block is in the system prompt, and the run's own read is held
+        # here so the model's call for it is answered from it, not from a second Garmin read.
+        self.review: coach_review.Review | None = None
+        self.held: dict[str, Any] | None = None
+        # The writes proposed in this turn, for the reply guard (reply_guard.py).
+        self.proposed_tools: set[str] = set()
+        self.guard = reply_guard.StreamGuard(lambda: frozenset(self.proposed_tools))
         self.assistant_id: int | None = None
         self.closed = False
         self.queue: asyncio.Queue[bytes | None] = asyncio.Queue()
@@ -1464,16 +1533,33 @@ class Turn:
     async def emit(self, event: str, data: Mapping[str, Any]) -> None:
         await self.queue.put(_sse(event, data))
 
+    def _put(self, text: str) -> None:
+        if text:
+            self.answer += text
+            self.queue.put_nowait(_sse("delta", {"text": text}))
+
     async def on_text(self, chunk: str) -> None:
+        """The model's text, a sentence at a time: a sentence that claims a completed write is held back
+        (reply_guard.py), so what the phone shows is what is saved."""
         if chunk:
-            self.answer += chunk
-            await self.emit("delta", {"text": chunk})
+            self._put(self.guard.feed(chunk))
+
+    def _cut(self) -> str:
+        """The status of a reply cut off: partial when something was said (what the guard still held is
+        sent first), failed when nothing was."""
+        self._drain()
+        return "partial" if self.answer else "failed"
+
+    def _drain(self) -> None:
+        """What the guard still holds of a sentence in the making, checked once and sent."""
+        self._put(self.guard.flush())
 
     def close(self, status: str) -> None:
         """Save the answer as it stands: done, partial (cut off) or failed. Once."""
         if self.closed or self.assistant_id is None:
             return
         self.closed = True
+        self._drain()
         latency = int((time.monotonic() - self.started) * 1000)
         total_in = self.input_tokens + self.cache_read + self.cache_write
         cost = estimate_cost(self.cfg, self.input_tokens, self.output_tokens, self.cache_read, self.cache_write)
@@ -1498,22 +1584,22 @@ class Turn:
             await self._run()
         except ProviderError as exc:
             log.warning("chat provider error (%s): %s", exc.code, exc)
-            self.close("partial" if self.answer else "failed")
+            self.close(self._cut())
             await self.emit("error", {"code": exc.code, "message": ERRORS.get(exc.code, ERRORS["provider"]),
                                       "usage": self.usage})
         except (asyncio.TimeoutError, httpx.TimeoutException):
-            self.close("partial" if self.answer else "failed")
+            self.close(self._cut())
             await self.emit("error", {"code": "timeout", "message": ERRORS["timeout"], "usage": self.usage})
         except httpx.HTTPError as exc:
             log.warning("chat provider unreachable: %s", type(exc).__name__)
-            self.close("partial" if self.answer else "failed")
+            self.close(self._cut())
             await self.emit("error", {"code": "provider", "message": ERRORS["provider"], "usage": self.usage})
         except asyncio.CancelledError:
-            self.close("partial" if self.answer else "failed")
+            self.close(self._cut())
             raise
         except Exception:  # noqa: BLE001 - one turn's failure is reported, never a hang
             log.exception("chat turn failed")
-            self.close("partial" if self.answer else "failed")
+            self.close(self._cut())
             await self.emit("error", {"code": "internal", "message": ERRORS["internal"], "usage": self.usage})
         finally:
             self.queue.put_nowait(None)
@@ -1527,10 +1613,33 @@ class Turn:
         user_id = store.chat_add(thread, self.person, "user", "sent", self.text, starter=self.starter)
         self.assistant_id = store.chat_add(thread, self.person, "assistant", "streaming", "", model=cfg["model"])
         await self.emit("start", {"user_id": user_id, "id": self.assistant_id})
-        system, plan = await asyncio.wait_for(build_system(cfg, self.user_token), max(1.0, self.left()))
+        # A reply may report a change that was confirmed and read back in the latest exchange (the actions
+        # after the last thing the runner said); any other claim of one is held back. A change Garmin took
+        # but that could not be read back is not "confirmed": a claim of it gets its own honest line.
+        latest: list[Mapping[str, Any]] = []
+        for r in reversed(earlier):
+            if r.get("role") == "user":
+                break
+            if r.get("role") == "action" and r.get("tool"):
+                latest.append(r)
+        self.guard.confirmed = frozenset(r["tool"] for r in latest if r.get("status") == "done")
+        self.guard.accepted = frozenset(r["tool"] for r in latest if r.get("status") == "done_unverified")
+        built = time.monotonic()
+        system, plan, self.review = await asyncio.wait_for(
+            build_turn_system(cfg, self.user_token, self.text, self.ask, self.starter), max(1.0, self.left()))
+        reviewing = bool(self.review and self.review.applies)
+        if self.review is not None:
+            # Counts and sizes only: no text, no ids.
+            _track("coach_run_review", {"source": "ask" if self.ask else "text", "applied": reviewing,
+                                        "resolved": self.review.activity_id is not None,
+                                        "parts": self.review.parts_text(), "ctx_chars": self.review.chars,
+                                        "similar_calls": self.review.similar_calls,
+                                        "latency_ms": int((time.monotonic() - built) * 1000)})
+        if reviewing and self.review.details is not None:
+            self.held = {"id": self.review.activity_id, "details": self.review.details}
         said = self.text
         if self.ask:
-            said = f"{said}\n\n{ask_note(self.ask.get('where'), self.ask.get('context') or {})}"
+            said = f"{said}\n\n{ask_note(self.ask.get('where'), self.ask.get('context') or {}, held=self.held is not None)}"
         history = _history(earlier, max(0, cfg["context_messages"] - 1)) + [{"role": "user", "text": said}]
         provider = make_provider(cfg, system, tool_specs(self.user_token), history)
         timeout = httpx.Timeout(cfg["provider_timeout"], connect=10.0)
@@ -1546,6 +1655,7 @@ class Turn:
                 self.cache_write += call.cache_write
                 if call.stop == "refusal" and not call.text:
                     await self.on_text("I can't help with that one.")
+                self._drain()
                 if not call.tools:
                     break
                 if self.input_tokens + self.cache_read + self.cache_write + self.output_tokens > cfg["max_request_tokens"]:
@@ -1559,6 +1669,15 @@ class Turn:
                     await self.on_text("\n\n")
             else:
                 await self.on_text("\n\n(I stopped there: too many steps for one message. Ask me to carry on.)")
+        self._drain()
+        held_back = self.guard.closing()
+        if held_back:
+            # A sentence claimed a change that didn't happen: it was never sent, and one honest line says so.
+            self._put(("\n\n" if self.answer else "") + held_back)
+            first = self.guard.claims[0]
+            _track("coach_unverified_claim", {"count": len(self.guard.claims), "kind": first.kind, "verb": first.verb,
+                                              "review": bool(self.review and self.review.applies),
+                                              "proposed": bool(self.proposed_tools)})
         self.answer = self.answer.strip()
         cut = call.stop in ("max_tokens", "length")
         self.close("partial" if cut else "done")
@@ -1591,6 +1710,10 @@ class Turn:
             return t["id"], json.dumps({"error": problem}), True
         if name in WRITES:
             return await self._propose(thread, t["id"], name, args, plan)
+        if name == "get_activity_details" and self.held and str(args.get("activity_id")).strip() == str(self.held["id"]):
+            # The run this review is about was read before the model was called: no second read.
+            _track("chat_tool_called", {"tool": name, "ok": True, "held": True})
+            return t["id"], _compact(name, self.held["details"], self.cfg["tool_result_chars"], _today()), False
         await self.emit("tool", {"name": name, "label": TOOL_LABELS.get(name, "Checking Garmin")})
         try:
             result = await asyncio.wait_for(_fn(name)(**args), max(1.0, min(self.cfg["tool_timeout"], self.left())))
@@ -1631,6 +1754,7 @@ class Turn:
         summary = await summarise(name, args, plan, preview)
         action_id = store.chat_add(thread, self.person, "action", "pending", summary, tool=name, args=args)
         _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True})
+        self.proposed_tools.add(name)
         await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending", **card})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees this on a card and taps Confirm or "
@@ -1683,8 +1807,317 @@ async def execute(name: str, args: Mapping[str, Any]) -> dict[str, Any]:
         return {"error": f"Garmin didn't take that ({type(exc).__name__})."}
 
 
-def _result_line(name: str, result: Mapping[str, Any]) -> str:
-    """What the thread says once a change has run, ids included so the model can use them next."""
+# -- reading a confirmed change back ------------------------------------------------------
+# "Done" was said on the write's own success. Now, after Confirm, the change is read back with the
+# matching read tool and the thread says what the read-back shows. The write is never run again: a
+# read-back that fails or times out says it could not be confirmed, and that is all.
+
+READBACK_SECONDS = 10
+
+
+class Check:
+    """What reading a change back showed: confirmed, differs, unreadable or unchecked."""
+
+    def __init__(self, status: str, detail: str = "", where: str = "Garmin") -> None:
+        self.status, self.detail, self.where = status, detail, where
+
+    @property
+    def verified(self) -> str:
+        return {"confirmed": "yes"}.get(self.status, self.status)
+
+
+def _gone(answer: Any) -> bool:
+    return isinstance(answer, Mapping) and bool(answer.get("error")) and "no workout" in str(answer["error"]).lower()
+
+
+def _on_day(card: Any, workout_id: Any = None, schedule_id: Any = None) -> bool | None:
+    """Whether a day's session card (get_session) holds this workout or schedule entry: True, False, or
+    None when the day has more than one session and the card can't say."""
+    if not isinstance(card, Mapping) or card.get("error"):
+        return None
+    main = card.get("session") if isinstance(card.get("session"), Mapping) else None
+    if card.get("rest") or not main:
+        return False
+    if (workout_id and str(main.get("workout_id")) == str(workout_id)) or (
+            schedule_id and str(main.get("schedule_id")) == str(schedule_id)):
+        return True
+    return None if card.get("also") else False
+
+
+def _same_name(a: Any, b: Any) -> bool:
+    return app_routes._display(a).strip().lower() == app_routes._display(b).strip().lower()
+
+
+async def _read(name: str, **kwargs: Any) -> Any:
+    fn = _fn(name)
+    if fn is None:
+        raise RuntimeError(f"no {name}")
+    return await fn(**kwargs)
+
+
+def _placed(card: Any, workout_id: Any, schedule_id: Any, day: str) -> Check:
+    found = _on_day(card, workout_id, schedule_id)
+    if found is None:
+        return Check("unreadable", "")
+    if found:
+        return Check("confirmed", f"it's on {_day_text(day)}")
+    return Check("differs", f"{_day_text(day)} doesn't show it")
+
+
+def _mmss_s(text: Any) -> int | None:
+    m = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*", str(text))
+    return int(m.group(1)) * 60 + int(m.group(2)) if m else None
+
+
+def _mid(values: list[float]) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+def _sent_steps(steps: Any) -> list[tuple] | None:
+    """The steps an update sent, as (kind, amount, target) leaves and ("repeat", times, [...]) groups;
+    None when they are not in the shape create_workout takes."""
+    if not isinstance(steps, list) or not steps:
+        return None
+    out: list[tuple] = []
+    for s in steps:
+        if not isinstance(s, Mapping):
+            return None
+        kind = str(s.get("type") or "").lower()
+        if kind == "repeat":
+            inner = _sent_steps(s.get("steps"))
+            if inner is None:
+                return None
+            out.append(("repeat", int(s.get("times") or 1), inner))
+            continue
+        if s.get("duration_seconds"):
+            amount: Any = ("t", float(s["duration_seconds"]))
+        elif s.get("distance_meters"):
+            amount = ("d", float(s["distance_meters"]))
+        elif s.get("until_lap"):
+            amount = ("lap", 0.0)
+        else:
+            amount = None
+        target: Any = None
+        if s.get("pace") is not None:
+            raw = s["pace"] if isinstance(s["pace"], (list, tuple)) else [s["pace"]]
+            mid = _mid([v for v in (_mmss_s(x) for x in raw) if v is not None])
+            target = ("pace", mid)
+        elif s.get("hr") is not None:
+            hr = s["hr"]
+            vals = [float(v) for v in hr if isinstance(v, (int, float))] if isinstance(hr, (list, tuple)) else []
+            target = ("hr", _mid(vals) if len(vals) == 2 else None)
+        elif s.get("power") is not None:
+            target = ("power", None)
+        out.append(("interval" if kind in ("interval", "other", "") else kind, amount, target))
+    return out
+
+
+def _read_steps(steps: Any) -> list[tuple] | None:
+    """The same shape from get_workout's steps: kind, "15 min" / "1 km" amounts, "4:00–4:10" targets."""
+    if not isinstance(steps, list) or not steps:
+        return None
+    out: list[tuple] = []
+    for s in steps:
+        if not isinstance(s, Mapping):
+            return None
+        if s.get("kind") == "repeat":
+            inner = _read_steps(s.get("steps"))
+            if inner is None:
+                return None
+            out.append(("repeat", int(s.get("times") or 1), inner))
+            continue
+        text, amount = str(s.get("amount") or ""), None
+        if m := re.fullmatch(r"([\d.]+) min", text):
+            amount = ("t", float(m.group(1)) * 60)
+        elif m := re.fullmatch(r"(\d+) s", text):
+            amount = ("t", float(m.group(1)))
+        elif m := re.fullmatch(r"(\d+):(\d{2})", text):
+            amount = ("t", int(m.group(1)) * 60 + int(m.group(2)))
+        elif m := re.fullmatch(r"([\d.]+) km", text):
+            amount = ("d", float(m.group(1)) * 1000)
+        elif m := re.fullmatch(r"([\d.]+) m", text):
+            amount = ("d", float(m.group(1)))
+        elif text == "until lap":
+            amount = ("lap", 0.0)
+        tgt, target = str(s.get("target") or "").replace("–", "-"), None
+        if m := re.fullmatch(r"(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})", tgt):
+            target = ("pace", (int(m.group(1)) * 60 + int(m.group(2)) + int(m.group(3)) * 60 + int(m.group(4))) / 2)
+        elif m := re.fullmatch(r"(\d+)-(\d+) bpm", tgt):
+            target = ("hr", (int(m.group(1)) + int(m.group(2))) / 2)
+        elif "bpm" in tgt or tgt.startswith("HR zone"):
+            target = ("hr", None)
+        elif tgt.endswith(" W"):
+            target = ("power", None)
+        out.append(("interval" if s.get("kind") in ("interval", "other") else str(s.get("kind")), amount, target))
+    return out
+
+
+def _steps_differ(sent: list[tuple], read: list[tuple], path: str = "") -> str | None:
+    """Where the steps read back are not the steps sent, or None when they match: the same structure, the same
+    amounts, the same kind of target, and a pace or heart rate target within a few seconds or beats."""
+    if len(sent) != len(read):
+        return f"it has {len(read)} steps{path}, not {len(sent)}"
+    for i, (a, b) in enumerate(zip(sent, read), 1):
+        if a[0] != b[0]:
+            return f"step {i} is a {b[0]}, not a {a[0]}"
+        if a[0] == "repeat":
+            if a[1] != b[1]:
+                return f"step {i} repeats {b[1]} times, not {a[1]}"
+            nested = _steps_differ(a[2], b[2], f" inside step {i}")
+            if nested:
+                return nested
+            continue
+        if a[1] is not None and b[1] is not None and (a[1][0] != b[1][0] or abs(a[1][1] - b[1][1]) > max(2.0, 0.02 * a[1][1])):
+            return f"step {i} lasts differently{'' if not path else path}"
+        if (a[2] is None) != (b[2] is None) or (a[2] and b[2] and a[2][0] != b[2][0]):
+            return f"step {i} has a different target{'' if not path else path}"
+        if a[2] and b[2] and a[2][1] is not None and b[2][1] is not None:
+            tolerance = 6.0 if a[2][0] == "pace" else 4.0
+            if abs(a[2][1] - b[2][1]) > tolerance:
+                return f"step {i} has a different {a[2][0]} target{'' if not path else path}"
+    return None
+
+
+async def _readback(name: str, args: Mapping[str, Any], result: Mapping[str, Any]) -> Check:
+    if name == "create_workout":
+        wid = result.get("workout_id")
+        got = await _read("get_workout", workout_id=int(wid)) if wid else None
+        if not isinstance(got, Mapping) or got.get("error"):
+            return Check("differs", "the workout isn't in your Garmin workouts")
+        if args.get("name") and not _same_name(got.get("name"), args.get("name")):
+            return Check("differs", f"it's saved as “{app_routes._display(got.get('name'))}”")
+        if result.get("schedule_error"):
+            return Check("differs", "it's saved, but not on the calendar")
+        if args.get("date"):
+            sched = result.get("scheduled") if isinstance(result.get("scheduled"), Mapping) else {}
+            day = str(sched.get("scheduled_for") or args["date"])
+            return _placed(await _read("get_session", date=day), wid, sched.get("schedule_id"), day)
+        return Check("confirmed", "it's in your Garmin workouts")
+    if name == "schedule_workout":
+        day = str(result.get("scheduled_for") or args.get("date"))
+        return _placed(await _read("get_session", date=day), args.get("workout_id"), result.get("schedule_id"), day)
+    if name == "unschedule_workout":
+        day = result.get("date") or args.get("date")
+        if not day:
+            return Check("unchecked")
+        card = await _read("get_session", date=str(day))
+        if not isinstance(card, Mapping) or card.get("error"):
+            return Check("unreadable")
+        still = (card.get("session") or {}).get("schedule_id") if isinstance(card.get("session"), Mapping) else None
+        gone_id = result.get("unscheduled") or args.get("schedule_id")
+        if gone_id and still and str(still) == str(gone_id):
+            return Check("differs", f"{_day_text(day)} still shows it")
+        return Check("confirmed", f"it's off {_day_text(day)}")
+    if name == "move_session":
+        target = str(result.get("date") or args.get("to"))
+        checked = _placed(await _read("get_session", date=target), None, result.get("schedule_id"), target)
+        if checked.status == "confirmed" and args.get("schedule_id"):
+            old = await _read("get_session", date=str(args.get("date")))
+            if _on_day(old, None, args.get("schedule_id")):
+                return Check("differs", f"{_day_text(args.get('date'))} still shows the old one")
+        return checked
+    if name == "update_workout":
+        got = await _read("get_workout", workout_id=int(args["workout_id"]))
+        if not isinstance(got, Mapping) or got.get("error"):
+            return Check("differs", "the workout can't be read back")
+        if args.get("name") and not _same_name(got.get("name"), args.get("name")):
+            return Check("differs", f"its name reads “{app_routes._display(got.get('name'))}”")
+        if args.get("description") and str(got.get("description") or "").strip() != str(args["description"]).strip():
+            return Check("differs", "its description reads differently")
+        if args.get("steps"):
+            # Steps are compared step by step: structure, amounts and targets. When they cannot be compared
+            # (nothing read back, or a shape this does not know), the change is not called confirmed.
+            sent, read = _sent_steps(args["steps"]), _read_steps(got.get("steps"))
+            if sent is None or read is None:
+                return Check("unchecked" if sent is None else "unreadable", "")
+            why = _steps_differ(sent, read)
+            if why:
+                return Check("differs", why)
+            return Check("confirmed", "its steps read back as sent")
+        if args.get("name") or args.get("description"):
+            return Check("confirmed", "the workout reads as changed")
+        return Check("unchecked")
+    if name == "delete_workout":
+        got = await _read("get_workout", workout_id=int(args["workout_id"]))
+        if _gone(got):
+            return Check("confirmed", "it's gone from your Garmin workouts")
+        return Check("differs", "it's still in your Garmin workouts") if isinstance(got, Mapping) and not got.get("error") \
+            else Check("unreadable")
+    if name == "create_plan":
+        label = ((result.get("current_plan") or {}) if isinstance(result.get("current_plan"), Mapping) else {}).get("label") \
+            or args.get("label")
+        made = (result.get("created") or {}).get("sessions_created") if isinstance(result.get("created"), Mapping) else None
+        if not label or made is None:
+            return Check("unchecked")
+        got = await _read("get_plan", label=str(label))
+        if not isinstance(got, Mapping) or got.get("error"):
+            return Check("differs", "the plan can't be read back")
+        have = got.get("sessions_total")
+        if have is None or int(have) != int(made):
+            return Check("differs", f"the calendar shows {have if have is not None else 'no'} sessions, not {made}")
+        return Check("confirmed", f"all {made} sessions are on the calendar")
+    if name == "remove_plan":
+        label = str(result.get("label") or args.get("label") or "")
+        got = await _read("get_plan", label=label)
+        if isinstance(got, Mapping) and got.get("error"):
+            # Only "there is no such plan" says it is gone; a timeout or an outage says nothing.
+            if re.match(r"\s*no plan\b", str(got["error"]), re.I):
+                return Check("confirmed", "it's off the calendar")
+            return Check("unreadable")
+        if not isinstance(got, Mapping):
+            return Check("unreadable")
+        ahead = sum(1 for sess in coach_review._sessions(got) if str(sess.get("date"))[:10] >= _today().isoformat())
+        return Check("confirmed", "it's off the calendar") if not ahead else Check("differs", f"{ahead} sessions are still on the calendar")
+    if name in ("join_crew", "leave_crew", "update_crew"):
+        mine = crews.mine()
+        if name == "join_crew":
+            just = result.get("just") if isinstance(result.get("just"), Mapping) else {}
+            ok = bool(mine) and (not just.get("crew") or mine.get("name") == just.get("crew"))
+            return Check("confirmed", "you're in the crew", "Daash") if ok else Check("differs", "you're not in that crew", "Daash")
+        if name == "leave_crew":
+            return Check("confirmed", "you're out of the crew", "Daash") if not mine else Check("differs", "you're still in a crew", "Daash")
+        if args.get("crew_name") is not None:
+            ok = bool(mine) and _crew_text(args["crew_name"], crews.CREW_NAME_MAX) == mine.get("name")
+            return Check("confirmed", "the crew has its new name", "Daash") if ok else Check("differs", "the crew's name is different", "Daash")
+        return Check("unchecked", "", "Daash")
+    return Check("unchecked")
+
+
+async def readback(name: str, args: Mapping[str, Any], result: Mapping[str, Any]) -> Check:
+    """Read a confirmed change back; never raises, never re-runs the write."""
+    try:
+        return await asyncio.wait_for(_readback(name, args, result), READBACK_SECONDS)
+    except Exception as exc:  # noqa: BLE001 - an unreadable change is said so, not guessed
+        log.info("chat read-back of %s failed: %s", name, type(exc).__name__)
+        return Check("unreadable", "", "Daash" if name in CREW_WRITES else "Garmin")
+
+
+def _checked_line(line: str, check: Check | None) -> str:
+    """The thread's line for a change, with what the read-back showed. A bare "Done." is only said
+    when it was read back and matched."""
+    if check is None:
+        return line
+    rest = line[len("Done."):].strip() if line.startswith("Done.") else line
+    who = check.where
+    if check.status == "confirmed":
+        return f"Done, and I checked it{' on Garmin' if who == 'Garmin' else ''}. {rest}".strip() if line.startswith("Done.") \
+            else f"{line} (Checked: {check.detail}.)"
+    if check.status == "differs":
+        return (f"{who} accepted the change, but reading it back shows something different: {check.detail}. "
+                f"Check your {'calendar' if who == 'Garmin' else 'crew'} before asking again. {rest}").strip()
+    if check.status == "unreadable":
+        return (f"{who} accepted the change, but I couldn't read it back just now to confirm it. "
+                f"Check your {'calendar' if who == 'Garmin' else 'crew'}. {rest}").strip()
+    return f"{who} accepted it. {rest}".strip() if line.startswith("Done.") else line
+
+
+def _result_line(name: str, result: Mapping[str, Any], check: Check | None = None) -> str:
+    """What the thread says once a change has run, ids included so the model can use them next.
+    With `check` (the read-back), what the read-back showed."""
+    return _checked_line(_plain_result_line(name, result), check)
+
+
+def _plain_result_line(name: str, result: Mapping[str, Any]) -> str:
     if name in ("join_crew", "update_crew", "leave_crew"):
         return _crew_result_line(name, result)
     if result.get("error"):
@@ -1847,16 +2280,22 @@ async def api_chat_action(request: Request) -> Response:
         # It may still have reached Garmin: said so, never retried on its own.
         result = {"error": "Garmin took too long to answer. Check your calendar before asking again."}
     ok = not (isinstance(result, dict) and result.get("error"))
-    line = _result_line(row["tool"], result if isinstance(result, dict) else {"error": "No answer from Garmin."})
-    store.chat_finish(action_id, "done" if ok else "failed")
+    result = result if isinstance(result, dict) else {"error": "No answer from Garmin."}
+    # Read back what the write says it did, so "Done" is only said for a change that is there.
+    check = await readback(row["tool"], row["args"] or {}, result) if ok else None
+    line = _result_line(row["tool"], result, check)
+    # "done" is the status of a change that was read back and matched; one Garmin took but that could not be
+    # confirmed is stored as done_unverified (the app shows it as done: its line says what the read-back found).
+    store.chat_finish(action_id, "failed" if not ok else "done" if check and check.status == "confirmed" else "done_unverified")
     # What happened goes in the thread too, so the model knows next time (and an id it can use).
     store.chat_add(store.chat_thread(person), person, "assistant", "done", line)
-    _track("chat_write_confirmed", {"tool": row["tool"], "ok": ok})
+    _track("chat_write_confirmed", {"tool": row["tool"], "ok": ok, "readback": check.verified if check else None})
     if ok and row["tool"] in ("create_workout", "schedule_workout", "move_session"):
         app_routes._watch_sent(f"chat_{row['tool']}", 1)
     if ok and row["tool"] == "create_plan":
         app_routes._watch_sent("chat_create_plan", len((row["args"] or {}).get("sessions") or []))
-    answer = {"id": action_id, "status": "done" if ok else "failed", "message": line, "refresh": ok}
+    answer = {"id": action_id, "status": "done" if ok else "failed", "message": line, "refresh": ok,
+              **({"verified": check.verified} if check else {})}
     return app_routes._json(answer if ok else {**answer, "error": line}, 200 if ok else 502)
 
 
