@@ -458,6 +458,54 @@ def _wait_for(pred, tries: int = 60):
     return pred()
 
 
+def test_burst_guard() -> None:
+    """Dec 1: one person's 33 get_activity_details in 15 seconds queued behind each other."""
+    SENT.clear()
+    hosted._BURSTS.clear()
+
+    def call(name: str, now: float, who: str = "tok-burst") -> bool:
+        try:
+            hosted._within_burst_guard(who, name, None, "ChatGPT", now=now)
+            return True
+        except hooks.Paused as said:
+            call.said = str(said)
+            return False
+
+    t0 = 5000.0
+    check("burst: twelve run lookups in 30 seconds go through", all(call("get_activity_details", t0 + i) for i in range(12)))
+    check("burst: the thirteenth is held, with a note that says what to do instead",
+          not call("get_activity_details", t0 + 13) and "Answer from the runs already read" in call.said
+          and "13 times in 30 seconds" in call.said, getattr(call, "said", ""))
+    blocked = [e for e in SENT if e.get("event") == "tool_burst_blocked"]
+    check("burst: tool_burst_blocked says the tool, count, limit and client, nothing else of the person",
+          blocked and blocked[-1]["properties"].get("tool") == "get_activity_details"
+          and blocked[-1]["properties"].get("count") == 13 and blocked[-1]["properties"].get("limit") == 12
+          and blocked[-1]["properties"].get("client") == "ChatGPT", str(blocked[-1:])[:300])
+    check("burst: a held call doesn't extend the pause, so it clears once the window has passed",
+          not call("get_activity_details", t0 + 20) and call("get_activity_details", t0 + 31.5))
+    check("burst: another person's lookups are untouched while this one is held",
+          call("get_activity_details", t0 + 14, who="tok-other"))
+    check("burst: other tools aren't limited here", all(call("get_activity_details_x", t0 + i) for i in range(40)))
+    before = hosted._before_tool_for("tok-wired", False, None, "ChatGPT")
+    held = 0
+    for _ in range(14):
+        try:
+            before("get_activity_details")
+        except hooks.Paused:
+            held += 1
+    check("burst: the start hook every call goes through holds the 13th and 14th", held == 2, held)
+    check("burst: a plan card looking again on its own isn't counted",
+          all(_card_refresh_call(call, t0 + 100 + i) for i in range(30)))
+
+
+def _card_refresh_call(call, now: float) -> bool:
+    token = server._CALL_META.set({server.AUTO_REFRESH: "auto"})
+    try:
+        return call("get_activity_details", now, who="tok-refresh")
+    finally:
+        server._CALL_META.reset(token)
+
+
 def test_end_to_end() -> None:
     flagged, other = _person("flagged@example.test"), _person("other@example.test")
     on_ids = {analytics.distinct_id(store.get_user(flagged).email_hash)}
@@ -547,7 +595,7 @@ def test_range_edge_cases() -> None:
 
 
 if __name__ == "__main__":
-    for test in (test_days_between, test_range_equals_per_day, test_args_shape, test_loop_guard,
+    for test in (test_days_between, test_range_equals_per_day, test_args_shape, test_loop_guard, test_burst_guard,
                  test_session_not_found, test_remove_plan_twice, test_remove_plan_after_garmin_app_delete,
                  test_unschedule, test_create_plan_inputs_and_questions, test_strength_and_update,
                  test_previous_failures_now_answer, test_create_plan_speed, test_activity_answer_kept,

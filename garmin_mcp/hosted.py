@@ -1096,6 +1096,42 @@ def _within_loop_guard(user_token: str, name: str, user: store.User | None = Non
     _SAME_TOOL[key] = recent
 
 
+# A burst of one expensive read (Dec 1): one ChatGPT person asked for 33 get_activity_details in
+# about 15 seconds on 29 Nov and every call queued behind the others, 14 s to 32 s each. The loop
+# guard above counts over three minutes and, for this tool, only from 50. Here a person gets a
+# dozen in 30 seconds, then a pause until the window clears, and the model is told to answer from
+# what it has and ask which runs to open. For everyone, whatever tools-v2 says.
+BURST_WINDOW = 30.0
+BURST_LIMITS = {"get_activity_details": 12}
+_BURSTS: dict[tuple[str, str], list[float]] = BoundedDict(20000)
+
+
+def _burst_note(name: str, count: int) -> str:
+    return (f"{name} was called {count} times in {int(BURST_WINDOW)} seconds, which is more than Garmin "
+            "can answer at once for one person. Daash is pausing it for a few seconds. Answer from the "
+            "runs already read, say which ones they were, and ask which others the user wants opened "
+            "before asking for more.")
+
+
+def _within_burst_guard(user_token: str, name: str, user: store.User | None = None, client: str | None = None,
+                        now: float | None = None) -> None:
+    """Count one call of a burst-limited tool; raise hooks.Paused past its limit in the window."""
+    limit = BURST_LIMITS.get(name)
+    if limit is None or _card_refresh():
+        return
+    now = time.monotonic() if now is None else now
+    key = (user_token, name)
+    recent = [t for t in _BURSTS.get(key, ()) if now - t < BURST_WINDOW]
+    if len(recent) >= limit:
+        _BURSTS[key] = recent
+        analytics.capture("tool_burst_blocked", (user.email_hash if user else None) or user_token, drop_empty({
+            "tool": name, "count": len(recent) + 1, "limit": limit, "client": client,
+            "ai_client": client, "window_s": int(BURST_WINDOW)}))
+        raise hooks.Paused(_burst_note(name, len(recent) + 1))
+    recent.append(now)
+    _BURSTS[key] = recent
+
+
 def _card_refresh() -> bool:
     """Whether the call being answered is the plan card looking again on its
     own (Nov 19), not the model: not counted as a call or timed as a plan."""
@@ -1114,6 +1150,7 @@ def _before_tool_for(user_token: str, alone: bool = False, user: store.User | No
     def before(name: str) -> float:
         # The loop guard first: a call it holds back isn't one of the 300.
         _within_loop_guard(user_token, name, user, client)
+        _within_burst_guard(user_token, name, user, client)
         _within_call_limit(user_token, user)
         now = time.monotonic()
         _STARTED.set(now)
