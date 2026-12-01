@@ -45,7 +45,7 @@ async function open(browser, { chat, device = "iPhone 13", history = [] }) {
     if (u.pathname === "/app/api/chat/action") {
       const b = JSON.parse(body);
       seen.actions.push(b);
-      return r.fulfill({ json: b.decision === "confirm" ? { id: b.id, status: "done", message: "Moved to Saturday. The watch follows at its next sync.", refresh: true }
+      return r.fulfill({ json: b.decision === "confirm" ? { id: b.id, status: "done", message: "Moved to Saturday. The watch follows at its next sync.", refresh: true, verified: "yes" }
         : { id: b.id, status: "declined", message: "Cancelled. Nothing changed." } });
     }
     if (u.pathname === "/app/api/chat/feedback") { seen.feedback.push(JSON.parse(body)); return r.fulfill({ json: { ok: true } }); }
@@ -108,6 +108,7 @@ async function open(browser, { chat, device = "iPhone 13", history = [] }) {
     check("the card says done, and what happened follows", (await page.textContent(".chat-action .kicker")).trim() === "Done"
       && (await page.textContent("#chat-log")).includes("Moved to Saturday"));
     check("the buttons are gone, so it can't be confirmed twice", (await page.$("[data-act=confirm]")) === null);
+    check("the toast says Done because the change was read back and matched", (await page.textContent("#toast")).startsWith("Done. Your plan is updated."), await page.textContent("#toast"));
     await page.click("[data-fb=up]");
     await page.waitForTimeout(300);
     check("thumbs up is sent and shown", seen.feedback[0] && seen.feedback[0].id === 12 && seen.feedback[0].value === "up"
