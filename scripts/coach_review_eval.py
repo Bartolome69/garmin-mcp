@@ -139,7 +139,7 @@ async def assemble(fx: dict[str, Any]) -> dict[str, Any]:
     today, held, ask = today_of(fx), held_of(fx), fx.get("ask")
     review = coach_review.build(await gather_raw(fx), today)
     base = chat_pilot.compose(held, today)
-    system = base + "\n\n" + coach_review.RUN_REVIEW_PROMPT + "\n\n" + review.text
+    system = base + "\n\n" + review.text + "\n\n" + coach_review.RUN_REVIEW_PROMPT
     user = fx["question"]
     if ask:
         user += "\n\n" + chat_pilot.ask_note(ask.get("where"), ask.get("context") or {}, held=True)

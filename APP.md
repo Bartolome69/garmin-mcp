@@ -409,7 +409,7 @@ Code in `garmin_mcp/chat_pilot.py`; the tab in `app.js` under "Chat (pilot)".
     characters, lap reads, latency. No text, no ids.
   - *The answer*: one verdict sentence and why it matters in this phase, two or
     three interpreting bullets, "One thing to work on:", "What's next:", under
-    about 180 words, never the numbers listed back (`RUN_REVIEW_PROMPT`).
+    about 180 words (the prompt asks for fewer, as small models run long), never the numbers listed back: a budget of five figures in the whole answer, none in "What's next" (`RUN_REVIEW_PROMPT`, placed after the run block so it is the last thing the model reads).
     Uncertainty is said once, briefly, last.
   - *Units*: km, like the rest of the chat; a person on miles gets km figures.
   - *The native app's run debrief* (`coach_lines.py`, surface `run`, with its own

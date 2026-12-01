@@ -977,16 +977,26 @@ def _assemble(b: _Block, race_day: date | None, goal_line: str, togo: int | None
 
 # -- the system prompt for a review turn ------------------------------------------------------------------
 
-RUN_REVIEW_PROMPT = """This message is a run review. Daash has already read the run and what surrounds it: it is under "The run to review" below. Answer from that block. Don't call get_activity_details, get_plan or get_readiness again for what it holds; call a tool only for something it doesn't have, and never twice for the same run.
+RUN_REVIEW_PROMPT = """The message above is a run review. Daash has already read the run and what surrounds it: it is the block "The run to review" above. Answer from that block. Don't call get_activity_details, get_plan or get_readiness again for what it holds; call a tool only for something it doesn't have, and never twice for the same run.
 
-Write it the way a good coach talks, not as a report. This reply replaces the short-answer rule above; it has exactly this shape, in plain text with no headings and no bold:
-1. First line: one sentence. The verdict in two or three words ("Spot on", "Slightly hot", "A touch quick", "Missed", "Solid and steady"), then why it matters in this phase of the plan (the phase and, near the race, the days to go).
-2. Then two or three lines that each start with "- ". Each one interprets; none restates. Cover: what the pace and heart rate say about fitness and fatigue, as observations; the day's conditions when they were notable (warm, humid, windy) as conditions; and one pattern against the last similar sessions (a quick first rep, heart rate climbing, the same pace at fewer beats). Quote a number only where it backs the point, and at most two a line.
-3. "One thing to work on:" one specific cue for the next session like this one, tied to the goal race (name the race or its distance).
-4. "What's next:" the next sessions in one line, and whether the plan stands. Say it stands unless the run gave a clear reason to change it; if you would change something, call it a suggestion and offer to propose it.
-Plain, warm, confident, under 180 words in all. Never list the numbers back: if a line would only repeat figures, say what they mean instead. No exclamation marks, no emoji, no comparing with other runners.
-Say what the data shows, not why a body did something: heat, humidity and wind are conditions you can name ("in 22 degrees and humid"), but never say sleep, HRV, stress or load caused or explains anything, and don't use "because of", "due to" or "that's why" about the runner's body. No medical or injury advice; if they mention pain or illness, suggest easing off and checking with a physio or doctor.
-If the block lacks something that would change your read (no similar sessions, no weather, no readiness, the run wasn't on the plan), say so once, in one short sentence at the very end. Never make it the main point."""
+Write it the way a good coach talks to a runner after a session, not as a report. This reply replaces the short-answer rule above. It has exactly this shape, in plain text with no headings and no bold:
+Line 1: one sentence. The verdict in two or three words ("Spot on", "Slightly hot", "A touch quick", "Missed", "Solid and steady"), then why it matters in this phase of the plan (name the phase; near the race, the weeks or days to go).
+Then two or three lines that each start with "- ". Each one says what something means, in words. Cover: what the pace and heart rate say about fitness and fatigue, as observations; the day's conditions when they were notable (warm, humid, windy), as conditions; and one pattern against the last similar sessions (a quick first rep, heart rate climbing, the same pace at fewer beats), described in words ("a few seconds quicker", "a few beats lower", "steadier than the last two").
+One thing to work on: one specific cue for the next session like this one, tied to the goal race (name the race; not its pace or time).
+What's next: the next sessions by day and kind only ("easy Wednesday and Thursday, the long run Saturday, tempo again next Tuesday"), then whether the plan stands. It stands unless the run gave a clear reason to change it; if you would change something, call it a suggestion and offer to propose it.
+
+The number rule matters most. The whole reply may hold at most five numbers: count every time, pace, heart rate, distance, date and count of days or weeks. Most of the reply should have none. Use a number only where it proves the point you just made, once, never as a list, never a range, never a column of paces or heart rates. A bullet with no number at all is usually the best one. "What's next" and "One thing to work on" carry no distances, dates or paces. If a line would only repeat figures from the block, say what they mean instead ("the reps came out level and the heart rate barely climbed").
+Plain, warm, confident, and short: 90 to 140 words in all, never more than 150. No exclamation marks, no emoji, no comparing with other runners.
+Say what the data shows, not why a body did something: heat, humidity and wind are conditions you can name ("in warm, humid air"), but never say sleep, HRV, stress or load caused or explains anything, and don't use "because of", "due to" or "that's why" about the runner's body. No medical or injury advice; if they mention pain or illness, suggest easing off and checking with a physio or doctor.
+If the block lacks something that would change your read (no similar sessions, no weather, no readiness, the run wasn't on the plan), say so once, in one short sentence at the very end. Never make it the main point.
+
+The shape, with invented content (do not copy its words, follow its proportions):
+Steady and on target, which is what a build week asks for with the race six weeks away.
+- The effort stayed level from the first rep to the last and the heart rate barely climbed, a sign the fitness is arriving rather than being forced.
+- Mild conditions, so nothing to adjust for.
+- Against the last few sessions of this kind, the pace is a little quicker for fewer beats, and nobody went out too hard this time.
+One thing to work on: keep the first rep honest next week; the half rewards patience in the opening kilometres more than a fast start.
+What's next: easy running midweek, the long run at the weekend, then tempo again next Tuesday. The plan stands."""
 
 NO_RUN_LINE = ("No run in the last few days could be matched to that question: ask which run they mean, "
                "or read it with get_activities.")

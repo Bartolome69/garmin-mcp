@@ -1263,7 +1263,7 @@ async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: st
         base = compose(held, today)
         if rv.activity_id is None:
             review = coach_review.Review(text=coach_review.unmatched_block(), parts={"run": False, "resolved": False})
-            return base + "\n\n" + coach_review.RUN_REVIEW_PROMPT + "\n\n" + review.text, held.plan, review
+            return base + "\n\n" + review.text + "\n\n" + coach_review.RUN_REVIEW_PROMPT, held.plan, review
         raw = await coach_review.gather(rv, held, person=person, today=today, seconds=seconds, details=early)
     except BaseException:
         if early is not None and not early.done():
@@ -1273,7 +1273,7 @@ async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: st
     if not review.applies:
         # Not a run (a ride, a gym session) or unreadable: the usual flow, and the model can read it itself.
         return base, held.plan, review
-    return base + "\n\n" + coach_review.RUN_REVIEW_PROMPT + "\n\n" + review.text, held.plan, review
+    return base + "\n\n" + review.text + "\n\n" + coach_review.RUN_REVIEW_PROMPT, held.plan, review
 
 
 # -- the conversation as the model sees it --------------------------------------------
