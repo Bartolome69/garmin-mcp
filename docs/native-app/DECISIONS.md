@@ -2258,3 +2258,91 @@ what Garmin receives; round-trip tests over 15+ real sessions. Server half: `gar
   workout editor (before: the "Type it how you'd say it" text builder). Android-only details (the Material 3 tab
   bar with labels, the native switch) cannot be shown on the web build. The web build draws the tab bar over the
   top of the screen; that is the browser's, not the phone's.
+
+## Milestone 15: share an upcoming workout as an image
+
+The owner asked for a share button on upcoming workouts that sends a clean image of what they are doing, for when
+friends ask "what run are you doing tomorrow". The web app has the same feature on its own branch
+(`claude/share-session-web`); the two follow one spec for the words and the layout.
+
+- **What it shares.** One upcoming session as a portrait 1080 x 1350 PNG (4:5): the day ("Tomorrow · Tue 1 Dec",
+  "Today · ...", or the weekday and date), the title, the type chip (colour and its word), distance and time ("11 km",
+  "about 56 min"), the shape bar, and up to six step lines in plain words ("Warm-up 15 min easy", "5 × 1 km hard",
+  "2 min jog between", "Cool-down 10 min easy"), and a small "Daash" wordmark. No name, email, account, place,
+  readiness, health data or watch status. A race is shared as the race ("Race: " is dropped from the title); a rest
+  day, a recorded run and a day that has passed have no Share.
+- **Where the buttons are.** Session detail: "Share" in the header row, beside the type chip (it did not need a row of
+  its own, so the 10-rep session still fits). Today: "Share" in the session card's header row, and "Share tomorrow's
+  run" (or "session" for strength and other) under the session or rest card when tomorrow is planned in the week
+  strip. All are tonal or secondary: the screen's one red fill is untouched. Nothing in the confirm or send flows.
+  On Today the card's Share has a -10 pt vertical margin, so it is a full-height target that adds no height to the
+  card (a plain 44 pt button in the header row pushed This week 17 pt past the fold; `npm run layout` passes).
+- **One route, in the plan stack.** `(tabs)/plan/share` (`?id=` a session, or `?date=` the planned session that day,
+  and `?where=session|today|tomorrow`). It lives in the plan stack because it reads the plan the stack holds; Today
+  reaches it the way it reaches `/plan/session/[id]`. A modal on iOS and a card on Android, because the content is
+  tall and scrolls (a fit-to-contents sheet would collapse its ScrollView). Missing sessions say "This session isn't
+  in your plan any more", a plan that has not loaded shows the skeleton.
+- **The picture is drawn from a captured view, on the phone.** `features/share/ShareCard.tsx` is plain View and Text
+  at a fixed 360 x 450 pt (a third of the spec, every spec number times 1/3), captured by `react-native-view-shot` at
+  1080 x 1350 and handed to the system share sheet with `expo-sharing`. No server draws it and nothing is uploaded:
+  only what the person picks in the share sheet leaves the phone.
+- **The card does not follow the phone.** Fixed-size text (`allowFontScaling={false}`, `maxFontSizeMultiplier={1}`):
+  at 200% text the screen reflows and the picture does not. This is deliberate; the smoke test's fixed-height check
+  treats a multiplier of 1 as such. Its colours come straight from `theme/tokens` by the Look chosen (Dark by
+  default, Light as the alternative), so the picture is the same under either phone appearance and needs no new
+  colour literal. Intervals use the tempo amber here (all hard sessions share one colour, as on the web image), not
+  the pink the app's own bar uses for intervals. The bar and the chip are the card's own, not `StructureBar` and
+  `TypeChip` (those use the app's text and 10 pt bars) and follow the same colour story: work in the type colour,
+  easy, warm-up and cool-down in the easy colour (the long colour in a long run), recoveries in the button grey.
+- **The sheet.** The card scaled to the window's width by a transform on a wrapper (the card itself, which is what
+  is captured, stays 360 x 450), "Include paces" (a switch row; only when the session has pace, heart-rate or power
+  targets; default on; off removes every pace, heart-rate and power number from the lines, the title and the
+  accessibility label), Look (Dark, Light; a radio group), Share (tonal, icon), Close. Neither choice is remembered.
+  The card is one image to a screen reader, labelled with its words ("Tomorrow, Tue 1 Dec. Intervals 5 × 1 km.
+  Intervals. 11 km. About 56 min. Warm-up 15 min easy. ...").
+- **Quiet failures.** Cancelling the system sheet says nothing (the platforms resolve a cancel and a send the same
+  way, so a cancel counts as a share started in analytics; the event measures shares opened, not delivered). A failed share: "Sharing didn't work. Try again."
+  A capture that fails: "Couldn't make the image." No share target (web export, a simulator without one):
+  "Sharing isn't available on this device." in place of the button. Nothing throws.
+- **Behind one interface.** `features/share/io.ts`: `ShareIO { available, capture, share }`, `DeviceShareIO`
+  (`native.ts` loads `expo-sharing` and `react-native-view-shot` on first use, in a try, so a build without them still
+  starts; `native.web.ts` answers null so the web build never bundles the capture library, which needs html2canvas
+  there), `FakeShareIO` and `ShareIOContext`. `testing/screens.tsx` `app()` takes `share` to swap it; both native
+  modules are mocked in `testing/setup.ts`.
+- **Dependencies.** `expo-sharing` 58.0.23 and `react-native-view-shot` 6.1.1, exact. Both are in
+  `node_modules/expo/bundledNativeModules.json` (`~58.0.23` and `6.1.1`), so Expo Go ships them, and neither needs an
+  `app.json` plugin. 58.0.23 is the newest `expo-sharing` over two weeks old. `src/expoGo.test.ts`'s list has both.
+- **Analytics.** `share_session` with `{ where: 'session' | 'today' | 'tomorrow', include_targets: boolean }`, fired
+  when the system sheet resolved without an error, which includes a cancel (it counts shares started). Not `include_paces` as first asked: `track()` drops any key with "pace" in it (the
+  health filter), so the name is `include_targets`, on the web build too. No words, ids or dates. The sink is still a
+  no-op.
+- **Typeface.** The system sans on native, Geist on the web image: the two share their layout and numbers, not their
+  letterforms. Owner decision, if an exact match matters: bundle Geist with `expo-font` here. Not done because
+  milestone 14 settled on the system sans.
+- **Units.** The image is built for km or miles (`features/share/units.ts`, the same rule as the share page: km /
+  1.609344 to one decimal, a pace per km as round(seconds x 1.609344) per mile; amounts in km convert, metres and
+  minutes do not). The app is km-only until the profile carries the Garmin setting, so `shareUnits()` returns 'km'
+  and is the one line to change. TODO(server): the profile's distance unit.
+- **Time.** There is no numeric minutes field on `PlanSession`, so the card reads the "about ..." words from
+  `detail.meta` (the session's own line). TODO(server), optional: numeric minutes on `PlanSession.detail`.
+- **Sundays.** Today's week strip holds only this week, so on a Sunday tomorrow (Monday) is not in it and there is
+  no "Share tomorrow's run" shortcut; the Share on tomorrow's own session detail works. TODO(server), optional:
+  `TodayVM.tomorrow { id, date, type, typeLabel }` so the shortcut shows on a Sunday too.
+- **Tests.** `features/share/model.test.ts` (the golden examples in both units, paces on and off, race, strength,
+  rest, done, past, the six-line cap, title pace stripping, alt text), `ShareCard.test.tsx` (both looks under both
+  appearances, fixed text, the image role and label, no red but the type dot, nothing about the runner),
+  `share.flows.test.tsx` (the sheet from Session detail, Today and tomorrow's shortcut; the switch and the Look; a
+  share, a cancel, a failure, a capture failure and no share target; the device's own path over the mocked modules;
+  the analytics event). "Share session" is in `SCREENS`, so the smoke, matrix and focus suites cover it in light and
+  dark, with no brand fill.
+- **Needs a device build or check.** None of this can run here (no Xcode, no Android SDK, no Expo Go):
+  - the PNG is exactly 1080 x 1350 on a 3x phone and on a 2x phone (`captureRef` takes pixels on Android and points
+    on iOS, which draws at the device scale, so `captureSize()` asks iOS for 1080 / scale x 1350 / scale points; read
+    the PNG header from a share on a 2x and a 3x iPhone and on an Android phone);
+  - the captured fonts (the system sans in the weights drawn) and the tabular figures;
+  - Android capture of a view whose ancestor carries the preview's scale transform (the capture is of the card
+    itself; if Android returns the scaled bitmap, draw an unscaled copy off-screen instead);
+  - the system share sheet to Messages, WhatsApp, Photos and Instagram, with a PNG file;
+  - cancel behaviour on both platforms (the sheet should close with nothing said);
+  - no crash when Sharing is unavailable (the web export shows the quiet line, and the card still draws);
+  - Expo Go loads both modules (they are in its bundled set), and a build without them still starts.

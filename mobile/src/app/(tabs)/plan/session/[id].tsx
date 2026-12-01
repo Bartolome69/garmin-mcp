@@ -79,6 +79,7 @@ export default function SessionScreen() {
           remove: () => confirm(unwatchProposal([session])),
           trouble: () => router.push('/you/trouble'),
           ask: () => router.push({ pathname: '/coach', params: { session: sid, label: `${dayLabel(session.date)} · ${session.title}` } }),
+          share: () => router.push({ pathname: '/plan/share', params: { id: sid, where: 'session' } }),
           move: () => router.push({ pathname: '/plan/move', params: { id: sid } }),
           swap: () => router.push({ pathname: '/plan/move', params: { id: sid, mode: 'swap' } }),
           skip: () => {

@@ -7,6 +7,7 @@
 // Changing targets or the day reaches the watch only through the confirm sheet.
 import { ScrollView, View } from 'react-native';
 
+import { localToday } from '../../data/today';
 import { paces } from '../../domain/paces';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button } from '../../ui/Button';
@@ -18,6 +19,7 @@ import type { Basis, PlanSession } from './model';
 import { StepsCard } from './StepsCard';
 import { READABLE } from '../../ui/Screen';
 import { coachText } from '../coach/lines';
+import { isUpcoming, noun } from '../share/model';
 
 export { targetWords } from './StepsCard';
 
@@ -34,6 +36,8 @@ export type SessionActions = {
   move: () => void; swap: () => void; skip: () => void;
   /** Coach on: ask the Coach about this session (the question carries its tag). */
   ask?: () => void;
+  /** A session still to come: share it as an image (the share sheet). Not a recorded run, not a rest day. */
+  share?: () => void;
 };
 
 export function SessionDetailView({ session, basis, coach, step, onStep, adjust = false, adjusting = false, device = null, error = null, retrying = false, brand = true, actions }: {
@@ -65,7 +69,13 @@ export function SessionDetailView({ session, basis, coach, step, onStep, adjust 
     <ScrollView testID="session" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ ...READABLE, padding: 16, gap: 12 }}>
       <View style={{ gap: 6 }}>
-        <TypeChip type={session.type} label={session.typeLabel} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <TypeChip type={session.type} label={session.typeLabel} />
+          {actions.share && !session.done && session.type !== 'rest' && isUpcoming(session.date, localToday()) ? (
+            <Button label="Share" small kind="tonal" icon="share" testID="share-session" onPress={actions.share}
+              accessibilityLabel={`Share this ${noun(session.type)} as an image`} />
+          ) : null}
+        </View>
         <Text variant="title" accessibilityRole="header" numeric>{session.title}</Text>
         <Text variant="footnote" tone="muted" numeric>{d?.meta ?? session.sub}</Text>
       </View>

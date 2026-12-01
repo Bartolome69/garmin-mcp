@@ -2,6 +2,7 @@
 // (React Native's Jest preset reports a 750 × 1334 window at 200% text.) The snapshot
 // matrix and the large-layout tests set other sizes with setWindow (testing/screens.tsx).
 // Times are formatted in UTC, so a snapshot reads the same on any machine.
+import { jest } from '@jest/globals';
 import { Dimensions } from 'react-native';
 
 import { setTodayForTests } from '../data/today';
@@ -13,3 +14,8 @@ Dimensions.set({ window, screen: window });
 
 // The device's day, the same in every test (the sample is dated from it; see testing/sample.ts).
 setTodayForTests(PINNED_TODAY);
+
+// The two native modules the share sheet loads (features/share/native.ts). Tests use the fake
+// ShareIO; the one that checks the device implementation reads what these were asked.
+jest.mock('react-native-view-shot', () => ({ captureRef: jest.fn(async () => 'file:///tmp/session.png') }));
+jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn(async () => undefined) }));

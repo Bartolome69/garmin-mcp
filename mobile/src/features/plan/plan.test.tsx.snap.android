@@ -9541,50 +9541,62 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         style={
           {
             "alignItems": "center",
-            "alignSelf": "flex-start",
-            "backgroundColor": "#2C2B28",
-            "borderRadius": 7,
             "flexDirection": "row",
-            "gap": 6,
-            "minHeight": 24,
-            "paddingLeft": 7,
-            "paddingRight": 9,
+            "flexWrap": "wrap",
+            "gap": 8,
+            "justifyContent": "space-between",
           }
         }
       >
         <View
           style={
             {
-              "backgroundColor": "#E07AA8",
-              "borderColor": "#9A9993",
-              "borderRadius": 3,
-              "borderWidth": 0,
-              "height": 9,
-              "width": 9,
+              "alignItems": "center",
+              "alignSelf": "flex-start",
+              "backgroundColor": "#2C2B28",
+              "borderRadius": 7,
+              "flexDirection": "row",
+              "gap": 6,
+              "minHeight": 24,
+              "paddingLeft": 7,
+              "paddingRight": 9,
             }
           }
-        />
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontSize": 11,
-                "fontWeight": "500",
-                "lineHeight": 16,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              false,
-              {
-                "fontWeight": "600",
-              },
-            ]
-          }
         >
-          Intervals
-        </Text>
+          <View
+            style={
+              {
+                "backgroundColor": "#E07AA8",
+                "borderColor": "#9A9993",
+                "borderRadius": 3,
+                "borderWidth": 0,
+                "height": 9,
+                "width": 9,
+              }
+            }
+          />
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 11,
+                  "fontWeight": "500",
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                false,
+                {
+                  "fontWeight": "600",
+                },
+              ]
+            }
+          >
+            Intervals
+          </Text>
+        </View>
       </View>
       <Text
         accessibilityRole="header"
