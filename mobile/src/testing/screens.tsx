@@ -21,6 +21,7 @@ import { sampleRace } from '../features/sample/race';
 import { samplePlanVM } from '../features/sample/planVM';
 import { weekOneProposal } from '../features/onboarding/week1';
 import { findSession } from '../features/plan/model';
+import { DeviceShareIO, ShareIOContext, type ShareIO } from '../features/share/io';
 import { EntitlementsProvider } from '../features/plus/EntitlementsProvider';
 import { FakeStore } from '../features/plus/store';
 import { skipProposal } from '../features/watch/proposals';
@@ -66,12 +67,16 @@ export function routeFiles(dir = APP_DIR, base = ''): string[] {
 /** Screens (not layouts) a runner can land on. The root index only redirects; +native-intent only rewrites links. */
 export const screenRoutes = () => routeFiles().filter((r) => !/(^|\/)_layout$/.test(r) && r !== 'index' && r !== '+native-intent');
 
+const realShare = new DeviceShareIO();
+
 export function app(scheme: 'dark' | 'light', coach = true, opts: {
   messages?: () => ServerMessage[]; api?: CoachApi; garmin?: WatchTransport; watchStore?: WatchStore;
   /** Plus (the features flag the entitlement reads). */
   plus?: boolean;
   /** The device's day (the sample is dated from it). Every app starts on the tests' own day unless it says. */
   day?: string;
+  /** What the share sheet captures and sends with (the device's, over the mocked native modules, when absent). */
+  share?: ShareIO;
 } = {}) {
   setTodayForTests(opts.day ?? PINNED_TODAY);
   const Root = ({ children }: { children?: ReactNode }) => (
@@ -82,9 +87,11 @@ export function app(scheme: 'dark' | 'light', coach = true, opts: {
             <WatchProvider transport={opts.garmin ?? new FakeGarmin()} store={opts.watchStore ?? memoryStore()} auto={false} pollEveryMs={0}>
               <CoachApiContext.Provider value={opts.api ?? new FakeCoach({ messages: (opts.messages ?? COACH_MESSAGES)() })}>
                 <Probe />
-                <AppFrame>
-                  {children ?? <Stack screenOptions={{ headerShown: false }} />}
-                </AppFrame>
+                <ShareIOContext.Provider value={opts.share ?? realShare}>
+                  <AppFrame>
+                    {children ?? <Stack screenOptions={{ headerShown: false }} />}
+                  </AppFrame>
+                </ShareIOContext.Provider>
               </CoachApiContext.Provider>
             </WatchProvider>
           </EntitlementsProvider>
@@ -161,6 +168,8 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Plan · Trends', route: '(tabs)/plan/index', url: '/plan', id: 'trends', tab: 'Trends' },
   { name: 'Plan · Trends (Plus)', route: '(tabs)/plan/index', url: '/plan', id: 'trends', tab: 'Trends', plus: true },
   { name: 'Session detail', route: '(tabs)/plan/session/[id]', url: `/plan/session/${SAMPLE_IDS.nextTempo}`, id: 'session', primary: true },
+  // Share a session as an image (milestone 15): the card, Include paces, Look, Share (tonal) and Close, so no brand fill.
+  { name: 'Share session', route: '(tabs)/plan/share', url: `/plan/share?id=${SAMPLE_IDS.nextTempo}`, id: 'share-sheet' },
   { name: 'Move sheet', route: '(tabs)/plan/move', url: `/plan/move?id=${SAMPLE_IDS.nextTempo}`, id: 'move-sheet', sheet: true },
   { name: 'Life happened', route: '(tabs)/plan/life', url: '/plan/life', id: 'life-sheet', sheet: true, primary: true },
   // The workout editor (milestone 14): the types first, then a template with its chips, then a planned session opened to edit.
