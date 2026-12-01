@@ -127,6 +127,38 @@ OFFICIAL_MISSING = {
     "get_fitness", "get_fitness_trends", "get_recovery_trends",
     "get_heart_rate", "get_profile", "get_shoes", "update_activity", "update_shoes",
 }
+# The grouped tools in extended_tools.py (Nov 30): offered only to an account with a
+# Garmin Connect session, the password route. Never to Garmin's official API alone,
+# and not on the address the app directories review. GARMIN_MCP_EXTENDED_TOOLS=off
+# takes them away from everyone.
+PASSWORD_ONLY = {
+    "get_health_metrics", "get_training_status", "get_performance", "get_body", "get_lifestyle",
+    "get_devices_gear", "garmin_query",
+}
+
+
+def extended_on() -> bool:
+    """Whether the grouped tools are offered to the account making this request."""
+    mode = os.environ.get("GARMIN_MCP_EXTENDED_TOOLS", "").strip().lower()
+    if mode == "off":
+        return False
+    if mode == "on":
+        return True
+    allowed = {i.strip() for i in os.environ.get("GARMIN_MCP_EXTENDED_USER_IDS", "").split(",") if i.strip()}
+    if not allowed:
+        return False
+    from . import analytics, official, store
+
+    token = official.current()
+    user = store.get_user(token) if token and token != "local" else None
+    if user is None:
+        return False
+    ids = {analytics.distinct_id(user.email_hash or token)}
+    if user.email_hash:
+        ids.add(user.email_hash)
+    return bool(ids & allowed)
+
+
 _OFFICIAL_INSTRUCTIONS = (
     "The user's own Garmin account, through Garmin's official API. Garmin sends "
     "training as the watch syncs, from the day the account connected Daash, so "
@@ -218,7 +250,7 @@ def _meta_of(context: Any) -> dict[str, Any]:
         return dict(meta)
     return {**(getattr(meta, "model_extra", None) or {}), **{
         k: v for k, v in (getattr(meta, "__dict__", None) or {}).items() if not k.startswith("_")}}
-_NOT_ON_LISTED = {"get_session"}
+_NOT_ON_LISTED = {"get_session"} | PASSWORD_ONLY
 
 
 def use_listed(value: bool):
@@ -260,6 +292,7 @@ class _Server(MCPServer):
             if tool.name not in _REPLACED_BY_VIEWS and (on or tool.name not in _PREVIEW_ONLY)
             and (crew_on or tool.name not in CREW_TOOLS)
             and not (alone and tool.name in OFFICIAL_MISSING)
+            and not ((alone or not extended_on()) and tool.name in PASSWORD_ONLY)
             and not (_LISTED.get() and tool.name in _NOT_ON_LISTED)
         ]
 
@@ -931,6 +964,14 @@ _ANNOTATION_TITLES = {
     "remove_plan": "Remove training plan",
     "unschedule_workout": "Unschedule workout",
     "update_workout": "Update workout",
+    "get_health_metrics": "Get health metrics",
+    "get_training_status": "Get training status",
+    "get_performance": "Get performance",
+    "get_body": "Get weight and body composition",
+    "get_lifestyle": "Get steps, floors and intensity",
+    "get_devices_gear": "Get devices and gear",
+    "create_course": "Create course",
+    "garmin_query": "Read other Garmin data",
     "leave_crew": "Leave crew",
     "garmin_official": "Garmin official API (preview)",
     "check_plan": "Check training plan",
@@ -1505,7 +1546,7 @@ async def _read(key: Any, ttl: float, fn: Callable[[Any], Any]) -> Any:
 WRITES = {
     "create_workout", "update_workout", "create_strength_workout", "schedule_workout",
     "unschedule_workout", "delete_workout", "create_plan", "remove_plan", "update_activity",
-    "garmin_official", "update_shoes",
+    "garmin_official", "update_shoes", "create_course",
 }
 
 
@@ -1517,6 +1558,8 @@ CREDITED = {
     "get_daily_summary", "get_heart_rate", "get_sleep_data", "get_activities", "get_activity_details",
     "get_session", "get_progress", "get_plan", "get_readiness", "get_fitness", "get_fitness_trends",
     "get_recovery_trends", "get_plan_chart", "get_crew",
+    "get_health_metrics", "get_training_status", "get_performance", "get_body", "get_lifestyle",
+    "get_devices_gear", "garmin_query",
 }
 
 
@@ -1658,7 +1701,8 @@ def tool_errors(fn):
             # The reads this tool makes count as one of the person's requests (gate.py).
             request = gate_mod.REQUEST.set(uuid.uuid4().hex)
             result = await answer(*args, **kwargs)
-            if fn.__name__ in CREDITED and isinstance(result, dict) and "error" not in result:
+            if fn.__name__ in CREDITED and isinstance(result, dict) and "error" not in result \
+                    and result.get("available") is not False:
                 try:
                     result["credit"] = await _credit(fn.__name__, result)
                 except Exception:  # noqa: BLE001 - the answer goes out with "Garmin" alone
@@ -5882,6 +5926,10 @@ async def get_connection_status() -> dict[str, Any]:
     if preview.enabled():
         status["preview_features"] = "on"
     return status
+
+
+# The grouped tools for the password route register themselves on the server above.
+from . import extended_tools  # noqa: E402,F401
 
 
 def main() -> None:
