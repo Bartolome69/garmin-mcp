@@ -5571,7 +5571,10 @@ async def _weekly_email_test(user_token: str) -> dict[str, Any]:
         return {"error": "Email isn't set up on this server."}
     today = date_cls.fromisoformat(parse_date("today"))
     monday = today + timedelta(days=(7 - today.weekday()) % 7)
-    said = weekly.summary(await get_plan(), monday)
+    from . import native
+
+    answer = await get_plan()
+    said = weekly.summary(answer, monday, native.leading_frame(answer, user.email_hash, monday))
     if not said:
         return {"error": f"Nothing to say for the week of {monday}: nothing done last week and nothing planned."}
     base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")

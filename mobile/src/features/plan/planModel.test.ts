@@ -165,6 +165,8 @@ describe('the peak', () => {
     // A distance not known for a candidate: no peak rather than a number that would change on the next read.
     expect(choosePeak(['Base', 'Peak', 'Peak', 'Taper'], [40, 80, null, 50], 4)).toBeNull();
     expect(choosePeak([], [], null)).toBeNull();
+    // No week has a phase: a peak would sit inside nothing.
+    expect(choosePeak([null, null, null, null], [40, 80, 60, 20], 4)).toBeNull();
   });
   it('is kept when it is in Peak, with no phase named Peak it is in Build, and a Base-only plan takes any week', () => {
     const base = { ...FRAME_PLANS[12], phases: [{ name: 'Base', from: 1, to: 12, starts: FRAME_PLANS[12].start }], peakWeek: 9, peakKm: 70 };
@@ -272,7 +274,7 @@ describe('the legend rows say a phase\'s weeks, days, weekly kilometres and purp
   });
   it('the timeline\'s spoken summary is the whole picture in words', () => {
     expect(timelineSpoken(model)).toBe('Plan timeline, 20 weeks. Base weeks 1 to 6, Build weeks 7 to 13, Peak weeks 14 to 17, Taper weeks 18 to 20. '
-      + 'You are in week 7. Peak week is week 17. Race week is week 20.');
+      + 'You are in week 7, Build. Peak week is week 17. Race week is week 20.');
   });
 });
 

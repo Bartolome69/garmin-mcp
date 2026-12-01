@@ -154,11 +154,14 @@ def week_range_words(monday: date) -> str:
 def choose_peak(phases: Sequence[str | None], km: Sequence[float | None], race_week: int | None) -> int | None:
     """The peak week: the week with the most kilometres in Peak, in Build when the plan has no Peak,
     in any training week otherwise. The race week is never the peak (its distance is mostly the race).
+    No peak when no week has a phase.
 
     A tie goes to the latest such week, the week the block culminates in. None when there is
     nothing to choose from, or when any candidate's distance is not known (a number that would
     change on the next read is not shown).
     """
+    if not any(phases):
+        return None     # no week has a phase: there is nothing for a peak to sit inside
     weeks = [i + 1 for i in range(len(phases)) if i + 1 != race_week]
     for label in ("Peak", "Build"):
         pool = [n for n in weeks if phases[n - 1] == label]
@@ -252,6 +255,14 @@ def season_of(plan: Mapping[str, Any]) -> dict[str, Any] | None:
                            race_day((goal or {}).get("date")), first) if d)
     first_monday = first - timedelta(days=first.weekday())
     total = ((last - timedelta(days=last.weekday())) - first_monday).days // 7 + 1
+    # The calendar read reaches only so far back, so a plan well under way can look as if it began at the
+    # first week read. The plan's own phase line names its real start: when that is earlier, the plan
+    # begins there, so "week 20 of 25" is not "week 12 of 17" on any surface (the PWA's headline and week
+    # titles count from here too, and from_garmin builds the same frame).
+    own = race_day((plan.get("phase_map") or {}).get("starts"))
+    if own and monday_of(own) < first_monday and (first_monday - monday_of(own)).days // 7 <= MAX_EARLIER:
+        total += (first_monday - monday_of(own)).days // 7
+        first_monday = monday_of(own)
     return {"first": first, "first_monday": first_monday, "last": last, "total": total, "goal": goal,
             "blocks": [b for b in (current, following) if b]}
 

@@ -5,17 +5,17 @@
 // in dark and light. Layout here is structural (Jest does not lay text out): the measured
 // 360 px check is scripts/block-check.js, run on the web export against a real browser.
 import { describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { Platform, StyleSheet } from 'react-native';
+import { AccessibilityInfo, FlatList, Platform, StyleSheet } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/tokens';
 import { MIN_TOUCH } from '../../ui/Button';
 import { FRAME_PLANS, LENGTHS, mondayOfWeek, oldBlock, planAt, planVM, withoutFrame, withoutPhases } from '../../testing/plans';
 import { PINNED_TODAY } from '../../testing/sample';
-import { BlockView } from './BlockView';
+import { BlockView, glue } from './BlockView';
 import { PlanTimeline, PHASE_TONES, segmentWidth, TIMELINE } from './PlanTimeline';
 import { phaseLine, planModel, timelineSpoken, PURPOSE } from './planModel';
 import { PlanView, type PlanActions } from './PlanView';
@@ -415,5 +415,99 @@ describe(`an older server on Block, on ${os}`, () => {
 describe('the plans themselves', () => {
   it('have their race on a Sunday in London, in the fixture', () => {
     for (const M of LENGTHS) expect(FRAME_PLANS[M].raceDay).toBe('Sun 25 Apr');
+  });
+});
+
+describe(`the legend, the facts and the header's voice on ${os}`, () => {
+  const plan = planAt(25, 12);
+  const model = planModel(plan, PINNED_TODAY);
+
+  it('keys every legend row to its segments: a swatch in the phase\'s own tone, hidden from a screen reader, and no border drawn on a rounded row', async () => {
+    const { toJSON } = await drawBlock(plan, planVM(plan).block);
+    const tree = toJSON();
+    for (const p of model.phases) {
+      const swatch = byId(tree, `phase-${p.name}-swatch`)[0];
+      expect(style(swatch)).toMatchObject({ backgroundColor: colors.dark.text, opacity: PHASE_TONES[p.index % PHASE_TONES.length] });
+      expect(swatch.props.importantForAccessibility).toBe('no-hide-descendants');
+      // The same tone the timeline paints for any week of that phase.
+      const week = model.weekList.find((w) => w.phaseIndex === p.index && !w.current);
+      if (week) expect(style(byId(tree, `timeline-week-${week.n}`)[0]).opacity).toBe(style(swatch).opacity);
+      const row = byId(tree, `phase-${p.name}`)[0];
+      expect(style(row).borderTopWidth).toBeUndefined();
+    }
+    // A hairline of its own between two rows, none beside the current row's tint.
+    const rules = byId(tree, /^phase-rule-\d+$/).map((r) => r.props.testID);
+    const expected = model.phases.flatMap((p, i) => (i && !p.current && !model.phases[i - 1].current ? [`phase-rule-${i}`] : []));
+    expect(rules).toEqual(expected);
+    for (const rule of byId(tree, /^phase-rule-\d+$/)) expect(style(rule)).toMatchObject({ height: 1, backgroundColor: colors.dark.hairline });
+  });
+
+  it('keeps a number with its unit and a total with its "of": no break between "77" and "km" or "12 of" and "25"', async () => {
+    expect(glue('Week 12 of 25')).toBe('Week 12 of 25');
+    expect(glue('Week 22 · 77 km')).toBe('Week 22 · 77 km');
+    expect(glue('80 to 100 km/week')).toBe('80 to 100 km/week');
+    await drawBlock(plan, planVM(plan).block);
+    // The words a screen reader and a test read are the plain ones.
+    expect(screen.getByTestId('block-now').props.accessibilityLabel).toBe('This week, Week 12 of 25');
+    expect(screen.getByTestId('block-now')).toHaveTextContent('This weekWeek 12 of 25');
+  });
+
+  it('lays the facts out to wrap whole (two across at 360 pt) rather than break mid-phrase', async () => {
+    const { toJSON } = await drawBlock(plan, planVM(plan).block);
+    const box = byId(toJSON(), 'block-stats')[0];
+    expect(style(box)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    for (const stat of box.children as Node[]) expect(style(stat)).toMatchObject({ flexGrow: 1, flexBasis: 120, minWidth: 0 });
+  });
+
+  it('says the phase that holds this week in the timeline\'s spoken summary, and the race week as Taper, race week', () => {
+    expect(timelineSpoken(model)).toContain('You are in week 12, Build.');
+    expect(timelineSpoken(planModel(planAt(25, 25), PINNED_TODAY))).toContain('You are in week 25, Taper, race week.');
+    expect(timelineSpoken(planModel(withoutPhases(planAt(25, 12)), PINNED_TODAY))).toContain('You are in week 12.');
+  });
+
+  it('shows no peak for a plan with no phase to hold it, even when the server sends one', () => {
+    const odd = planModel({ ...withoutPhases(planAt(25, 12)), peakWeek: 24, peakKm: 80 }, PINNED_TODAY);
+    expect(odd.peakWeek).toBeNull();
+    expect(odd.peakKm).toBeNull();
+    expect(odd.weekList.some((w) => w.peak)).toBe(false);
+  });
+
+  it('says a swipe out loud: the week and how it stands to this week, once, and nothing on first draw', async () => {
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const vm = planVM(planAt(20, 7));
+    const props = { vm, tab: 'Week' as const, onTab: jest.fn(), onIndex: jest.fn(), pending: null, proposalText: null, plus: false, brand: true,
+      fresh: null, refreshing: false, width: 390, actions: actions() };
+    const { rerender } = await render(wrap(<PlanView {...props} index={1} />));
+    expect(say).not.toHaveBeenCalled();
+    await rerender(wrap(<PlanView {...props} index={2} />));
+    expect(say).toHaveBeenCalledTimes(1);
+    expect(say).toHaveBeenLastCalledWith('Week 8 of 20, Build. Next week');
+    await rerender(wrap(<PlanView {...props} index={4} />));
+    expect(say).toHaveBeenLastCalledWith('Week 10 of 20, Build');
+    // The title carries no live region of its own: it would be said twice on Android.
+    expect(screen.getByTestId('week-title').props.accessibilityLiveRegion).toBeUndefined();
+    say.mockRestore();
+  });
+
+  it('Reduce Motion: Back to this week changes the week in place (no animated scroll), and slides when motion is allowed', async () => {
+    const scroll = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => {});
+    const vm = planVM(planAt(20, 7));
+    const draw = () => render(wrap(<PlanView vm={vm} tab="Week" onTab={jest.fn()} index={3} onIndex={jest.fn()} pending={null} proposalText={null}
+      plus={false} brand fresh={null} refreshing={false} width={390} actions={actions()} />));
+    const reduce = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    await draw();
+    await act(async () => {});
+    scroll.mockClear();
+    await fireEvent.press(screen.getByTestId('week-this'));
+    expect(scroll).toHaveBeenLastCalledWith({ index: 1, animated: false });
+    await screen.unmount();
+    reduce.mockResolvedValue(false);
+    await draw();
+    await act(async () => {});
+    scroll.mockClear();
+    await fireEvent.press(screen.getByTestId('week-this'));
+    expect(scroll).toHaveBeenLastCalledWith({ index: 1, animated: true });
+    scroll.mockRestore();
+    reduce.mockRestore();
   });
 });

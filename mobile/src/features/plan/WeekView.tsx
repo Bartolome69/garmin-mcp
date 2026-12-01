@@ -18,7 +18,7 @@ import { canMove } from './moves';
 import { BACK_TO_THIS_WEEK, planModel, spoken, summaryLine, THIS_WEEK, weekHeading } from './planModel';
 import type { Pending } from './PlanProvider';
 import type { PlanSummary } from './summary';
-import { useReduceMotion } from '../../ui/motion';
+import { useAnnounce, useReduceMotion } from '../../ui/motion';
 
 export type WeekActions = {
   open: (s: PlanSession) => void;
@@ -152,8 +152,11 @@ export function WeekView({ vm, plan = null, index, onIndex, pending, proposalTex
 
   const setDrag = (on: boolean) => { setDragging(on); onDragging(on); };
 
-  if (!week) return null;
-  const head = weekHeading(model, week.start, vm.currentWeek, week.title);
+  const head = week ? weekHeading(model, week.start, vm.currentWeek, week.title) : null;
+  // A swipe changes what the header means (the week, "Next week", the way back), so it is said when it
+  // changes, once, on both platforms: the title carries no live region of its own (TalkBack would say it twice).
+  useAnnounce(head ? `${spoken(head.title)}${head.relativeWord ? `. ${head.relativeWord}` : ''}` : null);
+  if (!week || !head) return null;
   return (
     <View testID="week" style={{ gap: 8 }}>
       <View style={{ paddingHorizontal: 16 }}>

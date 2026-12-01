@@ -192,6 +192,9 @@ class Held:
     activities: Any
     readiness: Any
     fitness: Any
+    # The frame the app's Plan, Block and Today read (native.leading_frame), so a plan made in the app
+    # is counted the same here. None: the Garmin calendar's own frame, as read.
+    frame: Any = None
 
 
 @dataclass
@@ -426,7 +429,7 @@ async def gather(rv: ReviewAsk, held: Held, *, person: str | None = None, today:
     """
     raw: dict[str, Any] = {"plan": held.plan, "activities": held.activities, "readiness": held.readiness,
                            "fitness": held.fitness, "today": today, "details": None, "workout": None,
-                           "similar": {}, "similar_calls": 0}
+                           "similar": {}, "similar_calls": 0, "frame": held.frame}
     aid = rv.activity_id
     if not aid:
         return raw
@@ -850,7 +853,8 @@ class _Block:
         monday = self.today - timedelta(days=self.today.weekday())
         # The plan frame's week, total and phases (a week's place in the whole plan, as the app's Plan,
         # Block and Today print it), not the calendar window's; without a plan to frame, as read.
-        frame = plan_frame.from_garmin(plan, plan_frame.season_of(plan)) if isinstance(plan, Mapping) else None
+        frame = self.raw.get("frame") or (
+            plan_frame.from_garmin(plan, plan_frame.season_of(plan)) if isinstance(plan, Mapping) else None)
         if frame:
             week_no, total = frame.number(monday), frame.total
             label = frame.phase_of(monday)

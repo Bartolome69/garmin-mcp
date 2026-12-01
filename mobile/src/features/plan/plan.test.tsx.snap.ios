@@ -154,7 +154,7 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
               Race day · Sun 25 Apr
             </Text>
             <View
-              accessibilityLabel="Plan timeline, 25 weeks. Base weeks 1 to 8, Build weeks 9 to 17, Peak weeks 18 to 22, Taper weeks 23 to 25. You are in week 4. Peak week is week 22. Race week is week 25."
+              accessibilityLabel="Plan timeline, 25 weeks. Base weeks 1 to 8, Build weeks 9 to 17, Peak weeks 18 to 22, Taper weeks 23 to 25. You are in week 4, Base. Peak week is week 22. Race week is week 25."
               accessibilityRole="image"
               accessible={true}
               testID="block-timeline"
@@ -1372,8 +1372,10 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
             <View
               style={
                 {
+                  "columnGap": 12,
                   "flexDirection": "row",
-                  "gap": 12,
+                  "flexWrap": "wrap",
+                  "rowGap": 12,
                 }
               }
               testID="block-stats"
@@ -1383,7 +1385,8 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                 accessible={true}
                 style={
                   {
-                    "flex": 1,
+                    "flexBasis": 120,
+                    "flexGrow": 1,
                     "gap": 2,
                     "minWidth": 0,
                   }
@@ -1433,7 +1436,7 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                     ]
                   }
                 >
-                  Week 4 of 25
+                  Week 4 of 25
                 </Text>
               </View>
               <View
@@ -1441,7 +1444,8 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                 accessible={true}
                 style={
                   {
-                    "flex": 1,
+                    "flexBasis": 120,
+                    "flexGrow": 1,
                     "gap": 2,
                     "minWidth": 0,
                   }
@@ -1491,7 +1495,7 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                     ]
                   }
                 >
-                  54 km
+                  54 km
                 </Text>
               </View>
               <View
@@ -1499,7 +1503,8 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                 accessible={true}
                 style={
                   {
-                    "flex": 1,
+                    "flexBasis": 120,
+                    "flexGrow": 1,
                     "gap": 2,
                     "minWidth": 0,
                   }
@@ -1549,7 +1554,7 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                     ]
                   }
                 >
-                  Week 22 · 98 km
+                  Week 22 · 98 km
                 </Text>
               </View>
             </View>
@@ -1603,8 +1608,6 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                 {
                   "backgroundColor": "#2C2B28",
                   "borderRadius": 8,
-                  "borderTopColor": "#3A3936",
-                  "borderTopWidth": 0,
                   "gap": 4,
                   "padding": 12,
                 }
@@ -1621,27 +1624,52 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                   }
                 }
               >
-                <Text
-                  maxFontSizeMultiplier={2}
+                <View
                   style={
-                    [
-                      {
-                        "fontSize": 15,
-                        "lineHeight": 20,
-                      },
-                      {
-                        "color": "#F4F3EE",
-                      },
-                      false,
-                      {
-                        "flexShrink": 1,
-                        "fontWeight": "600",
-                      },
-                    ]
+                    {
+                      "alignItems": "center",
+                      "flexDirection": "row",
+                      "flexShrink": 1,
+                      "gap": 8,
+                    }
                   }
                 >
-                  Base
-                </Text>
+                  <View
+                    accessibilityElementsHidden={true}
+                    importantForAccessibility="no-hide-descendants"
+                    style={
+                      {
+                        "backgroundColor": "#F4F3EE",
+                        "borderRadius": 3,
+                        "height": 12,
+                        "opacity": 0.46,
+                        "width": 12,
+                      }
+                    }
+                    testID="phase-Base-swatch"
+                  />
+                  <Text
+                    maxFontSizeMultiplier={2}
+                    style={
+                      [
+                        {
+                          "fontSize": 15,
+                          "lineHeight": 20,
+                        },
+                        {
+                          "color": "#F4F3EE",
+                        },
+                        false,
+                        {
+                          "flexShrink": 1,
+                          "fontWeight": "600",
+                        },
+                      ]
+                    }
+                  >
+                    Base
+                  </Text>
+                </View>
                 <View
                   style={
                     {
@@ -1726,7 +1754,7 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                   ]
                 }
               >
-                34 to 57 km/week
+                34 to 57 km/week
               </Text>
               <Text
                 maxFontSizeMultiplier={2}
@@ -1754,8 +1782,6 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                 {
                   "backgroundColor": "transparent",
                   "borderRadius": 8,
-                  "borderTopColor": "#3A3936",
-                  "borderTopWidth": 0,
                   "gap": 4,
                   "padding": 12,
                 }
@@ -1772,27 +1798,52 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                   }
                 }
               >
-                <Text
-                  maxFontSizeMultiplier={2}
+                <View
                   style={
-                    [
-                      {
-                        "fontSize": 15,
-                        "lineHeight": 20,
-                      },
-                      {
-                        "color": "#F4F3EE",
-                      },
-                      false,
-                      {
-                        "flexShrink": 1,
-                        "fontWeight": "600",
-                      },
-                    ]
+                    {
+                      "alignItems": "center",
+                      "flexDirection": "row",
+                      "flexShrink": 1,
+                      "gap": 8,
+                    }
                   }
                 >
-                  Build
-                </Text>
+                  <View
+                    accessibilityElementsHidden={true}
+                    importantForAccessibility="no-hide-descendants"
+                    style={
+                      {
+                        "backgroundColor": "#F4F3EE",
+                        "borderRadius": 3,
+                        "height": 12,
+                        "opacity": 0.62,
+                        "width": 12,
+                      }
+                    }
+                    testID="phase-Build-swatch"
+                  />
+                  <Text
+                    maxFontSizeMultiplier={2}
+                    style={
+                      [
+                        {
+                          "fontSize": 15,
+                          "lineHeight": 20,
+                        },
+                        {
+                          "color": "#F4F3EE",
+                        },
+                        false,
+                        {
+                          "flexShrink": 1,
+                          "fontWeight": "600",
+                        },
+                      ]
+                    }
+                  >
+                    Build
+                  </Text>
+                </View>
               </View>
               <Text
                 maxFontSizeMultiplier={2}
@@ -1836,7 +1887,7 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                   ]
                 }
               >
-                49 to 84 km/week
+                49 to 84 km/week
               </Text>
               <Text
                 maxFontSizeMultiplier={2}
@@ -1858,14 +1909,22 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
               </Text>
             </View>
             <View
+              style={
+                {
+                  "backgroundColor": "#3A3936",
+                  "height": 1,
+                  "marginHorizontal": 12,
+                }
+              }
+              testID="phase-rule-2"
+            />
+            <View
               accessibilityLabel="Peak, weeks 18 to 22, 1 Mar to 4 Apr, 87 to 98 km a week. The two longest runs, race-pace work."
               accessible={true}
               style={
                 {
                   "backgroundColor": "transparent",
                   "borderRadius": 8,
-                  "borderTopColor": "#3A3936",
-                  "borderTopWidth": 1,
                   "gap": 4,
                   "padding": 12,
                 }
@@ -1882,27 +1941,52 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                   }
                 }
               >
-                <Text
-                  maxFontSizeMultiplier={2}
+                <View
                   style={
-                    [
-                      {
-                        "fontSize": 15,
-                        "lineHeight": 20,
-                      },
-                      {
-                        "color": "#F4F3EE",
-                      },
-                      false,
-                      {
-                        "flexShrink": 1,
-                        "fontWeight": "600",
-                      },
-                    ]
+                    {
+                      "alignItems": "center",
+                      "flexDirection": "row",
+                      "flexShrink": 1,
+                      "gap": 8,
+                    }
                   }
                 >
-                  Peak
-                </Text>
+                  <View
+                    accessibilityElementsHidden={true}
+                    importantForAccessibility="no-hide-descendants"
+                    style={
+                      {
+                        "backgroundColor": "#F4F3EE",
+                        "borderRadius": 3,
+                        "height": 12,
+                        "opacity": 0.8,
+                        "width": 12,
+                      }
+                    }
+                    testID="phase-Peak-swatch"
+                  />
+                  <Text
+                    maxFontSizeMultiplier={2}
+                    style={
+                      [
+                        {
+                          "fontSize": 15,
+                          "lineHeight": 20,
+                        },
+                        {
+                          "color": "#F4F3EE",
+                        },
+                        false,
+                        {
+                          "flexShrink": 1,
+                          "fontWeight": "600",
+                        },
+                      ]
+                    }
+                  >
+                    Peak
+                  </Text>
+                </View>
               </View>
               <Text
                 maxFontSizeMultiplier={2}
@@ -1946,7 +2030,7 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                   ]
                 }
               >
-                87 to 98 km/week
+                87 to 98 km/week
               </Text>
               <Text
                 maxFontSizeMultiplier={2}
@@ -1968,14 +2052,22 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
               </Text>
             </View>
             <View
+              style={
+                {
+                  "backgroundColor": "#3A3936",
+                  "height": 1,
+                  "marginHorizontal": 12,
+                }
+              }
+              testID="phase-rule-3"
+            />
+            <View
               accessibilityLabel="Taper, weeks 23 to 25, 5 to 25 Apr, 59 to 74 km a week. Volume down, sharpness kept. Race week is week 25, Sun 25 Apr."
               accessible={true}
               style={
                 {
                   "backgroundColor": "transparent",
                   "borderRadius": 8,
-                  "borderTopColor": "#3A3936",
-                  "borderTopWidth": 1,
                   "gap": 4,
                   "padding": 12,
                 }
@@ -1992,27 +2084,52 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                   }
                 }
               >
-                <Text
-                  maxFontSizeMultiplier={2}
+                <View
                   style={
-                    [
-                      {
-                        "fontSize": 15,
-                        "lineHeight": 20,
-                      },
-                      {
-                        "color": "#F4F3EE",
-                      },
-                      false,
-                      {
-                        "flexShrink": 1,
-                        "fontWeight": "600",
-                      },
-                    ]
+                    {
+                      "alignItems": "center",
+                      "flexDirection": "row",
+                      "flexShrink": 1,
+                      "gap": 8,
+                    }
                   }
                 >
-                  Taper
-                </Text>
+                  <View
+                    accessibilityElementsHidden={true}
+                    importantForAccessibility="no-hide-descendants"
+                    style={
+                      {
+                        "backgroundColor": "#F4F3EE",
+                        "borderRadius": 3,
+                        "height": 12,
+                        "opacity": 1,
+                        "width": 12,
+                      }
+                    }
+                    testID="phase-Taper-swatch"
+                  />
+                  <Text
+                    maxFontSizeMultiplier={2}
+                    style={
+                      [
+                        {
+                          "fontSize": 15,
+                          "lineHeight": 20,
+                        },
+                        {
+                          "color": "#F4F3EE",
+                        },
+                        false,
+                        {
+                          "flexShrink": 1,
+                          "fontWeight": "600",
+                        },
+                      ]
+                    }
+                  >
+                    Taper
+                  </Text>
+                </View>
               </View>
               <Text
                 maxFontSizeMultiplier={2}
@@ -2056,7 +2173,7 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                   ]
                 }
               >
-                59 to 74 km/week
+                59 to 74 km/week
               </Text>
               <Text
                 maxFontSizeMultiplier={2}

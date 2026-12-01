@@ -303,7 +303,7 @@ describe(`Plan · Block and Trends on ${os}`, () => {
     const { toJSON } = await draw(PERSONA_PLAN, { tab: 'Block' });
     expect(screen.getByText('25 weeks to London')).toBeTruthy();
     expect(screen.getByTestId('block-race')).toHaveTextContent('Race day · Sun 25 Apr');
-    expect(screen.getByLabelText(/^Plan timeline, 25 weeks\. Base weeks 1 to 8, Build weeks 9 to 17, Peak weeks 18 to 22, Taper weeks 23 to 25\. You are in week 4\. Peak week is week 22\. Race week is week 25\.$/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Plan timeline, 25 weeks\. Base weeks 1 to 8, Build weeks 9 to 17, Peak weeks 18 to 22, Taper weeks 23 to 25\. You are in week 4, Base\. Peak week is week 22\. Race week is week 25\.$/)).toBeTruthy();
     expect(screen.getByLabelText(/^Base, weeks 1 to 8, 2 Nov to 27 Dec, 34 to 57 km a week\. Easy volume, one quality session a week\. Now\.$/)).toBeTruthy();
     expect(screen.getByLabelText(/^Build, weeks 9 to 17, 28 Dec to 28 Feb, /)).toBeTruthy();
     // Neutral: the timeline is the text colour in steps, with the one accent on this week, never a session colour.

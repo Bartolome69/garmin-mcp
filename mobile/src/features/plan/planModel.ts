@@ -126,6 +126,7 @@ export function kmWords(low: number | null | undefined, high: number | null | un
  * when there is nothing to choose from or any candidate's distance is not known.
  */
 export function choosePeak(phases: (string | null)[], km: (number | null)[], raceWeek: number | null): number | null {
+  if (!phases.some(Boolean)) return null; // no week has a phase: nothing for a peak to sit inside
   const weeks = phases.map((_, i) => i + 1).filter((n) => n !== raceWeek);
   let pool: number[] = [];
   for (const label of ['Peak', 'Build']) {
@@ -194,7 +195,8 @@ function assemble(i: {
   // not drawn: an older server's first-of-the-maxima week can be in Build while Peak comes later.
   const names = new Set(i.phases.map((p) => p.name));
   const wanted = names.has('Peak') ? 'Peak' : names.has('Build') ? 'Build' : null;
-  const peakOk = i.peakWeek != null && i.peakWeek >= 1 && i.peakWeek <= M && i.peakWeek !== i.raceWeek && (!wanted || nameAt(i.peakWeek) === wanted);
+  // And none with no phase at all: a peak sits inside a phase (the twin of choose_peak).
+  const peakOk = i.phases.length > 0 && i.peakWeek != null && i.peakWeek >= 1 && i.peakWeek <= M && i.peakWeek !== i.raceWeek && (!wanted || nameAt(i.peakWeek) === wanted);
   const peakWeek = peakOk ? i.peakWeek : null;
   const peakKm = peakOk ? i.peakKm : null;
   const weekList: WeekInfo[] = i.raw.map((w) => {
@@ -385,7 +387,12 @@ export function phaseLine(p: PhaseInfo, m: PlanModel): PhaseLine {
 export function timelineSpoken(m: PlanModel): string {
   const parts = [`Plan timeline, ${m.weeks} weeks.`];
   if (m.phases.length) parts.push(`${m.phases.map((p) => `${p.name} ${p.from === p.to ? `week ${p.from}` : `weeks ${p.from} to ${p.to}`}`).join(', ')}.`);
-  if (m.currentWeek > 0) parts.push(`You are in week ${m.currentWeek}.`);
+  if (m.currentWeek > 0) {
+    // The week and the phase that holds it (the race week is in Taper): the picture's "now" in words.
+    const phase = phaseOfWeek(m, m.currentWeek)?.name;
+    const race = weekAt(m, m.currentWeek)?.race;
+    parts.push(`You are in week ${m.currentWeek}${phase ? `, ${phase}${race ? ', race week' : ''}` : race ? ', race week' : ''}.`);
+  }
   else if (m.state === 'before' && m.start) parts.push(`The plan starts ${dayDate(m.start)}.`);
   else if (m.state === 'after') parts.push('The plan has finished.');
   if (m.peakWeek != null) parts.push(`Peak week is week ${m.peakWeek}.`);

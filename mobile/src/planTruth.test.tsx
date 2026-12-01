@@ -73,6 +73,13 @@ async function said(reveal: Reveal, plan: PlanVM, today: TodayVM) {
   return out;
 }
 
+/** ", Build" (and ", race week") after "You are in week 12": the phase whose weeks hold this week, from the plan object's own fields. */
+function held(s: PlanSummary): string {
+  const phase = s.phases.find((p) => s.currentWeek >= p.from && s.currentWeek <= p.to)?.name;
+  const race = s.raceWeek === s.currentWeek;
+  return phase ? `, ${phase}${race ? ', race week' : ''}` : race ? ', race week' : '';
+}
+
 /** The numbers every surface must agree on, written the way a runner reads them. */
 function expected(s: PlanSummary, today: string) {
   const phases = s.phases.map((p) => ({ name: p.name, weeks: p.to - p.from + 1, from: p.from, to: p.to }));
@@ -80,7 +87,7 @@ function expected(s: PlanSummary, today: string) {
     revealPhases: phases.map((p) => `${p.name} ${p.weeks} weeks`).join(', '),
     // The timeline's whole spoken summary, written out here from the plan object's own fields.
     blockBar: [`Plan timeline, ${s.weeks} weeks.`, `${phases.map((p) => `${p.name} weeks ${p.from} to ${p.to}`).join(', ')}.`,
-      s.currentWeek ? `You are in week ${s.currentWeek}.` : today < s.start ? `The plan starts ${s.startLabel}.` : 'The plan has finished.',
+      s.currentWeek ? `You are in week ${s.currentWeek}${held(s)}.` : today < s.start ? `The plan starts ${s.startLabel}.` : 'The plan has finished.',
       s.peakWeek ? `Peak week is week ${s.peakWeek}.` : null, s.raceWeek ? `Race week is week ${s.raceWeek}.` : null].filter(Boolean).join(' '),
     now: s.currentWeek ? `This week, Week ${s.currentWeek} of ${s.weeks}` : today < s.start ? `This week, Starts ${s.startLabel}` : 'This week, Plan finished',
     peak: `Peak week, Week ${s.peakWeek} · ${s.peakKm} km`,

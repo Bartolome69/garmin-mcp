@@ -454,17 +454,31 @@ class Plan:
         return self.frame.numbers() if self.frame else {}
 
 
-async def _plan(today: date) -> Plan:
-    person = _person()
-    garmin = await server_mod.get_plan()
+def _without_calendar(garmin: Any) -> Any:
+    """Nothing scheduled and nothing recently run (a new runner, a runner back from a break) is an
+    answer, not Garmin failing: the stored plan is all there is to draw."""
     if isinstance(garmin, dict) and garmin.get("source") in ("log", "none", "waiting"):
-        # Nothing scheduled and nothing recently run (a new runner, a runner back from a break) is
-        # an answer, not Garmin failing: the stored plan is all there is to draw.
         garmin = {k: v for k, v in garmin.items() if k != "error"}
         garmin["weeks"] = []
-    else:
-        garmin = _checked(garmin)
+        return garmin
+    return _checked(garmin)
+
+
+async def _plan(today: date) -> Plan:
+    person = _person()
+    garmin = _without_calendar(await server_mod.get_plan())
     return Plan(garmin, store.native_plan(person), person, today)
+
+
+def leading_frame(garmin: Any, person: str, today: date) -> plan_frame.PlanFrame | None:
+    """The frame the Plan, Block and Today read, for a caller that already holds get_plan's answer
+    (the Coach's context): the same Plan, so the same week, total and phases. No Garmin read; None
+    when the answer is an error or no plan leads."""
+    try:
+        return Plan(_without_calendar(garmin), store.native_plan(person), person, today).frame
+    except Exception as exc:  # noqa: BLE001 - the Coach reads its own frame when this one can't be had
+        log.info("plan frame for the coach not read: %s", type(exc).__name__)
+        return None
 
 
 # -- workouts: steps, structure, words -------------------------------------------------------

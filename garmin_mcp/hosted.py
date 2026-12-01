@@ -1953,6 +1953,16 @@ WEEKLY_EVERY = 15 * 60
 WEEKLY_SPACING = 5.0
 
 
+def _plan_frame(user_token: str, answer: Any, today: date) -> Any:
+    """The frame the app's Plan, Block and Today read for this person, from the answer already read
+    (no Garmin read): the email's "week 2 of 20" is the app's. None leaves the Garmin calendar's own."""
+    from . import native
+
+    user = store.get_user(user_token)
+    person = (user.email_hash if user and user.email_hash else None) or user_token
+    return native.leading_frame(answer, person, today)
+
+
 def _plan_answer(user_token: str) -> Any:
     """The plan card's answer for one person, read the way the card reads it.
 
@@ -2127,7 +2137,8 @@ def weekly_email_once(today: date | None = None, send: Callable[..., None] | Non
             deferred = [(r, f) for r, _t, _e, f in waiting[at:]]
             break
         try:
-            said = weekly.summary(_plan_answer(user_token), today)
+            answer = _plan_answer(user_token)
+            said = weekly.summary(answer, today, _plan_frame(user_token, answer, today))
         except Exception as exc:  # noqa: BLE001 - one person's Garmin never stops the rest
             log.info("weekly email: no plan for one person (%s)", type(exc).__name__)
             said = None

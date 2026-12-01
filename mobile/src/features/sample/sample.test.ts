@@ -257,6 +257,21 @@ describe.each([12, 20, 25] as SampleLength[])('the sample as a %i-week plan (the
     });
   });
 
+  it('rises from Base through Build to Peak and falls in Taper: a phase\'s weekly range is its own, not the peak\'s', () => {
+    withLength(() => {
+      const s = samplePlan('2027-01-22').summary;
+      const range = (name: string) => s.phases.find((ph) => ph.name === name)!;
+      const base = range('Base'), build = range('Build'), peak = range('Peak');
+      // Base starts lower than Peak and stops below the peak's own top; the three are not one range copied.
+      expect(base.kmLow!).toBeLessThan(peak.kmLow!);
+      expect(base.kmHigh!).toBeLessThanOrEqual(build.kmHigh!);
+      expect(build.kmHigh!).toBeLessThanOrEqual(peak.kmHigh!);
+      expect(new Set([base, build, peak].map((ph) => `${ph.kmLow}-${ph.kmHigh}`)).size).toBe(3);
+      // The Taper's range sits under the peak's.
+      expect(range('Taper').kmHigh!).toBeLessThan(peak.kmHigh!);
+    });
+  });
+
   it('is read from the switch: the page\'s address or the build\'s variable, defaulting to 20', () => {
     expect(sampleLength()).toBe(20);
     withLength(() => expect(sampleLength()).toBe(M));

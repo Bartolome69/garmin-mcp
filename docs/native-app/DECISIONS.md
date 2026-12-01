@@ -1968,7 +1968,7 @@ the strings it sends and the honest fallback, never a sample number.
     date in them.
 - **One plan source of truth.**
   - `features/plan/summary.ts`: `PlanSummary` (what the server sends as `plan` on the reveal,
-    Plan and Today) and the only words for it. The reveal (`revealWords`), Block (`blockFor`),
+    Plan and Today) and the only words for it. The reveal (`revealWords`), Block (`blockFor`, replaced by `planModel` in `features/plan/planModel.ts`: see "The plan model (app)"),
     Trends' prediction (`predictionWords`) and Today's kicker (`kickerFor`) read it when the
     payload has it, and the strings they are given otherwise.
   - **One predicted-time format**: `domain/format.ts` `finishTime` (h:mm from an hour up,
@@ -2372,6 +2372,19 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   plan's phases, `block.phases[].focus` (now the one line of purpose, not the phase name), the week `title`
   ("Week 7 of 20 · Build", "Before your plan", "After your plan") and Trends' `number` for past weeks.
 - **Purpose lines** live in `plan_frame.PURPOSE`; the app keeps an identical fallback table.
+- **The Coach, the Monday email and the web app read the same frame (after review).** The Plan, Block and Today read
+  the leading plan's frame (`native.Plan.frame`): from the stored plan for a plan made in the app, from the Garmin
+  calendar when a Garmin plan leads. The Coach's chat context (`chat_pilot._plan_head`), the run review's phase line
+  (`coach_review._Block.phase`) and the Monday email's "week 2 of 20" (`weekly._block`) now take that frame from
+  `native.leading_frame` (no Garmin read: the plan already read plus the stored plan), so a plan made in the app
+  that is only partly on the calendar says "week 2 of 20", not "week 2 of 4". Where no frame can be had they count
+  the Garmin calendar's own frame, as before. The web app (`app.py`) counts weeks from `plan_frame.season_of`,
+  which now also starts at the plan's own start when its phase line names an earlier one (the rule `from_garmin`
+  had), and takes a week's phase and the Block bars' phases from the frame: "Week 23 of 25", not "Week 17 of 19".
+  Corrected in place on the web app (it was the bug). Not changed: Garmin's own block count on the MCP `get_plan`
+  card (`training_plan.current_week`, `weeks_total`), which counts the block Garmin holds and is not a plan surface.
+- **No peak without a phase.** `choose_peak` returns none when no week has a phase (and the app's twin the same): a
+  peak sits inside a phase.
 
 ## The plan model (app): Week, Block, Today, the widgets and the sample Coach say one thing
 
@@ -2411,4 +2424,13 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
 - **Fixture mode.** `?weeks=12|20|25` on the web page (or `EXPO_PUBLIC_DAASH_SAMPLE_WEEKS` at export) sets the
   sample plan's length, for tests and screenshots only. `scripts/block-check.js` (part of `npm run layout`, which CI
   runs) measures the Week header and Block in a real browser at 360 and 390 pt for 12, 20 and 25 weeks.
+- **After review.** The three facts wrap whole (two across at 360 pt, the third on its own line, `flexBasis` 120) and
+  draw "of 25" and "77 km" with a no-break space (`glue()`, drawn only: the spoken and tested words keep plain
+  spaces). Each legend row has a 12 pt swatch in its phase's tone on the timeline, so the four near-grey tones can be
+  matched to a row; the line between two rows is a View of its own (a border on a rounded row drew an arc). The
+  timeline's spoken summary names the phase of this week ("You are in week 12, Build."; "Taper, race week" in the
+  last). A swipe is announced once (`useAnnounce`: "Week 8 of 20, Build. Next week"), the title carries no live region
+  (TalkBack would say it twice). The sample plan of 12 and 25 weeks takes each week's sessions from the same place in
+  the same phase of the engine's 20 weeks, so a phase's weekly range is its own (it was Base, Build and Peak all
+  "58 to 77 km/week" in a 12-week sample); the engine's own plateaus of 77 km in a 20-week plan are the engine's.
 

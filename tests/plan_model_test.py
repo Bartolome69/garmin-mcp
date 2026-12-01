@@ -45,7 +45,7 @@ os.environ["GARMIN_MCP_DB"] = str(SCRATCH / f"test-{secrets.token_hex(6)}.sqlite
 os.environ["GARMIN_MCP_SECRET"] = Fernet.generate_key().decode()
 os.environ["GARMIN_MCP_BASE_URL"] = "http://localhost"
 
-from garmin_mcp import clock, native, training_plan  # noqa: E402
+from garmin_mcp import app as app_mod, chat_pilot, clock, coach_review, native, store, training_plan, weekly  # noqa: E402
 from garmin_mcp.domain import onboarding, plan_frame, proposal  # noqa: E402
 from garmin_mcp.domain.model import monday  # noqa: E402
 
@@ -289,6 +289,9 @@ def garmin_checks() -> None:
     check("a plan whose workouts name no phase has none: no phases, every week's phase None, still numbered",
           nameless.phases == () and all(w.phase is None for w in nameless.weeks) and nameless.total == 25
           and nameless.week_label(12) == "Week 12 of 25")
+    check("a plan with no phases shows no peak: nothing for it to sit inside",
+          nameless.peak_week is None and nameless.peak_km is None
+          and plan_frame.choose_peak([None] * 5, [40, 50, 60, 50, 20], 5) is None)
     check("no plan to frame is None", plan_frame.from_garmin({}, None) is None)
     # A label that returns after another is a reused workout's, not a step back.
     odd = raw_garmin_plan(date(2027, 1, 22), with_map=False)
@@ -530,10 +533,90 @@ def fixture_checks() -> None:
         x["words"].startswith("Sun ") for x in saved["raceDays"]))
 
 
+def partly_on_garmin(frame: plan_frame.PlanFrame, sent: int) -> dict:
+    """get_plan's answer for a plan made in the app of which only the first `sent` weeks are on the Garmin
+    calendar (the calendar holds only the weeks sent so far), with no race event on it."""
+    weeks = []
+    for n in range(1, sent + 1):
+        fw = frame.week(n)
+        sess = [{"date": (fw.monday + timedelta(days=d)).isoformat(), "day": "Tue", "name": f"Run {n}", "type": "easy",
+                 "kind": "run", "status": "ahead", "schedule_id": 100 * n + d, "planned_km": 10.0, "phase": fw.phase}
+                for d in (1, 3, 6)]
+        weeks.append({"week": n, "starts": fw.monday.isoformat(), "sessions": sess, "planned_km": 30.0})
+    days = [x["date"] for w in weeks for x in w["sessions"]]
+    raw = {"weeks": weeks, "phases": training_plan.phase_spans(weeks) or [], "starts": min(days), "ends": max(days),
+           "current_plan": {"label": "LM", "name": "London Marathon build", "starts": min(days), "ends": max(days),
+                            "weeks_total": sent, "week": 2},
+           "races": [], "source": "calendar"}
+    if not raw["phases"]:
+        raw.pop("phases")
+    return raw
+
+
+def coach_checks() -> None:
+    """The Coach, the Monday email and the web app count weeks from the same frame as the Plan, Block and
+    Today, also for a plan made in the app that is only partly on the Garmin calendar."""
+    stored, frame = stored_plan(20)
+    today = frame.start + timedelta(weeks=1, days=2)
+    raw = partly_on_garmin(frame, 4)
+    store.save_native_plan(PERSON, stored)
+    plan = native.Plan(raw, stored, PERSON, today)
+    payload = payload_for(plan, today)
+    here = next(w for w in payload["weeks"] if w["start"] == monday(today).isoformat())
+    want_phases = [(p["name"], p["from"], p["to"]) for p in payload["block"]["phases"]]
+    check("a plan made in the app, 4 of its weeks on the calendar: the Plan tab says 'Week 2 of 20' with four phases",
+          here["title"].startswith("Week 2 of 20") and len(want_phases) == 4 and want_phases[-1][2] == 20, here["title"])
+    led = run(chat_pilot._frame_for(PERSON, raw))
+    check("the Coach reads the leading plan's frame: the same weeks and phases as the Plan payload",
+          led is not None and led.total == 20 and led.number(monday(today)) == 2
+          and [(p.name, p.from_week, p.to_week) for p in led.phases] == want_phases)
+    lines = chat_pilot._plan_lines(raw, today, led)
+    joined = "\n".join(lines)
+    check("the Coach's chat context says week 2 of 20 and the plan's phases, not the calendar's 'week 2 of 4'",
+          "week 2 of 20" in joined and "week 2 of 4" not in joined
+          and f"{want_phases[-1][0]} {want_phases[-1][1]} to 20" in joined, joined[:400])
+    old = "\n".join(chat_pilot._plan_lines(raw, today))
+    check("without the leading frame the Coach would count the calendar window (the bug this guards against)",
+          "week 2 of 4" in old, old[:300])
+    said = coach_review._Block({"plan": raw, "today": today, "frame": led}).phase(None, None)
+    check("the run review's phase line is the leading plan's too: week 2 of 20 and the same phases",
+          "week 2 of 20" in said and all(f"{n} {a}-{b}" in said for n, a, b in want_phases), said)
+    check("a Held with no frame reads the Garmin calendar's own, as before",
+          coach_review.Held(raw, None, None, None).frame is None)
+    # The Monday email.
+    mon = monday(today)
+    got = weekly._block(raw, mon, led)
+    check("the Monday email says 'week 2 of 20', the app's, not Garmin's block count of 4",
+          got and (got["week"], got["weeks"]) == (2, 20), str(got))
+    late_day = date(2027, 4, 7)
+    late = raw_garmin_plan(late_day, with_map=True)
+    truth = plan_frame.from_garmin(late, plan_frame.season_of(late))
+    got = weekly._block(late, monday(late_day))
+    check("the Monday email, late in a 25-week plan led by Garmin: the frame's week and total, not the block's",
+          (got["week"], got["weeks"]) == (truth.number(monday(late_day)), truth.total) == (23, 25), str(got))
+    # The web app and Claude's card count the same weeks.
+    season = app_mod._season(late)
+    check("the web app, late in a 25-week plan: Week 23 of 25 (the plan's own start), the same as the frame",
+          season["total"] == truth.total and app_mod._season_week(season, monday(late_day)) == truth.number(monday(late_day)) == 23,
+          f"{season['total']} {app_mod._season_week(season, monday(late_day))}")
+    kicker, title = app_mod._headline({**late, "races": []}, late_day)
+    check("the web app's headline says the frame's week", "WEEK 23 OF 25" in kicker, f"{kicker} / {title}")
+    weeks = {w["starts"]: w for w in late["weeks"]}
+    view = app_mod._week_view(late, weeks, season, monday(late_day), late_day)
+    check("the web app's week title is the frame's number and phase", view["title"] == f"Week 23 · {truth.phase_of(monday(late_day))}",
+          view["title"])
+    blocks = app_mod._block_view(late, weeks, season, late_day)
+    check("the web app's block: 25 weeks, each with the frame's phase",
+          bool(blocks) and len(blocks["bars"]) == 25
+          and all(b["phase"] == truth.phase_of(date.fromisoformat(b["starts"])) for b in blocks["bars"]),
+          str(len(blocks["bars"])) if blocks else "none")
+
+
 def main() -> int:
     frame_checks()
     garmin_checks()
     source_checks()
+    coach_checks()
     race_day_checks()
     words_checks()
     fixture_checks()

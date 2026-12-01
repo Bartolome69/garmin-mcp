@@ -1398,7 +1398,10 @@ def _week_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]], 
     sessions = week.get("sessions") or []
     nxt = _next(plan, today)
     n = _season_week(season, monday)
-    phase = _week_phase(week)
+    # The week's phase is the plan frame's (the same the native app and the Coach say), what its
+    # sessions carry only where the frame has none.
+    framed = plan_frame.from_garmin(plan, season) if season else None
+    phase = (framed.phase_of(monday) if framed else None) or _week_phase(week)
     days = []
     # Nov 27 (matching version 2): a session counted by a run on another day of
     # this week shows on the day it was run, saying where it moved from; one
@@ -1501,11 +1504,13 @@ def _block_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]],
         return None
     this_monday = today - timedelta(days=today.weekday())
     bars, phase = [], None
+    framed = plan_frame.from_garmin(plan, season)
     for n in range(1, season["total"] + 1):
         monday = season["first_monday"] + timedelta(weeks=n - 1)
         w = weeks.get(monday.isoformat()) or {}
-        # A week with no sessions (a rest week, a week not read) stays in the phase before it.
-        phase = _week_phase(w) or phase
+        # A week's phase is the plan frame's (the same the native app and the Coach say); a week with no
+        # sessions (a rest week, a week not read) stays in the phase before it.
+        phase = (framed.phase_of(monday) if framed else None) or _week_phase(w) or phase
         bars.append({"n": n, "starts": monday.isoformat(), "planned": round(w.get("planned_km") or 0, 1),
                      "run": round(w.get("run_km") or 0, 1), "current": monday == this_monday,
                      "past": monday < this_monday, "cutback": w.get("cutback") or None, "phase": phase})

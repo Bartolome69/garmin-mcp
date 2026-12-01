@@ -6,7 +6,7 @@
 // (planModel.ts), the one place those are worked out, so it agrees with the Week tab, Today and
 // the Coach. A server with no plan object gets the same screen from the block's own strings, with
 // no dates or distances it was not given.
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
@@ -16,7 +16,7 @@ import { PlusRow } from '../../ui/Locked';
 import { COMING_NOTE } from '../plus/coming';
 import { Text } from '../../ui/Text';
 import type { BlockVM } from './model';
-import { PlanTimeline } from './PlanTimeline';
+import { PlanTimeline, toneOf } from './PlanTimeline';
 import { nowValue, peakValue, phaseLine, planFromBlock, planModel, planTitle, type PlanModel } from './planModel';
 import type { PlanSummary } from './summary';
 
@@ -25,11 +25,18 @@ const CARD = { borderRadius: 16, padding: 16, gap: 12, borderWidth: 0 } as const
 /** From this text size the three facts stack: a column is about 90 pt wide at 360. */
 const STACK_FROM = 1.3;
 
-function Stat({ label, value, testID }: { label: string; value: string; testID: string }) {
+/** A number stays with its unit and the total with its "of", so a line never breaks between "77" and "km" or "12 of" and "25". Drawn only: the words that are spoken and tested keep their plain spaces. */
+export const glue = (words: string): string => words.replace(/ (?=km\b)/g, '\u00A0').replace(/\bof (?=\d)/g, 'of\u00A0');
+
+/** A fact's room: two across at 360 pt, the third on a line of its own, so none of them breaks mid-phrase. */
+const FACT_BASIS = 120;
+
+function Stat({ label, value, testID, stacked }: { label: string; value: string; testID: string; stacked: boolean }) {
   return (
-    <View testID={testID} accessible accessibilityLabel={`${label}, ${value}`} style={{ flex: 1, minWidth: 0, gap: 2 }}>
+    <View testID={testID} accessible accessibilityLabel={`${label}, ${value}`}
+      style={stacked ? { minWidth: 0, gap: 2 } : { flexGrow: 1, flexBasis: FACT_BASIS, minWidth: 0, gap: 2 }}>
       <Text variant="kicker" tone="muted">{label}</Text>
-      <Text variant="subhead" numeric style={{ fontWeight: '600' }}>{value}</Text>
+      <Text variant="subhead" numeric style={{ fontWeight: '600' }}>{glue(value)}</Text>
     </View>
   );
 }
@@ -47,8 +54,8 @@ function Header({ model, title, km }: { model: PlanModel; title: string; km: str
       <Text variant="title" numeric accessibilityRole="header" testID="block-title">{title}</Text>
       {model.raceDay ? <Text variant="footnote" tone="muted" numeric testID="block-race">{`Race day · ${model.raceDay}`}</Text> : null}
       <PlanTimeline model={model} />
-      <View testID="block-stats" style={{ flexDirection: fontScale >= STACK_FROM ? 'column' : 'row', gap: 12 }}>
-        {stats.map((s) => <Stat key={s.id} testID={s.id} label={s.label} value={s.value} />)}
+      <View testID="block-stats" style={fontScale >= STACK_FROM ? { gap: 12 } : { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 12 }}>
+        {stats.map((s) => <Stat key={s.id} testID={s.id} label={s.label} value={s.value} stacked={fontScale >= STACK_FROM} />)}
       </View>
     </Card>
   );
@@ -62,23 +69,31 @@ function Phases({ model }: { model: PlanModel }) {
       {model.phases.map((p, i) => {
         const line = phaseLine(p, model);
         return (
-          <View key={p.name} testID={`phase-${p.name}`} accessible accessibilityLabel={line.spoken}
-            style={{ gap: 4, padding: 12, borderRadius: 8, backgroundColor: p.current ? colors.sunken : 'transparent',
-              borderTopWidth: i && !p.current && !model.phases[i - 1].current ? 1 : 0, borderTopColor: colors.hairline }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <Text variant="subhead" style={{ fontWeight: '600', flexShrink: 1 }}>{line.title}</Text>
-              {p.current ? (
-                <View testID={`phase-${p.name}-now`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.text }} />
-                  <Text variant="footnote" style={{ fontWeight: '600' }}>Now</Text>
+          <Fragment key={p.name}>
+            {/* A hairline of its own between two rows (a border on a rounded row draws as an arc); none beside the current row's tint. */}
+            {i && !p.current && !model.phases[i - 1].current ? <View testID={`phase-rule-${i}`} style={{ height: 1, marginHorizontal: 12, backgroundColor: colors.hairline }} /> : null}
+            <View testID={`phase-${p.name}`} accessible accessibilityLabel={line.spoken}
+              style={{ gap: 4, padding: 12, borderRadius: 8, backgroundColor: p.current ? colors.sunken : 'transparent' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+                  {/* The phase's own tone on the timeline: the key from a segment to its row. Not spoken: the row says it in words. */}
+                  <View testID={`phase-${p.name}-swatch`} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
+                    style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: colors.text, opacity: toneOf(p.index) }} />
+                  <Text variant="subhead" style={{ fontWeight: '600', flexShrink: 1 }}>{line.title}</Text>
                 </View>
-              ) : null}
+                {p.current ? (
+                  <View testID={`phase-${p.name}-now`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.text }} />
+                    <Text variant="footnote" style={{ fontWeight: '600' }}>Now</Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text variant="footnote" tone="text2" numeric>{line.dates}</Text>
+              {line.km ? <Text variant="footnote" tone="text2" numeric>{glue(line.km)}</Text> : null}
+              {line.purpose ? <Text variant="subhead">{line.purpose}</Text> : null}
+              {line.raceNote ? <Text variant="footnote" tone="muted" numeric>{line.raceNote}</Text> : null}
             </View>
-            <Text variant="footnote" tone="text2" numeric>{line.dates}</Text>
-            {line.km ? <Text variant="footnote" tone="text2" numeric>{line.km}</Text> : null}
-            {line.purpose ? <Text variant="subhead">{line.purpose}</Text> : null}
-            {line.raceNote ? <Text variant="footnote" tone="muted" numeric>{line.raceNote}</Text> : null}
-          </View>
+          </Fragment>
         );
       })}
     </Card>

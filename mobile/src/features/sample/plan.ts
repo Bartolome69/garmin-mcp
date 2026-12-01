@@ -69,6 +69,16 @@ export type SamplePlan = {
   answers: Fixture['answers'];
 };
 
+/** The engine's week (an index into its weeks) that stands for week `at` (an index) of a plan of another length: the same place in the same phase. */
+function sourceWeek(calendar: { phase: string | null }[], at: number): number {
+  const phase = calendar[at].phase;
+  const pool = CASES.weeks.flatMap((w, i) => (w.phase === phase ? [i] : []));
+  if (!pool.length) return Math.max(0, Math.min(CASES.weeks.length - 1, at));
+  const first = calendar.findIndex((c) => c.phase === phase);
+  const last = calendar.length - 1 - [...calendar].reverse().findIndex((c) => c.phase === phase);
+  return pool[last === first ? pool.length - 1 : Math.round(((at - first) / (last - first)) * (pool.length - 1))];
+}
+
 type SetUp = { from: string; race: SampleRace; weeks?: SampleLength };
 // The plan a sample runner was given in onboarding, so that Today, Plan, Block, Trends and the reveal stay one
 // plan after it: its remaining weeks, from next Monday. Nothing is written to the phone in sample mode, so it
@@ -95,11 +105,14 @@ export function samplePlan(today: string, opts: Partial<SetUp> = {}): SamplePlan
   const full = addDays(mondayOf(race.date), -7 * (length - 1));
   const dropped = given.from && given.from > full ? Math.round(daysBetween(full, given.from) / 7) : 0;
   const start = addDays(full, 7 * dropped);
-  // The sessions of a week come from the engine's 20 weeks, lined up on the race: a longer plan repeats its first week
-  // at the start, a shorter one begins part way in. A week's phase is the plan frame case's for this length.
+  // The sessions of a week come from the engine's 20 weeks, phase by phase: a week of Build takes a week of the engine's
+  // Build, the same way through the phase (its first week for the first, its last for the last), so a 12- or a 25-week
+  // plan rises from Base through Build to Peak and falls in Taper like the engine's own, never a Base of peak weeks. A
+  // week's phase is the plan frame case's for this length.
+  const calendar = frameCase.plan.calendar;
   const weeks: SampleWeek[] = Array.from({ length: length - dropped }, (_, i) => {
     const at = i + dropped;
-    const source = CASES.weeks[Math.max(0, Math.min(CASES.weeks.length - 1, at - (length - CASES.weeks.length)))];
+    const source = CASES.weeks[sourceWeek(calendar, at)];
     const monday = addDays(start, 7 * i);
     return { ...source, n: i + 1, phase: frameCase.plan.calendar[at].phase ?? source.phase, start: monday, rows: source.rows.map((r) => ({ ...r, date: addDays(monday, r.dow) })) };
   });
