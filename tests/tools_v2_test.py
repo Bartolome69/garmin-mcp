@@ -148,14 +148,15 @@ def test_args_shape() -> None:
 # 2. The loop guard
 # --------------------------------------------------------------------------
 
-def _guard(name: str, args: dict, now: float, user_token: str = "tok-guard") -> bool:
+def _guard(name: str, args: dict, now: float, user_token: str = "tok-guard", client: str = "Claude") -> bool:
     """One call through the guard; True if it went through."""
     args_token = server.CALL_ARGS.set(args)
     v2_token = tools_v2.ON.set(True)
     try:
-        hosted._within_loop_guard(user_token, name, None, "ChatGPT", now=now)
+        hosted._within_loop_guard(user_token, name, None, client, now=now)
         return True
-    except hooks.Paused:
+    except hooks.Paused as said:
+        _guard.said = str(said)
         return False
     finally:
         server.CALL_ARGS.reset(args_token)
@@ -171,7 +172,7 @@ def test_loop_guard() -> None:
     blocked = [e for e in SENT if e.get("event") == "tool_loop_blocked"]
     check("guard: tool_loop_blocked logged with tool, count and client",
           blocked and blocked[-1]["properties"].get("tool") == "get_daily_summary"
-          and blocked[-1]["properties"].get("count") == 16 and blocked[-1]["properties"].get("client") == "ChatGPT",
+          and blocked[-1]["properties"].get("count") == 16 and blocked[-1]["properties"].get("client") == "Claude",
           blocked)
     check("guard: a range call is never held", _guard("get_daily_summary", {"days": 30}, t0 + 17))
     check("guard: through again once the window moves on",
@@ -180,6 +181,13 @@ def test_loop_guard() -> None:
     loose = [_guard("update_workout", {"workout_id": i}, t0 + i, "tok-loose") for i in range(50)]
     check("guard: 50 calls of any other tool go through", all(loose))
     check("guard: the 51st is held", not _guard("update_workout", {"workout_id": 51}, t0 + 51, "tok-loose"))
+    # Nov 27: ChatGPT can't ask for a range yet, so its one-day reads get the
+    # loose cap, and the note doesn't tell it to use one.
+    gpt = [_guard("get_sleep_data", {"date": f"-{i}"}, t0 + i, "tok-gpt", "ChatGPT") for i in range(50)]
+    check("guard: ChatGPT, which can't ask for a range yet, reads 50 single days in 3 minutes", all(gpt))
+    held = not _guard("get_sleep_data", {"date": "-51"}, t0 + 51, "tok-gpt", "ChatGPT")
+    check("guard: the 51st is held, as a runaway (226 in 3 minutes, Nov 27) would be",
+          held and "ask before doing more" in _guard.said and "start_date" not in _guard.said, _guard.said)
     # Off the flag, nothing is held.
     args_token = server.CALL_ARGS.set({"date": "-1"})
     os.environ["GARMIN_MCP_TOOLS_V2"] = "off"
@@ -450,6 +458,54 @@ def _wait_for(pred, tries: int = 60):
     return pred()
 
 
+def test_burst_guard() -> None:
+    """Dec 1: one person's 33 get_activity_details in 15 seconds queued behind each other."""
+    SENT.clear()
+    hosted._BURSTS.clear()
+
+    def call(name: str, now: float, who: str = "tok-burst") -> bool:
+        try:
+            hosted._within_burst_guard(who, name, None, "ChatGPT", now=now)
+            return True
+        except hooks.Paused as said:
+            call.said = str(said)
+            return False
+
+    t0 = 5000.0
+    check("burst: twelve run lookups in 30 seconds go through", all(call("get_activity_details", t0 + i) for i in range(12)))
+    check("burst: the thirteenth is held, with a note that says what to do instead",
+          not call("get_activity_details", t0 + 13) and "Answer from the runs already read" in call.said
+          and "13 times in 30 seconds" in call.said, getattr(call, "said", ""))
+    blocked = [e for e in SENT if e.get("event") == "tool_burst_blocked"]
+    check("burst: tool_burst_blocked says the tool, count, limit and client, nothing else of the person",
+          blocked and blocked[-1]["properties"].get("tool") == "get_activity_details"
+          and blocked[-1]["properties"].get("count") == 13 and blocked[-1]["properties"].get("limit") == 12
+          and blocked[-1]["properties"].get("client") == "ChatGPT", str(blocked[-1:])[:300])
+    check("burst: a held call doesn't extend the pause, so it clears once the window has passed",
+          not call("get_activity_details", t0 + 20) and call("get_activity_details", t0 + 31.5))
+    check("burst: another person's lookups are untouched while this one is held",
+          call("get_activity_details", t0 + 14, who="tok-other"))
+    check("burst: other tools aren't limited here", all(call("get_activity_details_x", t0 + i) for i in range(40)))
+    before = hosted._before_tool_for("tok-wired", False, None, "ChatGPT")
+    held = 0
+    for _ in range(14):
+        try:
+            before("get_activity_details")
+        except hooks.Paused:
+            held += 1
+    check("burst: the start hook every call goes through holds the 13th and 14th", held == 2, held)
+    check("burst: a plan card looking again on its own isn't counted",
+          all(_card_refresh_call(call, t0 + 100 + i) for i in range(30)))
+
+
+def _card_refresh_call(call, now: float) -> bool:
+    token = server._CALL_META.set({server.AUTO_REFRESH: "auto"})
+    try:
+        return call("get_activity_details", now, who="tok-refresh")
+    finally:
+        server._CALL_META.reset(token)
+
+
 def test_end_to_end() -> None:
     flagged, other = _person("flagged@example.test"), _person("other@example.test")
     on_ids = {analytics.distinct_id(store.get_user(flagged).email_hash)}
@@ -460,12 +516,13 @@ def test_end_to_end() -> None:
     SENT.clear()
     try:
         days = [f"-{i}" for i in range(16)]
-        got = run(_as(flagged, "ChatGPT", [lambda d=d: server.get_sleep_data(date=d) for d in days]))
+        # A client that can ask for a range (ChatGPT can't yet: it gets the loose cap, tested above).
+        got = run(_as(flagged, "Claude", [lambda d=d: server.get_sleep_data(date=d) for d in days]))
         check("e2e flagged: 15 nights one at a time answer", all("error" not in g for g in got[:15]),
               [g.get("error") for g in got[:15]])
         check("e2e flagged: the 16th is held, pointing at a range",
               "start_date and end_date" in str(got[15].get("error")), got[15])
-        ranged = run(_as(flagged, "ChatGPT", [lambda: server.get_sleep_data(days=30)]))[0]
+        ranged = run(_as(flagged, "Claude", [lambda: server.get_sleep_data(days=30)]))[0]
         check("e2e flagged: the range call right after goes through with 30 rows",
               len(ranged.get("rows") or []) == 30 and "credit" in ranged, list(ranged)[:8])
         other_got = run(_as(other, "Claude", [lambda d=d: server.get_sleep_data(date=d) for d in days]))
@@ -474,8 +531,8 @@ def test_end_to_end() -> None:
         _wait_for(lambda: len([e for e in SENT if e.get("event") == "tool_called"]) >= 15 + 1 + 16)
         called = [e["properties"] for e in SENT if e.get("event") == "tool_called"]
         blocked = [e["properties"] for e in SENT if e.get("event") == "tool_loop_blocked"]
-        check("e2e: tool_loop_blocked once, for the flagged ChatGPT chat",
-              len(blocked) == 1 and blocked[0]["tool"] == "get_sleep_data" and blocked[0]["client"] == "ChatGPT"
+        check("e2e: tool_loop_blocked once, for the flagged chat",
+              len(blocked) == 1 and blocked[0]["tool"] == "get_sleep_data" and blocked[0]["client"] == "Claude"
               and blocked[0]["count"] == 16, blocked)
         check("e2e: held calls aren't tool_called (15 + 1 range + 16 others)", len(called) == 32, len(called))
         check("e2e: tool_called says single_date or range_days, and tools_v2 for the flagged person",
@@ -538,7 +595,7 @@ def test_range_edge_cases() -> None:
 
 
 if __name__ == "__main__":
-    for test in (test_days_between, test_range_equals_per_day, test_args_shape, test_loop_guard,
+    for test in (test_days_between, test_range_equals_per_day, test_args_shape, test_loop_guard, test_burst_guard,
                  test_session_not_found, test_remove_plan_twice, test_remove_plan_after_garmin_app_delete,
                  test_unschedule, test_create_plan_inputs_and_questions, test_strength_and_update,
                  test_previous_failures_now_answer, test_create_plan_speed, test_activity_answer_kept,

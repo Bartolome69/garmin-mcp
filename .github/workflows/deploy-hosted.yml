@@ -116,8 +116,10 @@ jobs:
           python tests/match_test.py
           python tests/pwa_test.py
           python tests/tools_v2_test.py
-          python tests/domain_test.py
-          python scripts/domain_fixtures.py --check
+          python tests/chat_pilot_test.py
+          python tests/coach_review_test.py
+          python scripts/coach_review_eval.py --check
+          python tests/extended_test.py
 
       # Garmin's official API: the sign-in, what Garmin pushes, and workouts
       # in the Training API's shape, against a stubbed Garmin.
@@ -142,6 +144,14 @@ jobs:
           pip install --only-binary :all: time-machine==2.16.0
           python tests/app_test.py
 
+      # The phone app's API (/app/api/v1/*) against the demo account, its
+      # sign-in back to its own scheme, and the engines its numbers come from.
+      - name: Native app
+        run: |
+          python tests/domain_test.py
+          python scripts/domain_fixtures.py --check
+          python tests/native_api_test.py
+
       # The plan card and the share page drawn in a real browser, the way a
       # chat draws them: a progress answer, an opened run's laps, sharing a run.
       - uses: actions/setup-node@v4
@@ -164,6 +174,9 @@ jobs:
           node tests/app_getplan_test.js
           node tests/app_match_test.js
           node tests/app_pwa_test.js
+          node tests/app_chat_test.js
+          node tests/app_miles_test.js
+          node tests/app_share_test.js
 
   # The real Garmin checks on the new code, run while the tests run: neither
   # needs the other, and together they were half of every deploy's wait.
@@ -351,6 +364,24 @@ jobs:
           case "$issuer" in
             "$public"|"$public/") echo "    ok: issuer is $issuer" ;;
             *) echo "    FAIL: issuer is '$issuer', expected $public"; exit 1 ;;
+          esac
+
+          # Where a client looks first when someone pastes .../mcp (RFC 9728).
+          # It must name /mcp itself and point at our sign-in server; the root
+          # address is what older clients still read, so it must keep answering.
+          echo "--- $public/.well-known/oauth-protected-resource/mcp"
+          meta="$(curl -fsS --max-time 20 "$public/.well-known/oauth-protected-resource/mcp" \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("resource",""), (d.get("authorization_servers") or [""])[0])')"
+          case "$meta" in
+            "$public/mcp $public/") echo "    ok: resource and sign-in server are $meta" ;;
+            *) echo "    FAIL: got '$meta', expected '$public/mcp $public/'"; exit 1 ;;
+          esac
+          echo "--- $public/.well-known/oauth-protected-resource"
+          root="$(curl -fsS --max-time 20 "$public/.well-known/oauth-protected-resource" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin).get("resource",""))')"
+          case "$root" in
+            "$public"*) echo "    ok: resource is $root" ;;
+            *) echo "    FAIL: resource is '$root', expected it under $public"; exit 1 ;;
           esac
 
       # And once more with what is now live, the whole image this time.

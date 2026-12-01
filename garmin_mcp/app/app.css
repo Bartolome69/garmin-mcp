@@ -120,6 +120,19 @@ main { flex: 1; padding: calc(28px + env(safe-area-inset-top)) 16px 120px; displ
 .pill[disabled] { opacity: 0.5; cursor: default; }
 .pills { display: flex; gap: 8px; }
 .pills > * { flex: 1; min-width: 0; }
+/* Nov 29, the Coach pilot: Ask the coach, and the old way to Claude or ChatGPT as a small link under it. */
+.ask-coach { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
+.ask-open { min-height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 3px; align-self: center;
+  font-size: 13px; font-weight: 500; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.ask-open:hover { color: var(--ink); }
+.ask-open svg { width: 12px; height: 12px; }
+.topbar .ask-open { align-self: auto; }
+.pill.topbar-ask { height: 40px; }
+.you-coach { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+.you-coach .mini-btn { background: transparent; font-family: inherit; cursor: pointer; }
+.you-coach .ask-open { align-self: flex-end; min-height: 28px; }
+button.n100-ask { width: 100%; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.n100-ask-open { align-self: flex-start; min-height: 28px; }
 /* The next session's buttons: each as wide as its words, the spare shared; on the
    narrowest phones See the session takes a row of its own. */
 .next-pills { flex-wrap: wrap; }
@@ -903,6 +916,10 @@ html, body { overscroll-behavior-y: contain; }
 @media (min-width: 720px) { .gp-options { grid-template-columns: 1fr 1fr; } }
 .gp-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px; min-height: 92px; }
 .gp-later { text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+/* Nov 29, the Coach pilot: the three steps to Claude or ChatGPT, under Build it with Coach. */
+.gp-open { align-self: flex-start; min-height: 32px; display: inline-flex; align-items: center; font-size: 13.5px; font-weight: 500;
+  color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.gp-open:hover { color: var(--ink); }
 .pc-input { height: 48px; border-radius: 12px; border: 1px solid var(--button); background: var(--surface); color: var(--ink);
   padding: 0 14px; font: inherit; font-size: 16px; width: 100%; box-sizing: border-box; }
 .pc-km { align-self: flex-start; gap: 10px; font-size: 17px; }
@@ -954,3 +971,74 @@ html, body { overscroll-behavior-y: contain; }
 .remind-row .pill { width: 100%; justify-content: center; gap: 8px; }
 .push-landing { font-size: 13px; text-align: center; padding: 18px 8px 6px; }
 .push-landing .link-plain { font-size: 13px; }
+
+/* Chat (pilot, Nov 27): only for the people the server allows. Bubbles on the
+   ground colour, the input pinned above the tabs, a proposed change as a card. */
+nav.tabs.five { grid-template-columns: repeat(5, 1fr); }
+nav.tabs.five .ti { width: 48px; }
+.chat-wrap { display: flex; flex-direction: column; gap: 18px; }
+.chat-log { display: flex; flex-direction: column; gap: 12px; }
+/* On a phone the chat is one column the height of what you can see (Nov 28), the way
+   messaging apps hold it: the title stays at the top, the messages scroll between, and the
+   box sits on the tabs, or on the keyboard while it's up (the tabs step aside). --vvh and
+   --vvt are the visible height and its top, kept by viewportSync() in app.js. */
+body[data-screen="chat"]:not(.desk) { overflow: hidden; overscroll-behavior: none; }
+body[data-screen="chat"]:not(.desk) main { padding: 0; }
+body:not(.desk) .chat-wrap { position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); gap: 0;
+  padding-bottom: calc(67px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+body:not(.desk) .chat-wrap > .section-head { flex-shrink: 0; padding: calc(16px + env(safe-area-inset-top)) 16px 12px; border-bottom: 1px solid var(--hairline); }
+body:not(.desk) .chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 16px; }
+body:not(.desk) .chat-wrap .chat-bar { position: static; flex-shrink: 0; }
+body.kb:not(.desk) .chat-wrap { padding-bottom: 0; }
+body.kb:not(.desk) .chat-wrap > .section-head { padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: 8px; }
+body.kb:not(.desk) .chat-wrap > .section-head .kicker { display: none; }
+/* Very little room (a phone on its side with the keyboard up): the box keeps to a third of it and
+   the title steps aside too, so the newest message still shows. */
+body:not(.desk) .chat-wrap .chat-bar .field { max-height: min(140px, calc(var(--vvh, 100dvh) * 0.3)); }
+@media (max-height: 340px) { body.kb:not(.desk) .chat-wrap > .section-head { display: none; } }
+/* Any screen: while the keyboard is up the tabs step aside, so what you're typing into sits on it. */
+body.kb nav.tabs { display: none; }
+.msg { max-width: 88%; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.msg p { margin: 0; }
+.msg p + p { margin-top: 8px; }
+.msg.me { align-self: flex-end; background: var(--sunken); border: 1px solid var(--hairline); border-radius: 16px 16px 4px 16px; padding: 10px 14px; }
+.msg.ai { align-self: flex-start; display: flex; flex-direction: column; gap: 6px; }
+.msg.ai.busy { flex-direction: row; align-items: center; gap: 10px; }
+.msg-tools { display: flex; gap: 2px; margin-left: -8px; }
+.thumb { all: unset; cursor: pointer; width: 34px; height: 34px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+.thumb:hover { background: var(--hover); color: var(--ink); }
+.thumb[aria-pressed="true"] { color: var(--ink); background: var(--button); }
+.thumb:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.dots { display: inline-flex; gap: 4px; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: chat-dot 1.2s ease-in-out infinite; }
+.dots i:nth-child(2) { animation-delay: .15s; }
+.dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes chat-dot { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
+.chat-action { border-color: var(--button); }
+.chat-action.settled { background: transparent; }
+.chat-action-text { font-size: 15px; line-height: 1.45; }
+.chat-action[data-status="done"] .kicker { color: var(--easy); }
+.chat-action[data-status="failed"] .kicker { color: var(--amber); }
+.chat-empty .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-starter { height: auto; min-height: 40px; padding: 8px 14px; white-space: normal; text-align: left; font-size: 14px; }
+.chat-bar { position: fixed; left: 0; right: 0; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 6; background: var(--ground);
+  border-top: 1px solid var(--hairline); padding: 10px 16px; }
+.chat-bar-in { max-width: 528px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
+.chat-bar .field { flex: 1; min-width: 0; height: auto; min-height: 44px; max-height: 140px; padding: 11px 14px; resize: none; font: inherit; font-size: 16px; line-height: 1.35; }
+.chat-bar .pill { flex-shrink: 0; }
+body.desk .chat-bar { bottom: 0; padding-bottom: 16px; }
+body.desk .chat-bar-in, body.desk .chat-wrap { max-width: 720px; margin-left: auto; margin-right: auto; width: 100%; }
+body.desk[data-screen="chat"] main { padding-bottom: 120px; }
+
+/* Share a session as an image: the button level with the way back, a quiet row under Today's card, and the preview sheet */
+.share-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -10px 0 -6px; }
+.share-top .back { margin: 0 0 0 -8px; }
+.share-top.end { justify-content: flex-end; margin: 0; }
+.share-top .pill { padding: 0 14px; flex-shrink: 0; }
+.share-row { display: flex; }
+.share-row .pill { padding: 0 14px; }
+.sheet.share { max-height: 94vh; max-height: 94dvh; overflow-y: auto; }
+.share-preview { margin: 0; background: var(--sunken); border-radius: 16px; padding: 12px; }
+.share-preview img { display: block; margin: 0 auto; width: min(100%, 324px, 36vh); width: min(100%, 324px, 36dvh); height: auto;
+  aspect-ratio: 4 / 5; border-radius: 10px; background: var(--surface); }

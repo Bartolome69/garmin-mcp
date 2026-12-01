@@ -223,9 +223,19 @@ def _months_back(n: int) -> str:
 # all six whatever the day the tests run (Nov 12: fixed dates from 15 May fell
 # out of the window and left five).
 FITNESS_MONTHS = [_months_back(n) for n in range(5, -1, -1)]
+def _mid_month(first: str) -> str:
+    """A reading's day inside its month: the 14th, or today for this month
+    before then. A look back of years reads only each sampled month's last 28
+    days, so a reading on the 1st fell outside it on the 29th to 31st of a
+    month (Nov 29: the smoke test's vo2max went missing for that reason alone)."""
+    d, today = date.fromisoformat(first), date.today()
+    this_month = (d.year, d.month) == (today.year, today.month)
+    return d.replace(day=min(14, today.day) if this_month else 14).isoformat()
+
+
 VO2_HISTORY = [
-    {"generic": {"calendarDate": d, "vo2MaxPreciseValue": v},
-     "cycling": {"calendarDate": d, "vo2MaxPreciseValue": 55.0}}
+    {"generic": {"calendarDate": _mid_month(d), "vo2MaxPreciseValue": v},
+     "cycling": {"calendarDate": _mid_month(d), "vo2MaxPreciseValue": 55.0}}
     for d, v in zip(FITNESS_MONTHS, [57.8, 58.4, 59.1, 59.9, 60.4, 60.9])
 ]
 RACE_HISTORY = [

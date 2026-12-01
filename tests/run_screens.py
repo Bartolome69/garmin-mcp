@@ -23,10 +23,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("GARMIN_MCP_SECRET", "x" * 43 + "=")
 
-from garmin_mcp import analysis  # noqa: E402
+from garmin_mcp import analysis, share, units  # noqa: E402
 from garmin_mcp.app import run_header  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "run_screens.json"
+FIXTURE_MILES = ROOT / "tests" / "fixtures" / "run_screens_miles.json"
 HR = {"targetType": {"workoutTargetTypeKey": "heart.rate.zone"}, "targetValueOne": 120, "targetValueTwo": 145}
 
 
@@ -90,7 +91,23 @@ def screens() -> dict:
     return out
 
 
+def screens_miles() -> dict:
+    """The same four runs as a person on miles gets them: the analysis in miles, then the app's
+    answer put through the text conversion, as _json does."""
+    token = units.use(True)
+    try:
+        out = share.miles_json(screens())
+        # The run's title is Daash's own sentence ("10.4 km easy + strides") and run_payload converts it
+        # itself; the generic conversion leaves names alone, as workout names are somebody's words.
+        for run in out.values():
+            run["name"] = share.miles_text(run["name"])
+        return out
+    finally:
+        units.reset(token)
+
+
 if __name__ == "__main__":
     FIXTURE.parent.mkdir(exist_ok=True)
     FIXTURE.write_text(json.dumps(screens(), indent=1, ensure_ascii=False) + "\n")
-    print(f"wrote {FIXTURE.relative_to(ROOT)}")
+    FIXTURE_MILES.write_text(json.dumps(screens_miles(), indent=1, ensure_ascii=False) + "\n")
+    print(f"wrote {FIXTURE.relative_to(ROOT)} and {FIXTURE_MILES.relative_to(ROOT)}")

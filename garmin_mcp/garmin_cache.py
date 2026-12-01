@@ -87,12 +87,22 @@ _ONE_DAY = {
     "get_body_battery_events": "body_battery_events",
     "get_stats": "stats",
     "get_user_summary": "stats",
+    # Nov 30: the grouped tools for the password route (extended_tools.py). Not the ones other
+    # tools already read uncached for something that must be current (get_training_status names
+    # the primary watch, get_max_metrics and the scores are read over ranges ending today).
+    "get_stress_data": "stress",
+    "get_spo2_data": "spo2",
+    "get_respiration_data": "respiration",
+    "get_heart_rates": "heart_rates",
+    "get_hydration_data": "hydration",
 }
 _RANGE = {
     "get_activities_by_date": "activities",
     "get_body_battery": "body_battery",
     "get_hrv_data_range": "hrv_range",
     "get_sleep_daily": "sleep_range",
+    "get_weigh_ins": "weigh_ins",
+    "get_body_composition": "body_composition",
 }
 # Kinds a write can change: dropped for the person after any write, and the
 # activity ones after update_activity.

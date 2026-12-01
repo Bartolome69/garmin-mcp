@@ -182,6 +182,30 @@ def not_100_checks(client, auth, day, claude_reads, original, today) -> None:
     check("a long run on Sunday has no later day to swap with", "unavailable" in later.get("swap", {}), str(later.get("swap")))
     check("and isn't offered Make it easy, which is for hard sessions: lighter run, swap and skip",
           list(later) == ["lighter", "swap", "skip", "days_off", "ask"], str(list(later)))
+    check("without the Coach pilot the sheet has no Coach question", not later["ask"].get("coach")
+          and not by["ask"].get("coach"), str(later["ask"].get("coach")))
+
+    # -- the Coach pilot (Nov 29): its question names the session's own day, and the taper note says Coach --
+    real_coach_on, real_goal = app_routes.coach_on, app_routes._goal_race
+    app_routes.coach_on = lambda: True
+    app_routes._goal_race = lambda plan: {"name": "Valencia Marathon", "tier": "goal",
+                                          "date": (d_.fromisoformat(day) + td_(days=13)).isoformat()}
+    try:
+        coach_today = next(o for o in client.get(f"/app/api/not100/{day}", headers=auth).json()["options"] if o["choice"] == "ask")
+        coach_sheet = client.get(f"/app/api/not100/{day}", headers=auth).json()
+        coach_later = next(o for o in client.get(f"/app/api/not100/{sunday}", headers=auth).json()["options"] if o["choice"] == "ask")
+    finally:
+        app_routes.coach_on, app_routes._goal_race = real_coach_on, real_goal
+    check("for the pilot, today's session asks the coach about today",
+          (coach_today.get("coach") or {}).get("text") == "I'm not feeling 100% today. Can you help me adjust my week?"
+          and coach_today["coach"].get("context") == {"date": day}, str(coach_today.get("coach")))
+    check("and a later session names its own day, never today",
+          (coach_later.get("coach") or {}).get("text") == "I'm not feeling 100% for Sunday's session. Can you help me adjust my week?"
+          and coach_later["coach"].get("context") == {"date": sunday}, str(coach_later.get("coach")))
+    coach_notes = [s.get("note") for o in coach_sheet["options"] if o["choice"] == "days_off" for s in o["spans"]]
+    check("the taper note points the pilot's people to Coach, not Claude",
+          coach_notes and all(n == "This touches your Valencia Marathon taper; consider asking Coach." for n in coach_notes),
+          str(coach_notes))
 
     # -- an easy run: lighter run, swap onto a free day, skip ----------------------
     tue = week_days[1]
@@ -634,6 +658,52 @@ def api_checks() -> None:
 
     session = client.get(f"/app/api/session/{later}", headers=auth).json()
     check("the session screen has its steps", len(session.get("steps") or []) >= 1, str(session.get("error")))
+    # Dec 1: what the share image reads. Each step says its own role, a repeat says how many times, and
+    # miles show only for a Garmin set to miles. Nothing else on the screen changes.
+    leaves = [x for x in session["steps"] if not x.get("head")]
+    check("each step carries its own kind", leaves and all(x.get("kind") in ("warmup", "cooldown", "interval", "recovery", "rest", "other") for x in leaves),
+          str(session["steps"])[:300])
+    heads = [x for x in session["steps"] if x.get("head")]
+    check("and a repeat its count, beside its label", all(isinstance(x.get("times"), int) and x["label"] == f"{x['times']} \u00d7" for x in heads), str(heads))
+    check("the session carries no unit of its own: the screen's units header says it", "units" not in session
+          and client.get(f"/app/api/session/{later}", headers=auth).headers.get("X-Daash-Units") == "km")
+    # The share image reads what the screen reads: figures the server wrote in the person's unit, the km figure
+    # for the page's D(). A Garmin set to miles changes the words, never the km or the structure.
+    real_miles = app_routes._APP_MILES
+
+    class _Statute:
+        def get(self):
+            return True
+
+    app_routes._APP_MILES = _Statute()
+    try:
+        miles_reply = client.get(f"/app/api/session/{later}", headers=auth)
+        in_miles = miles_reply.json()
+        in_miles_today = client.get("/app/api/today", headers=auth).json()
+    finally:
+        app_routes._APP_MILES = real_miles
+    check("a Garmin set to miles says so in the units header, and the session's km stays in km",
+          miles_reply.headers.get("X-Daash-Units") == "mi" and "units" not in in_miles and in_miles.get("km") == session.get("km"),
+          str(miles_reply.headers.get("X-Daash-Units")))
+
+    def _roles(rows):
+        return [(x.get("kind"), x.get("times"), x.get("head"), x.get("indent"), x.get("colour")) for x in rows]
+
+    check("the steps keep their roles, repeat counts and nesting in miles",
+          _roles(in_miles["steps"]) == _roles(session["steps"]), str(in_miles["steps"])[:300])
+    km_amounts = [x["right"] for x in session["steps"] if x.get("right", "").endswith(" km")]
+    mi_amounts = [x["right"] for x in in_miles["steps"] if x.get("right", "").endswith(" mi")]
+    km_targets = [x["target"] for x in session["steps"] if x.get("target") and "/km" in x["target"]]
+    mi_targets = [x["target"] for x in in_miles["steps"] if x.get("target") and "/mi" in x["target"]]
+    check("a step's length and pace window are written in miles, both ends of a window, as the screen shows them",
+          len(km_amounts) == len(mi_amounts) and len(km_targets) == len(mi_targets) and (km_amounts or km_targets)
+          and not any("/km" in x.get("target", "") or x.get("right", "").endswith(" km") for x in in_miles["steps"])
+          and all(re.fullmatch(r"\d+:\d{2}(\u2013\d+:\d{2})? /mi", t) for t in mi_targets),
+          f"{km_amounts} {mi_amounts} {km_targets} {mi_targets}")
+    check("Today's calendar names each session's type, for the tomorrow shortcut",
+          all(c.get("type") for w in in_miles_today.get("calendar") or [] for d in w["days"] for c in d["chips"])
+          and any(c for w in in_miles_today.get("calendar") or [] for d in w["days"] for c in d["chips"]),
+          str(in_miles_today.get("calendar"))[:200])
     notes = [s[4] for w in range(1, 13) for s in __import__("tests.demo_garmin", fromlist=["_sessions"])._sessions(w)]
     check("its why line is the workout's note", (session.get("why") or "") in notes and session.get("why"), session.get("why"))
 
@@ -749,6 +819,14 @@ def api_checks() -> None:
           chosen and {k: chosen[-1]["properties"].get(k) for k in ("choice", "saved")} == {"choice": "my_chat", "saved": "yes"}
           and "url" not in chosen[-1]["properties"] and kept and kept[-1]["properties"].get("to") == "chatgpt",
           str([e["properties"] for e in chosen + kept])[:200])
+    # Dec 1: a session shared as an image: where, and whether paces were in it. No text, no date, no id.
+    r = client.post("/app/api/event", headers=auth, json={"name": "share_session", "properties": {
+        "where": "tomorrow", "include_targets": "off", "title": "Intervals 5 x 1 km", "date": "2026-12-01", "schedule_id": 7}})
+    shared = posted("app_share_session")
+    check("a session shared as an image is recorded", r.status_code == 200 and shared, r.text[:120])
+    check("with only where and whether its targets were in it",
+          shared and shared[-1]["properties"].get("where") == "tomorrow" and shared[-1]["properties"].get("include_targets") == "off"
+          and not {"title", "date", "schedule_id"} & set(shared[-1]["properties"]), str(shared[-1]["properties"]) if shared else "")
     check("an unknown event is refused", client.post("/app/api/event", headers=auth, json={"name": "anything"}).status_code == 400)
     check("and nothing is recorded without a token", client.post("/app/api/event", json={"name": "installed"}).status_code == 401)
 

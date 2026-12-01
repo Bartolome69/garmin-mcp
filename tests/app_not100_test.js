@@ -210,6 +210,32 @@ async function open(browser, hash, answers) {
       rows.some((t) => /Easy run 6 km.*On your watch/.test(t) && !/Updated/.test(t)), JSON.stringify(rows));
     check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
     await p.ctx.close();
+
+    // Nov 29: for the Coach pilot's people, Talk it through is Ask the coach, with Open in Claude under it.
+    console.log("the sheet, with the Coach pilot");
+    const COACH = { text: "I'm not feeling 100% today. Can you help me adjust my week?", context: { date: TODAY } };
+    p = await open(browser, `/session/${TODAY}?from=today`, (key) => {
+      if (key === "GET features") return { json: { chat: true } };
+      if (key === "GET chat") return { json: { messages: [], starters: [] } };
+      if (key === `GET session/${TODAY}`) return { json: session(TODAY, { not_100: { prominent: false } }) };
+      if (key.startsWith(`GET not100/${TODAY}`)) {
+        return { json: { ...SHEET, options: SHEET.options.map((o) => (o.choice === "ask" ? { ...o, coach: COACH } : o)) } };
+      }
+      return null;
+    });
+    await p.page.click(".n100-pill");
+    await p.page.waitForSelector(".n100-choice");
+    check("the row is Ask the coach, with Open in Claude under it, going the old way",
+      (await p.page.textContent(".n100-coach .strong")) === "Ask the coach"
+      && (await p.page.getAttribute(".n100-ask-open", "href")).startsWith("https://claude.ai/new?q=I%27m%20not%20feeling")
+      && !(await p.page.textContent(".n100-list")).includes("Talk it through with Claude"));
+    await p.page.click(".n100-coach");
+    await p.page.waitForTimeout(900);
+    check("Ask the coach closes the sheet and opens Coach with the question, not sent",
+      !(await p.page.$(".sheet")) && p.page.url().endsWith("#/chat") && (await p.page.inputValue("#chat-input")) === COACH.text
+      && !p.posts.some((x) => x.key === "POST chat/send"), p.page.url());
+    check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
+    await p.ctx.close();
   } finally {
     await browser.close();
   }

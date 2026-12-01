@@ -1517,6 +1517,8 @@
     var data = { v: 1, k: kind, t: title, s: sub, w: w.starts, a: [lead, label], r: rows };
     // Without a plan, only a day already gone can be called a rest day.
     if (m.mode === "log" && kind === "now") data.u = dow(m.today);
+    // A Garmin set to miles (Nov 29): the share page draws the numbers in miles.
+    if (MI) data.mi = 1;
     if (m.mode !== "block" && m.history && m.history.length) data.h = m.history.map(function (h) { return Math.round((h.run_km || 0) * 10) / 10; }).concat([Math.round((m.mode === "log" || !w.plannedKm ? w.run_km || 0 : w.plannedKm) * 10) / 10]);
     return data;
   }
@@ -1607,6 +1609,7 @@
       g: (p && p.credit) || "Garmin" };
     var planned = plannedFor(s);
     if (planned) out.pl = planned;
+    if (MI) out.mi = 1;
     return out;
   }
   // The planned session a run was, for its Strava caption, as share.py's
