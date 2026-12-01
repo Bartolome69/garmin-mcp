@@ -1,0 +1,7921 @@
+{
+ "_generated": "scripts/domain_fixtures.py; do not edit",
+ "cases": {
+  "race": {
+   "name": "London Marathon",
+   "date": "2027-04-25",
+   "km": 42.195,
+   "target": "3:15"
+  },
+  "basis": {
+   "raceKm": 10.0,
+   "raceSeconds": 2610,
+   "raceDate": "2026-10-12",
+   "easy": [
+    310,
+    320
+   ],
+   "assumed": false
+  },
+  "answers": {
+   "avg_km": 48.2,
+   "longest_km": 17.0,
+   "days": 5,
+   "level": "exp"
+  },
+  "summary": {
+   "name": "London Marathon",
+   "weeks": 20,
+   "startKm": 48,
+   "peakKm": 77,
+   "peakWeek": 10,
+   "predicted": "3:20",
+   "predictedSeconds": 12007,
+   "target": "3:15",
+   "targetSeconds": 11700,
+   "basis": "From your 10K of 43:30",
+   "phases": [
+    {
+     "name": "Base",
+     "from": 1,
+     "to": 6
+    },
+    {
+     "name": "Build",
+     "from": 7,
+     "to": 13
+    },
+    {
+     "name": "Peak",
+     "from": 14,
+     "to": 17
+    },
+    {
+     "name": "Taper",
+     "from": 18,
+     "to": 20
+    }
+   ]
+  },
+  "weeks": [
+   {
+    "n": 1,
+    "phase": "Base",
+    "km": 48,
+    "target": 48,
+    "recovery": false,
+    "load": 283.4,
+    "low": 255.1,
+    "high": 311.7,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 8 km",
+      "km": 8.0,
+      "minutes": 42,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 8 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 42
+       }
+      ],
+      "legend": [
+       "Run 8 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 8 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 8000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 8 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 8000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 7 km + strides",
+      "km": 8.4,
+      "minutes": 45,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 8.4 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 37
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       }
+      ],
+      "legend": [
+       "Run 7 km",
+       "6 \u00d7 20 s \u00b7 1 min recover"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 7 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 7000
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 7 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 7000,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20,
+           "open": true
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Tempo 2 \u00d7 6 min",
+      "km": 7.7,
+      "minutes": 41,
+      "pace": null,
+      "sub": "Tempo \u00b7 7.7 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 6
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 6
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "2 \u00d7 6 min \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 2 \u00d7 6 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 2,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 360,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 2 \u00d7 6 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 2,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 360,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 7 km",
+      "km": 7.0,
+      "minutes": 37,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 37
+       }
+      ],
+      "legend": [
+       "Run 7 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 7 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 7000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 7 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 7000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 17 km",
+      "km": 17.0,
+      "minutes": 89,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 89
+       }
+      ],
+      "legend": [
+       "Run 17 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 17 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 17000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 17 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 17000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 2,
+    "phase": "Base",
+    "km": 53,
+    "target": 53,
+    "recovery": false,
+    "load": 309.4,
+    "low": 278.5,
+    "high": 340.3,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 9 km",
+      "km": 9.0,
+      "minutes": 47,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 9 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 47
+       }
+      ],
+      "legend": [
+       "Run 9 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 9 km + strides",
+      "km": 10.4,
+      "minutes": 55,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 10.4 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 47
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       }
+      ],
+      "legend": [
+       "Run 9 km",
+       "6 \u00d7 20 s \u00b7 1 min recover"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20,
+           "open": true
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Tempo 2 \u00d7 8 min",
+      "km": 8.6,
+      "minutes": 45,
+      "pace": null,
+      "sub": "Tempo \u00b7 8.6 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 8
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 8
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "2 \u00d7 8 min \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 2 \u00d7 8 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 2,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 480,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 2 \u00d7 8 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 2,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 480,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 8 km",
+      "km": 8.0,
+      "minutes": 42,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 8 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 42
+       }
+      ],
+      "legend": [
+       "Run 8 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 8 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 8000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 8 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 8000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 17 km",
+      "km": 17.0,
+      "minutes": 89,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 89
+       }
+      ],
+      "legend": [
+       "Run 17 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 17 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 17000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 17 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 17000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 3,
+    "phase": "Base",
+    "km": 58,
+    "target": 58,
+    "recovery": false,
+    "load": 337.5,
+    "low": 303.8,
+    "high": 371.3,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 10 km",
+      "km": 10.0,
+      "minutes": 52,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 10 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 52
+       }
+      ],
+      "legend": [
+       "Run 10 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 9 km + strides",
+      "km": 10.4,
+      "minutes": 55,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 10.4 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 47
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       }
+      ],
+      "legend": [
+       "Run 9 km",
+       "6 \u00d7 20 s \u00b7 1 min recover"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20,
+           "open": true
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Tempo 3 \u00d7 6 min",
+      "km": 9.4,
+      "minutes": 49,
+      "pace": null,
+      "sub": "Tempo \u00b7 9.4 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 6
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 6
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 6
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "3 \u00d7 6 min \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 3 \u00d7 6 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 360,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 3 \u00d7 6 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 360,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 9 km",
+      "km": 9.0,
+      "minutes": 47,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 9 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 47
+       }
+      ],
+      "legend": [
+       "Run 9 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 19 km",
+      "km": 19.0,
+      "minutes": 100,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 19 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 100
+       }
+      ],
+      "legend": [
+       "Run 19 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 19 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 19000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 19 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 19000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 4,
+    "phase": "Base",
+    "km": 44,
+    "target": 44,
+    "recovery": true,
+    "load": 265.9,
+    "low": 239.3,
+    "high": 292.5,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 7 km",
+      "km": 7.0,
+      "minutes": 37,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 37
+       }
+      ],
+      "legend": [
+       "Run 7 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 7 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 7000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 7 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 7000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 7 km",
+      "km": 7.0,
+      "minutes": 37,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 37
+       }
+      ],
+      "legend": [
+       "Run 7 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 7 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 7000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 7 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 7000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Tempo 3 \u00d7 6 min",
+      "km": 9.4,
+      "minutes": 49,
+      "pace": null,
+      "sub": "Tempo \u00b7 9.4 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 6
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 6
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 6
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "3 \u00d7 6 min \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 3 \u00d7 6 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 360,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 3 \u00d7 6 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 360,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 7 km",
+      "km": 7.0,
+      "minutes": 37,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 37
+       }
+      ],
+      "legend": [
+       "Run 7 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 7 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 7000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 7 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 7000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 14 km",
+      "km": 14.0,
+      "minutes": 74,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 14 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 74
+       }
+      ],
+      "legend": [
+       "Run 14 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 14 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 14000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 14 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 14000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 5,
+    "phase": "Base",
+    "km": 58,
+    "target": 58,
+    "recovery": false,
+    "load": 337.5,
+    "low": 303.8,
+    "high": 371.3,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 10 km",
+      "km": 10.0,
+      "minutes": 52,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 10 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 52
+       }
+      ],
+      "legend": [
+       "Run 10 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 9 km + strides",
+      "km": 10.4,
+      "minutes": 55,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 10.4 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 47
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       }
+      ],
+      "legend": [
+       "Run 9 km",
+       "6 \u00d7 20 s \u00b7 1 min recover"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20,
+           "open": true
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Tempo 3 \u00d7 6 min",
+      "km": 9.4,
+      "minutes": 49,
+      "pace": null,
+      "sub": "Tempo \u00b7 9.4 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 6
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 6
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 6
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "3 \u00d7 6 min \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 3 \u00d7 6 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 360,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 3 \u00d7 6 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 360,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 9 km",
+      "km": 9.0,
+      "minutes": 47,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 9 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 47
+       }
+      ],
+      "legend": [
+       "Run 9 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 19 km",
+      "km": 19.0,
+      "minutes": 100,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 19 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 100
+       }
+      ],
+      "legend": [
+       "Run 19 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 19 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 19000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 19 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 19000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 6,
+    "phase": "Base",
+    "km": 64,
+    "target": 64,
+    "recovery": false,
+    "load": 370.5,
+    "low": 333.4,
+    "high": 407.6,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 11 km",
+      "km": 11.0,
+      "minutes": 58,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 11 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 58
+       }
+      ],
+      "legend": [
+       "Run 11 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 11 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 11000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 11 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 11000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 11 km + strides",
+      "km": 12.4,
+      "minutes": 66,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 12.4 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 58
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       }
+      ],
+      "legend": [
+       "Run 11 km",
+       "6 \u00d7 20 s \u00b7 1 min recover"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 11 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 11000
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 11 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 11000,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20,
+           "open": true
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Tempo 3 \u00d7 6 min",
+      "km": 9.4,
+      "minutes": 49,
+      "pace": null,
+      "sub": "Tempo \u00b7 9.4 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 6
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 6
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 6
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "3 \u00d7 6 min \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 3 \u00d7 6 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 360,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 3 \u00d7 6 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 360,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 10 km",
+      "km": 10.0,
+      "minutes": 52,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 10 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 52
+       }
+      ],
+      "legend": [
+       "Run 10 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 21 km",
+      "km": 21.0,
+      "minutes": 110,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 21 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 110
+       }
+      ],
+      "legend": [
+       "Run 21 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 21 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 21000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 21 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 21000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 7,
+    "phase": "Build",
+    "km": 70,
+    "target": 70,
+    "recovery": false,
+    "load": 444.8,
+    "low": 400.3,
+    "high": 489.3,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 12 km",
+      "km": 12.0,
+      "minutes": 63,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 12 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 63
+       }
+      ],
+      "legend": [
+       "Run 12 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 12 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 12000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 12 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 12000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Tempo 3 \u00d7 8 min",
+      "km": 10.7,
+      "minutes": 55,
+      "pace": null,
+      "sub": "Tempo \u00b7 10.7 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 8
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 8
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 8
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "3 \u00d7 8 min \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 3 \u00d7 8 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 480,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 3 \u00d7 8 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 480,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 12 km + strides",
+      "km": 13.4,
+      "minutes": 71,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 13.4 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 63
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       }
+      ],
+      "legend": [
+       "Run 12 km",
+       "6 \u00d7 20 s \u00b7 1 min recover"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 12 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 12000
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 12 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 12000,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20,
+           "open": true
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "intervals",
+      "typeLabel": "Intervals",
+      "title": "Intervals 5 \u00d7 1 km",
+      "km": 11.0,
+      "minutes": 56,
+      "pace": null,
+      "sub": "Intervals \u00b7 11 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 4
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 4
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 4
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 4
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 4
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "5 \u00d7 1 km \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Intervals 5 \u00d7 1 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 5,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 1000,
+           "pace": [
+            "4:05",
+            "4:15"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Intervals 5 \u00d7 1 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 5,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 1000,
+           "pace": [
+            "4:05",
+            "4:15"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 23 km",
+      "km": 23.0,
+      "minutes": 121,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 23 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 121
+       }
+      ],
+      "legend": [
+       "Run 23 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 23 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 23000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 23 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 23000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 8,
+    "phase": "Build",
+    "km": 53,
+    "target": 53,
+    "recovery": true,
+    "load": 316.4,
+    "low": 284.8,
+    "high": 348.0,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 8 km",
+      "km": 8.0,
+      "minutes": 42,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 8 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 42
+       }
+      ],
+      "legend": [
+       "Run 8 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 8 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 8000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 8 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 8000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 8 km",
+      "km": 8.0,
+      "minutes": 42,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 8 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 42
+       }
+      ],
+      "legend": [
+       "Run 8 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 8 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 8000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 8 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 8000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Tempo 4 \u00d7 8 min",
+      "km": 12.8,
+      "minutes": 65,
+      "pace": null,
+      "sub": "Tempo \u00b7 12.8 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 8
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 8
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 8
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 8
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "4 \u00d7 8 min \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 4 \u00d7 8 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 4,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 480,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 4 \u00d7 8 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 4,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 480,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 7 km",
+      "km": 7.0,
+      "minutes": 37,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 37
+       }
+      ],
+      "legend": [
+       "Run 7 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 7 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 7000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 7 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 7000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 17 km",
+      "km": 17.0,
+      "minutes": 89,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 89
+       }
+      ],
+      "legend": [
+       "Run 17 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 17 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 17000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 17 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 17000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 9,
+    "phase": "Build",
+    "km": 70,
+    "target": 70,
+    "recovery": false,
+    "load": 448.0,
+    "low": 403.2,
+    "high": 492.8,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 11 km",
+      "km": 11.0,
+      "minutes": 58,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 11 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 58
+       }
+      ],
+      "legend": [
+       "Run 11 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 11 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 11000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 11 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 11000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Tempo 3 \u00d7 10 min",
+      "km": 12.1,
+      "minutes": 61,
+      "pace": null,
+      "sub": "Tempo \u00b7 12.1 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 10
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 10
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 10
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "3 \u00d7 10 min \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 3 \u00d7 10 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 600,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 3 \u00d7 10 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 600,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 10 km + strides",
+      "km": 11.4,
+      "minutes": 60,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 11.4 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 52
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       }
+      ],
+      "legend": [
+       "Run 10 km",
+       "6 \u00d7 20 s \u00b7 1 min recover"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20,
+           "open": true
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "intervals",
+      "typeLabel": "Intervals",
+      "title": "Intervals 6 \u00d7 1 km",
+      "km": 12.3,
+      "minutes": 62,
+      "pace": null,
+      "sub": "Intervals \u00b7 12.3 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 4
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 4
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 4
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 4
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 4
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 4
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "6 \u00d7 1 km \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Intervals 6 \u00d7 1 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 1000,
+           "pace": [
+            "4:05",
+            "4:15"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Intervals 6 \u00d7 1 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 1000,
+           "pace": [
+            "4:05",
+            "4:15"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 23 km",
+      "km": 23.0,
+      "minutes": 121,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 23 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 121
+       }
+      ],
+      "legend": [
+       "Run 23 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 23 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 23000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 23 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 23000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 10,
+    "phase": "Build",
+    "km": 77,
+    "target": 77,
+    "recovery": false,
+    "load": 484.6,
+    "low": 436.1,
+    "high": 533.1,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 14 km",
+      "km": 14.0,
+      "minutes": 74,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 14 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 74
+       }
+      ],
+      "legend": [
+       "Run 14 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 14 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 14000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 14 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 14000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Tempo 2 \u00d7 15 min",
+      "km": 11.7,
+      "minutes": 59,
+      "pace": null,
+      "sub": "Tempo \u00b7 11.7 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 15
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 15
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "2 \u00d7 15 min \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 2 \u00d7 15 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 2,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 900,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 2 \u00d7 15 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 2,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 900,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 13 km + strides",
+      "km": 14.4,
+      "minutes": 76,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 14.4 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 68
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       }
+      ],
+      "legend": [
+       "Run 13 km",
+       "6 \u00d7 20 s \u00b7 1 min recover"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 13 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 13000
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 13 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 13000,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20,
+           "open": true
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "intervals",
+      "typeLabel": "Intervals",
+      "title": "Intervals 5 \u00d7 1.2 km",
+      "km": 12.0,
+      "minutes": 60,
+      "pace": null,
+      "sub": "Intervals \u00b7 12 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 5
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 5
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 5
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 5
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 5
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "5 \u00d7 1.2 km \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Intervals 5 \u00d7 1.2 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 5,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 1200,
+           "pace": [
+            "4:05",
+            "4:15"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Intervals 5 \u00d7 1.2 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 5,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 1200,
+           "pace": [
+            "4:05",
+            "4:15"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 25 km",
+      "km": 25.0,
+      "minutes": 131,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 25 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 131
+       }
+      ],
+      "legend": [
+       "Run 25 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 25 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 25000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 25 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 25000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 11,
+    "phase": "Build",
+    "km": 77,
+    "target": 77,
+    "recovery": false,
+    "load": 485.5,
+    "low": 436.9,
+    "high": 534.1,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 14 km",
+      "km": 14.0,
+      "minutes": 74,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 14 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 74
+       }
+      ],
+      "legend": [
+       "Run 14 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 14 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 14000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 14 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 14000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Tempo 2 \u00d7 15 min",
+      "km": 11.7,
+      "minutes": 59,
+      "pace": null,
+      "sub": "Tempo \u00b7 11.7 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 15
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 15
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "2 \u00d7 15 min \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 2 \u00d7 15 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 2,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 900,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 2 \u00d7 15 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 2,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 900,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 14 km + strides",
+      "km": 15.4,
+      "minutes": 82,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 15.4 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 74
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       }
+      ],
+      "legend": [
+       "Run 14 km",
+       "6 \u00d7 20 s \u00b7 1 min recover"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 14 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 14000
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 14 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 14000,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20,
+           "open": true
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "intervals",
+      "typeLabel": "Intervals",
+      "title": "Intervals 6 \u00d7 800 m",
+      "km": 11.1,
+      "minutes": 57,
+      "pace": null,
+      "sub": "Intervals \u00b7 11.1 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 3
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 3
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 3
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 3
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 3
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 3
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "6 \u00d7 800 m \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Intervals 6 \u00d7 800 m",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 800,
+           "pace": [
+            "4:05",
+            "4:15"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Intervals 6 \u00d7 800 m",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 800,
+           "pace": [
+            "4:05",
+            "4:15"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 25 km",
+      "km": 25.0,
+      "minutes": 131,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 25 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 131
+       }
+      ],
+      "legend": [
+       "Run 25 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 25 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 25000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 25 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 25000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 12,
+    "phase": "Build",
+    "km": 58,
+    "target": 58,
+    "recovery": true,
+    "load": 339.5,
+    "low": 305.6,
+    "high": 373.5,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 9 km",
+      "km": 9.0,
+      "minutes": 47,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 9 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 47
+       }
+      ],
+      "legend": [
+       "Run 9 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 9 km",
+      "km": 9.0,
+      "minutes": 47,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 9 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 47
+       }
+      ],
+      "legend": [
+       "Run 9 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Tempo 2 \u00d7 15 min",
+      "km": 11.7,
+      "minutes": 59,
+      "pace": null,
+      "sub": "Tempo \u00b7 11.7 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 15
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 15
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "2 \u00d7 15 min \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 2 \u00d7 15 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 2,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 900,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 2 \u00d7 15 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 2,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 900,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 9 km",
+      "km": 9.0,
+      "minutes": 47,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 9 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 47
+       }
+      ],
+      "legend": [
+       "Run 9 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 19 km",
+      "km": 19.0,
+      "minutes": 100,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 19 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 100
+       }
+      ],
+      "legend": [
+       "Run 19 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 19 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 19000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 19 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 19000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 13,
+    "phase": "Build",
+    "km": 77,
+    "target": 77,
+    "recovery": false,
+    "load": 492.2,
+    "low": 443.0,
+    "high": 541.4,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 13 km",
+      "km": 13.0,
+      "minutes": 68,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 13 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 68
+       }
+      ],
+      "legend": [
+       "Run 13 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 13 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 13000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 13 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 13000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Tempo 2 \u00d7 15 min",
+      "km": 11.7,
+      "minutes": 59,
+      "pace": null,
+      "sub": "Tempo \u00b7 11.7 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 15
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 15
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "2 \u00d7 15 min \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 2 \u00d7 15 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 2,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 900,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Tempo 2 \u00d7 15 min",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 2,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 900,
+           "pace": [
+            "4:17",
+            "4:37"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 13 km + strides",
+      "km": 14.4,
+      "minutes": 76,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 14.4 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 68
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       },
+       {
+        "part": "easy",
+        "weight": 1
+       },
+       {
+        "part": "rec",
+        "weight": 1
+       }
+      ],
+      "legend": [
+       "Run 13 km",
+       "6 \u00d7 20 s \u00b7 1 min recover"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 13 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 13000
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 13 km + strides",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 13000,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 6,
+         "steps": [
+          {
+           "type": "interval",
+           "duration_seconds": 20,
+           "open": true
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 60
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "intervals",
+      "typeLabel": "Intervals",
+      "title": "Intervals 8 \u00d7 800 m",
+      "km": 13.3,
+      "minutes": 68,
+      "pace": null,
+      "sub": "Intervals \u00b7 13.3 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 3
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 3
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 3
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 3
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 3
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 3
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 3
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "work",
+        "weight": 3
+       },
+       {
+        "part": "rec",
+        "weight": 2
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "8 \u00d7 800 m \u00b7 2 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Intervals 8 \u00d7 800 m",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 8,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 800,
+           "pace": [
+            "4:05",
+            "4:15"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Intervals 8 \u00d7 800 m",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 8,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 800,
+           "pace": [
+            "4:05",
+            "4:15"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 120
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 25 km",
+      "km": 25.0,
+      "minutes": 131,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 25 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 131
+       }
+      ],
+      "legend": [
+       "Run 25 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 25 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 25000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 25 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 25000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 14,
+    "phase": "Peak",
+    "km": 77,
+    "target": 77,
+    "recovery": false,
+    "load": 449.2,
+    "low": 404.3,
+    "high": 494.1,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 13 km",
+      "km": 13.0,
+      "minutes": 68,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 13 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 68
+       }
+      ],
+      "legend": [
+       "Run 13 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 13 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 13000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 13 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 13000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 12 km",
+      "km": 12.0,
+      "minutes": 63,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 12 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 63
+       }
+      ],
+      "legend": [
+       "Run 12 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 12 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 12000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 12 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 12000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Marathon pace 2 \u00d7 5 km",
+      "km": 15.3,
+      "minutes": 77,
+      "pace": null,
+      "sub": "Tempo \u00b7 15.3 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 23
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "work",
+        "weight": 23
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "2 \u00d7 5 km \u00b7 3 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Marathon pace 2 \u00d7 5 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 2,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 5000,
+           "pace": [
+            "4:27",
+            "4:47"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 180
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Marathon pace 2 \u00d7 5 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 2,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 5000,
+           "pace": [
+            "4:27",
+            "4:47"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 180
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 12 km",
+      "km": 12.0,
+      "minutes": 63,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 12 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 63
+       }
+      ],
+      "legend": [
+       "Run 12 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 12 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 12000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 12 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 12000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run, last 9 km at marathon pace",
+      "km": 25.0,
+      "minutes": 127,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 25 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 84
+       },
+       {
+        "part": "easy",
+        "weight": 43
+       }
+      ],
+      "legend": [
+       "Run 16 km",
+       "Run 9 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run, last 9 km at marathon pace",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 16000
+        },
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "pace": [
+          "4:30",
+          "5:00"
+         ]
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run, last 9 km at marathon pace",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 16000,
+         "open": true
+        },
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "pace": [
+          "4:30",
+          "5:00"
+         ]
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 15,
+    "phase": "Peak",
+    "km": 77,
+    "target": 77,
+    "recovery": false,
+    "load": 456.2,
+    "low": 410.6,
+    "high": 501.8,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 11 km",
+      "km": 11.0,
+      "minutes": 58,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 11 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 58
+       }
+      ],
+      "legend": [
+       "Run 11 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 11 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 11000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 11 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 11000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 10 km",
+      "km": 10.0,
+      "minutes": 52,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 10 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 52
+       }
+      ],
+      "legend": [
+       "Run 10 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Marathon pace 3 \u00d7 5 km",
+      "km": 20.8,
+      "minutes": 103,
+      "pace": null,
+      "sub": "Tempo \u00b7 20.8 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 23
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "work",
+        "weight": 23
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "work",
+        "weight": 23
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "3 \u00d7 5 km \u00b7 3 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Marathon pace 3 \u00d7 5 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 5000,
+           "pace": [
+            "4:27",
+            "4:47"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 180
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Marathon pace 3 \u00d7 5 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 5000,
+           "pace": [
+            "4:27",
+            "4:47"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 180
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 10 km",
+      "km": 10.0,
+      "minutes": 52,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 10 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 52
+       }
+      ],
+      "legend": [
+       "Run 10 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run, last 9 km at marathon pace",
+      "km": 25.0,
+      "minutes": 127,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 25 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 84
+       },
+       {
+        "part": "easy",
+        "weight": 43
+       }
+      ],
+      "legend": [
+       "Run 16 km",
+       "Run 9 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run, last 9 km at marathon pace",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 16000
+        },
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "pace": [
+          "4:30",
+          "5:00"
+         ]
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run, last 9 km at marathon pace",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 16000,
+         "open": true
+        },
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "pace": [
+          "4:30",
+          "5:00"
+         ]
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 16,
+    "phase": "Peak",
+    "km": 58,
+    "target": 58,
+    "recovery": true,
+    "load": 360.5,
+    "low": 324.4,
+    "high": 396.6,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 6 km",
+      "km": 6.0,
+      "minutes": 32,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 6 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 32
+       }
+      ],
+      "legend": [
+       "Run 6 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 6 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 6000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 6 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 6000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 6 km",
+      "km": 6.0,
+      "minutes": 32,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 6 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 32
+       }
+      ],
+      "legend": [
+       "Run 6 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 6 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 6000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 6 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 6000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Marathon pace 3 \u00d7 5 km",
+      "km": 20.8,
+      "minutes": 103,
+      "pace": null,
+      "sub": "Tempo \u00b7 20.8 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 23
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "work",
+        "weight": 23
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "work",
+        "weight": 23
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "3 \u00d7 5 km \u00b7 3 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Marathon pace 3 \u00d7 5 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 5000,
+           "pace": [
+            "4:27",
+            "4:47"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 180
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Marathon pace 3 \u00d7 5 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 5000,
+           "pace": [
+            "4:27",
+            "4:47"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 180
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 6 km",
+      "km": 6.0,
+      "minutes": 32,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 6 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 32
+       }
+      ],
+      "legend": [
+       "Run 6 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 6 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 6000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 6 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 6000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 19 km",
+      "km": 19.0,
+      "minutes": 100,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 19 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 100
+       }
+      ],
+      "legend": [
+       "Run 19 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 19 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 19000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 19 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 19000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 17,
+    "phase": "Peak",
+    "km": 77,
+    "target": 77,
+    "recovery": false,
+    "load": 456.2,
+    "low": 410.6,
+    "high": 501.8,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 11 km",
+      "km": 11.0,
+      "minutes": 58,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 11 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 58
+       }
+      ],
+      "legend": [
+       "Run 11 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 11 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 11000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 11 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 11000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 10 km",
+      "km": 10.0,
+      "minutes": 52,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 10 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 52
+       }
+      ],
+      "legend": [
+       "Run 10 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Marathon pace 3 \u00d7 5 km",
+      "km": 20.8,
+      "minutes": 103,
+      "pace": null,
+      "sub": "Tempo \u00b7 20.8 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 23
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "work",
+        "weight": 23
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "work",
+        "weight": 23
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "3 \u00d7 5 km \u00b7 3 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Marathon pace 3 \u00d7 5 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 5000,
+           "pace": [
+            "4:27",
+            "4:47"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 180
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Marathon pace 3 \u00d7 5 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 5000,
+           "pace": [
+            "4:27",
+            "4:47"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 180
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 10 km",
+      "km": 10.0,
+      "minutes": 52,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 10 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 52
+       }
+      ],
+      "legend": [
+       "Run 10 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 10 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 10000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run, last 9 km at marathon pace",
+      "km": 25.0,
+      "minutes": 127,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 25 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 84
+       },
+       {
+        "part": "easy",
+        "weight": 43
+       }
+      ],
+      "legend": [
+       "Run 16 km",
+       "Run 9 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run, last 9 km at marathon pace",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 16000
+        },
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "pace": [
+          "4:30",
+          "5:00"
+         ]
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run, last 9 km at marathon pace",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 16000,
+         "open": true
+        },
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "pace": [
+          "4:30",
+          "5:00"
+         ]
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 18,
+    "phase": "Taper",
+    "km": 58,
+    "target": 58,
+    "recovery": false,
+    "load": 345.0,
+    "low": 310.5,
+    "high": 379.5,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 9 km",
+      "km": 9.0,
+      "minutes": 47,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 9 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 47
+       }
+      ],
+      "legend": [
+       "Run 9 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 9 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 9000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 8 km",
+      "km": 8.0,
+      "minutes": 42,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 8 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 42
+       }
+      ],
+      "legend": [
+       "Run 8 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 8 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 8000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 8 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 8000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Marathon pace 3 \u00d7 2 km",
+      "km": 11.8,
+      "minutes": 62,
+      "pace": null,
+      "sub": "Tempo \u00b7 11.8 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 9
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "work",
+        "weight": 9
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "work",
+        "weight": 9
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "3 \u00d7 2 km \u00b7 3 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Marathon pace 3 \u00d7 2 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 2000,
+           "pace": [
+            "4:27",
+            "4:47"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 180
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Marathon pace 3 \u00d7 2 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 2000,
+           "pace": [
+            "4:27",
+            "4:47"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 180
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 8 km",
+      "km": 8.0,
+      "minutes": 42,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 8 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 42
+       }
+      ],
+      "legend": [
+       "Run 8 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 8 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 8000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 8 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 8000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 21 km",
+      "km": 21.0,
+      "minutes": 110,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 21 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 110
+       }
+      ],
+      "legend": [
+       "Run 21 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 21 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 21000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 21 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 21000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 19,
+    "phase": "Taper",
+    "km": 46,
+    "target": 46,
+    "recovery": false,
+    "load": 280.9,
+    "low": 252.8,
+    "high": 309.0,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 6 km",
+      "km": 6.0,
+      "minutes": 32,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 6 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 32
+       }
+      ],
+      "legend": [
+       "Run 6 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 6 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 6000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 6 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 6000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 6 km",
+      "km": 6.0,
+      "minutes": 32,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 6 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 32
+       }
+      ],
+      "legend": [
+       "Run 6 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 6 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 6000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 6 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 6000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Marathon pace 3 \u00d7 2 km",
+      "km": 11.8,
+      "minutes": 62,
+      "pace": null,
+      "sub": "Tempo \u00b7 11.8 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 9
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "work",
+        "weight": 9
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "work",
+        "weight": 9
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "3 \u00d7 2 km \u00b7 3 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Marathon pace 3 \u00d7 2 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 2000,
+           "pace": [
+            "4:27",
+            "4:47"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 180
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Marathon pace 3 \u00d7 2 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 2000,
+           "pace": [
+            "4:27",
+            "4:47"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 180
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 5 km",
+      "km": 5.0,
+      "minutes": 26,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 5 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 26
+       }
+      ],
+      "legend": [
+       "Run 5 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 5 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 5000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 5 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 5000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "long",
+      "typeLabel": "Long",
+      "title": "Long run 17 km",
+      "km": 17.0,
+      "minutes": 89,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 89
+       }
+      ],
+      "legend": [
+       "Run 17 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 17 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 17000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Long run 17 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 17000,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "n": 20,
+    "phase": "Taper",
+    "km": 63,
+    "target": 63,
+    "recovery": false,
+    "load": 578.4,
+    "low": 520.6,
+    "high": 636.2,
+    "rows": [
+     {
+      "dow": 0,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 3 km",
+      "km": 3.0,
+      "minutes": 16,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 3 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 16
+       }
+      ],
+      "legend": [
+       "Run 3 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 3 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 3000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 3 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 3000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 1,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 3 km",
+      "km": 3.0,
+      "minutes": 16,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 3 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 16
+       }
+      ],
+      "legend": [
+       "Run 3 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 3 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 3000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 3 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 3000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 2,
+      "type": "tempo",
+      "typeLabel": "Tempo",
+      "title": "Marathon pace 3 \u00d7 2 km",
+      "km": 11.8,
+      "minutes": 62,
+      "pace": null,
+      "sub": "Tempo \u00b7 11.8 km",
+      "structure": [
+       {
+        "part": "wu",
+        "weight": 15
+       },
+       {
+        "part": "work",
+        "weight": 9
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "work",
+        "weight": 9
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "work",
+        "weight": 9
+       },
+       {
+        "part": "rec",
+        "weight": 3
+       },
+       {
+        "part": "cd",
+        "weight": 10
+       }
+      ],
+      "legend": [
+       "Warm-up 15 min",
+       "3 \u00d7 2 km \u00b7 3 min recover",
+       "Cool-down 10 min"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Marathon pace 3 \u00d7 2 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 2000,
+           "pace": [
+            "4:27",
+            "4:47"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 180
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Marathon pace 3 \u00d7 2 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "warmup",
+         "duration_seconds": 900,
+         "open": true
+        },
+        {
+         "type": "repeat",
+         "times": 3,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 2000,
+           "pace": [
+            "4:27",
+            "4:47"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 180
+          }
+         ]
+        },
+        {
+         "type": "cooldown",
+         "duration_seconds": 600,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 4,
+      "type": "easy",
+      "typeLabel": "Easy",
+      "title": "Easy 3 km",
+      "km": 3.0,
+      "minutes": 16,
+      "pace": [
+       310,
+       320
+      ],
+      "sub": "Easy \u00b7 3 km \u00b7 5:10\u20135:20 /km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 16
+       }
+      ],
+      "legend": [
+       "Run 3 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 3 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 3000
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Easy 3 km",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 3000,
+         "open": true
+        }
+       ]
+      }
+     },
+     {
+      "dow": 6,
+      "type": "race",
+      "typeLabel": "Race",
+      "title": "Race: London Marathon",
+      "km": 42.2,
+      "minutes": 243,
+      "pace": null,
+      "sub": "Race \u00b7 42.2 km",
+      "structure": [
+       {
+        "part": "easy",
+        "weight": 243
+       }
+      ],
+      "legend": [
+       "Run 42.195 km"
+      ],
+      "workout": {
+       "schema": "daash.workout.v1",
+       "name": "Race: London Marathon",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 42195
+        }
+       ]
+      },
+      "received": {
+       "schema": "daash.workout.v1",
+       "name": "Race: London Marathon",
+       "sport": "running",
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 42195,
+         "open": true
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "leadIn": {
+   "0": [
+    {
+     "dow": 0,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 8 km",
+     "distanceKm": 8.0,
+     "sub": "Easy \u00b7 8 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 8 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 8000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "dow": 1,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 7 km + strides",
+     "distanceKm": 8.4,
+     "sub": "Easy \u00b7 8.4 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 7 km + strides",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 7000,
+        "open": true
+       },
+       {
+        "type": "repeat",
+        "times": 6,
+        "steps": [
+         {
+          "type": "interval",
+          "duration_seconds": 20,
+          "open": true
+         },
+         {
+          "type": "recovery",
+          "duration_seconds": 60
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "dow": 2,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 8 km",
+     "distanceKm": 8.0,
+     "sub": "Easy \u00b7 8 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 8 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 8000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "dow": 4,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 7 km",
+     "distanceKm": 7.0,
+     "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 7 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 7000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "dow": 6,
+     "type": "long",
+     "typeLabel": "Long",
+     "title": "Long run 17 km",
+     "distanceKm": 17.0,
+     "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Long run 17 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 17000,
+        "open": true
+       }
+      ]
+     }
+    }
+   ],
+   "1": [
+    {
+     "dow": 1,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 7 km + strides",
+     "distanceKm": 8.4,
+     "sub": "Easy \u00b7 8.4 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 7 km + strides",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 7000,
+        "open": true
+       },
+       {
+        "type": "repeat",
+        "times": 6,
+        "steps": [
+         {
+          "type": "interval",
+          "duration_seconds": 20,
+          "open": true
+         },
+         {
+          "type": "recovery",
+          "duration_seconds": 60
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "dow": 2,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 8 km",
+     "distanceKm": 8.0,
+     "sub": "Easy \u00b7 8 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 8 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 8000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "dow": 4,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 7 km",
+     "distanceKm": 7.0,
+     "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 7 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 7000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "dow": 6,
+     "type": "long",
+     "typeLabel": "Long",
+     "title": "Long run 17 km",
+     "distanceKm": 17.0,
+     "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Long run 17 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 17000,
+        "open": true
+       }
+      ]
+     }
+    }
+   ],
+   "2": [
+    {
+     "dow": 2,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 8 km",
+     "distanceKm": 8.0,
+     "sub": "Easy \u00b7 8 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 8 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 8000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "dow": 4,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 7 km",
+     "distanceKm": 7.0,
+     "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 7 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 7000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "dow": 6,
+     "type": "long",
+     "typeLabel": "Long",
+     "title": "Long run 17 km",
+     "distanceKm": 17.0,
+     "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Long run 17 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 17000,
+        "open": true
+       }
+      ]
+     }
+    }
+   ],
+   "3": [
+    {
+     "dow": 4,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 7 km",
+     "distanceKm": 7.0,
+     "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 7 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 7000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "dow": 6,
+     "type": "long",
+     "typeLabel": "Long",
+     "title": "Long run 17 km",
+     "distanceKm": 17.0,
+     "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Long run 17 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 17000,
+        "open": true
+       }
+      ]
+     }
+    }
+   ],
+   "4": [
+    {
+     "dow": 4,
+     "type": "easy",
+     "typeLabel": "Easy",
+     "title": "Easy 7 km",
+     "distanceKm": 7.0,
+     "sub": "Easy \u00b7 7 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Easy 7 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 7000,
+        "open": true
+       }
+      ]
+     }
+    },
+    {
+     "dow": 6,
+     "type": "long",
+     "typeLabel": "Long",
+     "title": "Long run 17 km",
+     "distanceKm": 17.0,
+     "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Long run 17 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 17000,
+        "open": true
+       }
+      ]
+     }
+    }
+   ],
+   "5": [
+    {
+     "dow": 6,
+     "type": "long",
+     "typeLabel": "Long",
+     "title": "Long run 17 km",
+     "distanceKm": 17.0,
+     "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Long run 17 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 17000,
+        "open": true
+       }
+      ]
+     }
+    }
+   ],
+   "6": [
+    {
+     "dow": 6,
+     "type": "long",
+     "typeLabel": "Long",
+     "title": "Long run 17 km",
+     "distanceKm": 17.0,
+     "sub": "Long \u00b7 17 km \u00b7 5:10\u20135:20",
+     "workout": {
+      "schema": "daash.workout.v1",
+      "name": "Long run 17 km",
+      "sport": "running",
+      "steps": [
+       {
+        "type": "interval",
+        "distance_meters": 17000,
+        "open": true
+       }
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

@@ -670,7 +670,7 @@ def flow_checks() -> None:
     s = scripted.system
     check("the review turn's system prompt has the block, the answer shape and the usual context",
           "The run to review" in s and 'Tempo 3 x 2 km' in s and "One thing to work on:" in s and "What's next:" in s
-          and "Europe/London" in s and "This week" in s, s[-600:])
+          and "Today is " in s and "This week" in s, s[-600:])
     check("the model is told the run is in the block, not how to read it", "run block" in scripted.history[-1]["text"]
           and "get_activity_details takes the id" not in scripted.history[-1]["text"] and "910000001" not in scripted.history[-1]["text"],
           scripted.history[-1]["text"])

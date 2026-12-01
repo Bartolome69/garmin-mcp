@@ -37,12 +37,47 @@ def zone() -> tzinfo | None:
     return _zone.get()
 
 
+def zone_name() -> str | None:
+    """The person's zone by its IANA name ("Europe/Berlin"), where it is one and not just an offset."""
+    return getattr(_zone.get(), "key", None)
+
+
 def today() -> date:
     """Today on the person's clock, else the server's."""
     found = _zone.get()
     if found is None:
         return date.today()
     return datetime.now(found).date()
+
+
+def near(sent: Any, own: date) -> date:
+    """The date a phone says today is, when it is a real date within a day of the person's own clock.
+
+    A phone with a wrong date, or anything else in the header, changes nothing: `own` stands.
+    """
+    try:
+        said = date.fromisoformat(str(sent).strip()) if sent else None
+    except ValueError:
+        said = None
+    return said if said is not None and abs((said - own).days) <= 1 else own
+
+
+# The date the phone sent with this request (X-Daash-Today), set where the request comes in.
+_sent: ContextVar["str | None"] = ContextVar("daash_phone_today", default=None)
+
+
+def use_sent(raw: Any):
+    return _sent.set(str(raw) if raw else None)
+
+
+def reset_sent(token) -> None:
+    _sent.reset(token)
+
+
+def phone_today() -> date:
+    """Today as the phone shows it when it said so, else the person's own clock: the one date every screen
+    and the Coach work from within a request."""
+    return near(_sent.get(), today())
 
 
 def named(name: Any) -> tzinfo | None:

@@ -45,9 +45,12 @@ from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
+from . import clock
 from . import coach_review, crews, reply_guard
 from . import server as server_mod
 from . import store
+from .domain import workout as workout_rules
+from .formatting import parse_date
 from .server import mcp
 
 try:  # mcp >= 2.2 ships httpx2; older installs have httpx (as google_oauth.py does)
@@ -207,6 +210,13 @@ CREW_TOOLS = ("get_crew", "join_crew", "update_crew", "leave_crew")
 CREW_WRITES = ("join_crew", "update_crew", "leave_crew")
 WRITE_NOTE = (" In this app nothing changes when you call this: the user sees a card with what it will do and "
               "taps Confirm, so describe it as proposed, not done.")
+# A run made here is shown step by step, exactly as the watch gets it, and the app sends it:
+# so its steps are structured and whole before the card is made (domain/workout.py).
+WORKOUT_NOTE = (" For a run, every warm-up, cool-down and run step carries \"pace\" (min:sec per km) or \"hr\", or says "
+                "\"open\": true when it is run by feel; recoveries need none. A step's \"note\" (\"Walk\", \"Strides\", "
+                "\"Uphill\") shows on the watch.")
+OPEN_HINT = ('Give each run step "pace" (min:sec per km) or "hr", or "open": true when it is run by feel. '
+             "Then call create_workout again with the whole workout.")
 CONFIRM_NOTE = " Leave out confirm: the card's Confirm is the user's yes."
 EXTRA_TOOLS = {
     "move_session": {
@@ -285,7 +295,7 @@ def tool_specs(user_token: str | None) -> list[dict[str, Any]]:
             # Confirm is the card's job here: the model never passes it.
             params["properties"] = {k: v for k, v in (params.get("properties") or {}).items() if k != "confirm"}
             params["required"] = [r for r in params.get("required") or [] if r != "confirm"]
-        description = (tool.description or "").strip()
+        description = (tool.description or "").strip() + (WORKOUT_NOTE if tool.name == "create_workout" else "")
         description += WRITE_NOTE if tool.name in WRITES else ""
         description += CONFIRM_NOTE if tool.name in CARD_CONFIRMS else ""
         out.append({"name": tool.name, "description": description, "parameters": params})
@@ -543,7 +553,8 @@ def _compact(name: str, result: Any, limit: int, today: date) -> str:
 # Worked out by rule from the stored call, not by the model, so the card says what will run.
 
 def _today() -> date:
-    return datetime.now(LONDON).date()
+    """The runner's today: the phone's date when it sent one, else their own clock (clock.py)."""
+    return clock.phone_today()
 
 
 def _day_text(value: Any) -> str:
@@ -607,6 +618,91 @@ async def _workout_name(workout_id: Any) -> str:
         workout = None
     return app_routes._display((workout or {}).get("workoutName")) if (workout or {}).get("workoutName") \
         else f"workout {workout_id}"
+
+
+# -- a workout the Coach proposes, as the app shows and sends it -----------------------------------------
+
+def _running(args: Mapping[str, Any]) -> bool:
+    return str(args.get("sport") or "running").strip().lower() == "running"
+
+
+def _as_workout(args: Mapping[str, Any]) -> dict[str, Any]:
+    """create_workout's arguments as daash.workout.v1, read the way the builder reads them.
+
+    A warm-up or cool-down with no target is by feel, as the tool's own description says they
+    usually are. A run step with none is not guessed at: it goes back to be completed.
+    """
+    from . import tools_v2, workouts
+
+    def norm(items: Any) -> list[Any]:
+        out: list[Any] = []
+        for st in items if isinstance(items, list) else []:
+            if not isinstance(st, Mapping):
+                out.append(st)
+                continue
+            st = workouts.common_step_keys(st) if tools_v2.on() else dict(st)
+            st["type"] = str(st.get("type") or "interval").strip().lower()
+            if st["type"] == "repeat":
+                st["steps"] = norm(st.get("steps"))
+                if isinstance(st.get("times"), float) and st["times"].is_integer():
+                    st["times"] = int(st["times"])
+            elif st["type"] in ("warmup", "cooldown") and all(st.get(k) is None for k in ("pace", "hr", "power")):
+                st["open"] = True
+            out.append(st)
+        return out
+
+    out: dict[str, Any] = {"schema": workout_rules.SCHEMA, "name": str(args.get("name") or "").strip() or "Workout",
+                           "sport": "running", "steps": norm(args.get("steps"))}
+    if isinstance(args.get("description"), str) and args["description"].strip():
+        out["description"] = args["description"].strip()
+    return out
+
+
+async def checked_workout(args: Mapping[str, Any]) -> dict[str, Any]:
+    """A proposed run, checked whole: {"workout", "date", "args"} to show and store, or {"error"} for the model.
+
+    The steps are structured data from the model, never prose read by the app. A zone ("z2")
+    becomes the runner's own bpm; then every step must have a length and every run step a
+    target or an explicit by feel. With a problem open no card is made: the model is told
+    exactly what to set ("Set a pace for rep 3.") and calls again.
+    """
+    made = _as_workout(args)
+    try:
+        made["steps"] = await server_mod._in_zones(made["steps"], "running")
+    except Exception as exc:  # noqa: BLE001 - a zone that can't be read stays a zone; the server reads it again as it writes
+        log.info("chat workout: zones not read (%s)", type(exc).__name__)
+    problems = workout_rules.validate(made, strict=True)
+    if problems:
+        said = " ".join(dict.fromkeys(p["message"] for p in problems[:6]))
+        return {"error": f"This workout can't be sent yet. {said} {OPEN_HINT}"}
+    got = workout_rules.received(made)
+    when = None
+    if args.get("date"):
+        try:
+            when = parse_date(str(args["date"]), default_today=False)
+        except Exception:  # noqa: BLE001 - a date the tool itself will refuse is no date on the card
+            when = None
+    return {"workout": got, "date": when,
+            "args": {**args, "name": got["name"], "steps": got["steps"], "sport": "running"}}
+
+
+def _card_workout(row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """A pending create_workout's workout and date, from the call as it was stored."""
+    args = row.get("args") or {}
+    if row.get("tool") != "create_workout" or not isinstance(args, Mapping) or not _running(args):
+        return None
+    made = {"schema": workout_rules.SCHEMA, "name": str(args.get("name") or ""), "sport": "running", "steps": args.get("steps")}
+    if isinstance(args.get("description"), str) and args["description"].strip():
+        made["description"] = args["description"].strip()
+    if workout_rules.validate(made, strict=True):
+        return None      # proposed before workouts were checked: its card stays words only
+    when = None
+    if args.get("date"):
+        try:
+            when = parse_date(str(args["date"]), default_today=False)
+        except Exception:  # noqa: BLE001
+            when = None
+    return {"workout": workout_rules.received(made), "date": when}
 
 
 async def summarise(name: str, args: Mapping[str, Any], plan: Mapping[str, Any] | None,
@@ -982,15 +1078,17 @@ def estimate_cost(cfg: Mapping[str, Any], input_tokens: int, output_tokens: int,
 # -- the system prompt ------------------------------------------------------------
 
 PROMPT = """You are Coach, the training companion inside the Daash app, talking with one runner about their Garmin training.
-Today is {today} (Europe/London). Dates for tools are YYYY-MM-DD.
+Today is {today}{zone}. Dates for tools are YYYY-MM-DD.
 
 How to answer:
 - Short: two to five sentences or a few short lines. Plain words, no exclamation marks, no emoji, no headings.
+- Lead with the reason: what the data shows. End with the choice the runner has. Never open with "Your call" or any verdict before the reason.
 - Use the tools for any figure, date or plan detail. Never make up numbers. Prefer one well-chosen call over many.
 - Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
 - Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. A write tool's answer here is always "proposed": say proposed and that it waits for their Confirm. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If you are not sure whether something changed, say so once, briefly, at the end.
 - One change per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. Something that needs an id from an earlier change waits until that change is confirmed.
 - The plan's goal, block, races (with their targets) and Garmin's fitness markers are below. Use them before saying something isn't known. A session named like a race or a test (a "Half check", a "Tune-up half") is one of the plan's races or milestones: its target, if it has one, is listed with it. "Sessions so far" counts what's done against what was due, not the whole plan.
+- A run you propose with create_workout is shown step by step, exactly as it goes to the watch. Give every warm-up, cool-down and run step a "pace" or "hr", or "open": true when it is run by feel. Recoveries need none.
 - The crew: a few friends who see each other's easy and long runs (day, distance, time of day; hard sessions only as "hard"). get_crew shows who's running when and the runs that line up. join_crew starts or joins one, update_crew changes it, leave_crew leaves it, each as a proposed change. Before a start or a join, say what the crew will see and ask for anything missing (the name to go by, a friend's code).
 - No medical or injury advice. If they mention pain, injury or illness, suggest easing off and checking with a physio or doctor, and don't prescribe training through it.
 
@@ -1226,7 +1324,8 @@ def compose(held: coach_review.Held, today: date) -> str:
     context = "\n".join(_lines(_plan_lines, held.plan, today) + _lines(_activity_lines, held.activities)
                         + _lines(_readiness_line, held.readiness) + _lines(_fitness_lines, held.fitness))
     when = f"{app_routes.DAY_NAMES[today.weekday()]} {today.day} {datetime(2000, today.month, 1).strftime('%B')} {today.year}"
-    return PROMPT.format(today=when, context=context)
+    name = clock.zone_name()
+    return PROMPT.format(today=when, zone=f" ({name})" if name else "", context=context)
 
 
 async def build_system(cfg: Mapping[str, Any], person: str | None = None) -> tuple[str, Any]:
@@ -1327,6 +1426,11 @@ def _view(row: Mapping[str, Any]) -> dict[str, Any]:
             out["status"] = "done"
         if row["status"] == "pending" and row.get("created_at", 0) < time.time() - ACTION_TTL:
             out["status"] = "expired"
+        card = _card_workout(row) if out["status"] == "pending" else None
+        if card:
+            # The workout itself, as the watch gets it: the app shows these steps on its own
+            # confirm sheet and sends them. It never reads the words above for steps.
+            out.update(card)
     return out
 
 
@@ -1639,11 +1743,19 @@ class Turn:
             # The card's Confirm is the yes that confirm stands for in MCP: stored with the call, and
             # with the crew it was proposed for, checked again on Confirm.
             args = crew_pin(name, crew_confirm(name, args), crews.mine())
+        card: dict[str, Any] = {}
+        if name == "create_workout" and _running(args):
+            # Checked whole before any card: an unfinished workout goes back to be completed, never out.
+            made = await checked_workout(args)
+            if made.get("error"):
+                _track("chat_tool_called", {"tool": name, "ok": False, "invalid": True})
+                return tid, json.dumps(made), True
+            args, card = made["args"], {"workout": made["workout"], "date": made["date"]}
         summary = await summarise(name, args, plan, preview)
         action_id = store.chat_add(thread, self.person, "action", "pending", summary, tool=name, args=args)
         _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True})
         self.proposed_tools.add(name)
-        await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending"})
+        await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending", **card})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees this on a card and taps Confirm or "
                                         "Decline. Tell them briefly what you proposed."}), False
@@ -2104,7 +2216,8 @@ async def api_chat_send(request: Request) -> Response:
     if not text:
         return app_routes._json({"error": "Type a message first.", "code": "empty"}, 400)
     cfg = env()
-    start_of_day = int(datetime.now(LONDON).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    # The day's messages are counted from the runner's own midnight (London's where no zone is known).
+    start_of_day = int(datetime.now(clock.zone() or LONDON).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
     if store.chat_sent_since(person, start_of_day) >= cfg["daily_cap"]:
         _track("chat_cap_reached", {"cap": cfg["daily_cap"]})
         return app_routes._json({"error": f"That's today's limit of {cfg['daily_cap']} messages. "
@@ -2134,9 +2247,22 @@ async def api_chat_action(request: Request) -> Response:
     except (TypeError, ValueError):
         action_id = 0
     row = store.chat_message(action_id, person) if action_id else None
-    if row is None or row["role"] != "action" or decision not in ("confirm", "decline"):
+    if row is None or row["role"] != "action" or decision not in ("confirm", "decline", "applied"):
         return app_routes._json({"error": "That change isn't there."}, 404)
     fresh_since = int(time.time()) - ACTION_TTL
+    if decision == "applied":
+        # The app sent this workout itself, through its own confirm sheet (/app/api/v1/watch/ops):
+        # the proposal is settled without running it again, and the thread is told.
+        if row["tool"] != "create_workout":
+            return app_routes._json({"error": "Only a workout can be sent from the app."}, 400)
+        if not store.chat_claim_action(action_id, person, "done"):
+            return _settled(store.chat_message(action_id, person))
+        args = row["args"] or {}
+        line = f"Sent from the app: {args.get('name') or 'the workout'}" + (
+            f" on {_day_text(args['date'])}." if args.get("date") else ".")
+        store.chat_add(store.chat_thread(person), person, "assistant", "done", line)
+        _track("chat_write_applied", {"tool": row["tool"]})
+        return app_routes._json({"id": action_id, "status": "done", "message": line, "refresh": True})
     if decision == "decline":
         if not store.chat_claim_action(action_id, person, "declined"):
             return _settled(store.chat_message(action_id, person))

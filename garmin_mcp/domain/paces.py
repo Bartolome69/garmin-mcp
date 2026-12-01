@@ -24,6 +24,13 @@ MAX_STEP = 3
 ZONE_REACH = 15
 
 
+# The five efforts the workout editor offers, each a word with the runner's own pace under it.
+# TODO(sports-science): interval is the 3K to 5K zone and rep is mile pace, placeholders as config.py's are.
+EFFORTS = ("easy", "marathon", "threshold", "interval", "rep")
+EFFORT_WORDS = {"easy": "Easy", "marathon": "Marathon", "threshold": "Threshold", "interval": "Interval", "rep": "Rep"}
+MILE_KM = 1.609344
+
+
 def riegel(seconds: float, from_km: float, to_km: float, k: float = DEFAULT.paces.riegel) -> float:
     return seconds * (to_km / from_km) ** k
 
@@ -62,6 +69,28 @@ def paces(race_km: float, race_seconds: float, *, race_date: date | None = None,
     name = RACE_NAMES.get(round(race_km, 4), f"{race_km:g} km")
     when = f" ({short_date(race_date)})" if race_date else ""
     return Paces(zones, f"Based on your {name} of {mmss(race_seconds)}{when}", step)
+
+
+def efforts(race_km: float, race_seconds: float, cfg: DomainConfig = DEFAULT) -> dict[str, tuple[int, int]]:
+    """The editor's five efforts as (fast, slow) seconds per km, from the same race the zones come from.
+
+    Easy, marathon and threshold are the zones of those names; interval is the 3K to 5K
+    zone (vo2); rep is mile pace by Riegel, 1% either side.
+    """
+    zones = paces(race_km, race_seconds, cfg=cfg).zones
+    mile = riegel(race_seconds, race_km, MILE_KM, cfg.paces.riegel) / MILE_KM
+    return {"easy": zones["easy"], "marathon": zones["marathon"], "threshold": zones["threshold"],
+            "interval": zones["vo2"], "rep": (round_half_up(mile * 0.99), round_half_up(mile * 1.01))}
+
+
+def default_efforts(cfg: DomainConfig = DEFAULT) -> dict[str, tuple[int, int]]:
+    """Before a watch is connected: the efforts of a 10K of 45:00."""
+    return efforts(cfg.paces.default_race_km, cfg.paces.default_race_seconds, cfg)
+
+
+def effort_of(rng: tuple[int, int], found: dict[str, tuple[int, int]] | None, reach: int = ZONE_REACH) -> str | None:
+    """The effort a (fast, slow) pace target sits in: the nearest midpoint, within `reach`. None if none is near."""
+    return zone_of(rng, found, reach)
 
 
 def default_paces(cfg: DomainConfig = DEFAULT) -> Paces:
