@@ -1,0 +1,205 @@
+{
+ "activity_id": 5003,
+ "date": "2026-11-28",
+ "kicker": "SAT 28 NOV · 08:00 · EASY",
+ "when": "Sat 28 Nov · 08:00",
+ "name": "Easy run 8 km",
+ "type": "easy",
+ "type_label": "Easy",
+ "colour": "easy",
+ "view": "easy",
+ "verdict": "Easy effort held all the way. HR 130⁠–⁠142, inside your easy range.",
+ "stats": [
+  {
+   "v": "8.0",
+   "l": "km"
+  },
+  {
+   "v": "42:40",
+   "l": "time"
+  },
+  {
+   "v": "5:20",
+   "l": "/km avg"
+  },
+  {
+   "v": "137",
+   "l": "bpm avg",
+   "plan": "120–145 easy range"
+  }
+ ],
+ "planned_and_run": [
+  {
+   "label": "Run",
+   "kind": "interval",
+   "note": "8 km",
+   "amount": "8 km",
+   "duration": "42:40",
+   "target": "120–145 bpm",
+   "pace": "5:20",
+   "hr": 137,
+   "colour": "easy"
+  }
+ ],
+ "matched": true,
+ "has_hr": true,
+ "alignment": {
+  "status": "matched",
+  "extra_laps": 0,
+  "joined": 0
+ },
+ "splits": [
+  {
+   "km": "1",
+   "time": "5:23",
+   "seconds": 323,
+   "pace": "5:23",
+   "hr": 130
+  },
+  {
+   "km": "2",
+   "time": "5:22",
+   "seconds": 322,
+   "pace": "5:22",
+   "hr": 134
+  },
+  {
+   "km": "3",
+   "time": "5:23",
+   "seconds": 323,
+   "pace": "5:23",
+   "hr": 136
+  },
+  {
+   "km": "4",
+   "time": "5:22",
+   "seconds": 322,
+   "pace": "5:22",
+   "hr": 138
+  },
+  {
+   "km": "5",
+   "time": "5:18",
+   "seconds": 318,
+   "pace": "5:18",
+   "hr": 139
+  },
+  {
+   "km": "6",
+   "time": "5:17",
+   "seconds": 317,
+   "pace": "5:17",
+   "hr": 140
+  },
+  {
+   "km": "7",
+   "time": "5:18",
+   "seconds": 318,
+   "pace": "5:18",
+   "hr": 141
+  },
+  {
+   "km": "8",
+   "time": "5:17",
+   "seconds": 317,
+   "pace": "5:17",
+   "hr": 142
+  }
+ ],
+ "km": 8.0,
+ "seconds": 2560,
+ "chart": {
+  "mode": "km",
+  "parts": [
+   {
+    "k": "km",
+    "s": 323,
+    "p": 323,
+    "hr": 130,
+    "label": "1"
+   },
+   {
+    "k": "km",
+    "s": 322,
+    "p": 322,
+    "hr": 134,
+    "label": "2"
+   },
+   {
+    "k": "km",
+    "s": 323,
+    "p": 323,
+    "hr": 136,
+    "label": "3"
+   },
+   {
+    "k": "km",
+    "s": 322,
+    "p": 322,
+    "hr": 138,
+    "label": "4"
+   },
+   {
+    "k": "km",
+    "s": 318,
+    "p": 318,
+    "hr": 139,
+    "label": "5"
+   },
+   {
+    "k": "km",
+    "s": 317,
+    "p": 317,
+    "hr": 140,
+    "label": "6"
+   },
+   {
+    "k": "km",
+    "s": 318,
+    "p": 318,
+    "hr": 141,
+    "label": "7"
+   },
+   {
+    "k": "km",
+    "s": 317,
+    "p": 317,
+    "hr": 142,
+    "label": "8"
+   }
+  ],
+  "total_km": 8.0,
+  "band": {
+   "kind": "hr",
+   "lo": 120,
+   "hi": 145,
+   "text": "120–145"
+  }
+ },
+ "unit": "km",
+ "pace_unit": "/km",
+ "easy_trend": {
+  "direction": "better",
+  "tone": "easy",
+  "head": "Easy running is costing less.",
+  "text": "Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:24 at 142 bpm: the same pace, 5 bpm lower."
+ },
+ "effect": {
+  "head": "Counts as done",
+  "sub": "The rest of the week stays as planned. Next: Monday, Easy run 8 km.",
+  "next": {
+   "date": "2026-11-30",
+   "name": "Easy run 8 km",
+   "when": "Monday"
+  }
+ },
+ "share_url": "https://garmin.daash.run/share/#eyJ2IjoxLCJydW4iOjEsInQiOiJFYXN5IHJ1biA4wqBrbSIsInMiOiJTYXR1cmRheSAyOCBOb3YiLCJrIjoiUnVuIHJlY2FwIiwiYyI6ImVhc3kiLCJmIjpbWyI4Iiwia20iXSxbIjQyOjQwIiwidGltZSJdLFsiNToxOSIsIi9rbSBhdmVyYWdlIl0sWyIxMzgiLCJicG0gYXZlcmFnZSJdXSwibCI6W1szMjQsMzI0LDEsMS4wLDEzMF0sWzMyMSwzMjEsMSwxLjAsMTM0XSxbMzIwLDMyMCwxLDEuMCwxMzZdLFszMjAsMzIwLDEsMS4wLDEzOF0sWzMxOSwzMTksMSwxLjAsMTM5XSxbMzE5LDMxOSwxLDEuMCwxNDBdLFszMTgsMzE4LDEsMS4wLDE0MV0sWzMxOSwzMTksMSwxLjAsMTQyXV0sImEiOjMxOSwibiI6W10sImciOiJHYXJtaW4gRm9yZXJ1bm5lciAyNjUiLCJwbCI6eyJuIjoiRWFzeSBydW4gOCBrbSIsInR5IjoiZWFzeSIsImsiOjguMCwidGciOiIxMjDigJMxNDUgYnBtIn19",
+ "share_text": "Easy run 8 km, Sat 28 Nov: Easy effort held all the way. HR 130⁠–⁠142, inside your easy range.",
+ "credit": "Garmin Forerunner 265",
+ "assistant": "Claude",
+ "ask": {
+  "claude": "https://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205003%20%28Easy%20run%208%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
+  "chatgpt": "https://chatgpt.com/?q=Use%20Daash%20to%20look%20at%20my%20run%205003%20%28Easy%20run%208%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
+  "claude_app": "claude://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205003%20%28Easy%20run%208%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F"
+ }
+}

@@ -32,7 +32,7 @@ from urllib.parse import quote
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 
-from . import analysis, units, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, run_view, store, training_plan
+from . import analysis, units, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, run_detail, run_view, store, training_plan
 from . import plan as plan_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -58,7 +58,9 @@ TYPES: dict[str, tuple[str, str]] = {
     "race": ("Race", "race"), "strength": ("Strength", "strength"), "swim": ("Swim", "long"),
     "ride": ("Ride", "easy"), "other": ("Other", "rec"),
 }
-HARD_TYPES = {"threshold", "sub", "intervals", "race"}
+HARD_TYPES = run_detail.HARD_TYPES
+# Where the run screen's analysis lives (run_detail.py), for the callers that import it from here.
+run_header = run_detail.run_header
 DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 # Readiness below this is low: Garmin's own LOW band ends at 49.
@@ -800,141 +802,12 @@ async def session_payload(day: str, schedule_id: int | None = None) -> dict[str,
     })
 
 
-# A run longer than planned is titled by what was run, in the session's own word (Nov 22).
-# Sessions built on reps keep their name: "3 x 3 km" says more than its distance.
-RAN_ON_TITLE = {"easy": "easy", "recovery": "recovery run", "long": "long run"}
-
-
-def run_header(name: str, kind: str | None, extra: Mapping[str, Any] | None,
-               rows: Sequence[Mapping[str, Any]] | None) -> tuple[str, str | None]:
-    """The run screen's title and the muted line under it.
-
-    Nov 22: a run that went on past its plan leads with what was run, the plan
-    under it; that line is the one place the planned distance is said (Nov 24).
-    """
-    if not extra:
-        return name, None
-    word = RAN_ON_TITLE.get(kind or "")
-    if word and not any(r.get("rep") for r in rows or []):
-        # Nov 24: "8km easy + strides" run to 10.4 reads "10.4 km easy + strides".
-        name = f"{extra['ran_km']:g} km {word}" + (" + strides" if "stride" in name.lower() else "")
-    return name, (f"Planned {'about ' if extra.get('about') else ''}{extra['planned_km']:g} km"
-                  f" \u00b7 ran {extra['extra_km']:g} km extra")
-
-
 async def run_payload(activity_id: int) -> dict[str, Any]:
-    # Four reads at once, each asked for once (Nov 3: the chat's whole
-    # get_activity_details, then the same laps and recording again, then the
-    # activity, took 2-5 seconds). The plan is usually remembered from the
-    # screen before, and its workouts with it.
-    plan, laps, recording, activity = await asyncio.gather(
-        server_mod.get_plan(),
-        server_mod._call(lambda c: c.get_activity_splits(activity_id)),
-        # The watch's recording, for kilometre splits that are each their own
-        # pace. No route: thousands of points nothing here draws.
-        server_mod._call(lambda c: c.get_activity_details(activity_id, 2000, 0)),
-        server_mod._call(lambda c: c.get_activity(activity_id)), return_exceptions=True)
-    if isinstance(laps, Exception):
-        return {"error": f"The run's laps couldn't be read: {laps}"}
-    plan = {} if isinstance(plan, Exception) or _error(plan) else plan
-    recording = None if isinstance(recording, Exception) else recording
-    activity = None if isinstance(activity, Exception) else activity
-    row = next((s for s in _sessions(plan) if s.get("activity_id") == activity_id), None)
-    if _is_ride(activity):
-        # Nov 15: a ride opened as a run (pace, "Km by km", an easy-running
-        # verdict against runs). A ride reads in its own terms.
-        return await _ride_payload(activity_id, activity, laps, recording, row)
-    # The last session like this one, read while this one's workout is: its
-    # line is left out rather than keep the screen waiting.
-    like = asyncio.create_task(_last_like(plan, row, activity_id))
-    # And the easy runs of 3 to 7 weeks before, for its easy running against them (Nov 14).
-    kind_now = (row or {}).get("type")
-    run_day = str((row or {}).get("done_on") or (row or {}).get("date")
-                  or ((activity or {}).get("summaryDTO") or {}).get("startTimeLocal") or "")[:10]
-    then = asyncio.create_task(_easy_before(run_day)) if kind_now in ("easy", "recovery", "long") or not row else None
+    """The run screen's answer: run_detail.payload, the one analysis the phone app reads too."""
     try:
-        workout = await _workout((row or {}).get("workout_id"))
-    except Exception:  # noqa: BLE001 - the run reads without its plan
-        workout = None
-    try:
-        device = await server_mod._device_name(server_mod._flat_activity(activity or {}))
-    except Exception:  # noqa: BLE001 - the run shares with "Garmin" alone
-        device = None
-    try:
-        miles = await server_mod._in_miles()
-    except Exception:  # noqa: BLE001 - the share link stays in km
-        miles = False
-    details = server_mod.run_brief(activity or {}, laps, recording,
-                                   share_mod.plan_context(plan, activity_id, workout), device, miles)
-    kind = (row or {}).get("type") or (details.get("summary") or {}).get("type")
-    result = analysis.analyse(workout, laps, kind, recording, story=True)
-    figures = result.pop("figures", None)
-    try:
-        before = await asyncio.wait_for(like, 3)
-    except Exception:  # noqa: BLE001 - the line is left out, the run still reads
-        before = None
-    # A hard session is compared on its reps alone: whole runs of reps and jogs say little.
-    if figures and (kind in HARD_TYPES) and not figures.get("reps"):
-        figures = None
-    if before and figures:
-        line = run_view.last_time(figures, before["figures"], before["what"], before["name"], before["day"])
-        if line:
-            result["insights"] = [*(result.get("insights") or []), line]
-    try:
-        earlier = await asyncio.wait_for(then, 3) if then else None
-    except Exception:  # noqa: BLE001 - the line is left out, the run still reads
-        earlier = None
-    if earlier and figures and kind not in HARD_TYPES:
-        line = run_view.easy_trend(figures.get("steady"), earlier, long_run=kind == "long")
-        if line:
-            result["insights"] = [*(result.get("insights") or []), line]
-    summary = details.get("summary") or {}
-    started = None
-    start_text = str(((activity or {}).get("summaryDTO") or {}).get("startTimeLocal") or "")
-    if start_text:
-        started = datetime.fromisoformat(start_text.replace(" ", "T").split(".")[0])
-    t = _type(kind)
-    _row_colours(result.get("planned_and_run") or [], t["colour"])
-    name, planned_line = run_header(_display((row or {}).get("name") or summary.get("name") or "Run"),
-                                    kind, result.pop("extra", None), result.get("planned_and_run"))
-    if miles:
-        name, planned_line = share_mod.miles_text(name), share_mod.miles_text(planned_line)
-        if result.get("verdict"):
-            result["verdict"] = share_mod.miles_text(result["verdict"])
-    kicker = (f"{_short_date(started.date()).upper()} · {started.strftime('%H:%M')}" if started else "") + f" · {t['type_label'].upper()}"
-    effect = None
-    if row:
-        today = clock.today()
-        nxt = _next(plan, today)
-        status = str(row.get("status") or "")
-        moved = status == "done, moved" and row.get("done_on")
-        week = next((w for w in plan.get("weeks") or [] if row in (w.get("sessions") or [])), {})
-        if week.get("current"):
-            rest = "The rest of the week stays as planned." + (
-                f" Next: {_when(date.fromisoformat(nxt['date']), today)}, {_display(nxt.get('name'))}." if nxt else "")
-        else:
-            rest = f"{week.get('done', 1)} of {week.get('planned', 1)} sessions done that week."
-        effect = {
-            "head": "Counts as done",
-            "sub": (f"Run on {DAY_NAMES[date.fromisoformat(row['done_on']).weekday()]} instead of "
-                    f"{DAY_NAMES[date.fromisoformat(row['date']).weekday()]}, and it still counts. " if moved else "") + rest,
-        }
-    else:
-        effect = {"head": "Not on the plan", "sub": "It counts toward this week's distance. Nothing on the plan changes."}
-    share = (details.get("share_image") or {}).get("url")
-    return drop_empty({
-        "activity_id": activity_id, "date": (row or {}).get("date"), "kicker": kicker.strip(" ·"),
-        "name": name, "planned_line": planned_line, **t, **{k: v for k, v in result.items() if k != "short"},
-        "effect": effect, "share_url": share,
-        # The run's own watch, for Garmin's credit by its title (Nov 10).
-        "credit": share_mod.attribution(device),
-        # Nov 9: an easy session run harder than its target says so here.
-        "easy_check": easy_check.card(details.get("easy_check")),
-        "assistant": assistant(),
-        "ask": _ask_links(f"Use Daash to look at my run {activity_id} ({name}). How did it go against the plan?"),
-        "coach": _coach(f"How did my run{_on_day(run_day)} ({name}) go against the plan?",
-                        activity_id=activity_id, date=_day_of(run_day) and run_day),
-    })
+        return await run_detail.payload(activity_id, on_ride=_ride_payload)
+    except run_detail.RunUnavailable as exc:
+        return {"error": str(exc)}
 
 
 def _is_ride(activity: Mapping[str, Any] | None) -> bool:
@@ -1034,71 +907,6 @@ async def _ride_payload(activity_id: int, activity: Mapping[str, Any] | None, la
         "coach": _coach(f"How did my ride{_on_day(started.date().isoformat() if started else None)} ({name}) go?",
                         activity_id=activity_id, date=started.date().isoformat() if started else None),
     })
-
-
-# What "the last one like it" is called, by the session's type.
-LIKE_NAMES = {"easy": "easy run", "recovery": "recovery run", "long": "long run", "threshold": "threshold session",
-              "sub": "threshold session", "intervals": "interval session"}
-
-
-async def _last_like(plan: Mapping[str, Any], row: Mapping[str, Any] | None, activity_id: int) -> dict[str, Any] | None:
-    """The last session of the same type done before this one, on the plan, with
-    the figures it's compared on: its reps, or its pace and heart rate."""
-    if not row or row.get("type") not in LIKE_NAMES:
-        return None
-    day = str(row.get("done_on") or row.get("date") or "")
-    earlier = [s for s in _sessions(plan) if s.get("type") == row["type"] and s.get("activity_id")
-               and s.get("activity_id") != activity_id and str(s.get("done_on") or s.get("date") or "") < day]
-    if not earlier:
-        return None
-    last = max(earlier, key=lambda s: str(s.get("done_on") or s.get("date")))
-    aid = int(last["activity_id"])
-    laps, workout = await asyncio.gather(server_mod._call(lambda c: c.get_activity_splits(aid)),
-                                         _workout(last.get("workout_id")), return_exceptions=True)
-    if isinstance(laps, Exception):
-        return None
-    workout = None if isinstance(workout, Exception) else workout
-    figures = analysis.analyse(workout, laps, last.get("type"), story=True).get("figures")
-    if not figures:
-        return None
-    when = date.fromisoformat(str(last.get("done_on") or last["date"])[:10])
-    return {"figures": figures, "what": LIKE_NAMES[row["type"]], "name": _display(last.get("name")),
-            "day": f"{when.day} {MONTHS[when.month - 1]}"}
-
-
-async def _easy_before(day: str) -> dict[str, Any] | None:
-    """The easy runs of 3 to 7 weeks before a run, as one pace and heart rate, from Garmin's activity list."""
-    try:
-        when = date.fromisoformat(day)
-    except ValueError:
-        return None
-    since = (when - timedelta(days=run_view.TREND_FROM_DAYS)).isoformat()
-    until = (when - timedelta(days=run_view.TREND_TO_DAYS)).isoformat()
-    try:
-        rows = await server_mod._call(lambda c: c.get_activities_by_date(since, until))
-    except Exception:  # noqa: BLE001 - no line rather than a wrong one
-        return None
-    return run_view.easy_then(rows if isinstance(rows, list) else [])
-
-
-def _row_colours(rows: list[dict[str, Any]], colour: str) -> None:
-    """Warm-up and cool-down easy, reps in the session's colour; of a long run's
-    parts, the steady ones long and the quicker ones (a goal-pace finish) hard."""
-    for r in rows:
-        if r.get("kind") in ("warmup", "cooldown", "extra"):
-            # A long run is blue end to end, as its bar and card draw it (Nov 14).
-            r["colour"] = "long" if colour == "long" else "easy"
-        elif r.get("kind") == "strides":
-            # Quick, short and few: the hard colour, whatever the run around them.
-            r["colour"] = "hard"
-        elif r.get("rep") or colour != "long":
-            r["colour"] = colour
-        else:
-            # The quicker stretch, as analysis marked it (Nov 14: the slowest
-            # target was picked by its text, so "125–148 bpm" against "3:46–3:56"
-            # coloured the half-marathon-pace 3 km as the steady part).
-            r["colour"] = "hard" if r.get("quick") else "long"
-        r.pop("quick", None)
 
 
 # -- the plan: one week, and the block ------------------------------------------

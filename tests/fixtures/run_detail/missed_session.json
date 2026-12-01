@@ -1,0 +1,450 @@
+{
+ "_about": "Synthetic: invented people, runs and ids. No real person's data. Thu 26 Nov: stopped after three of four reps (too short for the plan to count it as done); Mon 30 Nov easy run missed outright.",
+ "world": "missed_session",
+ "now": "2026-12-01T18:00:00+00:00",
+ "run": 5004,
+ "workouts": {
+  "101": {
+   "workoutName": "Threshold 3 x 3 km",
+   "sportType": {
+    "sportTypeId": 1,
+    "sportTypeKey": "running",
+    "displayOrder": 1
+   },
+   "estimatedDurationInSecs": 3567,
+   "workoutSegments": [
+    {
+     "segmentOrder": 1,
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSteps": [
+      {
+       "type": "ExecutableStepDTO",
+       "stepOrder": 1,
+       "stepType": {
+        "stepTypeId": 1,
+        "stepTypeKey": "warmup",
+        "displayOrder": 1
+       },
+       "endCondition": {
+        "conditionTypeId": 3,
+        "conditionTypeKey": "distance",
+        "displayOrder": 3,
+        "displayable": true
+       },
+       "endConditionValue": 2000.0,
+       "targetType": {
+        "workoutTargetTypeId": 4,
+        "workoutTargetTypeKey": "heart.rate.zone",
+        "displayOrder": 4
+       },
+       "targetValueOne": 120.0,
+       "targetValueTwo": 145.0
+      },
+      {
+       "type": "RepeatGroupDTO",
+       "stepOrder": 2,
+       "stepType": {
+        "stepTypeId": 6,
+        "stepTypeKey": "repeat",
+        "displayOrder": 6
+       },
+       "numberOfIterations": 3,
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 3,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 3,
+          "conditionTypeKey": "distance",
+          "displayOrder": 3,
+          "displayable": true
+         },
+         "endConditionValue": 3000.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 4.201680672268908,
+         "targetValueTwo": 4.385964912280702
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 4,
+         "stepType": {
+          "stepTypeId": 4,
+          "stepTypeKey": "recovery",
+          "displayOrder": 4
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 90.0,
+         "targetType": {
+          "workoutTargetTypeId": 1,
+          "workoutTargetTypeKey": "no.target",
+          "displayOrder": 1
+         }
+        }
+       ],
+       "endCondition": {
+        "conditionTypeId": 7,
+        "conditionTypeKey": "iterations",
+        "displayOrder": 7,
+        "displayable": false
+       },
+       "endConditionValue": 3.0,
+       "smartRepeat": false
+      },
+      {
+       "type": "ExecutableStepDTO",
+       "stepOrder": 5,
+       "stepType": {
+        "stepTypeId": 2,
+        "stepTypeKey": "cooldown",
+        "displayOrder": 2
+       },
+       "endCondition": {
+        "conditionTypeId": 3,
+        "conditionTypeKey": "distance",
+        "displayOrder": 3,
+        "displayable": true
+       },
+       "endConditionValue": 2000.0,
+       "targetType": {
+        "workoutTargetTypeId": 4,
+        "workoutTargetTypeKey": "heart.rate.zone",
+        "displayOrder": 4
+       },
+       "targetValueOne": 120.0,
+       "targetValueTwo": 145.0
+      }
+     ]
+    }
+   ],
+   "author": {},
+   "description": ""
+  },
+  "102": {
+   "workoutName": "Sharpener 4 x 1 km",
+   "sportType": {
+    "sportTypeId": 1,
+    "sportTypeKey": "running",
+    "displayOrder": 1
+   },
+   "estimatedDurationInSecs": 2480,
+   "workoutSegments": [
+    {
+     "segmentOrder": 1,
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSteps": [
+      {
+       "type": "ExecutableStepDTO",
+       "stepOrder": 1,
+       "stepType": {
+        "stepTypeId": 1,
+        "stepTypeKey": "warmup",
+        "displayOrder": 1
+       },
+       "endCondition": {
+        "conditionTypeId": 3,
+        "conditionTypeKey": "distance",
+        "displayOrder": 3,
+        "displayable": true
+       },
+       "endConditionValue": 2000.0,
+       "targetType": {
+        "workoutTargetTypeId": 4,
+        "workoutTargetTypeKey": "heart.rate.zone",
+        "displayOrder": 4
+       },
+       "targetValueOne": 120.0,
+       "targetValueTwo": 145.0
+      },
+      {
+       "type": "RepeatGroupDTO",
+       "stepOrder": 2,
+       "stepType": {
+        "stepTypeId": 6,
+        "stepTypeKey": "repeat",
+        "displayOrder": 6
+       },
+       "numberOfIterations": 4,
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 3,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 3,
+          "conditionTypeKey": "distance",
+          "displayOrder": 3,
+          "displayable": true
+         },
+         "endConditionValue": 1000.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 4.25531914893617,
+         "targetValueTwo": 4.444444444444445
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 4,
+         "stepType": {
+          "stepTypeId": 4,
+          "stepTypeKey": "recovery",
+          "displayOrder": 4
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 90.0,
+         "targetType": {
+          "workoutTargetTypeId": 1,
+          "workoutTargetTypeKey": "no.target",
+          "displayOrder": 1
+         }
+        }
+       ],
+       "endCondition": {
+        "conditionTypeId": 7,
+        "conditionTypeKey": "iterations",
+        "displayOrder": 7,
+        "displayable": false
+       },
+       "endConditionValue": 4.0,
+       "smartRepeat": false
+      },
+      {
+       "type": "ExecutableStepDTO",
+       "stepOrder": 5,
+       "stepType": {
+        "stepTypeId": 2,
+        "stepTypeKey": "cooldown",
+        "displayOrder": 2
+       },
+       "endCondition": {
+        "conditionTypeId": 3,
+        "conditionTypeKey": "distance",
+        "displayOrder": 3,
+        "displayable": true
+       },
+       "endConditionValue": 2000.0,
+       "targetType": {
+        "workoutTargetTypeId": 4,
+        "workoutTargetTypeKey": "heart.rate.zone",
+        "displayOrder": 4
+       },
+       "targetValueOne": 120.0,
+       "targetValueTwo": 145.0
+      }
+     ]
+    }
+   ],
+   "author": {},
+   "description": ""
+  },
+  "103": {
+   "workoutName": "Easy run 8 km",
+   "sportType": {
+    "sportTypeId": 1,
+    "sportTypeKey": "running",
+    "displayOrder": 1
+   },
+   "estimatedDurationInSecs": 2400,
+   "workoutSegments": [
+    {
+     "segmentOrder": 1,
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSteps": [
+      {
+       "type": "ExecutableStepDTO",
+       "stepOrder": 1,
+       "stepType": {
+        "stepTypeId": 3,
+        "stepTypeKey": "interval",
+        "displayOrder": 3
+       },
+       "endCondition": {
+        "conditionTypeId": 3,
+        "conditionTypeKey": "distance",
+        "displayOrder": 3,
+        "displayable": true
+       },
+       "endConditionValue": 8000.0,
+       "targetType": {
+        "workoutTargetTypeId": 4,
+        "workoutTargetTypeKey": "heart.rate.zone",
+        "displayOrder": 4
+       },
+       "targetValueOne": 120.0,
+       "targetValueTwo": 145.0
+      }
+     ]
+    }
+   ],
+   "author": {},
+   "description": ""
+  }
+ },
+ "calendar": [
+  {
+   "id": 9004,
+   "itemType": "workout",
+   "date": "2026-11-26",
+   "workoutId": 102,
+   "title": "Sharpener 4 x 1 km",
+   "sportTypeKey": "running"
+  },
+  {
+   "id": 9005,
+   "itemType": "workout",
+   "date": "2026-11-30",
+   "workoutId": 103,
+   "title": "Easy run 8 km",
+   "sportTypeKey": "running"
+  }
+ ],
+ "activities": [
+  {
+   "activityId": 5004,
+   "activityName": "Sharpener 4 x 1 km",
+   "activityType": {
+    "typeKey": "running"
+   },
+   "startTimeLocal": "2026-11-26 07:00:00",
+   "distance": 5380.0,
+   "duration": 1520.0,
+   "movingDuration": 1510.0,
+   "averageHR": 145,
+   "maxHR": 159,
+   "workoutId": 102,
+   "laps": [
+    {
+     "lapIndex": 1,
+     "intensityType": "WARMUP",
+     "distance": 2000.0,
+     "duration": 640.0,
+     "movingDuration": 640.0,
+     "averageHR": 126,
+     "maxHR": 132
+    },
+    {
+     "lapIndex": 2,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 231.0,
+     "movingDuration": 231.0,
+     "averageHR": 157,
+     "maxHR": 163
+    },
+    {
+     "lapIndex": 3,
+     "intensityType": "RECOVERY",
+     "distance": 190.0,
+     "duration": 90.0,
+     "movingDuration": 90.0,
+     "averageHR": 148,
+     "maxHR": 154
+    },
+    {
+     "lapIndex": 4,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 233.0,
+     "movingDuration": 233.0,
+     "averageHR": 160,
+     "maxHR": 166
+    },
+    {
+     "lapIndex": 5,
+     "intensityType": "RECOVERY",
+     "distance": 190.0,
+     "duration": 90.0,
+     "movingDuration": 90.0,
+     "averageHR": 150,
+     "maxHR": 156
+    },
+    {
+     "lapIndex": 6,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 236.0,
+     "movingDuration": 236.0,
+     "averageHR": 163,
+     "maxHR": 169
+    }
+   ],
+   "recording": {
+    "segments": [
+     [
+      2000,
+      640,
+      124,
+      128
+     ],
+     [
+      1000,
+      231,
+      155,
+      159
+     ],
+     [
+      190,
+      90,
+      146,
+      150
+     ],
+     [
+      1000,
+      233,
+      158,
+      162
+     ],
+     [
+      190,
+      90,
+      148,
+      152
+     ],
+     [
+      1000,
+      236,
+      161,
+      165
+     ]
+    ]
+   }
+  }
+ ]
+}
