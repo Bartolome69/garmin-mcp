@@ -1533,6 +1533,7 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
             "tools_v2": tools_v2.on() or None,
             **activity_sports(name, result),
             "login_route": login_route(alone), "client": client, "ai_client": client,
+            **surface_of(server_mod.call_meta("openai/userAgent"), _REQUEST_AGENT.get()),
             "hours_since_connect": hours_since_connect(user),
             "seconds": round(seconds, 2) if seconds is not None else None,
         }))
@@ -5671,6 +5672,35 @@ def connect_client(user_agent: str) -> str:
     return re.sub(r"[^a-z0-9._-]", "", low.split("/", 1)[0].split(" ", 1)[0])[:30] or "other"
 
 
+# The calling app's User-Agent for the request being answered (Dec 1), read in the middleware.
+_REQUEST_AGENT: ContextVar[str] = ContextVar("daash_request_agent", default="")
+
+
+def surface_of(*agents: str | None) -> dict[str, str]:
+    """Where in the chat app a call came from, from its User-Agent (or the _meta ChatGPT sends
+    with a call): web, mobile or desktop, and the app's version. Never the string itself.
+
+    Cards drew for some ChatGPT people and not others (Dec 1) and tool_called couldn't say which
+    surface they were on; this is for that, and for nothing else.
+    """
+    text = " ".join(a for a in agents if isinstance(a, str) and a)[:400]
+    if not text:
+        return {"surface": "unknown"}
+    low = text.lower()
+    if re.search(r"iphone|ipad|\bios\b|android|mobile", low):
+        surface = "mobile"
+    elif "electron" in low or "desktop" in low:
+        surface = "desktop"
+    elif low.startswith("mozilla") or "chrome/" in low or "safari/" in low or "firefox/" in low:
+        surface = "web"
+    elif re.search(r"macintosh|windows nt|x11", low):
+        surface = "desktop"
+    else:
+        surface = "unknown"
+    version = re.search(r"(?:chatgpt|claude|openai[\w-]*)[/ ](\d+(?:\.\d+){0,3})", low)
+    return {"surface": surface, **({"app_version": version.group(1)[:20]} if version else {})}
+
+
 class ConnectSteps:
     """A connect_step event for each request on the way to the sign-in page:
     the metadata reads, registering, /authorize, and /mcp asked without a
@@ -5880,9 +5910,12 @@ class SessionBinding:
             sent_token = clock.use_sent(next((v.decode("latin-1") for k, v in scope.get("headers", [])
                                               if k.lower() == b"x-daash-today"), None))
         miles_token = app_routes.use_app_miles(await server_mod._in_miles()) if for_app else None
+        agent_token = _REQUEST_AGENT.set(next((v.decode("latin-1") for k, v in scope.get("headers", [])
+                                               if k.lower() == b"user-agent"), ""))
         try:
             await self.app(scope, receive, send)
         finally:
+            _REQUEST_AGENT.reset(agent_token)
             if miles_token is not None:
                 app_routes.reset_app_miles(miles_token)
             if sent_token is not None:

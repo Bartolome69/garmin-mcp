@@ -1705,6 +1705,29 @@ async def main() -> int:
               [e["properties"]["tool"] for e in calls] == ["get_activities", "get_readiness", "get_sleep_data", "schedule_workout"]
               and all(e["properties"].get("login_route") == "password" and e["properties"].get("client") == "Claude"
                       and e["properties"].get("hours_since_connect") is not None for e in calls), str(calls)[:300])
+        check("with no user agent, a call's surface is 'unknown' and nothing else is added",
+              all(e["properties"].get("surface") == "unknown" and "app_version" not in e["properties"] for e in calls),
+              str(calls[0]["properties"]))
+        agent_token = hosted._REQUEST_AGENT.set("ChatGPT/1.2026.327 (iOS 19.1; iPhone16,2)")
+        try:
+            before_surface = len(SENT)
+            hook("get_plan", {"plan": {}})
+        finally:
+            hosted._REQUEST_AGENT.reset(agent_token)
+        shown = [e for e in SENT[before_surface:] if e["event"] == "tool_called"]
+        check("a call carries the surface and app version from the request's user agent, never the string",
+              shown and shown[0]["properties"].get("surface") == "mobile"
+              and shown[0]["properties"].get("app_version") == "1.2026.327"
+              and "iPhone16" not in json.dumps(shown[0]["properties"]), str(shown)[:300])
+        surfaces = {ua: hosted.surface_of(ua) for ua in (
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/537.36 Chrome/130 Safari/537.36 Electron/33 ChatGPT/1.2026.300",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36",
+            "Claude/1.0.3 (Android 15; Pixel 9)", "python-httpx/0.27", "")}
+        vals = [v["surface"] for v in surfaces.values()]
+        check("surface_of tells desktop apps, browsers, phones and unknown callers apart",
+              vals == ["desktop", "web", "mobile", "unknown", "unknown"], str(surfaces)[:400])
+        check("a call's own _meta user agent is read too (ChatGPT sends openai/userAgent)",
+              hosted.surface_of("ChatGPT/1.2026.327 (Android 15)", "")["surface"] == "mobile")
         check("a refused call is ok: false, an expected refusal, and sends nothing to the watch",
               calls[-1]["properties"].get("ok") is False and calls[-1]["properties"].get("error_kind") == "expected"
               and not [e for e in SENT[before:] if e["event"] == "workout_sent_to_watch"], str(calls[-1]))
