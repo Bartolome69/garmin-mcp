@@ -43,6 +43,7 @@ from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Re
 
 from . import analytics, clock, backfill, crews, geo, hooks, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly
 from . import memwatch
+from . import heard as heard_mod
 from . import day_ranges, tools_v2
 from . import app as app_routes
 from . import server as server_mod
@@ -223,7 +224,8 @@ def _recent_wrong_password(email: str) -> bool:
 # never anything about the person.
 SOURCE_COOKIE = "daash_src"
 # The one optional question on the consent page, answered by a tap or not.
-HEARD_FROM = (("chatgpt", "ChatGPT"), ("claude", "Claude"), ("reddit", "Reddit"),
+HEARD_FROM = (("chatgpt", "ChatGPT"), ("claude", "Claude"), ("gemini", "Gemini"), ("grok", "Grok"),
+              ("perplexity", "Perplexity"), ("other_ai", "Another AI"), ("reddit", "Reddit"),
               ("friend", "A friend"), ("instagram", "Instagram"), ("other", "Somewhere else"))
 # Answers the page no longer offers, still taken from a page opened before it changed.
 HEARD_BEFORE = {"search"}
@@ -242,6 +244,40 @@ def _heard_from(form: Any) -> tuple[str, str]:
 
 def _heard_properties(heard: str, where: str) -> dict[str, Any]:
     return {"answer": heard, **({"where": where} if where else {})}
+
+
+def _known_minor(subject: str | None) -> bool:
+    """Whether this person is known to be under 18. Daash holds no age for anyone today, so this
+    is False for everyone; heard.is_minor(birth_date) is where it is decided once one is kept."""
+    return False
+
+
+def _heard_prompt(form: Any, heard: str, subject: str | None = None) -> str:
+    """What they said they asked the AI assistant, cleaned: only when the answer is an AI assistant,
+    and never for someone known to be under 18. Skipped, it is empty and nothing else changes."""
+    if heard not in heard_mod.AI_ASSISTANTS or _known_minor(subject):
+        return ""
+    return heard_mod.clean_prompt(form.get("ai_prompt"))
+
+
+def _heard_event(heard: str, where: str, prompt: str = "") -> dict[str, Any]:
+    """The heard_from event's properties: the answer, where, and for an AI assistant which one
+    (ai_assistant) and what they asked it (ai_prompt, up to 500 characters, no email or phone)."""
+    assistant = heard_mod.AI_ASSISTANTS.get(heard)
+    return {**_heard_properties(heard, where), **({"ai_assistant": assistant} if assistant else {}),
+            **({"ai_prompt": prompt} if prompt and assistant else {})}
+
+
+def _record_heard(person: str | None, heard: str, where: str, prompt: str = "") -> None:
+    """Keep the answer beside the event, one row a person. A failure here never stands between
+    someone and their connection."""
+    if not person or not heard:
+        return
+    try:
+        store.save_heard_from(person, heard, heard_mod.AI_ASSISTANTS.get(heard), where,
+                              prompt if heard in heard_mod.AI_ASSISTANTS else "")
+    except Exception:  # noqa: BLE001 - the answer is optional; the connection is not
+        log.warning("heard-from answer not kept", exc_info=True)
 
 
 # The website visitor's PostHog id, set by daash.run on the parent domain
@@ -3847,6 +3883,15 @@ def _signin_error(
 AI_STATEMENT_URL = "https://garmin.daash.run/privacy/#ai"
 
 
+# Skip on the follow-up question: empties it and puts it away, and nothing else. Without script
+# the box is optional anyway, so Allow never waits on it.
+_ASK_SKIP_SCRIPT = """<script>
+(function(){var b=document.getElementById('ask-skip');if(!b)return;
+b.addEventListener('click',function(){var t=document.getElementById('ai_prompt');if(t)t.value='';
+var a=document.getElementById('ask');if(a)a.className+=' skipped';});})();
+</script>"""
+
+
 def _consent_page(
     consent_token: str, parked: dict[str, Any], *, ask_email: bool = False, garmin: bool = False,
     email: str = "", email_error: str = "", phone: bool = False,
@@ -3895,16 +3940,30 @@ def _consent_page(
             .chip input:focus-visible + span {{ outline: 2px solid #E0312A; outline-offset: 2px; }}
             .where {{ display: none; margin: -8px 0 18px; }}
             .chips:has(input[value=other]:checked) + .where {{ display: block; }}
+            .ask {{ display: none; margin: -8px 0 18px; }}
+            .ask label {{ display: block; font-size: 13px; color: #4A4944; margin: 0 0 6px; font-weight: 400; }}
+            .ask textarea {{ width: 100%; min-height: 72px; resize: vertical; box-sizing: border-box; font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid #D9D7CF; border-radius: 10px; background: #fff; color: inherit; }}
+            .ask textarea:focus {{ outline: 2px solid #E0312A; outline-offset: 1px; border-color: transparent; }}
+            .ask .skip {{ background: none; border: 0; padding: 4px 0; margin: 2px 0 0; width: auto; font-size: 13px;
+              color: #6B6A63; text-decoration: underline; cursor: pointer; }}
+            {",".join(f".chips:has(input[value={v}]:checked) ~ .ask" for v in heard_mod.AI_ASSISTANTS)} {{ display: block; }}
+            .ask.skipped {{ display: none !important; }}
           </style>
           <p class=note style="margin:0 0 8px">How did you hear about Daash? <span style="opacity:.7">Optional</span></p>
           <div class=chips>{"".join(f'<label class=chip><input type=radio name=heard value="{v}"><span>{t}</span></label>' for v, t in HEARD_FROM)}</div>
           <div class=where><input name=heard_where maxlength={HEARD_WHERE_LONGEST} autocomplete=off placeholder="Where? Optional" aria-label="Where did you hear about Daash?"></div>
+          <div class=ask id=ask>
+            <label for=ai_prompt>What did you ask it? Paste it if you can, even roughly. <span style="opacity:.7">Optional</span></label>
+            <textarea id=ai_prompt name=ai_prompt rows=3 maxlength={heard_mod.PROMPT_LONGEST} autocomplete=off placeholder="e.g. how do I get my Garmin data into ChatGPT"></textarea>
+            <button type=button class=skip id=ask-skip>Skip</button>
+          </div>
           <button name=decision value=allow>Allow</button>
           <button name=decision value=deny class=secondary formnovalidate>Cancel</button>
         </form>
         <p class=note style="margin-top:20px">You stay signed in to Garmin
         either way. Cancelling refuses this app, it does not disconnect you.</p>
         {_EMAIL_HINT_SCRIPT if ask_email else ""}
+        {_ASK_SKIP_SCRIPT}
     """
 
     # Claude or ChatGPT, known by the exact address the access goes back to.
@@ -3999,6 +4058,7 @@ async def oauth_consent(request: Request) -> Response:
     allow = str(form.get("decision", "")) == "allow"
     heard, where = _heard_from(form)
     subject = OAUTH_PROVIDER.staged_subject(consent_token)
+    prompt = _heard_prompt(form, heard, subject)
     via_garmin = consent_token in _GARMIN_CONSENTS
     held = OAUTH_PROVIDER.staged(consent_token)
     # Allow or Cancel, the step between signing in and the app getting access
@@ -4040,7 +4100,7 @@ async def oauth_consent(request: Request) -> Response:
             if [t for t in store.tokens_for(fingerprint) if t != subject]:
                 # The address already has an account: prove it's theirs
                 # before the approval joins it.
-                return await _send_code(request, consent_token, email, heard, where)
+                return await _send_code(request, consent_token, email, heard, where, prompt)
             store.set_user_email(subject, email, mask_email(email) or "hidden")
             _official_connected(request, subject, parked, returning=False)
         else:
@@ -4056,8 +4116,9 @@ async def oauth_consent(request: Request) -> Response:
         # Answered with the Allow press, if at all: the one word, against the
         # same per-person id the connection got, so the two line up.
         if allow and heard:
-            analytics.capture("heard_from", store.email_hash_for(subject) if subject else None,
-                              _with_source(request, _heard_properties(heard, where)))
+            person = store.email_hash_for(subject) if subject else None
+            analytics.capture("heard_from", person, _with_source(request, _heard_event(heard, where, prompt)))
+            _record_heard(person or subject, heard, where, prompt)
         return RedirectResponse(destination, status_code=303)
     return _consent_expired()
 
@@ -4158,9 +4219,10 @@ def _code_page(sealed: str, email: str, *, error: str = "", note: str = "") -> R
     )
 
 
-async def _send_code(request: Request, consent_token: str, email: str, heard: str, where: str = "") -> Response:
+async def _send_code(request: Request, consent_token: str, email: str, heard: str, where: str = "",
+                     prompt: str = "") -> Response:
     """Email a code to an address that already has an account, and ask for it."""
-    sealed = official._seal({"c": consent_token, "e": email, "h": heard, "w": where})
+    sealed = official._seal({"c": consent_token, "e": email, "h": heard, "w": where, "p": prompt})
     if _too_many_attempts(_client_address(request)):
         return _code_page(sealed, email, error="Too many tries from here. Wait a few minutes, then send a new code.")
     fingerprint = store.email_fingerprint(email)
@@ -4191,6 +4253,7 @@ async def oauth_confirm(request: Request) -> Response:
     if not opened or staged is None:
         return _consent_expired()
     consent_token, email, heard, where = opened["c"], opened["e"], opened.get("h", ""), opened.get("w", "")
+    prompt = opened.get("p", "")
     subject, parked = staged
     action = str(form.get("action", ""))
     if action == "change":
@@ -4199,7 +4262,7 @@ async def oauth_confirm(request: Request) -> Response:
         return _consent_page(consent_token, parked, ask_email=True, garmin=True,
                              phone=_device(request).get("device") == "phone")
     if action == "resend":
-        return await _send_code(request, consent_token, email, heard, where)
+        return await _send_code(request, consent_token, email, heard, where, prompt)
     fingerprint = store.email_fingerprint(email)
     checked = store.check_email_code(fingerprint, str(form.get("code", "")))
     if checked == "wrong":
@@ -4222,7 +4285,8 @@ async def oauth_confirm(request: Request) -> Response:
     if destination is None:
         return _consent_expired()
     if heard:
-        analytics.capture("heard_from", fingerprint, _with_source(request, _heard_properties(heard, where)))
+        analytics.capture("heard_from", fingerprint, _with_source(request, _heard_event(heard, where, prompt)))
+        _record_heard(fingerprint, heard, where, prompt)
     return RedirectResponse(destination, status_code=303)
 
 

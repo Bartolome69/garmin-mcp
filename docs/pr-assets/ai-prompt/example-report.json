@@ -1,0 +1,138 @@
+{
+  "generated_at": "2033-05-18T03:33:20Z",
+  "windows": {
+    "7d": {
+      "days": 7,
+      "answers": 9,
+      "ai_answers": 8,
+      "prompts": 8,
+      "by_assistant": {
+        "ChatGPT": 3,
+        "Claude": 2,
+        "Gemini": 1,
+        "Grok": 1,
+        "Perplexity": 1
+      },
+      "themes": [
+        {
+          "theme": "garmin + chatgpt/claude",
+          "count": 2
+        },
+        {
+          "theme": "training plan",
+          "count": 2
+        },
+        {
+          "theme": "workouts to watch",
+          "count": 2
+        },
+        {
+          "theme": "runna/alternative",
+          "count": 1
+        },
+        {
+          "theme": "coach",
+          "count": 1
+        },
+        {
+          "theme": "other",
+          "count": 1
+        }
+      ],
+      "recent_prompts": [
+        {
+          "at": 1999956800,
+          "assistant": "ChatGPT",
+          "prompt": "how do I get my garmin data into chatgpt"
+        },
+        {
+          "at": 1999913600,
+          "assistant": "Claude",
+          "prompt": "can claude see my garmin runs and make a training plan"
+        },
+        {
+          "at": 1999827200,
+          "assistant": "ChatGPT",
+          "prompt": "make me a 12 week half marathon plan"
+        },
+        {
+          "at": 1999740800,
+          "assistant": "Gemini",
+          "prompt": "put my workouts on my watch"
+        },
+        {
+          "at": 1999697600,
+          "assistant": "ChatGPT",
+          "prompt": "alternative to runna that is free"
+        }
+      ]
+    },
+    "30d": {
+      "days": 30,
+      "answers": 14,
+      "ai_answers": 12,
+      "prompts": 11,
+      "by_assistant": {
+        "ChatGPT": 4,
+        "Claude": 3,
+        "Gemini": 2,
+        "Grok": 1,
+        "Other AI": 1,
+        "Perplexity": 1
+      },
+      "themes": [
+        {
+          "theme": "garmin + chatgpt/claude",
+          "count": 3
+        },
+        {
+          "theme": "training plan",
+          "count": 3
+        },
+        {
+          "theme": "workouts to watch",
+          "count": 2
+        },
+        {
+          "theme": "runna/alternative",
+          "count": 2
+        },
+        {
+          "theme": "coach",
+          "count": 2
+        },
+        {
+          "theme": "other",
+          "count": 1
+        }
+      ],
+      "recent_prompts": [
+        {
+          "at": 1999956800,
+          "assistant": "ChatGPT",
+          "prompt": "how do I get my garmin data into chatgpt"
+        },
+        {
+          "at": 1999913600,
+          "assistant": "Claude",
+          "prompt": "can claude see my garmin runs and make a training plan"
+        },
+        {
+          "at": 1999827200,
+          "assistant": "ChatGPT",
+          "prompt": "make me a 12 week half marathon plan"
+        },
+        {
+          "at": 1999740800,
+          "assistant": "Gemini",
+          "prompt": "put my workouts on my watch"
+        },
+        {
+          "at": 1999697600,
+          "assistant": "ChatGPT",
+          "prompt": "alternative to runna that is free"
+        }
+      ]
+    }
+  }
+}

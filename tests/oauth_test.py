@@ -424,12 +424,22 @@ async def main() -> int:
 
         # -- 4b. approve ------------------------------------------------
         before_heard = len(reported)
+        check("the consent page offers the follow-up for an AI pick, optional, 500 characters",
+              'name=ai_prompt' in body and 'maxlength=500' in body and "What did you ask it?" in body)
         code, body, headers = await run(lambda: http("POST", "/oauth/consent", {
             "consent": consent_token, "decision": "allow", "heard": "chatgpt",
+            "ai_prompt": "how do I get my garmin data into chatgpt? mail bob@example.com or call +44 7700 900123",
         }, headers={"Cookie": "daash_src=ChatGPT.com; other=1"}))
         heard = [props for event, props in reported[before_heard:] if event == "heard_from"]
         check("a tapped chip goes through with the Allow press, with the website's source cookie",
               len(heard) == 1 and heard[0].get("answer") == "chatgpt" and heard[0].get("source") == "chatgpt.com", str(heard))
+        check("the heard_from event carries the assistant and what they asked, with the email and phone stripped",
+              heard[0].get("ai_assistant") == "ChatGPT"
+              and heard[0].get("ai_prompt") == "how do I get my garmin data into chatgpt? mail [email] or call [phone]", str(heard))
+        kept = store.heard_from_rows(0)
+        check("and it is kept beside the answer, stripped the same way, for one person",
+              len(kept) == 1 and kept[0]["assistant"] == "ChatGPT" and "bob@" not in kept[0]["ai_prompt"]
+              and "7700" not in kept[0]["ai_prompt"], str(kept))
         back = headers.get("location", "")
         parsed = urllib.parse.parse_qs(urllib.parse.urlparse(back).query)
         auth_code = parsed.get("code", [""])[0]
