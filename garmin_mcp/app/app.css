@@ -1030,3 +1030,15 @@ body.kb nav.tabs { display: none; }
 body.desk .chat-bar { bottom: 0; padding-bottom: 16px; }
 body.desk .chat-bar-in, body.desk .chat-wrap { max-width: 720px; margin-left: auto; margin-right: auto; width: 100%; }
 body.desk[data-screen="chat"] main { padding-bottom: 120px; }
+
+/* Share a session as an image: the button level with the way back, a quiet row under Today's card, and the preview sheet */
+.share-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -10px 0 -6px; }
+.share-top .back { margin: 0 0 0 -8px; }
+.share-top.end { justify-content: flex-end; margin: 0; }
+.share-top .pill { padding: 0 14px; flex-shrink: 0; }
+.share-row { display: flex; }
+.share-row .pill { padding: 0 14px; }
+.sheet.share { max-height: 94vh; max-height: 94dvh; overflow-y: auto; }
+.share-preview { margin: 0; background: var(--sunken); border-radius: 16px; padding: 12px; }
+.share-preview img { display: block; margin: 0 auto; width: min(100%, 324px, 36vh); width: min(100%, 324px, 36dvh); height: auto;
+  aspect-ratio: 4 / 5; border-radius: 10px; background: var(--surface); }

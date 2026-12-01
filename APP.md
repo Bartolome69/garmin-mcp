@@ -186,6 +186,26 @@ rules and what isn't built yet are in docs/plan-engine-spec.md.
   the session card shows an Open in Daash link. Preview accounts only, until
   the app is ready for everyone. The plan card's link is still to do.
 
+## Share a session as an image (Dec 1)
+
+A **Share** button on an upcoming session shares it as a clean 1080 x 1350
+picture: the day (Today, Tomorrow or the date), the title, its kind, distance
+and time, the shape of the session and up to six lines of structure, with a
+small Daash wordmark. It is on the session screen (level with the way back), on
+Today's next-session card, and as "Share tomorrow's run" when tomorrow has a
+session. Not on a rest day, a finished run or a past day, and not inside a
+confirm or send flow. The preview sheet has an **Include paces** switch (off
+removes every pace, heart-rate and power number, from the title too) and a Dark
+or Light look. The picture is drawn on the phone, on a canvas, from the session
+the screen already holds (`shareModel` and `shDraw` in `app.js`). Miles follow
+the app's own units (`X-Daash-Units`, `MILES`, `D()` and `U()`): the picture
+reads the session's words as the server wrote them in the person's unit, and
+converts only its km figure, so it says what the screen says. No server makes it
+and nothing is sent to make it: only what the person sends reaches anyone. It
+goes to the phone's share sheet as a PNG file (iOS 15+ and Android Chrome), or
+downloads where files can't be shared. `share_session` is counted with `where`
+and `include_targets` only. `tests/app_share_test.js` covers it.
+
 ## What is real and what is mock
 
 Real: the plan and its sessions, steps and targets, shapes, week strip,

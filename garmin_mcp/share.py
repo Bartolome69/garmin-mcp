@@ -379,6 +379,8 @@ def run_caption(details: dict[str, Any], planned: dict[str, Any] | None = None, 
 _NUM = r"\d+(?:\.\d+)?"
 _KM_TEXT = re.compile(rf"(?<![\w/])({_NUM}) km(?![\w/])")
 _PACE_TEXT = re.compile(r"\b(\d{1,2}):(\d{2}) ?/km\b")
+# A pace window carries its unit once, on the second: "4:05\u20134:15 /km" (a step's target).
+_PACE_RANGE_TEXT = re.compile(r"\b(\d{1,2}):(\d{2})([\u2013-])(\d{1,2}):(\d{2}) ?/km\b")
 _SECS_TEXT = re.compile(rf"(?<![\w/])({_NUM}) s/km\b")
 # Figures that carry their unit once, on the second: "49 of 66 km", "20\u201332 km", "on course for 69".
 _OF_TEXT = re.compile(rf"(?<![\w/])({_NUM}) of ({_NUM}) km(?![\w/])")
@@ -400,9 +402,12 @@ def miles_text(text: Any) -> Any:
     if not isinstance(text, str):
         return text
 
+    def clock(minutes: str, seconds: str) -> str:
+        secs = round((int(minutes) * 60 + int(seconds)) * KM_PER_MI)
+        return f"{secs // 60}:{secs % 60:02d}"
+
     def pace(m: re.Match) -> str:
-        secs = round((int(m.group(1)) * 60 + int(m.group(2))) * KM_PER_MI)
-        return f"{secs // 60}:{secs % 60:02d} /mi"
+        return f"{clock(m.group(1), m.group(2))} /mi"
 
     if "km" in text:  # a figure with no unit of its own is only a km figure beside one that has
         text = _COURSE_TEXT.sub(lambda m: m.group(1) + _mi(m.group(2)), text)
@@ -410,6 +415,8 @@ def miles_text(text: Any) -> Any:
     text = _RANGE_TEXT.sub(lambda m: f"{_mi(m.group(1))}{m.group(2)}{_mi(m.group(3))} mi", text)
     text = _KM_TEXT.sub(lambda m: f"{_mi(m.group(1))} mi", text)
     text = _SECS_TEXT.sub(lambda m: f"{round(float(m.group(1)) * KM_PER_MI)} s/mi", text)
+    text = _PACE_RANGE_TEXT.sub(
+        lambda m: f"{clock(m.group(1), m.group(2))}{m.group(3)}{clock(m.group(4), m.group(5))} /mi", text)
     return _PACE_TEXT.sub(pace, text)
 
 

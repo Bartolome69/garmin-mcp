@@ -194,7 +194,8 @@ def _step_rows(steps: Any, kind: str | None, indent: int = 0) -> list[dict[str, 
     rows: list[dict[str, Any]] = []
     for step in steps or []:
         if step.get("kind") == "repeat":
-            rows.append({"label": f"{step['times']} ×", "sub": "Repeats", "head": True, "colour": None})
+            rows.append({"label": f"{step['times']} ×", "sub": "Repeats", "head": True, "colour": None,
+                         "times": step["times"]})
             rows.extend(_step_rows(step.get("steps"), kind, indent + 16))
             continue
         k = step.get("kind")
@@ -220,6 +221,8 @@ def _step_rows(steps: Any, kind: str | None, indent: int = 0) -> list[dict[str, 
             "right": step.get("amount") or "",
             "colour": colour,
             "indent": indent or None,
+            # The step's own role, so the share image never guesses it from the label.
+            "kind": k if k in ("warmup", "cooldown", "interval", "recovery", "rest", "other") else None,
         }))
     return rows
 
@@ -577,6 +580,7 @@ def _calendar(plan: Mapping[str, Any], today: date, crew_days: Mapping[str, str]
                     "name": row["name"], "colour": row["colour"], "state": row["state"], "missed": row.get("missed"),
                     "v": f"{row['v']} {row['u']}".strip() if row.get("v") else None,
                     "movable": row.get("movable"), "schedule_id": row.get("schedule_id"), "activity_id": row.get("activity_id"),
+                    "type": row.get("type"),
                 }))
             days.append(drop_empty({"date": d.isoformat(), "n": d.day, "today": d == today or None, "past": d < today or None,
                                     "chips": chips, "crew": crew_days.get(d.isoformat())}))
@@ -2713,7 +2717,7 @@ _TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=
 # use sits beside Claude and ChatGPT use in PostHog. What a screen showed is
 # never sent: no paces, no sessions, no plan.
 
-APP_EVENTS = {"ask_clicked", "ask_chosen", "ask_chat_saved", "share_clicked", "signed_in", "installed", "viewed",
+APP_EVENTS = {"ask_clicked", "ask_chosen", "ask_chat_saved", "share_clicked", "share_session", "signed_in", "installed", "viewed",
               "build_opened", "build_step", "build_action",
               # The home-screen and notifications test (Nov 10).
               "home_prompt_shown", "home_prompt_tapped", "home_prompt_dismissed",
@@ -3137,6 +3141,8 @@ def pwa_on(user_token: str | None) -> bool:
 
 # What the page may say about an event: choices and counts, never a name, a date or a time typed in.
 _EVENT_KEYS = ("to", "opens", "where", "method", "choice", "saved",
+               # A session shared as an image, and whether its targets (paces, heart rate) were in it.
+               "include_targets",
                # The plan builder: where it was opened from, how far, what was picked, what got in the way.
                "from", "step", "resumed", "action", "reason", "days", "style", "amount", "gentle", "races", "dist",
                "replace", "open", "level", "typed", "goal", "verdict", "weeks")
