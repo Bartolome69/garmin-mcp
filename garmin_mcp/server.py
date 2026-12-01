@@ -133,12 +133,30 @@ OFFICIAL_MISSING = {
 # takes them away from everyone.
 PASSWORD_ONLY = {
     "get_health_metrics", "get_training_status", "get_performance", "get_body", "get_lifestyle",
-    "get_devices_gear", "create_course", "garmin_query",
+    "get_devices_gear", "garmin_query",
 }
 
 
 def extended_on() -> bool:
-    return os.environ.get("GARMIN_MCP_EXTENDED_TOOLS", "on").strip().lower() != "off"
+    """Whether the grouped tools are offered to the account making this request."""
+    mode = os.environ.get("GARMIN_MCP_EXTENDED_TOOLS", "").strip().lower()
+    if mode == "off":
+        return False
+    if mode == "on":
+        return True
+    allowed = {i.strip() for i in os.environ.get("GARMIN_MCP_EXTENDED_USER_IDS", "").split(",") if i.strip()}
+    if not allowed:
+        return False
+    from . import analytics, official, store
+
+    token = official.current()
+    user = store.get_user(token) if token and token != "local" else None
+    if user is None:
+        return False
+    ids = {analytics.distinct_id(user.email_hash or token)}
+    if user.email_hash:
+        ids.add(user.email_hash)
+    return bool(ids & allowed)
 
 
 _OFFICIAL_INSTRUCTIONS = (

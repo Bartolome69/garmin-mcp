@@ -4,7 +4,7 @@ Every public method of `garminconnect` 0.3.16, and where it goes in Daash. Gener
 
 159 methods: 55 already covered by an existing tool, 21 read by a grouped tool, 43 reachable only through `garmin_query`, 40 skipped.
 
-The grouped tools and `garmin_query` are offered only to accounts with a Garmin Connect session (the password route). They are not listed for accounts read through Garmin's official API, nor on the address the app directories review.
+The grouped tools and `garmin_query` are offered only to accounts with a Garmin Connect session (the password route). They are not listed for accounts read through Garmin's official API, nor on the address the app directories review. Since Dec 1 they are off by default: only accounts named in GARMIN_MCP_EXTENDED_USER_IDS are offered them, until GARMIN_MCP_EXTENDED_TOOLS=on.
 
 ## Grouped tools (password route only)
 
@@ -187,4 +187,4 @@ The grouped tools and `garmin_query` are offered only to accounts with a Garmin 
 
 ## Not in the library
 
-`create_course` writes through Garmin's course service directly, because the library has no course method. See the notes on it in the pull request.
+`create_course` writes through Garmin's course service directly, because the library has no course method. It is written and tested but not registered as a tool: it has never been tried against the live service. See extended_tools.py for how to turn it on.

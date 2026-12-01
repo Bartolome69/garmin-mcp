@@ -273,7 +273,9 @@ async def get_devices_gear() -> dict[str, Any]:
 # ----------------------------------------------------------------------- course
 
 
-@mcp.tool()
+# Written and tested, but not registered as a tool (Dec 1): it has never been tried against
+# Garmin's live course service. Put @mcp.tool() back above @tool_errors, and the name back in
+# PASSWORD_ONLY and TOOL_NAMES, once it has been.
 @tool_errors
 @password_route_only
 async def create_course(name: str, points: list[list[float]], activity_type: CourseType = "running") -> dict[str, Any]:
@@ -335,6 +337,6 @@ async def garmin_query(method: str = "", params: dict[str, Any] | None = None) -
 
 TOOL_NAMES = {
     "get_health_metrics", "get_training_status", "get_performance", "get_body", "get_lifestyle",
-    "get_devices_gear", "create_course", "garmin_query",
+    "get_devices_gear", "garmin_query",
 }
 assert TOOL_NAMES == PASSWORD_ONLY, "extended_tools and server.PASSWORD_ONLY must name the same tools"

@@ -23,6 +23,7 @@ os.environ["GARMIN_MCP_DB"] = tempfile.mktemp(suffix=".sqlite3")
 os.environ.setdefault("GARMIN_EMAIL", "test@example.com")
 os.environ.setdefault("GARMIN_PASSWORD", "hunter2")
 os.environ["GARMIN_MCP_POSTHOG_KEY"] = "phc_test_key"
+os.environ["GARMIN_MCP_EXTENDED_TOOLS"] = "on"  # off unless listed, since Dec 1; the tests below run it on
 from cryptography.fernet import Fernet  # noqa: E402
 os.environ.setdefault("GARMIN_MCP_SECRET", Fernet.generate_key().decode())
 
@@ -446,9 +447,9 @@ async def listed(*, alone=False, listed_address=False):
 
 
 NEW = set(server.PASSWORD_ONLY)
-check("the eight tools are the ones named", NEW == tools.TOOL_NAMES and len(NEW) == 8, NEW)
+check("the seven tools are the ones named (create_course is written, not registered)", NEW == tools.TOOL_NAMES and len(NEW) == 7 and "create_course" not in NEW, NEW)
 names = run(listed())
-check("an account with a Garmin Connect session is offered all eight", NEW <= names, NEW - names)
+check("an account with a Garmin Connect session is offered all seven", NEW <= names, NEW - names)
 names_alone = run(listed(alone=True))
 check("an account read through Garmin's official API (OAuth) isn't offered one of them", not (NEW & names_alone), NEW & names_alone)
 check("and keeps every other tool it had", (names - NEW - server.OFFICIAL_MISSING) <= names_alone, (names - NEW - server.OFFICIAL_MISSING) - names_alone)
@@ -460,30 +461,52 @@ try:
     check("GARMIN_MCP_EXTENDED_TOOLS=off takes them away from everyone", not (NEW & off) and "get_sleep_data" in off, NEW & off)
     out = run(tools.get_health_metrics("hrv", D1, D1))
     check("and a call that names one anyway is refused in a sentence", out.get("available") is False and "Not available" in out["note"], out)
-finally:
     os.environ.pop("GARMIN_MCP_EXTENDED_TOOLS", None)
+    default = run(listed())
+    check("with the variable unset and no allow-list, nobody is offered them", not (NEW & default) and "get_sleep_data" in default, NEW & default)
+    from garmin_mcp import analytics, official, store
+
+    class _Who:
+        email_hash = "emailhash-bart"
+
+    _real = (official.current, store.get_user)
+    official.current, store.get_user = (lambda: "tok-1"), (lambda t: _Who() if t == "tok-1" else None)
+    try:
+        os.environ["GARMIN_MCP_EXTENDED_USER_IDS"] = "someone-else"
+        check("an allow-list without this account still offers nothing", not (NEW & run(listed())))
+        os.environ["GARMIN_MCP_EXTENDED_USER_IDS"] = "x," + analytics.distinct_id("emailhash-bart")
+        check("an account whose id is on the allow-list is offered all seven", NEW <= run(listed()), NEW - run(listed()))
+        os.environ["GARMIN_MCP_EXTENDED_USER_IDS"] = "emailhash-bart"
+        check("and so is one matched by its email fingerprint", NEW <= run(listed()))
+        os.environ["GARMIN_MCP_EXTENDED_TOOLS"] = "off"
+        check("off still beats the allow-list", not (NEW & run(listed())))
+        os.environ.pop("GARMIN_MCP_EXTENDED_TOOLS")
+        check("and an allow-listed account on the official API alone is still not offered them", not (NEW & run(listed(alone=True))))
+    finally:
+        official.current, store.get_user = _real
+        os.environ.pop("GARMIN_MCP_EXTENDED_USER_IDS", None)
+finally:
+    os.environ["GARMIN_MCP_EXTENDED_TOOLS"] = "on"
 token = server.use_alone(True)
 try:
     mock = fresh(get_hrv_data_range=HRV, get_goals=[1], post={"courseId": 1})
     outs = [run(tools.get_health_metrics("hrv", D1, D1)), run(tools.get_training_status(D1)), run(tools.get_performance()),
             run(tools.get_body(D1, D1)), run(tools.get_lifestyle(D1, D1)), run(tools.get_devices_gear()),
-            run(tools.create_course("A", route)), run(tools.garmin_query("get_goals", {}))]
+            run(tools.garmin_query("get_goals", {}))]
     check("on the official API alone, calling any of them by name answers 'not available' and reads or writes nothing",
           all(o.get("available") is False for o in outs) and not mock.calls and not mock.posts, outs)
 finally:
     server.reset_alone(token)
 by_name = {t.name: t for t in run(server.mcp.list_tools())}
 ann = {n: by_name[n].annotations.model_dump(by_alias=True) for n in NEW}
-check("each says outright whether it only reads; create_course alone writes, and doesn't delete",
-      all(ann[n]["readOnlyHint"] is True for n in NEW - {"create_course"})
-      and ann["create_course"]["readOnlyHint"] is False and ann["create_course"]["destructiveHint"] is False
-      and all(ann[n]["title"] for n in NEW), ann)
+check("each says outright that it only reads",
+      all(ann[n]["readOnlyHint"] is True for n in NEW) and all(ann[n]["title"] for n in NEW), ann)
 check("the enum parameters list their choices",
       set(by_name["get_health_metrics"].input_schema["properties"]["metric"].get("enum", [])) == set(ext.HEALTH_METRICS)
-      and "running" in by_name["create_course"].input_schema["properties"]["activity_type"].get("enum", []),
+      ,
       by_name["get_health_metrics"].input_schema)
 size = sum(len(json.dumps(by_name[n].model_dump(exclude_none=True, by_alias=True))) for n in NEW)
-check("the eight add under 6,500 bytes to the tool list, only for the accounts offered them", size < 6500, size)
+check("the seven add under 6,500 bytes to the tool list, only for the accounts offered them", size < 6500, size)
 
 # ================================================== cache, telemetry, no payloads
 

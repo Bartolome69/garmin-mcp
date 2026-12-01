@@ -135,7 +135,8 @@ def render(version: str) -> str:
         "",
         "The grouped tools and `garmin_query` are offered only to accounts with a Garmin Connect session "
         "(the password route). They are not listed for accounts read through Garmin's official API, nor on "
-        "the address the app directories review.",
+        "the address the app directories review. Since Dec 1 they are off by default: only accounts named in "
+        "GARMIN_MCP_EXTENDED_USER_IDS are offered them, until GARMIN_MCP_EXTENDED_TOOLS=on.",
     ]
     for status in _ORDER:
         rows = sorted((m, v) for m, v in COVERAGE.items() if v[0] == status)
@@ -146,7 +147,8 @@ def render(version: str) -> str:
         "## Not in the library",
         "",
         "`create_course` writes through Garmin's course service directly, because the library has no "
-        "course method. See the notes on it in the pull request.",
+        "course method. It is written and tested but not registered as a tool: it has never been tried "
+        "against the live service. See extended_tools.py for how to turn it on.",
         "",
     ]
     return "\n".join(lines)
