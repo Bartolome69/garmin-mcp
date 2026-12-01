@@ -298,6 +298,24 @@ CREATE INDEX IF NOT EXISTS chat_messages_thread ON chat_messages (thread_id, id)
 CREATE INDEX IF NOT EXISTS chat_messages_person ON chat_messages (person, created_at);
 """
 
+# The answer to "How did you hear about Daash?" on the consent page, kept (Dec 1) so what people
+# asked the AI assistant that led them here can be read together (scripts/ai_prompt_report.py).
+# `person` is the email fingerprint, or the token without one; the prompt has its email addresses
+# and phone numbers stripped before it gets here. Deleted with the person (forget_usage).
+HEARD_SCHEMA = """
+CREATE TABLE IF NOT EXISTS heard_from (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    person     TEXT NOT NULL,
+    answer     TEXT NOT NULL,
+    assistant  TEXT,
+    where_text TEXT,
+    ai_prompt  TEXT,
+    at         INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS heard_from_at ON heard_from (at);
+CREATE INDEX IF NOT EXISTS heard_from_person ON heard_from (person);
+"""
+
 # The native app (/app/api/v1/*, native.py). One plan row a person, made by
 # onboarding and replaced each time: what weeks 2..N of a plan not yet on
 # Garmin are, without writing them to Garmin. One row per watch operation the
@@ -510,6 +528,7 @@ def _connect() -> sqlite3.Connection:
     conn.executescript(CUT_OFF_SCHEMA)
     conn.executescript(CHAT_SCHEMA)
     conn.executescript(NATIVE_SCHEMA)
+    conn.executescript(HEARD_SCHEMA)
     for statement in MIGRATIONS:
         try:
             conn.execute(statement)
@@ -2109,6 +2128,35 @@ def forget_usage(user_token: str, email_hash: str | None) -> None:
                      (user_token, email_hash or user_token))
         conn.execute("DELETE FROM usage_weeks WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM weekly_skips WHERE person IN (?, ?)", (user_token, email_hash or user_token))
+        conn.execute("DELETE FROM heard_from WHERE person IN (?, ?)", (user_token, email_hash or user_token))
+
+
+def save_heard_from(person: str, answer: str, assistant: str | None = None, where: str = "",
+                    ai_prompt: str = "", now: float | None = None) -> None:
+    """Keep one heard-from answer (and, for an AI assistant, what they asked it).
+
+    One row a person: answering again on a later connection replaces the earlier row, so a
+    reconnect doesn't count them twice.
+    """
+    if not person or not answer:
+        return
+    with _connect() as conn:
+        conn.execute("DELETE FROM heard_from WHERE person = ?", (person,))
+        conn.execute(
+            "INSERT INTO heard_from (person, answer, assistant, where_text, ai_prompt, at) VALUES (?, ?, ?, ?, ?, ?)",
+            (person, answer, assistant or None, where or None, ai_prompt or None, int(now if now is not None else time.time())))
+
+
+def heard_from_rows(since: float, until: float | None = None) -> list[dict[str, Any]]:
+    """The heard-from answers kept since `since` (a Unix time), newest first."""
+    query = "SELECT answer, assistant, where_text, ai_prompt, at FROM heard_from WHERE at >= ?"
+    args: list[Any] = [int(since)]
+    if until is not None:
+        query += " AND at < ?"
+        args.append(int(until))
+    with _connect() as conn:
+        rows = conn.execute(query + " ORDER BY at DESC, id DESC", args).fetchall()
+    return [{"answer": r[0], "assistant": r[1], "where": r[2] or "", "ai_prompt": r[3] or "", "at": int(r[4])} for r in rows]
 
 
 def has_sent_to_watch(person: str) -> bool:
