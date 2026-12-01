@@ -218,12 +218,13 @@ const pick = (id) => `[data-testid="${id}"]`;
         const stats = ['block-now', 'block-km', 'block-peak'].map((id) => byId[id]).filter((b) => !b.missing);
         check(stats.every((a, i) => stats.every((b, j) => i === j || !intersects(a, b))), `${where}: the facts do not overlap each other`);
         check(stats.every((s) => s.right <= run.width + 0.5), `${where}: the facts end inside the screen`);
-        const rows = await page.evaluate(() => Array.from(document.querySelectorAll('[data-testid^="phase-"]')).filter((el) => !/-now$/.test(el.getAttribute('data-testid'))).map((el) => {
+        const rows = await page.evaluate(() => Array.from(document.querySelectorAll('[data-testid^="phase-"]')).filter((el) => !/-(now|swatch)$/.test(el.getAttribute('data-testid')) && !/^phase-rule-/.test(el.getAttribute('data-testid'))).map((el) => {
           const r = el.getBoundingClientRect();
-          return { id: el.getAttribute('data-testid'), left: r.left, right: r.right, top: r.top, bottom: r.bottom, now: !!el.querySelector('[data-testid$="-now"]') };
+          return { id: el.getAttribute('data-testid'), left: r.left, right: r.right, top: r.top, bottom: r.bottom, now: !!el.querySelector('[data-testid$="-now"]'), swatch: !!el.querySelector('[data-testid$="-swatch"]') };
         }));
         check(rows.length === 4, `${where}: ${rows.length} phase rows`);
         check(rows.every((a, i) => rows.every((b, j) => i === j || !intersects(a, b))), `${where}: no two phase rows overlap`);
+        check(rows.every((r) => r.swatch), `${where}: every phase row has its swatch`);
         check(rows.filter((r) => r.now).length === (c.now ? 1 : 0), `${where}: ${rows.filter((r) => r.now).length} row says Now`);
         const problems = (await page.evaluate(cutOff, 'block')).problems;
         check(!problems.length, `${where}: nothing in Block is cut, clipped or broken mid-word${problems.length ? `: ${problems.join('; ')}` : ''}`);
