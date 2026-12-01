@@ -73,8 +73,10 @@ are left out below unless they matter.
 ## 2. Life happened → new week → confirm
 
 1. Plan: *"Plan"* (heading), *"Plan view, Week"* (the Week / Block / Trends control),
-   *"Week N · <phase>"* (heading; *"This week"* before week 1), *"Previous week"*, *"This
-   week"*, *"Next week"*, the week line, this week's seven days only (*"Mon <day>, Rest day,
+   *"Week N of M · <phase>"* (heading; *"Before your plan"* before week 1, *"Week M of M ·
+   Race week"* in the last), *"Previous week"*, *"Next week"*, the week line (*"Next week ·
+   <range> · ..."* on the next week, the range on any other), *"This week"* (disabled,
+   on this week) or *"Back to this week"* (a button, on any other), this week's seven days only (*"Mon <day>, Rest day,
    Rest · Recovery, Done"* … *"Sun <day>, Long <N> km easy, …"*), *"Swipe for
    other weeks. Hold and drag a session to move it."*, then *"Life happened"* and *"New
    workout"* last. The weeks either side are drawn for swiping but not read; *"Next week"*

@@ -1,8 +1,9 @@
-// Plan · Week (build prompt, section 5.3): "Week 4 · Base" with small previous and
-// next chevrons and "This week", seven rows of about 56 pt on one screen, a
-// horizontal swipe between weeks, hold and drag to move a session (with the
-// back-to-back warning before anything changes), "Life happened" and, on iOS,
-// "New workout" (Android has the extended FAB instead).
+// Plan · Week (build prompt, section 5.3): the title of the week shown ("Week 7 of 20 · Build",
+// from the plan model, the same words Block says for the same dates) with small previous and next
+// chevrons, a line saying what week it is ("Next week · 30 Nov to 6 Dec · ...") and, away from this
+// week, a "Back to this week" target; seven rows of about 56 pt on one screen, a horizontal swipe
+// between weeks, hold and drag to move a session (with the back-to-back warning before anything
+// changes), "Life happened" and, on iOS, "New workout" (Android has the extended FAB instead).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, Platform, Pressable, View } from 'react-native';
 
@@ -14,7 +15,9 @@ import { Text } from '../../ui/Text';
 import { DayRow } from './DayRow';
 import type { PlanSession, PlanVM, PlanWeek } from './model';
 import { canMove } from './moves';
+import { BACK_TO_THIS_WEEK, planModel, spoken, summaryLine, THIS_WEEK, weekHeading } from './planModel';
 import type { Pending } from './PlanProvider';
+import type { PlanSummary } from './summary';
 import { useReduceMotion } from '../../ui/motion';
 
 export type WeekActions = {
@@ -105,8 +108,10 @@ function WeekPage({ week, today, width, actions, onDragging, offscreen }: {
   );
 }
 
-export function WeekView({ vm, index, onIndex, pending, proposalText, width, os = Platform.OS, brand = true, actions, onDragging }: {
+export function WeekView({ vm, plan = null, index, onIndex, pending, proposalText, width, os = Platform.OS, brand = true, accent = true, actions, onDragging }: {
   vm: PlanVM;
+  /** The plan in one object, when the payload has it: the header's title comes from it (the server's per-week title is the fallback for an older server). */
+  plan?: PlanSummary | null;
   index: number;
   onIndex: (i: number) => void;
   pending: Pending | null;
@@ -114,8 +119,10 @@ export function WeekView({ vm, index, onIndex, pending, proposalText, width, os 
   proposalText: string | null;
   width: number;
   os?: string;
-  /** The banner's main button is the screen's one brand fill (Android's FAB steps aside for it). */
+  /** The banner's main button is the screen's one brand fill while a move waits (false while a sheet is open). */
   brand?: boolean;
+  /** false while a sheet is open over Plan or a move waits for its decision: "New workout" loses its accent fill. */
+  accent?: boolean;
   actions: WeekActions;
   onDragging: (on: boolean) => void;
 }) {
@@ -124,6 +131,7 @@ export function WeekView({ vm, index, onIndex, pending, proposalText, width, os 
   const [dragging, setDragging] = useState(false);
   const current = useMemo(() => vm.weeks.findIndex((w) => w.start === vm.currentWeek), [vm]);
   const week = vm.weeks[index] ?? vm.weeks[0];
+  const model = useMemo(() => (plan ? planModel(plan, vm.today) : null), [plan, vm.today]);
 
   // Reduce Motion: the week changes in place instead of sliding.
   const reduceMotion = useReduceMotion();
@@ -145,19 +153,17 @@ export function WeekView({ vm, index, onIndex, pending, proposalText, width, os 
   const setDrag = (on: boolean) => { setDragging(on); onDragging(on); };
 
   if (!week) return null;
+  const head = weekHeading(model, week.start, vm.currentWeek, week.title);
   return (
     <View testID="week" style={{ gap: 8 }}>
       <View style={{ paddingHorizontal: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <Text variant="headline" accessibilityRole="header" testID="week-title" style={{ flexShrink: 1 }}>{week.title}</Text>
+          {/* Wraps, never cut: "Week 12 of 25 · Race week" is two lines at 200% text. */}
+          <Text variant="headline" accessibilityRole="header" testID="week-title" accessibilityLabel={spoken(head.title)} style={{ flexShrink: 1 }}>{head.title}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Pressable testID="week-prev" accessibilityRole="button" accessibilityLabel="Previous week" disabled={index === 0}
               onPress={() => go(index - 1)} style={{ width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', opacity: index === 0 ? 0.35 : 1 }}>
               <Icon name="chevronLeft" context="toolbar" />
-            </Pressable>
-            <Pressable testID="week-this" accessibilityRole="button" accessibilityLabel="This week" onPress={() => go(current)}
-              style={{ minHeight: MIN_TOUCH, paddingHorizontal: 8, justifyContent: 'center' }}>
-              <Text variant="subhead" tone="muted" style={{ fontWeight: '600' }}>This week</Text>
             </Pressable>
             <Pressable testID="week-next" accessibilityRole="button" accessibilityLabel="Next week" disabled={index === vm.weeks.length - 1}
               onPress={() => go(index + 1)} style={{ width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', opacity: index === vm.weeks.length - 1 ? 0.35 : 1 }}>
@@ -165,7 +171,21 @@ export function WeekView({ vm, index, onIndex, pending, proposalText, width, os 
             </Pressable>
           </View>
         </View>
-        <Text variant="footnote" tone="muted" numeric testID="week-summary">{week.summary}</Text>
+        <Text variant="footnote" tone="muted" numeric testID="week-summary">{summaryLine(week.summary, head)}</Text>
+        {current < 0 ? null : head.isCurrent ? (
+          // This week: nothing to go back to. Shown (so the header does not jump as weeks swipe), inert, and said as disabled.
+          <View testID="week-this" accessible accessibilityRole="button" accessibilityLabel={THIS_WEEK} accessibilityState={{ disabled: true }} aria-disabled
+            style={{ minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.muted }} />
+            <Text variant="subhead" tone="muted" style={{ fontWeight: '600' }}>{THIS_WEEK}</Text>
+          </View>
+        ) : (
+          <Pressable testID="week-this" accessibilityRole="button" accessibilityLabel={BACK_TO_THIS_WEEK} onPress={() => go(current)}
+            style={{ minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
+            <Icon name={head.delta > 0 ? 'chevronLeft' : 'chevronRight'} />
+            <Text variant="subhead" style={{ fontWeight: '600' }}>{BACK_TO_THIS_WEEK}</Text>
+          </Pressable>
+        )}
       </View>
 
       <FlatList
@@ -216,8 +236,8 @@ export function WeekView({ vm, index, onIndex, pending, proposalText, width, os 
           <Text variant="caption" tone="muted" style={{ textAlign: 'center' }}>Swipe for other weeks. Hold and drag a session to move it.</Text>
         )}
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button label="Life happened" full onPress={actions.life} />
-          {os === 'ios' ? <Button label="New workout" icon="add" full onPress={actions.newWorkout} /> : null}
+          <Button label="Life happened" shape="rect" full onPress={actions.life} />
+          {os === 'ios' ? <Button label="New workout" kind="accent" icon="add" full brand={accent} onPress={actions.newWorkout} /> : null}
         </View>
       </View>
     </View>

@@ -76,7 +76,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           }
           testID="kicker"
         >
-          Fri 27 Nov · Week 4 of 21
+          Fri 27 Nov · Week 4 of 25 · Base
         </Text>
         <Text
           maxFontSizeMultiplier={2}

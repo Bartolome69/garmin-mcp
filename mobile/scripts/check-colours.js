@@ -37,6 +37,27 @@ const RED_RULES = [
   { name: 'the race colour named directly (use TYPE_TOKEN)', re: /\bcolors\.race(Tint)?\b|tone=\{?['"`]race(Tint)?['"`]/ },
 ];
 
+// The accent (the design reference's orange) is the same kind of rule: it is the one primary button
+// ("New workout") and the current value in a chart (the Block timeline's current week), nothing else, so
+// its tokens may be named only in ui/Button, ui/Fab and features/plan/PlanTimeline.
+const ACCENT_ALLOWED = [path.join(SRC, 'ui', 'Button.tsx'), path.join(SRC, 'ui', 'Fab.tsx'), path.join(SRC, 'features', 'plan', 'PlanTimeline.tsx'),
+  path.join(SRC, 'theme') + path.sep, path.join(SRC, 'testing') + path.sep];
+const ACCENT_RULES = [
+  { name: 'accent token outside the primary button and the chart\'s current value (ui/Button, ui/Fab, plan/PlanTimeline)', re: /\bonAccent\b|\bcolors\.accent\b|\btone=\{?['"`](accent|onAccent)['"`]/ },
+];
+
+function scanAccent(text, file) {
+  if (ACCENT_ALLOWED.some((a) => file === a || file.startsWith(a))) return [];
+  const found = [];
+  stripComments(text).split('\n').forEach((line, i) => {
+    for (const rule of ACCENT_RULES) {
+      const m = rule.re.exec(line);
+      if (m) found.push({ file, line: i + 1, rule: rule.name, match: m[0] });
+    }
+  });
+  return found;
+}
+
 function scanRed(text, file) {
   if (RED_ALLOWED.some((a) => file === a || file.startsWith(a))) return [];
   const found = [];
@@ -93,10 +114,11 @@ function check() {
   // App code only: tests may hold literal colours to compare against.
   const files = walk(SRC).filter((f) => !GENERATED.has(f) && !/\.test\.[jt]sx?$/.test(f));
   const code = files.filter((f) => /\.(tsx?|jsx?|mjs|cjs)$/.test(f));
-  return [...files.flatMap((f) => scanText(fs.readFileSync(f, 'utf8'), f)), ...code.flatMap((f) => scanRed(fs.readFileSync(f, 'utf8'), f)), ...checkAppJson()];
+  return [...files.flatMap((f) => scanText(fs.readFileSync(f, 'utf8'), f)), ...code.flatMap((f) => scanRed(fs.readFileSync(f, 'utf8'), f)),
+    ...code.flatMap((f) => scanAccent(fs.readFileSync(f, 'utf8'), f)), ...checkAppJson()];
 }
 
-module.exports = { check, scanText, scanRed, SRC };
+module.exports = { check, scanText, scanRed, scanAccent, SRC };
 
 if (require.main === module) {
   const problems = check();
@@ -105,5 +127,5 @@ if (require.main === module) {
     console.error(`\n${problems.length} colour problem(s): a literal outside src/theme/tokens.ts (use a token), or red outside the primary action.`);
     process.exit(1);
   }
-  console.log('check-colours: no colour literals outside the tokens, and red only in the primary action');
+  console.log('check-colours: no colour literals outside the tokens, red only in the primary action, and the accent only in the button and the chart');
 }

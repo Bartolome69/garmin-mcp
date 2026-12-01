@@ -88,6 +88,14 @@ export const brandFills = (tree: unknown, scheme: 'dark' | 'light') =>
   all(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].brand).length;
 
 /**
+ * The accent buttons: pressables with the accent fill (the design reference's one primary: "New workout" on Plan · Week). The
+ * Block timeline's current week is the accent too, but it is a chart mark and not a button, so it never counts. A screen has at
+ * most one primary, brand or accent (brandFills + accentButtons).
+ */
+export const accentButtons = (tree: unknown, scheme: 'dark' | 'light') =>
+  all(tree).filter((n) => n.props?.accessibilityRole === 'button' && StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].accent).length;
+
+/**
  * Red that isn't the primary action (milestone 14: red is a screen's one primary action and
  * nothing else). Found by colour value: words or an icon in brand or brand-text, a spinner in
  * it, a fill in brand-text, or an outline in either around words (a ring round a date or a

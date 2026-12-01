@@ -69,8 +69,8 @@ const check = (ok, words) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${words}`
     await page.waitForSelector('[data-testid="week-title"]', { timeout: 20000 });
     await page.waitForTimeout(600);
     const title = (await page.locator('[data-testid="week-title"]').first().textContent()).trim();
-    // The sample is dated from the device's day: this week is "Week 7 · Build" in the plan, "This week" before it starts.
-    check(/^(Week \d+ · \w+|This week)$/.test(title), `${scheme}: opens on this week ("${title}")`);
+    // The sample is dated from the device's day: this week is "Week 7 of 20 · Build" in the plan, "Before your plan" before it starts.
+    check(/^(Week \d+ of \d+( · [\w ]+)?|Before your plan|After your plan)$/.test(title), `${scheme}: opens on this week ("${title}")`);
 
     const tabs = await box('plan-tabs');
     // This week's seven days, Monday to Sunday, by their dates (a row's id is row-<date>-<type>, or row-empty-<date>): the pager keeps the week before drawn beside this one
@@ -93,6 +93,9 @@ const check = (ok, words) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${words}`
     // Android: the FAB sits 16 dp above the navigation bar; it must not cover a row.
     const fab = await box('fab-New workout');
     check(!!fab, `${scheme}: the "New workout" extended FAB is there (Android layout)`);
+    // "New workout" is the accent (the design reference's orange), never the brand red: red is for destruction.
+    const fabFill = await page.locator('[data-testid="fab-New workout"]').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+    check(fabFill === (scheme === 'dark' ? 'rgb(255, 138, 61)' : 'rgb(176, 79, 10)'), `${scheme}: the FAB is the accent, not the brand red (${fabFill})`);
     const fabTop = ROOM.Android - FAB.bottom - FAB.height;
     check(rowsEnd <= fabTop, `${scheme}: on Android the FAB starts ${fabTop} pt below the switch, after the last row (${rowsEnd})`);
     const tabNames = await page.locator('[data-testid="plan-tabs"] [role="tab"]').allTextContents();

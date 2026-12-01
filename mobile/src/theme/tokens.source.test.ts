@@ -16,7 +16,7 @@ const CSS = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'garmin_mcp',
 // The prompt's names for app.css's variables (scripts/build_tokens.py APPROVED).
 const SOURCE: Record<keyof typeof colors.dark, string> = {
   bg: 'ground', surface: 'surface', sunken: 'sunken', hairline: 'hairline', button: 'button', text: 'ink', text2: 'ink-2',
-  muted: 'muted', brand: 'red', brandText: 'red-text', onBrand: 'on-brand', success: 'easy', warning: 'amber',
+  muted: 'muted', brand: 'red', brandText: 'red-text', onBrand: 'on-brand', accent: 'accent', onAccent: 'on-accent', success: 'easy', warning: 'amber',
   warningTint: 'amber-soft', cEasy: 'easy', cTempo: 'hard', cInt: 'intervals', cLong: 'long', cStr: 'strength', cRest: 'dash',
   race: 'red-text', raceTint: 'tint-race', band: 'band-easy',
 };
@@ -75,7 +75,7 @@ export function contrast(mode: Mode, fg: keyof typeof colors.dark, bg: keyof typ
 // Text the screens draw, on the surfaces they draw it on.
 const TEXT: [keyof typeof colors.dark, keyof typeof colors.dark][] = [
   ['text', 'bg'], ['text', 'surface'], ['text', 'sunken'], ['text2', 'bg'], ['text2', 'surface'], ['text2', 'sunken'],
-  ['muted', 'bg'], ['muted', 'surface'], ['muted', 'sunken'], ['onBrand', 'brand'], ['brandText', 'bg'], ['brandText', 'sunken'],
+  ['muted', 'bg'], ['muted', 'surface'], ['muted', 'sunken'], ['onBrand', 'brand'], ['onAccent', 'accent'], ['brandText', 'bg'], ['brandText', 'sunken'],
   ['success', 'bg'], ['success', 'surface'], ['warning', 'bg'], ['warning', 'surface'], ['warning', 'warningTint'],
   ['bg', 'text'], ['race', 'raceTint'],
   // A tonal button's label on its fill (ui/Button), and a problem said on a sunken tile (watch/WatchCard).
@@ -84,6 +84,8 @@ const TEXT: [keyof typeof colors.dark, keyof typeof colors.dark][] = [
 // Controls and marks: outlines, type bars, icons, chart lines.
 const UI: [keyof typeof colors.dark, keyof typeof colors.dark][] = [
   ['muted', 'bg'], ['muted', 'surface'], ['text', 'surface'], ['brand', 'bg'],
+  // The accent: the Block timeline's current week on its card, and the New workout button's edge.
+  ['accent', 'surface'], ['accent', 'bg'],
   ['cEasy', 'surface'], ['cTempo', 'surface'], ['cInt', 'surface'], ['cLong', 'surface'], ['cStr', 'surface'],
   ['warning', 'surface'], ['success', 'surface'],
   // A switch (ui/NativeSwitch switchColors). Off, both platforms: the track on its row, the thumb on the track.

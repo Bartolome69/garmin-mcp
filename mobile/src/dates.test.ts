@@ -64,3 +64,32 @@ describe('what ships holds no frozen date', () => {
     for (const f of ['plan.ts', 'today.ts']) expect(fs.readFileSync(path.join(SRC, 'testing', 'persona', f), 'utf8')).not.toMatch(/Sat 24 Apr/);
   });
 });
+
+// A race's date is the day on the calendar. These are the ways a date goes through a time zone and
+// comes out a day out in zones ahead of or behind UTC (a date string read as UTC midnight and printed
+// in local time; a local midnight written as UTC; a date written by the platform's locale), so no
+// shipped source holds them. The one zone-free way to add days (UTC arithmetic in domain/format.ts)
+// is the only place a date is turned back into a string. Clock times (a timestamp's hour) are the
+// phone's own and are not calendar dates; they are built from a number of milliseconds, which these
+// patterns do not match.
+describe('what ships does not read a calendar date through a time zone', () => {
+  const files = sources();
+  const PATTERNS: { what: string; re: RegExp; allowed?: string[] }[] = [
+    { what: 'new Date(<a date string or a date held in a variable>): read as UTC midnight, then in local time', re: /new Date\(\s*(['"`]\d{4}-\d{2}-\d{2}|(iso|date|day|monday|start|starts|end|ends|raceDate)\s*\))/ },
+    { what: 'toISOString().slice: a local date written as UTC (only domain/format.ts, over Date.UTC, does it)', re: /toISOString\(\)\s*\.slice/, allowed: [path.join('domain', 'format.ts')] },
+    { what: 'a date written by the platform (toLocaleDateString, toLocaleTimeString, Intl.DateTimeFormat)', re: /toLocale(Date|Time)String|Intl\.DateTimeFormat/ },
+  ];
+  it.each(PATTERNS.map((p) => [p.what, p] as const))('no source has %s', (_what, p) => {
+    const found = files.filter((f) => !(p.allowed ?? []).includes(path.relative(SRC, f)))
+      .flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').map((line, i) => ({ line, i, f }))
+        .filter((l) => !/^\s*(\/\/|\*)/.test(l.line) && p.re.test(l.line)).map((l) => `${path.relative(SRC, l.f)}:${l.i + 1}: ${l.line.trim()}`));
+    expect(found).toEqual([]);
+  });
+  it('the patterns catch what they are for', () => {
+    expect(PATTERNS[0].re.test("new Date('2027-04-25')")).toBe(true);
+    expect(PATTERNS[0].re.test('new Date(iso)')).toBe(true);
+    expect(PATTERNS[0].re.test('new Date(ms)')).toBe(false);
+    expect(PATTERNS[1].re.test('d.toISOString().slice(0, 10)')).toBe(true);
+    expect(PATTERNS[2].re.test('d.toLocaleDateString()')).toBe(true);
+  });
+});

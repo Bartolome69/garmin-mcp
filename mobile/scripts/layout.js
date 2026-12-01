@@ -3,24 +3,30 @@
 // milestone): exports the web build with sample data (the persona, Coach on), then
 // runs layout-check.js (Today above the fold at 390x844) and plan-check.js (the week
 // fits on one screen, the FAB covers no row, a 10-rep session fits without scrolling)
-// and text-check.js (no Coach chip and nothing in the workout editor is cut off at 360 or 390 pt, milestone 14).
+// and text-check.js (no Coach chip and nothing in the workout editor is cut off at 360 or 390 pt, milestone 14)
+// and block-check.js (the Week header and Block at 360 and 390 pt for a 12-, 20- and 25-week plan: every segment of
+// the timeline at least 6 px and none on another, the title and the phase rows whole, nothing scrolling sideways).
 // Needs Playwright's Chromium: `npx playwright install chromium` once (CI does it).
 //
 //   npm run layout [-- screenshots-dir]
+//   npm run layout:block [-- screenshots-dir]     only block-check.js
 
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const shots = process.argv[2];
+const args = process.argv.slice(2);
+const onlyAt = args.indexOf('--only');
+const only = onlyAt >= 0 ? args.splice(onlyAt, 2)[1] : null;
+const shots = args[0];
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'daash-web-'));
 const run = (cmd, args, env = {}) => execFileSync(cmd, args, { stdio: 'inherit', cwd: path.join(__dirname, '..'), env: { ...process.env, ...env } });
 
 let failed = false;
 try {
   run('npx', ['expo', 'export', '--platform', 'web', '--output-dir', out], { EXPO_PUBLIC_DAASH_FIXTURE: '1', CI: '1' });
-  for (const check of ['layout-check.js', 'plan-check.js', 'text-check.js']) {
+  for (const check of ['layout-check.js', 'plan-check.js', 'text-check.js', 'block-check.js'].filter((c) => !only || c === only)) {
     console.log(`\n${check}`);
     try { run('node', [path.join(__dirname, check), out, ...(shots ? [shots] : [])]); } catch { failed = true; }
   }

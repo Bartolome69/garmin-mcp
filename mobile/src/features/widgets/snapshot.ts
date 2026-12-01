@@ -6,6 +6,7 @@
 // cached it says to open Daash, and when the data is old it says when it's from.
 import { STALE_AFTER_MS } from '../../data/freshness';
 import type { BlockVM } from '../plan/model';
+import { planModel, weekLabel } from '../plan/planModel';
 import type { Decision, SessionType, TodayVM, WatchState } from '../today/model';
 
 export const SNAPSHOT_VERSION = 1;
@@ -119,10 +120,14 @@ export function buildSnapshot(input: {
     ? (race.date >= localDate(now) ? { race: race.name, days: daysBetween(localDate(now), race.date), date: dayLabel(race.date), raceDay: race.date } : null)
     : m ? { race: m[1], days: Math.max(0, Number(m[2]) - gap), date: '', raceDay: '' } : null;
 
+  // This week's title, from the plan model when Today carries the plan in one object (the same "Week 7 of 20 · Build" as
+  // the Week tab and Block). An older server's Today has none: then its kicker's "Week 7 of 21" and the cached block's phase.
+  const model = vm.plan ? planModel(vm.plan, localDate(now)) : null;
+  const modelTitle = model && model.currentWeek > 0 ? weekLabel(model, model.currentWeek) : null;
   const weekPhrase = vm.kicker.find((k) => /^Week \d+ of \d+$/.test(k.replace(/ /g, ' ')))?.replace(/ /g, ' ') ?? null;
   const phase = block?.phases.find((p) => block.currentWeek >= p.from && block.currentWeek <= p.to)?.name ?? null;
   const week = vm.week.days.length ? {
-    title: [weekPhrase, phase].filter(Boolean).join(' · ') || 'This week',
+    title: modelTitle ?? ([weekPhrase, phase].filter(Boolean).join(' · ') || 'This week'),
     summary: `This week · ${vm.week.doneKm} of ${vm.week.plannedKm} km`,
     days: vm.week.days.map((d) => ({ letter: d.letter, day: d.day, type: d.type, label: d.label, today: d.date === localDate(now), done: d.status === 'done' || d.status === 'rest_done' })),
   } : null;

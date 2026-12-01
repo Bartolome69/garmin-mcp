@@ -1,6 +1,6 @@
 const path = require('path');
 
-const { check, scanText, scanRed, SRC } = require('./check-colours');
+const { check, scanText, scanRed, scanAccent, SRC } = require('./check-colours');
 
 describe('token lint', () => {
   it('finds no colour literal in the app', () => {
@@ -22,6 +22,19 @@ describe('token lint', () => {
     ]);
     for (const allowed of [['ui', 'Button.tsx'], ['ui', 'Fab.tsx'], ['theme', 'tokens.ts'], ['testing', 'a11y.ts']]) {
       expect(scanRed(text, path.join(SRC, ...allowed))).toEqual([]);
+    }
+  });
+
+  it('catches the accent named outside the button and the timeline, but not a button kind or a comment', () => {
+    const text = [
+      '<Text tone="onAccent">New workout</Text>',
+      'const fill = { backgroundColor: colors.accent };',
+      '<Button kind="accent" label="New workout" />',
+      "// colors.accent is the timeline's current week",
+    ].join('\n');
+    expect(scanAccent(text, path.join(SRC, 'features', 'x.tsx')).map((f) => [f.line, f.match])).toEqual([[1, 'tone="onAccent"'], [2, 'colors.accent']]);
+    for (const allowed of [['ui', 'Button.tsx'], ['ui', 'Fab.tsx'], ['features', 'plan', 'PlanTimeline.tsx'], ['theme', 'tokens.ts'], ['testing', 'a11y.ts']]) {
+      expect(scanAccent(text, path.join(SRC, ...allowed))).toEqual([]);
     }
   });
 

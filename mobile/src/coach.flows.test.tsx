@@ -185,7 +185,7 @@ describe('1. Ask', () => {
     const fake = new FakeCoach();
     await openCoach(fake);
     await fireEvent.press(await screen.findByTestId('chip-How’s my week?'));
-    expect(within(lastReply()).getByText(/^This week you’ve run 28 of 54 km planned/)).toBeTruthy();
+    expect(within(lastReply()).getByText(/This week you’ve run 28 of 54 km planned/)).toBeTruthy();
     expect(fake.sent[0].starter).toBe(true);
     await fireEvent.press(within(lastReply()).getByTestId('thumb-up'));
     expect(fake.feedbacks).toEqual([[expect.any(String), 'up']]);
@@ -447,7 +447,7 @@ describe('6. Offline', () => {
     await fireEvent.press(screen.getByTestId('button-Send again'));
     expect(fake.sent).toHaveLength(2);
     expect(screen.queryByTestId(/^not-sent-/)).toBeNull();
-    expect(within(lastReply()).getByText(/^This week you’ve run 28 of 54 km planned/)).toBeTruthy();
+    expect(within(lastReply()).getByText(/This week you’ve run 28 of 54 km planned/)).toBeTruthy();
   });
 });
 
@@ -458,7 +458,8 @@ describe('7. A reply that fails part way', () => {
     await ask('How’s my week?');
     const reply = within(lastReply());
     expect(reply.getByTestId(/^reply-error-/)).toHaveTextContent('The Coach isn’t answering right now. Try again in a minute.');
-    expect(reply.getByText(/^This week you’ve run 28 of 54 km planned\.$/)).toBeTruthy();
+    // The words so far: the first sentence, where in the plan this is (the plan model's words).
+    expect(reply.getByText('Week 4 of 25, Base.')).toBeTruthy();
     await fireEvent.press(reply.getByTestId('button-Try again'));
     expect(fake.sent.map((s) => s.text)).toEqual(['How’s my week?', 'How’s my week?']);
     expect(within(lastReply()).queryByTestId(/^reply-error-/)).toBeNull();
@@ -469,7 +470,7 @@ describe('7. A reply that fails part way', () => {
     await ask('How’s my week?');
     const reply = within(lastReply());
     expect(reply.getByTestId(/^reply-error-/)).toHaveTextContent('The connection dropped before the reply finished. Try again.');
-    expect(reply.getByText(/^This week you’ve run 28 of 54 km/)).toBeTruthy();
+    expect(reply.getByText(/^Week 4 of 25, Base\. This week you’ve run/)).toBeTruthy();
     expect(screen.queryByTestId(/^not-sent-/)).toBeNull();
     expect(screen.queryByTestId('button-Send again')).toBeNull();
     expect(screen.getByTestId('coach-remaining')).toHaveTextContent('9 left today');
@@ -690,11 +691,11 @@ describe('13. The Coach tab shows only the server’s numbers', () => {
   it('a reply with a number that isn’t in the data fails the check', async () => {
     const fake = new FakeCoach({ messages: [
       { id: 1, role: 'user', text: 'How was my sleep?', status: 'sent', at: nowS() },
-      { id: 2, role: 'assistant', text: 'Your resting heart rate was 41, and HRV 87 ms.', status: 'done', at: nowS() },
+      { id: 2, role: 'assistant', text: 'Your resting heart rate was 47, and HRV 91 ms.', status: 'done', at: nowS() },
     ] });
     await openCoach(fake);
     await screen.findByTestId('coach-reply-2');
     const payload = dataNumbers(fake, []);
-    expect([...new Set(coachNumbers(screen.toJSON()).filter((n) => !payload.has(n)))]).toEqual(['41', '87']);
+    expect([...new Set(coachNumbers(screen.toJSON()).filter((n) => !payload.has(n)))]).toEqual(['47', '91']);
   });
 });

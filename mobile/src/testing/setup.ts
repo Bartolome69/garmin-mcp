@@ -1,14 +1,16 @@
 // Every test starts on a phone at 100% text: 390 × 844 pt, as the boards are drawn.
 // (React Native's Jest preset reports a 750 × 1334 window at 200% text.) The snapshot
 // matrix and the large-layout tests set other sizes with setWindow (testing/screens.tsx).
-// Times are formatted in UTC, so a snapshot reads the same on any machine.
+// Calendar dates are read without time zones (domain/format.ts), so they read the same in any zone. A few clock times (the
+// widgets' "Updated 07:02", the queue's) are drawn in the process's own zone, which Jest fixes when it starts: setting
+// process.env.TZ here moves nothing. CI runs in UTC; `TZ=Europe/London npx jest <file>` tries another, and
+// `npm run test:tz` runs the race-date tests in four zones (scripts/tz-check.js).
 import { jest } from '@jest/globals';
 import { Dimensions } from 'react-native';
 
 import { setTodayForTests } from '../data/today';
 import { PINNED_TODAY } from './sample';
 
-process.env.TZ = 'UTC';
 const window = { width: 390, height: 844, scale: 3, fontScale: 1 };
 Dimensions.set({ window, screen: window });
 

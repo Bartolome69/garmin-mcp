@@ -57,7 +57,9 @@
     "test": "jest",
     "lint:colours": "node scripts/check-colours.js",
     "layout": "node scripts/layout.js",
-    "check": "npm run tokens:check && npm run lint:colours && npm run typecheck && npm test -- --ci"
+    "layout:block": "node scripts/layout.js --only block-check.js",
+    "test:tz": "node scripts/tz-check.js",
+    "check": "npm run tokens:check && npm run lint:colours && npm run typecheck && npm test -- --ci && npm run test:tz"
   },
   "private": true,
   "jest": {

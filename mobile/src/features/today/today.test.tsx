@@ -67,7 +67,7 @@ function texts(tree: unknown): string[] {
 describe.each(['dark', 'light'] as const)(`Today on ${os}, %s`, (scheme) => {
   it('draws the header, readiness, the session and the week', async () => {
     await draw(PERSONA_TODAY, { scheme });
-    expect(screen.getByTestId('kicker')).toHaveTextContent(kickerText(['Fri 27 Nov', 'Week 4 of 21']));
+    expect(screen.getByTestId('kicker')).toHaveTextContent(kickerText(['Fri 27 Nov', 'Week 4 of 25', 'Base']));
     expect(screen.getByText('London in 149 days')).toBeTruthy();
     expect(screen.getByTestId('readiness-word')).toHaveTextContent('Back off');
     expect(screen.getByText('Garmin readiness 26 · 2 of 3 below usual')).toBeTruthy();
@@ -206,7 +206,7 @@ describe(`Today at 200% text on ${os}`, () => {
     expect(toJSON()).toMatchSnapshot(`today-200-${os}`);
   });
   it('the kicker only wraps between phrases', async () => {
-    expect(kickerText(['Fri 27 Nov', 'Week 4 of 21'])).toBe('Fri 27 Nov · Week 4 of 21');
+    expect(kickerText(['Fri 27 Nov', 'Week 4 of 25', 'Base'])).toBe('Fri 27 Nov · Week 4 of 25 · Base');
   });
   it('every text scales up to 200% and no further', async () => {
     const { toJSON } = await draw(PERSONA_TODAY, { fontScale: 2 });

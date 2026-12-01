@@ -327,8 +327,8 @@ export function revealWords(r: Reveal) {
     phases: phaseList(plan),
     predicted: predictedText(plan),
     target: targetText(plan),
-    startKm: plan.startKm,
-    peakKm: plan.peakKm,
+    startKm: plan.startKm ?? r.startKm,
+    peakKm: plan.peakKm ?? r.peakKm,
   };
 }
 

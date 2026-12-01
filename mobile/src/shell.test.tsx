@@ -55,7 +55,7 @@ describe.each(['dark', 'light'] as const)(`shell on ${Platform.OS}, %s`, (appear
 
   it('opens Plan on this week (the sample, in a development build)', async () => {
     await renderRouter(routes(appearance, false), { initialUrl: '/plan' });
-    expect(await screen.findByTestId('week-title')).toHaveTextContent('Week 7 · Build');
+    expect(await screen.findByTestId('week-title')).toHaveTextContent('Week 7 of 20 · Build');
     expect(StyleSheet.flatten(screen.getByTestId('plan').props.style).backgroundColor).toBe(colors[appearance].bg);
   });
 

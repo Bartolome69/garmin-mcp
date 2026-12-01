@@ -4,6 +4,7 @@
 // counts down to the race's own date; the week strip holds the runs the sample has done.
 import { addDays, dayDate, DAYS, parseDate } from '../../domain/format';
 import { daysBetween, mondayOf } from '../../data/today';
+import { planModel, weekOf } from '../plan/planModel';
 import type { SessionType, TodayOption, TodayVM, WatchState, WeekDay } from '../today/model';
 import { rowAt, samplePlan, sampleFill, weekAt, type SamplePlan } from './plan';
 import { SAMPLE_COACH_LINE, SAMPLE_READINESS } from './readiness';
@@ -63,7 +64,8 @@ export function sampleToday(today: string, coach: boolean): TodayVM {
     { kind: 'swap', title: 'Swap a day', sub: `Move the ${row.typeLabel.toLowerCase()}, see the new week first` },
     { kind: 'rest', title: 'Rest and recover', sub: 'Counts toward your active week' },
   ] : [{ kind: 'rest', title: 'Rest and recover', sub: 'Counts toward your active week' }];
-  const kicker = [dayDate(today), ...(s.currentWeek ? [`Week ${s.currentWeek} of ${s.weeks}`] : [])];
+  // The server's phrases: the day and "Week n of M" (Today draws the week from the plan model, kickerFor).
+  const kicker = [dayDate(today), ...[weekOf(planModel(s, today))].filter((w): w is string => !!w)];
   const vm: TodayVM = {
     date: today,
     kicker,

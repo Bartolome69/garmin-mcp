@@ -79,7 +79,7 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
         <View
           style={
             {
-              "gap": 12,
+              "gap": 16,
               "padding": 16,
             }
           }
@@ -96,331 +96,1302 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                   "gap": 8,
                   "padding": 14,
                 },
-                undefined,
+                {
+                  "borderRadius": 16,
+                  "borderWidth": 0,
+                  "gap": 12,
+                  "padding": 16,
+                },
               ]
             }
           >
-            <View
+            <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={2}
               style={
-                {
-                  "alignItems": "baseline",
-                  "flexDirection": "row",
-                  "flexWrap": "wrap",
-                  "gap": 8,
-                  "justifyContent": "space-between",
-                }
+                [
+                  {
+                    "fontSize": 22,
+                    "fontWeight": "700",
+                    "lineHeight": 28,
+                  },
+                  {
+                    "color": "#F4F3EE",
+                  },
+                  {
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                  },
+                  undefined,
+                ]
               }
+              testID="block-title"
             >
-              <Text
-                maxFontSizeMultiplier={2}
-                style={
-                  [
-                    {
-                      "fontSize": 22,
-                      "fontWeight": "700",
-                      "lineHeight": 28,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    undefined,
-                  ]
-                }
-              >
-                21 weeks to London
-              </Text>
-              <Text
-                maxFontSizeMultiplier={2}
-                style={
-                  [
-                    {
-                      "fontSize": 13,
-                      "lineHeight": 18,
-                    },
-                    {
-                      "color": "#A6A59F",
-                    },
-                    false,
-                    undefined,
-                  ]
-                }
-              >
-                Sun 25 Apr
-              </Text>
-            </View>
+              25 weeks to London
+            </Text>
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 13,
+                    "lineHeight": 18,
+                  },
+                  {
+                    "color": "#A6A59F",
+                  },
+                  {
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                  },
+                  undefined,
+                ]
+              }
+              testID="block-race"
+            >
+              Race day · Sun 25 Apr
+            </Text>
             <View
-              accessibilityLabel="21 weeks: Base, weeks 1 to 7; Build, weeks 8 to 14; Peak, weeks 15 to 18; Taper, weeks 19 to 21. You're in week 4."
+              accessibilityLabel="Plan timeline, 25 weeks. Base weeks 1 to 8, Build weeks 9 to 17, Peak weeks 18 to 22, Taper weeks 23 to 25. You are in week 4. Peak week is week 22. Race week is week 25."
               accessibilityRole="image"
               accessible={true}
-              style={
-                {
-                  "alignItems": "flex-end",
-                  "flexDirection": "row",
-                  "gap": 2,
-                  "height": 16,
-                  "marginTop": 4,
-                }
-              }
-              testID="phase-bar"
+              testID="block-timeline"
             >
               <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.3,
+                accessibilityElementsHidden={true}
+                importantForAccessibility="no-hide-descendants"
+              >
+                <View
+                  style={
+                    {
+                      "flexDirection": "row",
+                      "gap": 1,
+                    }
                   }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.3,
+                >
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 3,
+                          "height": 6,
+                          "width": 6,
+                        }
+                      }
+                      testID="timeline-peak"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 8,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                </View>
+                <View
+                  style={
+                    {
+                      "flexDirection": "row",
+                      "gap": 1,
+                    }
                   }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.3,
+                >
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.46,
+                        }
+                      }
+                      testID="timeline-week-1"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.46,
+                        }
+                      }
+                      testID="timeline-week-2"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.46,
+                        }
+                      }
+                      testID="timeline-week-3"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#FF8A3D",
+                          "borderRadius": 2,
+                          "height": 28,
+                        }
+                      }
+                      testID="timeline-week-4"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.46,
+                        }
+                      }
+                      testID="timeline-week-5"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.46,
+                        }
+                      }
+                      testID="timeline-week-6"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.46,
+                        }
+                      }
+                      testID="timeline-week-7"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.46,
+                        }
+                      }
+                      testID="timeline-week-8"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.62,
+                        }
+                      }
+                      testID="timeline-week-9"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.62,
+                        }
+                      }
+                      testID="timeline-week-10"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.62,
+                        }
+                      }
+                      testID="timeline-week-11"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.62,
+                        }
+                      }
+                      testID="timeline-week-12"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.62,
+                        }
+                      }
+                      testID="timeline-week-13"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.62,
+                        }
+                      }
+                      testID="timeline-week-14"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.62,
+                        }
+                      }
+                      testID="timeline-week-15"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.62,
+                        }
+                      }
+                      testID="timeline-week-16"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.62,
+                        }
+                      }
+                      testID="timeline-week-17"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.8,
+                        }
+                      }
+                      testID="timeline-week-18"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.8,
+                        }
+                      }
+                      testID="timeline-week-19"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.8,
+                        }
+                      }
+                      testID="timeline-week-20"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.8,
+                        }
+                      }
+                      testID="timeline-week-21"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 0.8,
+                        }
+                      }
+                      testID="timeline-week-22"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 1,
+                        }
+                      }
+                      testID="timeline-week-23"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 1,
+                        }
+                      }
+                      testID="timeline-week-24"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 28,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "alignSelf": "stretch",
+                          "backgroundColor": "#F4F3EE",
+                          "borderRadius": 2,
+                          "height": 16,
+                          "opacity": 1,
+                        }
+                      }
+                      testID="timeline-week-25"
+                    />
+                  </View>
+                </View>
+                <View
+                  style={
+                    {
+                      "flexDirection": "row",
+                      "gap": 1,
+                    }
                   }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 16,
-                    "opacity": 1,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.3,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.3,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.3,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.5,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.5,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.5,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.5,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.5,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.5,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.5,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.75,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.75,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.75,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 0.75,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 1,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 1,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 2,
-                    "flex": 1,
-                    "height": 10,
-                    "opacity": 1,
-                  }
-                }
-              />
+                >
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  >
+                    <View
+                      style={
+                        {
+                          "borderBottomColor": "#F4F3EE",
+                          "borderBottomWidth": 4,
+                          "borderLeftColor": "transparent",
+                          "borderLeftWidth": 3,
+                          "borderRightColor": "transparent",
+                          "borderRightWidth": 3,
+                          "height": 0,
+                          "width": 0,
+                        }
+                      }
+                      testID="timeline-now"
+                    />
+                  </View>
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                  <View
+                    style={
+                      {
+                        "alignItems": "center",
+                        "flex": 1,
+                        "height": 6,
+                        "justifyContent": "center",
+                        "minWidth": 0,
+                      }
+                    }
+                  />
+                </View>
+              </View>
             </View>
             <View
-              accessibilityElementsHidden={true}
-              importantForAccessibility="no-hide-descendants"
               style={
                 {
                   "flexDirection": "row",
-                  "gap": 2,
+                  "gap": 12,
                 }
               }
+              testID="block-stats"
             >
               <View
+                accessibilityLabel="This week, Week 4 of 25"
+                accessible={true}
                 style={
                   {
-                    "flex": 7,
+                    "flex": 1,
+                    "gap": 2,
                     "minWidth": 0,
                   }
                 }
+                testID="block-now"
               >
                 <Text
-                  maxFontSizeMultiplier={1.5}
-                  numberOfLines={1}
+                  maxFontSizeMultiplier={2}
                   style={
                     [
                       {
@@ -438,20 +1409,47 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                     ]
                   }
                 >
-                  Base · 7
+                  This week
+                </Text>
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 15,
+                        "lineHeight": 20,
+                      },
+                      {
+                        "color": "#F4F3EE",
+                      },
+                      {
+                        "fontVariant": [
+                          "tabular-nums",
+                        ],
+                      },
+                      {
+                        "fontWeight": "600",
+                      },
+                    ]
+                  }
+                >
+                  Week 4 of 25
                 </Text>
               </View>
               <View
+                accessibilityLabel="Planned, 54 km"
+                accessible={true}
                 style={
                   {
-                    "flex": 7,
+                    "flex": 1,
+                    "gap": 2,
                     "minWidth": 0,
                   }
                 }
+                testID="block-km"
               >
                 <Text
-                  maxFontSizeMultiplier={1.5}
-                  numberOfLines={1}
+                  maxFontSizeMultiplier={2}
                   style={
                     [
                       {
@@ -469,20 +1467,47 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                     ]
                   }
                 >
-                  Build · 7
+                  Planned
+                </Text>
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 15,
+                        "lineHeight": 20,
+                      },
+                      {
+                        "color": "#F4F3EE",
+                      },
+                      {
+                        "fontVariant": [
+                          "tabular-nums",
+                        ],
+                      },
+                      {
+                        "fontWeight": "600",
+                      },
+                    ]
+                  }
+                >
+                  54 km
                 </Text>
               </View>
               <View
+                accessibilityLabel="Peak week, Week 22 · 98 km"
+                accessible={true}
                 style={
                   {
-                    "flex": 4,
+                    "flex": 1,
+                    "gap": 2,
                     "minWidth": 0,
                   }
                 }
+                testID="block-peak"
               >
                 <Text
-                  maxFontSizeMultiplier={1.5}
-                  numberOfLines={1}
+                  maxFontSizeMultiplier={2}
                   style={
                     [
                       {
@@ -500,95 +1525,33 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                     ]
                   }
                 >
-                  Peak
+                  Peak week
                 </Text>
-              </View>
-              <View
-                style={
-                  {
-                    "flex": 3,
-                    "minWidth": 0,
-                  }
-                }
-              >
                 <Text
-                  maxFontSizeMultiplier={1.5}
-                  numberOfLines={1}
+                  maxFontSizeMultiplier={2}
                   style={
                     [
                       {
-                        "fontSize": 12,
-                        "fontWeight": "600",
-                        "letterSpacing": 0.6,
-                        "lineHeight": 16,
-                        "textTransform": "uppercase",
+                        "fontSize": 15,
+                        "lineHeight": 20,
                       },
                       {
-                        "color": "#A6A59F",
+                        "color": "#F4F3EE",
                       },
-                      false,
-                      undefined,
+                      {
+                        "fontVariant": [
+                          "tabular-nums",
+                        ],
+                      },
+                      {
+                        "fontWeight": "600",
+                      },
                     ]
                   }
                 >
-                  Taper
+                  Week 22 · 98 km
                 </Text>
               </View>
-            </View>
-            <View
-              style={
-                {
-                  "flexDirection": "row",
-                  "flexWrap": "wrap",
-                  "gap": 8,
-                  "justifyContent": "space-between",
-                }
-              }
-            >
-              <Text
-                maxFontSizeMultiplier={2}
-                style={
-                  [
-                    {
-                      "fontSize": 13,
-                      "lineHeight": 18,
-                    },
-                    {
-                      "color": "#A6A59F",
-                    },
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    undefined,
-                  ]
-                }
-              >
-                Week 4 of 21 · 54 km
-              </Text>
-              <Text
-                maxFontSizeMultiplier={2}
-                style={
-                  [
-                    {
-                      "fontSize": 13,
-                      "lineHeight": 18,
-                    },
-                    {
-                      "color": "#A6A59F",
-                    },
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    undefined,
-                  ]
-                }
-              >
-                Peak week 17 · 98 km
-              </Text>
             </View>
           </View>
           <View
@@ -602,7 +1565,12 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                   "gap": 8,
                   "padding": 14,
                 },
-                undefined,
+                {
+                  "borderRadius": 16,
+                  "borderWidth": 0,
+                  "gap": 4,
+                  "padding": 16,
+                },
               ]
             }
           >
@@ -612,12 +1580,14 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 17,
+                    "fontSize": 12,
                     "fontWeight": "600",
-                    "lineHeight": 22,
+                    "letterSpacing": 0.6,
+                    "lineHeight": 16,
+                    "textTransform": "uppercase",
                   },
                   {
-                    "color": "#F4F3EE",
+                    "color": "#A6A59F",
                   },
                   false,
                   undefined,
@@ -627,15 +1597,16 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
               Phases
             </Text>
             <View
-              accessibilityLabel="Base, weeks 1 to 7, now. Easy volume, one quality session a week, strength twice"
+              accessibilityLabel="Base, weeks 1 to 8, 2 Nov to 27 Dec, 34 to 57 km a week. Easy volume, one quality session a week. Now."
               accessible={true}
               style={
                 {
+                  "backgroundColor": "#2C2B28",
+                  "borderRadius": 8,
                   "borderTopColor": "#3A3936",
                   "borderTopWidth": 0,
-                  "flexDirection": "row",
-                  "gap": 10,
-                  "paddingVertical": 8,
+                  "gap": 4,
+                  "padding": 12,
                 }
               }
               testID="phase-Base"
@@ -643,18 +1614,10 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
               <View
                 style={
                   {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 3,
-                    "opacity": 0.3,
-                    "width": 6,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "flex": 1,
-                    "gap": 2,
+                    "alignItems": "center",
+                    "flexDirection": "row",
+                    "gap": 8,
+                    "justifyContent": "space-between",
                   }
                 }
               >
@@ -669,37 +1632,57 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       {
-                        "fontVariant": [
-                          "tabular-nums",
-                        ],
-                      },
-                      {
+                        "flexShrink": 1,
                         "fontWeight": "600",
                       },
                     ]
                   }
                 >
-                  Base · weeks 1 to 7
+                  Base
                 </Text>
-                <Text
-                  maxFontSizeMultiplier={2}
+                <View
                   style={
-                    [
-                      {
-                        "fontSize": 13,
-                        "lineHeight": 18,
-                      },
-                      {
-                        "color": "#A6A59F",
-                      },
-                      false,
-                      undefined,
-                    ]
+                    {
+                      "alignItems": "center",
+                      "flexDirection": "row",
+                      "gap": 6,
+                    }
                   }
+                  testID="phase-Base-now"
                 >
-                  Easy volume, one quality session a week, strength twice
-                </Text>
+                  <View
+                    style={
+                      {
+                        "backgroundColor": "#F4F3EE",
+                        "borderRadius": 4,
+                        "height": 8,
+                        "width": 8,
+                      }
+                    }
+                  />
+                  <Text
+                    maxFontSizeMultiplier={2}
+                    style={
+                      [
+                        {
+                          "fontSize": 13,
+                          "lineHeight": 18,
+                        },
+                        {
+                          "color": "#F4F3EE",
+                        },
+                        false,
+                        {
+                          "fontWeight": "600",
+                        },
+                      ]
+                    }
+                  >
+                    Now
+                  </Text>
+                </View>
               </View>
               <Text
                 maxFontSizeMultiplier={2}
@@ -710,28 +1693,71 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                       "lineHeight": 18,
                     },
                     {
-                      "color": "#F4F3EE",
+                      "color": "#E2E1DB",
                     },
-                    false,
                     {
-                      "fontWeight": "600",
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
                     },
+                    undefined,
                   ]
                 }
               >
-                now
+                Weeks 1 to 8 · 2 Nov to 27 Dec
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 13,
+                      "lineHeight": 18,
+                    },
+                    {
+                      "color": "#E2E1DB",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                34 to 57 km/week
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    undefined,
+                  ]
+                }
+              >
+                Easy volume, one quality session a week
               </Text>
             </View>
             <View
-              accessibilityLabel="Build, weeks 8 to 14, from 4 Jan. Marathon-pace long runs, threshold on Wednesdays"
+              accessibilityLabel="Build, weeks 9 to 17, 28 Dec to 28 Feb, 49 to 84 km a week. Threshold and longer long runs."
               accessible={true}
               style={
                 {
+                  "backgroundColor": "transparent",
+                  "borderRadius": 8,
                   "borderTopColor": "#3A3936",
-                  "borderTopWidth": 1,
-                  "flexDirection": "row",
-                  "gap": 10,
-                  "paddingVertical": 8,
+                  "borderTopWidth": 0,
+                  "gap": 4,
+                  "padding": 12,
                 }
               }
               testID="phase-Build"
@@ -739,18 +1765,10 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
               <View
                 style={
                   {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 3,
-                    "opacity": 0.5,
-                    "width": 6,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "flex": 1,
-                    "gap": 2,
+                    "alignItems": "center",
+                    "flexDirection": "row",
+                    "gap": 8,
+                    "justifyContent": "space-between",
                   }
                 }
               >
@@ -765,36 +1783,15 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       {
-                        "fontVariant": [
-                          "tabular-nums",
-                        ],
-                      },
-                      {
+                        "flexShrink": 1,
                         "fontWeight": "600",
                       },
                     ]
                   }
                 >
-                  Build · weeks 8 to 14
-                </Text>
-                <Text
-                  maxFontSizeMultiplier={2}
-                  style={
-                    [
-                      {
-                        "fontSize": 13,
-                        "lineHeight": 18,
-                      },
-                      {
-                        "color": "#A6A59F",
-                      },
-                      false,
-                      undefined,
-                    ]
-                  }
-                >
-                  Marathon-pace long runs, threshold on Wednesdays
+                  Build
                 </Text>
               </View>
               <Text
@@ -806,28 +1803,71 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                       "lineHeight": 18,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#E2E1DB",
                     },
-                    false,
                     {
-                      "fontWeight": "400",
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
                     },
+                    undefined,
                   ]
                 }
               >
-                4 Jan
+                Weeks 9 to 17 · 28 Dec to 28 Feb
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 13,
+                      "lineHeight": 18,
+                    },
+                    {
+                      "color": "#E2E1DB",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                49 to 84 km/week
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    undefined,
+                  ]
+                }
+              >
+                Threshold and longer long runs
               </Text>
             </View>
             <View
-              accessibilityLabel="Peak, weeks 15 to 18, from 15 Feb. The two longest runs, a race rehearsal in week 18"
+              accessibilityLabel="Peak, weeks 18 to 22, 1 Mar to 4 Apr, 87 to 98 km a week. The two longest runs, race-pace work."
               accessible={true}
               style={
                 {
+                  "backgroundColor": "transparent",
+                  "borderRadius": 8,
                   "borderTopColor": "#3A3936",
                   "borderTopWidth": 1,
-                  "flexDirection": "row",
-                  "gap": 10,
-                  "paddingVertical": 8,
+                  "gap": 4,
+                  "padding": 12,
                 }
               }
               testID="phase-Peak"
@@ -835,18 +1875,10 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
               <View
                 style={
                   {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 3,
-                    "opacity": 0.75,
-                    "width": 6,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "flex": 1,
-                    "gap": 2,
+                    "alignItems": "center",
+                    "flexDirection": "row",
+                    "gap": 8,
+                    "justifyContent": "space-between",
                   }
                 }
               >
@@ -861,36 +1893,15 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       {
-                        "fontVariant": [
-                          "tabular-nums",
-                        ],
-                      },
-                      {
+                        "flexShrink": 1,
                         "fontWeight": "600",
                       },
                     ]
                   }
                 >
-                  Peak · weeks 15 to 18
-                </Text>
-                <Text
-                  maxFontSizeMultiplier={2}
-                  style={
-                    [
-                      {
-                        "fontSize": 13,
-                        "lineHeight": 18,
-                      },
-                      {
-                        "color": "#A6A59F",
-                      },
-                      false,
-                      undefined,
-                    ]
-                  }
-                >
-                  The two longest runs, a race rehearsal in week 18
+                  Peak
                 </Text>
               </View>
               <Text
@@ -902,28 +1913,71 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                       "lineHeight": 18,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#E2E1DB",
                     },
-                    false,
                     {
-                      "fontWeight": "400",
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
                     },
+                    undefined,
                   ]
                 }
               >
-                15 Feb
+                Weeks 18 to 22 · 1 Mar to 4 Apr
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 13,
+                      "lineHeight": 18,
+                    },
+                    {
+                      "color": "#E2E1DB",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                87 to 98 km/week
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    undefined,
+                  ]
+                }
+              >
+                The two longest runs, race-pace work
               </Text>
             </View>
             <View
-              accessibilityLabel="Taper, weeks 19 to 21, from 5 Apr. Volume down, sharpness kept"
+              accessibilityLabel="Taper, weeks 23 to 25, 5 to 25 Apr, 59 to 74 km a week. Volume down, sharpness kept. Race week is week 25, Sun 25 Apr."
               accessible={true}
               style={
                 {
+                  "backgroundColor": "transparent",
+                  "borderRadius": 8,
                   "borderTopColor": "#3A3936",
                   "borderTopWidth": 1,
-                  "flexDirection": "row",
-                  "gap": 10,
-                  "paddingVertical": 8,
+                  "gap": 4,
+                  "padding": 12,
                 }
               }
               testID="phase-Taper"
@@ -931,18 +1985,10 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
               <View
                 style={
                   {
-                    "backgroundColor": "#F4F3EE",
-                    "borderRadius": 3,
-                    "opacity": 1,
-                    "width": 6,
-                  }
-                }
-              />
-              <View
-                style={
-                  {
-                    "flex": 1,
-                    "gap": 2,
+                    "alignItems": "center",
+                    "flexDirection": "row",
+                    "gap": 8,
+                    "justifyContent": "space-between",
                   }
                 }
               >
@@ -957,36 +2003,15 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       {
-                        "fontVariant": [
-                          "tabular-nums",
-                        ],
-                      },
-                      {
+                        "flexShrink": 1,
                         "fontWeight": "600",
                       },
                     ]
                   }
                 >
-                  Taper · weeks 19 to 21
-                </Text>
-                <Text
-                  maxFontSizeMultiplier={2}
-                  style={
-                    [
-                      {
-                        "fontSize": 13,
-                        "lineHeight": 18,
-                      },
-                      {
-                        "color": "#A6A59F",
-                      },
-                      false,
-                      undefined,
-                    ]
-                  }
-                >
-                  Volume down, sharpness kept
+                  Taper
                 </Text>
               </View>
               <Text
@@ -998,16 +2023,80 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                       "lineHeight": 18,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#E2E1DB",
                     },
-                    false,
                     {
-                      "fontWeight": "400",
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
                     },
+                    undefined,
                   ]
                 }
               >
-                5 Apr
+                Weeks 23 to 25 · 5 to 25 Apr
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 13,
+                      "lineHeight": 18,
+                    },
+                    {
+                      "color": "#E2E1DB",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                59 to 74 km/week
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    undefined,
+                  ]
+                }
+              >
+                Volume down, sharpness kept
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 13,
+                      "lineHeight": 18,
+                    },
+                    {
+                      "color": "#A6A59F",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                Race week is week 25, Sun 25 Apr.
               </Text>
             </View>
           </View>
@@ -2215,7 +3304,7 @@ exports[`snapshot on ios Trends: plan-Trends-ios 1`] = `
               }
             >
               <View
-                accessibilityLabel="Today 3:20:40"
+                accessibilityLabel="Today 3:20"
                 accessible={true}
               >
                 <Text
@@ -2239,7 +3328,7 @@ exports[`snapshot on ios Trends: plan-Trends-ios 1`] = `
                     ]
                   }
                 >
-                  3:20:40
+                  3:20
                 </Text>
                 <Text
                   maxFontSizeMultiplier={2}
@@ -2746,6 +3835,7 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
               }
             >
               <Text
+                accessibilityLabel="Week 4 of 25, Base"
                 accessibilityRole="header"
                 maxFontSizeMultiplier={2}
                 style={
@@ -2766,7 +3856,7 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                 }
                 testID="week-title"
               >
-                Week 4 · Base
+                Week 4 of 25 · Base
               </Text>
               <View
                 style={
@@ -2836,68 +3926,6 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                     tintColor="#F4F3EE"
                     type="monochrome"
                   />
-                </View>
-                <View
-                  accessibilityLabel="This week"
-                  accessibilityRole="button"
-                  accessibilityState={
-                    {
-                      "busy": undefined,
-                      "checked": undefined,
-                      "disabled": undefined,
-                      "expanded": undefined,
-                      "selected": undefined,
-                    }
-                  }
-                  accessibilityValue={
-                    {
-                      "max": undefined,
-                      "min": undefined,
-                      "now": undefined,
-                      "text": undefined,
-                    }
-                  }
-                  accessible={true}
-                  collapsable={false}
-                  focusable={true}
-                  onBlur={[Function]}
-                  onClick={[Function]}
-                  onFocus={[Function]}
-                  onResponderGrant={[Function]}
-                  onResponderMove={[Function]}
-                  onResponderRelease={[Function]}
-                  onResponderTerminate={[Function]}
-                  onResponderTerminationRequest={[Function]}
-                  onStartShouldSetResponder={[Function]}
-                  style={
-                    {
-                      "justifyContent": "center",
-                      "minHeight": 44,
-                      "paddingHorizontal": 8,
-                    }
-                  }
-                  testID="week-this"
-                >
-                  <Text
-                    maxFontSizeMultiplier={2}
-                    style={
-                      [
-                        {
-                          "fontSize": 15,
-                          "lineHeight": 20,
-                        },
-                        {
-                          "color": "#A6A59F",
-                        },
-                        false,
-                        {
-                          "fontWeight": "600",
-                        },
-                      ]
-                    }
-                  >
-                    This week
-                  </Text>
                 </View>
                 <View
                   accessibilityLabel="Next week"
@@ -2985,6 +4013,58 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
             >
               23 to 29 Nov · 28 of 54 km · 3 of 6 done
             </Text>
+            <View
+              accessibilityLabel="This week"
+              accessibilityRole="button"
+              accessibilityState={
+                {
+                  "disabled": true,
+                }
+              }
+              accessible={true}
+              aria-disabled={true}
+              style={
+                {
+                  "alignItems": "center",
+                  "alignSelf": "flex-start",
+                  "flexDirection": "row",
+                  "gap": 6,
+                  "minHeight": 44,
+                }
+              }
+              testID="week-this"
+            >
+              <View
+                style={
+                  {
+                    "backgroundColor": "#A6A59F",
+                    "borderRadius": 4,
+                    "height": 8,
+                    "width": 8,
+                  }
+                }
+              />
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#A6A59F",
+                    },
+                    false,
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                This week
+              </Text>
+            </View>
           </View>
           <RCTScrollView
             accessibilityLabel="Weeks"
@@ -3136,7 +4216,7 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                   "number": 3,
                   "start": "2026-11-16",
                   "summary": "16 to 22 Nov · 49 of 50 km · 5 of 5 done",
-                  "title": "Week 3 · Base",
+                  "title": "Week 3 of 25 · Base",
                 },
                 {
                   "days": [
@@ -3490,7 +4570,7 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                   "number": 4,
                   "start": "2026-11-23",
                   "summary": "23 to 29 Nov · 28 of 54 km · 3 of 6 done",
-                  "title": "Week 4 · Base",
+                  "title": "Week 4 of 25 · Base",
                 },
                 {
                   "days": [
@@ -3924,7 +5004,7 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                   "number": 5,
                   "start": "2026-11-30",
                   "summary": "30 Nov to 6 Dec · 55.5 km planned",
-                  "title": "Week 5 · Base",
+                  "title": "Week 5 of 25 · Base",
                 },
                 {
                   "days": [
@@ -4087,7 +5167,7 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                   "number": 6,
                   "start": "2026-12-07",
                   "summary": "7 to 13 Dec · 60 km planned",
-                  "title": "Week 6 · Base",
+                  "title": "Week 6 of 25 · Base",
                 },
               ]
             }
@@ -8700,14 +9780,14 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                       "alignItems": "center",
                       "backgroundColor": "transparent",
                       "borderColor": "#A6A59F",
-                      "borderRadius": 999,
+                      "borderRadius": 12,
                       "borderWidth": 1,
                       "flexBasis": 0,
                       "flexDirection": "row",
                       "flexGrow": 1,
                       "gap": 6,
                       "justifyContent": "center",
-                      "minHeight": 44,
+                      "minHeight": 48,
                       "opacity": 1,
                       "paddingHorizontal": 18,
                     },
@@ -8774,16 +9854,16 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                   [
                     {
                       "alignItems": "center",
-                      "backgroundColor": "transparent",
-                      "borderColor": "#A6A59F",
-                      "borderRadius": 999,
+                      "backgroundColor": "#FF8A3D",
+                      "borderColor": "#FF8A3D",
+                      "borderRadius": 12,
                       "borderWidth": 1,
                       "flexBasis": 0,
                       "flexDirection": "row",
                       "flexGrow": 1,
                       "gap": 6,
                       "justifyContent": "center",
-                      "minHeight": 44,
+                      "minHeight": 48,
                       "opacity": 1,
                       "paddingHorizontal": 18,
                     },
@@ -8805,8 +9885,8 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                       "width": 17,
                     }
                   }
-                  tint={4294243310}
-                  tintColor="#F4F3EE"
+                  tint={4279637524}
+                  tintColor="#161614"
                   type="monochrome"
                 />
                 <Text
@@ -8819,7 +9899,7 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                         "lineHeight": 22,
                       },
                       {
-                        "color": "#F4F3EE",
+                        "color": "#161614",
                       },
                       false,
                       {

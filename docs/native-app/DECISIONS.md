@@ -178,9 +178,10 @@ source; the app's `mobile/src/domain/` holds only what runs on the device.
   PanResponder (long press, grant, moves with touch history, release) and
   caught a bug a phone would have shown: the press ending as the pan took
   the touch put the row back down mid-drag.
-- **Brand fill.** iOS Plan has none ("Life happened" and "New workout" are
-  outlines, as the board). Android's extended FAB is the one, and loses it
-  behind a sheet. "Keep it on Fri", "Send to watch" and "Review and send" use
+- **Brand fill.** (Superseded for New workout: see "The plan model (app)"
+  below, where it is the orange accent on both platforms.) iOS Plan had none
+  ("Life happened" and "New workout" were outlines, as the board). Android's
+  extended FAB was the one, and lost it behind a sheet. "Keep it on Fri", "Send to watch" and "Review and send" use
   a new text-colour fill (Button kind "emphasis"), as the boards do, not
   brand.
 - **Status icons.** Done is the filled tick in success; On your watch is the
@@ -2371,3 +2372,43 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   plan's phases, `block.phases[].focus` (now the one line of purpose, not the phase name), the week `title`
   ("Week 7 of 20 · Build", "Before your plan", "After your plan") and Trends' `number` for past weeks.
 - **Purpose lines** live in `plan_frame.PURPOSE`; the app keeps an identical fallback table.
+
+## The plan model (app): Week, Block, Today, the widgets and the sample Coach say one thing
+
+- **One module.** `mobile/src/features/plan/planModel.ts` is the twin of the server's plan frame. From the plan
+  object it works out every week's Monday, number, phase, planned km, peak and race-week flag, the phases with
+  their days, weekly km range and one line of purpose, "Week 7 of 20 · Build", "Week 20 of 20 · Race week",
+  "Before your plan", "After your plan", the legend rows' words, the timeline's spoken summary and "14 to 20 Dec".
+  Nothing else computes a week number or a phase: the Week header, Block, Today's kicker, the widgets' week title,
+  the sample data and the sample Coach's "Week 7 of 20, Build." all read it. It is held to the server's answers for
+  every Monday of a 12-, 20- and 25-week plan by `planFrames.fixture.json` (written by `scripts/domain_fixtures.py`)
+  and its invariants are tested (`planModel.test.ts`, `planCoherence.test.tsx`).
+- **Three sources, in order of trust.** A server with the plan frame sends `plan.calendar` (frame source). An older
+  server's plan object has phases only: the weeks are counted from the start, kilometres are not known, and a peak
+  that lies outside Peak (Build when there is no Peak) is dropped, not drawn. A server with no plan object at all
+  gets the block's own strings, with no dates. Nothing is invented: what is not known is left out of the words. A
+  phase's `focus` equal to its name (an older server wrote the name there: the "Base · Base" echo) is no purpose;
+  the fallback table, identical to the server's `PURPOSE`, fills it.
+- **Week header.** Title from the model for the week shown, the server's own title only when there is no plan
+  object. Second line: "Next week · 30 Nov to 6 Dec · ..." or "Last week · ...", any other week its range (the
+  range is said once). Third line: on this week an inert "This week" status (disabled, with a dot), away from it a
+  "Back to this week" target at least 44 pt tall with a chevron toward this week. The title wraps, never truncates.
+- **Block.** One card with the title, "Race day · Sun 25 Apr", the timeline and three facts (this week, planned km,
+  peak week); one card of phase rows (name, "Weeks 7 to 13 · 18 Jan to 7 Mar", "53 to 77 km/week", one line of
+  purpose, "Race week is week 20, Sun 25 Apr." on the Taper row, "● Now" and the sunken tone on this phase).
+  The timeline (`PlanTimeline.tsx`) is one segment per week in neutral steps of the text colour by phase, the one
+  accent on this week (taller), a dot above the peak week and a caret under this week, no words, one image to a
+  screen reader with the whole picture in a sentence. Segments are at least 6 px wide at 360 pt up to 40 weeks.
+- **The accent.** `--accent` / `--on-accent` are new tokens in `app.css` (dark #FF8A3D with #161614, light #B04F0A
+  with #FFFFFF so the fill keeps 3:1 on the card and the label 4.5:1). Named only in `ui/Button`, `ui/Fab` and
+  `PlanTimeline` (the colour lint). "New workout" (the Android FAB and the iOS button) is the accent: Plan · Week
+  has no brand fill at rest, and the matrix counts the accent as the screen's one primary. Send to watch, Review
+  and send, Keep, Today's primary and the paywall keep the brand red: a wider pass is the lead's decision.
+- **Race date.** No formatter turned out to be wrong: `dayDate`, `shortDate`, `addDays` and `weekday` are UTC
+  arithmetic on the calendar date. It is held by `dates.tz.test.ts`, run in UTC, Europe/London, America/Los_Angeles
+  and Pacific/Auckland (`npm run test:tz`; Jest cannot change zone inside a process), and by a source guard that
+  bans `new Date(<date>)`, `toISOString().slice` outside `domain/format.ts` and the platform's locale formatters.
+- **Fixture mode.** `?weeks=12|20|25` on the web page (or `EXPO_PUBLIC_DAASH_SAMPLE_WEEKS` at export) sets the
+  sample plan's length, for tests and screenshots only. `scripts/block-check.js` (part of `npm run layout`, which CI
+  runs) measures the Week header and Block in a real browser at 360 and 390 pt for 12, 20 and 25 weeks.
+

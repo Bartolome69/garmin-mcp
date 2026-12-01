@@ -1,16 +1,19 @@
 // TESTS ONLY. A frozen week of the design's persona for Plan (build prompt, section 16), for
 // the tests that hand a screen a view model and read it back: London on Sun 25 Apr, target
-// 3:15, a 10K of 43:30 on 12 Oct. Today is Fri 27 Nov, week 4 of 21. The app itself never
+// 3:15, a 10K of 43:30 on 12 Oct. Today is Fri 27 Nov, week 4 of 25. The app itself never
 // reads this file: its sample data is dated from the device (features/sample/), and the
 // numbers here are not the sample's. Pace targets are the shared engine's answers
 // for that 10K (domain/paces.ts, the server's twin), as the server would send them.
 import { addDays, DAYS, mmss, parseDate, weekday } from '../../domain/format';
 import { paces } from '../../domain/paces';
 import { received } from '../../domain/workout';
+import { planModel, weekTitle } from '../../features/plan/planModel';
+import { blockOf, PERSONA_PLAN_OBJECT } from './planObject';
 import type { PlanDay, PlanSession, PlanVM, PlanWeek, SessionDetail, StepItem, StepRow } from '../../features/plan/model';
 import type { SessionType, StructurePart, WatchState } from '../../features/today/model';
 
 const TODAY = '2026-11-27';
+const MODEL = planModel(PERSONA_PLAN_OBJECT, TODAY);
 const BASIS = { raceKm: 10, raceSeconds: 43 * 60 + 30, raceDate: '2026-10-12' };
 const Z = paces(BASIS.raceKm, BASIS.raceSeconds, { raceDate: BASIS.raceDate }).zones;
 
@@ -39,7 +42,7 @@ function session(date: string, spec: Spec): PlanSession {
   };
 }
 
-function week(start: string, number: number, phase: string, summary: string, specs: (Spec | null)[]): PlanWeek {
+function week(start: string, number: number, summary: string, specs: (Spec | null)[]): PlanWeek {
   const days: PlanDay[] = specs.map((spec, i) => {
     const date = addDays(start, i);
     return {
@@ -50,7 +53,7 @@ function week(start: string, number: number, phase: string, summary: string, spe
       sessions: spec ? [session(date, spec)] : [],
     };
   });
-  return { start, number, title: `Week ${number} · ${phase}`, summary, days };
+  return { start, number, title: weekTitle(MODEL, start), summary, days };
 }
 
 const warm = (min: number): StepRow => ({ kind: 'warmup', name: 'Warm-up', detail: `${min} min easy`, target: { kind: 'pace', zone: 'easy', range: Z.easy } });
@@ -141,7 +144,7 @@ export const PERSONA_PLAN: PlanVM = {
   currentWeek: '2026-11-23',
   basis: BASIS,
   weeks: [
-    week('2026-11-16', 3, 'Base', '16 to 22 Nov · 49 of 50 km · 5 of 5 done', [
+    week('2026-11-16', 3, '16 to 22 Nov · 49 of 50 km · 5 of 5 done', [
       rest(true),
       { type: 'easy', title: '8 km easy', sub: 'Easy · 8.0 km · 5:18 /km', km: 8, done: true },
       { type: 'intervals', title: '5 × 1 km', sub: 'Intervals · 10.4 km · reps 4:06 /km', km: 10.4, done: true },
@@ -150,7 +153,7 @@ export const PERSONA_PLAN: PlanVM = {
       { type: 'easy', title: '6 km easy', sub: 'Easy · 6.1 km · 5:25 /km', km: 6.1, done: true },
       { type: 'long', title: 'Long 16 km easy', sub: 'Long · 16.3 km · 5:31 /km', km: 16.3, done: true },
     ]),
-    week('2026-11-23', 4, 'Base', '23 to 29 Nov · 28 of 54 km · 3 of 6 done', [
+    week('2026-11-23', 4, '23 to 29 Nov · 28 of 54 km · 3 of 6 done', [
       rest(true),
       { type: 'easy', title: '8 km easy + strides', sub: 'Easy · 8.1 km · 5:12 /km', km: 8.1, done: true },
       { type: 'intervals', title: '6 × 800 m', sub: 'Intervals · 11.2 km · reps 4:01 /km', km: 11.2, done: true },
@@ -159,7 +162,7 @@ export const PERSONA_PLAN: PlanVM = {
       { type: 'strength', title: 'Full body (runner)', sub: 'Strength · 27 min · 8 exercises', watch: 'on_watch', at: '20:14', detail: STRENGTH },
       { type: 'long', title: 'Long 18 km easy', sub: 'Long · 18 km · 5:27–6:10 /km', km: 18, watch: 'on_watch', at: '20:14', detail: LONG_18 },
     ]),
-    week('2026-11-30', 5, 'Base', '30 Nov to 6 Dec · 55.5 km planned', [
+    week('2026-11-30', 5, '30 Nov to 6 Dec · 55.5 km planned', [
       rest(),
       { type: 'easy', title: '8 km easy', sub: 'Easy · 8 km · 5:27–6:10 /km', km: 8, detail: easyDetail('2026-12-01', 8, 46) },
       { type: 'intervals', title: '10 × 400 m', sub: 'Intervals · 9.5 km · reps 4:03–4:10 /km', km: 9.5, detail: TEN_BY_400 },
@@ -168,7 +171,7 @@ export const PERSONA_PLAN: PlanVM = {
       { type: 'easy', title: '8 km easy', sub: 'Easy · 8 km · 5:27–6:10 /km', km: 8, detail: easyDetail('2026-12-05', 8, 46) },
       { type: 'long', title: 'Long 20 km easy', sub: 'Long · 20 km · 5:27–6:10 /km', km: 20 },
     ]),
-    week('2026-12-07', 6, 'Base', '7 to 13 Dec · 60 km planned', [
+    week('2026-12-07', 6, '7 to 13 Dec · 60 km planned', [
       rest(),
       { type: 'easy', title: '8 km easy', sub: 'Easy · 8 km · 5:27–6:10 /km', km: 8 },
       { type: 'tempo', title: '4 × 2 km at threshold', sub: 'Tempo · 12 km · 4:23–4:28 /km', km: 12 },
@@ -178,20 +181,8 @@ export const PERSONA_PLAN: PlanVM = {
       { type: 'long', title: 'Long 22 km easy', sub: 'Long · 22 km · 5:27–6:10 /km', km: 22 },
     ]),
   ],
-  block: {
-    title: '21 weeks to London',
-    raceDate: 'Sun 25 Apr',
-    totalWeeks: 21,
-    currentWeek: 4,
-    now: 'Week 4 of 21 · 54 km',
-    peak: 'Peak week 17 · 98 km',
-    phases: [
-      { name: 'Base', from: 1, to: 7, starts: 'now', focus: 'Easy volume, one quality session a week, strength twice' },
-      { name: 'Build', from: 8, to: 14, starts: '4 Jan', focus: 'Marathon-pace long runs, threshold on Wednesdays' },
-      { name: 'Peak', from: 15, to: 18, starts: '15 Feb', focus: 'The two longest runs, a race rehearsal in week 18' },
-      { name: 'Taper', from: 19, to: 21, starts: '5 Apr', focus: 'Volume down, sharpness kept' },
-    ],
-  },
+  block: blockOf(PERSONA_PLAN_OBJECT, 'Week 4 of 25 · 54 km'),
+  plan: PERSONA_PLAN_OBJECT,
   trends: {
     load: {
       caption: 'Next 5 weeks planned',

@@ -11,7 +11,8 @@ import { PINNED_TODAY } from '../../testing/sample';
 import { CASES } from '../onboarding/source';
 import { fixtureConnections } from '../connections/source';
 import { sampleImport, sampleReveal } from './onboarding';
-import { clearSamplePlan, onboardingPlan, samplePlan, sampleFill, setUpSamplePlan } from './plan';
+import { planModel, weekLabel, weekNumberOf } from '../plan/planModel';
+import { clearSamplePlan, onboardingPlan, sampleLength, samplePlan, sampleFill, setSampleLengthForTests, setUpSamplePlan, type SampleLength } from './plan';
 import { samplePlanVM } from './planVM';
 import { lastSundayOfApril, LONDON_DATES, sampleRace } from './race';
 import { rebase, weeksFrom } from './rebase';
@@ -214,5 +215,50 @@ describe('the sample matches what the server\'s engines wrote (sample_plan.json,
     const times = fixture<{ seconds: number; text: string }[]>('times.json').cases;
     expect(times.length).toBeGreaterThan(20);
     for (const t of times) expect([t.seconds, finishTime(t.seconds)]).toEqual([t.seconds, t.text]);
+  });
+});
+
+describe.each([12, 20, 25] as SampleLength[])('the sample as a %i-week plan (the fixture-mode switch)', (M) => {
+  const days = ['2026-11-30', '2027-01-22', '2027-04-22', '2027-04-26'];
+  const withLength = <T,>(f: () => T): T => { setSampleLengthForTests(M); try { return f(); } finally { setSampleLengthForTests(null); } };
+
+  it('has M weeks to the race\'s own week, phases covering 1 to M, the peak in Peak, Taper last, and the race week at M', () => {
+    for (const day of days) withLength(() => {
+      const p = samplePlan(day);
+      const s = p.summary;
+      expect(p.weeks).toHaveLength(M);
+      expect(s.weeks).toBe(M);
+      expect(p.weeks[M - 1].start).toBe(mondayOf(s.raceDate!));
+      expect(s.phases.map((ph) => ph.from)).toEqual([1, ...s.phases.slice(0, -1).map((ph) => ph.to + 1)]);
+      expect(s.phases[s.phases.length - 1]).toMatchObject({ name: 'Taper', to: M });
+      expect(s.raceWeek).toBe(M);
+      for (const ph of s.phases) expect(ph.starts).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      const m = planModel(s, day);
+      expect(m.covered).toBe(true);
+      expect(m.phases.find((ph) => ph.hasPeak)?.name).toBe('Peak');
+      expect(s.peakKm).toBe(Math.max(...p.weeks.filter((w) => w.phase === 'Peak').map((w) => Math.round(w.km))));
+      // A week's phase on the plan object is the week's own in the sample.
+      for (const w of p.weeks) expect(m.weekList[w.n - 1].phase).toBe(w.phase);
+    });
+  });
+
+  it('says the same week and phase on Week, Block and Today for the day, and the Week tab\'s titles are the plan model\'s', () => {
+    for (const day of days) withLength(() => {
+      const vm = samplePlanVM(day, false, false);
+      const s = vm.plan!;
+      const m = planModel(s, day);
+      expect(vm.weeks.map((w) => w.title)).toEqual(vm.weeks.map((w) => (weekNumberOf(m, w.start) ? weekLabel(m, weekNumberOf(m, w.start)) : w.start < s.start ? 'Before your plan' : 'After your plan')));
+      expect(vm.weeks.map((w) => w.number)).toEqual(vm.weeks.map((w) => weekNumberOf(m, w.start)));
+      expect(vm.block!.totalWeeks).toBe(M);
+      expect(vm.block!.phases.map((ph) => ph.name)).toEqual(s.phases.map((ph) => ph.name));
+      // A phase's focus is its one line of purpose, never its own name.
+      for (const ph of vm.block!.phases) expect(ph.focus).not.toBe(ph.name);
+      if (s.currentWeek) expect(sampleToday(day, false).kicker[1]).toBe(`Week ${s.currentWeek} of ${M}`);
+    });
+  });
+
+  it('is read from the switch: the page\'s address or the build\'s variable, defaulting to 20', () => {
+    expect(sampleLength()).toBe(20);
+    withLength(() => expect(sampleLength()).toBe(M));
   });
 });

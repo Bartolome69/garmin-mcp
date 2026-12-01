@@ -7,7 +7,7 @@ sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
-text "Fri 22 Jan · Week 7 of 20"
+text "Fri 22 Jan · Week 7 of 20 · Build"
 text "12:18"
 header "London Marathon in 93 days"
 group "Garmin readiness 26"
@@ -38,7 +38,7 @@ sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
-text "Fri 22 Jan · Week 7 of 20"
+text "Fri 22 Jan · Week 7 of 20 · Build"
 text "12:18"
 header "London Marathon in 93 days"
 group "Garmin readiness 26"
@@ -67,7 +67,7 @@ sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
-text "Fri 22 Jan · Week 7 of 20"
+text "Fri 22 Jan · Week 7 of 20 · Build"
 text "12:18"
 header "London Marathon in 93 days"
 group "Garmin readiness 26"
@@ -98,7 +98,7 @@ sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
-text "Fri 22 Jan · Week 7 of 20"
+text "Fri 22 Jan · Week 7 of 20 · Build"
 text "12:18"
 header "London Marathon in 93 days"
 group "Garmin readiness 26"

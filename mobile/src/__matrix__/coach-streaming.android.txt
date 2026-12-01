@@ -24,7 +24,7 @@ group "FRI 22: Intervals 5 × 1 km, becomes Easy 7 km"
 button "Review 1 watch change"
 button "Not now"
 text "How was my week?"
-text "This week you’ve run 40 of 70 km"
+text "Week 7 of 20, Build. This week you’ve run 40"
 group "Writing" (live polite)
 button "Why back off?" [disabled]
 button "How’s my week?" [disabled]

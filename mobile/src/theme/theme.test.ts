@@ -19,7 +19,7 @@ const sources = (dir: string = SRC): string[] => fs.readdirSync(dir, { withFileT
 const rel = (p: string) => path.relative(SRC, p).split(path.sep).join('/');
 
 const APPROVED = ['bg', 'surface', 'sunken', 'hairline', 'button', 'text', 'text2', 'muted', 'brand', 'brandText',
-  'onBrand', 'success', 'warning', 'warningTint', 'cEasy', 'cTempo', 'cInt', 'cLong', 'cStr', 'cRest', 'race',
+  'onBrand', 'accent', 'onAccent', 'success', 'warning', 'warningTint', 'cEasy', 'cTempo', 'cInt', 'cLong', 'cStr', 'cRest', 'race',
   'raceTint', 'band'];
 
 describe('tokens', () => {

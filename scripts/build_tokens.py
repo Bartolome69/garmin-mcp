@@ -52,6 +52,8 @@ APPROVED = {
     "brand": "red",
     "brandText": "red-text",
     "onBrand": "on-brand",
+    "accent": "accent",
+    "onAccent": "on-accent",
     "success": "easy",
     "warning": "amber",
     "warningTint": "amber-soft",

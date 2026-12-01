@@ -152,7 +152,7 @@ describe.each(['dark', 'light'] as const)(`Widgets setup on ${os}, %s`, (scheme)
     await render(<ThemeProvider initial={scheme}><WidgetsView snapshot={snapshot} plus os={os} onPlus={jest.fn()} /></ThemeProvider>);
     expect(screen.getByTestId('widget-small').props.accessibilityLabel).toBe('Readiness 26 Back off. Today · Tempo, 3 × 2 km, on watch');
     expect(screen.getByTestId('widget-countdown').props.accessibilityLabel).toBe('London, 149 days, Sun 25 Apr');
-    expect(screen.getByTestId('widget-medium').props.accessibilityLabel).toMatch(/^Week 4 of 21 · Base\. This week · 28 of 54 km\. M 23 Rest done/);
+    expect(screen.getByTestId('widget-medium').props.accessibilityLabel).toMatch(/^Week 4 of 25 · Base\. This week · 28 of 54 km\. M 23 Rest done/);
     if (os === 'android') {
       // Only the widgets Android gets: no lock screen, no At a Glance.
       expect(screen.queryByTestId('widget-lock')).toBeNull();

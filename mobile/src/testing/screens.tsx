@@ -132,8 +132,10 @@ export type ScreenCase = {
   sheet?: boolean;
   /** Opened from this screen (pushed over it) rather than straight from its link. */
   from?: string;
-  /** Has a primary action (the one brand fill), on both platforms or only Android (Plan's FAB); screens without one have none. */
+  /** Has a primary action (the one brand fill), on both platforms or only Android; screens without one have none. */
   primary?: boolean | 'android';
+  /** Its primary is the accent button (Plan · Week's "New workout": the Android FAB, iOS's button), and so it has no brand fill at rest. */
+  accent?: boolean;
   /** Only with the Coach on (the Coach tab's own screens). */
   coachOnly?: boolean;
   /** On Plus (Plus features unlocked). */
@@ -163,7 +165,7 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Today · plan starts later', route: '(tabs)/today/index', url: '/today', id: 'plan-start', day: '2026-11-30' },   // nothing is planned that Monday: no "Go as planned", so no brand fill
   { name: 'Readiness sheet', route: '(tabs)/today/readiness', url: '/today/readiness?signal=sleep', id: 'readiness-sheet', sheet: true },
   { name: 'Other options', route: '(tabs)/today/options', url: '/today/options', id: 'options-sheet', sheet: true },
-  { name: 'Plan · Week', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', primary: 'android' },
+  { name: 'Plan · Week', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', accent: true },
   { name: 'Plan · Block', route: '(tabs)/plan/index', url: '/plan', id: 'block', tab: 'Block' },
   { name: 'Plan · Trends', route: '(tabs)/plan/index', url: '/plan', id: 'trends', tab: 'Trends' },
   { name: 'Plan · Trends (Plus)', route: '(tabs)/plan/index', url: '/plan', id: 'trends', tab: 'Trends', plus: true },
