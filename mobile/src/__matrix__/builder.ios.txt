@@ -1,11 +1,37 @@
 # Builder · ios
 # /plan/builder
 
-## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+## light · 100% · Coach on | light · 200% · Coach on | dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 0
+sample data strip: shown
+red outside the primary: none
 clipped: none
 cut to lines: none
 header "New workout"
-text "Type it how you’d say it. Daash turns it into steps."
-textfield "Workout"
+text "Pick a type to start from a template, then change anything."
+button "Easy. Easy 8 km"
+button "Tempo. 20 min at threshold"
+button "Intervals. 5 × 1 km at threshold"
+button "Long. Long run 20 km"
+button "Strides. Easy 6 km + 6 strides"
+button "Hills. 8 × 1 min hills"
+button "Ask the Coach"
+text "Describe the session and the Coach builds it. You see the steps before anything is sent."
+button "Cancel"
+
+## light · 100% · Coach off | light · 200% · Coach off | dark · 100% · Coach off | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "New workout"
+text "Pick a type to start from a template, then change anything."
+button "Easy. Easy 8 km"
+button "Tempo. 20 min at threshold"
+button "Intervals. 5 × 1 km at threshold"
+button "Long. Long run 20 km"
+button "Strides. Easy 6 km + 6 strides"
+button "Hills. 8 × 1 min hills"
+text "You can also make workouts in Claude or ChatGPT with the Daash connector."
 button "Cancel"

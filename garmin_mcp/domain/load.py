@@ -2,9 +2,14 @@
 
 A session's load is Garmin's training load where Garmin gave one, otherwise its
 duration times an intensity factor for its type. The target band is 10% either
-side of the plan's intended load for that week. Weeks already run show what was
-done; the next five show what's planned. A week over its band is flagged with
-"Trim week N".
+side of the plan's intended load for that week: the plan of record, as it was
+made, not the plan as it stands after changes. Weeks already run show what was
+done; the next five show what's planned.
+
+"Trim week N" is only ever about a change the runner made: a week is flagged
+when it was edited and its sessions, as they now stand, add up to more than its
+band. A plan nobody changed sits inside its own band by construction, however
+fast or slow its runs were recorded, so it never warns about itself.
 """
 
 from __future__ import annotations
@@ -48,21 +53,35 @@ class LoadWeek:
     low: float | None
     high: float | None
     state: str                  # done | current | planned
-    over: bool
-    trim: str | None            # "Trim week 6"
+    over: bool                  # edited, not done, and its sessions as they stand are above the band
+    trim: str | None            # "Trim week 6", only with `over`
+    edited: bool = False        # the runner changed this week (a move, a swap, a new or stepped session)
 
 
 def chart(*, today: date, done: Iterable[Session], planned: Iterable[Session],
           intended: Mapping[date, float], numbers: Mapping[date, int] | None = None,
+          edited: Iterable[date] = (), standing: Iterable[Session] | None = None,
           weeks_back: int = 4, cfg: DomainConfig = DEFAULT) -> list[LoadWeek]:
     """Weeks from `weeks_back` ago through the next five.
 
-    The current week counts what's done plus what's still planned from today on.
+    done       what was recorded
+    planned    what is still to run
+    intended   each week's load in the plan of record: the band is drawn round it
+    edited     the Mondays of weeks the runner changed
+    standing   each week's sessions as they now stand, at their planned values, run or
+               not (default: `planned`). An edited week is over when these pass its band.
+
+    The current week's bar is what's recorded plus what's still planned from today on.
+    Once a run is recorded today, today's planned session is that run: it isn't counted twice.
     """
     this = monday(today)
-    done_load = weekly_loads(done, cfg)
+    done_list = list(done)
+    done_load = weekly_loads(done_list, cfg)
+    ran_today = any(s.date == today for s in done_list)
     planned_list = list(planned)
-    ahead = weekly_loads([s for s in planned_list if s.date >= today], cfg)
+    ahead = weekly_loads([s for s in planned_list if s.date > today or (s.date == today and not ran_today)], cfg)
+    stands = weekly_loads(planned_list if standing is None else standing, cfg)
+    changed = {monday(d) for d in edited}
     rows = []
     for i in range(-weeks_back, cfg.load.weeks_ahead + 1):
         start = this + timedelta(weeks=i)
@@ -70,8 +89,9 @@ def chart(*, today: date, done: Iterable[Session], planned: Iterable[Session],
         load = done_load.get(start, 0.0) if i < 0 else ahead.get(start, 0.0) + (done_load.get(start, 0.0) if i == 0 else 0)
         goal = intended.get(start)
         lo, hi = band(goal, cfg) if goal is not None else (None, None)
-        over = hi is not None and load > hi
+        was_edited = start in changed
+        over = bool(was_edited and state != "done" and hi is not None and stands.get(start, 0.0) > hi)
         number = (numbers or {}).get(start)
         rows.append(LoadWeek(start, number, round(load, 1), goal, lo, hi, state, over,
-                             f"Trim week {number}" if over and state != "done" and number else None))
+                             f"Trim week {number}" if over and number else None, was_edited))
     return rows

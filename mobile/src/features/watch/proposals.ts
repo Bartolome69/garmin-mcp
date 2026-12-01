@@ -2,9 +2,11 @@
 //
 // The ones that need the engines (Life happened, Make it easier, Rest and recover,
 // Swap a day, Trim week N) come from the server, made by garmin_mcp/domain/
-// proposal.py: POST /app/api/v1/plan/propose. Read-only on the server. A
-// development build reads proposals.fixture.json, which scripts/domain_fixtures.py
-// writes from those same engines for the design's persona.
+// proposal.py: POST /app/api/v1/plan/propose. Read-only on the server. With sample data
+// (data/sample.ts) Make it easier, Rest and Swap are made on the device from the sample plan
+// (features/sample/proposals.ts); the engine's own answers for the persona
+// (proposals.fixture.json, written by scripts/domain_fixtures.py) are for tests and stay
+// dated as the engine wrote them.
 //
 // The simple ones the app builds itself, from the plan it already has: moving a
 // session, skipping one, sending one, new targets, Remove from watch. No number
@@ -15,7 +17,9 @@ import { addDays, DAYS, parseDate, weekday } from '../../domain/format';
 import type { PlanSession, PlanVM } from '../plan/model';
 import type { DiffSession, OpDraft, Proposal } from './model';
 import FIXTURE from './proposals.fixture.json';
-import { fixturesOn } from '../../data/sample';
+import { sampleData } from '../../data/sample';
+import { localToday } from '../../data/today';
+import { sampleProposal } from '../sample/proposals';
 
 export type Reason = 'unwell' | 'niggle' | 'travelling' | 'race_moved' | 'busy';
 export const REASONS: { key: Reason; title: string; sub: string }[] = [
@@ -60,15 +64,9 @@ export function fixtureProposal(req: ProposalRequest, coach: boolean): Proposal 
 }
 
 export function proposalSource(coach: boolean): (req: ProposalRequest) => Promise<Proposal> {
-  return async (req) => {
-    try {
-      return await postJson<Proposal>(`/app/api/v1/plan/propose${coach ? '?coach=1' : ''}`, req);
-    } catch (err) {
-      const p = fixturesOn() ? fixtureProposal(req, coach) : null;
-      if (p) return p;
-      throw err;
-    }
-  };
+  return async (req) => (sampleData()
+    ? sampleProposal(req, coach, localToday())
+    : postJson<Proposal>(`/app/api/v1/plan/propose${coach ? '?coach=1' : ''}`, req));
 }
 
 // -- Built on the device ------------------------------------------------------
@@ -151,7 +149,8 @@ export function sendProposal(s: PlanSession, step = 0, targets = 'as planned'): 
     id: `${adjusted ? 'adjust' : 'send'}:${s.id}:${step}`, source: adjusted ? 'adjust' : 'send',
     kicker: dayLabel(s.date), title: s.title, subtitle: adjusted ? `${targets}, ${change}` : targets,
     days: [], load: null, rule: null, disclaimer: null,
-    ops: [adjusted ? op('replace', s, s.date, after, what) : op('add', s, s.date)], changesPlan: false,
+    // A plan session that carries its steps lists them on the confirm sheet: what Garmin receives.
+    ops: [adjusted ? op('replace', s, s.date, after, what) : { ...op('add', s, s.date), ...(s.detail?.workout ? { listed: s.detail.workout } : {}) }], changesPlan: false,
   };
 }
 

@@ -3,13 +3,15 @@
 
 ## light · 100% · Coach on | light · 200% · Coach on | dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 1
+sample data strip: shown
+red outside the primary: none
 clipped: none
-cut to lines: 10 × 400 m (2 lines); Rest (2 lines)
+cut to lines: Tempo 3 × 10 min (2 lines); Rest (2 lines)
 header "New week"
-text "Skip · Wed 2"
+text "Skip · Tue 2"
 header "1 session comes off"
-text "9.5 km less this week."
-group "WED 2: 10 × 400 m, becomes Rest"
+text "12.1 km less this week."
+group "TUE 2: Tempo 3 × 10 min, becomes Rest"
 header "Rule used"
 text "Skipped days count toward your active week like rest."
 button "Review watch changes"

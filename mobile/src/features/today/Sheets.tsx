@@ -71,7 +71,7 @@ export function OptionsSheet({ options, onChoose, onCancel }: {
           </Pressable>
         ))}
       </View>
-      <Text variant="footnote" tone="muted">Your call. Any change to the watch is confirmed first.</Text>
+      <Text variant="footnote" tone="muted">Any change to the watch is confirmed first.</Text>
       <Button label="Cancel" onPress={onCancel} />
     </SheetBody>
   );

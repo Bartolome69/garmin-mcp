@@ -1,0 +1,133 @@
+{
+ "_generated": "scripts/domain_fixtures.py; do not edit",
+ "cases": [
+  {
+   "seconds": 0,
+   "text": "0:00"
+  },
+  {
+   "seconds": 59,
+   "text": "0:59"
+  },
+  {
+   "seconds": 60,
+   "text": "1:00"
+  },
+  {
+   "seconds": 599,
+   "text": "9:59"
+  },
+  {
+   "seconds": 754,
+   "text": "12:34"
+  },
+  {
+   "seconds": 1478,
+   "text": "24:38"
+  },
+  {
+   "seconds": 1500,
+   "text": "25:00"
+  },
+  {
+   "seconds": 2610,
+   "text": "43:30"
+  },
+  {
+   "seconds": 2700,
+   "text": "45:00"
+  },
+  {
+   "seconds": 3540,
+   "text": "59:00"
+  },
+  {
+   "seconds": 3599,
+   "text": "59:59"
+  },
+  {
+   "seconds": 3599.4,
+   "text": "59:59"
+  },
+  {
+   "seconds": 3599.5,
+   "text": "1:00"
+  },
+  {
+   "seconds": 3600,
+   "text": "1:00"
+  },
+  {
+   "seconds": 3601,
+   "text": "1:00"
+  },
+  {
+   "seconds": 3659,
+   "text": "1:00"
+  },
+  {
+   "seconds": 3660,
+   "text": "1:01"
+  },
+  {
+   "seconds": 5400,
+   "text": "1:30"
+  },
+  {
+   "seconds": 6300,
+   "text": "1:45"
+  },
+  {
+   "seconds": 6729,
+   "text": "1:52"
+  },
+  {
+   "seconds": 7199,
+   "text": "1:59"
+  },
+  {
+   "seconds": 7200,
+   "text": "2:00"
+  },
+  {
+   "seconds": 11700,
+   "text": "3:15"
+  },
+  {
+   "seconds": 12007,
+   "text": "3:20"
+  },
+  {
+   "seconds": 12040,
+   "text": "3:20"
+  },
+  {
+   "seconds": 12059,
+   "text": "3:20"
+  },
+  {
+   "seconds": 12060,
+   "text": "3:21"
+  },
+  {
+   "seconds": 14399,
+   "text": "3:59"
+  },
+  {
+   "seconds": 14400,
+   "text": "4:00"
+  },
+  {
+   "seconds": 35999,
+   "text": "9:59"
+  },
+  {
+   "seconds": 36000,
+   "text": "10:00"
+  },
+  {
+   "seconds": 86399,
+   "text": "23:59"
+  }
+ ]
+}

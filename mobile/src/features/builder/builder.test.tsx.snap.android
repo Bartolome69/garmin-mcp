@@ -1,6 +1,6 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
-exports[`snapshot: a refusal on android: builder-refused-android 1`] = `
+exports[`snapshot: the editor on android: editor-android 1`] = `
 <RCTScrollView
   contentContainerStyle={
     {
@@ -22,61 +22,89 @@ exports[`snapshot: a refusal on android: builder-refused-android 1`] = `
   testID="builder"
 >
   <View>
-    <Text
-      maxFontSizeMultiplier={2}
-      style={
-        [
-          {
-            "fontSize": 12,
-            "lineHeight": 16,
-          },
-          {
-            "color": "#A6A59F",
-          },
-          false,
-          undefined,
-        ]
-      }
-    >
-      Type it how you’d say it. Daash turns it into steps.
-    </Text>
-    <TextInput
-      accessibilityHint="Type it how you’d say it. Daash turns it into steps."
-      accessibilityLabel="Workout"
-      autoCapitalize="none"
-      autoCorrect={false}
-      editable={true}
-      multiline={true}
-      onChangeText={[Function]}
-      placeholder="5x1km at threshold, 2 min easy"
-      placeholderTextColor="#A6A59F"
-      spellCheck={false}
-      style={
-        {
-          "backgroundColor": "#2C2B28",
-          "borderRadius": 12,
-          "color": "#F4F3EE",
-          "fontSize": 17,
-          "lineHeight": 22,
-          "minHeight": 56,
-          "paddingHorizontal": 14,
-          "paddingVertical": 12,
-          "textAlignVertical": "top",
-        }
-      }
-      testID="builder-input"
-      value="5x1km at thresold, 2 min easy"
-    />
     <View
+      accessibilityLabel="5 × 1 km at threshold. 9.9 km · about 53 min"
+      accessibilityLiveRegion="polite"
+      accessible={true}
       style={
         {
-          "gap": 8,
+          "gap": 4,
         }
       }
-      testID="problems"
+      testID="totals"
     >
+      <View
+        style={
+          {
+            "alignItems": "center",
+            "alignSelf": "flex-start",
+            "backgroundColor": "#2C2B28",
+            "borderRadius": 7,
+            "flexDirection": "row",
+            "gap": 6,
+            "minHeight": 24,
+            "paddingLeft": 7,
+            "paddingRight": 9,
+          }
+        }
+      >
+        <View
+          style={
+            {
+              "backgroundColor": "#E07AA8",
+              "borderColor": "#9A9993",
+              "borderRadius": 3,
+              "borderWidth": 0,
+              "height": 9,
+              "width": 9,
+            }
+          }
+        />
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 11,
+                "fontWeight": "500",
+                "lineHeight": 16,
+              },
+              {
+                "color": "#F4F3EE",
+              },
+              false,
+              {
+                "fontWeight": "600",
+              },
+            ]
+          }
+        >
+          Intervals
+        </Text>
+      </View>
       <Text
-        accessibilityLabel="Not read: thresold"
+        maxFontSizeMultiplier={2}
+        style={
+          [
+            {
+              "fontSize": 22,
+              "lineHeight": 28,
+            },
+            {
+              "color": "#F4F3EE",
+            },
+            {
+              "fontVariant": [
+                "tabular-nums",
+              ],
+            },
+            undefined,
+          ]
+        }
+      >
+        5 × 1 km at threshold
+      </Text>
+      <Text
         maxFontSizeMultiplier={2}
         style={
           [
@@ -87,115 +115,81 @@ exports[`snapshot: a refusal on android: builder-refused-android 1`] = `
             {
               "color": "#E2E1DB",
             },
-            false,
+            {
+              "fontVariant": [
+                "tabular-nums",
+              ],
+            },
             undefined,
           ]
         }
+        testID="estimate"
       >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontSize": 14,
-                "lineHeight": 20,
-              },
-              {
-                "color": "#A6A59F",
-              },
-              false,
-              undefined,
-            ]
-          }
-        >
-          5x1km at 
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontSize": 14,
-                "lineHeight": 20,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              false,
-              {
-                "fontWeight": "700",
-                "textDecorationLine": "underline",
-                "textDecorationStyle": "solid",
-              },
-            ]
-          }
-        >
-          thresold
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontSize": 14,
-                "lineHeight": 20,
-              },
-              {
-                "color": "#A6A59F",
-              },
-              false,
-              undefined,
-            ]
-          }
-        >
-          , 2 min easy
-        </Text>
+        9.9 km · about 53 min
       </Text>
+    </View>
+    <View
+      accessibilityLabel="Type"
+      accessibilityRole="radiogroup"
+      style={
+        {
+          "columnGap": 8,
+          "flexDirection": "row",
+          "flexWrap": "wrap",
+        }
+      }
+      testID="type-chips"
+    >
       <View
-        accessibilityLabel=""thresold" isn't a zone, pace or heart rate. Did you mean "threshold"?"
-        accessible={false}
-        style={
+        accessibilityLabel="Easy"
+        accessibilityRole="radio"
+        accessibilityState={
           {
-            "alignItems": "flex-start",
-            "flexDirection": "row",
-            "gap": 8,
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": undefined,
+            "expanded": undefined,
+            "selected": false,
           }
         }
-        testID="problem-0"
-      >
-        <View
-          accessible={false}
-          collapsable={false}
-          importantForAccessibility="no-hide-descendants"
-          style={
-            [
-              {
-                "height": 24,
-                "width": 24,
-              },
-              undefined,
-            ]
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
           }
-        >
-          <Text
-            aria-hidden={true}
-            style={
-              {
-                "color": "#E2E1DB",
-                "fontFamily": "MaterialSymbols_400Regular",
-                "fontSize": 24,
-                "lineHeight": 24,
-              }
-            }
-          >
-            
-          </Text>
-        </View>
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+        style={
+          {
+            "justifyContent": "center",
+            "minHeight": 48,
+          }
+        }
+        testID="type-easy"
+      >
         <View
           style={
             {
-              "flex": 1,
-              "gap": 4,
+              "backgroundColor": "transparent",
+              "borderColor": "#A6A59F",
+              "borderRadius": 999,
+              "borderWidth": 1,
+              "justifyContent": "center",
+              "minHeight": 32,
+              "paddingHorizontal": 14,
             }
           }
         >
@@ -204,23 +198,671 @@ exports[`snapshot: a refusal on android: builder-refused-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 12,
-                  "lineHeight": 16,
+                  "fontSize": 14,
+                  "lineHeight": 20,
                 },
                 {
                   "color": "#F4F3EE",
                 },
-                false,
+                {
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                },
                 {
                   "fontWeight": "600",
                 },
               ]
             }
           >
-            "thresold" isn't a zone, pace or heart rate
+            Easy
           </Text>
+        </View>
+      </View>
+      <View
+        accessibilityLabel="Tempo"
+        accessibilityRole="radio"
+        accessibilityState={
+          {
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": undefined,
+            "expanded": undefined,
+            "selected": false,
+          }
+        }
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+        style={
+          {
+            "justifyContent": "center",
+            "minHeight": 48,
+          }
+        }
+        testID="type-tempo"
+      >
+        <View
+          style={
+            {
+              "backgroundColor": "transparent",
+              "borderColor": "#A6A59F",
+              "borderRadius": 999,
+              "borderWidth": 1,
+              "justifyContent": "center",
+              "minHeight": 32,
+              "paddingHorizontal": 14,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 14,
+                  "lineHeight": 20,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                {
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                },
+                {
+                  "fontWeight": "600",
+                },
+              ]
+            }
+          >
+            Tempo
+          </Text>
+        </View>
+      </View>
+      <View
+        accessibilityLabel="Intervals"
+        accessibilityRole="radio"
+        accessibilityState={
+          {
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": undefined,
+            "expanded": undefined,
+            "selected": true,
+          }
+        }
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+        style={
+          {
+            "justifyContent": "center",
+            "minHeight": 48,
+          }
+        }
+        testID="type-intervals"
+      >
+        <View
+          style={
+            {
+              "backgroundColor": "#F4F3EE",
+              "borderColor": "#F4F3EE",
+              "borderRadius": 999,
+              "borderWidth": 1,
+              "justifyContent": "center",
+              "minHeight": 32,
+              "paddingHorizontal": 14,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 14,
+                  "lineHeight": 20,
+                },
+                {
+                  "color": "#161614",
+                },
+                {
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                },
+                {
+                  "fontWeight": "600",
+                },
+              ]
+            }
+          >
+            Intervals
+          </Text>
+        </View>
+      </View>
+      <View
+        accessibilityLabel="Long"
+        accessibilityRole="radio"
+        accessibilityState={
+          {
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": undefined,
+            "expanded": undefined,
+            "selected": false,
+          }
+        }
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+        style={
+          {
+            "justifyContent": "center",
+            "minHeight": 48,
+          }
+        }
+        testID="type-long"
+      >
+        <View
+          style={
+            {
+              "backgroundColor": "transparent",
+              "borderColor": "#A6A59F",
+              "borderRadius": 999,
+              "borderWidth": 1,
+              "justifyContent": "center",
+              "minHeight": 32,
+              "paddingHorizontal": 14,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 14,
+                  "lineHeight": 20,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                {
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                },
+                {
+                  "fontWeight": "600",
+                },
+              ]
+            }
+          >
+            Long
+          </Text>
+        </View>
+      </View>
+      <View
+        accessibilityLabel="Strides"
+        accessibilityRole="radio"
+        accessibilityState={
+          {
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": undefined,
+            "expanded": undefined,
+            "selected": false,
+          }
+        }
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+        style={
+          {
+            "justifyContent": "center",
+            "minHeight": 48,
+          }
+        }
+        testID="type-strides"
+      >
+        <View
+          style={
+            {
+              "backgroundColor": "transparent",
+              "borderColor": "#A6A59F",
+              "borderRadius": 999,
+              "borderWidth": 1,
+              "justifyContent": "center",
+              "minHeight": 32,
+              "paddingHorizontal": 14,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 14,
+                  "lineHeight": 20,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                {
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                },
+                {
+                  "fontWeight": "600",
+                },
+              ]
+            }
+          >
+            Strides
+          </Text>
+        </View>
+      </View>
+      <View
+        accessibilityLabel="Hills"
+        accessibilityRole="radio"
+        accessibilityState={
+          {
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": undefined,
+            "expanded": undefined,
+            "selected": false,
+          }
+        }
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+        style={
+          {
+            "justifyContent": "center",
+            "minHeight": 48,
+          }
+        }
+        testID="type-hills"
+      >
+        <View
+          style={
+            {
+              "backgroundColor": "transparent",
+              "borderColor": "#A6A59F",
+              "borderRadius": 999,
+              "borderWidth": 1,
+              "justifyContent": "center",
+              "minHeight": 32,
+              "paddingHorizontal": 14,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 14,
+                  "lineHeight": 20,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                {
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                },
+                {
+                  "fontWeight": "600",
+                },
+              ]
+            }
+          >
+            Hills
+          </Text>
+        </View>
+      </View>
+    </View>
+    <View
+      style={
+        [
+          {
+            "backgroundColor": "#222220",
+            "borderColor": "#3A3936",
+            "borderRadius": 12,
+            "borderWidth": 1,
+            "gap": 8,
+            "padding": 14,
+          },
+          {
+            "gap": 0,
+            "paddingVertical": 8,
+          },
+        ]
+      }
+      testID="editor-steps"
+    >
+      <View
+        style={
+          {
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 1,
+            "gap": 2,
+            "paddingVertical": 6,
+          }
+        }
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "600",
+                "letterSpacing": 0.6,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              },
+              {
+                "color": "#A6A59F",
+              },
+              false,
+              undefined,
+            ]
+          }
+        >
+          Warm-up
+        </Text>
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "columnGap": 8,
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+            }
+          }
+        >
           <View
-            accessibilityLabel=""thresold" isn't a zone, pace or heart rate. Change it to threshold"
+            accessibilityHint="Opens the picker"
+            accessibilityLabel="Warm-up length: 10 min"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": false,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="chip-warmup.length"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#2C2B28",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 18,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                10 min
+              </Text>
+            </View>
+          </View>
+          <View
+            accessibilityHint="Opens the picker"
+            accessibilityLabel="Warm-up target: Easy, 5:39 to 6:23 per km"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": false,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="chip-warmup.target"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#2C2B28",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 18,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                Easy
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 11,
+                      "fontWeight": "500",
+                      "lineHeight": 16,
+                    },
+                    {
+                      "color": "#A6A59F",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                5:39–6:23 /km
+              </Text>
+            </View>
+          </View>
+          <View
+            accessibilityLabel="Remove warm-up"
             accessibilityRole="button"
             accessibilityState={
               {
@@ -252,23 +894,145 @@ exports[`snapshot: a refusal on android: builder-refused-android 1`] = `
             onResponderTerminationRequest={[Function]}
             onStartShouldSetResponder={[Function]}
             style={
+              [
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "transparent",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 999,
+                  "borderWidth": 1,
+                  "flexBasis": "auto",
+                  "flexDirection": "row",
+                  "flexGrow": 0,
+                  "gap": 6,
+                  "justifyContent": "center",
+                  "minHeight": 48,
+                  "opacity": 1,
+                  "paddingHorizontal": 14,
+                },
+                undefined,
+              ]
+            }
+            testID="remove-warmup"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 14,
+                    "lineHeight": 20,
+                  },
+                  {
+                    "color": "#F4F3EE",
+                  },
+                  false,
+                  {
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Remove
+            </Text>
+          </View>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 1,
+            "gap": 2,
+            "paddingVertical": 6,
+          }
+        }
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            [
               {
-                "alignSelf": "flex-start",
+                "fontSize": 12,
+                "fontWeight": "600",
+                "letterSpacing": 0.6,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              },
+              {
+                "color": "#A6A59F",
+              },
+              false,
+              undefined,
+            ]
+          }
+        >
+          Reps
+        </Text>
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "columnGap": 8,
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+            }
+          }
+        >
+          <View
+            accessibilityHint="Opens the picker"
+            accessibilityLabel="Reps: 5 ×"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": false,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
                 "justifyContent": "center",
                 "minHeight": 48,
               }
             }
-            testID="fix-0"
+            testID="chip-reps"
           >
             <View
               style={
                 {
+                  "backgroundColor": "#2C2B28",
                   "borderColor": "#A6A59F",
-                  "borderRadius": 999,
+                  "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
-                  "minHeight": 32,
-                  "paddingHorizontal": 12,
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
                 }
               }
             >
@@ -283,208 +1047,683 @@ exports[`snapshot: a refusal on android: builder-refused-android 1`] = `
                     {
                       "color": "#F4F3EE",
                     },
-                    false,
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
                     {
                       "fontWeight": "600",
                     },
                   ]
                 }
               >
-                Use “threshold”
+                5 ×
               </Text>
             </View>
           </View>
         </View>
       </View>
-    </View>
-    <View
-      style={
-        {
-          "flexDirection": "row",
-          "gap": 8,
-          "marginTop": 4,
-        }
-      }
-    >
       <View
-        accessibilityRole="button"
-        accessibilityState={
-          {
-            "busy": undefined,
-            "checked": undefined,
-            "disabled": true,
-            "expanded": undefined,
-            "selected": undefined,
-          }
-        }
-        accessibilityValue={
-          {
-            "max": undefined,
-            "min": undefined,
-            "now": undefined,
-            "text": undefined,
-          }
-        }
-        accessible={true}
-        collapsable={false}
-        focusable={true}
-        onBlur={[Function]}
-        onClick={[Function]}
-        onFocus={[Function]}
-        onResponderGrant={[Function]}
-        onResponderMove={[Function]}
-        onResponderRelease={[Function]}
-        onResponderTerminate={[Function]}
-        onResponderTerminationRequest={[Function]}
-        onStartShouldSetResponder={[Function]}
         style={
-          [
-            {
-              "alignItems": "center",
-              "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
-              "borderRadius": 999,
-              "borderWidth": 1,
-              "flexBasis": 0,
-              "flexDirection": "row",
-              "flexGrow": 1,
-              "gap": 6,
-              "justifyContent": "center",
-              "minHeight": 48,
-              "opacity": 0.4,
-              "paddingHorizontal": 18,
-            },
-            undefined,
-          ]
+          {
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 1,
+            "gap": 2,
+            "paddingVertical": 6,
+          }
         }
-        testID="button-Edit steps"
       >
         <Text
+          accessibilityRole="header"
           maxFontSizeMultiplier={2}
           style={
             [
               {
-                "fontSize": 16,
-                "fontWeight": "500",
-                "lineHeight": 24,
+                "fontSize": 12,
+                "fontWeight": "600",
+                "letterSpacing": 0.6,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
               },
               {
-                "color": "#F4F3EE",
+                "color": "#A6A59F",
               },
               false,
-              {
-                "fontWeight": "600",
-                "textAlign": "center",
-              },
+              undefined,
             ]
           }
         >
-          Edit steps
+          Each rep
         </Text>
-      </View>
-      <View
-        accessibilityRole="button"
-        accessibilityState={
-          {
-            "busy": undefined,
-            "checked": undefined,
-            "disabled": true,
-            "expanded": undefined,
-            "selected": undefined,
-          }
-        }
-        accessibilityValue={
-          {
-            "max": undefined,
-            "min": undefined,
-            "now": undefined,
-            "text": undefined,
-          }
-        }
-        accessible={true}
-        collapsable={false}
-        focusable={true}
-        onBlur={[Function]}
-        onClick={[Function]}
-        onFocus={[Function]}
-        onResponderGrant={[Function]}
-        onResponderMove={[Function]}
-        onResponderRelease={[Function]}
-        onResponderTerminate={[Function]}
-        onResponderTerminationRequest={[Function]}
-        onStartShouldSetResponder={[Function]}
-        style={
-          [
+        <View
+          style={
             {
               "alignItems": "center",
-              "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
-              "borderRadius": 999,
-              "borderWidth": 1,
-              "flexBasis": 0,
+              "columnGap": 8,
               "flexDirection": "row",
-              "flexGrow": 1,
-              "gap": 6,
-              "justifyContent": "center",
-              "minHeight": 48,
-              "opacity": 0.4,
-              "paddingHorizontal": 18,
-            },
-            undefined,
-          ]
+              "flexWrap": "wrap",
+            }
+          }
+        >
+          <View
+            accessibilityHint="Opens the picker"
+            accessibilityLabel="Rep length: 1 km"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": false,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="chip-rep.length"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#2C2B28",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 18,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                1 km
+              </Text>
+            </View>
+          </View>
+          <View
+            accessibilityHint="Opens the picker"
+            accessibilityLabel="Rep target: Threshold, 4:32 to 4:37 per km"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": false,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="chip-rep.target"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#2C2B28",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 18,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                Threshold
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 11,
+                      "fontWeight": "500",
+                      "lineHeight": 16,
+                    },
+                    {
+                      "color": "#A6A59F",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                4:32–4:37 /km
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 1,
+            "gap": 2,
+            "paddingVertical": 6,
+          }
         }
-        testID="button-Save and send"
       >
         <Text
+          accessibilityRole="header"
           maxFontSizeMultiplier={2}
           style={
             [
               {
-                "fontSize": 16,
-                "fontWeight": "500",
-                "lineHeight": 24,
+                "fontSize": 12,
+                "fontWeight": "600",
+                "letterSpacing": 0.6,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
               },
               {
-                "color": "#F4F3EE",
+                "color": "#A6A59F",
               },
               false,
-              {
-                "fontWeight": "600",
-                "textAlign": "center",
-              },
+              undefined,
             ]
           }
         >
-          Save and send
+          Recovery
         </Text>
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "columnGap": 8,
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+            }
+          }
+        >
+          <View
+            accessibilityHint="Opens the picker"
+            accessibilityLabel="Recovery: 2 min jog"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": false,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="chip-recovery.length"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#2C2B28",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 18,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                2 min jog
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 1,
+            "gap": 2,
+            "paddingVertical": 6,
+          }
+        }
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "600",
+                "letterSpacing": 0.6,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              },
+              {
+                "color": "#A6A59F",
+              },
+              false,
+              undefined,
+            ]
+          }
+        >
+          Cool-down
+        </Text>
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "columnGap": 8,
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+            }
+          }
+        >
+          <View
+            accessibilityHint="Opens the picker"
+            accessibilityLabel="Cool-down length: 10 min"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": false,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="chip-cooldown.length"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#2C2B28",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 18,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                10 min
+              </Text>
+            </View>
+          </View>
+          <View
+            accessibilityHint="Opens the picker"
+            accessibilityLabel="Cool-down target: Easy, 5:39 to 6:23 per km"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": false,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="chip-cooldown.target"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#2C2B28",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 18,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                Easy
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 11,
+                      "fontWeight": "500",
+                      "lineHeight": 16,
+                    },
+                    {
+                      "color": "#A6A59F",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                5:39–6:23 /km
+              </Text>
+            </View>
+          </View>
+          <View
+            accessibilityLabel="Remove cool-down"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              [
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "transparent",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 999,
+                  "borderWidth": 1,
+                  "flexBasis": "auto",
+                  "flexDirection": "row",
+                  "flexGrow": 0,
+                  "gap": 6,
+                  "justifyContent": "center",
+                  "minHeight": 48,
+                  "opacity": 1,
+                  "paddingHorizontal": 14,
+                },
+                undefined,
+              ]
+            }
+            testID="remove-cooldown"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 14,
+                    "lineHeight": 20,
+                  },
+                  {
+                    "color": "#F4F3EE",
+                  },
+                  false,
+                  {
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Remove
+            </Text>
+          </View>
+        </View>
       </View>
     </View>
-  </View>
-</RCTScrollView>
-`;
-
-exports[`snapshot: the builder on android: builder-android 1`] = `
-<RCTScrollView
-  contentContainerStyle={
-    {
-      "alignSelf": "center",
-      "gap": 12,
-      "maxWidth": 680,
-      "padding": 16,
-      "width": "100%",
-    }
-  }
-  contentInsetAdjustmentBehavior="automatic"
-  keyboardShouldPersistTaps="handled"
-  style={
-    {
-      "backgroundColor": "#161614",
-      "flex": 1,
-    }
-  }
-  testID="builder"
->
-  <View>
     <Text
       maxFontSizeMultiplier={2}
       style={
@@ -496,871 +1735,18 @@ exports[`snapshot: the builder on android: builder-android 1`] = `
           {
             "color": "#A6A59F",
           },
-          false,
+          {
+            "fontVariant": [
+              "tabular-nums",
+            ],
+          },
           undefined,
         ]
       }
+      testID="paces"
     >
-      Type it how you’d say it. Daash turns it into steps.
+      Paces from a 10K of 45:00. Yours come with your plan.
     </Text>
-    <TextInput
-      accessibilityHint="Type it how you’d say it. Daash turns it into steps."
-      accessibilityLabel="Workout"
-      autoCapitalize="none"
-      autoCorrect={false}
-      editable={true}
-      multiline={true}
-      onChangeText={[Function]}
-      placeholder="5x1km at threshold, 2 min easy"
-      placeholderTextColor="#A6A59F"
-      spellCheck={false}
-      style={
-        {
-          "backgroundColor": "#2C2B28",
-          "borderRadius": 12,
-          "color": "#F4F3EE",
-          "fontSize": 17,
-          "lineHeight": 22,
-          "minHeight": 56,
-          "paddingHorizontal": 14,
-          "paddingVertical": 12,
-          "textAlignVertical": "top",
-        }
-      }
-      testID="builder-input"
-      value="5x1km at threshold, 2 min easy"
-    />
-    <View
-      accessibilityLiveRegion="polite"
-      accessible={true}
-      style={
-        {
-          "alignItems": "flex-start",
-          "flexDirection": "row",
-          "gap": 6,
-        }
-      }
-      testID="read-as-row"
-    >
-      <View
-        accessible={false}
-        collapsable={false}
-        importantForAccessibility="no-hide-descendants"
-        style={
-          [
-            {
-              "height": 24,
-              "width": 24,
-            },
-            undefined,
-          ]
-        }
-      >
-        <Text
-          aria-hidden={true}
-          style={
-            {
-              "color": "#E2E1DB",
-              "fontFamily": "MaterialSymbols_400Regular",
-              "fontSize": 24,
-              "lineHeight": 24,
-            }
-          }
-        >
-          
-        </Text>
-      </View>
-      <Text
-        maxFontSizeMultiplier={2}
-        style={
-          [
-            {
-              "fontSize": 12,
-              "lineHeight": 16,
-            },
-            {
-              "color": "#E2E1DB",
-            },
-            {
-              "fontVariant": [
-                "tabular-nums",
-              ],
-            },
-            {
-              "flex": 1,
-            },
-          ]
-        }
-        testID="read-as"
-      >
-        Read as 5 repeats · 1 km at threshold · 2 min easy jog
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontSize": 12,
-                "lineHeight": 16,
-              },
-              {
-                "color": "#A6A59F",
-              },
-              false,
-              undefined,
-            ]
-          }
-        >
-           · parsed on your phone
-        </Text>
-      </Text>
-    </View>
-    <View
-      style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 8,
-            "padding": 14,
-          },
-          {
-            "gap": 2,
-            "paddingVertical": 10,
-          },
-        ]
-      }
-      testID="builder-steps"
-    >
-      <View
-        style={
-          {
-            "flexDirection": "row",
-            "justifyContent": "space-between",
-            "paddingBottom": 6,
-          }
-        }
-      >
-        <View
-          style={
-            {
-              "alignItems": "center",
-              "flex": 1,
-              "flexDirection": "row",
-              "flexWrap": "wrap",
-              "gap": 8,
-              "justifyContent": "space-between",
-            }
-          }
-        >
-          <View
-            style={
-              {
-                "alignItems": "center",
-                "alignSelf": "flex-start",
-                "backgroundColor": "#2C2B28",
-                "borderRadius": 7,
-                "flexDirection": "row",
-                "gap": 6,
-                "minHeight": 24,
-                "paddingLeft": 7,
-                "paddingRight": 9,
-              }
-            }
-          >
-            <View
-              style={
-                {
-                  "backgroundColor": "#E8A15F",
-                  "borderColor": "#9A9993",
-                  "borderRadius": 3,
-                  "borderWidth": 0,
-                  "height": 9,
-                  "width": 9,
-                }
-              }
-            />
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                [
-                  {
-                    "fontSize": 11,
-                    "fontWeight": "500",
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  false,
-                  {
-                    "fontWeight": "600",
-                  },
-                ]
-              }
-            >
-              Tempo
-            </Text>
-          </View>
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#A6A59F",
-                },
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                undefined,
-              ]
-            }
-            testID="estimate"
-          >
-            10.1 km · about 52 min
-          </Text>
-        </View>
-      </View>
-      <View
-        accessibilityLabel="Warm-up, 10 min easy (added), 5:27 to 6:10 per km"
-        accessible={true}
-        style={
-          {
-            "alignItems": "center",
-            "borderTopColor": "#3A3936",
-            "borderTopWidth": 0,
-            "flexDirection": "row",
-            "gap": 10,
-            "minHeight": 40,
-            "paddingVertical": 6,
-          }
-        }
-      >
-        <View
-          style={
-            {
-              "backgroundColor": "#4A4844",
-              "borderRadius": 3,
-              "height": 26,
-              "width": 6,
-            }
-          }
-        />
-        <View
-          style={
-            {
-              "flex": 1,
-              "minWidth": 0,
-            }
-          }
-        >
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 14,
-                  "lineHeight": 20,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                {
-                  "fontWeight": "600",
-                },
-              ]
-            }
-          >
-            Warm-up
-          </Text>
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#A6A59F",
-                },
-                false,
-                undefined,
-              ]
-            }
-          >
-            10 min easy (added)
-          </Text>
-        </View>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontFamily": "GeistMono_500Medium",
-                "fontSize": 14,
-                "lineHeight": 20,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              undefined,
-            ]
-          }
-        >
-          5:27–6:10
-        </Text>
-      </View>
-      <View
-        accessible={false}
-        style={
-          {
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "marginVertical": 6,
-            "paddingHorizontal": 10,
-            "paddingTop": 6,
-          }
-        }
-        testID="repeat"
-      >
-        <View
-          style={
-            {
-              "backgroundColor": "#222220",
-              "left": 10,
-              "paddingHorizontal": 6,
-              "position": "absolute",
-              "top": -10,
-            }
-          }
-        >
-          <Text
-            accessibilityLabel="Repeat 5 times"
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontFamily": "GeistMono_500Medium",
-                  "fontSize": 12,
-                  "letterSpacing": 0.6,
-                  "lineHeight": 16,
-                  "textTransform": "uppercase",
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                {
-                  "fontWeight": "700",
-                },
-              ]
-            }
-          >
-            5 ×
-          </Text>
-        </View>
-        <View
-          accessibilityLabel="1 km, Threshold, 4:23 to 4:28 per km"
-          accessible={true}
-          style={
-            {
-              "alignItems": "center",
-              "borderTopColor": "#3A3936",
-              "borderTopWidth": 0,
-              "flexDirection": "row",
-              "gap": 10,
-              "minHeight": 40,
-              "paddingVertical": 6,
-            }
-          }
-        >
-          <View
-            style={
-              {
-                "backgroundColor": "#E8A15F",
-                "borderRadius": 3,
-                "height": 26,
-                "width": 6,
-              }
-            }
-          />
-          <View
-            style={
-              {
-                "flex": 1,
-                "minWidth": 0,
-              }
-            }
-          >
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                [
-                  {
-                    "fontSize": 14,
-                    "lineHeight": 20,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
-                  {
-                    "fontWeight": "600",
-                  },
-                ]
-              }
-            >
-              1 km
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                [
-                  {
-                    "fontSize": 12,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#A6A59F",
-                  },
-                  false,
-                  undefined,
-                ]
-              }
-            >
-              Threshold
-            </Text>
-          </View>
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontFamily": "GeistMono_500Medium",
-                  "fontSize": 14,
-                  "lineHeight": 20,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                undefined,
-              ]
-            }
-          >
-            4:23–4:28
-          </Text>
-        </View>
-        <View
-          accessibilityLabel="2 min, Easy jog"
-          accessible={true}
-          style={
-            {
-              "alignItems": "center",
-              "borderTopColor": "#3A3936",
-              "borderTopWidth": 1,
-              "flexDirection": "row",
-              "gap": 10,
-              "minHeight": 40,
-              "paddingVertical": 6,
-            }
-          }
-        >
-          <View
-            style={
-              {
-                "backgroundColor": "#4A4844",
-                "borderRadius": 3,
-                "height": 26,
-                "width": 6,
-              }
-            }
-          />
-          <View
-            style={
-              {
-                "flex": 1,
-                "minWidth": 0,
-              }
-            }
-          >
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                [
-                  {
-                    "fontSize": 14,
-                    "lineHeight": 20,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
-                  {
-                    "fontWeight": "600",
-                  },
-                ]
-              }
-            >
-              2 min
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                [
-                  {
-                    "fontSize": 12,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#A6A59F",
-                  },
-                  false,
-                  undefined,
-                ]
-              }
-            >
-              Easy jog
-            </Text>
-          </View>
-        </View>
-      </View>
-      <View
-        accessibilityLabel="Cool-down, 10 min easy (added), 5:27 to 6:10 per km"
-        accessible={true}
-        style={
-          {
-            "alignItems": "center",
-            "borderTopColor": "#3A3936",
-            "borderTopWidth": 1,
-            "flexDirection": "row",
-            "gap": 10,
-            "minHeight": 40,
-            "paddingVertical": 6,
-          }
-        }
-      >
-        <View
-          style={
-            {
-              "backgroundColor": "#4A4844",
-              "borderRadius": 3,
-              "height": 26,
-              "width": 6,
-            }
-          }
-        />
-        <View
-          style={
-            {
-              "flex": 1,
-              "minWidth": 0,
-            }
-          }
-        >
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 14,
-                  "lineHeight": 20,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                {
-                  "fontWeight": "600",
-                },
-              ]
-            }
-          >
-            Cool-down
-          </Text>
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#A6A59F",
-                },
-                false,
-                undefined,
-              ]
-            }
-          >
-            10 min easy (added)
-          </Text>
-        </View>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontFamily": "GeistMono_500Medium",
-                "fontSize": 14,
-                "lineHeight": 20,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              undefined,
-            ]
-          }
-        >
-          5:27–6:10
-        </Text>
-      </View>
-    </View>
-    <View
-      style={
-        {
-          "alignItems": "center",
-          "backgroundColor": "#2C2B28",
-          "borderRadius": 12,
-          "flexDirection": "row",
-          "flexWrap": "wrap",
-          "gap": 10,
-          "padding": 8,
-          "paddingLeft": 12,
-        }
-      }
-      testID="adjust"
-    >
-      <Text
-        maxFontSizeMultiplier={2}
-        style={
-          [
-            {
-              "fontSize": 12,
-              "lineHeight": 16,
-            },
-            {
-              "color": "#F4F3EE",
-            },
-            {
-              "fontVariant": [
-                "tabular-nums",
-              ],
-            },
-            {
-              "flex": 1,
-              "minWidth": 160,
-            },
-          ]
-        }
-      >
-        Threshold from your 10K of 43:30
-      </Text>
-      <View
-        style={
-          {
-            "flexDirection": "row",
-            "gap": 6,
-          }
-        }
-      >
-        <View
-          accessibilityRole="button"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": false,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
-          style={
-            [
-              {
-                "alignItems": "center",
-                "backgroundColor": "transparent",
-                "borderColor": "#A6A59F",
-                "borderRadius": 999,
-                "borderWidth": 1,
-                "flexBasis": "auto",
-                "flexDirection": "row",
-                "flexGrow": 0,
-                "gap": 6,
-                "justifyContent": "center",
-                "minHeight": 48,
-                "opacity": 1,
-                "paddingHorizontal": 14,
-              },
-              undefined,
-            ]
-          }
-          testID="button-Easier"
-        >
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 14,
-                  "lineHeight": 20,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                false,
-                {
-                  "fontWeight": "600",
-                  "textAlign": "center",
-                },
-              ]
-            }
-          >
-            Easier
-          </Text>
-        </View>
-        <View
-          accessibilityRole="button"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": false,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
-          style={
-            [
-              {
-                "alignItems": "center",
-                "backgroundColor": "transparent",
-                "borderColor": "#A6A59F",
-                "borderRadius": 999,
-                "borderWidth": 1,
-                "flexBasis": "auto",
-                "flexDirection": "row",
-                "flexGrow": 0,
-                "gap": 6,
-                "justifyContent": "center",
-                "minHeight": 48,
-                "opacity": 1,
-                "paddingHorizontal": 14,
-              },
-              undefined,
-            ]
-          }
-          testID="button-Harder"
-        >
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 14,
-                  "lineHeight": 20,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                false,
-                {
-                  "fontWeight": "600",
-                  "textAlign": "center",
-                },
-              ]
-            }
-          >
-            Harder
-          </Text>
-        </View>
-      </View>
-    </View>
     <View
       style={
         {
@@ -1411,6 +1797,7 @@ exports[`snapshot: the builder on android: builder-android 1`] = `
           }
         >
           <View
+            accessibilityLabel="Fri 27 Nov"
             accessibilityRole="radio"
             accessibilityState={
               {
@@ -1447,7 +1834,7 @@ exports[`snapshot: the builder on android: builder-android 1`] = `
                 "minHeight": 48,
               }
             }
-            testID="day-2026-11-30"
+            testID="day-2026-11-27"
           >
             <View
               style={
@@ -1484,11 +1871,12 @@ exports[`snapshot: the builder on android: builder-android 1`] = `
                   ]
                 }
               >
-                Mon 30 Nov
+                Fri 27 Nov
               </Text>
             </View>
           </View>
           <View
+            accessibilityLabel="Pick"
             accessibilityRole="radio"
             accessibilityState={
               {
@@ -1570,75 +1958,153 @@ exports[`snapshot: the builder on android: builder-android 1`] = `
       </View>
     </View>
     <View
-      style={
+      accessibilityRole="button"
+      accessibilityState={
         {
-          "flexDirection": "row",
-          "gap": 8,
-          "marginTop": 4,
+          "busy": undefined,
+          "checked": undefined,
+          "disabled": undefined,
+          "expanded": undefined,
+          "selected": undefined,
         }
       }
+      accessibilityValue={
+        {
+          "max": undefined,
+          "min": undefined,
+          "now": undefined,
+          "text": undefined,
+        }
+      }
+      accessible={true}
+      collapsable={false}
+      focusable={true}
+      onBlur={[Function]}
+      onClick={[Function]}
+      onFocus={[Function]}
+      onResponderGrant={[Function]}
+      onResponderMove={[Function]}
+      onResponderRelease={[Function]}
+      onResponderTerminate={[Function]}
+      onResponderTerminationRequest={[Function]}
+      onStartShouldSetResponder={[Function]}
+      style={
+        [
+          {
+            "alignItems": "center",
+            "backgroundColor": "#DD2C25",
+            "borderColor": "#DD2C25",
+            "borderRadius": 999,
+            "borderWidth": 1,
+            "flexBasis": 0,
+            "flexDirection": "row",
+            "flexGrow": 1,
+            "gap": 6,
+            "justifyContent": "center",
+            "minHeight": 48,
+            "opacity": 1,
+            "paddingHorizontal": 18,
+          },
+          undefined,
+        ]
+      }
+      testID="button-Save and send"
     >
-      <View
-        accessibilityRole="button"
-        accessibilityState={
-          {
-            "busy": undefined,
-            "checked": undefined,
-            "disabled": false,
-            "expanded": undefined,
-            "selected": undefined,
-          }
-        }
-        accessibilityValue={
-          {
-            "max": undefined,
-            "min": undefined,
-            "now": undefined,
-            "text": undefined,
-          }
-        }
-        accessible={true}
-        collapsable={false}
-        focusable={true}
-        onBlur={[Function]}
-        onClick={[Function]}
-        onFocus={[Function]}
-        onResponderGrant={[Function]}
-        onResponderMove={[Function]}
-        onResponderRelease={[Function]}
-        onResponderTerminate={[Function]}
-        onResponderTerminationRequest={[Function]}
-        onStartShouldSetResponder={[Function]}
+      <Text
+        maxFontSizeMultiplier={2}
         style={
           [
             {
-              "alignItems": "center",
-              "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
-              "borderRadius": 999,
-              "borderWidth": 1,
-              "flexBasis": 0,
-              "flexDirection": "row",
-              "flexGrow": 1,
-              "gap": 6,
-              "justifyContent": "center",
-              "minHeight": 48,
-              "opacity": 1,
-              "paddingHorizontal": 18,
+              "fontSize": 16,
+              "fontWeight": "500",
+              "lineHeight": 24,
             },
-            undefined,
+            {
+              "color": "#FFFFFF",
+            },
+            false,
+            {
+              "fontWeight": "600",
+              "textAlign": "center",
+            },
           ]
         }
-        testID="button-Edit steps"
       >
+        Save and send
+      </Text>
+    </View>
+  </View>
+</RCTScrollView>
+`;
+
+exports[`snapshot: the editor with the target picker open on android: editor-target-android 1`] = `
+<RCTScrollView
+  contentContainerStyle={
+    {
+      "alignSelf": "center",
+      "gap": 12,
+      "maxWidth": 680,
+      "padding": 16,
+      "width": "100%",
+    }
+  }
+  contentInsetAdjustmentBehavior="automatic"
+  keyboardShouldPersistTaps="handled"
+  style={
+    {
+      "backgroundColor": "#161614",
+      "flex": 1,
+    }
+  }
+  testID="builder"
+>
+  <View>
+    <View
+      accessibilityLabel="5 × 1 km at threshold. 9.9 km · about 53 min"
+      accessibilityLiveRegion="polite"
+      accessible={true}
+      style={
+        {
+          "gap": 4,
+        }
+      }
+      testID="totals"
+    >
+      <View
+        style={
+          {
+            "alignItems": "center",
+            "alignSelf": "flex-start",
+            "backgroundColor": "#2C2B28",
+            "borderRadius": 7,
+            "flexDirection": "row",
+            "gap": 6,
+            "minHeight": 24,
+            "paddingLeft": 7,
+            "paddingRight": 9,
+          }
+        }
+      >
+        <View
+          style={
+            {
+              "backgroundColor": "#E07AA8",
+              "borderColor": "#9A9993",
+              "borderRadius": 3,
+              "borderWidth": 0,
+              "height": 9,
+              "width": 9,
+            }
+          }
+        />
         <Text
           maxFontSizeMultiplier={2}
           style={
             [
               {
-                "fontSize": 16,
+                "fontSize": 11,
                 "fontWeight": "500",
-                "lineHeight": 24,
+                "lineHeight": 16,
               },
               {
                 "color": "#F4F3EE",
@@ -1646,23 +2112,81 @@ exports[`snapshot: the builder on android: builder-android 1`] = `
               false,
               {
                 "fontWeight": "600",
-                "textAlign": "center",
               },
             ]
           }
         >
-          Edit steps
+          Intervals
         </Text>
       </View>
+      <Text
+        maxFontSizeMultiplier={2}
+        style={
+          [
+            {
+              "fontSize": 22,
+              "lineHeight": 28,
+            },
+            {
+              "color": "#F4F3EE",
+            },
+            {
+              "fontVariant": [
+                "tabular-nums",
+              ],
+            },
+            undefined,
+          ]
+        }
+      >
+        5 × 1 km at threshold
+      </Text>
+      <Text
+        maxFontSizeMultiplier={2}
+        style={
+          [
+            {
+              "fontSize": 14,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#E2E1DB",
+            },
+            {
+              "fontVariant": [
+                "tabular-nums",
+              ],
+            },
+            undefined,
+          ]
+        }
+        testID="estimate"
+      >
+        9.9 km · about 53 min
+      </Text>
+    </View>
+    <View
+      accessibilityLabel="Type"
+      accessibilityRole="radiogroup"
+      style={
+        {
+          "columnGap": 8,
+          "flexDirection": "row",
+          "flexWrap": "wrap",
+        }
+      }
+      testID="type-chips"
+    >
       <View
-        accessibilityRole="button"
+        accessibilityLabel="Easy"
+        accessibilityRole="radio"
         accessibilityState={
           {
             "busy": undefined,
             "checked": undefined,
-            "disabled": false,
+            "disabled": undefined,
             "expanded": undefined,
-            "selected": undefined,
+            "selected": false,
           }
         }
         accessibilityValue={
@@ -1686,50 +2210,2794 @@ exports[`snapshot: the builder on android: builder-android 1`] = `
         onResponderTerminationRequest={[Function]}
         onStartShouldSetResponder={[Function]}
         style={
-          [
+          {
+            "justifyContent": "center",
+            "minHeight": 48,
+          }
+        }
+        testID="type-easy"
+      >
+        <View
+          style={
             {
-              "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
+              "backgroundColor": "transparent",
+              "borderColor": "#A6A59F",
               "borderRadius": 999,
               "borderWidth": 1,
-              "flexBasis": 0,
-              "flexDirection": "row",
-              "flexGrow": 1,
-              "gap": 6,
               "justifyContent": "center",
-              "minHeight": 48,
-              "opacity": 1,
-              "paddingHorizontal": 18,
-            },
-            undefined,
-          ]
+              "minHeight": 32,
+              "paddingHorizontal": 14,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 14,
+                  "lineHeight": 20,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                {
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                },
+                {
+                  "fontWeight": "600",
+                },
+              ]
+            }
+          >
+            Easy
+          </Text>
+        </View>
+      </View>
+      <View
+        accessibilityLabel="Tempo"
+        accessibilityRole="radio"
+        accessibilityState={
+          {
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": undefined,
+            "expanded": undefined,
+            "selected": false,
+          }
         }
-        testID="button-Save and send"
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+        style={
+          {
+            "justifyContent": "center",
+            "minHeight": 48,
+          }
+        }
+        testID="type-tempo"
+      >
+        <View
+          style={
+            {
+              "backgroundColor": "transparent",
+              "borderColor": "#A6A59F",
+              "borderRadius": 999,
+              "borderWidth": 1,
+              "justifyContent": "center",
+              "minHeight": 32,
+              "paddingHorizontal": 14,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 14,
+                  "lineHeight": 20,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                {
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                },
+                {
+                  "fontWeight": "600",
+                },
+              ]
+            }
+          >
+            Tempo
+          </Text>
+        </View>
+      </View>
+      <View
+        accessibilityLabel="Intervals"
+        accessibilityRole="radio"
+        accessibilityState={
+          {
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": undefined,
+            "expanded": undefined,
+            "selected": true,
+          }
+        }
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+        style={
+          {
+            "justifyContent": "center",
+            "minHeight": 48,
+          }
+        }
+        testID="type-intervals"
+      >
+        <View
+          style={
+            {
+              "backgroundColor": "#F4F3EE",
+              "borderColor": "#F4F3EE",
+              "borderRadius": 999,
+              "borderWidth": 1,
+              "justifyContent": "center",
+              "minHeight": 32,
+              "paddingHorizontal": 14,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 14,
+                  "lineHeight": 20,
+                },
+                {
+                  "color": "#161614",
+                },
+                {
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                },
+                {
+                  "fontWeight": "600",
+                },
+              ]
+            }
+          >
+            Intervals
+          </Text>
+        </View>
+      </View>
+      <View
+        accessibilityLabel="Long"
+        accessibilityRole="radio"
+        accessibilityState={
+          {
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": undefined,
+            "expanded": undefined,
+            "selected": false,
+          }
+        }
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+        style={
+          {
+            "justifyContent": "center",
+            "minHeight": 48,
+          }
+        }
+        testID="type-long"
+      >
+        <View
+          style={
+            {
+              "backgroundColor": "transparent",
+              "borderColor": "#A6A59F",
+              "borderRadius": 999,
+              "borderWidth": 1,
+              "justifyContent": "center",
+              "minHeight": 32,
+              "paddingHorizontal": 14,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 14,
+                  "lineHeight": 20,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                {
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                },
+                {
+                  "fontWeight": "600",
+                },
+              ]
+            }
+          >
+            Long
+          </Text>
+        </View>
+      </View>
+      <View
+        accessibilityLabel="Strides"
+        accessibilityRole="radio"
+        accessibilityState={
+          {
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": undefined,
+            "expanded": undefined,
+            "selected": false,
+          }
+        }
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+        style={
+          {
+            "justifyContent": "center",
+            "minHeight": 48,
+          }
+        }
+        testID="type-strides"
+      >
+        <View
+          style={
+            {
+              "backgroundColor": "transparent",
+              "borderColor": "#A6A59F",
+              "borderRadius": 999,
+              "borderWidth": 1,
+              "justifyContent": "center",
+              "minHeight": 32,
+              "paddingHorizontal": 14,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 14,
+                  "lineHeight": 20,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                {
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                },
+                {
+                  "fontWeight": "600",
+                },
+              ]
+            }
+          >
+            Strides
+          </Text>
+        </View>
+      </View>
+      <View
+        accessibilityLabel="Hills"
+        accessibilityRole="radio"
+        accessibilityState={
+          {
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": undefined,
+            "expanded": undefined,
+            "selected": false,
+          }
+        }
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+        style={
+          {
+            "justifyContent": "center",
+            "minHeight": 48,
+          }
+        }
+        testID="type-hills"
+      >
+        <View
+          style={
+            {
+              "backgroundColor": "transparent",
+              "borderColor": "#A6A59F",
+              "borderRadius": 999,
+              "borderWidth": 1,
+              "justifyContent": "center",
+              "minHeight": 32,
+              "paddingHorizontal": 14,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 14,
+                  "lineHeight": 20,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                {
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                },
+                {
+                  "fontWeight": "600",
+                },
+              ]
+            }
+          >
+            Hills
+          </Text>
+        </View>
+      </View>
+    </View>
+    <View
+      style={
+        [
+          {
+            "backgroundColor": "#222220",
+            "borderColor": "#3A3936",
+            "borderRadius": 12,
+            "borderWidth": 1,
+            "gap": 8,
+            "padding": 14,
+          },
+          {
+            "gap": 0,
+            "paddingVertical": 8,
+          },
+        ]
+      }
+      testID="editor-steps"
+    >
+      <View
+        style={
+          {
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 1,
+            "gap": 2,
+            "paddingVertical": 6,
+          }
+        }
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "600",
+                "letterSpacing": 0.6,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              },
+              {
+                "color": "#A6A59F",
+              },
+              false,
+              undefined,
+            ]
+          }
+        >
+          Warm-up
+        </Text>
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "columnGap": 8,
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+            }
+          }
+        >
+          <View
+            accessibilityHint="Opens the picker"
+            accessibilityLabel="Warm-up length: 10 min"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": false,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="chip-warmup.length"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#2C2B28",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 18,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                10 min
+              </Text>
+            </View>
+          </View>
+          <View
+            accessibilityHint="Opens the picker"
+            accessibilityLabel="Warm-up target: Easy, 5:39 to 6:23 per km"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": false,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="chip-warmup.target"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#2C2B28",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 18,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                Easy
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 11,
+                      "fontWeight": "500",
+                      "lineHeight": 16,
+                    },
+                    {
+                      "color": "#A6A59F",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                5:39–6:23 /km
+              </Text>
+            </View>
+          </View>
+          <View
+            accessibilityLabel="Remove warm-up"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              [
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "transparent",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 999,
+                  "borderWidth": 1,
+                  "flexBasis": "auto",
+                  "flexDirection": "row",
+                  "flexGrow": 0,
+                  "gap": 6,
+                  "justifyContent": "center",
+                  "minHeight": 48,
+                  "opacity": 1,
+                  "paddingHorizontal": 14,
+                },
+                undefined,
+              ]
+            }
+            testID="remove-warmup"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 14,
+                    "lineHeight": 20,
+                  },
+                  {
+                    "color": "#F4F3EE",
+                  },
+                  false,
+                  {
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Remove
+            </Text>
+          </View>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 1,
+            "gap": 2,
+            "paddingVertical": 6,
+          }
+        }
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "600",
+                "letterSpacing": 0.6,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              },
+              {
+                "color": "#A6A59F",
+              },
+              false,
+              undefined,
+            ]
+          }
+        >
+          Reps
+        </Text>
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "columnGap": 8,
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+            }
+          }
+        >
+          <View
+            accessibilityHint="Opens the picker"
+            accessibilityLabel="Reps: 5 ×"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": false,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="chip-reps"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#2C2B28",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 18,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                5 ×
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 1,
+            "gap": 2,
+            "paddingVertical": 6,
+          }
+        }
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "600",
+                "letterSpacing": 0.6,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              },
+              {
+                "color": "#A6A59F",
+              },
+              false,
+              undefined,
+            ]
+          }
+        >
+          Each rep
+        </Text>
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "columnGap": 8,
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+            }
+          }
+        >
+          <View
+            accessibilityHint="Opens the picker"
+            accessibilityLabel="Rep length: 1 km"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": false,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="chip-rep.length"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#2C2B28",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 18,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                1 km
+              </Text>
+            </View>
+          </View>
+          <View
+            accessibilityHint="Closes the picker"
+            accessibilityLabel="Rep target: Threshold, 4:32 to 4:37 per km"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": true,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="chip-rep.target"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#4A4844",
+                  "borderColor": "#F4F3EE",
+                  "borderRadius": 18,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                Threshold
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 11,
+                      "fontWeight": "500",
+                      "lineHeight": 16,
+                    },
+                    {
+                      "color": "#A6A59F",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                4:32–4:37 /km
+              </Text>
+            </View>
+          </View>
+        </View>
+        <View
+          accessibilityLabel="rep target"
+          style={
+            {
+              "backgroundColor": "#2C2B28",
+              "borderRadius": 12,
+              "gap": 10,
+              "padding": 12,
+            }
+          }
+          testID="picker-rep-target"
+        >
+          <View
+            accessibilityLabel="rep target"
+            accessibilityRole="radiogroup"
+          >
+            <View
+              accessibilityLabel="Easy, 5:39 to 6:23 per km"
+              accessibilityRole="radio"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": undefined,
+                  "expanded": undefined,
+                  "selected": false,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "alignItems": "center",
+                  "flexDirection": "row",
+                  "gap": 12,
+                  "minHeight": 48,
+                  "paddingVertical": 6,
+                }
+              }
+              testID="rep-target-easy"
+            >
+              <View
+                style={
+                  {
+                    "flex": 1,
+                  }
+                }
+              >
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 14,
+                        "lineHeight": 20,
+                      },
+                      {
+                        "color": "#F4F3EE",
+                      },
+                      false,
+                      {
+                        "fontWeight": "600",
+                      },
+                    ]
+                  }
+                >
+                  Easy
+                </Text>
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 12,
+                        "lineHeight": 16,
+                      },
+                      {
+                        "color": "#A6A59F",
+                      },
+                      {
+                        "fontVariant": [
+                          "tabular-nums",
+                        ],
+                      },
+                      undefined,
+                    ]
+                  }
+                >
+                  5:39–6:23 /km
+                </Text>
+              </View>
+              <View
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "transparent",
+                    "borderColor": "#A6A59F",
+                    "borderRadius": 11,
+                    "borderWidth": 2,
+                    "height": 22,
+                    "justifyContent": "center",
+                    "width": 22,
+                  }
+                }
+              />
+            </View>
+            <View
+              accessibilityLabel="Marathon, 4:51 to 4:57 per km"
+              accessibilityRole="radio"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": undefined,
+                  "expanded": undefined,
+                  "selected": false,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "alignItems": "center",
+                  "flexDirection": "row",
+                  "gap": 12,
+                  "minHeight": 48,
+                  "paddingVertical": 6,
+                }
+              }
+              testID="rep-target-marathon"
+            >
+              <View
+                style={
+                  {
+                    "flex": 1,
+                  }
+                }
+              >
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 14,
+                        "lineHeight": 20,
+                      },
+                      {
+                        "color": "#F4F3EE",
+                      },
+                      false,
+                      {
+                        "fontWeight": "600",
+                      },
+                    ]
+                  }
+                >
+                  Marathon
+                </Text>
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 12,
+                        "lineHeight": 16,
+                      },
+                      {
+                        "color": "#A6A59F",
+                      },
+                      {
+                        "fontVariant": [
+                          "tabular-nums",
+                        ],
+                      },
+                      undefined,
+                    ]
+                  }
+                >
+                  4:51–4:57 /km
+                </Text>
+              </View>
+              <View
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "transparent",
+                    "borderColor": "#A6A59F",
+                    "borderRadius": 11,
+                    "borderWidth": 2,
+                    "height": 22,
+                    "justifyContent": "center",
+                    "width": 22,
+                  }
+                }
+              />
+            </View>
+            <View
+              accessibilityLabel="Threshold, 4:32 to 4:37 per km"
+              accessibilityRole="radio"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": undefined,
+                  "expanded": undefined,
+                  "selected": true,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "alignItems": "center",
+                  "flexDirection": "row",
+                  "gap": 12,
+                  "minHeight": 48,
+                  "paddingVertical": 6,
+                }
+              }
+              testID="rep-target-threshold"
+            >
+              <View
+                style={
+                  {
+                    "flex": 1,
+                  }
+                }
+              >
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 14,
+                        "lineHeight": 20,
+                      },
+                      {
+                        "color": "#F4F3EE",
+                      },
+                      false,
+                      {
+                        "fontWeight": "600",
+                      },
+                    ]
+                  }
+                >
+                  Threshold
+                </Text>
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 12,
+                        "lineHeight": 16,
+                      },
+                      {
+                        "color": "#A6A59F",
+                      },
+                      {
+                        "fontVariant": [
+                          "tabular-nums",
+                        ],
+                      },
+                      undefined,
+                    ]
+                  }
+                >
+                  4:32–4:37 /km
+                </Text>
+              </View>
+              <View
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "#F4F3EE",
+                    "borderColor": "#F4F3EE",
+                    "borderRadius": 11,
+                    "borderWidth": 2,
+                    "height": 22,
+                    "justifyContent": "center",
+                    "width": 22,
+                  }
+                }
+              >
+                <View
+                  accessible={false}
+                  collapsable={false}
+                  importantForAccessibility="no-hide-descendants"
+                  style={
+                    [
+                      {
+                        "height": 24,
+                        "width": 24,
+                      },
+                      undefined,
+                    ]
+                  }
+                >
+                  <Text
+                    aria-hidden={true}
+                    style={
+                      {
+                        "color": "#161614",
+                        "fontFamily": "MaterialSymbols_400Regular",
+                        "fontSize": 24,
+                        "lineHeight": 24,
+                      }
+                    }
+                  >
+                    
+                  </Text>
+                </View>
+              </View>
+            </View>
+            <View
+              accessibilityLabel="Interval, 4:11 to 4:19 per km"
+              accessibilityRole="radio"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": undefined,
+                  "expanded": undefined,
+                  "selected": false,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "alignItems": "center",
+                  "flexDirection": "row",
+                  "gap": 12,
+                  "minHeight": 48,
+                  "paddingVertical": 6,
+                }
+              }
+              testID="rep-target-interval"
+            >
+              <View
+                style={
+                  {
+                    "flex": 1,
+                  }
+                }
+              >
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 14,
+                        "lineHeight": 20,
+                      },
+                      {
+                        "color": "#F4F3EE",
+                      },
+                      false,
+                      {
+                        "fontWeight": "600",
+                      },
+                    ]
+                  }
+                >
+                  Interval
+                </Text>
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 12,
+                        "lineHeight": 16,
+                      },
+                      {
+                        "color": "#A6A59F",
+                      },
+                      {
+                        "fontVariant": [
+                          "tabular-nums",
+                        ],
+                      },
+                      undefined,
+                    ]
+                  }
+                >
+                  4:11–4:19 /km
+                </Text>
+              </View>
+              <View
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "transparent",
+                    "borderColor": "#A6A59F",
+                    "borderRadius": 11,
+                    "borderWidth": 2,
+                    "height": 22,
+                    "justifyContent": "center",
+                    "width": 22,
+                  }
+                }
+              />
+            </View>
+            <View
+              accessibilityLabel="Rep, 4:00 to 4:04 per km"
+              accessibilityRole="radio"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": undefined,
+                  "expanded": undefined,
+                  "selected": false,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "alignItems": "center",
+                  "flexDirection": "row",
+                  "gap": 12,
+                  "minHeight": 48,
+                  "paddingVertical": 6,
+                }
+              }
+              testID="rep-target-rep"
+            >
+              <View
+                style={
+                  {
+                    "flex": 1,
+                  }
+                }
+              >
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 14,
+                        "lineHeight": 20,
+                      },
+                      {
+                        "color": "#F4F3EE",
+                      },
+                      false,
+                      {
+                        "fontWeight": "600",
+                      },
+                    ]
+                  }
+                >
+                  Rep
+                </Text>
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 12,
+                        "lineHeight": 16,
+                      },
+                      {
+                        "color": "#A6A59F",
+                      },
+                      {
+                        "fontVariant": [
+                          "tabular-nums",
+                        ],
+                      },
+                      undefined,
+                    ]
+                  }
+                >
+                  4:00–4:04 /km
+                </Text>
+              </View>
+              <View
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "transparent",
+                    "borderColor": "#A6A59F",
+                    "borderRadius": 11,
+                    "borderWidth": 2,
+                    "height": 22,
+                    "justifyContent": "center",
+                    "width": 22,
+                  }
+                }
+              />
+            </View>
+            <View
+              accessibilityLabel="Heart rate"
+              accessibilityRole="radio"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": undefined,
+                  "expanded": undefined,
+                  "selected": false,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "alignItems": "center",
+                  "flexDirection": "row",
+                  "gap": 12,
+                  "minHeight": 48,
+                  "paddingVertical": 6,
+                }
+              }
+              testID="rep-target-hr"
+            >
+              <View
+                style={
+                  {
+                    "flex": 1,
+                  }
+                }
+              >
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 14,
+                        "lineHeight": 20,
+                      },
+                      {
+                        "color": "#F4F3EE",
+                      },
+                      false,
+                      {
+                        "fontWeight": "600",
+                      },
+                    ]
+                  }
+                >
+                  Heart rate
+                </Text>
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 12,
+                        "lineHeight": 16,
+                      },
+                      {
+                        "color": "#A6A59F",
+                      },
+                      {
+                        "fontVariant": [
+                          "tabular-nums",
+                        ],
+                      },
+                      undefined,
+                    ]
+                  }
+                >
+                  beats a minute
+                </Text>
+              </View>
+              <View
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "transparent",
+                    "borderColor": "#A6A59F",
+                    "borderRadius": 11,
+                    "borderWidth": 2,
+                    "height": 22,
+                    "justifyContent": "center",
+                    "width": 22,
+                  }
+                }
+              />
+            </View>
+            <View
+              accessibilityLabel="Custom pace"
+              accessibilityRole="radio"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": undefined,
+                  "expanded": undefined,
+                  "selected": false,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "alignItems": "center",
+                  "flexDirection": "row",
+                  "gap": 12,
+                  "minHeight": 48,
+                  "paddingVertical": 6,
+                }
+              }
+              testID="rep-target-pace"
+            >
+              <View
+                style={
+                  {
+                    "flex": 1,
+                  }
+                }
+              >
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 14,
+                        "lineHeight": 20,
+                      },
+                      {
+                        "color": "#F4F3EE",
+                      },
+                      false,
+                      {
+                        "fontWeight": "600",
+                      },
+                    ]
+                  }
+                >
+                  Custom pace
+                </Text>
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 12,
+                        "lineHeight": 16,
+                      },
+                      {
+                        "color": "#A6A59F",
+                      },
+                      {
+                        "fontVariant": [
+                          "tabular-nums",
+                        ],
+                      },
+                      undefined,
+                    ]
+                  }
+                >
+                  min:sec per km
+                </Text>
+              </View>
+              <View
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "transparent",
+                    "borderColor": "#A6A59F",
+                    "borderRadius": 11,
+                    "borderWidth": 2,
+                    "height": 22,
+                    "justifyContent": "center",
+                    "width": 22,
+                  }
+                }
+              />
+            </View>
+            <View
+              accessibilityLabel="By feel, no alert on the watch"
+              accessibilityRole="radio"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": undefined,
+                  "expanded": undefined,
+                  "selected": false,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "alignItems": "center",
+                  "flexDirection": "row",
+                  "gap": 12,
+                  "minHeight": 48,
+                  "paddingVertical": 6,
+                }
+              }
+              testID="rep-target-feel"
+            >
+              <View
+                style={
+                  {
+                    "flex": 1,
+                  }
+                }
+              >
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 14,
+                        "lineHeight": 20,
+                      },
+                      {
+                        "color": "#F4F3EE",
+                      },
+                      false,
+                      {
+                        "fontWeight": "600",
+                      },
+                    ]
+                  }
+                >
+                  By feel
+                </Text>
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    [
+                      {
+                        "fontSize": 12,
+                        "lineHeight": 16,
+                      },
+                      {
+                        "color": "#A6A59F",
+                      },
+                      {
+                        "fontVariant": [
+                          "tabular-nums",
+                        ],
+                      },
+                      undefined,
+                    ]
+                  }
+                >
+                  no alert on the watch
+                </Text>
+              </View>
+              <View
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "transparent",
+                    "borderColor": "#A6A59F",
+                    "borderRadius": 11,
+                    "borderWidth": 2,
+                    "height": 22,
+                    "justifyContent": "center",
+                    "width": 22,
+                  }
+                }
+              />
+            </View>
+          </View>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#A6A59F",
+                },
+                false,
+                undefined,
+              ]
+            }
+          >
+            A range under 10 seconds goes to the watch as its middle, 5 seconds either side.
+          </Text>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 1,
+            "gap": 2,
+            "paddingVertical": 6,
+          }
+        }
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "600",
+                "letterSpacing": 0.6,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              },
+              {
+                "color": "#A6A59F",
+              },
+              false,
+              undefined,
+            ]
+          }
+        >
+          Recovery
+        </Text>
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "columnGap": 8,
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+            }
+          }
+        >
+          <View
+            accessibilityHint="Opens the picker"
+            accessibilityLabel="Recovery: 2 min jog"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": false,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="chip-recovery.length"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#2C2B28",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 18,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                2 min jog
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 1,
+            "gap": 2,
+            "paddingVertical": 6,
+          }
+        }
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "600",
+                "letterSpacing": 0.6,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              },
+              {
+                "color": "#A6A59F",
+              },
+              false,
+              undefined,
+            ]
+          }
+        >
+          Cool-down
+        </Text>
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "columnGap": 8,
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+            }
+          }
+        >
+          <View
+            accessibilityHint="Opens the picker"
+            accessibilityLabel="Cool-down length: 10 min"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": false,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="chip-cooldown.length"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#2C2B28",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 18,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                10 min
+              </Text>
+            </View>
+          </View>
+          <View
+            accessibilityHint="Opens the picker"
+            accessibilityLabel="Cool-down target: Easy, 5:39 to 6:23 per km"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": false,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="chip-cooldown.target"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#2C2B28",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 18,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "paddingHorizontal": 14,
+                  "paddingVertical": 4,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                Easy
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 11,
+                      "fontWeight": "500",
+                      "lineHeight": 16,
+                    },
+                    {
+                      "color": "#A6A59F",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                5:39–6:23 /km
+              </Text>
+            </View>
+          </View>
+          <View
+            accessibilityLabel="Remove cool-down"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              [
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "transparent",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 999,
+                  "borderWidth": 1,
+                  "flexBasis": "auto",
+                  "flexDirection": "row",
+                  "flexGrow": 0,
+                  "gap": 6,
+                  "justifyContent": "center",
+                  "minHeight": 48,
+                  "opacity": 1,
+                  "paddingHorizontal": 14,
+                },
+                undefined,
+              ]
+            }
+            testID="remove-cooldown"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 14,
+                    "lineHeight": 20,
+                  },
+                  {
+                    "color": "#F4F3EE",
+                  },
+                  false,
+                  {
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Remove
+            </Text>
+          </View>
+        </View>
+      </View>
+    </View>
+    <Text
+      maxFontSizeMultiplier={2}
+      style={
+        [
+          {
+            "fontSize": 12,
+            "lineHeight": 16,
+          },
+          {
+            "color": "#A6A59F",
+          },
+          {
+            "fontVariant": [
+              "tabular-nums",
+            ],
+          },
+          undefined,
+        ]
+      }
+      testID="paces"
+    >
+      Paces from a 10K of 45:00. Yours come with your plan.
+    </Text>
+    <View
+      style={
+        {
+          "gap": 4,
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "gap": 12,
+          }
+        }
       >
         <Text
           maxFontSizeMultiplier={2}
           style={
             [
               {
-                "fontSize": 16,
-                "fontWeight": "500",
-                "lineHeight": 24,
+                "fontSize": 14,
+                "lineHeight": 20,
               },
               {
-                "color": "#FFFFFF",
+                "color": "#F4F3EE",
               },
               false,
               {
                 "fontWeight": "600",
-                "textAlign": "center",
               },
             ]
           }
         >
-          Save and send
+          Day
         </Text>
+        <View
+          accessibilityLabel="Day"
+          accessibilityRole="radiogroup"
+          style={
+            {
+              "columnGap": 8,
+              "flex": 1,
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+            }
+          }
+        >
+          <View
+            accessibilityLabel="Fri 27 Nov"
+            accessibilityRole="radio"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": true,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="day-2026-11-27"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#F4F3EE",
+                  "borderColor": "#F4F3EE",
+                  "borderRadius": 999,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 32,
+                  "paddingHorizontal": 14,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#161614",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                Fri 27 Nov
+              </Text>
+            </View>
+          </View>
+          <View
+            accessibilityLabel="Pick"
+            accessibilityRole="radio"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": false,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "justifyContent": "center",
+                "minHeight": 48,
+              }
+            }
+            testID="day-pick"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "transparent",
+                  "borderColor": "#A6A59F",
+                  "borderRadius": 999,
+                  "borderWidth": 1,
+                  "justifyContent": "center",
+                  "minHeight": 32,
+                  "paddingHorizontal": 14,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 14,
+                      "lineHeight": 20,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                Pick
+              </Text>
+            </View>
+          </View>
+        </View>
       </View>
+    </View>
+    <View
+      accessibilityRole="button"
+      accessibilityState={
+        {
+          "busy": undefined,
+          "checked": undefined,
+          "disabled": undefined,
+          "expanded": undefined,
+          "selected": undefined,
+        }
+      }
+      accessibilityValue={
+        {
+          "max": undefined,
+          "min": undefined,
+          "now": undefined,
+          "text": undefined,
+        }
+      }
+      accessible={true}
+      collapsable={false}
+      focusable={true}
+      onBlur={[Function]}
+      onClick={[Function]}
+      onFocus={[Function]}
+      onResponderGrant={[Function]}
+      onResponderMove={[Function]}
+      onResponderRelease={[Function]}
+      onResponderTerminate={[Function]}
+      onResponderTerminationRequest={[Function]}
+      onStartShouldSetResponder={[Function]}
+      style={
+        [
+          {
+            "alignItems": "center",
+            "backgroundColor": "#DD2C25",
+            "borderColor": "#DD2C25",
+            "borderRadius": 999,
+            "borderWidth": 1,
+            "flexBasis": 0,
+            "flexDirection": "row",
+            "flexGrow": 1,
+            "gap": 6,
+            "justifyContent": "center",
+            "minHeight": 48,
+            "opacity": 1,
+            "paddingHorizontal": 18,
+          },
+          undefined,
+        ]
+      }
+      testID="button-Save and send"
+    >
+      <Text
+        maxFontSizeMultiplier={2}
+        style={
+          [
+            {
+              "fontSize": 16,
+              "fontWeight": "500",
+              "lineHeight": 24,
+            },
+            {
+              "color": "#FFFFFF",
+            },
+            false,
+            {
+              "fontWeight": "600",
+              "textAlign": "center",
+            },
+          ]
+        }
+      >
+        Save and send
+      </Text>
     </View>
   </View>
 </RCTScrollView>

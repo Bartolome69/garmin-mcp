@@ -1,0 +1,22 @@
+# Onboarding · landed · ios
+# /onboarding/landed
+
+## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+image "Done"
+header "Monday’s run is on your watch."
+text "Easy 8 km landed on Forerunner 965 at 12:18. The rest of week 1 is on it too."
+header "Week 1"
+group "Mon 25 Jan, Easy 8 km, Easy · 8 km · 5:10 to 5:20, On your watch · 12:18"
+group "Tue 26 Jan, Easy 8 km, Easy · 8 km · 5:10 to 5:20, On your watch · 12:18"
+group "Wed 27 Jan, Tempo 4 × 8 min, Tempo · 12.8 km, On your watch · 12:18"
+group "Fri 29 Jan, Easy 7 km, Easy · 7 km · 5:10 to 5:20, On your watch · 12:18"
+group "Sun 31 Jan, Long run 17 km, Long · 17 km · 5:10 to 5:20, On your watch · 12:18"
+text "Want a heads-up when sessions land or change?"
+text "Asked now, not at sign-up, because now you know what they’re for."
+button "Not now"
+button "Allow notifications"

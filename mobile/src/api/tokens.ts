@@ -31,6 +31,16 @@ let cache: Tokens | null | undefined;
 let generation = 0;
 let inflight: Promise<Tokens> | null = null;
 
+// Who is told when a runner signs in or out (data/sample.ts decides sample data from it).
+type AuthListener = (signedIn: boolean) => void;
+const listeners = new Set<AuthListener>();
+/** Tells `cb` whenever the phone gains or loses its tokens (sign-in, sign-out, a refusal). Returns how to stop. */
+export function onAuthChange(cb: AuthListener): () => void {
+  listeners.add(cb);
+  return () => { listeners.delete(cb); };
+}
+const announce = (signedIn: boolean) => { for (const cb of [...listeners]) { try { cb(signedIn); } catch { /* a listener never breaks sign-in */ } } };
+
 const read = (k: string) => SecureStore.getItemAsync(k).catch(() => null);
 const write = async (k: string, v: string | null) => {
   if (v == null) await SecureStore.deleteItemAsync(k).catch(() => {});
@@ -61,6 +71,7 @@ export async function setTokens(answer: TokenAnswer, now = Date.now()): Promise<
   await write(ACCESS_KEY, tokens.access);
   await write(REFRESH_KEY, tokens.refresh);
   await write(EXPIRES_KEY, tokens.expiresAt == null ? null : String(tokens.expiresAt));
+  announce(true);
   return tokens;
 }
 
@@ -68,6 +79,7 @@ export async function clearTokens(): Promise<void> {
   generation += 1;
   cache = null;
   await Promise.all([write(ACCESS_KEY, null), write(REFRESH_KEY, null), write(EXPIRES_KEY, null)]);
+  announce(false);
 }
 
 /** Tests only: forget the copy in memory, so the next read goes to the (stand-in) store. */

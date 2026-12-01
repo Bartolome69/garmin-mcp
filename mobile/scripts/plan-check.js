@@ -25,12 +25,15 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { chromium } = require('playwright');
+const { MID_PLAN, pinDay } = require('./pin-day');
 
 const ROOT = path.resolve(process.argv[2] || 'dist');
 const SHOTS = process.argv[3];
 const W = 390, H = 844;
 const ROOM = { iPhone: H - 59 - 96 - 83, Android: H - 40 - 64 - 104 };
 const SESSION_ROOM = H - 59 - 44 - 83; // a pushed screen: the standard bar, not the large title
+const addDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const mondayOf = (iso) => addDays(iso, -((new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7));
 const FAB = { bottom: 16, height: 56 };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.json': 'application/json' };
 
@@ -55,7 +58,8 @@ const check = (ok, words) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${words}`
   const base = `http://localhost:${server.address().port}`;
   const browser = await chromium.launch();
   for (const scheme of ['dark', 'light']) {
-    const page = await browser.newPage({ viewport: { width: W, height: H }, colorScheme: scheme, deviceScaleFactor: SHOTS ? 2 : 1 });
+    const page = await browser.newPage({ viewport: { width: W, height: H }, colorScheme: scheme, deviceScaleFactor: SHOTS ? 2 : 1, timezoneId: 'UTC' });
+    await pinDay(page, MID_PLAN);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const box = async (id) => page.locator(`[data-testid="${id}"]`).first().boundingBox();
@@ -65,11 +69,17 @@ const check = (ok, words) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${words}`
     await page.waitForSelector('[data-testid="week-title"]', { timeout: 20000 });
     await page.waitForTimeout(600);
     const title = (await page.locator('[data-testid="week-title"]').first().textContent()).trim();
-    check(title === 'Week 4 · Base', `${scheme}: opens on this week ("${title}")`);
+    // The sample is dated from the device's day: this week is "Week 7 · Build" in the plan, "This week" before it starts.
+    check(/^(Week \d+ · \w+|This week)$/.test(title), `${scheme}: opens on this week ("${title}")`);
 
     const tabs = await box('plan-tabs');
-    const firstRow = await box('row-2026-11-23-rest');
-    const lastRow = await box('row-2026-11-29-long');
+    // This week's seven days, Monday to Sunday, by their dates (a row's id is row-<date>-<type>, or row-empty-<date>): the pager keeps the week before drawn beside this one
+    // (off the screen to the left), so "the first seven rows" are last week's.
+    const monday = mondayOf(MID_PLAN);
+    const week = Array.from({ length: 7 }, (_, i) => page.locator(`[data-testid^="row-${addDays(monday, i)}"], [data-testid="row-empty-${addDays(monday, i)}"]`).first());
+    check((await Promise.all(week.map((r) => r.count()))).every((n) => n === 1), `${scheme}: the week has seven rows (${monday} to ${addDays(monday, 6)})`);
+    const firstRow = await week[0].boundingBox();
+    const lastRow = await week[6].boundingBox();
     const life = await box('button-Life happened');
     const plan = await box('plan');
     const rowsEnd = Math.round(lastRow.y + lastRow.height - tabs.y);
@@ -99,13 +109,17 @@ const check = (ok, words) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${words}`
     check(!(await page.locator('[data-testid="fab-New workout"]').count()), `${scheme}: no FAB on Trends`);
 
     // A 10-rep session fits without scrolling.
-    await page.goto(`${base}/plan/session/2026-12-02-intervals`);
+    // Today's planned session (not a rest day, not a run already done).
+    await page.goto(`${base}/plan`);
+    await page.waitForSelector('[data-testid="week-title"]', { timeout: 20000 });
+    // (This week's: the pager keeps last week drawn beside it, whose first session is a run already done.)
+    await page.locator(`[data-testid^="open-${MID_PLAN}-"]:not([data-testid*="-rest"])`).first().dispatchEvent('click');
     await page.waitForSelector('[data-testid="steps"]', { timeout: 20000 });
     await page.waitForTimeout(400);
     const session = await box('session');
     const last = await box('button-Skip');
     const sessionEnd = Math.round(last.y + last.height - session.y);
-    check(sessionEnd <= SESSION_ROOM, `${scheme}: 10 × 400 m ends ${sessionEnd} pt below the top of the screen's content; room on an iPhone: ${SESSION_ROOM} pt`);
+    check(sessionEnd <= SESSION_ROOM, `${scheme}: a session's steps end ${sessionEnd} pt below the top of the screen's content; room on an iPhone: ${SESSION_ROOM} pt`);
     await shot('session');
 
     check(!errors.length, `${scheme}: no page errors${errors.length ? `: ${errors.join('; ')}` : ''}`);

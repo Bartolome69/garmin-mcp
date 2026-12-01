@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { Alert, Platform, useWindowDimensions, View } from 'react-native';
 
 import { freshness } from '../../../data/freshness';
-import { sampleData } from '../../../data/sample';
 import { useToday } from '../../../features/today/TodayProvider';
 import { TodayEmpty, TodayView, type TodayActions } from '../../../features/today/TodayView';
+import { fillProposal } from '../../../features/onboarding/week1';
 import { applyToToday } from '../../../features/watch/apply';
 import { useWatch } from '../../../features/watch/WatchProvider';
 import { useFlags } from '../../../flags/FlagsProvider';
@@ -40,7 +40,9 @@ export default function TodayScreen() {
     how: () => router.push({ pathname: '/today/readiness', params: { signal: data!.readiness.signals.find((s) => s.status === 'low')?.key ?? 'sleep' } }),
     recommended: async () => {
       if (data!.readiness.recommended.kind !== 'easier') {
+        // Go as planned: the session; with nothing planned, the other ways to spend the day.
         if (data!.session) router.push({ pathname: '/plan/session/[id]', params: { id: data!.session.id } });
+        else router.push('/today/options');
         return;
       }
       try {
@@ -53,14 +55,21 @@ export default function TodayScreen() {
     options: () => router.push('/today/options'),
     askWhy: () => router.push({ pathname: '/coach', params: { about: 'readiness', date: data!.date, label: data!.readiness.word ?? '' } }),
     openSession: () => data?.session && router.push({ pathname: '/plan/session/[id]', params: { id: data!.session.id } }),
+    // Offers this week's sessions until the plan starts: staged for the confirm, never sent from here.
+    fillWeek: () => {
+      if (!data?.planStart) return;
+      const p = fillProposal(data.planStart);
+      watch.stage(p);
+      router.push({ pathname: '/today/new-week', params: { id: p.id } });
+    },
     openRun: (id) => router.push({ pathname: '/today/run/[id]', params: { id } }),
     refresh,
   });
 
-  if (!data) return <TodayEmpty error={error} failure={today.failure} onRetry={refresh} />;
+  if (!data) return <TodayEmpty error={error} failure={today.failure} provider={today.provider} onRetry={refresh} />;
   return (
     <>
-      {Platform.OS === 'android' && fresh?.stale && !sampleData() ? (
+      {Platform.OS === 'android' && fresh?.stale ? (
         <Stack.Screen options={{ headerRight: () => (
           <View accessible accessibilityLabel={fresh.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 4 }}>
             <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.text2 }} />
@@ -77,8 +86,8 @@ export default function TodayScreen() {
         refreshing={refreshing}
         error={error}
         actions={actions}
-        sample={sampleData()}
         failure={today.failure}
+        provider={today.provider}
       />
     </>
   );

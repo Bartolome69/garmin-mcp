@@ -13,15 +13,16 @@ jest.mock('expo-secure-store', () => ({
 import { API_BASE, clientConfig, getJson, ReconnectNeeded } from './client';
 import { forgetTokenCache } from './tokens';
 import { setChannelForTests, setDevBuildForTests } from '../data/sample';
+import { localToday } from '../data/today';
 import CONNECTIONS from '../features/connections/connections.fixture.json';
 import { fetchConnections, sendChanges } from '../features/connections/source';
 import { importRuns, makePlan, CASES as ONBOARDING } from '../features/onboarding/source';
-import { PERSONA_PLAN } from '../features/plan/fixture';
+import { PERSONA_PLAN } from '../testing/persona/plan';
 import { planSource } from '../features/plan/source';
 import { fetchEntitlement } from '../features/plus/source';
 import RUNS from '../features/run/runs.fixture.json';
 import { runListSource, runSource } from '../features/run/source';
-import { PERSONA_TODAY } from '../features/today/fixture';
+import { PERSONA_TODAY } from '../testing/persona/today';
 import { todaySource } from '../features/today/source';
 import { findSession, numbersOf as planNumbers, type PlanVM } from '../features/plan/model';
 import { numbersOf as runNumbers, type RunVM } from '../features/run/model';
@@ -61,7 +62,7 @@ describe('reads', () => {
   it('Today: GET /app/api/v1/today (and ?coach=1), the TodayVM as it comes', async () => {
     reply(PERSONA_TODAY);
     await expect(todaySource(false)()).resolves.toEqual(PERSONA_TODAY);
-    expect(last()).toMatchObject({ path: '/app/api/v1/today', method: 'GET', headers: { Authorization: 'Bearer tok', 'X-Daash-Layout': 'native' } });
+    expect(last()).toMatchObject({ path: '/app/api/v1/today', method: 'GET', headers: { Authorization: 'Bearer tok', 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday() } });
     await todaySource(true)();
     expect(last().path).toBe('/app/api/v1/today?coach=1');
   });
@@ -161,7 +162,7 @@ describe('the watch', () => {
     sentAt: null, onWatchAt: null, ...over,
   });
   const t = serverTransport({ provider: 'Garmin', device: null, syncedAt: null });
-  const workout = { schema: 'daash.workout.v1' as const, name: 'Easy 8 km', sport: 'running', steps: [{ type: 'interval', duration: { km: 8 } }] };
+  const workout = { schema: 'daash.workout.v1' as const, name: 'Easy 8 km', sport: 'running' as const, steps: [{ type: 'interval' as const, distance_meters: 8000, pace: ['5:39', '6:23'] as [string, string] }] };
 
   it('ops: POST /app/api/v1/watch/ops {id, kind, session_id, date, workout}; {synced: false} is accepted', async () => {
     reply({ synced: false });
@@ -172,6 +173,12 @@ describe('the watch', () => {
     reply({ synced: true });
     await expect(t.send(op({ kind: 'remove', sessionId: 'g123' }))).resolves.toEqual({ synced: true });
     expect(last().body).toEqual({ id: 'p-easier@1:0', kind: 'remove', session_id: 'g123', date: '2026-12-01' });
+  });
+  it('ops: a workout with a step missing something is refused in words, without a call', async () => {
+    const before = calls.length;
+    const broken = { ...workout, steps: [{ type: 'interval' as const, pace: ['5:39', '6:23'] as [string, string] }] };
+    await expect(t.send(op({ workout: broken }))).rejects.toEqual(new SendFailure('refused', 'Set a length for the run.'));
+    expect(calls.length).toBe(before);
   });
   it('ops: {refused} in words; 4xx {error} refused; 502 {watch_failed} is retried by the queue (offline)', async () => {
     reply({ refused: 'This change has expired. Start again from the plan.' });

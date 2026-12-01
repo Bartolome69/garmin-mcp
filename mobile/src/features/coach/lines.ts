@@ -7,8 +7,16 @@
 import { guardKinds } from '../../domain/replyGuard';
 
 /**
+ * A line that opens with a verdict before its reason ("Your call. …"). The server's lines
+ * lead with what the data shows (coach_lines.py regenerates one that doesn't, then drops
+ * it); a server from before that rule can still send one, and the phone doesn't draw it.
+ */
+export const opensWithVerdict = (text: string): boolean => /^\s*your call\b/i.test(text.replace(/[‘’]/g, "'"));
+
+/**
  * A line as a screen draws it: the text when it passes the same reply guard the
- * Coach's chat answers get (a second line, on the phone), or null. Null draws nothing
+ * Coach's chat answers get (a second line, on the phone) and doesn't open with a
+ * verdict, or null. Null draws nothing
  * extra, so the screen shows its rule line and the way into the Coach exactly as it
  * does with no line: no gap and no spinner. It only ever hides words: every number on
  * the screen comes from the rest of the payload.
@@ -16,5 +24,5 @@ import { guardKinds } from '../../domain/replyGuard';
 export function coachText(text: unknown): string | null {
   if (typeof text !== 'string') return null;
   const t = text.trim();
-  return t && guardKinds(t).length === 0 ? t : null;
+  return t && guardKinds(t).length === 0 && !opensWithVerdict(t) ? t : null;
 }

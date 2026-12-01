@@ -1,8 +1,10 @@
 # Post-run (Plan) · ios
-# /plan/run/2026-11-25-intervals
+# /plan/run/2027-01-20-intervals
 
 ## light · 100% · Coach on | light · 200% · Coach on | dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 0
+sample data strip: shown
+red outside the primary: none
 clipped: none
 cut to lines: none
 image "Route map, 11.2 km. Hollow dot: start. Solid dot: finish."
@@ -13,7 +15,7 @@ button "Not helpful"
 button "Ask about this run"
 text "Intervals"
 header "6 × 800 m"
-text "Wed 25 Nov · 06:30"
+text "Wed 20 Jan · 06:30"
 group "Distance, plan 11.0 km, done 11.2 km, on plan"
 group "Rep pace, plan 3:58 to 4:08, done 4:01 avg, on plan"
 group "Reps, plan 6 × 800 m, done 6 of 6, on plan"
@@ -31,12 +33,14 @@ button "Share"
 
 ## light · 100% · Coach off | light · 200% · Coach off | dark · 100% · Coach off | dark · 200% · Coach off
 brand fills: 0
+sample data strip: shown
+red outside the primary: none
 clipped: none
 cut to lines: none
 image "Route map, 11.2 km. Hollow dot: start. Solid dot: finish."
 text "Intervals"
 header "6 × 800 m"
-text "Wed 25 Nov · 06:30"
+text "Wed 20 Jan · 06:30"
 group "Distance, plan 11.0 km, done 11.2 km, on plan"
 group "Rep pace, plan 3:58 to 4:08, done 4:01 avg, on plan"
 group "Reps, plan 6 × 800 m, done 6 of 6, on plan"

@@ -3,6 +3,8 @@
 
 ## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
 brand fills: 0 (behind the sheet: 0 on 1 screen)
+sample data strip: shown
+red outside the primary: none
 clipped: none
 cut to lines: none
 header "Trouble connecting?"
@@ -14,4 +16,3 @@ text "3"
 text "A workout you sent shows on the watch after its next sync with your phone."
 text "4"
 text "Still stuck? Disconnect and connect again from this screen."
-button "Reconnect COROS"

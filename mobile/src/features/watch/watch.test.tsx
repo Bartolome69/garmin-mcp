@@ -6,12 +6,13 @@ import { Platform, processColor, StyleSheet } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/tokens';
-import { PERSONA_PLAN } from '../plan/fixture';
+import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { findSession, type Watch } from '../plan/model';
 import { DiffView } from './DiffView';
 import type { Proposal } from './model';
 import { fixtureProposal, MEDICAL, sendProposal, unwatchProposal } from './proposals';
-import { ConfirmSheet, LifeSheet } from './Sheets';
+import { ConfirmSheet, LifeSheet, SendToast } from './Sheets';
+import { WatchStatus } from '../../ui/session/WatchStatus';
 import type { Connection } from './transport';
 import { WatchCard } from './WatchCard';
 
@@ -208,9 +209,10 @@ describe(`Send states on ${os}`, () => {
     expect(brandFills(toJSON())).toBe(0);
   });
 
-  it('failed: icon and words in brand text, "Resend", "Trouble connecting?", nothing changed on the watch', async () => {
+  // Milestone 14: a problem is the warning colour with its icon and words; red is the primary action only (Resend, here).
+  it('failed: icon and words in the warning colour, "Resend", "Trouble connecting?", nothing changed on the watch', async () => {
     const { onResend, onTrouble } = await draw({ state: 'failed', at: '20:14' }, { error: 'Not sent. Garmin didn’t answer.', retrying: true });
-    expect(StyleSheet.flatten(screen.getByText('Not sent. Garmin didn’t answer.').props.style).color).toBe(colors.dark.brandText);
+    expect(StyleSheet.flatten(screen.getByText('Not sent. Garmin didn’t answer.').props.style).color).toBe(colors.dark.warning);
     expect(screen.getByText('Nothing changed on your watch. Daash retries when Garmin is back.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('button-Resend'));
     await fireEvent.press(screen.getByTestId('button-Trouble connecting?'));
@@ -223,5 +225,18 @@ describe(`Send states on ${os}`, () => {
   it.each(['not_sent', 'sending', 'changed_pending_sync', 'on_watch', 'failed'] as const)('%s carries no live region', async (state) => {
     const { toJSON } = await draw({ state, at: '20:14' }, { error: 'Not sent. Garmin didn’t answer.' });
     expect(nodes(toJSON()).filter((n) => n.props.accessibilityLiveRegion).map((n) => n.type)).toEqual([]);
+  });
+});
+
+describe(`The send toast and the watch status at large text on ${Platform.OS}`, () => {
+  it('the toast wraps, so "Remove from watch" drops under the question and is never cut at the edge', async () => {
+    await render(<ThemeProvider initial="dark"><SendToast onRemove={jest.fn()} onDismiss={jest.fn()} /></ThemeProvider>);
+    expect(StyleSheet.flatten(screen.getByTestId('send-toast').props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    expect(StyleSheet.flatten(screen.getByTestId('toast-remove').props.style).flexShrink).toBe(1);
+  });
+  it('the status words shrink to the room they have, instead of running off the screen', async () => {
+    await render(<ThemeProvider initial="dark"><WatchStatus state="changed_pending_sync" at={null} /></ThemeProvider>);
+    expect(StyleSheet.flatten(screen.getByText('Changed · arrives at next sync').props.style).flexShrink).toBe(1);
+    expect(StyleSheet.flatten(screen.getByTestId('watch-changed_pending_sync').props.style).maxWidth).toBe('100%');
   });
 });

@@ -4,6 +4,13 @@
 // colour used as a value, or a platform colour API fails. app.json may only use
 // approved token values (its splash and icon backgrounds).
 //
+//
+// Red (milestone 14): red is a screen's single primary action and nothing else. So the red
+// tokens (brand, brandText) may be named only where the primary action is drawn: ui/Button
+// and ui/Fab. Everything else uses a neutral, warning or session-type token. The race
+// session type has the same red; it is reached only through TYPE_TOKEN (ui/session/types),
+// never named as a colour.
+//
 //   node scripts/check-colours.js        exit 1 and list each line that breaks the rule
 
 const fs = require('fs');
@@ -21,6 +28,26 @@ const RULES = [
   { name: 'named colour', re: new RegExp(`['"\`](${NAMED.join('|')})['"\`]`, 'i') },
   { name: 'platform colour API', re: /\b(PlatformColor|DynamicColorIOS)\s*\(/ },
 ];
+
+// Where the red tokens may be named: the primary action's two components, the tokens
+// themselves, and the test helpers that look for red.
+const RED_ALLOWED = [path.join(SRC, 'ui', 'Button.tsx'), path.join(SRC, 'ui', 'Fab.tsx'), path.join(SRC, 'theme') + path.sep, path.join(SRC, 'testing') + path.sep];
+const RED_RULES = [
+  { name: 'red token outside the primary action (ui/Button, ui/Fab)', re: /\bbrandText\b|\bcolors\.brand\b|['"`]brand['"`]/ },
+  { name: 'the race colour named directly (use TYPE_TOKEN)', re: /\bcolors\.race(Tint)?\b|tone=\{?['"`]race(Tint)?['"`]/ },
+];
+
+function scanRed(text, file) {
+  if (RED_ALLOWED.some((a) => file === a || file.startsWith(a))) return [];
+  const found = [];
+  stripComments(text).split('\n').forEach((line, i) => {
+    for (const rule of RED_RULES) {
+      const m = rule.re.exec(line);
+      if (m) found.push({ file, line: i + 1, rule: rule.name, match: m[0] });
+    }
+  });
+  return found;
+}
 
 /** Code without comments, keeping line numbers, so "#22" in a comment isn't a colour. */
 function stripComments(text) {
@@ -65,17 +92,18 @@ function checkAppJson() {
 function check() {
   // App code only: tests may hold literal colours to compare against.
   const files = walk(SRC).filter((f) => !GENERATED.has(f) && !/\.test\.[jt]sx?$/.test(f));
-  return [...files.flatMap((f) => scanText(fs.readFileSync(f, 'utf8'), f)), ...checkAppJson()];
+  const code = files.filter((f) => /\.(tsx?|jsx?|mjs|cjs)$/.test(f));
+  return [...files.flatMap((f) => scanText(fs.readFileSync(f, 'utf8'), f)), ...code.flatMap((f) => scanRed(fs.readFileSync(f, 'utf8'), f)), ...checkAppJson()];
 }
 
-module.exports = { check, scanText };
+module.exports = { check, scanText, scanRed, SRC };
 
 if (require.main === module) {
   const problems = check();
   for (const p of problems) console.error(`${path.relative(ROOT, p.file)}:${p.line}  ${p.rule}: ${p.match}`);
   if (problems.length) {
-    console.error(`\n${problems.length} colour literal(s) outside src/theme/tokens.ts. Use a token.`);
+    console.error(`\n${problems.length} colour problem(s): a literal outside src/theme/tokens.ts (use a token), or red outside the primary action.`);
     process.exit(1);
   }
-  console.log('check-colours: no colour literals outside the tokens');
+  console.log('check-colours: no colour literals outside the tokens, and red only in the primary action');
 }

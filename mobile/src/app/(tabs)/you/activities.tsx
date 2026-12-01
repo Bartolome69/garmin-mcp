@@ -13,6 +13,6 @@ export default function YouActivities() {
   const router = useRouter();
   const fetcher = useMemo(() => runListSource(), []);
   const r = useResource(fetcher);
-  if (!r.data) return <LoadState what="your runs" failure={r.failure} error={r.error} onRetry={r.refresh} testID="activities" />;
+  if (!r.data) return <LoadState what="your runs" failure={r.failure} provider={r.provider} error={r.error} onRetry={r.refresh} testID="activities" />;
   return <ActivitiesView runs={r.data} onOpen={(id) => router.push({ pathname: '/you/run/[id]', params: { id } })} />;
 }

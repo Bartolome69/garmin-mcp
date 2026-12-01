@@ -24,11 +24,11 @@ function mockAnswer<T>(value: () => T, empty?: (v: T) => T): () => Promise<T> {
   };
 }
 jest.mock('./features/today/source', () => ({
-  todaySource: () => mockAnswer(() => (jest.requireActual('./features/today/fixture') as { PERSONA_TODAY: Record<string, unknown> }).PERSONA_TODAY,
+  todaySource: () => mockAnswer(() => (jest.requireActual('./testing/persona/today') as { PERSONA_TODAY: Record<string, unknown> }).PERSONA_TODAY,
     (v) => ({ ...v, session: null })),
 }));
 jest.mock('./features/plan/source', () => ({
-  planSource: () => mockAnswer(() => (jest.requireActual('./features/plan/fixture') as { PERSONA_PLAN: Record<string, unknown> }).PERSONA_PLAN,
+  planSource: () => mockAnswer(() => (jest.requireActual('./testing/persona/plan') as { PERSONA_PLAN: Record<string, unknown> }).PERSONA_PLAN,
     (v) => ({ ...v, weeks: [], block: null })),
 }));
 jest.mock('./features/run/source', () => {
@@ -43,7 +43,6 @@ jest.mock('./features/connections/source', () => {
 
 import TabsLayout from './app/(tabs)/_layout';
 import CoachIndex from './app/(tabs)/coach/index';
-import CrewIndex from './app/(tabs)/crew/index';
 import PlanLayout from './app/(tabs)/plan/_layout';
 import PlanIndex from './app/(tabs)/plan/index';
 import PlanRun from './app/(tabs)/plan/run/[id]';
@@ -54,7 +53,7 @@ import YouLayout from './app/(tabs)/you/_layout';
 import YouConnections from './app/(tabs)/you/connections';
 import YouIndex from './app/(tabs)/you/index';
 import WatchConfirm from './app/watch/confirm';
-import { PERSONA_PLAN } from './features/plan/fixture';
+import { PERSONA_PLAN } from './testing/persona/plan';
 import { findSession } from './features/plan/model';
 import { skipProposal } from './features/watch/proposals';
 import { memoryStore } from './features/watch/store';
@@ -82,7 +81,7 @@ function app(garmin = new FakeGarmin(), store = memoryStore()) {
     _layout: () => <Root />, '(tabs)/_layout': TabsLayout,
     '(tabs)/today/_layout': TodayLayout, '(tabs)/today/index': TodayIndex,
     '(tabs)/plan/_layout': PlanLayout, '(tabs)/plan/index': PlanIndex, '(tabs)/plan/session/[id]': PlanSession, '(tabs)/plan/run/[id]': PlanRun,
-    '(tabs)/coach/index': CoachIndex, '(tabs)/crew/index': CrewIndex,
+    '(tabs)/coach/index': CoachIndex,
     '(tabs)/you/_layout': YouLayout, '(tabs)/you/index': YouIndex, '(tabs)/you/connections': YouConnections,
     'watch/confirm': WatchConfirm,
   };

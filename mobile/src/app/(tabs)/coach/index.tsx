@@ -1,5 +1,7 @@
 import { Redirect, Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
+
+import { validate } from '../../../domain/workout';
 import { Pressable, View } from 'react-native';
 
 import { useCoach } from '../../../features/coach/CoachProvider';
@@ -31,7 +33,7 @@ export default function CoachScreen() {
   const watch = useWatch();
   const router = useRouter();
   const focused = useIsFocused();
-  const params = useLocalSearchParams<{ about?: string; run?: string; session?: string; label?: string }>();
+  const params = useLocalSearchParams<{ about?: string; run?: string; session?: string; label?: string; draft?: string }>();
   const resolving = useRef(new Set<string>());
 
   // Opened from Today, a run or a session: the next question carries that tag.
@@ -62,7 +64,8 @@ export default function CoachScreen() {
   for (const m of coach.messages) {
     if (m.role !== 'action') continue;
     const batch = m.proposalId ? batchState(watch.ops.filter((o) => o.batch.startsWith(`${m.proposalId}@`))) : null;
-    const canReview = !!(m.proposal || m.request);
+    // A workout the Coach made opens in the workout editor (when it is a valid daash.workout.v1); the app never reads its words.
+    const canReview = !!(m.proposal || m.request || (m.workout && validate(m.workout).length === 0));
     cards[m.id] = { proposal: (m.proposalId ? watch.draft(m.proposalId) : null) ?? m.proposal ?? null, canReview, batch };
     if (m.status === 'pending' && !batch && canReview) latestPending = m.id;
   }
@@ -75,6 +78,7 @@ export default function CoachScreen() {
   const rows = threadRows(shown, now, coach.showEarlier || searching || !!coach.filter);
 
   const review = async (m: CoachMessage) => {
+    if (m.workout && !m.proposal && !m.request) { router.push({ pathname: '/plan/builder', params: { coach: m.id } }); return; }
     let p = m.proposalId ? watch.draft(m.proposalId) : null;
     try {
       if (!p && m.proposal) { watch.stage(m.proposal); p = m.proposal; }
@@ -115,8 +119,10 @@ export default function CoachScreen() {
         cards={cards}
         latestPending={latestPending}
         brand={focused}
+        draft={params.draft ?? null}
         loadFailed={coach.loaded && coach.failure === 'server' ? coach.error ?? 'Daash didn’t answer. Try again in a moment.' : null}
         authFailure={coach.failure === 'signedOut' || coach.failure === 'reconnect' ? coach.failure : null}
+        authProvider={coach.provider}
         actions={{
           send: (text, starter) => { coach.send(text, { starter }); },
           sendAgain: (id) => { coach.sendAgain(id); },

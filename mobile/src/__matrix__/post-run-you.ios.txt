@@ -1,14 +1,16 @@
 # Post-run (You) · ios
-# /you/run/2026-11-24-easy
+# /you/run/2027-01-19-easy
 
 ## light · 100% · Coach on | light · 200% · Coach on | dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 0
+sample data strip: shown
+red outside the primary: none
 clipped: none
 cut to lines: none
 image "Route map, 8 km. Hollow dot: start. Solid dot: finish."
 text "Easy"
 header "8 km easy + strides"
-text "Tue 24 Nov · 07:10"
+text "Tue 19 Jan · 07:10"
 button "Ask about this run"
 group "Distance, plan 8.0 km, done 8.0 km, on plan"
 group "Pace, plan 5:27 to 6:10, done 5:12 avg, off plan"
@@ -26,12 +28,14 @@ button "Share"
 
 ## light · 100% · Coach off | light · 200% · Coach off | dark · 100% · Coach off | dark · 200% · Coach off
 brand fills: 0
+sample data strip: shown
+red outside the primary: none
 clipped: none
 cut to lines: none
 image "Route map, 8 km. Hollow dot: start. Solid dot: finish."
 text "Easy"
 header "8 km easy + strides"
-text "Tue 24 Nov · 07:10"
+text "Tue 19 Jan · 07:10"
 group "Distance, plan 8.0 km, done 8.0 km, on plan"
 group "Pace, plan 5:27 to 6:10, done 5:12 avg, off plan"
 tab "Pace + HR" [selected]

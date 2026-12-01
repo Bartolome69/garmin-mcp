@@ -2,7 +2,7 @@ import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 
-import { sampleData } from '../../../data/sample';
+import { devBuild } from '../../../data/sample';
 import { useDb } from '../../../db/DbContext';
 import { kv } from '../../../db/kv';
 import { CoachSection } from '../../../features/coach/MemoryView';
@@ -17,12 +17,12 @@ import { PREFS_KEY, readPrefs } from '../../../features/settings/notifications';
 import { SettingsSection } from '../../../features/settings/SettingsViews';
 import { useFlags } from '../../../flags/FlagsProvider';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { SampleDataLabel } from '../../../ui/StateViews';
 import { Text } from '../../../ui/Text';
 
 // You: Connections, then the Coach (its switch, when the server offers it) and Coach
 // memory, or Training preferences with the Coach off, then Plus, then Activities, settings,
-// privacy, help and Sign out (the You boards). Sample data says so at the top.
+// privacy, help and Sign out (the You boards). Sample data says so on every screen (ui/SessionGate.tsx). A development
+// build also has a Debug row (Try onboarding, Reset to new user); no other build does.
 export default function YouScreen() {
   const c = useConnections();
   const e = useEntitlement();
@@ -40,7 +40,7 @@ export default function YouScreen() {
     kv(db).get(PREFS_KEY).then((raw) => setNotificationsOn(Object.values(readPrefs(raw)).filter(Boolean).length)).catch(() => {});
   }, [db, focused]);
   return (
-    <YouView vm={c.vm} brand={focused} top={sampleData() ? <SampleDataLabel style={{ marginHorizontal: 0, marginTop: 0 }} /> : null}
+    <YouView vm={c.vm} brand={focused}
       settings={(
         <SettingsSection appearance={appearance} notificationsOn={notificationsOn} actions={{
           activities: () => router.push('/you/activities'),
@@ -50,7 +50,7 @@ export default function YouScreen() {
           privacy: () => router.push('/you/privacy'),
           help: () => router.push('/you/help'),
           signOut: () => router.push('/you/sign-out'),
-          tryOnboarding: sampleData() ? () => router.push('/onboarding') : undefined,
+          debug: devBuild() ? () => router.push('/you/debug') : undefined,
         }} />
       )} actions={{ connections: () => router.push('/you/connections'), reconnect: (p) => reconnect(p, c.refresh) }}
       plus={(

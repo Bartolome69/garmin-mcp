@@ -48,7 +48,6 @@ export function localDate(t: number): string {
 
 const parseDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); };
 const daysBetween = (from: string, to: string) => Math.round((parseDay(to) - parseDay(from)) / DAY);
-const isoOf = (utc: number) => { const d = new Date(utc); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; };
 const dayLabel = (iso: string) => { const d = new Date(parseDay(iso)); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
 
 /** "Updated 07:02" the same day, "Updated yesterday", else "Updated 26 Nov". Times, not "2h ago": a widget isn't redrawn every minute. */
@@ -111,12 +110,14 @@ export function buildSnapshot(input: {
     watch: widgetWatchWords(s.watch.state), watchState: s.watch.state,
   } : null;
 
-  // "London in 148 days", counted down from the day Today was read.
+  // The race's own date, from the plan in one object: days counted from today's date, and the race day
+  // printed from that date. Never worked out from "149 days" (that was a number of days, not a day).
+  // An older server's payload has no date: then the days in the title are all there is, and no day or date is said.
+  const race = vm.plan?.raceDate && vm.plan.name ? { name: vm.plan.name, date: vm.plan.raceDate } : null;
   const m = /^(.+) in (\d+) days?$/.exec(vm.title);
-  const countdown = m ? (() => {
-    const raceDay = isoOf(parseDay(vm.date) + Number(m[2]) * DAY);
-    return { race: m[1], days: Math.max(0, Number(m[2]) - gap), date: dayLabel(raceDay), raceDay };
-  })() : null;
+  const countdown = race
+    ? (race.date >= localDate(now) ? { race: race.name, days: daysBetween(localDate(now), race.date), date: dayLabel(race.date), raceDay: race.date } : null)
+    : m ? { race: m[1], days: Math.max(0, Number(m[2]) - gap), date: '', raceDay: '' } : null;
 
   const weekPhrase = vm.kicker.find((k) => /^Week \d+ of \d+$/.test(k.replace(/ /g, ' ')))?.replace(/ /g, ' ') ?? null;
   const phase = block?.phases.find((p) => block.currentWeek >= p.from && block.currentWeek <= p.to)?.name ?? null;

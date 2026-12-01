@@ -9,7 +9,7 @@
 import { Platform } from 'react-native';
 
 import { TRIAL_DAYS } from './entitlement';
-import { fixturesOn } from '../../data/sample';
+import { sampleData } from '../../data/sample';
 
 export type Product = {
   id: string;
@@ -151,5 +151,5 @@ export class UnavailableStore implements Store {
 
 /** The store this build talks to. TODO(device build): a StoreKit 2 / Play Billing store goes here. */
 export function defaultStore(): Store {
-  return fixturesOn() ? new FakeStore() : new UnavailableStore();
+  return sampleData() ? new FakeStore() : new UnavailableStore();
 }

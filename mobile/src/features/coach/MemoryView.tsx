@@ -58,7 +58,7 @@ export function MemoryView({ items, coach, actions }: {
         <List>
           <Pressable testID="memory-clear" accessibilityRole="button" accessibilityLabel="Clear memory. Plan, runs and conversation stay" onPress={actions.clear}
             style={{ minHeight: 60, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8 }}>
-            <Text variant="body" tone="brandText">Clear memory</Text>
+            <Text variant="body" tone="text">Clear memory</Text>
             <Text variant="footnote" tone="muted">Plan, runs and conversation stay</Text>
           </Pressable>
         </List>

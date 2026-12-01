@@ -1,4 +1,5 @@
-// The first workout lands: a filled success check, and only now the ask for
+// The first workout lands: a filled success check, week 1 listed with each session's date
+// and watch status (milestone 14), and only now the ask for
 // notifications (build prompt, sections 5.13 and 8), once per device. Then Today (or
 // Plan, when onboarding started from Plan's "Create a plan"). Week 1 has gone to the
 // watch: no way back to the steps (no header, no swipe, and Android's back does nothing).
@@ -10,7 +11,7 @@ import { planChanged } from '../../data/planChanged';
 import { askNotifications } from '../../features/onboarding/notify';
 import { useOnboarding } from '../../features/onboarding/OnboardingProvider';
 import { LandedView } from '../../features/onboarding/views';
-import { landingFor } from '../../features/onboarding/week1';
+import { landingFor, sentRows } from '../../features/onboarding/week1';
 import { useWatch } from '../../features/watch/WatchProvider';
 
 export default function LandedScreen() {
@@ -34,7 +35,7 @@ export default function LandedScreen() {
   };
   const batch = watch.opFor(first.id)?.batch;
   return (
-    <LandedView first={first} landing={landing} brand={focused} device={watch.connection.device} home={home}
+    <LandedView first={first} landing={landing} sent={sentRows(week, watch.opFor)} brand={focused} device={watch.connection.device} home={home}
       ask={ob.notificationsAnswered == null ? null : !ob.notificationsAnswered}
       onResend={() => watch.ops.filter((o) => o.batch === batch && o.state === 'failed').forEach((o) => watch.resend(o.id))}
       onTrouble={() => router.push('/you/trouble')}

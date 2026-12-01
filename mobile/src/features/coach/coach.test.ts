@@ -12,14 +12,26 @@ jest.mock('expo-secure-store', () => ({
 
 import { ACCESS_KEY, ApiError, NotSignedIn, Offline } from '../../api/client';
 import { forgetTokenCache } from '../../api/tokens';
+import { localToday } from '../../data/today';
+import { addDays } from '../../domain/format';
+import { sampleToday } from '../sample/today';
 import { CoachLimitReached, CoachUnavailable, readStream, serverCoachApi, type StreamResponse } from './api';
-import { FakeCoach, HRV_CHART, REP_HR_CHART, scriptFor } from './fake';
+import { coachWorkout as coachWorkoutOf, devThread, FakeCoach, HRV_CHART, readinessChoice, REP_HR_CHART, scriptFor, starters, travelWords } from './fake';
+import REPLIES from '../../domain/replies.fixture.json';
+import { opensWithVerdict } from './lines';
+import { COACH_MESSAGES } from '../../testing/screens';
+import { PERSONA_PLAN_COACH } from '../../testing/persona/plan';
+import { PERSONA_TODAY_COACH } from '../../testing/persona/today';
 import { contextFrom, countSend, dayOf, filterByTag, limitFor, mergeThread, retain, searchThread, sentToday, tagKey, tagsOf, threadRows,
   type CoachMessage, type ServerMessage } from './model';
 import { applyEvent, createSseParser, toEvent, type CoachEvent, type Turn } from './sse';
 import { itemWords, kindLabel, kindsFor, visibleItems, personaMemory } from './memory';
 import { defaultCoachApi } from './source';
 import { setSampleDataForTests } from '../../data/sample';
+import { usePersonaWeek } from '../../testing/persona/mocks';
+
+// The persona's day, the one the engines' fixtures (runs, connections) are dated from.
+usePersonaWeek();
 
 const NOW = new Date(2026, 10, 27, 9, 0).getTime();   // Fri 27 Nov, 09:00 local
 const H = 3_600_000;
@@ -34,7 +46,7 @@ describe('the thread', () => {
     msg('3', 'user', 'How is my week?', NOW - 24 * H),
     msg('4', 'assistant', '28 of 54 km.', NOW - 24 * H + 1000),
     msg('5', 'user', 'Should I still do the tempo?', NOW - 2 * H),
-    msg('6', 'assistant', 'Your call.', NOW - 2 * H + 1000),
+    msg('6', 'assistant', 'HRV is below your range.', NOW - 2 * H + 1000),
   ];
 
   it('older days collapse into "Earlier · N messages since <day>"; today opens with its separator', () => {
@@ -234,12 +246,100 @@ describe('serverCoachApi against the pilot’s shapes', () => {
   });
 });
 
+describe('a workout the Coach proposes (create_workout)', () => {
+  const workout = coachWorkoutOf();
+  it('the pending event carries the workout and the day as the server sends them, and the card keeps them', () => {
+    const e = toEvent({ event: 'pending', data: JSON.stringify({ id: 9, tool: 'create_workout', text: 'Add 3 × 2 km at threshold.', status: 'pending', workout, date: '2026-12-02' }) });
+    expect(e).toMatchObject({ type: 'pending', id: '9', tool: 'create_workout', workout, date: '2026-12-02' });
+    const turn: Turn = { userId: 'u', replyId: 'r' };
+    const next = applyEvent([], turn, e!, 1000);
+    expect(next.thread[0]).toMatchObject({ role: 'action', tool: 'create_workout', status: 'pending', workout, date: '2026-12-02' });
+  });
+  it('an older server sends neither: the card has none, and the editor opens without one', () => {
+    const e = toEvent({ event: 'pending', data: JSON.stringify({ id: 9, tool: 'create_workout', text: 'Add it.', status: 'pending' }) });
+    expect(e).toMatchObject({ workout: null, date: null });
+  });
+  it('the thread from GET /app/api/chat keeps the workout of a card, and the phone’s own link to its proposal', () => {
+    const server: ServerMessage[] = [{ id: 5, role: 'action', text: 'Add it.', status: 'pending', tool: 'create_workout', workout, date: '2026-12-02' }];
+    const first = mergeThread([], server);
+    expect(first[0]).toMatchObject({ workout, date: '2026-12-02' });
+    const linked = [{ ...first[0], proposalId: 'built-1' }];
+    expect(mergeThread(linked, server)[0]).toMatchObject({ workout, proposalId: 'built-1' });
+  });
+  it('the stand-in answers "applied" by settling the card, not by declining it', async () => {
+    const fake = new FakeCoach({ messages: [{ id: 3, role: 'action', text: 'Add it.', status: 'pending', tool: 'create_workout' }] });
+    await expect(fake.decide('3', 'applied')).resolves.toMatchObject({ status: 'done' });
+    expect(fake.messages[0].status).toBe('done');
+  });
+  it('its workout is the stand-in’s reply to a request for one, and it is daash.workout.v1', () => {
+    const s = scriptFor({ text: 'Make me a workout: threshold' });
+    expect(s.pending).toMatchObject({ tool: 'create_workout', workout: { schema: 'daash.workout.v1', name: '3 × 2 km at threshold' } });
+    expect(s.text).not.toMatch(/^Your call/);
+  });
+});
+
 describe('the stand-in Coach', () => {
   it('its numbers are the persona fixtures’: HRV from Today, peak heart rate per rep from Wednesday’s run', () => {
     expect(HRV_CHART.values).toEqual([64, 61, 60, 58, 56, 52, 49]);
     expect(HRV_CHART.highlight).toEqual([5, 6]);
     expect(REP_HR_CHART.values).toEqual([164, 165, 166, 168, 168, 172]);
     expect(scriptFor({ text: 'why?', context: { kind: 'run', id: 'r', label: 'x' } }).text).toBe('Rep pace averaged 4:01. Your peak heart rate on rep 6 was 172, 4 bpm above rep 5.');
+  });
+  // Milestone 14: a reply leads with the reason and ends with the choice; none opens "Your call".
+  const ASKS = ['Why did rep 6 feel harder?', 'Make it easier', 'I’m travelling next week', 'Why back off?', 'Should I still do the tempo?', 'Should I still do the intervals?', 'How’s my HRV?',
+    'How did I sleep?', 'How’s my week?', 'Anything else?', ...starters()];
+  it('no reply it can give opens with "Your call"', () => {
+    const replies = [
+      ...ASKS.map((text) => scriptFor({ text }).text),
+      scriptFor({ text: 'Why?', context: { kind: 'readiness', id: null, label: 'From Today · Back off' } }).text,
+      scriptFor({ text: 'And this?', context: { kind: 'run', id: '2026-11-25-intervals', label: 'About · Wed 25' } }).text,
+      ...devThread(NOW).map((m) => m.text),
+      ...COACH_MESSAGES().map((m) => m.text),
+      PERSONA_TODAY_COACH.readiness.coachLine ?? '',
+      ...PERSONA_PLAN_COACH.weeks.flatMap((w) => w.days.flatMap((d) => d.sessions.map((s) => s.detail?.coachNote ?? ''))),
+    ].filter(Boolean);
+    expect(replies.length).toBeGreaterThan(15);
+    expect(replies.filter((t) => opensWithVerdict(t) || /your call/i.test(t))).toEqual([]);
+  });
+  it('no reply in the server\'s reply fixtures opens with "Your call" either (the rule is in its prompts)', () => {
+    const replies = (REPLIES as unknown as { cases: { replies: { text: string; label: string[] }[] } }).cases.replies;
+    expect(replies.length).toBeGreaterThan(30);
+    expect(replies.filter((r) => r.label.length === 0 && opensWithVerdict(r.text)).map((r) => r.text)).toEqual([]);
+  });
+  it('the starter chips say the decision in lower case and name the session that is planned today', () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 28; i++) {
+      const day = addDays('2027-01-18', i);
+      const chips = starters(day);
+      expect(chips[0]).toBe('Why back off?');
+      expect(chips).toContain('Make it easier');
+      const session = sampleToday(day, false).session;
+      const named = chips.filter((c) => c.startsWith('Should I still do the'));
+      expect(named).toHaveLength(session ? 1 : 0);
+      if (session) {
+        const word = { tempo: 'tempo', intervals: 'intervals', long: 'long run', easy: 'easy run' }[session.type as 'tempo'];
+        expect(named[0]).toBe(`Should I still do the ${word}?`);
+        seen.add(session.type);
+      }
+      // Whatever session it names, the reply to the chip is the readiness reply, ending in that day's choice.
+      for (const c of chips.filter((x) => /^(Why|Should)/.test(x))) expect(scriptFor({ text: c }).text).toContain('HRV has been under');
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(3);
+    expect(starters('2026-11-30').some((c) => c.startsWith('Should I still do the'))).toBe(false);   // nothing planned that Monday
+  });
+  it('the travel dates are the three days from tomorrow on the device\'s calendar', () => {
+    expect(travelWords('2026-11-30')).toBe('1 to 3 Dec');
+    expect(travelWords('2027-01-22')).toBe('23 to 25 Jan');
+    expect(travelWords('2026-12-29')).toBe('30 Dec to 1 Jan');
+    expect(scriptFor({ text: 'I’m travelling' }).memory?.text).toBe(`Travelling ${travelWords(localToday())}`);
+  });
+  it('the readiness reply gives the reasons first (HRV, then sleep) and ends with the choice', () => {
+    for (const text of ['Why back off?', 'Should I still do the tempo?', 'Should I still do the intervals?']) {
+      const reply = scriptFor({ text }).text;
+      expect(reply).toBe(`HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Sleep was 4:45, 2h under your usual. ${readinessChoice()}`);
+      expect(reply.endsWith(readinessChoice())).toBe(true);
+      expect(reply.indexOf('HRV')).toBe(0);
+    }
   });
   it('fails as told, in order', async () => {
     const fake = new FakeCoach({ failures: ['offline', 'cap'] });
@@ -268,7 +368,7 @@ describe('memory and preferences', () => {
 });
 
 describe('which Coach the app talks to', () => {
-  it('with sample data showing, only the stand-in, even with a token on the phone (never the real account)', async () => {
+  it('with sample data showing, only the stand-in, never the real account', async () => {
     mockStore.set(ACCESS_KEY, 'token');
     forgetTokenCache();
     const realFetch = global.fetch;
@@ -280,7 +380,7 @@ describe('which Coach the app talks to', () => {
       expect(api).toBeInstanceOf(FakeCoach);
       expect((await api.thread()).messages.length).toBeGreaterThan(0);
       expect(fetchSpy).not.toHaveBeenCalled();
-      // Real data: the server first (a development build falls back to the stand-in).
+      // Real data: the server, and a failure is the Coach's own error (there is no stand-in to fall back to).
       setSampleDataForTests(false);
       expect(defaultCoachApi()).not.toBeInstanceOf(FakeCoach);
     } finally {

@@ -326,7 +326,7 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   ]
                 }
               >
-                Sat 24 Apr
+                Sun 25 Apr
               </Text>
             </View>
             <View
@@ -600,8 +600,8 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   style={
                     [
                       {
-                        "fontFamily": "GeistMono_500Medium",
                         "fontSize": 12,
+                        "fontWeight": "600",
                         "letterSpacing": 0.6,
                         "lineHeight": 16,
                         "textTransform": "uppercase",
@@ -631,8 +631,8 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   style={
                     [
                       {
-                        "fontFamily": "GeistMono_500Medium",
                         "fontSize": 12,
+                        "fontWeight": "600",
                         "letterSpacing": 0.6,
                         "lineHeight": 16,
                         "textTransform": "uppercase",
@@ -662,8 +662,8 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   style={
                     [
                       {
-                        "fontFamily": "GeistMono_500Medium",
                         "fontSize": 12,
+                        "fontWeight": "600",
                         "letterSpacing": 0.6,
                         "lineHeight": 16,
                         "textTransform": "uppercase",
@@ -693,8 +693,8 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   style={
                     [
                       {
-                        "fontFamily": "GeistMono_500Medium",
                         "fontSize": 12,
+                        "fontWeight": "600",
                         "letterSpacing": 0.6,
                         "lineHeight": 16,
                         "textTransform": "uppercase",
@@ -2498,7 +2498,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                           "lineHeight": 20,
                         },
                         {
-                          "color": "#FF6A61",
+                          "color": "#F4F3EE",
                         },
                         false,
                         {
@@ -3903,6 +3903,47 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 "weight": 10,
                               },
                             ],
+                            "workout": {
+                              "name": "3 × 2 km at threshold",
+                              "schema": "daash.workout.v1",
+                              "sport": "running",
+                              "steps": [
+                                {
+                                  "duration_seconds": 900,
+                                  "pace": [
+                                    "5:27",
+                                    "6:10",
+                                  ],
+                                  "type": "warmup",
+                                },
+                                {
+                                  "steps": [
+                                    {
+                                      "distance_meters": 2000,
+                                      "pace": [
+                                        "4:21",
+                                        "4:31",
+                                      ],
+                                      "type": "interval",
+                                    },
+                                    {
+                                      "duration_seconds": 120,
+                                      "type": "recovery",
+                                    },
+                                  ],
+                                  "times": 3,
+                                  "type": "repeat",
+                                },
+                                {
+                                  "duration_seconds": 600,
+                                  "pace": [
+                                    "5:27",
+                                    "6:10",
+                                  ],
+                                  "type": "cooldown",
+                                },
+                              ],
+                            },
                           },
                           "distanceKm": 10,
                           "done": false,
@@ -4262,6 +4303,47 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 "weight": 10,
                               },
                             ],
+                            "workout": {
+                              "name": "10 × 400 m at interval",
+                              "schema": "daash.workout.v1",
+                              "sport": "running",
+                              "steps": [
+                                {
+                                  "duration_seconds": 900,
+                                  "pace": [
+                                    "5:27",
+                                    "6:10",
+                                  ],
+                                  "type": "warmup",
+                                },
+                                {
+                                  "steps": [
+                                    {
+                                      "distance_meters": 400,
+                                      "pace": [
+                                        "4:02",
+                                        "4:12",
+                                      ],
+                                      "type": "interval",
+                                    },
+                                    {
+                                      "distance_meters": 200,
+                                      "type": "recovery",
+                                    },
+                                  ],
+                                  "times": 10,
+                                  "type": "repeat",
+                                },
+                                {
+                                  "duration_seconds": 600,
+                                  "pace": [
+                                    "5:27",
+                                    "6:10",
+                                  ],
+                                  "type": "cooldown",
+                                },
+                              ],
+                            },
                           },
                           "distanceKm": 9.5,
                           "done": false,
@@ -4727,8 +4809,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -4949,8 +5031,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -5171,8 +5253,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -5393,8 +5475,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -5645,17 +5727,19 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#FF6A61",
+                                    "color": "#F4F3EE",
                                   },
                                   false,
-                                  undefined,
+                                  {
+                                    "fontWeight": "700",
+                                  },
                                 ]
                               }
                             >
@@ -5671,14 +5755,16 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                     "lineHeight": 24,
                                   },
                                   {
-                                    "color": "#FF6A61",
+                                    "color": "#F4F3EE",
                                   },
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
                                     ],
                                   },
-                                  undefined,
+                                  {
+                                    "fontWeight": "700",
+                                  },
                                 ]
                               }
                             >
@@ -5893,8 +5979,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -6141,8 +6227,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -6386,8 +6472,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -6598,8 +6684,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -6810,8 +6896,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -7022,8 +7108,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -7207,8 +7293,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -7419,8 +7505,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -7630,8 +7716,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -7839,8 +7925,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -8050,8 +8136,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -8261,8 +8347,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -8472,8 +8558,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -8657,8 +8743,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -8868,8 +8954,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -9079,8 +9165,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontFamily": "GeistMono_500Medium",
                                     "fontSize": 12,
+                                    "fontWeight": "600",
                                     "letterSpacing": 0.6,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
@@ -9895,8 +9981,8 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -9916,8 +10002,8 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -10016,8 +10102,11 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 14,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "500",
                 "lineHeight": 20,
               },
               {
@@ -10066,8 +10155,8 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             style={
               [
                 {
-                  "fontFamily": "GeistMono_500Medium",
                   "fontSize": 12,
+                  "fontWeight": "600",
                   "letterSpacing": 0.6,
                   "lineHeight": 16,
                   "textTransform": "uppercase",
@@ -10170,8 +10259,11 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             style={
               [
                 {
-                  "fontFamily": "GeistMono_500Medium",
                   "fontSize": 14,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "500",
                   "lineHeight": 20,
                 },
                 {
@@ -10270,8 +10362,11 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             style={
               [
                 {
-                  "fontFamily": "GeistMono_500Medium",
                   "fontSize": 14,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "500",
                   "lineHeight": 20,
                 },
                 {
@@ -10371,8 +10466,11 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 14,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "500",
                 "lineHeight": 20,
               },
               {
@@ -10636,6 +10734,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
                 "alignItems": "center",
                 "flexDirection": "row",
                 "gap": 6,
+                "maxWidth": "100%",
               }
             }
             testID="watch-not_sent"
@@ -10685,6 +10784,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
                     ],
                   },
                   {
+                    "flexShrink": 1,
                     "fontWeight": "500",
                   },
                 ]

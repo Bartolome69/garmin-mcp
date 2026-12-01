@@ -8,13 +8,24 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/tokens';
 import { ConnectionsView, PriorityView, SeeSheet, TroubleSheet, YouView, type ConnectionsActions } from './ConnectionsView';
-import { badgeWords, mergeRows, prioritySummary, sourceName, withChanges, youSummary, type ConnectionsVM } from './model';
+import { badgeWords, mergeRows, needsReconnect, prioritySummary, sourceName, withChanges, youSummary, type ConnectionsVM, type Provider } from './model';
 import { reconnectUrl } from './reconnect';
 import { fixtureConnections } from './source';
+import { usePersonaWeek } from '../../testing/persona/mocks';
+
+// The persona's day, the one the engines' fixtures (runs, connections) are dated from.
+usePersonaWeek();
 
 const os = Platform.OS;
-const VM = fixtureConnections(os);
-const OTHER = fixtureConnections(os === 'ios' ? 'android' : 'ios');
+// The tests' own data, not the sample persona's state: one of the runner's sources (COROS,
+// via Intervals.icu) needs a new sign-in. Whatever the persona's fixture says about it.
+const broken = (p: Provider): Provider => ({ ...p, state: 'reconnect', status: 'Reconnect needed · last synced Tue', reconnectUrl: p.key === 'garmin' ? null : `/app/connect/${p.key}` });
+const withBroken = (vm: ConnectionsVM, ...keys: string[]): ConnectionsVM => ({ ...vm, providers: vm.providers.map((p) => (keys.includes(p.key) ? broken(p) : { ...p, state: 'live' as const })) });
+const VM = withBroken(fixtureConnections(os), 'intervals');
+const OTHER = withBroken(fixtureConnections(os === 'ios' ? 'android' : 'ios'), 'intervals');
+// A provider the server lists that the runner never linked: not one of their sources.
+const NEVER_LINKED: Provider = { key: 'polar', name: 'Polar', route: 'intervals', state: 'reconnect', status: 'Reconnect needed', reconnectUrl: '/app/connect/polar',
+  caps: [{ label: 'Activities', on: true }], reads: 'Activities' };
 const HEALTH = os === 'ios' ? 'Apple Health' : 'Health Connect';
 
 type Node = { type: string; props: Record<string, any>; children: (Node | string)[] | null };
@@ -58,6 +69,49 @@ describe('the model', () => {
     const coros = VM.providers.find((p) => p.key === 'intervals')!;
     expect(reconnectUrl(coros)).toMatch(/\/app\/connect\/intervals$/);
     expect(reconnectUrl({ ...VM.providers[0], reconnectUrl: null })).toMatch(/\/connect$/);
+  });
+});
+
+// Milestone 14: no banner, card or Reconnect button for a provider the runner hasn't connected.
+describe(`reconnects are only for connected providers (${os})`, () => {
+  const fine = withBroken(VM);
+  const stranger: ConnectionsVM = { ...fine, providers: [...fine.providers, NEVER_LINKED] };
+
+  it('needsReconnect: the runner’s own sources in their order, never a provider outside them', () => {
+    expect(needsReconnect(null)).toEqual([]);
+    expect(needsReconnect(fine)).toEqual([]);
+    expect(needsReconnect(VM).map((p) => p.key)).toEqual(['intervals']);
+    expect(needsReconnect(stranger)).toEqual([]);
+    const two = withBroken(VM, 'intervals', 'garmin');
+    expect(needsReconnect(two).map((p) => p.key)).toEqual(two.priority.filter((k) => k !== 'health'));
+    expect(needsReconnect({ ...two, providers: [...two.providers, NEVER_LINKED] }).map((p) => p.key)).not.toContain('polar');
+  });
+
+  it('a provider never linked: its card on Connections, and no Reconnect there, on You or in Trouble', async () => {
+    const you = await render(<ThemeProvider initial="dark"><YouView vm={stranger} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
+    expect(screen.queryByTestId('trust-polar')).toBeNull();
+    expect(screen.queryByTestId('button-Reconnect')).toBeNull();
+    expect(brandFills(you.toJSON(), 'dark')).toBe(0);
+    await you.unmount();
+
+    const list = await render(<ThemeProvider initial="dark"><ConnectionsView vm={stranger} asked={[]} actions={actions()} os={os} /></ThemeProvider>);
+    expect(screen.getByTestId('provider-polar')).toBeTruthy();
+    expect(screen.queryByTestId('button-Reconnect')).toBeNull();
+    await list.unmount();
+
+    await render(<ThemeProvider initial="dark"><TroubleSheet vm={stranger} onReconnect={jest.fn()} /></ThemeProvider>);
+    expect(screen.queryByTestId('button-Reconnect Polar')).toBeNull();
+  });
+
+  it('two connected providers need one: two cards on You, one brand fill (the first in the runner’s order)', async () => {
+    const two = withBroken(VM, 'intervals', 'garmin');
+    const { toJSON } = await render(<ThemeProvider initial="dark"><YouView vm={two} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
+    expect(screen.getByTestId('trust-garmin')).toBeTruthy();
+    expect(screen.getByTestId('trust-intervals')).toBeTruthy();
+    expect(brandFills(toJSON(), 'dark')).toBe(1);
+    const fill = (id: string) => StyleSheet.flatten(within(screen.getByTestId(id)).getByTestId('button-Reconnect').props.style).backgroundColor;
+    expect(fill('trust-garmin')).toBe(colors.dark.brand);
+    expect(fill('trust-intervals')).toBe('transparent');
   });
 });
 
@@ -139,10 +193,10 @@ describe(`You on ${os}`, () => {
     expect(tree.indexOf('row-connections')).toBeGreaterThan(-1);
     expect(tree.indexOf('plus-slot')).toBeGreaterThan(tree.indexOf('row-connections'));
   });
-  it('all connected: no trust card', async () => {
-    const fine: ConnectionsVM = { ...VM, providers: VM.providers.map((p) => ({ ...p, state: 'live' as const })) };
-    await render(<ThemeProvider initial="dark"><YouView vm={fine} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
+  it('all connected: no trust card, and no brand fill', async () => {
+    const { toJSON } = await render(<ThemeProvider initial="dark"><YouView vm={withBroken(VM)} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
     expect(screen.queryByTestId('trust-intervals')).toBeNull();
+    expect(brandFills(toJSON(), 'dark')).toBe(0);
   });
 });
 

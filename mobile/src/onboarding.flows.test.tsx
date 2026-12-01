@@ -9,7 +9,7 @@
 //   4. Plan's "Create a plan" starts the same steps, with Cancel back to Plan
 //
 // mobile/e2e/5-onboarding.yaml holds the same flow as a Maestro flow for a device.
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { router, Stack } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
@@ -58,21 +58,24 @@ jest.mock('./api/client', () => ({
   ...(jest.requireActual('./api/client') as object),
   accessToken: async () => (mockSignedIn ? 'token' : null),
 }));
-jest.mock('./features/plan/source', () => {
-  const real = jest.requireActual('./features/plan/source') as typeof import('./features/plan/source');
-  return {
-    ...real,
-    planSource: (...args: Parameters<typeof real.planSource>) => {
-      const fetch = real.planSource(...args);
-      return async () => { const vm = await fetch(); return mockEmptyPlan ? { ...vm, weeks: [], block: null } : vm; };
-    },
-  };
-});
+// A signed-in phone's Today and Plan: the server's answers (the persona's frozen week), since this phone is not
+// showing the sample.
+jest.mock('./features/today/source', () => ({
+  todaySource: (coach: boolean) => async () => {
+    const p = require('./testing/persona/today') as typeof import('./testing/persona/today');
+    return coach ? p.PERSONA_TODAY_COACH : p.PERSONA_TODAY;
+  },
+}));
+jest.mock('./features/plan/source', () => ({
+  planSource: () => async () => {
+    const vm = (require('./testing/persona/plan') as typeof import('./testing/persona/plan')).PERSONA_PLAN;
+    return mockEmptyPlan ? { ...vm, weeks: [], block: null } : vm;
+  },
+}));
 
 import Index from './app/index';
 import TabsLayout from './app/(tabs)/_layout';
 import CoachIndex from './app/(tabs)/coach/index';
-import CrewIndex from './app/(tabs)/crew/index';
 import PlanLayout from './app/(tabs)/plan/_layout';
 import PlanBuilder from './app/(tabs)/plan/builder';
 import PlanIndex from './app/(tabs)/plan/index';
@@ -96,7 +99,8 @@ import { kv } from './db/kv';
 import { migratedNodeDb } from './db/testing/nodeDb';
 import type { Db } from './db/types';
 import { NOTIFICATIONS_KEY, ONBOARDED_KEY } from './features/onboarding/OnboardingProvider';
-import { localToday } from './features/onboarding/model';
+import { localToday } from './data/today';
+import { addDays } from './domain/format';
 import { CASES } from './features/onboarding/source';
 import { memoryStore } from './features/watch/store';
 import { FakeGarmin, type Outcome } from './features/watch/transport';
@@ -104,6 +108,7 @@ import { useWatch, WatchProvider, type WatchContext } from './features/watch/Wat
 import { DEFAULT_FLAGS, type Flags } from './flags/flags';
 import { FlagsProvider } from './flags/FlagsProvider';
 import { ThemeProvider } from './theme/ThemeProvider';
+import { setSampleDataForTests } from './data/sample';
 
 let queue: WatchContext | null = null;
 function Probe() { queue = useWatch(); return null; }
@@ -130,7 +135,7 @@ function app(db: Db, garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
     '(tabs)/_layout': TabsLayout,
     '(tabs)/today/_layout': TodayLayout, '(tabs)/today/index': TodayIndex,
     '(tabs)/plan/_layout': PlanLayout, '(tabs)/plan/index': PlanIndex, '(tabs)/plan/builder': PlanBuilder,
-    '(tabs)/coach/index': CoachIndex, '(tabs)/crew/index': CrewIndex,
+    '(tabs)/coach/index': CoachIndex,
     '(tabs)/you/_layout': YouLayout, '(tabs)/you/index': YouIndex, '(tabs)/you/trouble': YouTrouble,
     'watch/confirm': WatchConfirm,
   };
@@ -145,6 +150,8 @@ const WEEK = CASES.reveal.week1;
 
 let db: Db;
 beforeEach(async () => {
+  // A phone of a real runner: not the sample (data/sample.ts), so its caches and sign-in are its own.
+  setSampleDataForTests(false);
   mockServer = 'ok'; mockPlanServer = 'ok'; mockSignedIn = false; mockEmptyPlan = false; mockHeld.length = 0;
   mockAsk.mockClear();
   mockSignInAnswer = 'ok';
@@ -152,8 +159,10 @@ beforeEach(async () => {
   db = await migratedNodeDb();
 });
 
+afterEach(() => { setSampleDataForTests(null); });
+
 /** A race day about five months out, from the real clock, so the goal step never sees it as past. */
-const RACE_DAY = localToday(new Date(Date.now() + 150 * 86_400_000));
+const RACE_DAY = addDays(localToday(), 150);
 
 /** Step 1 with the persona's race. */
 async function londonGoal() {
@@ -180,7 +189,7 @@ describe('1. The app\'s first screen', () => {
   it('a runner who hasn\'t onboarded goes to the welcome', async () => {
     await renderRouter(app(db, garmin()), { initialUrl: '/' });
     expect(await screen.findByTestId('welcome')).toBeTruthy();
-    expect(screen.getByTestId('button-Try building a session')).toBeTruthy();
+    expect(screen.getByTestId('button-Try the workout editor')).toBeTruthy();
     expect(screen.getByTestId('button-Set up my plan')).toBeTruthy();
     expect(screen.getByTestId('sign-in')).toBeTruthy();
   });
@@ -232,11 +241,18 @@ describe('2. Onboarding → first workout lands', () => {
     const g = garmin();
     await renderRouter(app(db, g), { initialUrl: '/' });
 
-    // Welcome → try the builder, no account: the example read on the phone, paces from a 10K of 45:00.
-    await press('button-Try building a session');
+    // Welcome → try the editor, no account: a template with its chips, paces from a 10K of 45:00.
+    await press('button-Try the workout editor');
     expect(await screen.findByTestId('builder')).toBeTruthy();
-    expect(screen.getByText('Type a session. Paces use a 10K of 45:00 until you connect a watch.')).toBeTruthy();
-    expect(screen.getByTestId('builder-input').props.value).toBe('5x1km at threshold, 2 min easy');
+    expect(screen.getByTestId('paces')).toHaveTextContent(/Paces from a 10K of 45:00 until you connect a watch\./);
+    for (const k of ['easy', 'tempo', 'intervals', 'long', 'strides', 'hills']) expect(screen.getByTestId(`type-${k}`)).toBeTruthy();
+    expect(screen.getByTestId('estimate')).toHaveTextContent(/^9\.9 km · about 53 min$/);
+    await press('chip-reps');
+    await press('reps-more');
+    expect(screen.getByTestId('estimate')).toHaveTextContent(/^11\.\d km · about (59|1 h \d+) min$/);   // live totals
+    expect(screen.queryByTestId('button-Easier')).toBeNull();
+    expect(screen.queryByTestId('button-Harder')).toBeNull();
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);          // nothing is typed
     expect(screen.queryByTestId('button-Save and send')).toBeNull();   // sending needs an account
     const card = within(screen.getByTestId('try-card'));
     expect(card.getByText('Like it? Make a plan that goes to your watch.')).toBeTruthy();
@@ -255,7 +271,7 @@ describe('2. Onboarding → first workout lands', () => {
     await press('button-Looks right');
 
     // The reveal: the server's plan. Nothing has gone anywhere yet.
-    expect(await screen.findByText('London Marathon, Sat 24 Apr')).toBeTruthy();
+    expect(await screen.findByText('London Marathon, Sun 25 Apr')).toBeTruthy();
     expect(screen.getByText('Step 3 of 3 · Your plan · 20 weeks')).toBeTruthy();
     expect(screen.getByLabelText('Predicted now, 3:20')).toBeTruthy();
     expect(screen.getByLabelText('Target, 3:15')).toBeTruthy();
@@ -547,10 +563,10 @@ describe('3. The other ways through', () => {
     await press('button-Looks right');
     expect(await screen.findByTestId('ob-reveal-wait')).toBeTruthy();
     expect(mockHeld).toHaveLength(2);
-    await act(async () => { mockHeld[0].resolve({ ...CASES.reveal, title: 'Made from the old answers' }); });
+    await act(async () => { mockHeld[0].resolve({ ...CASES.reveal, because: 'Made from the old answers' }); });
     expect(screen.getByTestId('ob-reveal-wait')).toBeTruthy();
     expect(screen.queryByText('Made from the old answers')).toBeNull();
-    await act(async () => { mockHeld[1].resolve({ ...CASES.reveal, title: 'Made from the new answers' }); });
+    await act(async () => { mockHeld[1].resolve({ ...CASES.reveal, because: 'Made from the new answers' }); });
     expect(await screen.findByText('Made from the new answers')).toBeTruthy();
   });
 

@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 
+import { ReconnectNeeded } from '../api/client';
 import { freshness, STALE_AFTER_MS } from './freshness';
 import { useResource, type Cached } from './resource';
 
@@ -45,6 +46,22 @@ describe('offline first', () => {
     const { result } = await renderHook(() => useResource(async () => { throw new Error('offline'); }, m.store));
     await waitFor(() => expect(result.current.error).toBe('offline'));
     expect(result.current.data).toBe('cached');
+  });
+
+  it('a reconnect names the provider the server named, and a good answer clears it', async () => {
+    let ok = false;
+    const { result } = await renderHook(() => useResource(async () => { if (!ok) throw new ReconnectNeeded('COROS'); return 'fresh'; }));
+    await waitFor(() => expect(result.current.failure).toBe('reconnect'));
+    expect(result.current.provider).toBe('COROS');
+    ok = true;
+    await act(async () => { await result.current.refresh(); });
+    expect([result.current.failure, result.current.provider]).toEqual([null, null]);
+  });
+
+  it('any other failure names no provider', async () => {
+    const { result } = await renderHook(() => useResource(async () => { throw new Error('offline'); }));
+    await waitFor(() => expect(result.current.error).toBe('offline'));
+    expect(result.current.provider).toBeNull();
   });
 
   it('with nothing cached and no network, it says so instead of spinning', async () => {

@@ -5,7 +5,8 @@
 // outlined bar with a dot and a bold value), so colour is never the only cue; a screen
 // reader hears the summary.
 import { View } from 'react-native';
-import Svg, { Circle, G, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Polyline, Rect } from 'react-native-svg';
+import { SvgText } from '../../ui/SvgText';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { Text } from '../../ui/Text';

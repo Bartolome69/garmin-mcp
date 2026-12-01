@@ -4,7 +4,7 @@ import { Alert, useWindowDimensions } from 'react-native';
 
 import { freshness } from '../../../data/freshness';
 import { EmptyPlan } from '../../../features/plan/EmptyPlan';
-import { findSession, weekIndexOf } from '../../../features/plan/model';
+import { findSession, trimWeek, weekIndexOf } from '../../../features/plan/model';
 import { proposalWords } from '../../../features/plan/moves';
 import { usePlan } from '../../../features/plan/PlanProvider';
 import type { PlanTab } from '../../../features/plan/PlanTabs';
@@ -35,7 +35,7 @@ export default function PlanScreen() {
   const [index, setIndex] = useState<number | null>(null);
   const vm = plan.shown;
 
-  if (!vm) return <TodayEmpty error={plan.error} failure={plan.failure} what="your plan" testID="plan" onRetry={plan.refresh} />;
+  if (!vm) return <TodayEmpty error={plan.error} failure={plan.failure} provider={plan.provider} what="your plan" testID="plan" onRetry={plan.refresh} />;
   // A new runner with no plan: the empty state, not a blank week.
   if (!vm.weeks.length) {
     return <EmptyPlan brand={focused} onCreate={() => router.push('/onboarding/goal?from=plan')} onWeekByWeek={() => router.push('/plan/builder')} />;
@@ -44,7 +44,7 @@ export default function PlanScreen() {
   const next = (kind: string, extra: Record<string, string> = {}) => router.push({ pathname: '/plan/next', params: { kind, ...extra } });
   return (
     <>
-    <FailureBanner failure={plan.failure} onSignedIn={plan.refresh} />
+    <FailureBanner failure={plan.failure} provider={plan.provider} onSignedIn={plan.refresh} />
     <PlanView
       vm={vm}
       tab={tab}
@@ -76,7 +76,7 @@ export default function PlanScreen() {
         newWorkout: () => router.push('/plan/builder'),
         refresh: plan.refresh,
         trim: async () => {
-          const week = vm.trends.load.weeks.find((w) => w.trim);
+          const week = trimWeek(vm.trends.load.weeks);
           if (!week) return;
           try {
             const p = await watch.propose({ kind: 'trim', week: week.starts });

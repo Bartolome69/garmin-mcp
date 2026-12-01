@@ -3,6 +3,8 @@
 
 ## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
 brand fills: 1
+sample data strip: shown
+red outside the primary: none
 clipped: none
 cut to lines: none
 text "Step 2 of 3"
@@ -12,7 +14,7 @@ text "Recommended"
 text "about 20 seconds"
 text "Import my recent runs from my watch"
 text "Reads the last 12 weeks to set easy, threshold and race paces."
-button "Connect Garmin"
+button "Import my runs"
 button "Answer 4 questions instead Experience, days a week, recent distance, a recent race"
 text "Daash reads activities only for this. You can disconnect any time in You › Connections."
 text "Daash is independent and not endorsed by any watch maker."

@@ -1,0 +1,358 @@
+{
+ "_generated": "scripts/domain_fixtures.py; do not edit",
+ "_anchor": "2026-11-23",
+ "_today": "2026-11-27",
+ "cases": {
+  "made_on": "2026-11-27",
+  "answers": {
+   "avg_km": 48.2,
+   "longest_km": 17.0,
+   "days": 5
+  },
+  "basis": {
+   "raceKm": 10.0,
+   "raceSeconds": 2610,
+   "raceDate": "2026-10-12",
+   "easy": [
+    310,
+    320
+   ],
+   "assumed": false
+  },
+  "goal": {
+   "name": "London Marathon",
+   "date": "2027-04-25",
+   "km": 42.195,
+   "target": "3:15"
+  },
+  "level": "exp",
+  "reveal": {
+   "id": null,
+   "name": "London Marathon",
+   "raceDate": "2027-04-25",
+   "raceDay": "Sun 25 Apr",
+   "start": "2026-12-07",
+   "startLabel": "Mon 7 Dec",
+   "weeks": 20,
+   "currentWeek": 0,
+   "phases": [
+    {
+     "name": "Base",
+     "from": 1,
+     "to": 6,
+     "starts": "2026-12-07"
+    },
+    {
+     "name": "Build",
+     "from": 7,
+     "to": 13,
+     "starts": "2027-01-18"
+    },
+    {
+     "name": "Peak",
+     "from": 14,
+     "to": 17,
+     "starts": "2027-03-08"
+    },
+    {
+     "name": "Taper",
+     "from": 18,
+     "to": 20,
+     "starts": "2027-04-05"
+    }
+   ],
+   "startKm": 48,
+   "peakKm": 77,
+   "peakWeek": 10,
+   "predicted": "3:20",
+   "predictedSeconds": 12007,
+   "target": "3:15",
+   "targetSeconds": 11700,
+   "basis": "From your 10K of 43:30"
+  },
+  "later": [
+   {
+    "today": "2026-11-27",
+    "plan": {
+     "id": null,
+     "name": "London Marathon",
+     "raceDate": "2027-04-25",
+     "raceDay": "Sun 25 Apr",
+     "start": "2026-12-07",
+     "startLabel": "Mon 7 Dec",
+     "weeks": 20,
+     "currentWeek": 0,
+     "phases": [
+      {
+       "name": "Base",
+       "from": 1,
+       "to": 6,
+       "starts": "2026-12-07"
+      },
+      {
+       "name": "Build",
+       "from": 7,
+       "to": 13,
+       "starts": "2027-01-18"
+      },
+      {
+       "name": "Peak",
+       "from": 14,
+       "to": 17,
+       "starts": "2027-03-08"
+      },
+      {
+       "name": "Taper",
+       "from": 18,
+       "to": 20,
+       "starts": "2027-04-05"
+      }
+     ],
+     "startKm": 48,
+     "peakKm": 77,
+     "peakWeek": 10,
+     "predicted": "3:20",
+     "predictedSeconds": 12007,
+     "target": "3:15",
+     "targetSeconds": 11700,
+     "basis": "From your 10K of 43:30"
+    }
+   },
+   {
+    "today": "2026-12-02",
+    "plan": {
+     "id": null,
+     "name": "London Marathon",
+     "raceDate": "2027-04-25",
+     "raceDay": "Sun 25 Apr",
+     "start": "2026-12-07",
+     "startLabel": "Mon 7 Dec",
+     "weeks": 20,
+     "currentWeek": 0,
+     "phases": [
+      {
+       "name": "Base",
+       "from": 1,
+       "to": 6,
+       "starts": "2026-12-07"
+      },
+      {
+       "name": "Build",
+       "from": 7,
+       "to": 13,
+       "starts": "2027-01-18"
+      },
+      {
+       "name": "Peak",
+       "from": 14,
+       "to": 17,
+       "starts": "2027-03-08"
+      },
+      {
+       "name": "Taper",
+       "from": 18,
+       "to": 20,
+       "starts": "2027-04-05"
+      }
+     ],
+     "startKm": 48,
+     "peakKm": 77,
+     "peakWeek": 10,
+     "predicted": "3:20",
+     "predictedSeconds": 12007,
+     "target": "3:15",
+     "targetSeconds": 11700,
+     "basis": "From your 10K of 43:30"
+    }
+   },
+   {
+    "today": "2026-12-09",
+    "plan": {
+     "id": null,
+     "name": "London Marathon",
+     "raceDate": "2027-04-25",
+     "raceDay": "Sun 25 Apr",
+     "start": "2026-12-07",
+     "startLabel": "Mon 7 Dec",
+     "weeks": 20,
+     "currentWeek": 1,
+     "phases": [
+      {
+       "name": "Base",
+       "from": 1,
+       "to": 6,
+       "starts": "2026-12-07"
+      },
+      {
+       "name": "Build",
+       "from": 7,
+       "to": 13,
+       "starts": "2027-01-18"
+      },
+      {
+       "name": "Peak",
+       "from": 14,
+       "to": 17,
+       "starts": "2027-03-08"
+      },
+      {
+       "name": "Taper",
+       "from": 18,
+       "to": 20,
+       "starts": "2027-04-05"
+      }
+     ],
+     "startKm": 48,
+     "peakKm": 77,
+     "peakWeek": 10,
+     "predicted": "3:20",
+     "predictedSeconds": 12007,
+     "target": "3:15",
+     "targetSeconds": 11700,
+     "basis": "From your 10K of 43:30"
+    }
+   },
+   {
+    "today": "2027-02-12",
+    "plan": {
+     "id": null,
+     "name": "London Marathon",
+     "raceDate": "2027-04-25",
+     "raceDay": "Sun 25 Apr",
+     "start": "2026-12-07",
+     "startLabel": "Mon 7 Dec",
+     "weeks": 20,
+     "currentWeek": 10,
+     "phases": [
+      {
+       "name": "Base",
+       "from": 1,
+       "to": 6,
+       "starts": "2026-12-07"
+      },
+      {
+       "name": "Build",
+       "from": 7,
+       "to": 13,
+       "starts": "2027-01-18"
+      },
+      {
+       "name": "Peak",
+       "from": 14,
+       "to": 17,
+       "starts": "2027-03-08"
+      },
+      {
+       "name": "Taper",
+       "from": 18,
+       "to": 20,
+       "starts": "2027-04-05"
+      }
+     ],
+     "startKm": 48,
+     "peakKm": 77,
+     "peakWeek": 10,
+     "predicted": "3:20",
+     "predictedSeconds": 12007,
+     "target": "3:15",
+     "targetSeconds": 11700,
+     "basis": "From your 10K of 43:30"
+    }
+   },
+   {
+    "today": "2027-04-25",
+    "plan": {
+     "id": null,
+     "name": "London Marathon",
+     "raceDate": "2027-04-25",
+     "raceDay": "Sun 25 Apr",
+     "start": "2026-12-07",
+     "startLabel": "Mon 7 Dec",
+     "weeks": 20,
+     "currentWeek": 20,
+     "phases": [
+      {
+       "name": "Base",
+       "from": 1,
+       "to": 6,
+       "starts": "2026-12-07"
+      },
+      {
+       "name": "Build",
+       "from": 7,
+       "to": 13,
+       "starts": "2027-01-18"
+      },
+      {
+       "name": "Peak",
+       "from": 14,
+       "to": 17,
+       "starts": "2027-03-08"
+      },
+      {
+       "name": "Taper",
+       "from": 18,
+       "to": 20,
+       "starts": "2027-04-05"
+      }
+     ],
+     "startKm": 48,
+     "peakKm": 77,
+     "peakWeek": 10,
+     "predicted": "3:20",
+     "predictedSeconds": 12007,
+     "target": "3:15",
+     "targetSeconds": 11700,
+     "basis": "From your 10K of 43:30"
+    }
+   },
+   {
+    "today": "2027-04-26",
+    "plan": {
+     "id": null,
+     "name": "London Marathon",
+     "raceDate": "2027-04-25",
+     "raceDay": "Sun 25 Apr",
+     "start": "2026-12-07",
+     "startLabel": "Mon 7 Dec",
+     "weeks": 20,
+     "currentWeek": 0,
+     "phases": [
+      {
+       "name": "Base",
+       "from": 1,
+       "to": 6,
+       "starts": "2026-12-07"
+      },
+      {
+       "name": "Build",
+       "from": 7,
+       "to": 13,
+       "starts": "2027-01-18"
+      },
+      {
+       "name": "Peak",
+       "from": 14,
+       "to": 17,
+       "starts": "2027-03-08"
+      },
+      {
+       "name": "Taper",
+       "from": 18,
+       "to": 20,
+       "starts": "2027-04-05"
+      }
+     ],
+     "startKm": 48,
+     "peakKm": 77,
+     "peakWeek": 10,
+     "predicted": "3:20",
+     "predictedSeconds": 12007,
+     "target": "3:15",
+     "targetSeconds": 11700,
+     "basis": "From your 10K of 43:30"
+    }
+   }
+  ]
+ }
+}

@@ -9,7 +9,7 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { finishSignIn, pendingSignIn, signInPending, SIGN_IN_WORDS } from '../../api/auth';
+import { finishSignIn, pendingSignIn, signInPending, SIGN_IN_WORDS, type SignInResult } from '../../api/auth';
 import { form, REDIRECT_URI } from '../../api/base';
 import { useDb } from '../../db/DbContext';
 import { kv } from '../../db/kv';
@@ -24,6 +24,12 @@ const BACK = ['/today', '/onboarding/paces', '/onboarding/reveal', '/you/connect
 export function backTo(back: string | undefined): string {
   return back && BACK.includes(back) ? back : '/';
 }
+
+// The sign-in this link is finishing, shared by every instance of this screen: signing in turns the
+// sample off, which starts the app's providers again under the root (ui/SessionGate.tsx), and the screen
+// with them. The new instance joins the exchange under way instead of starting a second one (a code
+// works once), and takes the runner on.
+let finishing: { key: string; done: Promise<{ answer: SignInResult; back: string }> } | null = null;
 
 export default function OAuthCallback() {
   const params = useLocalSearchParams<{ code?: string; state?: string; error?: string }>();
@@ -43,13 +49,23 @@ export default function OAuthCallback() {
         if (router.canGoBack()) router.back(); else router.replace('/');
         return;
       }
-      const pending = await pendingSignIn();
       const fields: Record<string, string> = {};
       for (const k of ['code', 'state', 'error'] as const) if (typeof params[k] === 'string') fields[k] = params[k] as string;
-      const answer = await finishSignIn(`${REDIRECT_URI}?${form(fields)}`);
+      const key = JSON.stringify(fields);
+      if (!finishing || finishing.key !== key) {
+        finishing = {
+          key,
+          done: (async () => {
+            const pending = await pendingSignIn();
+            const answer = await finishSignIn(`${REDIRECT_URI}?${form(fields)}`);
+            return { answer, back: backTo(pending?.back) };
+          })(),
+        };
+      }
+      const { answer, back } = await finishing.done;
       if (!live) return;
+      finishing = null;
       if (answer !== 'ok') { setProblem(SIGN_IN_WORDS[answer]); return; }
-      const back = backTo(pending?.back);
       // Signing in from the welcome is the account: the phone is onboarded.
       if (back === '/today' && db) await kv(db).set(ONBOARDED_KEY, true).catch(() => {});
       router.replace(back as Href);

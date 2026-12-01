@@ -87,6 +87,36 @@ export function locate(tree: unknown, id: string): { scope: Node; front: Node; b
 export const brandFills = (tree: unknown, scheme: 'dark' | 'light') =>
   all(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].brand).length;
 
+/**
+ * Red that isn't the primary action (milestone 14: red is a screen's one primary action and
+ * nothing else). Found by colour value: words or an icon in brand or brand-text, a spinner in
+ * it, a fill in brand-text, or an outline in either around words (a ring round a date or a
+ * number). The primary's own fill, border and label aren't counted (brandFills counts the fill).
+ * Session-type colours keep their tokens, and race is the same red as brand-text: a type's
+ * bar, dot or square is a fill or an outline with no words inside, so it isn't taken for a
+ * ring. The source lint (scripts/check-colours.js) is the other half: the red tokens are
+ * named only in ui/Button and ui/Fab.
+ */
+export function redMarks(tree: unknown, scheme: 'dark' | 'light'): string[] {
+  const red = new Set<unknown>([colors[scheme].brand, colors[scheme].brandText]);
+  const out: string[] = [];
+  const holdsWords = (n: Node) => all(n).some((x) => x !== n && x.type === 'Text');
+  for (const n of all(tree)) {
+    const s = (StyleSheet.flatten(n.props?.style) ?? {}) as Record<string, unknown>;
+    const primary = s.backgroundColor === colors[scheme].brand;
+    const what = describeNode(n) || n.type;
+    if (red.has(s.color) || red.has(n.props?.color)) out.push(`red ${n.type === 'Text' ? 'words' : 'mark'}: ${what}`);
+    if (red.has(n.props?.tintColor) || red.has(s.tintColor)) out.push(`red icon: ${what}`);
+    if (s.backgroundColor === colors[scheme].brandText && holdsWords(n)) out.push(`red fill: ${what}`);
+    const bordered = ['borderWidth', 'borderTopWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderRightWidth'].some((k) => Number(s[k]) > 0);
+    const edge = ['borderColor', 'borderTopColor', 'borderBottomColor', 'borderLeftColor', 'borderRightColor'].some((k) => red.has(s[k]));
+    if (!primary && bordered && edge && holdsWords(n) && !typeEdge(s)) out.push(`red outline: ${what}`);
+  }
+  return [...new Set(out)];
+}
+// A session's type bar drawn as one coloured edge of its row (the widget previews): one side only, never a ring.
+const typeEdge = (s: Record<string, unknown>) => !Number(s.borderWidth) && ['borderTopWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderRightWidth'].filter((k) => Number(s[k]) > 0).length === 1;
+
 export type A11yElement = { role: string; label: string; value?: string; state?: string[]; live?: string; id?: string };
 
 const FOCUSABLE_TYPES = new Set(['TextInput', 'RCTSwitch', 'AndroidSwitch', 'RNCSegmentedControl']);

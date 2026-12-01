@@ -10,6 +10,8 @@
 //
 // Every cell must hold:
 //   - one brand fill on a screen with a primary action, at most one otherwise, none behind a sheet;
+//   - the "Sample data" strip above the screen while sample data is on, and not otherwise;
+//   - no red anywhere else: no red words, icons or rings (milestone 14; a11y.ts redMarks);
 //   - no scalable text in a box of fixed height (it clips at 200%);
 //   - every control (anything that answers a press, a switch or a text field, role or not) at
 //     least MIN_TOUCH tall, and wide where its width is set;
@@ -28,8 +30,9 @@ import path from 'path';
 import { screen } from 'expo-router/testing-library';
 import { Platform } from 'react-native';
 
-import { a11yElements, brandFills, clipped, coachSurfaces, headerTitle, line, locate, plainNumbers, sharedNames, smallTargets, truncated, unnamed } from './a11y';
+import { a11yElements, brandFills, clipped, coachSurfaces, headerTitle, line, locate, plainNumbers, redMarks, sharedNames, smallTargets, truncated, unnamed } from './a11y';
 import { openScreen, SCREENS, screenRoutes, setWindow, STATE_SCREENS, type ScreenCase } from './screens';
+import { sampleData } from '../data/sample';
 import { MIN_TOUCH } from '../ui/Button';
 
 const DIR = path.join(__dirname, '..', '__matrix__');
@@ -53,8 +56,8 @@ function matchFile(file: string, content: string) {
   expect(exists ? fs.readFileSync(file, 'utf8') : `(missing ${path.relative(DIR, file)}: run npx jest src/matrix -u)`).toBe(content);
 }
 
-/** A fixed clock (Fri 27 Nov 2026, 12:18 UTC), so times drawn on screen are the same every run. */
-export const MATRIX_NOW = Date.UTC(2026, 10, 27, 12, 18);
+/** A fixed clock (Fri 22 Jan 2027, 12:18 UTC: the tests' own day, testing/sample.ts), so times drawn on screen are the same every run. */
+export const MATRIX_NOW = Date.UTC(2027, 0, 22, 12, 18);
 
 /** Which suite a screen belongs to. */
 export const groupOf = (c: ScreenCase) => (/^\(tabs\)\/today|^watch/.test(c.route) ? 'today' : /^\(tabs\)\/plan/.test(c.route) ? 'plan'
@@ -95,6 +98,7 @@ function cases(group: string) {
       const where = cellName(cell);
       const fills = brandFills(front, cell.scheme);
       const behindFills = behind.reduce((n, b) => n + brandFills(b, cell.scheme), 0);
+      const reds = redMarks(front, cell.scheme);
       const clip = clipped(front);
       const small = smallTargets(front);
       const coachBits = cell.coach ? [] : coachSurfaces(front);
@@ -102,9 +106,13 @@ function cases(group: string) {
       if (behindFills) problems.push(`${where}: ${behindFills} brand fill(s) behind the screen`);
       const wantsOne = c.primary === true || c.primary === os;
       if (fills > 1 || (wantsOne && fills !== 1)) problems.push(`${where}: ${fills} brand fills${wantsOne ? ', expected 1' : ''}`);
+      if (reds.length) problems.push(`${where}: red outside the primary action: ${reds.join('; ')}`);
       if (clip.length) problems.push(`${where}: clipped ${clip.join('; ')}`);
       if (small.length) problems.push(`${where}: under ${MIN_TOUCH}: ${small.join('; ')}`);
       if (coachBits.length) problems.push(`${where}: Coach off but shows ${coachBits.join('; ')}`);
+      // The "Sample data" strip is above every screen while the sample shows, and nowhere else.
+      const strip = !!screen.queryByTestId('sample-banner');
+      if (strip !== sampleData()) problems.push(`${where}: the sample strip is ${strip ? 'there' : 'missing'} while sample data is ${sampleData() ? 'on' : 'off'}`);
       const els = a11yElements(front);
       const nameless = unnamed(els), twice = sharedNames(els);
       if (nameless.length) problems.push(`${where}: no name: ${nameless.join('; ')}`);
@@ -113,6 +121,8 @@ function cases(group: string) {
       const title = headerTitle(front);
       const body = [
         `brand fills: ${fills}${c.sheet ? ` (behind the sheet: ${behindFills} on ${behind.length} screen${behind.length === 1 ? '' : 's'})` : ''}`,
+        `sample data strip: ${strip ? 'shown' : 'none'}`,
+        `red outside the primary: ${reds.length ? reds.join('; ') : 'none'}`,
         `clipped: ${clip.length ? clip.join('; ') : 'none'}`,
         `cut to lines: ${truncated(front).join('; ') || 'none'}`,
         ...(title ? [`header "${title}"`] : []),

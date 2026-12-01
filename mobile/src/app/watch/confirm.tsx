@@ -2,6 +2,7 @@
 // watch operations, and "Confirm and send". The only way a change reaches the queue.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
+import { confirmProblem } from '../../features/watch/model';
 import { ConfirmSheet } from '../../features/watch/Sheets';
 import { useWatch } from '../../features/watch/WatchProvider';
 
@@ -12,7 +13,7 @@ export default function WatchConfirm() {
   const p = watch.draft(id);
   if (!p) return null;
   return (
-    <ConfirmSheet p={p} connection={watch.connection}
+    <ConfirmSheet p={p} connection={watch.connection} problem={confirmProblem(p)}
       onConfirm={() => { watch.confirm(id); router.back(); }}
       onBack={() => router.back()} />
   );

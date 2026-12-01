@@ -15,11 +15,13 @@ import { Icon } from '../../ui/Icon';
 import { StructureBar } from '../../ui/session/StructureBar';
 import { TypeChip } from '../../ui/session/TypeChip';
 import { TYPE_TOKEN } from '../../ui/session/types';
+import { SentList, type SentRow } from '../watch/SentList';
 import { FAILURE_WORDS } from '../../ui/StateViews';
 import { Text } from '../../ui/Text';
 import { WatchCard } from '../watch/WatchCard';
 import { READABLE } from '../../ui/Screen';
 import { coachText } from '../coach/lines';
+import { hasSummary, phaseList, predictedText, raceDayText, targetText, weeksLine } from '../plan/summary';
 import {
   DISTANCES, EXPERIENCE, WEEKLY, goalValid, parseRaceDate, raceName, raceSeconds,
   type Experience, type Goal, type Landing, type PaceResult, type Reveal, type Weekly,
@@ -31,7 +33,8 @@ function Step({ kicker, title, sub, children, footer, testID }: { kicker?: strin
     <View testID={testID} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...READABLE, padding: 20, paddingTop: 24, gap: 12 }}>
         {kicker ? <Text variant="kicker" tone="muted">{kicker}</Text> : null}
-        <Text variant="largeTitle" accessibilityRole="header">{title}</Text>
+        {/* Capped at 1.5: at the largest text sizes a long word ("September") in a large title is wider than the screen. */}
+        <Text variant="largeTitle" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{title}</Text>
         {sub ? <Text variant="body" tone="muted">{sub}</Text> : null}
         {children}
       </ScrollView>
@@ -64,12 +67,12 @@ function Field({ label, value, onChange, placeholder, testID, hint }: { label: s
   );
 }
 
-/** A problem in words with its icon, in the error colour (never colour alone). `live: false` when something else says it. */
+/** A problem in words with its icon, in the warning colour (never colour alone, never red: red is the primary action only). `live: false` when something else says it. */
 function Problem({ testID, children, live = true }: { testID: string; children: string; live?: boolean }) {
   return (
     <View testID={testID} accessible accessibilityLiveRegion={live ? 'polite' : undefined} accessibilityLabel={children} style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
-      <Icon name="error" tone="brandText" />
-      <Text variant="footnote" tone="brandText" style={{ flex: 1 }}>{children}</Text>
+      <Icon name="error" tone="warning" />
+      <Text variant="footnote" tone="warning" style={{ flex: 1 }}>{children}</Text>
     </View>
   );
 }
@@ -92,22 +95,22 @@ export function Welcome({ brand, onTry, onSetUp, onSignIn, signingIn = false, si
         {/* The mark: decoration, so it doesn't grow with the text and isn't read out. */}
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: colors.sunken, alignItems: 'center', justifyContent: 'center' }}>
-          <Text variant="largeTitle" tone="brandText" maxFontSizeMultiplier={1} style={{ fontWeight: '800' }}>D</Text>
+          <Text variant="largeTitle" tone="text" maxFontSizeMultiplier={1} style={{ fontWeight: '800' }}>D</Text>
         </View>
         <Text variant="largeTitle" accessibilityRole="header">{'Plan the run.\nSend it to your watch.'}</Text>
-        <Text variant="body" tone="muted">Build a session in plain words and see it as steps. No account needed to try.</Text>
+        <Text variant="body" tone="muted">Pick a session, tune it and see the steps. No account needed to try.</Text>
         <Card style={{ gap: 8 }} testID="welcome-example">
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <TypeChip type="tempo" label="Tempo" />
             <Text variant="footnote" tone="muted">example</Text>
           </View>
-          <Text variant="headline">5 × 1 km at threshold, 2 min easy</Text>
+          <Text variant="headline">5 × 1 km at threshold, 2 min jog</Text>
           <StructureBar type="tempo" parts={[{ part: 'wu', weight: 10 }, ...Array.from({ length: 5 }, (_, i) => [{ part: 'work' as const, weight: 4.4 }, ...(i < 4 ? [{ part: 'rec' as const, weight: 2 }] : [])]).flat(), { part: 'cd', weight: 10 }]} legend={[]}
-            label="Session structure: Warm-up, 5 × 1 km with 2 min easy between, Cool-down" />
+            label="Session structure: Warm-up, 5 × 1 km with 2 min jog between, Cool-down" />
         </Card>
       </View>
       <View style={{ gap: 10 }}>
-        <Button label="Try building a session" kind="primary" brand={brand} onPress={onTry} />
+        <Button label="Try the workout editor" kind="primary" brand={brand} onPress={onTry} />
         <Button label="Set up my plan" onPress={onSetUp} />
         <Pressable testID="sign-in" accessibilityRole="button" onPress={onSignIn} style={{ minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' }}>
           <Text variant="headline">Sign in</Text>
@@ -138,7 +141,7 @@ export function TryCard({ brand, onCreate }: { brand: boolean; onCreate: () => v
 
 // -- step 1: the goal ----------------------------------------------------------------------
 
-/** "Sat 24 Apr 2027", to show the day a typed date was read as. */
+/** "Sun 25 Apr 2027", to show the day a typed date was read as: the weekday of the date itself. */
 export const longDate = (iso: string) => `${DAYS[weekday(iso)]} ${shortDate(iso)} ${iso.slice(0, 4)}`;
 
 export function GoalStep({ initial, today, brand, onContinue }: { initial: Goal | null; today: string; brand: boolean; onContinue: (g: Goal) => void }) {
@@ -153,7 +156,7 @@ export function GoalStep({ initial, today, brand, onContinue }: { initial: Goal 
   const goal: Goal = kind === 'fit' ? { kind: 'fit' } : { kind: 'race', name: name.trim(), date: date ?? '', km, target: target.trim() || null };
   const long = km >= 21;
   const dateProblem = !dateText.trim() ? null
-    : !date ? 'Write the date as day, month and year, like 24 Apr 2027.'
+    : !date ? 'Write the date as day, month and year, like 25 Apr 2027.'
       : date <= today ? 'Pick a race day after today.' : null;
   const targetProblem = target.trim() && raceSeconds(target, km) == null
     ? `Write the target as ${long ? 'h:mm, like 3:15' : 'mm:ss, like 45:00'}.` : null;
@@ -185,7 +188,7 @@ export function GoalStep({ initial, today, brand, onContinue }: { initial: Goal 
               {DISTANCES.map((d) => <Chip key={d.label} testID={`distance-${d.label}`} label={d.label} on={km === d.km} onPress={() => setKm(d.km)} />)}
             </View>
           </View>
-          <Field testID="race-date" label="Date" value={dateText} onChange={setDateText} placeholder="24 Apr 2027" hint="Day, month and year" />
+          <Field testID="race-date" label="Date" value={dateText} onChange={setDateText} placeholder="25 Apr 2027" hint="Day, month and year" />
           {date && !dateProblem ? <Text testID="race-date-read" variant="footnote" tone="muted">{longDate(date)}</Text> : null}
           {dateProblem ? <Problem testID="date-problem">{dateProblem}</Problem> : null}
           <Field testID="race-target" label="Target, optional" value={target} onChange={setTarget} placeholder={long ? '3:15' : '45:00'}
@@ -286,14 +289,14 @@ export function ResultStep({ result, device, brand, onAdjust, onRight }: { resul
         </View>
       )}>
       <View style={{ borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline }}>
+        {/* Each row is stacked: the label, the value, then where it came from on a line of its own
+            that wraps ("from your half marathon"). Sharing a line with the value cut it short. */}
         {result.rows.map((r, i) => (
           <View key={r.key} testID={`result-${r.key}`} accessible accessibilityLabel={`${r.label}, ${r.value.replace('–', ' to ')}, ${r.note}`}
-            style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 14, borderTopWidth: i ? 1 : 0, borderTopColor: colors.hairline }}>
-            <View style={{ flexGrow: 1, flexShrink: 1 }}>
-              <Text variant="footnote" tone="muted">{r.label}</Text>
-              <Text variant="headline" numeric>{r.value}</Text>
-            </View>
-            <Text variant="footnote" tone="muted">{r.note}</Text>
+            style={{ gap: 2, padding: 14, borderTopWidth: i ? 1 : 0, borderTopColor: colors.hairline }}>
+            <Text variant="footnote" tone="muted">{r.label}</Text>
+            <Text variant="headline" numeric>{r.value}</Text>
+            <Text testID={`result-${r.key}-source`} variant="footnote" tone="muted">{r.note}</Text>
           </View>
         ))}
       </View>
@@ -311,9 +314,28 @@ export function ResultStep({ result, device, brand, onAdjust, onRight }: { resul
 
 const RAMP = [0.25, 0.45, 0.7, 1];
 
+/**
+ * What the reveal says about the plan: from the plan in one object when the server sent it
+ * (the same words as Block, Trends and Today), else the reveal's own fields.
+ */
+export function revealWords(r: Reveal) {
+  const plan = hasSummary(r.plan) ? r.plan : null;
+  if (!plan) return { kicker: r.kicker, title: r.title, phases: r.phases, predicted: r.predicted, target: r.target, startKm: r.startKm, peakKm: r.peakKm };
+  return {
+    kicker: weeksLine(plan),
+    title: plan.name && raceDayText(plan) ? `${plan.name}, ${raceDayText(plan)}` : r.title,
+    phases: phaseList(plan),
+    predicted: predictedText(plan),
+    target: targetText(plan),
+    startKm: plan.startKm,
+    peakKm: plan.peakKm,
+  };
+}
+
 export function RevealView({ r, coach, brand, onSend }: { r: Reveal; coach: boolean; brand: boolean; onSend: () => void }) {
   const { colors } = useTheme();
-  const total = r.phases.reduce((n, p) => n + p.weeks, 0);
+  const w = revealWords(r);
+  const total = w.phases.reduce((n, p) => n + p.weeks, 0);
   const coachNote = coach ? coachText(r.coachNote) : null;
   const big = (value: string, label: string, testID: string) => (
     <View testID={testID} accessible accessibilityLabel={`${label}, ${value}`} style={{ gap: 2 }}>
@@ -322,23 +344,29 @@ export function RevealView({ r, coach, brand, onSend }: { r: Reveal; coach: bool
     </View>
   );
   return (
-    <Step testID="ob-reveal" kicker={`Step 3 of 3 · ${r.kicker}`} title={r.title}
+    <Step testID="ob-reveal" kicker={`Step 3 of 3 · ${w.kicker}`} title={w.title}
       footer={<Button label="Send week 1 to my watch" kind="primary" brand={brand} onPress={onSend} />}>
       <Card style={{ gap: 12 }}>
-        <View testID="phases" accessible accessibilityRole="image" accessibilityLabel={`Phases: ${r.phases.map((p) => `${p.label} ${p.weeks} weeks`).join(', ')}`}
-          style={{ flexDirection: 'row', gap: 3 }}>
-          {r.phases.map((p, i) => (
-            <View key={p.label} style={{ flex: p.weeks / total, gap: 4, minWidth: 0 }}>
-              <View style={{ height: 10, borderRadius: 3, backgroundColor: colors.text, opacity: RAMP[i] ?? 1 }} />
-              <Text variant="footnote" style={{ fontWeight: '600' }} numberOfLines={1}>{p.label}</Text>
-              <Text variant="caption" tone="muted" numberOfLines={1}>{`${p.weeks} wks`}</Text>
-            </View>
-          ))}
+        <View testID="phases" accessible accessibilityRole="image" accessibilityLabel={`Phases: ${w.phases.map((p) => `${p.label} ${p.weeks} weeks`).join(', ')}`}
+          style={{ gap: 8 }}>
+          {/* The bar is the shape of the plan; the words are a legend under it that wraps, so a short phase's name is never squeezed into its sliver. */}
+          <View style={{ flexDirection: 'row', gap: 3 }}>
+            {w.phases.map((p, i) => <View key={p.label} style={{ flex: p.weeks / total, height: 10, borderRadius: 3, backgroundColor: colors.text, opacity: RAMP[i] ?? 1 }} />)}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4 }}>
+            {w.phases.map((p, i) => (
+              <View key={p.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: colors.text, opacity: RAMP[i] ?? 1 }} />
+                <Text variant="footnote" style={{ fontWeight: '600' }}>{p.label}</Text>
+                <Text variant="caption" tone="muted">{`${p.weeks} wks`}</Text>
+              </View>
+            ))}
+          </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 24, flexWrap: 'wrap' }}>
-          {r.predicted ? big(r.predicted, 'Predicted now', 'predicted') : null}
-          {r.target ? big(r.target, 'Target', 'target') : null}
-          {big(`${r.startKm}`, `km in week 1 · peak ${r.peakKm}`, 'volume')}
+          {w.predicted ? big(w.predicted, 'Predicted now', 'predicted') : null}
+          {w.target ? big(w.target, 'Target', 'target') : null}
+          {big(`${w.startKm}`, `km in week 1 · peak ${w.peakKm}`, 'volume')}
         </View>
       </Card>
       {/* The rule's line always shows (it carries numbers); the Coach adds its note to it, never replaces it. */}
@@ -441,8 +469,10 @@ export function failedLine(failed: number): string {
     : `${failed} sessions of week 1 weren’t sent. Nothing changed on your watch for those.`;
 }
 
-export function LandedView({ first, landing, brand, device, home = 'Today', ask = true, onResend, onTrouble, onAllow, onNotNow, onLeave }: {
+export function LandedView({ first, landing, sent = [], brand, device, home = 'Today', ask = true, onResend, onTrouble, onAllow, onNotNow, onLeave }: {
   first: Reveal['week1'][number]; landing: Landing; brand: boolean; device: string | null;
+  /** Week 1 as sent: each session with its date and its watch status (week1.ts sentRows). Listed in every state. */
+  sent?: SentRow[];
   /** Where onboarding ends: Today, or Plan when it was started from Plan's "Create a plan". */
   home?: 'Today' | 'Plan';
   /** Whether to ask about notifications: true until answered once on this device; null while that's being read. */
@@ -459,11 +489,13 @@ export function LandedView({ first, landing, brand, device, home = 'Today', ask 
       {children}
     </ScrollView>
   );
+  // What was sent, in place of empty space: the week's sessions, each with its date and its watch status.
+  const list = <SentList testID="landed-list" kicker="Week 1" rows={sent} />;
   if (landing.state === 'landed') {
     return page(
       <>
         <SuccessCheck />
-        <Text variant="largeTitle" accessibilityRole="header">{`${day}’s run is on your watch.`}</Text>
+        <Text variant="largeTitle" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{`${day}’s run is on your watch.`}</Text>
         <Text testID="landed-detail" variant="body" tone="muted" numeric>
           {`${first.title} landed on ${landing.device ?? 'your watch'} at ${landing.at}.${restLine(landing.rest, landing.total, landing.failed)}`}
         </Text>
@@ -476,7 +508,7 @@ export function LandedView({ first, landing, brand, device, home = 'Today', ask 
             </View>
           </View>
         ) : null}
-        <View style={{ flexGrow: 1 }} />
+        {list}
         {ask === true ? (
           <Card testID="notify-ask" style={{ gap: 10 }}>
             <Text variant="headline">Want a heads-up when sessions land or change?</Text>
@@ -493,10 +525,10 @@ export function LandedView({ first, landing, brand, device, home = 'Today', ask 
   if (landing.state === 'failed') {
     return page(
       <>
-        <Text variant="largeTitle" accessibilityRole="header">{`${day}’s run isn’t on your watch yet.`}</Text>
+        <Text variant="largeTitle" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{`${day}’s run isn’t on your watch yet.`}</Text>
         <WatchCard watch={{ state: 'failed', at: landing.at }} device={device} error={landing.error} retrying={landing.retrying} adjusted={false}
           brand={brand} onSend={onResend} onResend={onResend} onRemove={() => {}} onTrouble={onTrouble} />
-        <View style={{ flexGrow: 1 }} />
+        {list}
         <Button label={`Go to ${home}`} onPress={onLeave} />
       </>,
     );
@@ -508,13 +540,13 @@ export function LandedView({ first, landing, brand, device, home = 'Today', ask 
       <View testID="landed-waiting" accessible
         accessibilityLabel={pending ? `${day}’s run arrives at the next sync` : `Sending ${day}’s run to your watch`} style={{ gap: 12 }}>
         {pending ? null : <ActivityIndicator testID="landed-spinner" size="small" color={colors.muted} style={{ alignSelf: 'flex-start' }} />}
-        <Text variant="largeTitle" accessibilityRole="header">{pending ? `${day}’s run arrives at the next sync.` : `Sending ${day}’s run to your watch…`}</Text>
+        <Text variant="largeTitle" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{pending ? `${day}’s run arrives at the next sync.` : `Sending ${day}’s run to your watch…`}</Text>
         <Text variant="body" tone="muted">
           {pending ? 'Garmin has it. It shows on the watch next time it syncs with your phone. No need to wait here.'
             : 'Sending to Garmin. No need to wait here.'}
         </Text>
       </View>
-      <View style={{ flexGrow: 1 }} />
+      {list}
       <Button label={`Go to ${home}`} onPress={onLeave} />
     </>,
   );

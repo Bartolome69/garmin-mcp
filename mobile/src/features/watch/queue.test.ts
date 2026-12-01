@@ -3,10 +3,10 @@
  */
 // The watch queue (milestone 5): the state machine, backoff, the store on real
 // SQLite, and the Garmin send contract with mocked success, timeout and failure.
-import { describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import { migratedNodeDb } from '../../db/testing/nodeDb';
-import { PERSONA_PLAN } from '../plan/fixture';
+import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { findSession, type PlanSession } from '../plan/model';
 import { replacedBy } from './apply';
 import { opWords, type OpDraft } from './model';
@@ -14,6 +14,11 @@ import { fixtureProposal, moveProposal, sendProposal, skipProposal, unwatchPropo
 import { accepted, backoff, BACKOFF_MS, confirmOps, failed, failureWords, isDue, onWatch, resend, watchFor, type WatchOp } from './queue';
 import { sqlStore } from './store';
 import { FakeGarmin, SendFailure, withTimeout } from './transport';
+import { setSampleDataForTests } from '../../data/sample';
+
+// A phone with its own account and its own caches, not the sample (data/sample.ts).
+beforeEach(() => { setSampleDataForTests(false); });
+afterEach(() => { setSampleDataForTests(null); });
 
 const TEMPO = findSession(PERSONA_PLAN, '2026-11-27-tempo')!;
 const draft: OpDraft = sendProposal(TEMPO).ops[0];

@@ -113,7 +113,11 @@ export function latestFor(ops: WatchOp[], sessionId: string): WatchOp | null {
  */
 export function watchFor(ops: WatchOp[], sessionId: string, base: Watch | null): Watch | null {
   const op = latestFor(ops, sessionId);
-  if (!op) return base;
+  return op ? opWatch(op) : base;
+}
+
+/** One operation's watch status, as every screen words it (the list of what a send put on the watch reads it per row). */
+export function opWatch(op: WatchOp): Watch {
   if (op.kind === 'remove' && isSettled(op)) return { state: 'not_sent', at: null };
   const at = op.state === 'on_watch' && op.onWatchAt ? hhmm(op.onWatchAt) : op.state === 'failed' ? hhmm(op.updatedAt) : null;
   return { state: op.state, at };

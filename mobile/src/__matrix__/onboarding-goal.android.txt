@@ -3,6 +3,8 @@
 
 ## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
 brand fills: 1
+sample data strip: shown
+red outside the primary: none
 clipped: none
 cut to lines: none
 text "Step 1 of 3"
@@ -14,8 +16,8 @@ textfield "Race" = London Marathon
 text "Distance"
 radiogroup "Distance"
 text "Date"
-textfield "Date" = Sat 24 Apr 2027
-text "Sat 24 Apr 2027"
+textfield "Date" = Sun 25 Apr 2027
+text "Sun 25 Apr 2027"
 text "Target, optional"
 textfield "Target, optional" = 3:15
 button "Continue"

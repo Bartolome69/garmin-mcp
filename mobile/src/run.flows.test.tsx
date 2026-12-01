@@ -3,14 +3,13 @@
 //   10. From a done row on Plan, the run
 //   11. From a done day in Today's week strip, the run
 //   12. Coach on: the debrief, and "Ask about this run" into the Coach
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { router, Stack } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
 
 import TabsLayout from './app/(tabs)/_layout';
 import CoachIndex from './app/(tabs)/coach/index';
-import CrewIndex from './app/(tabs)/crew/index';
 import PlanBuilder from './app/(tabs)/plan/builder';
 import PlanRun from './app/(tabs)/plan/run/[id]';
 import PlanLayout from './app/(tabs)/plan/_layout';
@@ -35,6 +34,12 @@ import { WatchProvider } from './features/watch/WatchProvider';
 import { DEFAULT_FLAGS, type Flags } from './flags/flags';
 import { FlagsProvider } from './flags/FlagsProvider';
 import { ThemeProvider } from './theme/ThemeProvider';
+import { usePersonaWeek } from './testing/persona/mocks';
+// The persona's frozen week (testing/persona/mocks.ts): the exact words these flows read.
+jest.mock('./features/sample/today', () => require('./testing/persona/mocks').todayModule());
+jest.mock('./features/sample/planVM', () => require('./testing/persona/mocks').planModule());
+jest.mock('./features/sample/proposals', () => require('./testing/persona/mocks').proposalsModule());
+usePersonaWeek();
 
 
 function app(garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
@@ -66,7 +71,6 @@ function app(garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
     '(tabs)/plan/run/[id]': PlanRun,
     '(tabs)/plan/session/[id]': PlanSession,
     '(tabs)/coach/index': CoachIndex,
-    '(tabs)/crew/index': CrewIndex,
     '(tabs)/you/_layout': YouLayout,
     '(tabs)/you/index': YouIndex,
     'watch/confirm': WatchConfirm,

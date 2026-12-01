@@ -51,7 +51,7 @@ eas build --platform android --profile preview --non-interactive --no-wait
 ```
 
 An APK on sample data, when someone asks for one, is the `sample` profile: its own `sample`
-channel and `EXPO_PUBLIC_DAASH_FIXTURE=1`, labelled "Sample data" on Today and You.
+channel and `EXPO_PUBLIC_DAASH_FIXTURE=1`, labelled "Sample data" on every screen.
 
 ```sh
 eas build --platform android --profile sample --non-interactive --no-wait
@@ -87,28 +87,37 @@ expo-secure-store and refresh by themselves (`src/api/tokens.ts`).
 
 ## Sample data
 
-In Expo Go the app runs on the fixtures (the London persona):
+Sample data is one switch for the whole app (the London persona, dated from the phone's own
+day). It is decided again whenever the sign-in state changes, not only at launch:
 
-- **On** in Expo Go with no signed-in token on the phone at launch (the Expo Go preview),
-  and in a bundle made with `EXPO_PUBLIC_DAASH_FIXTURE=1` that isn't on the `preview` or
-  `production` channel (the `sample` profile, a local run).
-- **Off** when a token is on the phone at launch (the real sign-in and data paths, as in
-  a store build), outside Expo Go without the switch, and always on the `preview` and
-  `production` channels.
-- Development builds (`__DEV__`) also fall back to the fixtures when the server can't
-  answer, without the label.
+- **On** with no token on the phone, in Expo Go (the Expo Go preview), in a development build
+  (`__DEV__`), and in a bundle made with `EXPO_PUBLIC_DAASH_FIXTURE=1` that isn't on the
+  `preview` or `production` channel (the `sample` profile, a local run).
+- **Off** the moment a token is on the phone (sign in), outside those builds without the
+  switch, and always on the `preview` and `production` channels. Every screen then asks the
+  server; one that can't answer shows its own error, never a sample number. Signing out turns
+  it on again where the build allows it.
 - To switch it on for a local run: copy `mobile/.env.example` to `mobile/.env` (it's
   git-ignored), keep `EXPO_PUBLIC_DAASH_FIXTURE=1`, and restart `npx expo start -c`.
   Remove the line (or set it to anything else) to switch it off.
 
 With sample data on:
 
-- Today (in the kicker row, where the time it was fetched would go) and You show a small
-  neutral **Sample data** label, so test numbers are never mistaken for real ones;
-- the first screen goes straight to Today (no sign-in wall); You has **Try onboarding**
-  to walk through onboarding on the persona's answers;
+- a neutral **Sample data** strip sits above every screen (and is gone with a real
+  account), so test numbers are never mistaken for real ones;
+- the dates are the phone's: this week's Monday, today, and the London Marathon on its real
+  Sunday (25 Apr 2027; next year's last Sunday of April once it has passed). The plan is the
+  engine's own for that race, so for most of a year it starts later ("Your plan starts Mon 7
+  Dec") with this week's sessions offered;
+- nothing the sample shows is kept on the phone, so signing in has nothing of it to clear;
+- the first screen goes straight to Today (no sign-in wall). To walk through onboarding,
+  use **Sign out** in You, which ends on the welcome. (**Try onboarding** and **Reset to
+  new user** are in You › Debug, which only a development build has: `npx expo start`
+  with Expo Go, not a published update.);
 - the Coach is on and talks only to its stand-in (the fake client), never the server's
-  model, even when a token is on the phone (`features/coach/source.ts`);
+  model (`features/coach/source.ts`);
+- Make it easier, Rest and Swap work on the sample plan; Life happened and Trim need a
+  connected account and say so;
 - sending to the watch goes to the stand-in Garmin (`FakeGarmin`): nothing reaches a real
   watch, but every send state (sending, on the watch, failed and Resend) shows;
 - Plus uses the fake store: the free week starts without paying anything.

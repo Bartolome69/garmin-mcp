@@ -98,8 +98,8 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
         style={
           [
             {
-              "fontFamily": "GeistMono_500Medium",
               "fontSize": 12,
+              "fontWeight": "600",
               "letterSpacing": 0.6,
               "lineHeight": 16,
               "textTransform": "uppercase",
@@ -776,8 +776,8 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
         style={
           [
             {
-              "fontFamily": "GeistMono_500Medium",
               "fontSize": 12,
+              "fontWeight": "600",
               "letterSpacing": 0.6,
               "lineHeight": 16,
               "textTransform": "uppercase",

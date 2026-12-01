@@ -16,7 +16,6 @@ import { AccessibilityInfo } from 'react-native';
 
 import TabsLayout from './app/(tabs)/_layout';
 import CoachIndex from './app/(tabs)/coach/index';
-import CrewIndex from './app/(tabs)/crew/index';
 import PlanLayout from './app/(tabs)/plan/_layout';
 import PlanIndex from './app/(tabs)/plan/index';
 import PlanLife from './app/(tabs)/plan/life';
@@ -39,6 +38,12 @@ import { WatchToast } from './features/watch/WatchToast';
 import { DEFAULT_FLAGS } from './flags/flags';
 import { FlagsProvider } from './flags/FlagsProvider';
 import { ThemeProvider } from './theme/ThemeProvider';
+import { usePersonaWeek } from './testing/persona/mocks';
+// The persona's frozen week (testing/persona/mocks.ts): the exact words these flows read.
+jest.mock('./features/sample/today', () => require('./testing/persona/mocks').todayModule());
+jest.mock('./features/sample/planVM', () => require('./testing/persona/mocks').planModule());
+jest.mock('./features/sample/proposals', () => require('./testing/persona/mocks').proposalsModule());
+usePersonaWeek();
 
 let queue: WatchContext | null = null;
 function Probe() { queue = useWatch(); return null; }
@@ -72,7 +77,6 @@ function app(garmin: FakeGarmin, clock?: () => number) {
     '(tabs)/plan/next': PlanNext,
     '(tabs)/plan/session/[id]': PlanSession,
     '(tabs)/coach/index': CoachIndex,
-    '(tabs)/crew/index': CrewIndex,
     '(tabs)/you/_layout': YouLayout,
     '(tabs)/you/index': YouIndex,
     'watch/confirm': WatchConfirm,
@@ -189,7 +193,11 @@ describe('3. Send fails → Resend', () => {
     const sheet = within(await screen.findByTestId('confirm-sheet'));
     expect(sheet.getByText('Send to Forerunner 965?')).toBeTruthy();
     expect(sheet.getByLabelText('Wed 2 Dec, 10 × 400 m, 9.5 km')).toBeTruthy();
-    expect(sheet.getByLabelText('Targets, pace /km')).toBeTruthy();
+    // A session that carries its steps lists them, as Garmin receives them, in place of a one-line "Targets".
+    expect(sheet.queryByLabelText('Targets, pace /km')).toBeNull();
+    expect(within(sheet.getByTestId('confirm-steps')).getAllByText(/./).map((n) => n.props.children)).toEqual([
+      'Warm-up · 15 min · 5:27–6:10 /km', '10 ×', 'Run · 400 m · 4:02–4:12 /km', 'Recover · 200 m · jog', 'Cool-down · 10 min · 5:27–6:10 /km',
+    ]);
     expect(sheet.getByLabelText('Replaces, nothing')).toBeTruthy();
     await fireEvent.press(sheet.getByTestId('button-Confirm and send'));
 

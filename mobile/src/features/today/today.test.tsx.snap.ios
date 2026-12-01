@@ -1,6 +1,6 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
-exports[`Today at 200% text on ios stacks the signals, clamps the explanation to two lines, keeps one brand fill: today-200-ios 1`] = `
+exports[`Today at 200% text on ios stacks the signals, never clamps the Coach line, and has no brand fill on a back-off day: today-200-ios 1`] = `
 <RCTScrollView
   contentContainerStyle={
     {
@@ -59,8 +59,8 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -124,7 +124,7 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
           ]
         }
       >
-        London in 148 days
+        London in 149 days
       </Text>
     </View>
     <View
@@ -149,8 +149,9 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
         style={
           {
             "alignItems": "center",
+            "columnGap": 12,
             "flexDirection": "row",
-            "gap": 12,
+            "flexWrap": "wrap",
           }
         }
       >
@@ -160,7 +161,7 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
           style={
             {
               "alignItems": "center",
-              "borderColor": "#E8C35F",
+              "borderColor": "#A6A59F",
               "borderRadius": 30,
               "borderWidth": 3.5,
               "height": 60,
@@ -168,6 +169,7 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
               "width": 60,
             }
           }
+          testID="readiness-ring"
         >
           <Text
             maxFontSizeMultiplier={1.4}
@@ -178,7 +180,7 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#E8C35F",
+                  "color": "#F4F3EE",
                 },
                 {
                   "fontVariant": [
@@ -197,7 +199,9 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
         <View
           style={
             {
-              "flex": 1,
+              "flexBasis": 150,
+              "flexGrow": 1,
+              "flexShrink": 1,
             }
           }
         >
@@ -615,7 +619,6 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
       >
         <Text
           maxFontSizeMultiplier={2}
-          numberOfLines={2}
           style={
             [
               {
@@ -745,8 +748,8 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
             [
               {
                 "alignItems": "center",
-                "backgroundColor": "#DD2C25",
-                "borderColor": "#DD2C25",
+                "backgroundColor": "#4A4844",
+                "borderColor": "#A6A59F",
                 "borderRadius": 999,
                 "borderWidth": 1,
                 "flexBasis": "auto",
@@ -773,7 +776,7 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
                   "lineHeight": 22,
                 },
                 {
-                  "color": "#FFFFFF",
+                  "color": "#F4F3EE",
                 },
                 false,
                 {
@@ -1023,6 +1026,7 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
               "alignItems": "center",
               "flexDirection": "row",
               "gap": 6,
+              "maxWidth": "100%",
             }
           }
           testID="watch-on_watch"
@@ -1061,6 +1065,7 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
                   ],
                 },
                 {
+                  "flexShrink": 1,
                   "fontWeight": "500",
                 },
               ]
@@ -1108,6 +1113,7 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
         onResponderTerminate={[Function]}
         onResponderTerminationRequest={[Function]}
         onStartShouldSetResponder={[Function]}
+        testID="session-open"
       >
         <Text
           maxFontSizeMultiplier={2}
@@ -1429,6 +1435,7 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
         style={
           {
             "flexDirection": "row",
+            "flexWrap": "wrap",
             "gap": 4,
           }
         }
@@ -1441,7 +1448,8 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
               "alignItems": "center",
               "backgroundColor": "transparent",
               "borderRadius": 10,
-              "flex": 1,
+              "flexBasis": 36,
+              "flexGrow": 1,
               "gap": 5,
               "minHeight": 44,
               "paddingVertical": 6,
@@ -1539,7 +1547,6 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
           </View>
           <Text
             maxFontSizeMultiplier={1.5}
-            numberOfLines={1}
             style={
               [
                 {
@@ -1550,7 +1557,9 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
                   "color": "#A6A59F",
                 },
                 false,
-                undefined,
+                {
+                  "textAlign": "center",
+                },
               ]
             }
           >
@@ -1565,7 +1574,8 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
               "alignItems": "center",
               "backgroundColor": "transparent",
               "borderRadius": 10,
-              "flex": 1,
+              "flexBasis": 36,
+              "flexGrow": 1,
               "gap": 5,
               "minHeight": 44,
               "paddingVertical": 6,
@@ -1663,7 +1673,6 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
           </View>
           <Text
             maxFontSizeMultiplier={1.5}
-            numberOfLines={1}
             style={
               [
                 {
@@ -1674,7 +1683,9 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
                   "color": "#A6A59F",
                 },
                 false,
-                undefined,
+                {
+                  "textAlign": "center",
+                },
               ]
             }
           >
@@ -1689,7 +1700,8 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
               "alignItems": "center",
               "backgroundColor": "transparent",
               "borderRadius": 10,
-              "flex": 1,
+              "flexBasis": 36,
+              "flexGrow": 1,
               "gap": 5,
               "minHeight": 44,
               "paddingVertical": 6,
@@ -1787,7 +1799,6 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
           </View>
           <Text
             maxFontSizeMultiplier={1.5}
-            numberOfLines={1}
             style={
               [
                 {
@@ -1798,7 +1809,9 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
                   "color": "#A6A59F",
                 },
                 false,
-                undefined,
+                {
+                  "textAlign": "center",
+                },
               ]
             }
           >
@@ -1813,7 +1826,8 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
               "alignItems": "center",
               "backgroundColor": "transparent",
               "borderRadius": 10,
-              "flex": 1,
+              "flexBasis": 36,
+              "flexGrow": 1,
               "gap": 5,
               "minHeight": 44,
               "paddingVertical": 6,
@@ -1911,7 +1925,6 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
           </View>
           <Text
             maxFontSizeMultiplier={1.5}
-            numberOfLines={1}
             style={
               [
                 {
@@ -1922,7 +1935,9 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
                   "color": "#A6A59F",
                 },
                 false,
-                undefined,
+                {
+                  "textAlign": "center",
+                },
               ]
             }
           >
@@ -1937,7 +1952,8 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
               "alignItems": "center",
               "backgroundColor": "#2C2B28",
               "borderRadius": 10,
-              "flex": 1,
+              "flexBasis": 36,
+              "flexGrow": 1,
               "gap": 5,
               "minHeight": 44,
               "paddingVertical": 6,
@@ -1966,13 +1982,14 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
           <View
             style={
               {
-                "borderColor": "#FF6A61",
+                "borderColor": "#F4F3EE",
                 "borderRadius": 13,
                 "borderWidth": 1.5,
                 "minWidth": 26,
                 "paddingHorizontal": 2,
               }
             }
+            testID="today-ring"
           >
             <Text
               maxFontSizeMultiplier={1.5}
@@ -1983,7 +2000,7 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
                     "lineHeight": 20,
                   },
                   {
-                    "color": "#FF6A61",
+                    "color": "#F4F3EE",
                   },
                   {
                     "fontVariant": [
@@ -1991,7 +2008,7 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
                     ],
                   },
                   {
-                    "fontWeight": "600",
+                    "fontWeight": "700",
                     "textAlign": "center",
                   },
                 ]
@@ -2017,7 +2034,6 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
           />
           <Text
             maxFontSizeMultiplier={1.5}
-            numberOfLines={1}
             style={
               [
                 {
@@ -2028,7 +2044,9 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
                   "color": "#A6A59F",
                 },
                 false,
-                undefined,
+                {
+                  "textAlign": "center",
+                },
               ]
             }
           >
@@ -2043,7 +2061,8 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
               "alignItems": "center",
               "backgroundColor": "transparent",
               "borderRadius": 10,
-              "flex": 1,
+              "flexBasis": 36,
+              "flexGrow": 1,
               "gap": 5,
               "minHeight": 44,
               "paddingVertical": 6,
@@ -2123,7 +2142,6 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
           />
           <Text
             maxFontSizeMultiplier={1.5}
-            numberOfLines={1}
             style={
               [
                 {
@@ -2134,7 +2152,9 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
                   "color": "#A6A59F",
                 },
                 false,
-                undefined,
+                {
+                  "textAlign": "center",
+                },
               ]
             }
           >
@@ -2149,7 +2169,8 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
               "alignItems": "center",
               "backgroundColor": "transparent",
               "borderRadius": 10,
-              "flex": 1,
+              "flexBasis": 36,
+              "flexGrow": 1,
               "gap": 5,
               "minHeight": 44,
               "paddingVertical": 6,
@@ -2229,7 +2250,6 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
           />
           <Text
             maxFontSizeMultiplier={1.5}
-            numberOfLines={1}
             style={
               [
                 {
@@ -2240,7 +2260,9 @@ exports[`Today at 200% text on ios stacks the signals, clamps the explanation to
                   "color": "#A6A59F",
                 },
                 false,
-                undefined,
+                {
+                  "textAlign": "center",
+                },
               ]
             }
           >

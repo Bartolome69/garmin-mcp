@@ -2,10 +2,11 @@
 // kicker above it marked as a header. A row that opens another screen has a chevron
 // (build prompt, section 3: chevrons only on rows that open another screen).
 import type { ReactNode } from 'react';
-import { Pressable, Switch, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon } from './Icon';
+import { NativeSwitch } from './NativeSwitch';
 import { Text } from './Text';
 
 export function SectionTitle({ children, testID }: { children: string; testID?: string }) {
@@ -23,20 +24,11 @@ export function ListGroup({ children, testID }: { children: ReactNode; testID?: 
 }
 
 /**
- * A switch's colours: the off track muted (at least 3:1 on the surface it sits on; the
- * button grey was 1.7:1, and in dark mode the off thumb matched the row), the on track
- * success, the thumb the surface (3:1 on both tracks). tokens.source.test.ts checks the pairs.
- */
-export const switchColors = (colors: { muted: string; success: string; surface: string }) => ({
-  trackColor: { false: colors.muted, true: colors.success },
-  ios_backgroundColor: colors.muted,
-  thumbColor: colors.surface,
-});
-
-/**
  * A row with a switch. The whole row is the control (role switch, its name and on/off
- * state, at least 56 tall): the native switch alone is 31 pt tall on iOS. The switch inside
- * still toggles when touched, and is hidden from screen readers (the row says it).
+ * state, at least 56 tall): the native switch alone is 31 pt tall on iOS. The platform's
+ * own switch is drawn at its end (ui/NativeSwitch.tsx) and only shows the state: it takes
+ * no touches, so a tap anywhere on the row, the switch included, toggles once, and it is
+ * hidden from screen readers (the row says it).
  */
 export function SwitchRow({ title, sub, label, value, onChange, testID, disabled = false, minHeight = 56 }: {
   title: string; sub?: string;
@@ -44,7 +36,6 @@ export function SwitchRow({ title, sub, label, value, onChange, testID, disabled
   label?: string;
   value: boolean; onChange: (on: boolean) => void; testID: string; disabled?: boolean; minHeight?: number;
 }) {
-  const { colors } = useTheme();
   return (
     <Pressable testID={`${testID}-row`} onPress={() => onChange(!value)} disabled={disabled}
       accessibilityRole="switch" accessibilityLabel={label ?? (sub ? `${title}. ${sub}` : title)}
@@ -54,8 +45,8 @@ export function SwitchRow({ title, sub, label, value, onChange, testID, disabled
         <Text variant="body">{title}</Text>
         {sub ? <Text variant="footnote" tone="muted">{sub}</Text> : null}
       </View>
-      <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <Switch testID={testID} value={value} onValueChange={onChange} disabled={disabled} {...switchColors(colors)} />
+      <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <NativeSwitch testID={testID} value={value} disabled={disabled} />
       </View>
     </Pressable>
   );

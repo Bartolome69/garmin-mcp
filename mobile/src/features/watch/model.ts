@@ -5,6 +5,7 @@
 // skip, sending one session, Remove from watch). Every one goes through the same
 // diff and the same watch confirm, and nothing reaches the watch without it.
 
+import { validate, type WorkoutV1 } from '../../domain/workout';
 import type { SessionDetail } from '../plan/model';
 import type { SessionType } from '../today/model';
 
@@ -50,7 +51,12 @@ export type OpDraft = {
   before: DiffSession | null;
   after: DiffSession | null;
   /** What an add or replace from the builder puts on the watch (daash.workout.v1). */
-  workout?: { schema: 'daash.workout.v1'; name: string; sport: string; steps: unknown[] } & Record<string, unknown>;
+  workout?: WorkoutV1;
+  /**
+   * The steps a plan session already has (daash.workout.v1, received form), so the confirm
+   * sheet can list what Garmin gets for a send of an existing session. Shown, never sent.
+   */
+  listed?: WorkoutV1;
 };
 
 export type Proposal = {
@@ -79,4 +85,19 @@ export function opWords(o: Pick<OpDraft, 'kind' | 'dayLabel' | 'what' | 'withWha
 
 export function changesPlan(p: Proposal): boolean {
   return p.changesPlan ?? !['send', 'adjust', 'unwatch'].includes(p.source);
+}
+
+/**
+ * Why this proposal can't be confirmed, in words: the first problem in any workout it carries.
+ * Workouts made in the editor or by the Coach (source build) are held to the strict rules
+ * (every step has a length and a target); server-issued ones to the structural rules. Nothing
+ * is confirmed with a problem open, and never a partial workout.
+ */
+export function confirmProblem(p: Proposal): string | null {
+  for (const o of p.ops) {
+    if (!o.workout) continue;
+    const problems = validate(o.workout, { strict: p.source === 'build' });
+    if (problems.length) return problems[0].message;
+  }
+  return null;
 }

@@ -17,7 +17,7 @@ import Index from './app/index';
 import { NotSignedIn } from './api/client';
 import { forgetTokenCache } from './api/tokens';
 import {
-  fixturesOn, resolveSampleData, sampleData, setChannelForTests, setDevBuildForTests, setExpoGoForTests, setFixtureEnvForTests,
+  resolveSampleData, sampleData, setChannelForTests, setDevBuildForTests, setExpoGoForTests, setFixtureEnvForTests,
   setSampleDataForTests,
 } from './data/sample';
 import { fetchConnections } from './features/connections/source';
@@ -48,13 +48,10 @@ describe('which builds show sample data', () => {
   it('a fresh preview APK: no sample data, no fixture fallback', async () => {
     expect(await freshBuild('preview')).toBe(false);
     expect(sampleData()).toBe(false);
-    expect(fixturesOn()).toBe(false);
   });
   it('a preview or production build made with the flag (or an update published with it): still none', async () => {
     expect(await freshBuild('preview', { flag: true })).toBe(false);
-    expect(fixturesOn()).toBe(false);
     expect(await freshBuild('production', { flag: true })).toBe(false);
-    expect(fixturesOn()).toBe(false);
   });
   it('the explicit sample profile (its own channel, the flag): sample data, labelled', async () => {
     expect(await freshBuild('sample', { flag: true })).toBe(true);
@@ -65,11 +62,13 @@ describe('which builds show sample data', () => {
     forgetTokenCache();
     expect(await freshBuild(null, { expoGo: true })).toBe(false);
   });
-  it('a development build keeps the fixture fallback for local work, unlabelled', async () => {
+  it('a development build with nobody signed in shows the sample, labelled; with a token it is real, with no fixture fallback', async () => {
     setChannelForTests(null);
     setDevBuildForTests(true);
+    expect(await resolveSampleData()).toBe(true);
+    mockStore.set('daash.access', 'token');
+    forgetTokenCache();
     expect(await resolveSampleData()).toBe(false);
-    expect(fixturesOn()).toBe(true);
   });
 });
 
@@ -104,6 +103,8 @@ describe('a fresh preview build, first launch', () => {
   it('sends to the watch through the server (the confirm sheet\'s queue), not the stand-in Garmin', async () => {
     await freshBuild('preview');
     expect(defaultTransport()).not.toBeInstanceOf(FakeGarmin);
+    // A development build with nobody signed in is the sample: its watch is the stand-in.
+    setChannelForTests(null);
     setDevBuildForTests(true);
     expect(defaultTransport()).toBeInstanceOf(FakeGarmin);
   });

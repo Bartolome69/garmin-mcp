@@ -20,6 +20,8 @@ export type MergeConfig = { startWithinSeconds: number; distanceWithinPct: numbe
 export type Flags = {
   coach_enabled: boolean;
   plus: boolean;
+  /** The session screen's Easier / Harder row (the server-driven re-step of a session's paces). Off: it is out of the UI and one line turns it back on. */
+  session_adjust: boolean;
   coach_daily_limit: number;
   providers: Record<string, boolean>;
   readiness: ReadinessConfig;
@@ -31,6 +33,7 @@ export type Flags = {
 export const DEFAULT_FLAGS: Flags = {
   coach_enabled: false,
   plus: false,
+  session_adjust: false,
   coach_daily_limit: 10,
   providers: { garmin: true },
   readiness: {
@@ -64,6 +67,7 @@ export function parseFlags(raw: unknown, base: Flags = DEFAULT_FLAGS): Flags {
   return {
     coach_enabled: typeof coach === 'boolean' ? coach : base.coach_enabled,
     plus: typeof r.plus === 'boolean' ? r.plus : base.plus,
+    session_adjust: r.session_adjust === true,
     coach_daily_limit: num(r.coach_daily_limit, base.coach_daily_limit),
     providers,
     readiness: Object.fromEntries(Object.entries(base.readiness).map(([k, v]) => [k, num(readiness[k], v)])) as ReadinessConfig,
@@ -72,9 +76,12 @@ export function parseFlags(raw: unknown, base: Flags = DEFAULT_FLAGS): Flags {
   };
 }
 
-export type TabName = 'today' | 'plan' | 'coach' | 'crew' | 'you';
+export type TabName = 'today' | 'plan' | 'coach' | 'you';
 
-/** Today · Plan · (Coach) · Crew · You. The Coach tab exists only with coach_enabled. */
+/**
+ * Today · Plan · (Coach) · You: four tabs, three with the Coach off. The Coach tab exists
+ * only with coach_enabled. Crew is parked until the app can read crew data (milestone 14).
+ */
 export function tabsFor(flags: Pick<Flags, 'coach_enabled'>): TabName[] {
-  return flags.coach_enabled ? ['today', 'plan', 'coach', 'crew', 'you'] : ['today', 'plan', 'crew', 'you'];
+  return flags.coach_enabled ? ['today', 'plan', 'coach', 'you'] : ['today', 'plan', 'you'];
 }

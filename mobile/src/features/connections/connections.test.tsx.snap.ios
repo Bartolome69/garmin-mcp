@@ -1729,8 +1729,8 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -1881,8 +1881,8 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -2029,8 +2029,8 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -2146,8 +2146,8 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
       style={
         [
           {
-            "fontFamily": "GeistMono_500Medium",
             "fontSize": 12,
+            "fontWeight": "600",
             "letterSpacing": 0.6,
             "lineHeight": 16,
             "textTransform": "uppercase",

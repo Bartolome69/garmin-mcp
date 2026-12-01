@@ -36,12 +36,14 @@ export type SessionActions = {
   ask?: () => void;
 };
 
-export function SessionDetailView({ session, basis, coach, step, onStep, adjusting = false, device = null, error = null, retrying = false, brand = true, actions }: {
+export function SessionDetailView({ session, basis, coach, step, onStep, adjust = false, adjusting = false, device = null, error = null, retrying = false, brand = true, actions }: {
   session: PlanSession;
   basis: Basis | null;
   coach: boolean;
   step: number;
   onStep: (step: number) => void;
+  /** The flag session_adjust: the Easier / Harder row is out of the screen unless it is on. */
+  adjust?: boolean;
   /** New targets for this session are on their way, or through and the plan hasn't caught up:
    *  no Easier / Harder until then, so a second change can't follow the first. */
   adjusting?: boolean;
@@ -69,7 +71,7 @@ export function SessionDetailView({ session, basis, coach, step, onStep, adjusti
       </View>
       {d ? <StructureBar parts={d.structure} type={session.type} legend={d.legend} /> : null}
       {d ? <StepsCard steps={d.steps} type={session.type} basis={basis} step={step} /> : null}
-      {d?.adjustable && basis && !adjusting ? (
+      {adjust && d?.adjustable && basis && !adjusting ? (
         <View testID="adjust" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, paddingLeft: 12, borderRadius: 12,
           backgroundColor: colors.sunken, flexWrap: 'wrap' }}>
           <Text variant="footnote" style={{ flex: 1, minWidth: 160 }} numeric>

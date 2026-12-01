@@ -4,15 +4,17 @@
 // trend with the race-day projection, which is Plus: Free sees a locked preview
 // drawn from no one's data, never the person's own numbers behind a blur.
 import { Pressable, View } from 'react-native';
-import Svg, { Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Line, Polyline, Rect } from 'react-native-svg';
+import { SvgText } from '../../ui/SvgText';
 
-import { mmss } from '../../domain/format';
+import { finishTime, mmss } from '../../domain/format';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../ui/Card';
 import { Icon } from '../../ui/Icon';
 import { LockedPreview } from '../../ui/Locked';
 import { Text } from '../../ui/Text';
-import type { LoadWeek, TrendsVM } from './model';
+import { flagged, trimWeek, type LoadWeek, type TrendsVM } from './model';
+import { predictionWords, type PlanSummary } from './summary';
 
 const W = 320;
 const H = 140;
@@ -22,7 +24,7 @@ const BASE = 120;
 export function loadSummary(weeks: LoadWeek[]): string {
   const done = weeks.filter((w) => w.state === 'done').length;
   const planned = weeks.filter((w) => w.state === 'planned').length;
-  const over = weeks.filter((w) => w.over && w.number != null).map((w) => `Week ${w.number}`);
+  const over = weeks.filter((w) => flagged(w) && w.number != null).map((w) => `Week ${w.number}`);
   return `Weekly training load against your target band: ${done} weeks done, this week, and ${planned} planned.`
     + (over.length ? ` ${over.join(' and ')} ${over.length > 1 ? 'are' : 'is'} above the band.` : ' Every week is within the band or below it.');
 }
@@ -42,10 +44,10 @@ function LoadChart({ weeks }: { weeks: LoadWeek[] }) {
       {weeks.map((w, i) => {
         const x = i * slot + (slot - bar) / 2;
         const top = y(w.load);
-        const solid = w.state !== 'planned' || w.over;
+        const solid = w.state !== 'planned' || flagged(w);
         return (
           <Rect key={`w${i}`} testID={`load-${w.starts}`} x={x} y={top} width={bar} height={BASE - top} rx={3}
-            fill={w.over ? colors.warning : solid ? colors.text : 'none'}
+            fill={flagged(w) ? colors.warning : solid ? colors.text : 'none'}
             stroke={solid ? 'none' : colors.text} strokeWidth={1.5} strokeDasharray={solid ? undefined : '3 3'} />
         );
       })}
@@ -56,7 +58,7 @@ function LoadChart({ weeks }: { weeks: LoadWeek[] }) {
           <SvgText x={split * slot + 3} y={12} fill={colors.muted} fontSize={10}>Planned</SvgText>
         </>
       ) : null}
-      {weeks.map((w, i) => (w.over && w.number != null
+      {weeks.map((w, i) => (flagged(w) && w.number != null
         ? <SvgText key={`l${i}`} x={i * slot + slot / 2} y={BASE + 14} textAnchor="middle" fill={colors.warning} fontSize={10}>{`Wk ${w.number}`}</SvgText>
         : null))}
     </Svg>
@@ -79,7 +81,7 @@ function TrendChart({ points, target, start, projection, label }: {
       {target != null ? <Line x1={0} y1={y(target)} x2={320} y2={y(target)} stroke={colors.muted} strokeDasharray="3 3" /> : null}
       <Polyline points={line} fill="none" stroke={colors.text} strokeWidth={2.4} />
       {ahead ? <Polyline points={ahead} fill="none" stroke={colors.text} strokeWidth={2} strokeDasharray="4 4" /> : null}
-      {target != null ? <SvgText x={4} y={y(target) - 6} fill={colors.muted} fontSize={10}>{`Target ${mmss(target).replace(/:00$/, '')}`}</SvgText> : null}
+      {target != null ? <SvgText x={4} y={y(target) - 6} fill={colors.muted} fontSize={10}>{`Target ${finishTime(target)}`}</SvgText> : null}
       <SvgText x={0} y={88} fill={colors.muted} fontSize={10}>{start}</SvgText>
       <SvgText x={316} y={88} textAnchor="end" fill={colors.muted} fontSize={10}>{projection}</SvgText>
     </Svg>
@@ -99,9 +101,16 @@ export function TrendPreview() {
   );
 }
 
-export function TrendsView({ vm, plus, onTrim, onPlus }: { vm: TrendsVM; plus: boolean; onTrim: () => void; onPlus: () => void }) {
+export function TrendsView({ vm, plus, onTrim, onPlus, plan = null }: {
+  vm: TrendsVM; plus: boolean; onTrim: () => void; onPlus: () => void;
+  /** The plan in one object, when the payload has it: the predicted and target times are read from it. */
+  plan?: PlanSummary | null;
+}) {
   const { colors } = useTheme();
-  const over = vm.load.weeks.find((w) => w.trim);
+  const over = trimWeek(vm.load.weeks);
+  // The warning is for weeks the runner changed: a plan nobody edited is never warned about.
+  const warning = vm.load.warning && (over || !vm.load.weeks.some((w) => w.over)) ? vm.load.warning : null;
+  const times = vm.prediction ? predictionWords(vm.prediction, plan) : null;
   return (
     <View testID="trends" style={{ padding: 16, gap: 12 }}>
       <Card>
@@ -110,14 +119,14 @@ export function TrendsView({ vm, plus, onTrim, onPlus }: { vm: TrendsVM; plus: b
           <Text variant="footnote" tone="muted">{vm.load.caption}</Text>
         </View>
         <LoadChart weeks={vm.load.weeks} />
-        {vm.load.warning ? (
+        {warning ? (
           <View testID="load-warning" style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.warningTint }}>
             <Icon name="warning" tone="warning" />
             <View style={{ flex: 1, gap: 4 }}>
-              <Text variant="subhead">{vm.load.warning}</Text>
+              <Text variant="subhead">{warning}</Text>
               {over?.trim ? (
                 <Pressable testID="trim" accessibilityRole="link" onPress={onTrim} hitSlop={12} style={{ alignSelf: 'flex-start', minHeight: 24 }}>
-                  <Text variant="subhead" tone="brandText" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>{over.trim}</Text>
+                  <Text variant="subhead" tone="text" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>{over.trim}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -132,13 +141,13 @@ export function TrendsView({ vm, plus, onTrim, onPlus }: { vm: TrendsVM; plus: b
             <Text variant="footnote" tone="muted">{vm.prediction.basis}</Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 40, flexWrap: 'wrap' }}>
-            <View accessible accessibilityLabel={`Today ${vm.prediction.today}`}>
-              <Text variant="largeTitle" numeric>{vm.prediction.today}</Text>
+            <View accessible accessibilityLabel={`Today ${times!.today}`}>
+              <Text variant="largeTitle" numeric>{times!.today}</Text>
               <Text variant="footnote" tone="muted">Today</Text>
             </View>
-            {vm.prediction.target ? (
-              <View accessible accessibilityLabel={`Your target ${vm.prediction.target}`}>
-                <Text variant="largeTitle" numeric>{vm.prediction.target}</Text>
+            {times!.target ? (
+              <View accessible accessibilityLabel={`Your target ${times!.target}`}>
+                <Text variant="largeTitle" numeric>{times!.target}</Text>
                 <Text variant="footnote" tone="muted">Your target</Text>
               </View>
             ) : null}

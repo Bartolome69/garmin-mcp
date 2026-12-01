@@ -3,7 +3,15 @@
 
 ## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
 brand fills: 0
+sample data strip: shown
+red outside the primary: none
 clipped: none
 cut to lines: none
 group "Sending Monday’s run to your watch"
+header "Week 1"
+group "Mon 25 Jan, Easy 8 km, Easy · 8 km · 5:10 to 5:20, Not on your watch"
+group "Tue 26 Jan, Easy 8 km, Easy · 8 km · 5:10 to 5:20, Not on your watch"
+group "Wed 27 Jan, Tempo 4 × 8 min, Tempo · 12.8 km, Not on your watch"
+group "Fri 29 Jan, Easy 7 km, Easy · 7 km · 5:10 to 5:20, Not on your watch"
+group "Sun 31 Jan, Long run 17 km, Long · 17 km · 5:10 to 5:20, Not on your watch"
 button "Go to Today"

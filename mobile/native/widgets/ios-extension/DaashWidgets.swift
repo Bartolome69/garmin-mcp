@@ -224,7 +224,7 @@ struct CountdownView: View {
       VStack(alignment: .leading, spacing: 2) {
         Text(c.race).font(.caption).foregroundStyle(Color.daashMuted)
         Text("\(daysTo(c, now: entry.date))").font(.largeTitle.weight(.bold).monospacedDigit()).foregroundStyle(Color.daashText)
-        Text("days · \(c.date)").font(.caption2).foregroundStyle(Color.daashMuted)
+        Text(c.date.isEmpty ? "days" : "days · \(c.date)").font(.caption2).foregroundStyle(Color.daashMuted)
         Spacer(minLength: 0)
         Updated(snapshot: s, now: entry.date)
       }

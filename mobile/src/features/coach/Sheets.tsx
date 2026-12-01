@@ -9,17 +9,17 @@ import { Icon, type IconName } from '../../ui/Icon';
 import { Text } from '../../ui/Text';
 import type { ContextTag } from './model';
 
-function Row({ icon, title, sub, onPress, danger = false, testID, first }: {
-  icon: IconName; title: string; sub: string; onPress: () => void; danger?: boolean; testID: string; first: boolean;
+function Row({ icon, title, sub, onPress, testID, first }: {
+  icon: IconName; title: string; sub: string; onPress: () => void; testID: string; first: boolean;
 }) {
   const { colors } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} onPress={onPress}
       style={{ minHeight: Math.max(MIN_TOUCH, 56), flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 8,
         borderTopWidth: first ? 0 : 1, borderTopColor: colors.hairline }}>
-      <Icon name={icon} tone={danger ? 'brandText' : 'text'} />
+      <Icon name={icon} tone="text" />
       <View style={{ flex: 1 }}>
-        <Text variant="body" tone={danger ? 'brandText' : 'text'}>{title}</Text>
+        <Text variant="body" tone="text">{title}</Text>
         <Text variant="footnote" tone="muted">{sub}</Text>
       </View>
     </Pressable>
@@ -43,7 +43,7 @@ export function MenuSheet({ memoryCount, actions }: {
         <Row first testID="menu-search" icon="search" title="Search the conversation" sub="Find anything you asked" onPress={actions.search} />
         <Row first={false} testID="menu-filter" icon="link" title="Filter by run or session" sub="Questions tagged to a run or session" onPress={actions.filter} />
         <Row first={false} testID="menu-memory" icon="info" title="Memory" sub={`${memoryCount} thing${memoryCount === 1 ? '' : 's'} the Coach keeps in mind`} onPress={actions.memory} />
-        <Row first={false} testID="menu-clear" icon="close" title="Clear conversation" sub="Memory and your plan stay" onPress={actions.clear} danger />
+        <Row first={false} testID="menu-clear" icon="close" title="Clear conversation" sub="Memory and your plan stay" onPress={actions.clear} />
       </List>
       <Button label="Close" onPress={actions.close} />
     </View>
@@ -79,8 +79,8 @@ export function ClearSheet({ onClear, onKeep, error = null, busy = false, offlin
       <Text variant="body" tone="muted">Every message in the thread goes. Memory and your plan stay, and nothing changes on your watch.</Text>
       {error || offline ? (
         <View testID="coach-clear-error" accessible accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-          <Icon name="error" tone="brandText" />
-          <Text variant="footnote" tone="brandText" style={{ flex: 1 }}>{error ?? 'Clearing needs a connection. The conversation is still here.'}</Text>
+          <Icon name="error" tone="warning" />
+          <Text variant="footnote" tone="warning" style={{ flex: 1 }}>{error ?? 'Clearing needs a connection. The conversation is still here.'}</Text>
         </View>
       ) : null}
       <Button label={busy ? 'Clearing…' : 'Clear conversation'} kind="primary" onPress={onClear} disabled={busy || offline} />

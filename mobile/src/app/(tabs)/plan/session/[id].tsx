@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 import { Pressable } from 'react-native';
 
 import { DAYS, parseDate, weekday } from '../../../../domain/format';
-import { parseWorkout } from '../../../../domain/parser';
-import { sessionText } from '../../../../features/builder/model';
+import { defaultEfforts, efforts } from '../../../../domain/paces';
+import { fromWorkout } from '../../../../features/builder/editor';
 import { findSession } from '../../../../features/plan/model';
 import { usePlan } from '../../../../features/plan/PlanProvider';
 import { SessionDetailView } from '../../../../features/plan/SessionDetailView';
@@ -40,9 +40,11 @@ export default function SessionScreen() {
   const adjusting = watch.ops.some((o) => o.sessionId === sid && o.batch.startsWith('adjust:')
     && (o.state !== 'failed' || o.nextAttemptAt != null));
 
-  // The builder reads running sessions: not a recorded run, a rest day or strength.
-  const editable = !!session && !session.done && session.type !== 'rest' && session.type !== 'strength'
-    && (sessionText(session.detail) != null || parseWorkout(session.title).ok);
+  // The editor holds the sessions it can give back exactly: a running session whose workout (as Garmin has it)
+  // fits its shape. Not a recorded run, a rest day, strength, or one the server sent no steps for.
+  const basis = plan.shown?.basis ?? null;
+  const editable = !!session && !session.done && session.type !== 'rest' && session.type !== 'strength' && !!session.detail?.workout
+    && fromWorkout(session.detail.workout, basis ? efforts(basis.raceKm, basis.raceSeconds) : defaultEfforts(), session.type) != null;
 
   if (!session) {
     return <Screen testID="session-missing"><Text variant="body" tone="muted">This session isn’t in your plan any more.</Text></Screen>;
@@ -60,8 +62,9 @@ export default function SessionScreen() {
         session={session}
         basis={plan.shown!.basis}
         coach={flags.coach_enabled}
-        step={step}
+        step={flags.session_adjust ? step : 0}
         onStep={setStep}
+        adjust={flags.session_adjust}
         adjusting={adjusting}
         device={watch.connection.device}
         error={op?.state === 'failed' ? op.error : null}

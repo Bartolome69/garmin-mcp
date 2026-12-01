@@ -94,7 +94,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
               "Sleep · Garmin",
             ],
             "status": "done",
-            "text": "Your call. HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms.",
+            "text": "HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Keep the tempo or make today easier.",
           },
         },
         {
@@ -254,8 +254,8 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -439,7 +439,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
             }
             testID="reply-text-4"
           >
-            Your call. HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms.
+            HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Keep the tempo or make today easier.
           </Text>
           <View
             accessibilityLabel="HRV, last 7 nights: 64, 61, 60, 58, 56, 52, 49 ms. Below your range of 54 to 66 on the last 2."
@@ -1297,8 +1297,8 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
             style={
               [
                 {
-                  "fontFamily": "GeistMono_500Medium",
                   "fontSize": 12,
+                  "fontWeight": "600",
                   "letterSpacing": 0.6,
                   "lineHeight": 16,
                   "textTransform": "uppercase",
@@ -1338,8 +1338,8 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
                 style={
                   [
                     {
-                      "fontFamily": "GeistMono_500Medium",
                       "fontSize": 12,
+                      "fontWeight": "600",
                       "letterSpacing": 0.6,
                       "lineHeight": 16,
                       "textTransform": "uppercase",
@@ -1595,12 +1595,19 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
     <RCTScrollView
       contentContainerStyle={
         {
+          "flexDirection": "row",
+          "flexWrap": "wrap",
           "gap": 8,
           "paddingHorizontal": 16,
         }
       }
-      horizontal={true}
-      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={
+        {
+          "flexGrow": 0,
+          "maxHeight": 160,
+        }
+      }
       testID="coach-chips"
     >
       <View>
@@ -1638,6 +1645,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           style={
             {
               "justifyContent": "center",
+              "maxWidth": "100%",
               "minHeight": 48,
               "opacity": 1,
             }
@@ -1648,11 +1656,12 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
             style={
               {
                 "borderColor": "#A6A59F",
-                "borderRadius": 999,
+                "borderRadius": 18,
                 "borderWidth": 1,
                 "justifyContent": "center",
                 "minHeight": 34,
                 "paddingHorizontal": 14,
+                "paddingVertical": 6,
               }
             }
           >
@@ -1669,6 +1678,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
                   },
                   false,
                   {
+                    "flexShrink": 1,
                     "fontWeight": "500",
                   },
                 ]
@@ -1712,6 +1722,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           style={
             {
               "justifyContent": "center",
+              "maxWidth": "100%",
               "minHeight": 48,
               "opacity": 1,
             }
@@ -1722,11 +1733,12 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
             style={
               {
                 "borderColor": "#A6A59F",
-                "borderRadius": 999,
+                "borderRadius": 18,
                 "borderWidth": 1,
                 "justifyContent": "center",
                 "minHeight": 34,
                 "paddingHorizontal": 14,
+                "paddingVertical": 6,
               }
             }
           >
@@ -1743,6 +1755,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
                   },
                   false,
                   {
+                    "flexShrink": 1,
                     "fontWeight": "500",
                   },
                 ]
@@ -1786,6 +1799,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           style={
             {
               "justifyContent": "center",
+              "maxWidth": "100%",
               "minHeight": 48,
               "opacity": 1,
             }
@@ -1796,11 +1810,12 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
             style={
               {
                 "borderColor": "#A6A59F",
-                "borderRadius": 999,
+                "borderRadius": 18,
                 "borderWidth": 1,
                 "justifyContent": "center",
                 "minHeight": 34,
                 "paddingHorizontal": 14,
+                "paddingVertical": 6,
               }
             }
           >
@@ -1817,6 +1832,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
                   },
                   false,
                   {
+                    "flexShrink": 1,
                     "fontWeight": "500",
                   },
                 ]
@@ -2060,7 +2076,7 @@ exports[`The Coach on android, light one thread: older days collapsed, today wit
               "Sleep · Garmin",
             ],
             "status": "done",
-            "text": "Your call. HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms.",
+            "text": "HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Keep the tempo or make today easier.",
           },
         },
         {
@@ -2220,8 +2236,8 @@ exports[`The Coach on android, light one thread: older days collapsed, today wit
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -2405,7 +2421,7 @@ exports[`The Coach on android, light one thread: older days collapsed, today wit
             }
             testID="reply-text-4"
           >
-            Your call. HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms.
+            HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Keep the tempo or make today easier.
           </Text>
           <View
             accessibilityLabel="HRV, last 7 nights: 64, 61, 60, 58, 56, 52, 49 ms. Below your range of 54 to 66 on the last 2."
@@ -3263,8 +3279,8 @@ exports[`The Coach on android, light one thread: older days collapsed, today wit
             style={
               [
                 {
-                  "fontFamily": "GeistMono_500Medium",
                   "fontSize": 12,
+                  "fontWeight": "600",
                   "letterSpacing": 0.6,
                   "lineHeight": 16,
                   "textTransform": "uppercase",
@@ -3304,8 +3320,8 @@ exports[`The Coach on android, light one thread: older days collapsed, today wit
                 style={
                   [
                     {
-                      "fontFamily": "GeistMono_500Medium",
                       "fontSize": 12,
+                      "fontWeight": "600",
                       "letterSpacing": 0.6,
                       "lineHeight": 16,
                       "textTransform": "uppercase",
@@ -3561,12 +3577,19 @@ exports[`The Coach on android, light one thread: older days collapsed, today wit
     <RCTScrollView
       contentContainerStyle={
         {
+          "flexDirection": "row",
+          "flexWrap": "wrap",
           "gap": 8,
           "paddingHorizontal": 16,
         }
       }
-      horizontal={true}
-      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={
+        {
+          "flexGrow": 0,
+          "maxHeight": 160,
+        }
+      }
       testID="coach-chips"
     >
       <View>
@@ -3604,6 +3627,7 @@ exports[`The Coach on android, light one thread: older days collapsed, today wit
           style={
             {
               "justifyContent": "center",
+              "maxWidth": "100%",
               "minHeight": 48,
               "opacity": 1,
             }
@@ -3614,11 +3638,12 @@ exports[`The Coach on android, light one thread: older days collapsed, today wit
             style={
               {
                 "borderColor": "#5E5D57",
-                "borderRadius": 999,
+                "borderRadius": 18,
                 "borderWidth": 1,
                 "justifyContent": "center",
                 "minHeight": 34,
                 "paddingHorizontal": 14,
+                "paddingVertical": 6,
               }
             }
           >
@@ -3635,6 +3660,7 @@ exports[`The Coach on android, light one thread: older days collapsed, today wit
                   },
                   false,
                   {
+                    "flexShrink": 1,
                     "fontWeight": "500",
                   },
                 ]
@@ -3678,6 +3704,7 @@ exports[`The Coach on android, light one thread: older days collapsed, today wit
           style={
             {
               "justifyContent": "center",
+              "maxWidth": "100%",
               "minHeight": 48,
               "opacity": 1,
             }
@@ -3688,11 +3715,12 @@ exports[`The Coach on android, light one thread: older days collapsed, today wit
             style={
               {
                 "borderColor": "#5E5D57",
-                "borderRadius": 999,
+                "borderRadius": 18,
                 "borderWidth": 1,
                 "justifyContent": "center",
                 "minHeight": 34,
                 "paddingHorizontal": 14,
+                "paddingVertical": 6,
               }
             }
           >
@@ -3709,6 +3737,7 @@ exports[`The Coach on android, light one thread: older days collapsed, today wit
                   },
                   false,
                   {
+                    "flexShrink": 1,
                     "fontWeight": "500",
                   },
                 ]
@@ -3752,6 +3781,7 @@ exports[`The Coach on android, light one thread: older days collapsed, today wit
           style={
             {
               "justifyContent": "center",
+              "maxWidth": "100%",
               "minHeight": 48,
               "opacity": 1,
             }
@@ -3762,11 +3792,12 @@ exports[`The Coach on android, light one thread: older days collapsed, today wit
             style={
               {
                 "borderColor": "#5E5D57",
-                "borderRadius": 999,
+                "borderRadius": 18,
                 "borderWidth": 1,
                 "justifyContent": "center",
                 "minHeight": 34,
                 "paddingHorizontal": 14,
+                "paddingVertical": 6,
               }
             }
           >
@@ -3783,6 +3814,7 @@ exports[`The Coach on android, light one thread: older days collapsed, today wit
                   },
                   false,
                   {
+                    "flexShrink": 1,
                     "fontWeight": "500",
                   },
                 ]

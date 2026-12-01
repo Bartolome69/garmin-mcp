@@ -17,6 +17,7 @@ import { isSignInLink, redirectSystemPath } from './app/+native-intent';
 import { backTo } from './app/oauth/callback';
 import { API_BASE } from './api/client';
 import { forgetTokenCache } from './api/tokens';
+import { fixtureConnections } from './features/connections/source';
 import { app } from './testing/screens';
 
 const TOKENS = { access_token: 'a-1', token_type: 'Bearer', expires_in: 3600, refresh_token: 'r-1' };
@@ -31,6 +32,8 @@ beforeEach(() => {
       tokenCalls.push(String(init.body));
       return { status: 200, ok: true, json: async () => TOKENS } as Response;
     }
+    // A signed-in phone asks the server (no sample): Connections as the engine writes it.
+    if (url === `${API_BASE}/app/api/v1/connections`) return { status: 200, ok: true, json: async () => fixtureConnections() } as Response;
     return { status: 404, ok: false, json: async () => ({ error: 'Not found' }) } as Response;
   });
 });

@@ -14,7 +14,7 @@
 //  11. You: Coach memory on, Training preferences off; edit, delete, add, clear
 //  12. Turning the Coach off in You hides the tab and the Coach blocks; on again brings them back
 //  13. Every number the Coach tab shows is one the server sent
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { router, Stack } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
@@ -27,7 +27,6 @@ import CoachLayout from './app/(tabs)/coach/_layout';
 import CoachLimit from './app/(tabs)/coach/limit';
 import CoachMenu from './app/(tabs)/coach/menu';
 import CoachNewWeek from './app/(tabs)/coach/new-week';
-import CrewIndex from './app/(tabs)/crew/index';
 import PlanLayout from './app/(tabs)/plan/_layout';
 import PlanIndex from './app/(tabs)/plan/index';
 import PlanBuilder from './app/(tabs)/plan/builder';
@@ -48,11 +47,14 @@ import { NotSignedIn } from './api/client';
 import { numbersIn, numbersOfPayload } from './domain/replyGuard';
 import type { CoachApi } from './features/coach/api';
 import { STOPPED } from './features/coach/CoachProvider';
-import { FakeCoach } from './features/coach/fake';
+import { localToday } from './data/today';
+import { coachWorkout, FakeCoach, readinessChoice, travelWords } from './features/coach/fake';
+import { efforts } from './domain/paces';
+import { received, stepLines } from './domain/workout';
 import type { CoachEvent } from './features/coach/sse';
-import { PERSONA_PLAN } from './features/plan/fixture';
+import { PERSONA_PLAN } from './testing/persona/plan';
 import RUNS from './features/run/runs.fixture.json';
-import { PERSONA_TODAY } from './features/today/fixture';
+import { PERSONA_TODAY } from './testing/persona/today';
 import type { ServerMessage } from './features/coach/model';
 import { FREE, type Entitlement } from './features/plus/entitlement';
 import { EntitlementsProvider } from './features/plus/EntitlementsProvider';
@@ -65,6 +67,12 @@ import { useWatch, WatchProvider, type WatchContext } from './features/watch/Wat
 import { DEFAULT_FLAGS, type Flags } from './flags/flags';
 import { FlagsProvider } from './flags/FlagsProvider';
 import { ThemeProvider } from './theme/ThemeProvider';
+import { usePersonaWeek } from './testing/persona/mocks';
+// The persona's frozen week (testing/persona/mocks.ts): the exact words these flows read.
+jest.mock('./features/sample/today', () => require('./testing/persona/mocks').todayModule());
+jest.mock('./features/sample/planVM', () => require('./testing/persona/mocks').planModule());
+jest.mock('./features/sample/proposals', () => require('./testing/persona/mocks').proposalsModule());
+usePersonaWeek();
 
 const ON: Flags = { ...DEFAULT_FLAGS, coach_enabled: true };
 let queue: WatchContext | null = null;
@@ -97,7 +105,6 @@ function app(coach: CoachApi, garmin = new FakeGarmin(), flags: Flags = ON, enti
     '(tabs)/coach/_layout': CoachLayout, '(tabs)/coach/index': CoachIndex, '(tabs)/coach/menu': CoachMenu,
     '(tabs)/coach/filter': CoachFilter, '(tabs)/coach/clear': CoachClear, '(tabs)/coach/limit': CoachLimit,
     '(tabs)/coach/new-week': CoachNewWeek,
-    '(tabs)/crew/index': CrewIndex,
     '(tabs)/you/_layout': YouLayout, '(tabs)/you/index': YouIndex, '(tabs)/you/memory': YouMemory,
     '(tabs)/you/memory-edit': YouMemoryEdit, '(tabs)/you/memory-clear': YouMemoryClear,
     'plus/index': PlusPaywall, 'plus/trial': PlusTrial,
@@ -152,7 +159,8 @@ describe('1. Ask', () => {
     await act(async () => { fake.release(); });
     const reply = within(lastReply());
     expect(screen.queryByTestId('streaming')).toBeNull();
-    expect(reply.getByText(/^Your call\. HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms/)).toBeTruthy();
+    // The reason first (what the data shows), the choice last; no "Your call." opener.
+    expect(reply.getByText('HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Sleep was 4:45, 2h under your usual. ' + readinessChoice())).toBeTruthy();
     expect(reply.getByLabelText('HRV, last 7 nights: 64, 61, 60, 58, 56, 52, 49 ms. Below your range of 54 to 66 on the last 2.')).toBeTruthy();
     expect(reply.getByLabelText('Sources: Readiness · Garmin, Sleep · Garmin')).toBeTruthy();
     expect(screen.getByTestId('coach-remaining')).toHaveTextContent('9 left today');
@@ -261,15 +269,69 @@ describe('3. A proposal', () => {
     await fireEvent.press(card.getByTestId('button-Do it in Plan'));
     expect(await screen.findByTestId('week-title')).toBeTruthy();
   });
-  it('a new workout the server can’t describe is built in Plan’s builder', async () => {
+  it('a new workout the server can’t describe opens the workout editor in Plan', async () => {
     await openCoach(new FakeCoach({ messages: [
       { id: 1, role: 'user', text: 'Add strides on Saturday', status: 'sent', at: nowS() },
       { id: 2, role: 'action', text: 'Create “Easy 6 km + strides” on Sat 28 Nov.', status: 'pending', tool: 'create_workout', at: nowS() },
     ] }));
     const card = within(await screen.findByTestId('proposal-2'));
-    expect(card.getByTestId('proposal-hint-2')).toHaveTextContent(/^Build this workout in Plan/);
-    await fireEvent.press(card.getByTestId('button-Build it in Plan'));
+    expect(card.getByTestId('proposal-hint-2')).toHaveTextContent(/^Open the workout editor in Plan/);
+    await fireEvent.press(card.getByTestId('button-Open the workout editor'));
     expect(await screen.findByTestId('builder')).toBeTruthy();
+    expect(screen.getByTestId('type-intervals')).toBeTruthy();         // the editor's types: nothing was read from the card's words
+  });
+});
+
+describe('3b. A workout the Coach made', () => {
+  it('asks the Coach, reviews its steps in the editor, sends them through the confirm sheet, and the Coach is told it was sent', async () => {
+    // The Coach builds with the runner's paces, as the server does (the persona's 10K of 43:30).
+    const mine = efforts(10, 2610);
+    const fake = new FakeCoach({ efforts: mine });
+    const garmin = new FakeGarmin();
+    await openCoach(fake, garmin);
+    await ask('Make me a workout: threshold, 3 times 2 km');
+    const card = within(await screen.findByTestId(/^proposal-\d+$/));
+    // Nothing is sent before the runner has seen the steps.
+    expect(garmin.sent).toHaveLength(0);
+    await fireEvent.press(card.getByTestId('button-Review the workout'));
+    expect(await screen.findByTestId('builder')).toBeTruthy();
+    // It is held by the editor: the chips say what the Coach built, and the title is its structure.
+    expect(within(screen.getByTestId('builder')).getByText('3 × 2 km at threshold')).toBeTruthy();
+    expect(screen.getByTestId('chip-reps')).toHaveTextContent('3 ×');
+    expect(screen.getByTestId('chip-rep.length')).toHaveTextContent('2 km');
+    await fireEvent.press(screen.getByTestId('button-Save and send'));
+    const sheet = await screen.findByTestId('confirm-sheet');
+    const listed = within(screen.getByTestId('confirm-steps')).getAllByText(/./).map((n) => n.props.children as string);
+    expect(listed).toEqual(stepLines(coachWorkout(mine)).map((l) => l.text));
+    expect(listed[0]).toBe('Warm-up · 10 min · 5:27–6:10 /km');
+    await fireEvent.press(within(sheet).getByTestId('button-Confirm and send'));
+    await act(async () => { await queue!.pump(); });
+    // What Garmin got is the workout the sheet listed.
+    expect(garmin.sent).toHaveLength(1);
+    expect(garmin.sent[0].workout).toEqual(coachWorkout(mine));
+    // The Coach's card is settled and the server is told it was applied, not confirmed.
+    await act(async () => { await queue!.pump(); });
+    expect(fake.decisions).toEqual([[expect.any(String), 'applied']]);
+  });
+
+  it('a workout the Coach made that the editor can’t hold is listed as it is, and sent unchanged', async () => {
+    const pyramid = received({ schema: 'daash.workout.v1', name: 'Fartlek 6 × 2 min', sport: 'running', steps: [
+      { type: 'warmup', duration_seconds: 600, pace: ['5:39', '6:23'] },
+      { type: 'repeat', times: 6, steps: [{ type: 'interval', duration_seconds: 120, open: true, note: 'Hard' }, { type: 'recovery', duration_seconds: 60 }] },
+      { type: 'cooldown', duration_seconds: 600, pace: ['5:39', '6:23'] }] });
+    const garmin = new FakeGarmin();
+    await openCoach(new FakeCoach({ messages: [
+      { id: 1, role: 'user', text: 'A fartlek please', status: 'sent', at: nowS() },
+      { id: 2, role: 'action', text: 'Add Fartlek 6 × 2 min.', status: 'pending', tool: 'create_workout', at: nowS(), workout: pyramid, date: '2026-12-02' },
+    ] }), garmin);
+    await fireEvent.press(within(await screen.findByTestId('proposal-2')).getByTestId('button-Review the workout'));
+    expect(await screen.findByTestId('review-steps')).toBeTruthy();
+    expect(screen.getByTestId('step-line-2')).toHaveTextContent('Run · 2 min · by feel · Hard');
+    await fireEvent.press(screen.getByTestId('button-Save and send'));
+    await fireEvent.press(within(await screen.findByTestId('confirm-sheet')).getByTestId('button-Confirm and send'));
+    await act(async () => { await queue!.pump(); });
+    expect(garmin.sent[0].workout).toEqual(pyramid);
+    expect(garmin.sent[0].date).toBe('2026-12-02');
   });
 });
 
@@ -457,7 +519,7 @@ describe('9. The ⋯ menu', () => {
     { id: 1, role: 'user', text: 'Why did rep 6 feel harder?', status: 'sent', at: nowS(), context: { kind: 'run', id: 'r1', label: 'About · Wed 25 · 6 × 800 m' } },
     { id: 2, role: 'assistant', text: 'Rep 6 peaked at 172 bpm.', status: 'done', at: nowS() },
     { id: 3, role: 'user', text: 'Should I still do the tempo?', status: 'sent', at: nowS() },
-    { id: 4, role: 'assistant', text: 'Your call.', status: 'done', at: nowS() },
+    { id: 4, role: 'assistant', text: 'HRV is below your range.', status: 'done', at: nowS() },
   ];
   it('search finds words; filter keeps one run’s questions; clear asks first, and memory stays', async () => {
     const fake = new FakeCoach({ messages: thread });
@@ -489,7 +551,7 @@ describe('9. The ⋯ menu', () => {
     expect(await screen.findByTestId('coach-empty')).toBeTruthy();
     expect(fake.cleared).toBe(1);
     await act(async () => { router.push('/you/memory'); });
-    expect(within(await screen.findByTestId('memory-list')).getByText('London Marathon · Sat 24 Apr · 3:15')).toBeTruthy();
+    expect(within(await screen.findByTestId('memory-list')).getByText('London Marathon · Sun 25 Apr · 3:15')).toBeTruthy();
   });
   it('a clear the server couldn’t make keeps the thread and says so', async () => {
     const fake = new FakeCoach({ messages: thread, clearFails: true });
@@ -507,15 +569,17 @@ describe('9. The ⋯ menu', () => {
 describe('10. Saved to memory from the chat', () => {
   it('the thread says so, with Edit into You', async () => {
     await openCoach(new FakeCoach());
-    await ask('I’m travelling 1 to 3 Dec');
-    expect(await screen.findByText('Saved to memory: Travelling 1 to 3 Dec')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Edit memory: Travelling 1 to 3 Dec'));
+    // The three days from tomorrow on the device's own calendar, not a date written for a design.
+    const trip = `Travelling ${travelWords(localToday())}`;
+    await ask('I’m travelling for a few days');
+    expect(await screen.findByText(`Saved to memory: ${trip}`)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(`Edit memory: ${trip}`));
     const input = await screen.findByTestId('memory-text');
-    expect(input.props.value).toBe('Travelling 1 to 3 Dec');
-    await fireEvent.changeText(input, 'Travelling 1 to 3 Dec · treadmill only');
+    expect(input.props.value).toBe(trip);
+    await fireEvent.changeText(input, `${trip} · treadmill only`);
     await fireEvent.press(screen.getByTestId('button-Save'));
     await act(async () => { router.push('/you/memory'); });
-    expect(await screen.findByLabelText('Travel: Travelling 1 to 3 Dec · treadmill only · you said in chat')).toBeTruthy();
+    expect(await screen.findByLabelText(`Travel: ${trip} · treadmill only · you said in chat`)).toBeTruthy();
   });
 });
 
@@ -527,9 +591,9 @@ describe('11. You: memory and preferences', () => {
     expect(list.getByLabelText('Injuries you mentioned: Left achilles · 12 Nov · you said in chat')).toBeTruthy();
     expect(list.getByLabelText('Tone: Short answers, numbers first')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Edit Goal'));
-    await fireEvent.changeText(await screen.findByTestId('memory-text'), 'London Marathon · Sat 24 Apr · 3:10');
+    await fireEvent.changeText(await screen.findByTestId('memory-text'), 'London Marathon · Sun 25 Apr · 3:10');
     await fireEvent.press(screen.getByTestId('button-Save'));
-    expect(await screen.findByLabelText('Goal: London Marathon · Sat 24 Apr · 3:10')).toBeTruthy();
+    expect(await screen.findByLabelText('Goal: London Marathon · Sun 25 Apr · 3:10')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Edit Tone'));
     await fireEvent.press(await screen.findByTestId('button-Delete'));
     expect(screen.queryByLabelText(/^Tone:/)).toBeNull();
@@ -568,7 +632,10 @@ describe('12. The Coach switch in You', () => {
     await act(async () => { router.push('/coach'); });
     expect(screen.queryByTestId('coach')).toBeNull();
     await act(async () => { router.push('/you'); });
-    await fireEvent(screen.getByTestId('coach-switch', { includeHiddenElements: true }), 'valueChange', true); // the switch itself still works
+    // The switch drawn in the row only shows the state: it takes no touches, so the row is the one control.
+    const drawn = screen.getByTestId('coach-switch', { includeHiddenElements: true });
+    expect(drawn.props.value ?? drawn.props.on).toBe(false);
+    await fireEvent.press(screen.getByTestId('coach-switch-row'));
     await act(async () => { router.push('/coach'); });
     expect(await screen.findByTestId('coach')).toBeTruthy();
   });
@@ -613,7 +680,7 @@ describe('13. The Coach tab shows only the server’s numbers', () => {
     const fake = new FakeCoach();
     const events: CoachEvent[] = [];
     await openCoach(recording(fake, events));
-    for (const q of ['Should I still do the tempo?', 'Why was rep 6 hard on Wednesday?', 'Make it easier', 'I’m travelling 1 to 3 Dec', 'How’s my week?']) await ask(q);
+    for (const q of ['Should I still do the tempo?', 'Why was rep 6 hard on Wednesday?', 'Make it easier', 'I’m travelling for a few days', 'How’s my week?']) await ask(q);
     await screen.findByTestId(/^proposal-days-/);
     const shown = coachNumbers(screen.toJSON());
     expect(shown.length).toBeGreaterThan(20);

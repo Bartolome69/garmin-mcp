@@ -6,7 +6,8 @@
 // added (the prompt: "Coach ON adds an observation card"), so no number goes. "Review watch changes" opens the watch confirm; nothing is sent
 // from here.
 import { Pressable, ScrollView, View } from 'react-native';
-import Svg, { G, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { G, Rect } from 'react-native-svg';
+import { SvgText } from '../../ui/SvgText';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';

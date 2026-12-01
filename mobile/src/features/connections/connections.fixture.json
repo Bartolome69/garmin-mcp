@@ -1,5 +1,7 @@
 {
  "_generated": "scripts/domain_fixtures.py; do not edit",
+ "_anchor": "2026-11-23",
+ "_today": "2026-11-27",
  "cases": {
   "ios": {
    "providers": [
@@ -30,8 +32,8 @@
      "key": "intervals",
      "name": "COROS",
      "route": "intervals",
-     "state": "reconnect",
-     "status": "Reconnect needed \u00b7 last synced Tue",
+     "state": "live",
+     "status": "Reads only \u00b7 synced Tue",
      "caps": [
       {
        "label": "Activities",
@@ -47,7 +49,7 @@
       }
      ],
      "reads": "Activities",
-     "reconnectUrl": "/app/connect/intervals"
+     "reconnectUrl": null
     },
     {
      "key": "health",
@@ -248,8 +250,8 @@
      "key": "intervals",
      "name": "COROS",
      "route": "intervals",
-     "state": "reconnect",
-     "status": "Reconnect needed \u00b7 last synced Tue",
+     "state": "live",
+     "status": "Reads only \u00b7 synced Tue",
      "caps": [
       {
        "label": "Activities",
@@ -265,7 +267,7 @@
       }
      ],
      "reads": "Activities",
-     "reconnectUrl": "/app/connect/intervals"
+     "reconnectUrl": null
     },
     {
      "key": "health",

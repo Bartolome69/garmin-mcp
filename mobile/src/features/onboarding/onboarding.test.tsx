@@ -2,8 +2,9 @@
 // server's answers, the goal checks, week 1 for the watch, where week 1 is once
 // sent, the provider, and each step's states, on iOS and Android (this suite runs
 // once per platform).
-import { describe, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { localToday } from '../../data/today';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { DbContext } from '../../db/DbContext';
@@ -12,16 +13,22 @@ import { migratedNodeDb } from '../../db/testing/nodeDb';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/tokens';
 import {
-  goalValid, localToday, parseRaceDate, questions, raceName, raceSeconds, type Goal, type PaceResult, type Reveal,
+  goalValid, parseRaceDate, questions, raceName, raceSeconds, type Goal, type PaceResult, type Reveal,
 } from './model';
 import { NOTIFICATIONS_KEY, ONBOARDED_KEY, OnboardingProvider, useOnboarding, type OnboardingState } from './OnboardingProvider';
 import { CASES } from './source';
 import { failedLine, GoalStep, INDEPENDENT, LandedView, PacesStep, QuestionsStep, ResultStep, RevealView, RevealWait, restLine, TryCard, Welcome } from './views';
-import { landingFor, weekOneProposal } from './week1';
+import { landingFor, sentRows, weekOneProposal } from './week1';
+import { dayDate, opRows, rowWords } from '../watch/SentList';
 import type { WatchOp } from '../watch/queue';
+import { setSampleDataForTests } from '../../data/sample';
+
+// A phone with its own account and its own caches, not the sample (data/sample.ts).
+beforeEach(() => { setSampleDataForTests(false); });
+afterEach(() => { setSampleDataForTests(null); });
 
 const TODAY = '2026-11-27';
-const LONDON: Goal = { kind: 'race', name: 'London Marathon', date: '2027-04-24', km: 42.195, target: '3:15' };
+const LONDON: Goal = { kind: 'race', name: 'London Marathon', date: '2027-04-25', km: 42.195, target: '3:15' };
 const wrap = (ui: React.ReactElement, scheme: 'dark' | 'light' = 'dark') => <ThemeProvider initial={scheme}>{ui}</ThemeProvider>;
 
 type Node = { type: string; props: Record<string, any>; children: (Node | string)[] | null };
@@ -112,8 +119,8 @@ describe('race times', () => {
 
 describe('race days', () => {
   it('ISO, day first with slashes, or words, with or without the weekday', () => {
-    for (const t of ['2027-04-24', '24/04/2027', '24.4.2027', '24 Apr 2027', '24 april 2027', 'Sat 24 Apr 2027', ' saturday, 24 Apr 2027 ']) {
-      expect([t, parseRaceDate(t)]).toEqual([t, '2027-04-24']);
+    for (const t of ['2027-04-25', '25/04/2027', '25.4.2027', '25 Apr 2027', '25 april 2027', 'Sun 25 Apr 2027', ' sunday, 25 Apr 2027 ']) {
+      expect([t, parseRaceDate(t)]).toEqual([t, '2027-04-25']);
     }
   });
   it('days that don\'t exist, and other words, are not days', () => {
@@ -145,7 +152,7 @@ describe('the goal can make a plan', () => {
     expect(goalValid({ ...LONDON, date: TODAY }, TODAY)).toBe(false);
     expect(goalValid({ ...LONDON, date: '2026-01-01' }, TODAY)).toBe(false);
     expect(goalValid({ ...LONDON, date: '2027-02-31' }, TODAY)).toBe(false);
-    expect(goalValid({ ...LONDON, date: '24 Apr 2027' }, TODAY)).toBe(false);   // the step stores ISO
+    expect(goalValid({ ...LONDON, date: '25 Apr 2027' }, TODAY)).toBe(false);   // the step stores ISO
     expect(goalValid({ ...LONDON, km: 0 }, TODAY)).toBe(false);
     expect(goalValid({ ...LONDON, target: '45:00' }, TODAY)).toBe(false);
   });
@@ -194,6 +201,32 @@ describe('where week 1 is', () => {
       failed: others.filter((x) => x === 'failed').length,
       rest: others.filter((x) => x === 'changed_pending_sync' || x === 'sending').length,
     });
+  });
+  // Milestone 14: the landing screen lists what was sent.
+  it('week 1 as sent: every session with its own date and where it is on the way to the watch', () => {
+    const states: WatchOp['state'][] = ['on_watch', 'changed_pending_sync', 'sending', 'failed', 'on_watch'];
+    const rows = sentRows(week, (id) => op(id, { state: states[week.findIndex((s) => s.id === id)], onWatchAt: at, updatedAt: at }));
+    expect(rows.map((r) => [r.id, r.date, r.title, r.sub, r.type])).toEqual(week.map((s) => [s.id, s.date, s.title, s.sub, s.type]));
+    expect(rows.map((r) => [r.state, r.at])).toEqual([['on_watch', '20:14'], ['changed_pending_sync', null], ['sending', null], ['failed', '20:14'], ['on_watch', '20:14']]);
+    // The date is the session's own, printed with its weekday: never worked out from a week index.
+    expect(rows.map((r) => dayDate(r.date))).toEqual(['Mon 7 Dec', 'Tue 8 Dec', 'Wed 9 Dec', 'Fri 11 Dec', 'Sun 13 Dec']);
+    expect(rowWords(rows[0])).toBe('Mon 7 Dec, Easy 8 km, Easy · 8 km · 5:10 to 5:20, On your watch · 20:14');
+  });
+  it('a session with no send is listed as not on the watch, never left out', () => {
+    const rows = sentRows(week, (id) => (id === week[0].id ? op(id, { state: 'on_watch', onWatchAt: at }) : null));
+    expect(rows).toHaveLength(week.length);
+    expect(rows.slice(1).map((r) => [r.state, r.at])).toEqual(week.slice(1).map(() => ['not_sent', null]));
+  });
+  it('a confirmed batch as rows: in date order; a removal that went through reads "Not on your watch"', () => {
+    const a = { id: 's1', date: '2026-12-09', type: 'tempo' as const, typeLabel: 'Tempo', title: 'Tempo 2 × 6 min', sub: 'Tempo · 7.7 km', distanceKm: 7.7 };
+    const rows = opRows([
+      op('s1', { kind: 'add', date: '2026-12-09', what: a.title, after: a, state: 'on_watch', onWatchAt: at }),
+      op('s0', { kind: 'remove', date: '2026-12-08', what: 'Easy 7 km + strides', before: { ...a, id: 's0', type: 'easy', title: 'Easy 7 km + strides' }, state: 'on_watch', onWatchAt: at }),
+    ]);
+    expect(rows.map((r) => [r.date, r.title, r.type, r.state, r.at])).toEqual([
+      ['2026-12-08', 'Easy 7 km + strides, off your watch', null, 'not_sent', null],
+      ['2026-12-09', 'Tempo 2 × 6 min', 'tempo', 'on_watch', '20:14'],
+    ]);
   });
   it('failed: the queue\'s words, and whether Daash tries again on its own', () => {
     expect(landingFor(week, (id) => op(id, { state: 'failed', error: 'Not sent. Garmin didn\'t answer.', nextAttemptAt: 5, updatedAt: at }), null))
@@ -283,11 +316,11 @@ describe('the goal step', () => {
     expect(go()).toBeDisabled();
     await type('race-name', 'London Marathon');
     await type('race-date', '31 Feb 2027');
-    expect(screen.getByLabelText('Write the date as day, month and year, like 24 Apr 2027.')).toBeTruthy();
+    expect(screen.getByLabelText('Write the date as day, month and year, like 25 Apr 2027.')).toBeTruthy();
     await type('race-date', '24 Nov 2026');
     expect(screen.getByLabelText('Pick a race day after today.')).toBeTruthy();
-    await type('race-date', '24 Apr 2027');
-    expect(screen.getByTestId('race-date-read')).toHaveTextContent('Sat 24 Apr 2027');
+    await type('race-date', '25 Apr 2027');
+    expect(screen.getByTestId('race-date-read')).toHaveTextContent('Sun 25 Apr 2027');
     await type('race-target', '45:00');
     expect(screen.getByLabelText('Write the target as h:mm, like 3:15.')).toBeTruthy();
     expect(go()).toBeDisabled();
@@ -310,7 +343,7 @@ describe('the goal step', () => {
   it('coming back keeps what was entered', async () => {
     await render(wrap(<GoalStep initial={LONDON} today={TODAY} brand onContinue={() => {}} />));
     expect(screen.getByTestId('race-name').props.value).toBe('London Marathon');
-    expect(screen.getByTestId('race-date').props.value).toBe('Sat 24 Apr 2027');
+    expect(screen.getByTestId('race-date').props.value).toBe('Sun 25 Apr 2027');
     expect(screen.getByTestId('button-Continue')).toBeEnabled();
   });
 });
@@ -387,6 +420,28 @@ describe('the result', () => {
     await render(wrap(<ResultStep result={CASES.questions as PaceResult} device="Forerunner 965" brand onAdjust={() => {}} onRight={() => {}} />));
     expect(screen.queryByTestId('result-connection')).toBeNull();
   });
+
+  // Milestone 14: the threshold row's source ("from your half marathon") was cut short beside the value.
+  it('each row is stacked, its source on a full-width line of its own that wraps: nothing is cut to a line', async () => {
+    const long: PaceResult = { ...CASES.import, rows: CASES.import.rows.map((r) => (r.key === 'threshold' ? { ...r, note: 'from your half marathon in Valencia on 6 December, the fastest of your last three races' } : r)) };
+    const { toJSON } = await render(wrap(<ResultStep result={long} device="Forerunner 965" brand onAdjust={() => {}} onRight={() => {}} />));
+    for (const r of long.rows) {
+      const row = screen.getByTestId(`result-${r.key}`);
+      const style = StyleSheet.flatten(row.props.style);
+      // A column: the label, the value, then the source, each as wide as the card.
+      expect([style.flexDirection ?? 'column', style.flexWrap]).toEqual(['column', undefined]);
+      expect(within(row).getByTestId(`result-${r.key}-source`)).toHaveTextContent(r.note);
+      expect(row.props.accessibilityLabel).toBe(`${r.label}, ${r.value.replace('–', ' to ')}, ${r.note}`);
+    }
+    const texts: { props: { numberOfLines?: number; ellipsizeMode?: string } }[] = [];
+    const walk = (n: unknown) => { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) { n.forEach(walk); return; }
+      const node = n as { type: string; props: Record<string, unknown>; children: unknown[] | null };
+      if (node.type === 'Text') texts.push(node as never);
+      (node.children ?? []).forEach(walk); };
+    walk(toJSON());
+    expect(texts.length).toBeGreaterThan(8);
+    expect(texts.filter((t) => t.props.numberOfLines != null || t.props.ellipsizeMode != null)).toEqual([]);
+  });
 });
 
 describe('the plan reveal', () => {
@@ -416,7 +471,7 @@ describe('the plan reveal', () => {
     await render(wrap(<RevealView r={CASES.reveal_empty} coach={false} brand onSend={() => {}} />));
     expect(screen.queryByTestId('predicted')).toBeNull();
     expect(screen.getByLabelText('Target, 3:15')).toBeTruthy();
-    expect(screen.getByTestId('because')).toHaveTextContent('Phases follow from your 20 weeks. No prediction without a recent race; paces use a 10K of 45:00 for now.');
+    expect(screen.getByTestId('because')).toHaveTextContent('Phases follow from your 20 weeks. Some weeks, from week 1, run longer than a gradual build, because every run has a least length. No prediction without a recent race; paces use a 10K of 45:00 for now.');
   });
   it('step 3 of 3, with the server\'s kicker', async () => {
     await render(wrap(<RevealView r={CASES.reveal} coach={false} brand onSend={() => {}} />));
@@ -464,6 +519,53 @@ describe('the landing', () => {
     expect([h.onAllow.mock.calls.length, h.onNotNow.mock.calls.length]).toEqual([1, 1]);
     expect(brandFills()).toBe(1);
   });
+  // Milestone 14: the send success screen shows the sent workouts with dates and a watch icon, not empty space.
+  const week = CASES.reveal.week1;
+  const sent = (states: WatchOp['state'][]) => week.map((s, i) => ({ id: s.id, date: s.date, type: s.type, title: s.title, sub: s.sub,
+    state: states[i] ?? 'on_watch', at: (states[i] ?? 'on_watch') === 'on_watch' ? '20:14' : null }));
+  type N = { type: string; props: Record<string, any>; children: (N | string)[] | null };
+  const all = (t: unknown): N[] => { const out: N[] = []; const walk = (n: unknown) => { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) { n.forEach(walk); return; }
+    out.push(n as N); ((n as N).children ?? []).forEach(walk); }; walk(t); return out; };
+  // An empty box that only takes up room: the spacer the list replaced.
+  const spacers = (t: unknown) => all(t).filter((n) => n.type === 'View' && !(n.children ?? []).length && StyleSheet.flatten(n.props.style)?.flexGrow === 1);
+
+  it('landed: lists every session of week 1 with its date and a watch icon and status, and no empty space', async () => {
+    const { toJSON } = await render(wrap(<LandedView first={first} sent={sent([])} landing={{ state: 'landed', at: '20:14', device: 'Forerunner 965', rest: 0, failed: 0, total: week.length }}
+      brand device="Forerunner 965" {...handlers()} />));
+    const list = within(screen.getByTestId('landed-list'));
+    expect(list.getByText('Week 1')).toBeTruthy();
+    const DATES = ['Mon 7 Dec', 'Tue 8 Dec', 'Wed 9 Dec', 'Fri 11 Dec', 'Sun 13 Dec'];
+    week.forEach((s, i) => {
+      const row = list.getByTestId(`sent-${s.id}`);
+      expect(within(row).getByTestId(`sent-date-${s.id}`)).toHaveTextContent(DATES[i]);
+      expect(within(row).getByText(s.title)).toBeTruthy();
+      expect(within(row).getByText(s.sub)).toBeTruthy();
+      // The watch status every other screen shows: the watch icon with its words.
+      expect(within(row).getByTestId('watch-on_watch').props.accessibilityLabel).toBe('On your watch · 20:14');
+      // One element for a screen reader, saying all of it.
+      expect(row.props.accessibilityLabel).toBe(`${DATES[i]}, ${s.title}, ${s.sub.replace('–', ' to ')}, On your watch · 20:14`);
+    });
+    expect(spacers(toJSON())).toEqual([]);
+    // The check, the list, then the ask: still one brand fill.
+    expect(brandFills()).toBe(1);
+  });
+
+  it('each row says where that session is: on the watch, on its way, sending or not sent, in words with its icon', async () => {
+    await render(wrap(<LandedView first={first} sent={sent(['on_watch', 'changed_pending_sync', 'sending', 'failed', 'not_sent'])}
+      landing={{ state: 'landed', at: '20:14', device: 'Forerunner 965', rest: 2, failed: 1, total: week.length }} brand device="Forerunner 965" {...handlers()} />));
+    const words = week.map((s) => within(screen.getByTestId(`sent-${s.id}`)).getByTestId(/^watch-/).props.accessibilityLabel);
+    expect(words).toEqual(['On your watch · 20:14', 'Changed · arrives at next sync', 'Sending', 'Not sent', 'Not on your watch']);
+  });
+
+  it.each([['sending', { state: 'sending' }], ['pending', { state: 'pending' }],
+    ['failed', { state: 'failed', error: 'Not sent. Garmin didn’t answer.', at: '20:14', retrying: true }]] as const)(
+    '%s: the week is listed there too, in place of the empty space', async (_name, landing) => {
+      const { toJSON } = await render(wrap(<LandedView first={first} sent={sent(week.map(() => (landing.state === 'failed' ? 'failed' : landing.state === 'pending' ? 'changed_pending_sync' : 'sending')))}
+        landing={landing} brand device="Forerunner 965" {...handlers()} />));
+      expect(within(screen.getByTestId('landed-list')).getAllByTestId(/^sent-date-/)).toHaveLength(week.length);
+      expect(spacers(toJSON())).toEqual([]);
+    });
+
   it('asked once already on this device: no ask again, straight on', async () => {
     const h = handlers();
     await render(wrap(<LandedView first={first} landing={{ state: 'landed', at: '20:14', device: null, rest: 0, failed: 0, total: 4 }} ask={false} home="Plan" brand device={null} {...h} />));

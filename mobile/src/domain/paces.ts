@@ -47,3 +47,34 @@ export function paces(raceKm: number, raceSeconds: number, opts: { raceDate?: st
 export const defaultPaces = () => paces(10, 45 * 60);
 
 export const paceRangeWords = ([fast, slow]: [number, number]) => `${mmss(fast)}–${mmss(slow)} /km`;
+
+// -- the workout editor's five efforts ---------------------------------------------------------
+// Easy, marathon and threshold are the zones of those names; interval is the 3K to 5K zone (vo2);
+// rep is mile pace by Riegel, 1% either side. The twin of paces.efforts in garmin_mcp/domain/paces.py,
+// held to garmin_mcp/domain/fixtures/paces.json.
+
+export const EFFORTS = ['easy', 'marathon', 'threshold', 'interval', 'rep'] as const;
+export type Effort = (typeof EFFORTS)[number];
+export const EFFORT_WORDS: Record<Effort, string> = { easy: 'Easy', marathon: 'Marathon', threshold: 'Threshold', interval: 'Interval', rep: 'Rep' };
+export type Efforts = Record<Effort, [number, number]>;
+
+const MILE_KM = 1.609344;
+export const EFFORT_REACH = 15;
+
+export function efforts(raceKm: number, raceSeconds: number): Efforts {
+  const z = paces(raceKm, raceSeconds).zones;
+  const mile = riegel(raceSeconds, raceKm, MILE_KM) / MILE_KM;
+  return { easy: z.easy, marathon: z.marathon, threshold: z.threshold, interval: z.vo2, rep: [roundHalfUp(mile * 0.99), roundHalfUp(mile * 1.01)] };
+}
+
+/** Before a watch is connected: the efforts of a 10K of 45:00. */
+export const defaultEfforts = (): Efforts => efforts(10, 45 * 60);
+
+/** The effort a (fast, slow) pace sits in: the nearest midpoint, within `reach`; null when none is near. */
+export function effortOf(range: [number, number], found: Efforts, reach = EFFORT_REACH): Effort | null {
+  const mid = (range[0] + range[1]) / 2;
+  const centre = (e: Effort) => (found[e][0] + found[e][1]) / 2;
+  let best: Effort = 'easy';
+  for (const e of EFFORTS) if (Math.abs(centre(e) - mid) < Math.abs(centre(best) - mid)) best = e;
+  return Math.abs(centre(best) - mid) <= reach ? best : null;
+}

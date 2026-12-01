@@ -1,8 +1,10 @@
 # Post-run (Today) · android
-# /today/run/2026-11-26-easy
+# /today/run/2027-01-21-easy
 
 ## light · 100% · Coach on | light · 200% · Coach on | dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 0
+sample data strip: shown
+red outside the primary: none
 clipped: none
 cut to lines: none
 image "Route map, 9.2 km. Hollow dot: start. Solid dot: finish."
@@ -13,7 +15,7 @@ button "Not helpful"
 button "Ask about this run"
 text "Easy"
 header "9 km run club"
-text "Thu 26 Nov · 18:45"
+text "Thu 21 Jan · 18:45"
 group "Distance, plan 9.0 km, done 9.2 km, on plan"
 group "Pace, plan 5:27 to 6:10, done 5:14 avg, off plan"
 tab "Pace + HR" [selected]
@@ -30,12 +32,14 @@ button "Share"
 
 ## light · 100% · Coach off | light · 200% · Coach off | dark · 100% · Coach off | dark · 200% · Coach off
 brand fills: 0
+sample data strip: shown
+red outside the primary: none
 clipped: none
 cut to lines: none
 image "Route map, 9.2 km. Hollow dot: start. Solid dot: finish."
 text "Easy"
 header "9 km run club"
-text "Thu 26 Nov · 18:45"
+text "Thu 21 Jan · 18:45"
 group "Distance, plan 9.0 km, done 9.2 km, on plan"
 group "Pace, plan 5:27 to 6:10, done 5:14 avg, off plan"
 tab "Pace + HR" [selected]

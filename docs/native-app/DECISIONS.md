@@ -1236,7 +1236,7 @@ Built on `claude/native-app-m11` (which holds every earlier milestone), 28 Nov.
   mark, no colour of its own; spoken as "Sample data. These numbers are from a sample
   runner, not yours.") on Today and at the top of You. The first screen skips the sign-in
   wall and goes to Today; You has "Try onboarding" to walk the steps on the persona's
-  answers. Sample data has the Coach on, talking to its stand-in, the stand-in Garmin for
+  answers (moved to You › Debug, development builds only, in milestone 14). Sample data has the Coach on, talking to its stand-in, the stand-in Garmin for
   sends (nothing reaches a real watch) and the fake store for Plus.
 - **Only Expo Go's native modules.** `src/expoGo.test.ts` checks every dependency and every
   import under `src/` against a list kept in the test (each expo-* package by name, react-native-svg, reanimated,
@@ -1712,3 +1712,549 @@ The `paces.json` fixtures cover steps −2 to 2; the TypeScript twin handles any
 change. A refused send still reads "Not sent. Garmin said no: …" even when Daash refused it
 (the queue's wording, unchanged here).
 
+## Milestone 14: fixes to the test build, 30 Nov
+
+The owner's list of 30 Nov, in four sections. Sections 2 (remove or hide) and 3 (visual) come
+first below, then section 1 (data coherence, "Section 1: data coherence"). Section 4 (the
+workout builder) is a separate stage and adds its own part.
+
+### Remove or hide
+
+- **Crew is parked.** The tab was a sketch with no data behind it. Its route, icon, matrix
+  files and entries in the test app maps are gone; the bar is Today · Plan · Coach · You
+  (three tabs with the Coach off). It comes back when the app can read crew data
+  (`TODO(server): GET /app/api/v1/crew`). The server's `/app/api/crew` and the web app's
+  crew are untouched. Copy that only mentions a crew (Delete account, the Coach's limit
+  sheet, a sample memory item) stays: it is still true of the account.
+- **A debug menu, development builds only.** You › Debug has "Try onboarding" (walks the
+  steps over whatever the phone has) and "Reset to new user". The row and the screen exist
+  only when `__DEV__` (`data/sample.ts` `devBuild()`): a preview or store build, and an
+  update opened in the store Expo Go app, has neither, and a link to `/you/debug` goes back
+  to You. `src/debug.test.tsx` checks all three kinds of release build.
+  - *"Reset to new user" did not exist anywhere in the code, on any branch; only "Try
+    onboarding" did (a button on You whenever sample data showed).* It was built here: Sign
+    out without the confirm (the token and everything the phone keeps for the runner go,
+    `features/settings/forget.ts`, shared with Sign out), sample data is decided again, and
+    the app starts at the welcome. The device's appearance setting stays, as on Sign out.
+    Nothing is written to the watch or the account.
+  - *The published test build loses "Try onboarding".* In Expo Go from a published update
+    (`__DEV__` false), onboarding is reached through Sign out, which ends on the welcome.
+- **Connection banners only for connected providers.**
+  - A provider counts as the runner's when it is one of their sources (`priority` in the
+    connections answer). `needsReconnect(vm)` (connections `model.ts`) is the one rule: You's
+    trust cards, the Connections card's Reconnect and Trouble's buttons use it. A provider
+    the server lists in state `reconnect` that the runner never linked has its card on
+    Connections and nothing else.
+  - On You only the first such card has the brand fill; a second is a plain button.
+  - The reconnect banner (Today, Plan, the Coach) and the "why not" state name the provider
+    the server's 409 named (`code: reconnect_needed`, `provider`), carried through
+    `useResource` as `provider`, instead of a hardcoded "Garmin". It shows for nothing but
+    that 409 or a missing sign-in.
+  - *(Done in section 1's stage: the persona's COROS is live now.) The sample persona had COROS in state "Reconnect needed"*, so sample mode showed that card on You. The persona's connections come from a generated fixture
+    (`scripts/domain_fixtures.py`), which changes on the server branch first; see "Waits on
+    the server branch" below. With real data the server only lists Garmin.
+
+### Visual
+
+- **Red is the single primary action, and nothing else.**
+  - `ui/Button` has a third kind, `tonal`: the button grey behind the text colour, with the
+    muted outline a secondary has (the fill alone is under 3:1 on a card). Today's
+    recommended action is tonal when the server says `recommended.kind: "easier"` ("Make it
+    easier") and primary when it is `as_planned` ("Go as planned").
+  - *So a back-off day has no red on Today.* If Today should have a primary every day, name
+    the action (for example "Send to watch" when today's session isn't on the watch).
+  - *"The today ring" could mean two things, and both are neutral now.* The red ring in the
+    code was around today's date in the week strip (it is the text colour now, and the date
+    is bolder). The readiness ring was never red (green, grey or amber by decision); it is
+    the muted token now and its number the text colour. The decision word beside it keeps
+    its colour and says the decision.
+  - Other red that wasn't a primary action is the text colour: today's weekday and date in
+    Plan's week (bolder instead), the "Trim week N" link, "Edit" on a memory note (now
+    underlined), "Clear memory", "Clear conversation" in the Coach's menu, the welcome mark.
+  - *Problems are amber, not red:* "Not sent", a reply that failed, a sign-in problem, a
+    failed send's card and status. Each keeps its own icon and its words (`error` or
+    `warning`), so it is never colour alone and stays distinct from "Changed · arrives at
+    next sync" (the sync icon). If errors should stay red, it is a one-token change back in
+    eight places and one exception in `redMarks`.
+  - Session-type colours keep their tokens. Race has the same red as brand-text (they are
+    one value in `app.css`), so a race day's bar or dot is still red: it is a type colour,
+    always with its label.
+  - Tests: `testing/a11y.ts` `redMarks` finds red words, a red icon or spinner, and a red
+    outline round words, and the snapshot matrix fails any cell that has one (each file
+    records "red outside the primary: none"). A type's bar, dot or square has no words
+    inside, so it isn't taken for a ring. `scripts/check-colours.js` fails when `brandText`,
+    `colors.brand` or the race colour is named outside `ui/Button`, `ui/Fab` and the theme.
+    Today's tests cover a back-off day (no brand fill, tonal button) and a day to go (one).
+- **Tab labels always show.** Android's Material 3 bar shows only the selected tab's label
+  from four tabs up unless told otherwise; the tabs ask for `labelVisibilityMode="labeled"`.
+  iOS always shows them. `shell.test.tsx` reads the prop off the native tab screens.
+- **Type: the system sans, and the serif only for the Coach's own words.**
+  - The serif (the `coach` text variant) is drawn in seven places, all words the Coach
+    wrote: a reply in the thread, Today's coach line, a session's note, a proposal's note,
+    a built session's note, the reveal's note and a run's debrief. The Coach tab's
+    empty-state intro was the eighth; it is app copy, so it is body text.
+  - *"Everything else is the system sans" was read strictly: the mono face is gone too.*
+    Kickers (every section header) and step targets were Geist Mono. Kickers keep their
+    size, caps and tracking and gain weight 600; step targets keep tabular figures; the run
+    charts' axis labels follow. The package `@expo-google-fonts/geist-mono` and the unused
+    serif italic are removed: the app loads one font file.
+  - `theme.test.ts`: only `coach` has a font family on either platform; no file but
+    `theme/typography.ts` sets one; the `coach` variant appears only in those seven places.
+- **Truncation.**
+  - *Which line "the onboarding threshold source line" is could not be confirmed* (Jest
+    doesn't lay text out), so both candidates are fixed. On the result step each row is
+    stacked: label, value, then where it came from ("from your half marathon") on a
+    full-width line that wraps. In Try it and the builder, "Threshold from a 10K of 45:00
+    until a watch is connected" has a line of its own instead of sharing one with the
+    Easier and Harder buttons. (Section 4 replaces that row; its paces line must stay a
+    full-width line.)
+  - The Coach's suggestion chips wrap onto lines instead of scrolling sideways, where the
+    chip at the edge was always cut. A chip is never wider than the row and its words wrap
+    inside it (the server's longest starter is 47 characters). Over a conversation they keep
+    to three rows and scroll for the rest; an empty conversation shows them all. They step
+    aside while the keyboard is up or the composer has words, so the dock stays short.
+  - `scripts/text-check.js` (in `npm run layout`) measures both in a browser at 360 and
+    390 pt, at 100% and 200% text. It runs on the stand-in's four short starters; the
+    server's five long ones are covered by the structure tests in `coachView.test.tsx`.
+- **Coach replies lead with the reason and end with the choice.**
+  - The stand-in's readiness reply was "Your call. HRV has been under your range…". It is
+    now the reasons (HRV, then sleep) and ends "Keep the tempo or make today easier."
+  - A Coach line from the server that opens with "Your call" isn't drawn
+    (`coach/lines.ts`), so a server from before the rule shows the screen's rule line
+    instead. A streamed chat reply can't be held back for its first words: that side is the
+    server's prompt.
+  - The same opener is gone from app copy: Other options and the Move sheet say "Any change
+    to the watch is confirmed first."
+- **A send ends on what was sent.**
+  - Onboarding's landing screen lists week 1 under the check: each session with its own
+    date ("Mon 7 Dec", printed from the session's date), its title and size, and its watch
+    status with its icon ("On your watch · 07:02", "Changed · arrives at next sync",
+    "Sending", "Not sent"). The list is there in every state, in place of the empty spacer.
+  - The New week screen, when it can't go back by itself after a confirm (opened from a
+    link), lists the changes it sent the same way with "Back to the plan", instead of the
+    line "Sent to the watch queue."
+  - The status is the queue's own, worded as on every other screen (`queue.opWatch`).
+    Every other send ends in the toast, as before.
+- **The Coach switch.** *Not the Compose Material 3 switch; see below.* What changed:
+  - The switch drawn in a switch row (`ui/NativeSwitch.tsx`) is React Native's `Switch`:
+    UISwitch on iOS in the system green, and on Android the platform switch in Material
+    3's colour roles from the tokens (on: the text colour as the track, the background
+    colour as the thumb; off: muted and surface). No red and no green on Android.
+  - It only shows the state and takes no touches. The row is the one control: the touch
+    target, the switch role, the name and the on/off state, so a tap anywhere toggles once.
+    The same row is used for the four notification switches.
+
+### Not done, and why
+
+- **The Compose Material 3 switch (`@expo/ui`) was not added.** `@expo/ui` is in SDK 58's
+  `bundledNativeModules.json` at `~58.0.28` and reads as stable, but:
+  - the installed `expo-router` (58.0.33 in the lockfile) accepts only `@expo/ui`
+    `^58.0.30` as its optional peer; 58.0.30 was published on 26 Nov, four days before this
+    work, and new dependencies must be at least two weeks old. 58.0.28 (19 days old) fails
+    npm's peer check;
+  - whether the store Expo Go app ships the `ExpoUI` native module could not be confirmed
+    from here (the Expo docs were unreachable, and that file also lists modules Expo Go
+    does not ship).
+  So this is the fallback decided for the milestone: the platform's `Switch` with Material
+  3's colours. On Android that is still AppCompat's switch shape (the thin track). To add
+  the Compose switch later: `@expo/ui` at an exact version once 58.0.30 is two weeks old
+  (10 Dec), on the Expo Go list in `src/expoGo.test.ts`, and in `ui/NativeSwitch.tsx` draw
+  its `Switch` on Android when the optional native module is there (value only, the same
+  colours), keeping React Native's as the fallback. Nothing else changes: the row is
+  already the control.
+
+### Waits on the server branch (both done in section 1's stage)
+
+`garmin_mcp/domain/**`, `scripts/domain_fixtures.py` and `tests/domain_test.py` are never
+edited on the app branch; they are taken from `claude/native-fixes` once the change is
+there. That branch did not exist when this part was built, so two things wait for it:
+
+- **The persona's COROS card.** Server: `_persona_connections` gives COROS state `live`.
+  Then on the app branch: take the files, run `scripts/domain_fixtures.py` for the mobile
+  copy, remove `primary: true` from the You entry in `src/testing/screens.tsx`, regenerate
+  the You, Connections, Trouble connecting and Source priority matrix files, and add a test
+  that the persona's You has no `trust-*` card and no brand fill. The connections tests
+  already build their own reconnect data, so they don't change.
+- **The sample reply that opens "Your call."** (`REPLIES_OK`, the reply fixture). Server:
+  reword it and add the rule to the prompts (`chat_pilot.py`, `coach_lines.py`). Then on
+  the app branch: take the files and add to `coach/coach.test.ts` that no reply in
+  `domain/replies.fixture.json` with an empty label opens with it. `coach/lines.test.ts`
+  already passes either way.
+
+### Needs a device check
+
+None of these can be shown in Jest or on the web build (the web tab bar and switch are
+different views); `WALKTHROUGHS.md` has the steps.
+
+- Android: every tab shows its label, selected or not, with four tabs and with three.
+- Android: the Coach switch's colours in light and dark, and that a tap on the switch
+  itself toggles once (it takes no touches; the row does).
+- Both: the Coach's chips with the live server's five starters, at the largest text size.
+
+### Snapshots and matrix files changed on purpose
+
+- Matrix (`src/__matrix__`): every file gains the "red outside the primary: none" line.
+  Beyond that line: `today`, `today-nothing-planned` (brand fills 1 to 0), `you` (the Debug
+  row), `other-options`, `move-sheet` (the opener), `onboarding-landed-sending` (week 1
+  listed). New: `debug`, `onboarding-landed`. Removed: `crew`.
+- Tree snapshots: `today`, `coachView`, `builder`, `connections`, `plan`, `plus`, `run`,
+  `watch` (type without the mono face, the tonal button, neutral rings, amber problems,
+  the chips' layout, the reworded reply).
+
+### Section 1: data coherence
+
+The owner's first point: after onboarding with a real connection every screen is the runner's
+own, the dates are the device's, and the Block tab, Trends, Today and the onboarding reveal
+tell one story. The server half (one plan object, one time formatter, the generator held to
+its own band, Trim only for edits, `planStart`, the race's own weekday) is on
+`claude/native-fixes`; the app takes `garmin_mcp/domain`, `garmin_mcp/plan_builder.py`,
+`scripts/domain_fixtures.py` and `tests/domain_test.py` from it unedited, and its fixture copies
+are regenerated by that script. Every new server field is optional here: an older server shows
+the strings it sends and the honest fallback, never a sample number.
+
+- **Sample data is one switch, decided again on every sign-in change.**
+  - `data/sample.ts`: sample data is *no token on the phone* and a build that may show a
+    sample (a development build, the `sample` profile, the store Expo Go app); never on the
+    `preview` or `production` channels. `api/tokens.ts` announces every token that arrives or
+    goes (sign-in, sign-out, a refused refresh); `useSampleData()` and `subscribeMode()` follow
+    it. `fixturesOn()` is gone: with a token there is no fixture fallback on any screen, in a
+    development build too.
+  - Every source is `sampleData() ? sample : server`, with no catch-and-fall-back. A failure
+    is that screen's own error or empty state (`today-error`, `plan-error`, ...).
+  - Nothing the sample shows is kept on the phone: `useDb()` answers no database while it
+    shows. So no cache entry, no watch queue row, no Coach thread, no memory item, no flag copy,
+    no widget snapshot is written under any key (the providers already have in-memory
+    stores for no database). Signing in therefore has no sample cache to clear.
+  - `ui/SessionGate.tsx` remounts everything under the root layout on each change, so no
+    provider keeps the other mode's state (the stand-in Garmin, the Coach's thread, a cached
+    VM in `useResource`). Going back to the sample also clears what the phone kept for the
+    runner. The route is kept by the navigator (checked in `src/dataMode.flows.test.tsx`). A
+    one-time purge (`cache.schema` in kv, a device key) drops what an earlier build cached
+    under the runner's keys with sample answers.
+  - *The sign-in's own screen survives the remount.* `app/oauth/callback.tsx` joins the
+    exchange under way instead of starting a second one when it is mounted again (a code works
+    once); `src/signInReturn.test.tsx` covers it. A sign-in started from a sample phone is only
+    ever from the welcome or You: the sample's onboarding never asks to connect mid-way.
+  - **The badge.** One "Sample data" strip drawn once at the root (`AppFrame`), above the
+    stack, on every screen while the sample shows (tabs, pushed screens, onboarding), and
+    nowhere once a token is on the phone. The inline labels on Today and You are gone. The strip
+    has its own `SafeAreaProvider` below it so a native header isn't pushed down twice; it
+    costs one line of height (about 30 pt) on every screen: see "Needs a device check".
+- **Dates come from the device.**
+  - `data/today.ts`: `localToday()` (the phone's own calendar day), `mondayOf`, `daysBetween`.
+    Every sample builder and the goal step read it; the app sends it as `X-Daash-Today` on
+    every app call (the server uses it within a day of its own clock).
+  - `features/sample/`: the sample is built from the device's day. One generated plan
+    (`plan.fixture.json`, written by the engines, no dates in it) is laid on the calendar so
+    its last week is the race's week; Today, Plan (Week, Block, Trends), the onboarding import
+    and reveal, "Make it easier" / "Rest" / "Swap" are all read from it. Fixtures the engines
+    dated to the day they were made (runs, connections, the import: an `_anchor` Monday in
+    each) are moved by whole weeks (`rebase.ts`), so a Tuesday stays a Tuesday.
+  - **The sample race is London on its real date and weekday**: Sunday 25 Apr 2027 from a
+    small table, else the last Sunday of April; the day after it has passed it is next year's
+    (30 Apr 2028). Countdown days are the difference between dates, never a number.
+  - *Consequence the lead asked to accept:* the generator caps a plan at 20 weeks, so for most
+    of a year the sample's plan is "starts later" (this week: Mon 7 Dec). Today then shows that
+    state, which is the point of section 1's fifth bullet; screenshots of a mid-plan Today and
+    Plan are taken by moving the clock (the tests' own day is Fri 22 Jan 2027, week 7).
+  - **Change proposals in the sample.** The engine's proposals (`proposals.fixture.json`) are
+    for the persona's frozen week, so with a device-dated sample they cannot be used. Make it
+    easier, Rest and Swap are built on the device from the sample plan; Life happened and Trim
+    week need the engine and say "Changing your own plan needs a connected Garmin account".
+    The fixture stays as the engines wrote it, for the tests.
+  - *Not changed:* the sample's readiness (a Back off morning, its series), the sample's
+    "11 active weeks" and the Plus prediction trend points are the persona's numbers, with no
+    date in them.
+- **One plan source of truth.**
+  - `features/plan/summary.ts`: `PlanSummary` (what the server sends as `plan` on the reveal,
+    Plan and Today) and the only words for it. The reveal (`revealWords`), Block (`blockFor`),
+    Trends' prediction (`predictionWords`) and Today's kicker (`kickerFor`) read it when the
+    payload has it, and the strings they are given otherwise.
+  - **One predicted-time format**: `domain/format.ts` `finishTime` (h:mm from an hour up,
+    m:ss below), held to `times.json` (`domain/parity.test.ts`); the chart's target label uses it
+    too. The summary's `predictedSeconds` is what is written; the text only when there are none.
+  - Block's phase starts are formatted from ISO ("18 Jan") and its header says no date when the
+    plan has no dated race. A week's kilometres on Block, Today and the Week tab are the same
+    per-week total in the sample.
+  - `src/planTruth.test.tsx` loads the four surfaces from one plan (the sample on seven days,
+    the server's `plan_surfaces.json`, a server with no plan object) and compares weeks, phases,
+    peak, start and predicted time, each in the form `m:ss` or `h:mm`.
+- **Trim week N only after the runner's edit.** `LoadWeek.edited` is optional; `trimWeek()` and
+  `flagged()` (plan `model.ts`) take a week as over only when `edited !== false`, so a plan nobody
+  edited never warns (Trends draws no warning, no warning colour, no Trim link), and an older
+  server's own `trim` still stands. The sample has no edited week. The generator staying inside
+  its band is the server's property test.
+- **"Your plan starts Mon 7 Dec"** (`features/today/PlanStartCard.tsx`): when `planStart` is on
+  Today. It says when, that nothing is planned before then, and offers "Fill this week", a
+  secondary button (the readiness action keeps the one brand fill). The offer stages
+  `fillProposal` (`sessionsProposal` in `onboarding/week1.ts`, one Add per session with its
+  workout, id `fill:<date>`) and opens the New week screen, then the watch confirm; nothing is
+  sent before it (`src/planStart.flows.test.tsx`). A fill is drawn on Today and Plan at once and
+  is not counted as one of the runner's own edits. With no `planStart` (an older server) Today
+  shows its title and the rest-day card without the offer. On a rest day "Go as planned" opens
+  the other options.
+- **The race weekday is printed from the race's own date**: Block's header, the reveal's title,
+  the goal step's example and read-back, the memory item and the widgets' countdown. The
+  widget snapshot takes the race date from `plan.raceDate` (days counted from today's date);
+  with no date it counts the days in the title and says no day or date (the native widgets
+  drop the empty line). No source file says "Sat 24 Apr" (`src/dates.test.ts`), and none holds
+  a calendar date of its own.
+- **The tests.**
+  - The tests' own day is Fri 22 Jan 2027 (`testing/sample.ts`, set in `testing/setup.ts`):
+    week 7 of the sample plan, Intervals 5 × 1 km today, this week's Tuesday to Thursday runs
+    done. Every harness screen (`SCREENS`, smoke, the matrix, perf, settings) runs on the
+    real sample, with ids from `SAMPLE_IDS`. A state case may set its own `day`
+    ("Today · plan starts later" is Mon 30 Nov 2026).
+  - The flows that read exact words off a frozen week (send, Coach, run, builder, connections,
+    Plus) run on the persona's week: `testing/persona/mocks.ts` swaps the three plan-dependent
+    sample builders for it and sets the clock to Fri 27 Nov 2026, the engines' anchor, so
+    their runs and connections need no moving. `testing/persona/` is test data only; the app
+    never reads it (the old `features/today/fixture.ts` and `features/plan/fixture.ts`).
+  - Tests that give providers a database say they are a runner's phone
+    (`setSampleDataForTests(false)`), because the sample has none.
+  - The sample's reveal on the engines' own day is deep-equal to the engines' (`sample.test.ts`):
+    the one difference is the plan's id, which the engines don't give yet.
+  - New: `dataMode.flows` (a sample phone signs in: no sample number, cache entry or badge on
+    any tab; a failing endpoint shows its error; signing out brings the sample back and keeps
+    nothing of the runner), `planTruth`, `features/sample/sample.test.ts` (twelve clock moves
+    from the turn of the year to a day after the race, moved fixtures, parity with
+    `sample_plan.json` / `times.json`), `planStart.flows`, `dates.test`, and cases in
+    `today.test`, `plan.test`, `snapshot.test` and `coach.test`.
+- **Waits on the server branch: done.** The persona's COROS card is live (You has no reconnect
+  card and no brand fill: `src/sample.test.tsx`), and no reply fixture opens with "Your call"
+  (`coach/coach.test.ts`).
+
+### Section 1: needs a device check, and what is not done
+
+- Android and iOS: the "Sample data" strip sits under the status bar and the native headers
+  start under it, not twice below it (the nested `SafeAreaProvider` in `AppFrame`). If it
+  doesn't, the strip moves into each stack's header.
+- Sign in from the Welcome in a development build or Expo Go (the sample's phone): the app
+  starts again under the new mode and ends on Today with the runner's own data.
+- Edits made outside the app (in Garmin Connect, by a Coach tool) are not recorded as edited
+  weeks by the server, so they never raise Trim (server side).
+- (Fixed in the review pass, below.) The sample plan's first week was in the past when the device
+  date was mid-plan: onboarding tried from the debug menu showed a "week 1" that was already over.
+- Snapshot and matrix files rewritten on purpose: every file under `src/__matrix__` that draws
+  Today, Plan, You, Connections, the Coach, a post-run or the onboarding reveal (the dated words,
+  the generated plan's weeks, the strip), new `today-plan-starts-later`; the `today` and `plan`
+  tree snapshots (London in 149 days, Sun 25 Apr).
+
+### Section 4: the workout editor in place of the text builder
+
+The owner's request: no free-text parsing for the MVP; two routes to a workout (ask the Coach, or a
+structured editor); one quiet guardrail line; validation before sending; the confirm sheet lists exactly
+what Garmin receives; round-trip tests over 15+ real sessions. Server half: `garmin_mcp/domain/workout.py`
+(`validate`, `received`, `garmin_steps`, `from_garmin`, `step_lines`) and the shared fixtures, taken from
+`claude/native-fixes` and never edited here.
+
+- **The parser is gone.** `domain/parser.ts`, its corpus tests, `EditSteps`, `BuilderView`, `useBuilder`,
+  the "Type a session" input and "Read as … parsed on your phone" are deleted. `src/noParser.test.ts` keeps
+  them out: nothing imports a parser, the words are gone, no `TextInput` in the editor, Try it or the builder
+  route, and nothing under `features/coach` turns the Coach's words into steps. The Python parser on the
+  server is not the app's and is left alone (decision 16).
+- **Easier / Harder** are out of the builder, the editor and Try it (decision 15). The session screen's
+  server-driven row is behind one flag, `session_adjust` (default off, `flags.ts`; the server can turn it
+  on). `SessionDetailView` takes `adjust`; `session/[id].tsx` passes the flag and keeps the step at 0 when it
+  is off. The server support, `sendProposal(step)` and the tests for the row stay, run with the flag on
+  (`live.flows`, `plan.test`); one test checks the row is absent by default. Editing a session's targets goes
+  through the editor.
+- **Two routes** (decision 17). New workout shows the six types, each with its template's own words, then
+  "Ask the Coach" (Coach on) or one muted line, "You can also make workouts in Claude or ChatGPT with the
+  Daash connector" (Coach off; no button). Ask the Coach opens the Coach with `Make me a workout: ` in the
+  composer, not sent. The Coach's `create_workout` proposal carries `workout` (daash.workout.v1, received
+  form) and `date`; the card's "Review the workout" opens the editor (`/plan/builder?coach=<message id>`):
+  the chips when the editor can hold it, else the steps listed as they are ("The editor can't change this
+  one. It goes to the watch as it is."), the day picker and Save and send, through the same confirm sheet.
+  Once Garmin has it (`CoachSettle`, in the tabs layout) the card is settled and the app tells the server
+  `decision: "applied"`; an older server answers 404, which is ignored. The app still never calls the
+  pilot's Confirm. The stand-in Coach (`fake.ts`) answers a request for a workout with 3 × 2 km at threshold.
+- **The editor's shape is fixed**: warm-up, one continuous run, one set of reps with its recovery, an
+  optional faster finish (long run only, off until added), cool-down. No add-a-step, no reorder, one repeat
+  level, so drag-to-reorder, nested repeat sets and a custom step-builder screen are not buildable from
+  here (all deferred, as asked). Sessions outside that shape (pyramid, fartlek, progression, race-pace
+  blocks with a recovery at a pace) come from the Coach or the connector, are listed read-only and sent
+  unchanged.
+- **Templates** (`features/builder/editor.ts`): Easy 8 km; Tempo 1 × 20 min at threshold; Intervals 10 min
+  warm-up, 5 × 1 km at threshold with 2 min jog, 10 min cool-down (the owner's example); Long 20 km, with an
+  optional 5 km at marathon pace; Strides 6 km easy then 6 × 20 s by feel with 60 s walking; Hills 8 × 60 s
+  by feel with 90 s jog. Warm-up and cool-down are on for Tempo, Intervals and Hills and addable for the
+  others. Strides and Hills default to **by feel** (no alert on the watch): a pace alert cannot be met on a
+  20 s stride or an uphill. That is a fourth target choice beside the five efforts, heart rate and custom pace.
+- **Chips and pickers.** Every value is a button that says what it holds ("5 ×", "1 km", "Threshold" with
+  "4:32–4:37 /km" under it) and opens one inline panel under its row (no modal, so it works in Try it, behind
+  the confirm sheet and on the web build). Ranges (exported and tested): reps 1 to 20; rep length by distance
+  100 m to 5 km or by time 10 s to 60 min, with a toggle; the long run 1 to 50 km or 5 min to 4 h; recovery
+  by time 15 s to 10 min or by distance 100 m to 1 km with jog, walk or stand (standing is by time only);
+  warm-up and cool-down 5 to 30 min or 0.5 to 5 km, removable and addable; target: Easy, Marathon, Threshold,
+  Interval, Rep (the word, the runner's pace under it), heart rate (top 90 to 200 bpm, with an optional lower
+  limit, or a cap only), custom pace (2:30 to 9:00 /km in 5 s steps, "goes to the watch as 5 seconds either
+  side"), by feel. Steppers are plus and minus buttons at `MIN_TOUCH` with the value in a polite live
+  region; chips carry `accessibilityState.expanded`. Totals (distance and time) at the top change as the
+  chips do. One brand fill per screen: Save and send (the type picker has none; Try it's is Create free
+  account).
+- **Recovery at 1 rep** is the one place a recovery can be none: a repeat of 1 is never sent (the server
+  refuses it), so the steps go flat, and a recovery after a single hard run is an option, off in the Tempo
+  template. It comes back when reps go to 2 or more.
+- **Paces.** Efforts come from the runner's basis race (`vm.basis`) or a 10K of 45:00, and one line under
+  the steps says which: "Paces from your 10K of 43:30 (12 Oct)", "Paces from a 10K of 45:00. Yours come
+  with your plan." and, in Try it, "… until you connect a watch." Interval is the 3K to 5K zone and Rep is
+  mile pace (`efforts()` in `paces.py` and `paces.ts`, held by `paces.json`): sports-science placeholders. A
+  runner with a connected watch and no stored plan has no basis, so gets the 10K of 45:00 paces with that
+  line; real paces for them would need a new optional server field. Paces are per km only.
+- **Heart rate** has no server data (no HR zones reach the app), so the picker starts unset and validation
+  says "Set a heart rate for the reps." Nothing is made up.
+- **Validation, three gates, each all or nothing** (`validate` in `domain/workout.ts`, the twin of the
+  server's, held by `workouts.json`'s 22 cases): the editor (the first problem as a line, tapping it opens
+  the chip; Save and send stays tappable and says why); `WatchProvider.confirm` (`confirmProblem`: any
+  problem and no operation exists for the whole proposal; the sheet says "Not sent. <fix>" with Confirm
+  off); and `serverTransport.send` (refuses without a call, which also covers an operation restored from
+  the device's queue). **The owner's rule "every step needs a duration and a target" is read as**: strict
+  for what the editor or the Coach made (a warm-up, cool-down or run has a pace, heart rate or power, or
+  says by feel; a recovery needs none); structural only for server-issued plan steps (the generator issues
+  target-less easy runs and zone-string heart rates, and week 1 is compared to the issued steps byte for
+  byte on the deployed server).
+- **The confirm sheet lists exactly what Garmin receives** (decision 18). `received()` (the TS twin of the
+  server's one function) is applied to the workout an operation carries; the sheet lists its steps, one
+  line each ("Run · 1 km · 4:30–4:40 /km", "6 ×", "Recover · 2 min · jog"). Threshold 4:32–4:37 in the
+  editor is 4:30–4:40 on the sheet and on the watch: a range under 10 s/km goes on as its middle, 5 s either
+  side. The built op carries the received object itself, so the deployed server passes it through unchanged
+  and the new one widens nothing again. A send of a plan session lists `detail.workout`
+  (`OpDraft.listed`, shown and never sent) when the server sends it, else the one-line targets as before. A
+  batch (week 1, a fill) folds each operation's steps behind "Show steps".
+- **Edit** opens a planned session in the editor only when `fromWorkout` gives it back exactly (it checks
+  `received(toWorkout(state))` against the input), so opening Edit can never change a session by itself. It
+  needs `detail.workout` from the server; the deployed server sends none, so there is no Edit until the
+  server half is deployed (Move, Swap, Skip and New workout still work). In sample mode the sample plan
+  carries it.
+- **The guardrail** (`guardrail.ts`, no AI, the same with the Coach on or off): one muted line with an info
+  icon, absent when nothing stands out, never blocking. First match wins: the back-to-back check (the
+  existing words); the hardest effort's volume against the median of the same effort in the plan's sessions
+  that carry steps plus what this phone sent in six weeks ("About half as much again as / About double /
+  About three times / More than three times your usual threshold volume", at 1.4, 1.75, 2.5 and 3.5 times,
+  needing two sessions); the whole distance against the longest run lately ("About a quarter longer than /
+  half as long again as / About double your longest run lately (26 km)", at 1.25, 1.5 and 1.9); and with
+  nothing to compare against (Try it, no plan) a lot of one effort in one session (threshold over 60 min,
+  interval over 30, rep over 15). "Usual" is what is planned and sent, not what was run (done sessions carry
+  no steps). The numbers are placeholders in one `GUARDRAIL` object (`TODO(sports-science)`).
+- **Try it** opens on Intervals, with the six types, the 10K of 45:00 line, live totals, no day picker, no
+  Coach row; its one primary is "Create free account". Nothing is saved or sent from it.
+- **The builder's Coach note card** (a sample-mode stand-in for a server note) went with the text builder;
+  the Coach's part in building a workout is Ask the Coach. The Welcome copy and button are now "Pick a
+  session, tune it and see the steps. No account needed to try." and "Try the workout editor".
+
+### Section 4: tests
+
+- `domain/workout.test.ts`: the 18 sessions of `workouts.json` (the 15 asked for plus continuous tempo,
+  HR intervals and lap-button recoveries) go authored to received, to Garmin's JSON and back in
+  TypeScript, equal to the Python answers field for field; 22 validation cases; the pace-bounds table.
+  `paces` parity gains the five efforts.
+- `features/builder/editor.test.ts`: every range, each template's steps, reps 1 never a repeat, totals, and
+  `fromWorkout` on every fixture session (held by the editor and comes back exactly; the ones the editor
+  can't hold are `null`). `guardrail.test.ts`: each rule and each wording boundary. `builder.test.tsx` (per
+  OS, dark and light, Coach on and off): chips, pickers, live totals, the fix line, one brand fill, every
+  control named and at `MIN_TOUCH`.
+- Flows: `builder.flows` (the editor through the confirm sheet to the one watch operation, an invalid
+  workout, Edit, Ask the Coach and the connector line), `coach.flows` (Coach workout to editor to sheet to
+  Garmin, then "applied"), `onboarding.flows` (Try it), `features/watch/confirmSteps.test.tsx` (the
+  sheet's list, `confirmProblem`, the queue refusing a bad proposal), `contract.test.ts` (the transport
+  refuses a bad workout without a call).
+- Smoke, matrix and focus walk the new states from `testing/screens.tsx`: Builder (the types), Builder ·
+  intervals, Builder · edit. Persona sessions carry `detail.workout` (tempo and 10 × 400 m).
+- Snapshots and matrix files changed on purpose: `builder`, `builder-edit`, `onboarding-try`,
+  `onboarding-welcome`, `session-detail` (the Easier / Harder row is off), new `builder-intervals`; tree
+  snapshots `plan` (the persona's `workout`) and `watch` (a wrapper around each confirm line). The old
+  `builder` tree snapshot is replaced by the editor's. `scripts/text-check.js` replaces its Try it case with
+  the editor, and a picker open, at 360 and 390 pt and 200% text.
+
+### Section 4: needs a device check, the server, and the owner
+
+- Needs a device: the pickers with a screen reader on both platforms (the chips announce "expanded" and
+  the stepper's value is a live region); the confirm sheet's step list scrolling inside the sheet at the
+  largest text size; the Coach composer taking the draft and its keyboard.
+- Waits on the server (deployed): `detail.workout` (no Edit until then), `workout` and `date` on the
+  Coach's pending event, and `decision: "applied"` (404 on an older server, ignored). Notes (Walk, Strides,
+  Uphill) are listed on the sheet; the deployed server drops a note on a running step, so the watch may not
+  show the word until the server half is deployed.
+- For the owner: the guardrail's ratios and caps; whether "usual" should mean what was run (a server
+  computation); Material bottom sheets for the pickers on Android (inline panels were chosen for the web
+  build, Try it and the tests).
+
+### Review fixes (the second pass)
+
+- **Onboarding in the sample is dated from the device.** A runner who sets up a plan is given one that
+  starts next Monday and runs to the race's week (`onboardingPlan`, `features/sample/plan.ts`). With the
+  sample's whole 20 weeks still ahead that is the sample plan itself; once it has begun, its remaining
+  weeks, renumbered from 1 (phases, start, first week's distance and peak week read from what is left; the
+  race, the peak, the predicted time and every session's date are the same plan's); with fewer than 8 weeks
+  to the race, next year's. Taking the plan ("Looks right" in `onboarding/source.ts`) makes it the plan the
+  sample is on every screen until the app restarts, or "Reset to new user" or Sign out (`clearSamplePlan`), so
+  Today, Plan, Block, Trends and the reveal stay one plan after onboarding, and Today says "Your plan starts
+  Mon 25 Jan" the way it does for any new plan. Nothing is written to the phone in sample mode, so a restart
+  goes back to the sample's own mid-plan day. `src/testing/after.ts` clears it after every test.
+- **The import says the month of the first run in the last 12 weeks** ("Found 56 runs since November"),
+  the server's own rule, from the device's day. The stand-in Coach's travel memory is the three days from
+  tomorrow on the device's calendar (`travelWords`), not "1 to 3 Dec".
+- **Today's button.** With nothing planned today there is no "Go as planned" (nor "Make it easier"): only
+  "Other options". On a back-off day with a hard session the recommended action is tonal, so Today has no
+  brand fill. That stays as decided: the owner asked for "Make it easier" to be secondary, and the one
+  action left to fill, "Go as planned", would contradict the word beside it. The rule is at most one fill
+  per screen, not exactly one.
+- **The Coach's chips** say the decision in lower case ("Why back off?") and name today's session
+  ("Should I still do the intervals?"; none when nothing is planned), and the reply ends with the choice for
+  that session (`starters`, `readinessChoice` in `coach/fake.ts`).
+- **Heart-rate steppers** keep the top at least 1 bpm above the bottom, and "Add a lower limit" starts
+  10 bpm under the top (never equal to it). The editor also says so (`problemsOf`: "Make the heart rate range
+  for the reps wider") for a state that came from elsewhere, so a zero-width range is never sent from the app.
+  **Done in the third pass (below):** `validate()` on both twins now refuses `[150, 150]` too.
+- **A 1-rep Strides or Hills workout opens in the editor.** A repeat of 1 is flattened to its steps, so
+  `fromWorkout` also reads the run, the one stride (its note is what tells it from a faster finish) and its
+  recovery, and hills with one rep and no recovery. Held by a round trip of every template at 1 to 20 reps.
+- **Text at 200%.** `scripts/text-check.js` now covers Today (mid-plan and before week 1), the onboarding import,
+  reveal and landing, and the send toast, and fails a word broken across lines, a clamp or an ellipsis that
+  cuts, and anything off the screen. Each word is zoomed up to its own cap (`ui/Text.tsx` writes
+  `maxFontSizeMultiplier` as `data-maxscale` on the web), as a phone does. Changed to pass it: the readiness
+  card's header wraps (so "How it works" drops under the word); the Coach line is never clamped; the week strip
+  wraps, seven in a row, four and three when the text is large (a day is as wide as its words on the web);
+  the reveal's phase names are a legend under the bar, not squeezed into it; large onboarding titles are
+  capped at 1.5; the send toast wraps and the watch status shrinks to its room.
+- **The device checks.** `scripts/pin-day.js` pins the page's date (Fri 22 Jan 2027, mid-plan; Mon 30 Nov 2026,
+  before week 1), so `layout-check.js` (both days) and `plan-check.js` (this week's rows by their dates, not the
+  first seven in the page, which are last week's) no longer depend on the day they run. In a worktree the web
+  export needs a real `node_modules` copy (a symlink makes Metro lose the routes).
+- **The Maestro flows and the walkthroughs hold no date.** Ids and words are matched by their shape (Maestro
+  reads them as regular expressions), the weekday is the race's own Sunday, and `src/dates.test.ts` scans
+  `e2e/` and `WALKTHROUGHS.md` as well as `src/`. Flow 1 needs a day with a hard session, flow 4 a day with a
+  session planned.
+- **The server twin of `validate()` takes names** (`names`: "the faster finish"), from the re-taken engine files;
+  the app's `validate` takes the same option and is held to the same `validationNamed` cases.
+
+### Review fixes (the third pass: a checklist against the owner's request)
+
+- **A heart-rate range as wide as nothing is refused by `validate()` on both twins.** Re-taken from
+  `claude/native-fixes` (`garmin_mcp/domain/**`, `scripts/domain_fixtures.py`, `tests/domain_test.py`): the
+  shared `workouts.json` has the case `hr_range_flat` ("Make the heart rate range for the run wider."), and
+  `src/domain/workout.ts` says the same, so the confirm gate (`confirmProblem`), the editor chip and the server's
+  last gate agree. A cap (`{max: 150}`) and a real range (150 to 151) are fine. The editor keeps its own check only
+  for a flipped pair (160 to 150), which the validator reads the other way round, and does not say anything twice.
+  The server's confirm path is strict too on that branch (a run with no target is refused there, except a session
+  the server itself issued, which goes as issued), so the last gate on both sides is the same.
+- **Chart labels are the system sans.** An SVG `<text>` with no family is the browser's serif on the web, so the
+  Trends chart's "Done" and "Planned" were a serif there. Every chart label (Trends, the run charts, the diff's
+  bars, the Coach's inline chart) now goes through one wrapper, `ui/SvgText.tsx`, which names the sans stack on the
+  web and leaves native to the platform font (SF Pro, Roboto). `ui/SvgText.test.tsx` fails if a screen draws SVG
+  text straight from `react-native-svg`. The Coach variant stays the only serif.
+- **Not changed: the Coach switch** stays React Native's `Switch` in Material 3 colours. `@expo/ui` 58.0.28 (in
+  `bundledNativeModules.json`) is 19 days old, but the installed `expo-router` accepts only `^58.0.30` of it, which is
+  not two weeks old until 10 Dec, and the store Expo Go's `ExpoUI` module could not be confirmed here. Steps to add it
+  are in "Not done, and why" above.
+- **Not changed: the confirm sheet for a plan session the deployed server sends without `detail.workout`** lists the
+  session's one line of targets, not steps. The app cannot know the steps Garmin would receive without the server's
+  `workout.received`; inventing them in the app would break "exactly what Garmin receives". The server on
+  `claude/native-fixes` sends them (and keeps Walk, Strides and Uphill notes); the sheet lists them as soon as it is
+  deployed, with no app change.
+- **Screenshots** (web export at 390 x 844, light, Fri 22 Jan 2027): `docs/native-app/screenshots/m14/before`
+  (the base, `claude/native-app-m12`) and `.../after` (this branch) for Today, Plan Block, Plan Trends, You and the
+  workout editor (before: the "Type it how you'd say it" text builder). Android-only details (the Material 3 tab
+  bar with labels, the native switch) cannot be shown on the web build. The web build draws the tab bar over the
+  top of the screen; that is the browser's, not the phone's.

@@ -78,14 +78,18 @@ const TEXT: [keyof typeof colors.dark, keyof typeof colors.dark][] = [
   ['muted', 'bg'], ['muted', 'surface'], ['muted', 'sunken'], ['onBrand', 'brand'], ['brandText', 'bg'], ['brandText', 'sunken'],
   ['success', 'bg'], ['success', 'surface'], ['warning', 'bg'], ['warning', 'surface'], ['warning', 'warningTint'],
   ['bg', 'text'], ['race', 'raceTint'],
+  // A tonal button's label on its fill (ui/Button), and a problem said on a sunken tile (watch/WatchCard).
+  ['text', 'button'], ['warning', 'sunken'],
 ];
 // Controls and marks: outlines, type bars, icons, chart lines.
 const UI: [keyof typeof colors.dark, keyof typeof colors.dark][] = [
   ['muted', 'bg'], ['muted', 'surface'], ['text', 'surface'], ['brand', 'bg'],
   ['cEasy', 'surface'], ['cTempo', 'surface'], ['cInt', 'surface'], ['cLong', 'surface'], ['cStr', 'surface'],
   ['warning', 'surface'], ['success', 'surface'],
-  // A switch (ui/List switchColors): the off track on its row, the thumb on the off and on tracks.
-  ['muted', 'surface'], ['surface', 'muted'], ['surface', 'success'],
+  // A switch (ui/NativeSwitch switchColors). Off, both platforms: the track on its row, the thumb on the track.
+  ['muted', 'surface'], ['surface', 'muted'],
+  // On, iOS: the thumb on the success track. On, Android (Material 3's roles): the text-colour track on its row, the background-colour thumb on it.
+  ['surface', 'success'], ['text', 'surface'], ['bg', 'text'],
 ];
 
 describe.each(['dark', 'light'] as const)('contrast, %s', (mode) => {

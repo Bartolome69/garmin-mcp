@@ -1,5 +1,6 @@
 // The one inline watch status (build prompt, section 5.8). Each state is words plus
-// an icon, never a colour alone. The full send flow arrives in milestone 5.
+// an icon, never a colour alone, and never red: a failed send is the warning colour
+// with its own icon and "Not sent" (red is a screen's primary action only).
 import { ActivityIndicator, View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
@@ -24,13 +25,13 @@ export function WatchStatus({ state, at }: { state: WatchState; at: string | nul
   // A send that moves on is said once, by the watch queue (WatchProvider), not by each
   // status on screen: no live region here either, or TalkBack would say it again.
   const tone = state === 'on_watch' ? 'text2' : state === 'changed_pending_sync' ? 'warning'
-    : state === 'failed' ? 'brandText' : 'muted';
+    : state === 'failed' ? 'warning' : 'muted';
   return (
-    <View accessible accessibilityLabel={words} testID={`watch-${state}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+    <View accessible accessibilityLabel={words} testID={`watch-${state}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
       {state === 'sending' ? <ActivityIndicator size="small" color={colors.muted} />
         : <Icon name={state === 'failed' ? 'error' : state === 'changed_pending_sync' ? 'sync' : 'onWatch'}
           tone={state === 'on_watch' ? 'muted' : tone} />}
-      <Text variant="footnote" tone={tone} numeric style={{ fontWeight: '500' }}>{words}</Text>
+      <Text variant="footnote" tone={tone} numeric style={{ fontWeight: '500', flexShrink: 1 }}>{words}</Text>
     </View>
   );
 }

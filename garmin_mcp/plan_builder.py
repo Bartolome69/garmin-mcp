@@ -20,6 +20,9 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any, Mapping, Sequence
 
+from .domain.config import DEFAULT as DOMAIN
+from .domain.model import finish_time
+
 DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 MONTHS_LONG = ("January", "February", "March", "April", "May", "June", "July", "August",
@@ -90,13 +93,8 @@ def goal_secs(text: Any, dist: str) -> int | None:
 
 
 def clock(secs: float) -> str:
-    """A finish time as runners say it: 24:38, 1:52."""
-    secs = int(round(secs))
-    h, rest = divmod(secs, 3600)
-    m, s = divmod(rest, 60)
-    if h:
-        return f"{h}:{m:02d}"
-    return f"{m}:{s:02d}"
+    """A finish time as runners say it: 24:38, 1:52. The one formatter every screen uses (domain.model.finish_time)."""
+    return finish_time(secs)
 
 
 def pace(secs_per_km: float) -> str:
@@ -666,6 +664,56 @@ def _long(km: float, p: Paces, mp_km: float = 0) -> tuple[str, list[dict[str, An
 
 # -- the plan --------------------------------------------------------------------------------
 
+def band(target: float) -> tuple[float, float]:
+    """The band a week's distance is held to: the same share either side of its target as the load band."""
+    pct = DOMAIN.load.band_pct / 100
+    return target * (1 - pct), target * (1 + pct)
+
+
+def _least_km(row: Mapping[str, Any]) -> float:
+    """The least a row can be: an easy run at MIN_RUN_KM (with its strides), anything else as it is."""
+    if row["kind"] != "easy" or row.get("race"):
+        return row["km"]
+    return row["km"] - max(0.0, (row["steps"][0].get("distance_meters") or 0) / 1000 - MIN_RUN_KM)
+
+
+def week_target(volume: float, rows: Sequence[Mapping[str, Any]], week_km: float, raced: bool) -> tuple[float, str]:
+    """The distance a week is built to, and the rule that set it: the number the week is held to.
+
+    A plan never holds a week the builder itself would call out of band, so the target is
+    the one the week's own rules give, said honestly:
+        volume    the progression's distance for the week (the usual case)
+        minimum   more than that, because every run has a least length: the harder session,
+                  the long run and MIN_RUN_KM for each easy run add up to more
+        days      less than that, because the days asked for have no easy run to carry it
+        race      a week with a race in it: the race and the short easy runs round it
+    Every week's distance sits inside band(target): tests/domain_test.py holds every
+    plan onboarding can ask for to it.
+    """
+    if raced:
+        return week_km, "race"
+    least = sum(_least_km(r) for r in rows)
+    if least > volume:
+        return round(least), "minimum"
+    if not any(r["kind"] == "easy" for r in rows) and week_km < volume:
+        return week_km, "days"
+    return volume, "volume"
+
+
+LIFT_OVER = 0.25
+
+
+def lifted(weeks: Sequence[Mapping[str, Any]]) -> list[int]:
+    """The weeks (by number) that run well above the progression's own distance for them.
+
+    Every run has a least length, so a runner doing very little, or a plan with few weeks, gets
+    weeks longer than a gradual build. The week's target says so honestly (week_target); this
+    says how far, so the reveal can tell the runner. Race weeks are a race, not a build.
+    """
+    return [w["n"] for w in weeks if w["target_rule"] == "minimum" and w["progression"] > 0
+            and w["km"] > w["progression"] * (1 + LIFT_OVER)]
+
+
 @dataclass
 class Built:
     shape: Shape
@@ -830,9 +878,11 @@ def build(a: Answers, fitness: Fitness, today: date, starts: date | None = None,
                 break
         rows = [plan_days[d] for d in sorted(plan_days)]
         week_km = round(sum(r["km"] for r in rows))
+        aim, rule = week_target(target, rows, week_km, is_race_week or bool(week_races))
         long_row = next((r for r in rows if r["kind"] == "long"), None)
         long_top = max(long_top, long_row["km"] if long_row else 0)
-        weeks.append({"n": i + 1, "starts": monday, "phase": phase, "km": week_km,
+        weeks.append({"n": i + 1, "starts": monday, "phase": phase, "km": week_km, "target": aim, "target_rule": rule,
+                      "progression": target,
                       "recovery": recovery[i], "rows": rows, "b_race": b_race,
                       "a_race": s.race if is_race_week else None})
         for r in rows:

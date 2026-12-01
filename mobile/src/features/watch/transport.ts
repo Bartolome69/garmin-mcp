@@ -1,6 +1,7 @@
 // The one way to the watch (build prompt, section 7): only the watch queue calls
 // a transport, and nothing else in the app may write to Garmin.
 import { ApiError, NotSignedIn, postJson, ReconnectNeeded, TimedOut } from '../../api/client';
+import { validate } from '../../domain/workout';
 import type { FailureKind, WatchOp } from './queue';
 
 export class SendFailure extends Error {
@@ -36,6 +37,10 @@ export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 export function serverTransport(connection: Connection): WatchTransport {
   return {
     async send(op) {
+      // The last gate, for an operation restored from the device's queue too: a workout with a
+      // problem is refused here, in words, without a call.
+      const problem = op.workout ? validate(op.workout)[0] : null;
+      if (problem) throw new SendFailure('refused', problem.message);
       try {
         const r = await postJson<{ synced?: boolean; refused?: string }>('/app/api/v1/watch/ops',
           // A builder or onboarding op carries the workout it sends (daash.workout.v1).

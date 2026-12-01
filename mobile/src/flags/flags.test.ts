@@ -2,11 +2,14 @@ import { describe, expect, it } from '@jest/globals';
 import { DEFAULT_FLAGS, parseFlags, tabsFor } from './flags';
 
 describe('tabs', () => {
-  it('are four with coach_enabled off, and nothing mentions a Coach', () => {
-    expect(tabsFor({ coach_enabled: false })).toEqual(['today', 'plan', 'crew', 'you']);
+  it('are three with coach_enabled off, and nothing mentions a Coach', () => {
+    expect(tabsFor({ coach_enabled: false })).toEqual(['today', 'plan', 'you']);
   });
-  it('are five with coach_enabled on, Coach after Plan', () => {
-    expect(tabsFor({ coach_enabled: true })).toEqual(['today', 'plan', 'coach', 'crew', 'you']);
+  it('are four with coach_enabled on, Coach after Plan', () => {
+    expect(tabsFor({ coach_enabled: true })).toEqual(['today', 'plan', 'coach', 'you']);
+  });
+  it('have no Crew tab until the app can read crew data', () => {
+    for (const coach_enabled of [true, false]) expect(tabsFor({ coach_enabled })).not.toContain('crew');
   });
 });
 
@@ -32,5 +35,16 @@ describe('flags from the server', () => {
     expect(f.merge).toEqual({ startWithinSeconds: 90, distanceWithinPct: 2 });
     expect(f.providers).toEqual({ garmin: true, coros: false });
     expect(parseFlags(null)).toBe(DEFAULT_FLAGS);
+  });
+});
+
+describe('session_adjust', () => {
+  // The session screen's Easier / Harder row is out of the app (milestone 14); the flag brings it back in one line.
+  it('is off by default, and on only when the server says exactly true', () => {
+    expect(DEFAULT_FLAGS.session_adjust).toBe(false);
+    expect(parseFlags({}).session_adjust).toBe(false);
+    expect(parseFlags({ session_adjust: 'yes' }).session_adjust).toBe(false);
+    expect(parseFlags({ session_adjust: 1 }).session_adjust).toBe(false);
+    expect(parseFlags({ session_adjust: true }).session_adjust).toBe(true);
   });
 });

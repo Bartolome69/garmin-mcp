@@ -32,7 +32,9 @@ function Page({ testID, children }: { testID: string; children: React.ReactNode 
 
 export type SettingsActions = {
   activities: () => void; training: () => void; notifications: () => void; appearance: () => void;
-  privacy: () => void; help: () => void; signOut: () => void; tryOnboarding?: () => void;
+  privacy: () => void; help: () => void; signOut: () => void;
+  /** The debug menu: development builds only (the route passes it only then). */
+  debug?: () => void;
 };
 
 const APPEARANCE_WORDS: Record<Appearance, string> = { system: 'Same as the phone', light: 'Light', dark: 'Dark' };
@@ -58,11 +60,34 @@ export function SettingsSection({ appearance, notificationsOn, actions }: {
         <ListRow testID="row-privacy" title="What Daash uses" sub="Runs, sleep and readiness from Garmin" onPress={actions.privacy} chevron />
         <ListRow testID="row-help" title="Help" onPress={actions.help} chevron />
       </ListGroup>
-      {actions.tryOnboarding ? <Button label="Try onboarding" onPress={actions.tryOnboarding} /> : null}
+      {actions.debug ? (
+        <>
+          <SectionTitle>Development</SectionTitle>
+          <ListGroup>
+            <ListRow testID="row-debug" title="Debug" sub="Only in development builds" onPress={actions.debug} chevron />
+          </ListGroup>
+        </>
+      ) : null}
       <Button label="Sign out" onPress={actions.signOut} />
       <Text variant="footnote" tone="muted" style={{ textAlign: 'center' }}>{APP_VERSION}</Text>
       <Text variant="footnote" tone="muted" style={{ textAlign: 'center' }}>{INDEPENDENT}</Text>
     </View>
+  );
+}
+
+/**
+ * The debug menu (milestone 14): what a tester needs and a runner never should see.
+ * Development builds only; the route sends everyone else back to You.
+ */
+export function DebugView({ busy = false, actions }: { busy?: boolean; actions: { tryOnboarding: () => void; reset: () => void } }) {
+  return (
+    <Page testID="debug">
+      <Text variant="footnote" tone="muted">Development builds only. Nothing here is in a preview or store build.</Text>
+      <Button label="Try onboarding" onPress={actions.tryOnboarding} />
+      <Text variant="footnote" tone="muted">Walks the onboarding steps. Your data stays as it is.</Text>
+      <Button label="Reset to new user" disabled={busy} onPress={actions.reset} />
+      <Text variant="footnote" tone="muted">Signs out and takes everything Daash keeps on this phone, then starts at the welcome. Nothing changes on your watch or your account.</Text>
+    </Page>
   );
 }
 

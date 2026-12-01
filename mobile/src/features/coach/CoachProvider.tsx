@@ -9,7 +9,7 @@ import { Offline, TimedOut } from '../../api/client';
 import { useDb } from '../../db/DbContext';
 import { guardKinds } from '../../domain/replyGuard';
 import { kv } from '../../db/kv';
-import { failureKind, type FailureKind } from '../../data/resource';
+import { failureKind, failureProvider, type FailureKind } from '../../data/resource';
 import { useFlags } from '../../flags/FlagsProvider';
 import { useEntitlement } from '../plus/EntitlementsProvider';
 import { CoachLimitReached, CoachUnavailable, type CoachApi } from './api';
@@ -32,6 +32,8 @@ export type CoachContext = {
   loaded: boolean;
   /** Why the last request failed: offline shows the banner and turns sending off. */
   failure: FailureKind | null;
+  /** With failure 'reconnect': the provider the server named. */
+  provider: string | null;
   error: string | null;
   streaming: boolean;
   limit: Limit;
@@ -45,6 +47,8 @@ export type CoachContext = {
   /** Stop the reply that's streaming: what's written stays, marked stopped. */
   stop: () => void;
   decline: (id: string) => Promise<void>;
+  /** A workout the Coach proposed was sent from the app: settle its card, and tell the server so the thread says so. */
+  applied: (id: string) => Promise<void>;
   feedback: (id: string, value: 'up' | 'down') => Promise<void>;
   /** Clears the thread once the server has; false (and the thread kept) if it couldn't. */
   clear: () => Promise<boolean>;
@@ -76,6 +80,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
   const [starters, setStarters] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [failure, setFailure] = useState<FailureKind | null>(null);
+  const [provider, setProvider] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [capHit, setCapHit] = useState<string | null>(null);
@@ -99,6 +104,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
     try {
       const answer = await api.thread();
       setFailure(null);
+      setProvider(null);
       setError(null);
       if (answer.starters?.length) setStarters(answer.starters);
       const merged = retain(mergeThread(ref.current, answer.messages ?? []), clock());
@@ -107,6 +113,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       if (db) await kv(db).set(THREAD_KEY, { messages: merged, starters: answer.starters ?? [] } satisfies Cached).catch(() => {});
     } catch (err) {
       setFailure(err instanceof CoachUnavailable ? 'server' : failureKind(err));
+      setProvider(failureProvider(err));
       setError(err instanceof Error ? err.message : 'Couldn’t reach Daash');
     } finally {
       setLoaded(true);
@@ -208,7 +215,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
         commit(ref.current.filter((m) => m.id !== turn.replyId)
           .map((m) => (m.id === turn.userId ? { ...m, status: 'not_sent', error: why } : m)));
         if (err instanceof CoachLimitReached) setCapHit(dayOf(clock()));
-        else if (kind === 'offline' || kind === 'signedOut' || kind === 'reconnect') setFailure(kind);
+        else if (kind === 'offline' || kind === 'signedOut' || kind === 'reconnect') { setFailure(kind); setProvider(failureProvider(err)); }
       }
     } finally {
       setStreaming(false);
@@ -217,7 +224,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
   }, [api, clock, commit, context, countOne, failure, limit.reached, memory, streaming]);
 
   const value = useMemo<CoachContext>(() => ({
-    messages, starters, loaded, failure, error, streaming, limit, context, setContext, refresh,
+    messages, starters, loaded, failure, provider, error, streaming, limit, context, setContext, refresh,
     send: (text, opts) => send(text, opts),
     stop: () => { abort.current?.abort(); },
     sendAgain: async (id) => {
@@ -230,6 +237,11 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       const before = ref.current;
       commit(before.map((m) => (m.id === id ? { ...m, status: 'declined' } : m)));
       try { await api.decide(id, 'decline'); } catch { commit(before); }
+    },
+    applied: async (id) => {
+      commit(ref.current.map((m) => (m.id === id ? { ...m, status: 'done' } : m)));
+      // An older server answers 404 for this: the card is settled on the phone either way.
+      try { await api.decide(id, 'applied'); } catch { /* nothing to undo */ }
     },
     feedback: async (id, value) => {
       commit(ref.current.map((m) => (m.id === id ? { ...m, feedback: value } : m)));
@@ -252,9 +264,14 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       commit(ref.current.map((m) => (m.id === messageId ? { ...m, proposalId } : m)));
     },
     searching, setSearching, query, setQuery, filter, setFilter, showEarlier, setShowEarlier,
-  }), [messages, starters, loaded, failure, error, streaming, limit, context, refresh, send, commit, api, searching, query, filter, showEarlier]);
+  }), [messages, starters, loaded, failure, provider, error, streaming, limit, context, refresh, send, commit, api, searching, query, filter, showEarlier]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** The Coach's thread when there is one: null outside its provider (a screen that works with the Coach off or absent). */
+export function useCoachOptional(): CoachContext | null {
+  return useContext(Ctx);
 }
 
 export function useCoach(): CoachContext {

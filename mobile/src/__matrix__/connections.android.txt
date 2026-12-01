@@ -3,6 +3,8 @@
 
 ## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
 brand fills: 0
+sample data strip: shown
+red outside the primary: none
 clipped: none
 cut to lines: none
 header "Connections"
@@ -10,8 +12,7 @@ group "Garmin, Live, Connected to Garmin · Forerunner 965 · synced 07:02"
 group "Activities, yes"
 group "Sleep and HRV, yes"
 group "Send workouts, yes"
-group "COROS, Via Intervals.icu, Reconnect needed · last synced Tue"
-button "Reconnect"
+group "COROS, Via Intervals.icu, Reads only · synced Tue"
 group "Activities, yes"
 group "Sleep, no"
 group "Send workouts, no"

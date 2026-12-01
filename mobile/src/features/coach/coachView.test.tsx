@@ -9,7 +9,8 @@ import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/tokens';
 import FIXTURE from '../watch/proposals.fixture.json';
 import type { Proposal } from '../watch/model';
-import { CoachView, type CardState, type CoachActions } from './CoachView';
+import { CHIP_ROWS, CoachView, type CardState, type CoachActions } from './CoachView';
+import { setKeyboardForTests } from '../../ui/keyboard';
 import { InlineChartView } from './InlineChart';
 import { HRV_CHART, REP_HR_CHART } from './fake';
 import { memoryItemsStore } from './memory';
@@ -25,21 +26,26 @@ const THREAD: CoachMessage[] = [
   { id: '1', role: 'user', text: 'Why did rep 6 feel harder?', status: 'sent', at: NOW - 40 * H, context: { kind: 'run', id: 'r', label: 'About · Wed 25 · 6 × 800 m' } },
   { id: '2', role: 'assistant', text: 'Rep 6 peaked at 172 bpm, 4 above rep 5.', status: 'done', at: NOW - 40 * H },
   { id: '3', role: 'user', text: 'Should I still do the tempo? I feel fine.', status: 'sent', at: NOW - 2 * H, context: { kind: 'readiness', id: null, label: 'From Today · Back off' } },
-  { id: '4', role: 'assistant', text: 'Your call. HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms.', status: 'done', at: NOW - 2 * H,
+  { id: '4', role: 'assistant', text: 'HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Keep the tempo or make today easier.', status: 'done', at: NOW - 2 * H,
     chart: HRV_CHART, sources: ['HRV · Garmin', 'Sleep · Garmin'], feedback: 'up', flags: [] },
   { id: '5', role: 'user', text: 'Make it easier then.', status: 'sent', at: NOW - H },
   { id: '6', role: 'action', text: 'Make today easier: 3 × 2 km at threshold becomes Easy 6 km.', status: 'pending', at: NOW - H, request: { kind: 'easier' }, proposalId: EASIER.id },
 ];
 const FREE: Limit = { limit: 10, remaining: 7, reached: false };
 
-function draw({ scheme = 'dark' as 'dark' | 'light', messages = THREAD, limit = FREE, offline = false, streaming = false, brand = true,
+const SHORT_STARTERS = ['Why Back off?', 'How’s my week?', 'Move Sunday'];
+// The live server's starters (garmin_mcp/chat_pilot.py STARTERS): the longest is wider than a 360 dp screen on one line.
+const SERVER_STARTERS = ['How did this week go?', 'I’m short on time tomorrow, adjust', 'Move my long run to Saturday',
+  'Am I recovered enough for a hard session today?', 'What’s on my plan this weekend?'];
+
+function draw({ scheme = 'dark' as 'dark' | 'light', messages = THREAD, limit = FREE, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS,
   showEarlier = false, authFailure = null as 'signedOut' | 'reconnect' | null, cards = { 6: { proposal: EASIER, canReview: true, batch: null } } as Record<string, CardState> } = {}) {
   const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'review', 'decline', 'inPlan', 'resend', 'showEarlier',
     'limit', 'editMemory', 'retryLoad', 'endSearch', 'clearFilter'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
   const latest = Object.entries(cards).filter(([, c]) => !c.batch && c.canReview).map(([k]) => k).at(-1) ?? null;
   return render(
     <ThemeProvider initial={scheme}>
-      <CoachView rows={threadRows(messages, NOW, showEarlier)} empty={!messages.length} starters={['Why Back off?', 'How’s my week?', 'Move Sunday']}
+      <CoachView rows={threadRows(messages, NOW, showEarlier)} empty={!messages.length} starters={starters}
         limit={limit} offline={offline} streaming={streaming} context={null} searching={false} query="" onQuery={() => {}} filter={null}
         cards={cards} latestPending={latest} brand={brand} actions={actions} loadFailed={null} authFailure={authFailure} />
     </ThemeProvider>,
@@ -74,6 +80,59 @@ describe.each(['dark', 'light'] as const)(`The Coach on ${os}, %s`, (scheme) => 
   });
 });
 
+// Milestone 14: the suggestion chips wrap (and scroll past three rows over a conversation); none is cut off mid-word.
+describe(`The Coach's suggestion chips on ${os}`, () => {
+  const style = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style) ?? {};
+  const inside = (id: string) => nodes(screen.toJSON()).filter((n) => n.props?.testID === id).flatMap((n) => nodes(n));
+
+  it('wrap onto lines instead of running off the side: not a horizontal scroller', async () => {
+    await draw({ starters: SERVER_STARTERS });
+    const chips = screen.getByTestId('coach-chips');
+    expect(chips.props.horizontal).toBeFalsy();
+    const content = StyleSheet.flatten(chips.props.contentContainerStyle);
+    expect([content.flexDirection, content.flexWrap]).toEqual(['row', 'wrap']);
+    for (const s of SERVER_STARTERS) expect(screen.getByTestId(`chip-${s}`)).toBeTruthy();
+  });
+
+  it('a chip is never wider than the row, and its words wrap inside it: no line limit, no ellipsis', async () => {
+    await draw({ starters: SERVER_STARTERS });
+    for (const s of SERVER_STARTERS) expect(style(`chip-${s}`).maxWidth).toBe('100%');
+    const texts = inside('coach-chips').filter((n) => n.type === 'Text');
+    expect(texts.length).toBe(SERVER_STARTERS.length);
+    for (const t of texts) {
+      expect([t.props.numberOfLines, t.props.ellipsizeMode]).toEqual([undefined, undefined]);
+      expect(StyleSheet.flatten(t.props.style).flexShrink).toBe(1);
+    }
+    // Each chip is still a full-height target.
+    for (const s of SERVER_STARTERS) expect(style(`chip-${s}`).minHeight).toBe(MIN_TOUCH);
+  });
+
+  it('over a conversation they keep to three rows and scroll for the rest; an empty conversation shows them all', async () => {
+    await draw({ starters: SERVER_STARTERS });
+    expect(style('coach-chips').maxHeight).toBe(CHIP_ROWS * MIN_TOUCH + (CHIP_ROWS - 1) * 8);
+    await draw({ starters: SERVER_STARTERS, messages: [], cards: {} });
+    expect(screen.getAllByTestId('coach-chips').at(-1)!.props.style).toEqual(expect.objectContaining({ maxHeight: undefined }));
+  });
+
+  it('step aside while the keyboard is up or there are words in the composer, and come back', async () => {
+    await draw({ starters: SERVER_STARTERS });
+    await fireEvent.changeText(screen.getByTestId('composer'), 'How');
+    expect(screen.queryByTestId('coach-chips')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('composer'), '');
+    expect(screen.getByTestId('coach-chips')).toBeTruthy();
+    await act(async () => { setKeyboardForTests({ visible: true, height: 336, screenY: 508 }); });
+    expect(screen.queryByTestId('coach-chips')).toBeNull();
+    await act(async () => { setKeyboardForTests(null); });
+    expect(screen.getByTestId('coach-chips')).toBeTruthy();
+  });
+
+  it('pressing one sends it as a starter', async () => {
+    const { actions } = await draw({ starters: SERVER_STARTERS });
+    await fireEvent.press(screen.getByTestId('chip-Am I recovered enough for a hard session today?'));
+    expect(actions.send).toHaveBeenCalledWith('Am I recovered enough for a hard session today?', true);
+  });
+});
+
 describe(`The Coach's states on ${os}`, () => {
   it('Show opens the earlier days', async () => {
     const { actions } = await draw();
@@ -93,7 +152,7 @@ describe(`The Coach's states on ${os}`, () => {
     expect(screen.getByTestId('coach-remaining')).toHaveTextContent('7 left today');
   });
   it('streaming: the reply so far, what the Coach is reading, chips and send off', async () => {
-    await draw({ streaming: true, messages: [...THREAD, { id: 'local:0:reply', role: 'assistant', text: 'Your call.', status: 'streaming', at: NOW, working: 'Checking readiness' }] });
+    await draw({ streaming: true, messages: [...THREAD, { id: 'local:0:reply', role: 'assistant', text: 'HRV has been under your range', status: 'streaming', at: NOW, working: 'Checking readiness' }] });
     expect(screen.getByTestId('streaming').props.accessibilityLabel).toBe('Checking readiness');
     expect(screen.getByTestId('chip-Why Back off?').props.accessibilityState).toEqual({ disabled: true });
   });

@@ -212,11 +212,11 @@ class CountdownWidget : GlanceAppWidget() {
         val c = s?.countdown
         if (s == null || s.message != null || c == null) Message(s?.message ?: EMPTY) else {
           val days = Snapshot.daysTo(c.optString("raceDay"), c.optInt("days"))
-          Surface("${c.optString("race")}, $days days, ${c.optString("date")}") {
+          Surface(listOf(c.optString("race"), "$days days", c.optString("date")).filter { it.isNotEmpty() }.joinToString(", ")) {
             Column {
               Text(c.optString("race"), style = TextStyle(color = DaashTokens.muted, fontSize = 12.sp))
               Text(days.toString(), style = TextStyle(color = DaashTokens.text, fontSize = 34.sp, fontWeight = FontWeight.Bold))
-              Text("days · ${c.optString("date")}", style = TextStyle(color = DaashTokens.muted, fontSize = 11.sp))
+              Text(if (c.optString("date").isEmpty()) "days" else "days · ${c.optString("date")}", style = TextStyle(color = DaashTokens.muted, fontSize = 11.sp))
               UpdatedLine(s)
             }
           }

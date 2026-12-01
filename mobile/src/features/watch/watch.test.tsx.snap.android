@@ -33,8 +33,8 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
         style={
           [
             {
-              "fontFamily": "GeistMono_500Medium",
               "fontSize": 12,
+              "fontWeight": "600",
               "letterSpacing": 0.6,
               "lineHeight": 16,
               "textTransform": "uppercase",
@@ -129,8 +129,8 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -152,8 +152,8 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -175,8 +175,8 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -217,8 +217,8 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -326,8 +326,8 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -435,8 +435,8 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -544,8 +544,8 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -655,8 +655,8 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
         style={
           [
             {
-              "fontFamily": "GeistMono_500Medium",
               "fontSize": 12,
+              "fontWeight": "600",
               "letterSpacing": 0.6,
               "lineHeight": 16,
               "textTransform": "uppercase",
@@ -1257,8 +1257,8 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
         style={
           [
             {
-              "fontFamily": "GeistMono_500Medium",
               "fontSize": 12,
+              "fontWeight": "600",
               "letterSpacing": 0.6,
               "lineHeight": 16,
               "textTransform": "uppercase",
@@ -1448,39 +1448,21 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
     }
     testID="confirm-list"
   >
-    <View
-      accessibilityLabel="Replace, Fri 27, 3 × 2 km at threshold, with Easy 3 km"
-      accessible={true}
-      style={
-        {
-          "alignItems": "center",
-          "borderTopColor": "#3A3936",
-          "borderTopWidth": 0,
-          "flexDirection": "row",
-          "gap": 8,
-          "minHeight": 40,
-          "paddingVertical": 8,
-        }
-      }
-    >
-      <Text
-        maxFontSizeMultiplier={2}
+    <View>
+      <View
+        accessibilityLabel="Replace, Fri 27, 3 × 2 km at threshold, with Easy 3 km"
+        accessible={true}
         style={
-          [
-            {
-              "fontSize": 14,
-              "lineHeight": 20,
-            },
-            {
-              "color": "#F4F3EE",
-            },
-            false,
-            {
-              "flex": 1,
-            },
-          ]
+          {
+            "alignItems": "center",
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 0,
+            "flexDirection": "row",
+            "gap": 8,
+            "minHeight": 40,
+            "paddingVertical": 8,
+          }
         }
-        testID="confirm-op-0"
       >
         <Text
           maxFontSizeMultiplier={2}
@@ -1495,67 +1477,69 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
               },
               false,
               {
-                "fontWeight": "600",
+                "flex": 1,
               },
             ]
           }
+          testID="confirm-op-0"
         >
-          Replace
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 14,
+                  "lineHeight": 20,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                false,
+                {
+                  "fontWeight": "600",
+                },
+              ]
+            }
+          >
+            Replace
+          </Text>
+           · Fri 27 · 3 × 2 km at threshold
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 14,
+                  "lineHeight": 20,
+                },
+                {
+                  "color": "#A6A59F",
+                },
+                false,
+                undefined,
+              ]
+            }
+          >
+             with Easy 3 km
+          </Text>
         </Text>
-         · Fri 27 · 3 × 2 km at threshold
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontSize": 14,
-                "lineHeight": 20,
-              },
-              {
-                "color": "#A6A59F",
-              },
-              false,
-              undefined,
-            ]
-          }
-        >
-           with Easy 3 km
-        </Text>
-      </Text>
+      </View>
     </View>
-    <View
-      accessibilityLabel="Replace, Sun 29, Long 18 km easy, with Long 9 km easy"
-      accessible={true}
-      style={
-        {
-          "alignItems": "center",
-          "borderTopColor": "#3A3936",
-          "borderTopWidth": 1,
-          "flexDirection": "row",
-          "gap": 8,
-          "minHeight": 40,
-          "paddingVertical": 8,
-        }
-      }
-    >
-      <Text
-        maxFontSizeMultiplier={2}
+    <View>
+      <View
+        accessibilityLabel="Replace, Sun 29, Long 18 km easy, with Long 9 km easy"
+        accessible={true}
         style={
-          [
-            {
-              "fontSize": 14,
-              "lineHeight": 20,
-            },
-            {
-              "color": "#F4F3EE",
-            },
-            false,
-            {
-              "flex": 1,
-            },
-          ]
+          {
+            "alignItems": "center",
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 1,
+            "flexDirection": "row",
+            "gap": 8,
+            "minHeight": 40,
+            "paddingVertical": 8,
+          }
         }
-        testID="confirm-op-1"
       >
         <Text
           maxFontSizeMultiplier={2}
@@ -1570,33 +1554,53 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
               },
               false,
               {
-                "fontWeight": "600",
+                "flex": 1,
               },
             ]
           }
+          testID="confirm-op-1"
         >
-          Replace
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 14,
+                  "lineHeight": 20,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                false,
+                {
+                  "fontWeight": "600",
+                },
+              ]
+            }
+          >
+            Replace
+          </Text>
+           · Sun 29 · Long 18 km easy
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 14,
+                  "lineHeight": 20,
+                },
+                {
+                  "color": "#A6A59F",
+                },
+                false,
+                undefined,
+              ]
+            }
+          >
+             with Long 9 km easy
+          </Text>
         </Text>
-         · Sun 29 · Long 18 km easy
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontSize": 14,
-                "lineHeight": 20,
-              },
-              {
-                "color": "#A6A59F",
-              },
-              false,
-              undefined,
-            ]
-          }
-        >
-           with Long 9 km easy
-        </Text>
-      </Text>
+      </View>
     </View>
   </View>
   <View
@@ -1663,7 +1667,7 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
       {
         "busy": undefined,
         "checked": undefined,
-        "disabled": undefined,
+        "disabled": false,
         "expanded": undefined,
         "selected": undefined,
       }

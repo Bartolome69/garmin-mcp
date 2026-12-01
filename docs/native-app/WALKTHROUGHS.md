@@ -14,7 +14,11 @@ Run each flow on an iPhone with VoiceOver and an Android phone with TalkBack, at
 default text size and again at the largest size (Settings → Accessibility → Larger Text /
 Font size), in light and dark. Swipe right (next) through each screen from the top unless a
 step says otherwise. Use sample data (Expo Go, or `EXPO_PUBLIC_DAASH_FIXTURE=1`; see
-`EXPO_GO.md`): the numbers below are the London persona's. Write down anything that's said
+`EXPO_GO.md`): the numbers below are the London persona's. The sample is dated from the
+phone's own day, so every date, weekday, week number and count of days below is *read from
+today's date* and is written here as a placeholder (`<weekday> <day>`, `N`); the race is the
+London Marathon on its own Sunday in April. The persona's other numbers (readiness 26,
+HRV 49 ms, a 3 × 2 km session) don't move with the day. Write down anything that's said
 differently, said twice, skipped, or can't be reached.
 
 How the words are written: *"…"* is what should be said. VoiceOver adds the role ("button",
@@ -23,7 +27,7 @@ are left out below unless they matter.
 
 ## 0. Every screen
 
-- The tab bar: *"Today, tab, 1 of 4"* (5 with the Coach on). The selected tab says
+- The tab bar: *"Today, tab, 1 of 3"* (4 with the Coach on). The selected tab says
   *"selected"*. With the keyboard up the tab bar is hidden and can't be reached.
 - The first thing on each screen is its title or what it is, never a button (a modal's
   *"Close"* first is the system's pattern).
@@ -38,16 +42,19 @@ are left out below unless they matter.
 
 ## 1. Today → Make it easier → confirm → on the watch
 
-1. Today: *"Fri 27 Nov · Week 4 of 21"*, the time it was last updated, *"London in 148 days"*
-   (heading), *"Garmin readiness 26"*, *"Back off"*, *"Garmin readiness 26 · 2 of 3 below
+1. Today: *"<weekday> <day> <month> · Week N of 20"* (today's date; the week is the
+   plan's own week, and before week 1 there is none: Today says *"Your plan starts Mon <day>
+   <month>"* instead), the time it was last updated, *"London Marathon in N days"* (heading; N
+   counted from today to the race's own date), *"Garmin readiness 26"*, *"Back off"*, *"Garmin readiness 26 · 2 of 3 below
    usual"*, *"How it works"*, then the three signals: *"Sleep 4:45, 2h under. Opens details"*,
    *"HRV 49 ms, below range. Opens details"*, *"Load 1.12, in range. Opens details"*, the
    explanation, *"Ask why"* (Coach on only), *"Make it easier"*, *"Other options"*, then the
-   session (*"Tempo"*, *"On your watch · 20:14"*, *"3 × 2 km at threshold"*, *"Today · 10 km ·
-   about 52 min · 4:23–4:28 /km"*), the structure once, as one image (*"Session structure:
+   session (its type, *"On your watch · 07:02"*, its title, *"Today · N km · about N min ·
+   pace"*; a day with nothing planned says *"Rest day"* and offers no *"Make it easier"*), the
+   structure once, as one image (*"Session structure:
    Warm-up 15 min, 3 × 2 km · 2 min jog, Cool 10"*; the words drawn under the bar aren't read
-   again), *"This week"*, *"28 of 54 km · 11 active weeks"*, and the week strip (*"Rest, 23,
-   rest day"*, *"Easy, 24, done"* … *"Tempo, 27, planned, today"* … *"Long run, 29,
+   again), *"This week"*, *"N of N km · 11 active weeks"*, and the week strip, Monday to Sunday
+   (*"Easy, <day>, done"* … *"<type>, <day>, planned, today"* … *"Long run, <day>,
    planned"*).
 2. Double-tap *"Make it easier"*. The new week opens: *"New week"* (heading), what changes
    (each day as one element: *"FRI 27: 3 × 2 km at threshold, becomes Easy …"*), *"Rule used"*
@@ -66,9 +73,9 @@ are left out below unless they matter.
 ## 2. Life happened → new week → confirm
 
 1. Plan: *"Plan"* (heading), *"Plan view, Week"* (the Week / Block / Trends control),
-   *"Week 4 · Base"* (heading), *"Previous week"*, *"This week"*, *"Next week"*, the week line,
-   this week's seven days only (*"Mon 23, Rest day, Rest · Recovery, Done"*, *"Tue 24, 8 km easy
-   + strides, Easy · 8.1 km · 5:12 per km, Done"* … *"Sun 29, Long 18 km easy, …"*), *"Swipe for
+   *"Week N · <phase>"* (heading; *"This week"* before week 1), *"Previous week"*, *"This
+   week"*, *"Next week"*, the week line, this week's seven days only (*"Mon <day>, Rest day,
+   Rest · Recovery, Done"* … *"Sun <day>, Long <N> km easy, …"*), *"Swipe for
    other weeks. Hold and drag a session to move it."*, then *"Life happened"* and *"New
    workout"* last. The weeks either side are drawn for swiping but not read; *"Next week"*
    brings the next one's days, under its own heading.
@@ -101,20 +108,26 @@ Use `EXPO_PUBLIC_DAASH_WATCH=fail` (the stand-in watch fails its first try).
 
 ## 5. Onboarding → the first workout lands
 
-(You → *"Try onboarding"* with sample data.)
+(In a development build: You → *"Debug"* → *"Try onboarding"*. In a published update or a
+preview build there is no Debug row: You → *"Sign out"* ends on the welcome.)
 
 1. Welcome: the app's name and line first, then *"Try a session first"* and *"Set up my
    plan"*, *"Sign in"*.
 2. Goal (*"Step 1 of 3"*), paces (*"Step 2 of 3"*), result, then the reveal: *"Step 3 of 3 ·
-   Your plan · 20 weeks"*, *"London Marathon, Sat 24 Apr"* (heading), *"Phases: Base 6 weeks,
-   Build 7 weeks, Peak 4 weeks, Taper 3 weeks"*, *"Predicted now, 3:20"*, *"Target, 3:15"*,
+   Your plan · N weeks"* (from next Monday to the race's week; 20 when the whole plan is still
+   ahead), *"London Marathon, Sun <day> Apr"* (heading; the weekday is printed from the race's
+   own date, and London is a Sunday), *"Phases: Base N weeks, Build N weeks, Peak N weeks,
+   Taper N weeks"*, *"Predicted now, 3:20"*, *"Target, 3:15"*,
    *"Week 1"* (heading), each day as one element, then *"Send week 1 to my watch"*.
 3. Confirm sheet: *"5 changes on your watch"*, one line per session, *"Confirm and send 5
    changes"*.
 4. The landing shows *"Sending Monday's run to your watch"*; you should hear *"Sending to
    …"*, then *"Changed · arrives at next sync…"* or *"On your watch…"* as week 1 lands (or
-   *"Not sent. …"*), then the success check (*"Done"*) and only then the notification ask: *"Allow notifications"*, *"Not now"*. The
-   system's own permission prompt follows *"Allow notifications"*.
+   *"Not sent. …"*), then the success check (*"Done"*), then *"Week 1"* (heading) and each
+   session as one element with its date and watch status (*"Mon <day> <month>, Easy 8 km, Easy · 8
+   km · 5:10 to 5:20, On your watch · 20:14"*; the dates are next week's), and only then the notification ask: *"Allow
+   notifications"*, *"Not now"*. The system's own permission prompt follows *"Allow
+   notifications"*.
 
 ## 6. Coach: ask → proposal → confirm
 
@@ -151,6 +164,25 @@ Use `EXPO_PUBLIC_DAASH_WATCH=fail` (the stand-in watch fails its first try).
    anytime."*, *"Start free week"*, *"Not now"*.
 3. *"Start free week"* (the fake store in Expo Go): the sheet and paywall close and focus
    lands back on the feature that was locked, now open.
+
+## 8. Milestone 14's device checks
+
+These can't be shown in Jest or on the web build (its tab bar and switch are other views).
+
+1. **Tab labels (Android).** With the Coach on (four tabs) and off (three): every tab shows
+   its label under its icon, selected or not. iOS always does.
+2. **The Coach switch (Android and iOS).** You → *"Coach"*: one element, *"Coach, switch,
+   on"*. Double-tap: *"off"*, and the Coach tab goes. Without a screen reader, tap the row,
+   then tap the switch itself: each tap toggles exactly once. Android: the on track is the
+   text colour and the thumb the background colour, in light and dark; iOS: the system
+   green. Notifications' four switches behave the same.
+3. **The Coach's chips.** Signed in against the live server (five longer suggestions), at
+   the default and the largest text size: every chip is whole, a long one wraps inside its
+   chip, the chips keep to three rows over a conversation and scroll for the rest, and they
+   step aside while the keyboard is up.
+4. **Red.** On a back-off day Today has no red at all (*"Make it easier"* is grey-filled);
+   on any other day *"Go as planned"* is the one red button. Today's date in the week strip
+   and in Plan has no red ring or red text.
 
 ## After the run
 

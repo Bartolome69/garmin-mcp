@@ -1,7 +1,7 @@
 // Moving a session (milestone 4): the drop check, the warning words, the proposal.
 import { describe, expect, it } from '@jest/globals';
 
-import { PERSONA_PLAN } from './fixture';
+import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { allSessions, findSession } from './model';
 import { clashWords, drop, moveTargets, proposalWords, withProposal } from './moves';
 

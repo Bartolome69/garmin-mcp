@@ -285,8 +285,8 @@ exports[`snapshot: post-run on android: run-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -309,8 +309,8 @@ exports[`snapshot: post-run on android: run-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -333,8 +333,8 @@ exports[`snapshot: post-run on android: run-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -1200,7 +1200,6 @@ exports[`snapshot: post-run on android: run-android 1`] = `
                   }
                   font={
                     {
-                      "fontFamily": "GeistMono_500Medium",
                       "fontSize": 10,
                       "textAnchor": "end",
                     }
@@ -1289,7 +1288,6 @@ exports[`snapshot: post-run on android: run-android 1`] = `
                   }
                   font={
                     {
-                      "fontFamily": "GeistMono_500Medium",
                       "fontSize": 10,
                       "textAnchor": "end",
                     }
@@ -1420,7 +1418,6 @@ exports[`snapshot: post-run on android: run-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10.5,
                   }
                 }
@@ -1470,7 +1467,6 @@ exports[`snapshot: post-run on android: run-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10,
                   }
                 }
@@ -1519,7 +1515,6 @@ exports[`snapshot: post-run on android: run-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10,
                     "textAnchor": "middle",
                   }
@@ -1569,7 +1564,6 @@ exports[`snapshot: post-run on android: run-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10,
                     "textAnchor": "end",
                   }
@@ -1862,7 +1856,6 @@ exports[`snapshot: post-run on android: run-android 1`] = `
                   }
                   font={
                     {
-                      "fontFamily": "GeistMono_500Medium",
                       "fontSize": 10,
                       "textAnchor": "end",
                     }
@@ -1951,7 +1944,6 @@ exports[`snapshot: post-run on android: run-android 1`] = `
                   }
                   font={
                     {
-                      "fontFamily": "GeistMono_500Medium",
                       "fontSize": 10,
                       "textAnchor": "end",
                     }
@@ -2082,7 +2074,6 @@ exports[`snapshot: post-run on android: run-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10.5,
                   }
                 }
@@ -2132,7 +2123,6 @@ exports[`snapshot: post-run on android: run-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10,
                   }
                 }
@@ -2181,7 +2171,6 @@ exports[`snapshot: post-run on android: run-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10,
                     "textAnchor": "middle",
                   }
@@ -2231,7 +2220,6 @@ exports[`snapshot: post-run on android: run-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10,
                     "textAnchor": "end",
                   }
@@ -3018,8 +3006,8 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -3477,8 +3465,8 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -3501,8 +3489,8 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -3525,8 +3513,8 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
           style={
             [
               {
-                "fontFamily": "GeistMono_500Medium",
                 "fontSize": 12,
+                "fontWeight": "600",
                 "letterSpacing": 0.6,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
@@ -4392,7 +4380,6 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
                   }
                   font={
                     {
-                      "fontFamily": "GeistMono_500Medium",
                       "fontSize": 10,
                       "textAnchor": "end",
                     }
@@ -4481,7 +4468,6 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
                   }
                   font={
                     {
-                      "fontFamily": "GeistMono_500Medium",
                       "fontSize": 10,
                       "textAnchor": "end",
                     }
@@ -4612,7 +4598,6 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10.5,
                   }
                 }
@@ -4662,7 +4647,6 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10,
                   }
                 }
@@ -4711,7 +4695,6 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10,
                     "textAnchor": "middle",
                   }
@@ -4761,7 +4744,6 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10,
                     "textAnchor": "end",
                   }
@@ -5054,7 +5036,6 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
                   }
                   font={
                     {
-                      "fontFamily": "GeistMono_500Medium",
                       "fontSize": 10,
                       "textAnchor": "end",
                     }
@@ -5143,7 +5124,6 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
                   }
                   font={
                     {
-                      "fontFamily": "GeistMono_500Medium",
                       "fontSize": 10,
                       "textAnchor": "end",
                     }
@@ -5274,7 +5254,6 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10.5,
                   }
                 }
@@ -5324,7 +5303,6 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10,
                   }
                 }
@@ -5373,7 +5351,6 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10,
                     "textAnchor": "middle",
                   }
@@ -5423,7 +5400,6 @@ exports[`snapshot: post-run with the Coach on android: run-coach-android 1`] = `
                 }
                 font={
                   {
-                    "fontFamily": "GeistMono_500Medium",
                     "fontSize": 10,
                     "textAnchor": "end",
                   }

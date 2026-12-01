@@ -4,7 +4,10 @@
 // carries its tag; replies are serif prose with source chips and, where the server
 // sent one, a chart the app draws from the server's numbers; a proposed change is a
 // card that opens the shared diff and the watch confirm. Prompt chips sit docked above
-// the composer, never over the thread. The Coach has no hue: a muted mono label, serif
+// the composer, never over the thread: they wrap onto as many lines as they need (a long
+// one wraps inside its chip), so none is cut off at the screen's edge. Over a conversation
+// they keep to three rows and scroll for the rest; they step aside while the keyboard is
+// up or there are words in the composer. The Coach has no hue: a muted label, serif
 // prose and a neutral send button. The screen's one brand fill is the newest
 // proposal's "Review" button, and it loses it behind a sheet.
 //
@@ -12,7 +15,7 @@
 // (a virtualised list) shrinks and stays on the newest message, the composer sits on
 // the keyboard, and the tab bar hides while it's up. Each message row is memoised, so a
 // streamed token redraws only the reply it belongs to.
-import { memo, useCallback, useRef, useState, type ComponentRef } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 
 import type { FailureKind } from '../../data/resource';
@@ -135,8 +138,8 @@ const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: Co
       {m.error ? (
         <View style={{ gap: 6, marginTop: 8 }}>
           <View accessible accessibilityLabel={m.error} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-            <Icon name="error" tone="brandText" />
-            <Text variant="footnote" tone="brandText" style={{ flex: 1 }} testID={`reply-error-${m.id}`}>{m.error}</Text>
+            <Icon name="error" tone="warning" />
+            <Text variant="footnote" tone="warning" style={{ flex: 1 }} testID={`reply-error-${m.id}`}>{m.error}</Text>
           </View>
           <Button label="Try again" small onPress={() => actions.retry(m.id)} style={{ alignSelf: 'flex-start' }} />
         </View>
@@ -164,8 +167,8 @@ const Question = memo(function Question({ m, actions, blocked }: { m: CoachMessa
       {m.status === 'not_sent' ? (
         <View style={{ alignSelf: 'flex-end', alignItems: 'flex-end', gap: 4 }}>
           <View accessible accessibilityLabel={`Not sent. ${m.error ?? ''}`} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-            <Icon name="error" tone="brandText" />
-            <Text variant="footnote" tone="brandText" testID={`not-sent-${m.id}`}>{`Not sent. ${m.error ?? ''}`.trim()}</Text>
+            <Icon name="error" tone="warning" />
+            <Text variant="footnote" tone="warning" testID={`not-sent-${m.id}`}>{`Not sent. ${m.error ?? ''}`.trim()}</Text>
           </View>
           {!blocked ? <Button label="Send again" small onPress={() => actions.sendAgain(m.id)} /> : null}
         </View>
@@ -211,7 +214,7 @@ const Card = memo(function Card({ m, card, actions, brand }: { m: CoachMessage; 
           <WatchStatus state={card.batch.state} at={card.batch.at} />
           {card.batch.state === 'failed' ? (
             <>
-              {card.batch.error ? <Text variant="footnote" tone="brandText">{card.batch.error}</Text> : null}
+              {card.batch.error ? <Text variant="footnote" tone="warning">{card.batch.error}</Text> : null}
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 <Button label="Resend" kind="primary" brand={brand} small onPress={() => card.batch?.opId && actions.resend(card.batch.opId)} />
                 <Button label="Do it in Plan" small onPress={() => actions.inPlan(m)} />
@@ -225,7 +228,7 @@ const Card = memo(function Card({ m, card, actions, brand }: { m: CoachMessage; 
           {!card.canReview ? <Text variant="footnote" tone="muted" testID={`proposal-hint-${m.id}`}>{inPlan.hint}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             {card.canReview
-              ? <Button label={n ? `Review ${n} watch change${n === 1 ? '' : 's'}` : 'Review the change'} kind="primary" brand={brand} small onPress={() => actions.review(m)} />
+              ? <Button label={n ? `Review ${n} watch change${n === 1 ? '' : 's'}` : m.workout ? 'Review the workout' : 'Review the change'} kind="primary" brand={brand} small onPress={() => actions.review(m)} />
               : <Button label={inPlan.label} small onPress={() => actions.inPlan(m)} />}
             <Button label="Not now" small onPress={() => actions.decline(m.id)} />
           </View>
@@ -248,19 +251,24 @@ const MemoryNote = memo(function MemoryNote({ m, actions }: { m: CoachMessage; a
       <Text variant="footnote" tone="muted" style={{ flexShrink: 1 }}>{`Saved to memory: ${m.text}`}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={`Edit memory: ${m.text}`} onPress={onEdit}
         style={{ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
-        <Text variant="footnote" tone="brandText" style={{ fontWeight: '600' }}>Edit</Text>
+        <Text variant="footnote" tone="text" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>Edit</Text>
       </Pressable>
     </View>
   );
 });
 
+/** Rows of chips shown over a conversation before the rest scroll; an empty conversation shows them all. */
+export const CHIP_ROWS = 3;
+const CHIP_GAP = 8;
+
+// A chip is as wide as its words, and never wider than the row: longer words wrap inside it (no line limit, no ellipsis).
 function Chip({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) {
   const { colors } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} testID={`chip-${label}`}
-      style={{ minHeight: MIN_TOUCH, justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
-      <View style={{ minHeight: 34, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: colors.muted }}>
-        <Text variant="subhead" style={{ fontWeight: '500' }}>{label}</Text>
+      style={{ minHeight: MIN_TOUCH, maxWidth: '100%', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
+      <View style={{ minHeight: 34, paddingHorizontal: 14, paddingVertical: 6, justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: colors.muted }}>
+        <Text variant="subhead" style={{ fontWeight: '500', flexShrink: 1 }}>{label}</Text>
       </View>
     </Pressable>
   );
@@ -280,7 +288,7 @@ function Banner({ testID, children, onPress, label }: { testID: string; children
 }
 
 export function CoachView({ rows, empty, starters, limit, offline, streaming, context, searching, query, onQuery, filter, cards, latestPending,
-  brand, actions: given, loadFailed, authFailure = null }: {
+  brand, actions: given, loadFailed, authFailure = null, authProvider = null, draft = null }: {
   rows: ThreadRow[];
   /** No conversation yet (not a search with no results). */
   empty: boolean;
@@ -302,9 +310,14 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
   loadFailed: string | null;
   /** Signed out, or Garmin needs a new sign-in: said over the thread, cached or not, with its own button; nothing can be sent. */
   authFailure?: Extract<FailureKind, 'signedOut' | 'reconnect'> | null;
+  /** With authFailure 'reconnect': the provider the server named. */
+  authProvider?: string | null;
+  /** Opened from "Ask the Coach" in the workout editor: words put in the composer, not sent until the runner sends them. */
+  draft?: string | null;
 }) {
   const { colors } = useTheme();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(draft ?? '');
+  useEffect(() => { if (draft) setText(draft); }, [draft]);
   const list = useRef<ComponentRef<typeof FlatList<ThreadRow>>>(null);
   const actions = useStableActions(given);
   const locked = limit.reached;
@@ -362,7 +375,8 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
   ) : empty ? (
     <View testID="coach-empty" style={{ gap: 8, paddingTop: 8 }}>
       <Text variant="kicker" tone="muted">Coach</Text>
-      <Text variant="coach">Ask about your plan, your runs or how today looks. The Coach reads the same numbers as the rest of Daash and proposes changes you can review.</Text>
+      {/* The app's words about the Coach, not the Coach's own: the system sans. */}
+      <Text variant="body" testID="coach-intro">Ask about your plan, your runs or how today looks. The Coach reads the same numbers as the rest of Daash and proposes changes you can review.</Text>
       <Text variant="footnote" tone="muted">{MEDICAL}</Text>
     </View>
   ) : (searching || filter) && !rows.length ? (
@@ -379,7 +393,7 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
           </Banner>
         </View>
       ) : null}
-      <FailureBanner failure={authFailure} onSignedIn={actions.retryLoad} />
+      <FailureBanner failure={authFailure} provider={authProvider} onSignedIn={actions.retryLoad} />
       {searching ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8 }}>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.sunken, minHeight: MIN_TOUCH }}>
@@ -418,8 +432,10 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
               <Text variant="footnote" tone="muted">A change already proposed can still be reviewed.</Text>
             </Banner>
           </View>
-        ) : starters.length && !searching ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} testID="coach-chips" contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+        ) : starters.length && !searching && !keyboard.visible && !text.trim() ? (
+          <ScrollView testID="coach-chips" keyboardShouldPersistTaps="handled"
+            style={{ flexGrow: 0, maxHeight: empty ? undefined : CHIP_ROWS * MIN_TOUCH + (CHIP_ROWS - 1) * CHIP_GAP }}
+            contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: CHIP_GAP, paddingHorizontal: 16 }}>
             {starters.map((s) => <Chip key={s} label={s} disabled={streaming || offline || !!authFailure} onPress={() => submit(s, true)} />)}
           </ScrollView>
         ) : null}
@@ -434,7 +450,7 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, paddingLeft: 16, paddingRight: 4, borderRadius: 24,
           backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, minHeight: MIN_TOUCH + 8 }}>
-          <TextInput testID="composer" value={text} onChangeText={setText} multiline editable={!locked}
+          <TextInput testID="composer" value={text} onChangeText={setText} multiline editable={!locked} autoFocus={draft ? true : undefined}
             placeholder={offline ? 'The Coach needs a connection' : 'Ask the Coach'} placeholderTextColor={colors.muted}
             accessibilityLabel="Message the Coach" style={{ flex: 1, color: colors.text, fontSize: 16, paddingVertical: 10, minHeight: MIN_TOUCH, maxHeight: 120 }} />
           {limit.remaining != null && !locked ? (
