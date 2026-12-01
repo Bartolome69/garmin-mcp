@@ -381,10 +381,15 @@ Code in `garmin_mcp/chat_pilot.py`; the tab in `app.js` under "Chat (pilot)".
   - *Which messages*: Ask the coach on a run (the ask carries the run's id),
     or a typed question about a run ("how was my run yesterday?", "was my easy
     run too fast?"); never a starter, the week, or a change (`coach_review.detect`).
-    With no id the latest run in the last three days is found from the
+    A review phrase alone is not enough ("review my race plan", "how was my
+    sleep before the race", "how was my gym session" are the usual flow): the
+    message must be about a run the person did (a run word, or "my workout" or
+    "my session", with a review phrase) and not about another sport, sleep, the
+    plan or the crew. With no id the latest run in the last three days is found from the
     activities the prompt already read (`resolve_latest`: a named day picks that
-    day's run, none if there was none). A ride or a gym session is not a run
-    review: the usual flow.
+    day's run, none if there was none); when no run matches, the usual flow runs,
+    with no review structure. A ride or a gym session is not a run review: the
+    usual flow.
   - *The block* (about a thousand tokens, 4,500 characters at most, plain text,
     no payload keys, ids or links): the run and what it was meant to be (the
     planned workout's steps and targets); the run's reps, splits and heart rate
@@ -394,17 +399,22 @@ Code in `garmin_mcp/chat_pilot.py`; the tab in `app.js` under "Chat (pilot)".
     the goal race, its date, target and days to go; the block's phase (race
     week at 0 to 7 days, taper at 8 to 14 days or the plan's own Taper); the last
     three sessions of the same type and how this run compares; the next five
-    sessions; and the readiness, HRV, sleep and load markers (today's, which
-    the block says). A part that could not be read is one short line, so the
+    sessions; the readiness, HRV, sleep and load markers (today's, which
+    the block says); and a "Verdict basis" line worked out by rule from the
+    observations (inside its targets, over what it asked, cut short, slower in
+    notable heat, slower in mild weather), so the verdict follows the numbers and
+    a low readiness is said and a lighter session suggested. A part that could not be read is one short line, so the
     model can say once, at the end, what it could not see. It states
     observations, never causes (`tests/coach_review_test.py` runs the Coach's
     own `domain/coach_guard` over every fixture's block).
   - *Cost*: the run is read before the model instead of by it, and the turn keeps
     that answer so the model's own call for the same run is answered from it
     (`Turn.held`), the planned workout is usually cached, and for a hard or long
-    run the laps of at most three earlier sessions are read in parallel (3 s cap)
-    and kept 24 hours per person in a `BoundedDict(2000)` of about 200 bytes
-    each. Everything else is what the prompt already read. `coach_run_review`
+    run the laps of at most three earlier sessions are read in parallel (3 s cap,
+    through the same cached read the run screen makes) and kept 24 hours per
+    person in a `BoundedDict(2000)` of about 200 bytes each; a session with no
+    laps is kept too, and one whose read failed for five minutes, so a review
+    never re-reads them. Everything else is what the prompt already read. `coach_run_review`
     (PostHog) carries counts and sizes: source, resolved, parts, context
     characters, lap reads, latency. No text, no ids.
   - *The answer*: one verdict sentence and why it matters in this phase, two or
@@ -429,8 +439,16 @@ Code in `garmin_mcp/chat_pilot.py`; the tab in `app.js` under "Chat (pilot)".
      is waiting for your Confirm."). A plain report of the plan ("A tempo is
      scheduled for Thursday") is not a claim, and neither is an offer, a question
      or a negation. A claim for a kind of change the thread already confirmed and
-     read back is a report of it and passes; set `reply_guard.STRICT = True` to
-     hold those back too. The stored reply is what was streamed. `coach_unverified_claim`
+     read back, in the latest exchange (the actions after the runner's last
+     message), is a report of it and passes; a change Garmin took that could not
+     be read back is stored as `done_unverified` (the app shows it as done), and
+     a claim of it is held with its own line ("Garmin accepted that change but I
+     couldn't confirm it by reading it back"). Set `reply_guard.STRICT = True` to
+     hold confirmed ones back too. The guard reads a clause at a time, so a hedge
+     in one clause does not switch off a claim in the next, and it catches
+     fragments ("Saved your tempo workout.", "It's been saved.", "Done - it's on
+     your calendar."); an edit to the analysis ("I removed the first km from the
+     average") is not a change to the plan. The stored reply is what was streamed. `coach_unverified_claim`
      (PostHog): count, kind, verb, whether it was a review, whether a change was
      proposed; no text. It is a net under the prompt, not proof: it prefers a few
      missed phrasings to rewriting an honest report (the table in
@@ -441,7 +459,10 @@ Code in `garmin_mcp/chat_pilot.py`; the tab in `app.js` under "Chat (pilot)".
      taken off or moved to, `get_plan` for a plan, the crew itself for a crew
      change. The thread then says "Done, and I checked it on Garmin." when it
      matched, that Garmin accepted it but it read back differently, or that it
-     could not be read back (a read that fails or takes more than 10 s). The write
+     could not be read back (a read that fails or takes more than 10 s; for a
+     removed plan only "no such plan" says it is gone, an outage says nothing; an
+     edited workout's steps are compared step by step, and steps that cannot be
+     compared are not called confirmed). The write
      is never run again; a change with no read tool (how a run counts) is not called
      done. The confirm answer carries `verified` (`yes`, `differs`, `unreadable`,
      `unchecked`) and the app's toast follows it.
@@ -456,11 +477,19 @@ Code in `garmin_mcp/chat_pilot.py`; the tab in `app.js` under "Chat (pilot)".
   `CHAT_*` settings) and writes real answers to
   `tests/fixtures/coach_review/outputs/<id>.before.txt` and `.after.txt`;
   nothing writes them by hand, and tests never call a provider. `--check`
-  validates every after answer (`--strict`: all ten, with their before answers):
-  a one-sentence verdict, at least two bullets with at least one that interprets
-  (not a list of numbers), "One thing to work on:", "What's next:", a forward cue,
-  no more than 200 words and 8 figures, no claim of a change, nothing the Coach's
-  reply guard rejects, uncertainty brief and last. To regenerate the snapshots:
+  validates every after answer (`--strict`: all ten, with their before answers,
+  none stale): a one-sentence verdict that opens the line (whole words, in its
+  first six) and fits the run's read by rule (a quick first rep is not "Spot on";
+  "Slightly hot" only when the conditions were notable; a cut-short session says
+  so), at least two bullets with at least one that interprets (not a list of
+  numbers), "One thing to work on:", "What's next:", a forward cue, no more than
+  180 words and five figures (the race's own name excepted), no claim of a
+  change, nothing the Coach's reply guard rejects, no reassurance about the body,
+  a bullet that does not contradict the observations, a low readiness mentioned
+  with an offer to ease, uncertainty brief and last. An answer is judged only
+  against the inputs it was written for (`outputs/manifest.json` holds a digest
+  of each); one written for an older prompt or context is reported STALE until
+  `--live` writes it again. To regenerate the snapshots:
   `CHAT_API_KEY=... .venv/bin/python scripts/coach_review_eval.py --live`, then
   `--check --strict`. The check is structural, so a regenerated set passes the same
   rules without being identical.
