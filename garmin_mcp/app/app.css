@@ -113,6 +113,19 @@ main { flex: 1; padding: calc(28px + env(safe-area-inset-top)) 16px 120px; displ
 .pill[disabled] { opacity: 0.5; cursor: default; }
 .pills { display: flex; gap: 8px; }
 .pills > * { flex: 1; min-width: 0; }
+/* Nov 29, the Coach pilot: Ask the coach, and the old way to Claude or ChatGPT as a small link under it. */
+.ask-coach { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
+.ask-open { min-height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 3px; align-self: center;
+  font-size: 13px; font-weight: 500; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.ask-open:hover { color: var(--ink); }
+.ask-open svg { width: 12px; height: 12px; }
+.topbar .ask-open { align-self: auto; }
+.pill.topbar-ask { height: 40px; }
+.you-coach { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+.you-coach .mini-btn { background: transparent; font-family: inherit; cursor: pointer; }
+.you-coach .ask-open { align-self: flex-end; min-height: 28px; }
+button.n100-ask { width: 100%; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.n100-ask-open { align-self: flex-start; min-height: 28px; }
 /* The next session's buttons: each as wide as its words, the spare shared; on the
    narrowest phones See the session takes a row of its own. */
 .next-pills { flex-wrap: wrap; }
@@ -896,6 +909,10 @@ html, body { overscroll-behavior-y: contain; }
 @media (min-width: 720px) { .gp-options { grid-template-columns: 1fr 1fr; } }
 .gp-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px; min-height: 92px; }
 .gp-later { text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+/* Nov 29, the Coach pilot: the three steps to Claude or ChatGPT, under Build it with Coach. */
+.gp-open { align-self: flex-start; min-height: 32px; display: inline-flex; align-items: center; font-size: 13.5px; font-weight: 500;
+  color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.gp-open:hover { color: var(--ink); }
 .pc-input { height: 48px; border-radius: 12px; border: 1px solid var(--button); background: var(--surface); color: var(--ink);
   padding: 0 14px; font: inherit; font-size: 16px; width: 100%; box-sizing: border-box; }
 .pc-km { align-self: flex-start; gap: 10px; font-size: 17px; }

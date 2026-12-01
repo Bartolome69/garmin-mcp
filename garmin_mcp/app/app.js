@@ -32,7 +32,7 @@ const token = {
     memory.access = t.access_token; store.set("daash.access", t.access_token);
     if (t.refresh_token) { memory.refresh = t.refresh_token; store.set("daash.refresh", t.refresh_token); }
   },
-  clear() { delete memory.access; delete memory.refresh; store.drop("daash.access"); store.drop("daash.refresh"); store.drop("daash.pilot"); cache.clear(); },
+  clear() { delete memory.access; delete memory.refresh; store.drop("daash.access"); store.drop("daash.refresh"); store.drop("daash.pilot"); store.drop("daash.coach_q"); cache.clear(); },
 };
 
 // -- small helpers ------------------------------------------------------------
@@ -168,6 +168,33 @@ class SignedOut extends Error {}
 // The screen a pull to refresh is fetching afresh (below), until its request goes.
 let pullFresh = null;
 
+// -- units (Nov 30): the server says whether the person's Garmin is set to miles, on every answer.
+// Distances arrive in km; D() shows one in the person's unit and U() names it. Remembered, so the
+// first screen drawn from a kept copy already says the right one.
+const KM_PER_MI = 1.609344;
+let MILES = false;
+try { MILES = localStorage.getItem("daash-miles") === "1"; } catch (e) { /* private window: km until told */ }
+function setUnits(mi) {
+  if (mi === MILES) return;
+  MILES = mi;
+  try { localStorage.setItem("daash-miles", mi ? "1" : "0"); } catch (e) { /* kept for this visit only */ }
+}
+function U() { return MILES ? "mi" : "km"; }
+// A distance in km moved by whole units of the person's own: +5 is five km, or five miles for a person on miles.
+// Held in km underneath (to 2 decimals), so a stored plan never knows which they use.
+function stepKm(km, delta) {
+  if (!MILES) return km + delta;
+  return Math.round((Math.round(Number(D(km)) || 0) + delta) * KM_PER_MI * 100) / 100;
+}
+// What a person typed, in their unit, as whole km.
+function typedKm(value) { return MILES ? Math.round(Number(value) * KM_PER_MI) : Math.round(Number(value)); }
+// A distance in km, as a number in the person's unit, to one decimal; anything else (a dash, a sentence) as it is.
+function D(km) {
+  if (!MILES) return km;
+  if (km === null || km === undefined || km === "" || (typeof km !== "number" && !/^\d+(\.\d+)?$/.test(String(km)))) return km;
+  return Math.round(Number(km) / KM_PER_MI * 10) / 10;
+}
+
 async function api(path, options = {}, retry = true) {
   // A session moved here is a moment the app earned its place (pwa-v2).
   if (options.method === "POST" && /^session\/[\d-]+\/move$/.test(path)) {
@@ -202,6 +229,8 @@ async function apiCall(path, options = {}, retry = true) {
   });
   const live = res.headers.get("X-Daash-Build");
   if (BUILD && live && live !== BUILD) outdated = true;
+  const units = res.headers.get("X-Daash-Units");
+  if (units) setUnits(units === "mi");
   if (res.status === 401) {
     if (retry && await refreshed()) return api(path, options, false);
     token.clear();
@@ -365,8 +394,55 @@ function askLink(data, label) {
   // No question to ask, no button: an empty link reopens the app on Today.
   if (!data.ask?.[app]) return { href: null, name, html: "" };
   const inApp = app === "claude" && data.ask?.claude_app ? ` data-app="${esc(data.ask.claude_app)}"` : "";
-  return { href: data.ask?.[app], name, html: `<a class="pill red tall" href="${esc(data.ask?.[app])}" target="_blank" rel="noopener"${inApp}>${esc(label || `Ask ${name}`)}${ICON.out()}</a>` };
+  const href = data.ask?.[app];
+  if (coachOn(data)) {
+    // The Coach pilot: Ask the coach first, and the way to Claude or ChatGPT, unchanged, under it.
+    const open = `<a class="ask-open" href="${esc(href)}" target="_blank" rel="noopener"${inApp}>Open in ${name}${ICON.out()}</a>`;
+    return { href, name, coach: true, open, button: coachButton(data.coach),
+      html: `<span class="ask-coach">${coachButton(data.coach)}${open}</span>` };
+  }
+  return { href, name, html: `<a class="pill red tall" href="${esc(href)}" target="_blank" rel="noopener"${inApp}>${esc(label || `Ask ${name}`)}${ICON.out()}</a>` };
 }
+
+// -- Ask the coach (Nov 29) ----------------------------------------------------
+// For the Chat pilot's people only (CHAT below), every Ask is Ask the coach: it
+// opens Coach with a question in the box, worded by the server (data.coach), for
+// the person to edit and send. Nothing is sent until they tap Send. Open in
+// Claude or ChatGPT under it does what Ask always did. Without the pilot, or on
+// an answer from before it (no data.coach), the screens are as they were.
+const coachOn = (data) => CHAT && !!data?.coach?.text;
+
+function coachButton(q, cls = "pill red tall", label = "Ask the coach") {
+  const context = q.context ? ` data-coach-context="${esc(JSON.stringify(q.context))}"` : "";
+  return `<button type="button" class="${cls}" data-coach="${esc(q.text)}"${context}>${esc(label)}</button>`;
+}
+
+// Whether what's sent is still Ask the coach's question: most of its words are still there.
+function stillAsked(sent, asked) {
+  const words = (s) => String(s || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  const said = new Set(words(sent));
+  const want = words(asked);
+  return want.length > 0 && want.filter((w) => said.has(w)).length / want.length >= 0.6;
+}
+
+const screenName = () => (location.hash.replace(/^#\/?/, "").split(/[/?]/)[0]) || "today";
+
+function askCoach(text, context, where) {
+  track("ask_coach_clicked", { where });
+  CS.draft = text;
+  CS.ask = { where, context: context || null, text };
+  CS.focus = true;
+  if (/^#\/(chat|coach)\b/.test(location.hash)) route(); else location.hash = "#/chat";
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("[data-coach]");
+  if (!b || !CHAT) return;
+  e.preventDefault();
+  let context = null;
+  try { context = b.dataset.coachContext ? JSON.parse(b.dataset.coachContext) : null; } catch { context = null; }
+  askCoach(b.dataset.coach, context, b.dataset.where || screenName());
+});
 
 // Ask Claude opens Claude's desktop app when it's there. A page can't ask
 // whether an app is installed, so it tries the app's claude:// link and
@@ -531,18 +607,27 @@ function topbar(current) {
   const prompt = "Use Daash to look at my training this week. How is it going, and is anything worth changing?";
   const href = (name === "ChatGPT" ? "https://chatgpt.com/?q=" : "https://claude.ai/new?q=") + encodeURIComponent(prompt);
   const inApp = name === "Claude" ? ` data-app="claude://claude.ai/new?q=${encodeURIComponent(prompt)}"` : "";
+  // The Coach pilot: Ask the coach, with Open in Claude or ChatGPT beside it. Its question
+  // comes from the server (/app/api/features). Not on Coach itself: it would replace what's
+  // being typed there.
+  const coach = TOP_COACH && current !== "chat"
+    ? coachButton({ text: TOP_COACH }, "pill red topbar-ask") : "";
+  const ask = CHAT
+    ? `<a class="ask-open" href="${esc(href)}" target="_blank" rel="noopener"${inApp}>Open in ${name}${ICON.out()}</a>
+      ${coach}`
+    : `<a class="pill red" href="${esc(href)}" target="_blank" rel="noopener" style="height:40px"${inApp}>Ask ${name}${ICON.out()}</a>`;
   bar.innerHTML = `<span class="topbar-mark">Daash</span>
     <nav class="topbar-tabs" aria-label="Sections">${tabList()
       .map(([id, label]) => `<a href="#/${id}" ${id === current ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</nav>
     <span style="flex:1"></span>
-    <a class="pill red" href="${esc(href)}" target="_blank" rel="noopener" style="height:40px"${inApp}>Ask ${name}${ICON.out()}</a>
+    ${ask}
     <a class="avatar small" href="#/you" aria-label="You">${esc(me.initial || "Y")}</a>`;
 }
 
-// The tabs: Chat sits before You for the pilot's people only.
+// The tabs: Coach (the Chat pilot, named Coach from Nov 29) sits before You for the pilot's people only.
 function tabList() {
   const list = [["today", "Today"], ["plan", "Plan"], ["crew", "Crew"], ["you", "You"]];
-  if (CHAT) list.splice(3, 0, ["chat", "Chat"]);
+  if (CHAT) list.splice(3, 0, ["chat", "Coach"]);
   return list;
 }
 
@@ -612,7 +697,7 @@ function todayParts(d) {
   } else if (d.empty) {
     const ask = askLink(d, `Build a plan with ${d.assistant === "ChatGPT" ? "ChatGPT" : "Claude"}`);
     p.next = `<div class="card pad stack"><span class="strong">No sessions on your Garmin calendar yet.</span>
-      <span class="meta">Ask ${esc(ask.name)} to build a plan with Daash. It lands here and on your watch.</span>${ask.html}</div>`;
+      <span class="meta">${ask.coach ? "Coach can build a plan with you." : `Ask ${esc(ask.name)} to build a plan with Daash.`} It lands here and on your watch.</span>${ask.html}</div>`;
   }
   if (d.crew) {
     p.crew = `<div class="card crew-line"><div class="faces">${d.crew.faces.map((f, i) => `<span class="face" style="background:${FACE[i % 4]}">${esc(f)}</span>`).join("")}</div>
@@ -626,7 +711,7 @@ function todayParts(d) {
     : `<section class="stack"><span class="section-title">Readiness</span><div class="card pad meta">Readiness needs a night of sleep data. Wear the watch overnight and it shows here.</div></section>`;
   if (d.week) {
     const w = d.week;
-    const total = w.planned ? `<span class="meta"><strong style="color:var(--ink);font-weight:600">${esc(w.done ?? 0)}</strong> of ${esc(w.planned)} ${esc(w.unit)}</span>` : "";
+    const total = w.planned ? `<span class="meta"><strong style="color:var(--ink);font-weight:600">${esc(w.unit === "km" ? D(w.done ?? 0) : (w.done ?? 0))}</strong> of ${esc(w.unit === "km" ? D(w.planned) : w.planned)} ${esc(w.unit === "km" ? U() : w.unit)}</span>` : "";
     const mark = (day) => day.state === "done" ? `<span class="tick bg-${esc(day.colour)}" style="width:18px;height:18px">${ICON.check(11)}</span>`
       : day.state === "next" ? `<span class="ring"></span>` : day.state === "rest" ? `<span class="dash"></span>`
       : day.state === "missed" ? `<span class="miss-ring" title="Missed"></span>`
@@ -829,7 +914,7 @@ function previewView(d, from, panel = false) {
   const r = d.readiness;
   const parts = [panel ? "" : `<a class="back" href="${backHref(from)}">${ICON.left()}${back}</a>`,
     `<header class="stack-8">${panel ? "" : `<span class="kicker ${d.today ? "red" : ""}">${esc(d.kicker)}</span>`}<h1 class="title-xl">${esc(d.name)}</h1>${credit(d)}
-      ${d.km ? `<span class="size">${esc(d.km)} km<span style="color:var(--muted);font-weight:500"> · ~${esc(d.minutes)} min</span></span>`
+      ${d.km ? `<span class="size">${esc(D(d.km))} ${U()}<span style="color:var(--muted);font-weight:500"> · ~${esc(d.minutes)} min</span></span>`
         : d.minutes ? `<span class="size">~${esc(d.minutes)} min</span>` : ""}
       ${d.why ? `<p class="why">${esc(d.why)}</p>` : ""}</header>`];
   if (d.missed) parts.push(`<div class="card pad amber stack-tight"><span class="strong">Not recorded</span><span class="meta">Garmin has no run for this day. Move it if you still want to run it.</span></div>`);
@@ -858,7 +943,8 @@ function previewView(d, from, panel = false) {
   parts.push(`<div class="actions3 ${d.not_100 ? "" : "two"}"><button class="pill tall" data-act="move" data-day="${d.date}" data-sid="${d.schedule_id || ""}" data-name="${esc(d.name)}">Move</button>
     ${d.not_100 ? notButton(d, "session") : ""}
     ${ask.html}</div>
-    <span class="footnote">Ask ${esc(ask.name)} opens ${esc(ask.name)} with this session filled in.</span>`);
+    <span class="footnote">${ask.coach ? "Ask the coach opens Coach with a question ready to send."
+      : `Ask ${esc(ask.name)} opens ${esc(ask.name)} with this session filled in.`}</span>`);
   if (d.also) {
     parts.push(`<div class="also"><span class="meta">Also this day:</span>${d.also.map((a) => `<a class="pill" href="#/session/${d.date}?sid=${a.schedule_id}&from=${from || "today"}"><span class="c-${esc(a.colour)}">●</span>${esc(a.name)}</a>`).join("")}</div>`);
   }
@@ -898,7 +984,7 @@ function analysisView(d, from, panel = false) {
     `<p class="verdict">${esc(d.verdict)}</p>`,
     statsRow(d.stats)];
   const chart = runChart(d.chart, d.colour);
-  if (chart && !d.planned_and_run) parts.push(`<section class="stack"><span class="section-title">${esc(d.chart_title || "Km by km")}</span>${chart}</section>`);
+  if (chart && !d.planned_and_run) parts.push(`<section class="stack"><span class="section-title">${esc(d.chart_title || (MILES ? "Mile by mile" : "Km by km"))}</span>${chart}</section>`);
   if (d.planned_and_run) {
     parts.push(`<section class="stack"><span class="section-title">Planned and run</span>${chart}<div class="card table">
       <div class="cmp head"><span>STEP</span><span>TARGET</span><span style="text-align:right">PACE</span><span style="text-align:right">HR</span></div>
@@ -911,10 +997,10 @@ function analysisView(d, from, panel = false) {
   if (told) parts.push(told);
   if (d.splits) {
     parts.push(`<div class="card table"><button class="splits-toggle" aria-expanded="false" aria-controls="splits" id="splits-toggle">
-      <span class="strong">Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} km</span></span>
+      <span class="strong">Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} ${U()}</span></span>
       <span class="meta" style="display:flex;align-items:center;gap:6px;font-size:13.5px"><span id="splits-word">Show</span>${ICON.down()}</span></button>
-      <div id="splits" hidden><div class="splits-row head">${(d.split_cols || ["KM", "PACE", "HR"]).map((h) => `<span>${esc(h)}</span>`).join("")}</div>
-      ${d.splits.map((s) => `<div class="splits-row"><span class="meta" style="font-size:14px">${esc(s.rest ? "Jogs" : s.km)}</span><span style="font-weight:600">${esc(s.rest ? s.pace : s.partial ? `${s.time} (${s.pace} /km)` : s.pace)}</span><span class="meta" style="font-size:14px">${esc(s.hr || "–")}</span></div>`).join("")}
+      <div id="splits" hidden><div class="splits-row head">${(d.split_cols || [MILES ? "MILE" : "KM", "PACE", "HR"]).map((h) => `<span>${esc(h)}</span>`).join("")}</div>
+      ${d.splits.map((s) => `<div class="splits-row"><span class="meta" style="font-size:14px">${esc(s.rest ? "Jogs" : s.km)}</span><span style="font-weight:600">${esc(s.rest ? s.pace : s.partial ? `${s.time} (${s.pace} /${U()})` : s.pace)}</span><span class="meta" style="font-size:14px">${esc(s.hr || "–")}</span></div>`).join("")}
       </div></div>`);
   }
   if (d.easy_check) parts.push(easyCheck(d.easy_check));
@@ -1064,17 +1150,17 @@ function runChart(c, colour) {
       labelY = hBot + 16;
       height = labelY + 4;
       // Nov 24: no key for the bars past the plan: the dashed "Plan ends" says it.
-      key = `<span><i style="background:${tone("km")}"></i>${esc(c.bar_label || "Km pace")}</span>${strides.length ? `<span><i style="background:var(--hard);width:3px"></i>${esc(c.strides || `${strides.length} \u00d7 strides`)}</span>` : ""}<span><i style="background:var(--ink-2);height:2px"></i>Heart rate</span>${band ? `<span><i style="background:var(--band-easy)"></i>Target ${esc(band.text)}</span>` : ""}`;
+      key = `<span><i style="background:${tone("km")}"></i>${esc(c.bar_label || (MILES ? "Mile pace" : "Km pace"))}</span>${strides.length ? `<span><i style="background:var(--hard);width:3px"></i>${esc(c.strides || `${strides.length} \u00d7 strides`)}</span>` : ""}<span><i style="background:var(--ink-2);height:2px"></i>Heart rate</span>${band ? `<span><i style="background:var(--band-easy)"></i>Target ${esc(band.text)}</span>` : ""}`;
     }
     // The axis runs from the first km to the whole distance (Nov 22: it ended at the last part km, "Km 0.2").
-    body += `<text x="0" y="${labelY}">Km ${esc(kms[0].label)}</text><text x="${(roomKm).toFixed(1)}" y="${labelY}" text-anchor="end">Km ${esc(c.total_km != null ? String(c.total_km) : kms[kms.length - 1].label)}</text>`;
+    body += `<text x="0" y="${labelY}">${MILES ? "Mile" : "Km"} ${esc(kms[0].label)}</text><text x="${(roomKm).toFixed(1)}" y="${labelY}" text-anchor="end">${MILES ? "Mile" : "Km"} ${esc(c.total_km != null ? String(c.total_km) : kms[kms.length - 1].label)}</text>`;
     if (ends) {
       // A dashed line where the plan ended, through the bars and the heart rate under them.
       const lx = ends * (kmW + 3) - 1.5;
       body += `<line x1="${lx.toFixed(1)}" y1="6" x2="${lx.toFixed(1)}" y2="${(labelY - 12).toFixed(1)}" stroke="var(--ink-2)" stroke-width="1.2" stroke-dasharray="4 3"/>`
         + `<text x="${(lx - 4).toFixed(1)}" y="14" text-anchor="end" style="fill:var(--ink-2)">Plan ends</text>`;
     }
-    body = `<svg viewBox="0 0 ${W} ${height}" role="img" aria-label="${esc(c.caption || (c.unit === "kmh" ? "Each lap's speed and heart rate" : "Each km's pace and heart rate"))}">${body}</svg>`;
+    body = `<svg viewBox="0 0 ${W} ${height}" role="img" aria-label="${esc(c.caption || (c.unit === "kmh" ? "Each lap's speed and heart rate" : (MILES ? "Each mile's pace and heart rate" : "Each km's pace and heart rate")))}">${body}</svg>`;
   }
   return `<div class="card run-chart">${body}${key ? `<div class="chart-key">${key}</div>` : ""}${c.caption ? `<span class="chart-caption">${esc(c.caption)}</span>` : ""}</div>`;
 }
@@ -1113,8 +1199,8 @@ function analysisPanel(d, ask) {
     ${runChart(d.chart, d.colour)}
     ${insightsView(d.insights)}
     <div class="panel-two">${rows ? `<section class="stack-8"><span class="strong">Planned and run</span><div class="card table">${rows}</div></section>` : ""}
-      ${splits ? `<section class="stack-8"><span class="strong">Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} km</span></span>
-        <div class="card table"><div class="psplit head">${(d.split_cols || ["KM", "PACE", "HR"]).map((h, i) => `<span${i === 2 ? ' style="text-align:right"' : ""}>${esc(h)}</span>`).join("")}</div>${splits}</div></section>` : ""}</div>
+      ${splits ? `<section class="stack-8"><span class="strong">Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} ${U()}</span></span>
+        <div class="card table"><div class="psplit head">${(d.split_cols || [MILES ? "MILE" : "KM", "PACE", "HR"]).map((h, i) => `<span${i === 2 ? ' style="text-align:right"' : ""}>${esc(h)}</span>`).join("")}</div>${splits}</div></section>` : ""}</div>
     ${d.easy_check ? easyCheck(d.easy_check) : ""}
     ${d.effect ? `<div class="card effect"><span class="tick bg-${esc(d.colour)}">${ICON.check()}</span>
       <span class="stack-tight" style="gap:2px"><span class="strong">${esc(d.effect.head)}</span><span class="meta" style="font-size:13.5px;line-height:1.45">${esc(d.effect.sub)}</span></span></div>` : ""}
@@ -1251,6 +1337,14 @@ function notOptions(n) {
     if (o.unavailable) {
       return `<div class="n100-group"><span class="n100-off"><span class="strong">${esc(o.label)}</span><span class="meta">${esc(o.unavailable)}</span></span></div>`;
     }
+    if (o.ask && coachOn(o)) {
+      // The Coach pilot: Ask the coach, with the old way to Claude or ChatGPT under it.
+      const href = o.assistant === "ChatGPT" ? o.ask.chatgpt : o.ask.claude;
+      const ctx = o.coach.context ? ` data-coach-context="${esc(JSON.stringify(o.coach.context))}"` : "";
+      return `<div class="n100-group"><button type="button" class="n100-ask n100-coach" data-coach="${esc(o.coach.text)}"${ctx} data-where="not_100">
+        <span class="strong">Ask the coach</span><span class="meta">Talk it through in Coach. Your question is ready to edit and send.</span></button>
+        <a class="ask-open n100-ask-open" href="${esc(href)}" target="_blank" rel="noopener" data-ask-to="${esc(o.assistant || "Claude")}">Open in ${esc(o.assistant === "ChatGPT" ? "ChatGPT" : "Claude")}${ICON.out()}</a></div>`;
+    }
     if (o.ask) {
       // A chat with the week filled in: the app only builds the link, it asks no model itself.
       const href = o.assistant === "ChatGPT" ? o.ask.chatgpt : o.ask.claude;
@@ -1273,8 +1367,8 @@ function notOptions(n) {
 
 // What a few days off takes off, the new weekly totals and the first run back, as soon as the days are picked.
 function spanDetail(s) {
-  const off = (s.off || []).map((x) => `<li><span>${esc(x.day)}</span><span class="grow-text">${esc(x.name)}</span><span>${x.km ? `${esc(x.km)} km` : ""}</span></li>`).join("");
-  const totals = (s.totals || []).map((t) => `<span class="meta">${esc(t.label)}: ${esc(t.from)} km → <strong>${esc(t.to)} km</strong></span>`).join("");
+  const off = (s.off || []).map((x) => `<li><span>${esc(x.day)}</span><span class="grow-text">${esc(x.name)}</span><span>${x.km ? `${esc(D(x.km))} ${U()}` : ""}</span></li>`).join("");
+  const totals = (s.totals || []).map((t) => `<span class="meta">${esc(t.label)}: ${esc(D(t.from))} ${U()} → <strong>${esc(D(t.to))} ${U()}</strong></span>`).join("");
   return `${off ? `<ul class="n100-off-list" aria-label="Comes off">${off}</ul>` : `<span class="meta">${esc(s.said)}</span>`}
     ${totals}${s.back ? `<span class="meta">${esc(s.back)}</span>` : ""}${(s.stays || []).map((x) => `<span class="meta">${esc(x)}</span>`).join("")}
     ${s.note ? `<span class="n100-note">${esc(s.note)}</span>` : ""}`;
@@ -1352,7 +1446,7 @@ function notSheet(day, sid, from, prominent) {
         <div class="n100-list">${notOptions(n)}</div>
         <div class="n100-foot"><button type="button" class="pill" data-close>Cancel</button><button type="button" class="pill light" id="n100-go" disabled>Change my week</button></div>`;
       box.querySelector("[data-close]").onclick = close;
-      const ask = box.querySelector(".n100-ask");
+      const ask = box.querySelector("a.n100-ask, a.n100-ask-open");
       if (ask) ask.addEventListener("click", () => track("ask_chosen", { where: "not_100", to: ask.dataset.askTo }));
       const go = box.querySelector("#n100-go");
       let picked = null;
@@ -1475,7 +1569,7 @@ const OUTCOME = { on: ["On target", ""], over: ["Over", "Over"], short: ["Short"
 // One session's lines (Nov 13): type, title, then planned distance, duration and
 // target; once done, planned against what was run, with how it went.
 function planDetail(r) {
-  const plannedLen = [r.plan_km ? `${r.plan_km} km` : "", r.plan_min ? `~${r.plan_min} min` : ""].filter(Boolean).join(" · ");
+  const plannedLen = [r.plan_km ? `${D(r.plan_km)} ${U()}` : "", r.plan_min ? `~${r.plan_min} min` : ""].filter(Boolean).join(" · ");
   if (r.state === "extra") return `<span class="meta">${esc(r.meta || "")}</span>`;
   if (r.outcome === "missed") {
     return `<span class="row-line"><span class="dot miss" aria-hidden="true"></span><span class="out-word miss">Missed</span>${plannedLen ? `<span class="meta">${esc(plannedLen)} planned</span>` : ""}</span>`;
@@ -1485,7 +1579,7 @@ function planDetail(r) {
     // Nov 27 (matching version 2): "7.8 of 12 km", and Over or Short neutral
     // within 15% of the plan, amber beyond it, the same both ways.
     const bits = r.of_line ? [r.of_line, r.done_pace || ""].filter(Boolean)
-      : [r.plan_km ? `${r.plan_km} km` : r.plan_min ? `~${r.plan_min} min` : "",
+      : [r.plan_km ? `${D(r.plan_km)} ${U()}` : r.plan_min ? `~${r.plan_min} min` : "",
         r.done_km ? `${r.done_km} done` : r.done_time ? `${r.done_time} done` : "done", r.done_pace || ""].filter(Boolean);
     const tone = r.out_tone && (r.outcome === "over" || r.outcome === "short") ? ` tone-${esc(r.out_tone)}` : "";
     return `<span class="row-line" title="${esc(label)}"><span class="dot ${esc(r.outcome || "on")}${tone}" aria-hidden="true"></span>
@@ -1560,7 +1654,7 @@ function changeSheet(row) {
   const opt = (label, attrs, cls = "") => `<button type="button" class="sheet-opt ${cls}" ${attrs}>${esc(label)}</button>`;
   sheet(`<span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Change how this run counted</span>
     <div class="sheet-opts">
-      ${decided ? opt(decided === "add" ? "Take the added km back off, and choose again" : "Choose again what to do with the rest",
+      ${decided ? opt(decided === "add" ? `Take the added ${U()} back off, and choose again` : "Choose again what to do with the rest",
         `data-partial="reopen" data-sid="${esc(sid)}"`) : ""}
       ${pick.length ? `<span class="meta sheet-sub">Count it as another session</span>${pick.map((p) => opt(p.label, `data-match="session" data-aid="${esc(aid)}" data-sid="${esc(p.schedule_id)}"`)).join("")}` : ""}
       ${sid ? opt("Mark as an extra run", `data-match="extra" data-aid="${esc(aid)}"`) : ""}
@@ -1637,8 +1731,8 @@ function weekProgress(w) {
     ? `<span style="width:${Math.round(w.planned / done * 100)}%"></span><span class="wp-over" style="width:${100 - Math.round(w.planned / done * 100)}%"></span>`
     : `<span style="width:${Math.round(share * 100)}%"></span>`;
   return w.planned || w.hard ? `<div class="week-progress">
-      ${w.planned ? `<div class="wp-bar${over ? " is-over" : ""}" role="progressbar" aria-label="Kilometres done this week" aria-valuemin="0" aria-valuemax="${esc(w.planned)}" aria-valuenow="${esc(done)}">${fill}</div>` : ""}
-      <div class="wp-nums">${w.planned ? `<span><strong>${esc(w.done ?? 0)}</strong> of ${esc(w.planned)} km${w.heading ? `<span class="wp-heading"> · on course for ${esc(w.heading)}</span>` : ""}</span>` : "<span></span>"}
+      ${w.planned ? `<div class="wp-bar${over ? " is-over" : ""}" role="progressbar" aria-label="${MILES ? "Miles" : "Kilometres"} done this week" aria-valuemin="0" aria-valuemax="${esc(w.planned)}" aria-valuenow="${esc(done)}">${fill}</div>` : ""}
+      <div class="wp-nums">${w.planned ? `<span><strong>${esc(D(w.done ?? 0))}</strong> of ${esc(D(w.planned))} ${U()}${w.heading ? `<span class="wp-heading"> · on course for ${esc(D(w.heading))}</span>` : ""}</span>` : "<span></span>"}
         ${w.hard ? `<span><strong>${esc(w.hard.done)}</strong> of ${esc(w.hard.planned)} hard</span>` : ""}</div></div>` : "";
 }
 
@@ -1646,15 +1740,15 @@ function weekProgress(w) {
 function nextWeekPreview(n) {
   return `<section class="card next-week" aria-label="Next week"><div class="section-head"><span class="stack-tight" style="gap:1px">
       <span class="section-title">Next week</span><span class="meta">${esc(n.title || "")} · ${esc(n.range || "")}</span></span>
-      ${n.planned ? `<span class="meta"><strong style="color:var(--ink)">${esc(n.planned)}</strong> km planned</span>` : ""}</div>
+      ${n.planned ? `<span class="meta"><strong style="color:var(--ink)">${esc(D(n.planned))}</strong> ${U()} planned</span>` : ""}</div>
     <div class="nw-list">${(n.sessions || []).map((x) => `<div class="nw-row"><span class="nw-d">${esc(x.dow)}</span><i class="nw-dot bg-${esc(x.colour)}" aria-hidden="true"></i>
-      <span class="nw-name">${esc(x.name)}</span><span class="nw-v">${x.km ? `${esc(x.km)} km` : x.min ? `~${esc(x.min)} min` : ""}</span></div>`).join("")}</div>
+      <span class="nw-name">${esc(x.name)}</span><span class="nw-v">${x.km ? `${esc(D(x.km))} ${U()}` : x.min ? `~${esc(x.min)} min` : ""}</span></div>`).join("")}</div>
     <a class="link-plain nw-go" href="#/plan?week=${esc(n.starts)}">See next week ${ICON.right(14)}</a></section>`;
 }
 
 function weekView(d) {
   const w = d.week;
-  const ask = askLink({ ...d, ask: w.ask });
+  const ask = askLink({ ...d, ask: w.ask, coach: w.coach });
   const rows = weekRows(w);
   const nav = (to, label, icon) => to ? `<a class="pill icon" href="#/plan?week=${to}" aria-label="${label}">${icon}</a>` : `<span class="pill icon" aria-hidden="true" style="visibility:hidden">${icon}</span>`;
   const progress = weekProgress(w);
@@ -1692,7 +1786,7 @@ function blockView(d) {
     const shape = x.past
       ? `${run ? `<span class="fill" style="height:${run}px"></span>` : ""}${x.planned ? `<span class="target" style="bottom:${plan}px"></span>` : ""}`
       : `<span class="plan ${x.current ? "now" : ""}" style="height:${plan}px"></span>${run ? `<span class="fill ${x.current ? "now" : ""}" style="height:${run}px"></span>` : ""}`;
-    const said = `Week ${x.n}${x.race ? `, ${x.race.name}` : ""}: ${x.past || x.current ? `${Math.round(x.run)} of ` : ""}${Math.round(x.planned)} km${x.past || x.current ? "" : " planned"}`;
+    const said = `Week ${x.n}${x.race ? `, ${x.race.name}` : ""}: ${x.past || x.current ? `${Math.round(D(x.run))} of ` : ""}${Math.round(D(x.planned))} ${U()}${x.past || x.current ? "" : " planned"}`;
     return `<button type="button" class="bar-col" data-week="${esc(x.starts)}" aria-label="${esc(said)}">
       <span class="track">${shape}${flag}${label}</span></button>`;
   }).join("");
@@ -1706,11 +1800,12 @@ function blockView(d) {
         : `<span class="gap" style="grid-column:span ${p.weeks}"></span>`).join("")}</div>` : "";
   // The block's own ask: the screen has none at its top (Nov 6: with none,
   // the link was empty and opened the app again, on Today).
-  const ask = askLink({ ...d, ask: b.ask }, "Edit the plan");
+  const ask = askLink({ ...d, ask: b.ask, coach: b.coach }, "Edit the plan");
   const manage = d.manage ? `<div class="card plan-manage"><a class="pill tall light" href="#/build?replace=1&from=change">Change this plan</a>
-      <div class="plan-manage-row"><a class="link-plain" href="${esc(ask.href)}" target="_blank" rel="noopener">Ask ${esc(ask.name)} to change it</a>
+      ${ask.coach ? ask.html.replace("pill red tall", "pill tall") : ""}
+      <div class="plan-manage-row">${ask.coach ? "" : `<a class="link-plain" href="${esc(ask.href)}" target="_blank" rel="noopener">Ask ${esc(ask.name)} to change it</a>`}
       <button type="button" class="link-plain" data-remove-plan>Remove this plan</button></div></div>` : "";
-  return `<div class="card block-card"><div class="section-head"><span class="section-title">${esc(b.title)}</span><span class="meta">km per week</span></div>
+  return `<div class="card block-card"><div class="section-head"><span class="section-title">${esc(b.title)}</span><span class="meta">${U()} per week</span></div>
       <div class="chart">${bands}<div class="bars" style="grid-template-columns:${cols}" aria-label="Distance for each week of the block. Tap a week to see its sessions.">${bars}</div></div>
       <div class="bar-nums" style="grid-template-columns:${cols}">${b.bars.map((x) => `<span class="${x.current ? "now" : ""}">${x.show_n ? x.n : ""}</span>`).join("")}</div>
       ${phases}
@@ -1819,7 +1914,7 @@ async function showPlan(view, params, quiet = false) {
             <span class="b-entry-d">${d.fresh ? "About two minutes. Tell it your usual week and it does the rest." : "About two minutes. Most answers come from Garmin, so most steps are one tap."}</span></div>
             <a class="pill tall light" href="#/build?from=plan">Build one here</a></div>
           <div class="card b-entry"><div class="stack-tight" style="gap:6px"><span class="b-entry-t">Or talk it through</span>
-            <span class="b-entry-d">${esc(d.assistant === "ChatGPT" ? "ChatGPT" : "Claude")} asks the same questions and can handle anything unusual.</span></div>
+            <span class="b-entry-d">${ask.coach ? "Coach" : esc(d.assistant === "ChatGPT" ? "ChatGPT" : "Claude")} asks the same questions and can handle anything unusual.</span></div>
             ${ask.html.replace("pill red tall", "pill tall")}</div>`;
         wireResume();
         return;
@@ -1833,7 +1928,7 @@ async function showPlan(view, params, quiet = false) {
         <a class="pill tall light" href="#/build?from=nothing_ahead">Build a plan</a></div>`
       : d.next_block ? `<div class="card b-entry"><div class="stack-tight" style="gap:6px"><span class="b-entry-t">This plan ends ${esc(d.next_block.ends)}</span>
         <span class="b-entry-d">Plan the next block now and it starts the Monday after, with an easy week first.</span></div>
-        <div class="pills"><a class="pill tall light" href="#/build?from=next_block" style="flex:1.2">Plan the next block</a>${askLink({ ...d, ask: d.next_block.ask }, "With " + (d.assistant === "ChatGPT" ? "ChatGPT" : "Claude")).html.replace("pill red tall", "pill tall")}</div></div>` : "";
+        <div class="pills"><a class="pill tall light" href="#/build?from=next_block" style="flex:1.2">Plan the next block</a>${askLink({ ...d, ask: d.next_block.ask, coach: d.next_block.coach }, "With " + (d.assistant === "ChatGPT" ? "ChatGPT" : "Claude")).html.replace("pill red tall", "pill tall")}</div></div>` : "";
     remember(d);
     base = "plan";
     if (desktop()) {
@@ -2195,16 +2290,23 @@ function crewParts(d, desk = false) {
       : "They tell their Daash the crew's code to join. They see days and times of easy and long runs, never pace, heart rate or routes."}</span>
     <div style="display:flex;gap:8px;align-items:center"><span class="copy-field">${esc(inv.shown || inv.code || "")}</span>
       <button class="pill" id="copy" data-value="${esc(value)}" style="flex-shrink:0">${inv.url ? "Copy link" : "Copy code"}</button></div></div>`;
+  // The Coach pilot (Nov 29): Ask the coach about the crew's week, Open in Claude or ChatGPT under it.
+  // Without the pilot there's no Ask here, as before.
+  if (!d.example && coachOn(d)) {
+    const ask = askLink(d);
+    p.ask = `<div class="card pad stack" style="gap:10px"><span class="strong">Ask about your crew</span>
+      <span class="meta" style="font-size:13.5px;line-height:1.45">Coach can say who's running when, and start, change or leave a crew for you. Nothing changes until you tap Confirm.</span>${ask.html}</div>`;
+  }
   return p;
 }
 
 function crewView(d) {
   if (desktop()) {
     const p = crewParts(d, true);
-    return `<div class="desk-crew"><div class="stack" style="gap:16px">${[p.head, p.hero, p.also, p.invite].filter(Boolean).join("")}</div><div>${p.grid}</div></div>`;
+    return `<div class="desk-crew"><div class="stack" style="gap:16px">${[p.head, p.hero, p.also, p.ask, p.invite].filter(Boolean).join("")}</div><div>${p.grid}</div></div>`;
   }
   const p = crewParts(d);
-  return [p.head, p.hero, p.also, p.grid, p.invite].filter(Boolean).join("");
+  return [p.head, p.hero, p.also, p.ask, p.grid, p.invite].filter(Boolean).join("");
 }
 
 // Not in a crew (Nov 13): a made-up crew's week shows what one looks like,
@@ -2233,10 +2335,17 @@ function exampleCrew() {
 function crewEmpty(d) {
   const who = d.assistant === "ChatGPT" ? "ChatGPT" : "Claude";
   const ask = askLink(d, `Start a crew with ${who}`);
+  const how = `<a href="https://daash.run/crews?utm_source=app&utm_medium=link&utm_campaign=crews" target="_blank" rel="noopener" style="font-weight:600;color:var(--ink)">How crews work</a>`;
+  // The Coach pilot (Nov 29): Start a crew is Ask the coach, and so is joining with a friend's code,
+  // each with Open in Claude or ChatGPT under it. Without the pilot, as before.
+  const join = ask.coach && d.join?.coach?.text
+    ? `<span class="meta" style="line-height:1.5">Have a code from a friend? ${how}</span>
+      <span class="ask-coach">${coachButton(d.join.coach, "pill tall", "Ask the coach to join with it")}${ask.open}</span>`
+    : `<span class="meta" style="line-height:1.5">Have a code from a friend? Ask ${who} to join with it. ${how}</span>`;
   const head = `<header class="stack-tight"><span class="kicker">CREW</span><h1 class="headline">Run with friends nearby</h1></header>`;
   const card = `<div class="card pad stack"><span class="strong">For friends who run near you</span>
     <span class="meta" style="line-height:1.5">A crew is a few local running friends. Daash lines up your easy and long runs by day and time of day, so you can see when you're out at the same time and run together. They see days and times only, never pace, heart rate or routes.</span>${ask.html}
-    <span class="meta" style="line-height:1.5">Have a code from a friend? Ask ${who} to join with it. <a href="https://daash.run/crews?utm_source=app&utm_medium=link&utm_campaign=crews" target="_blank" rel="noopener" style="font-weight:600;color:var(--ink)">How crews work</a></span></div>`;
+    ${join}</div>`;
   const desk = desktop();
   const p = crewParts(exampleCrew(), desk);
   const label = `<div class="section-head" style="align-items:center"><span class="section-title">What a crew looks like</span><span class="view-only">Example</span></div>`;
@@ -2270,6 +2379,13 @@ function youRow(r, d, i) {
   // Nov 13: something to do (Connect, Set one, Start one) is a neutral button, not red text.
   const todo = r.tone === "red";
   const tone = r.tone === "ok" ? "var(--easy)" : "var(--muted)";
+  if (r.ask && !r.href && coachOn(d)) {
+    // The Coach pilot: Ask the coach on the row, Open in Claude or ChatGPT under it.
+    const ask = askLink(d);
+    return `<div class="you-row ${i ? "" : "first"}"><span class="grow"><span style="font-size:15px;font-weight:500">${esc(r.l)}</span>
+      ${r.sub ? `<span class="meta" style="font-size:12.5px;line-height:1.4">${esc(r.sub)}</span>` : ""}</span>
+      <span class="you-coach">${coachButton(d.coach, "mini-btn", "Ask the coach")}${ask.open || ""}</span></div>`;
+  }
   const href = r.href || (r.ask ? askLink(d).href : null);
   const inner = `<span class="grow"><span style="font-size:15px;font-weight:500">${esc(r.l)}</span>
       ${r.sub ? `<span class="meta" style="font-size:12.5px;line-height:1.4">${esc(r.sub)}</span>` : ""}</span>
@@ -2989,6 +3105,12 @@ const PLAN_OPTIONS = {
   chat: { t: "Build it with Claude or ChatGPT", d: "Best plans. Uses your Garmin history." },
   app: { t: "Quick plan in the app", d: "No AI chat needed." },
 };
+// The Coach pilot (Nov 29): the chat way is Coach, opened with the build question in the
+// box (d.coach); the three steps to Claude or ChatGPT stay, as a link under the choices.
+const PLAN_OPTIONS_COACH = {
+  chat: { t: "Build it with Coach", d: "Asks about your goal, then plans from your Garmin history." },
+  app: { t: "Quick plan in the app", d: "No chat needed." },
+};
 // Counted once per screen per open, not on every redraw.
 const choiceSeen = new Set();
 
@@ -2996,13 +3118,18 @@ function getPlanView(d, screen) {
   const g = d.get_plan;
   const order = g.first === "app" ? ["app", "chat"] : ["chat", "app"];
   const shown = g.build ? order : ["chat"];
+  const coach = coachOn(d);
+  const opts = coach ? PLAN_OPTIONS_COACH : PLAN_OPTIONS;
+  const asks = (o) => coach && o === "chat"
+    ? ` data-coach="${esc(d.coach.text)}" data-where="${esc(screen)}"${d.coach.context ? ` data-coach-context="${esc(JSON.stringify(d.coach.context))}"` : ""}` : "";
+  const alt = coach ? `<a class="gp-open" href="#/plan-chat?from=${esc(screen)}" data-plan-option="chat" data-position="${shown.indexOf("chat") + 1}">Or build it in ${g.assistant === "ChatGPT" ? "ChatGPT" : "Claude"}</a>` : "";
   const later = g.later ? `<a class="meta gp-later" href="#/plan?week=${esc(g.later.week)}">Your Garmin calendar has sessions from ${esc(g.later.said)}. See them</a>` : "";
   return `<section class="stack gp" aria-labelledby="gp-title" data-first="${esc(g.first)}">
     <div class="stack-tight" style="gap:4px"><h2 class="gp-title" id="gp-title">Get your plan</h2>
       <span class="meta">Nothing's planned for the next two weeks. Pick a way to make a plan: it goes on your Garmin calendar and your watch.</span></div>
-    <div class="gp-options">${shown.map((o, i) => `<button type="button" class="b-opt gp-opt" data-plan-option="${o}" data-position="${i + 1}">
-      <span class="stack-tight" style="gap:4px;min-width:0"><span class="b-opt-t">${esc(PLAN_OPTIONS[o].t)}</span><span class="b-opt-d">${esc(PLAN_OPTIONS[o].d)}</span></span>
-      ${ICON.right(20, "var(--ink-2)")}</button>`).join("")}</div>${later}</section>`;
+    <div class="gp-options">${shown.map((o, i) => `<button type="button" class="b-opt gp-opt" data-plan-option="${o}" data-position="${i + 1}"${asks(o)}>
+      <span class="stack-tight" style="gap:4px;min-width:0"><span class="b-opt-t">${esc(opts[o].t)}</span><span class="b-opt-d">${esc(opts[o].d)}</span></span>
+      ${ICON.right(20, "var(--ink-2)")}</button>`).join("")}</div>${alt}${later}</section>`;
 }
 
 function wireGetPlan(root, d, screen) {
@@ -3017,6 +3144,8 @@ function wireGetPlan(root, d, screen) {
     b.onclick = () => {
       const option = b.dataset.planOption, position = Number(b.dataset.position);
       api("plan-choice", { method: "POST", body: JSON.stringify({ option, position, screen }) }).catch(() => {});
+      // Build it with Coach: the Ask the coach handler (data-coach) opens Coach with the question.
+      if (b.dataset.coach) return;
       location.hash = option === "app" ? `#/build?from=choice_${screen}` : `#/plan-chat?from=${screen}`;
     };
   });
@@ -3062,7 +3191,7 @@ function drawPlanChat(quiet) {
       ${a.race && a.race !== "none" ? `${a.race === "other" ? `<label class="stack-8"><span class="strong">Which race?</span><input class="pc-input" id="pc-other" maxlength="60" value="${esc(a.other)}" placeholder="e.g. Trail 30k"></label>` : ""}
         <label class="stack-8"><span class="strong">Race date</span><input class="pc-input" id="pc-date" type="date" min="${today}" value="${esc(a.date)}"></label>` : ""}`
     : step === 2 ? `<header class="b-head"><h1>How far do you run in a week now?</h1><span>${PC.filled && typeof PC.filled.km === "number" ? "From your Garmin: your average over the last 4 weeks. Change it if it's off." : "A usual week lately."}</span></header>
-      <div class="b-stepper pc-km"><button type="button" aria-label="Less" data-pc-km="-5">−</button><span aria-live="polite"><strong>${a.km ?? "–"}</strong> km a week</span><button type="button" aria-label="More" data-pc-km="5">+</button></div>`
+      <div class="b-stepper pc-km"><button type="button" aria-label="Less" data-pc-km="-5">−</button><span aria-live="polite"><strong>${D(a.km ?? "–")}</strong> ${U()} a week</span><button type="button" aria-label="More" data-pc-km="5">+</button></div>`
     : `<header class="b-head"><h1>When can you run?</h1><span>Tap the days you can run, then your long-run day.</span></header>
       <div class="b-chips pc-days" role="group" aria-label="Days you can run">${DOW.map((l, i) => `<button type="button" class="b-chip ${a.days.includes(i) ? "on" : ""}" aria-pressed="${a.days.includes(i)}" data-pc-day="${i}">${l}</button>`).join("")}</div>
       ${a.days.length ? `<div class="stack-8"><span class="strong">Long run on</span><div class="b-chips" role="radiogroup" aria-label="Long-run day">${a.days.map((i) => `<button type="button" class="b-chip ${a.long_day === i ? "on" : ""}" role="radio" aria-checked="${a.long_day === i}" data-pc-long="${i}">${DOW[i]}</button>`).join("")}</div></div>` : ""}
@@ -3115,7 +3244,7 @@ function wirePlanChat() {
   if (date) date.onchange = () => { PC.touched.race = true; PC.a.date = date.value; drawPlanChat(true); };
   const other = $("pc-other");
   if (other) other.oninput = () => { PC.touched.race = true; PC.a.other = other.value; const nx = root.querySelector('[data-pc="next"]'); if (nx) nx.disabled = !pcValid(1); };
-  root.querySelectorAll("[data-pc-km]").forEach((b) => { b.onclick = () => { PC.touched.km = true; PC.a.km = Math.max(0, Math.min(300, (PC.a.km ?? 0) + Number(b.dataset.pcKm))); drawPlanChat(true); }; });
+  root.querySelectorAll("[data-pc-km]").forEach((b) => { b.onclick = () => { PC.touched.km = true; PC.a.km = Math.max(0, Math.min(300, stepKm(PC.a.km ?? 0, Number(b.dataset.pcKm)))); drawPlanChat(true); }; });
   root.querySelectorAll("[data-pc-day]").forEach((b) => {
     b.onclick = () => {
       PC.touched.days = true;
@@ -3353,14 +3482,14 @@ function step1() {
   const i = B.inputs, a = B.answers;
   const max = Math.max(1, ...i.bars.map((b) => b.v));
   const rows = [
-    ["Longest recent run", i.longest_on || "Last 6 weeks", `${a.longest_km} km`],
+    ["Longest recent run", i.longest_on || "Last 6 weeks", `${D(a.longest_km)} ${U()}`],
     ["Recent races", i.recent ? `${i.recent.name} · ${i.recent.on}` : "None in the last 12 weeks", i.recent ? i.recent.time : "–"],
     ["How often you run", i.level === a.level ? i.level_line : { new: "Most weeks, for a few months", regular: "Most weeks, for over a year", exp: "Most weeks, for years" }[a.level], `${i.days} days`],
   ];
   // Nothing from Garmin yet (a new account, or one waiting on Garmin's first runs): the numbers are typed in.
   if (i.none) {
     const set = a.avg_km > 0;
-    const typed = [["Weekly distance", "Your usual week", set ? `${a.avg_km} km` : "Not set"], ["Longest recent run", "Last 6 weeks", set ? `${a.longest_km} km` : "Not set"],
+    const typed = [["Weekly distance", "Your usual week", set ? `${D(a.avg_km)} ${U()}` : "Not set"], ["Longest recent run", "Last 6 weeks", set ? `${D(a.longest_km)} ${U()}` : "Not set"],
       ["Running regularly for", "Sets how gently it builds", set ? LEVELS.find((l) => l[0] === a.level)[1] : "Not set"]];
     return heading("Your running lately", "Garmin hasn't sent any running from you yet. Tell us your usual week and the plan starts from there.")
       + `<div class="card b-list">${typed.map(([l, sub, v]) => `<button type="button" class="b-row b-rowbtn" data-b="edit"><span class="stack-tight" style="gap:2px;min-width:0"><span class="strong">${esc(l)}</span><span class="meta">${esc(sub)}</span></span><span class="b-val" style="${set ? "" : "color:var(--muted)"}">${esc(v)}</span></button>`).join("")}</div>`
@@ -3369,7 +3498,7 @@ function step1() {
   return heading("Your running lately", "From Garmin, last 4 weeks. Change anything that looks off.")
     + (i.thin ? amber("Garmin has only a few weeks of your running so far. Check these numbers before you go on.") : "")
     + `<div class="card b-card b-tap" data-b="edit"><div class="b-split"><span class="stack-tight" style="gap:2px"><span class="meta">Weekly distance</span>
-        <span class="b-big">${a.avg_km} km<span class="b-unit"> a week</span></span></span><span class="mono-label" style="font-size:11.5px">LAST 4 WEEKS</span></div>
+        <span class="b-big">${D(a.avg_km)} ${U()}<span class="b-unit"> a week</span></span></span><span class="mono-label" style="font-size:11.5px">LAST 4 WEEKS</span></div>
       <div class="b-weeks4">${i.bars.map((b) => `<div><span>${b.v}</span><i style="height:${Math.round(b.v / max * 56)}px"></i></div>`).join("")}</div>
       <div class="b-weeks4-l">${i.bars.map((b) => `<span>${esc(b.l)}</span>`).join("")}</div></div>
     <div class="card b-list">${rows.map(([l, sub, v], k) => k === 1
@@ -3447,7 +3576,7 @@ function step4() {
   const lo = Math.min(a.avg_km, ...opts.map((o) => o.peak)) - 4, hi = Math.max(a.avg_km, ...opts.map((o) => o.peak));
   const hidden = a.level === "new" ? "Build more isn't offered on a first plan. It opens up once you've finished one."
     : a.injury === "niggle" || a.injury === "back" ? "Build more isn't offered while you're carrying a niggle." : "";
-  return heading("How much to build", `You're running ${a.avg_km} km a week. The line shows each option from now to its peak.`)
+  return heading("How much to build", `You're running ${D(a.avg_km)} ${U()} a week. The line shows each option from now to its peak.`)
     + (opts.length ? `<div class="stack-8" role="radiogroup">${opts.map((o) => { const on = a.amount === o.id; const s = amountSpark(a.avg_km, o.peak, o.id === "keep", lo, hi);
       return `<button type="button" class="b-opt b-amount" ${radio(on)} data-b="amount" data-v="${o.id}">${ring(on)}
         <span class="stack-tight" style="gap:3px;min-width:0"><span class="b-opt-top"><span class="b-opt-t">${esc(o.t)}</span>${o.rec ? `<span class="b-tag">SUGGESTED</span>` : ""}</span><span class="b-opt-d">${esc(o.d)}</span></span>
@@ -3460,7 +3589,7 @@ function step5() {
   const a = B.answers;
   const back = Math.round(Math.max(6, a.avg_km) * 0.7);
   const lines = a.injury === "niggle" ? ["A gentler build: about 5% a week, not 10%.", "Easy running only for the first 3 weeks.", "Build more is off. You can change this later."]
-    : a.injury === "back" ? [`Starts at ${back} km a week, below your recent average.`, "Easy running only for the first 3 weeks.", "An easier week every third week."] : [];
+    : a.injury === "back" ? [`Starts at ${D(back)} ${U()} a week, below your recent average.`, "Easy running only for the first 3 weeks.", "An easier week every third week."] : [];
   return heading("Anything hurting?", "The plan builds more gently if something's not right.")
     + `<div class="stack-8" role="radiogroup">${INJURIES.map(([id, t, d]) => `<button type="button" class="b-opt" ${radio(a.injury === id)} data-b="injury" data-v="${id}">${ring(a.injury === id)}<span class="stack-tight" style="gap:3px;min-width:0"><span class="b-opt-t">${t}</span><span class="b-opt-d">${d}</span></span></button>`).join("")}</div>`
     + (lines.length ? `<div class="card b-card" style="gap:8px"><span class="strong">What changes</span>${lines.map((l) => `<span class="b-change">${esc(l)}</span>`).join("")}</div>` : "");
@@ -3502,29 +3631,29 @@ function chart(pv) {
     if (k - lastAt < 3) return "";
     lastAt = k; return m; });
   return `<div class="card b-chart"><div class="b-split" style="align-items:flex-end"><span class="stack-tight" style="gap:2px"><span class="meta">Weekly distance</span>
-      <span class="b-big" style="font-size:22px">${pv.start_km} to ${pv.peak_km} km</span></span><span class="meta" style="font-size:12.5px;text-align:right">Peaks in week ${pv.peak_week}</span></div>
+      <span class="b-big" style="font-size:22px">${D(pv.start_km)} to ${D(pv.peak_km)} ${U()}</span></span><span class="meta" style="font-size:12.5px;text-align:right">Peaks in week ${pv.peak_week}</span></div>
     <div class="b-plot"><div class="b-area">${grid.map((g) => `<span class="b-grid" style="bottom:${y(g)}px"></span>`).join("")}
         <span class="b-now" style="bottom:${y(pv.now_km)}px"></span>
-        <div class="b-bars" id="b-bars" style="grid-template-columns:${cols}">${weeks.map((w, k) => `<button type="button" class="b-bar ${k === sel ? "on" : ""} ${w.race ? "race" : ""}" aria-label="Week ${w.n}, ${w.km} km" aria-pressed="${k === sel}" data-b="week" data-v="${k}">
+        <div class="b-bars" id="b-bars" style="grid-template-columns:${cols}">${weeks.map((w, k) => `<button type="button" class="b-bar ${k === sel ? "on" : ""} ${w.race ? "race" : ""}" aria-label="Week ${w.n}, ${D(w.km)} ${U()}" aria-pressed="${k === sel}" data-b="week" data-v="${k}">
           ${w.race ? `<i class="b-dot ${w.race === "A" ? "a" : "b"}"></i>` : ""}<span style="height:${Math.max(4, y(w.km))}px"></span></button>`).join("")}</div></div>
       <div class="b-axis">${grid.map((g) => `<span style="bottom:${y(g) - 6}px">${g}</span>`).join("")}</div>
       <div class="b-months" style="grid-template-columns:${cols}">${months.map((m) => `<span>${m}</span>`).join("")}</div><span></span>
       <div class="b-phases" style="grid-template-columns:${pv.phases.map((p) => `${p.weeks}fr`).join(" ")}">${pv.phases.map((p) => `<span class="${p.weeks <= 2 ? "tight" : ""}" title="${esc(p.label)}">${esc(p.weeks < 2 ? p.label.slice(0, 2) : p.label)}</span>`).join("")}</div><span></span></div>
-    <div class="legend"><span><i class="b-dash"></i>You now, ${pv.now_km} km</span><span><i class="b-dot a" style="width:7px;height:7px;border-radius:999px"></i>Race week</span><span>Tap a week</span></div></div>`;
+    <div class="legend"><span><i class="b-dash"></i>You now, ${D(pv.now_km)} ${U()}</span><span><i class="b-dot a" style="width:7px;height:7px;border-radius:999px"></i>Race week</span><span>Tap a week</span></div></div>`;
 }
 
 function weekCard(pv) {
   const weeks = pv.weeks, k = B.sel ?? pv.peak_week - 1, w = weeks[k], n = weeks.length;
   const dlt = k ? w.km - weeks[k - 1].km : w.km - pv.now_km;
-  const delta = k === 0 ? (dlt === 0 ? "Same as you run now" : `${dlt > 0 ? "+" : "−"}${Math.abs(dlt)} km on now`)
-    : dlt > 0 ? `+${dlt} km on last week` : dlt < 0 ? `${w.phase === "Taper" ? "Tapering" : "Easier week"}: −${Math.abs(dlt)} km` : "Same as last week";
+  const delta = k === 0 ? (dlt === 0 ? "Same as you run now" : `${dlt > 0 ? "+" : "−"}${D(Math.abs(dlt))} ${U()} on now`)
+    : dlt > 0 ? `+${D(dlt)} ${U()} on last week` : dlt < 0 ? `${w.phase === "Taper" ? "Tapering" : "Easier week"}: −${D(Math.abs(dlt))} ${U()}` : "Same as last week";
   const colour = k && dlt > 4 ? "var(--hard)" : k && dlt < 0 ? "var(--easy)" : "var(--muted)";
   const C = { race: "var(--race)", hard: "var(--hard)", long: "var(--long)", easy: "var(--easy)" };
   return `<div class="card b-wk"><div class="b-wk-nav"><button type="button" class="b-arrow" aria-label="Previous week" data-b="prev" ${k === 0 ? 'aria-disabled="true" style="opacity:.35"' : ""}>${ICON.left()}</button>
       <span class="b-wk-mid"><span class="mono-label" style="font-size:11px;letter-spacing:0.06em">WEEK ${w.n} OF ${n} · ${esc(w.phase.toUpperCase())}</span><span class="b-wk-dates">${esc(w.dates)}</span></span>
       <button type="button" class="b-arrow" aria-label="Next week" data-b="next" ${k === n - 1 ? 'aria-disabled="true" style="opacity:.35"' : ""}>${ICON.right(16)}</button></div>
-    <div class="b-split"><span class="b-big" style="font-size:26px">${w.km} km</span><span class="meta" style="color:${colour};text-align:right">${esc(delta)}</span></div>
-    <div>${w.sessions.map((r) => `<div class="b-sess"><i style="background:${C[r.kind]}"></i><span class="stack-tight" style="gap:1px;min-width:0"><span class="b-sess-type"><span style="color:${C[r.kind]}">${esc(r.type)}</span>${r.day ? `<span class="b-sess-day">${esc(r.day)}</span>` : ""}</span><span class="b-sess-name">${esc(r.name)}</span></span><span class="b-sess-v">${r.km} km</span></div>`).join("")}</div></div>`;
+    <div class="b-split"><span class="b-big" style="font-size:26px">${D(w.km)} ${U()}</span><span class="meta" style="color:${colour};text-align:right">${esc(delta)}</span></div>
+    <div>${w.sessions.map((r) => `<div class="b-sess"><i style="background:${C[r.kind]}"></i><span class="stack-tight" style="gap:1px;min-width:0"><span class="b-sess-type"><span style="color:${C[r.kind]}">${esc(r.type)}</span>${r.day ? `<span class="b-sess-day">${esc(r.day)}</span>` : ""}</span><span class="b-sess-name">${esc(r.name)}</span></span><span class="b-sess-v">${D(r.km)} ${U()}</span></div>`).join("")}</div></div>`;
 }
 
 function whyList(pv) {
@@ -3558,8 +3687,8 @@ function summary() {
   const races = a.open ? `No race · ${GOALS.find((g) => g[0] === a.open_goal)[1]}`
     : a.races.filter((r) => r.tier !== "C").sort((x, y) => x.date.localeCompare(y.date)).map((r) => `${r.name} (${r.tier})`).join(" · ") + (a.goal_time ? ` · goal ${a.goal_time}` : "");
   const amount = (B.plan?.amounts || []).find((o) => o.id === a.amount);
-  const rows = [["1", "Your running", `${a.avg_km} km a week · longest ${a.longest_km} km`], ["2", "Races", races || "None marked"],
-    ["3", "Days", `${a.days} a week · long run ${DOW[a.long_day]}`], ["4", "How much", amount ? amount.t : a.amount === "keep" ? `Around ${a.avg_km} km` : "Build steadily"],
+  const rows = [["1", "Your running", `${D(a.avg_km)} ${U()} a week · longest ${D(a.longest_km)} ${U()}`], ["2", "Races", races || "None marked"],
+    ["3", "Days", `${a.days} a week · long run ${DOW[a.long_day]}`], ["4", "How much", amount ? amount.t : a.amount === "keep" ? `Around ${D(a.avg_km)} ${U()}` : "Build steadily"],
     ["5", "Injuries", INJURIES.find((x) => x[0] === a.injury)[1]], ["6", "Style", STYLE_OPTS.find((x) => x.id === a.style).t]];
   return `<span class="strong">Your plan so far</span><div class="card b-list">${rows.map(([s, l, v], k) => { const n = k + 1, cur = n === now, done = n <= reached && !cur;
     return `<button type="button" class="b-sum ${cur ? "cur" : ""} ${k ? "" : "first"}" data-b="${n <= reached && !cur ? "jump" : ""}" data-v="${s}" ${n > reached ? "disabled" : ""} ${cur ? 'aria-current="step"' : ""}>
@@ -3630,7 +3759,7 @@ function editSheet() {
       <button type="button" class="b-close" aria-label="Close" data-close>${svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>')}</button></div>
     ${[["avg_km", "Weekly average", B.inputs.none ? "A usual week lately" : "Last 4 weeks"], ["longest_km", "Longest recent run", "Last 6 weeks"]].map(([k, l, sub]) => `<div class="b-split" style="align-items:center">
       <span class="stack-tight" style="gap:2px"><span class="strong">${l}</span><span class="meta">${sub}</span></span>
-      <div class="b-stepper"><button type="button" aria-label="Less" data-s="${k}" data-d="-1">−</button><span aria-live="polite">${draft[k]} km</span><button type="button" aria-label="More" data-s="${k}" data-d="1">+</button></div></div>`).join("")}
+      <div class="b-stepper"><button type="button" aria-label="Less" data-s="${k}" data-d="-1">−</button><span aria-live="polite">${D(draft[k])} ${U()}</span><button type="button" aria-label="More" data-s="${k}" data-d="1">+</button></div></div>`).join("")}
     <div class="stack-8"><span class="strong">Running regularly for</span>${seg(LEVELS, draft.level, "level", "small")}</div>
     <span class="meta" style="line-height:1.45">${B.inputs.none ? "Only for this plan. Once Garmin has your runs, the next plan starts from those." : "Only changes this plan. Garmin keeps its own numbers."}</span>
     <button type="button" class="pill tall light" data-save>Save</button>`;
@@ -3639,7 +3768,7 @@ function editSheet() {
     dialog.setAttribute("aria-label", "Adjust your numbers");
     const wire = () => {
       dialog.querySelectorAll("[data-s]").forEach((b) => { b.onclick = () => { const k = b.dataset.s;
-        draft[k] = Math.max(0, Math.min(k === "avg_km" ? 250 : 60, draft[k] + Number(b.dataset.d))); dialog.innerHTML = body(); wire(); dialog.querySelector(`[data-s="${k}"][data-d="${b.dataset.d}"]`).focus(); }; });
+        draft[k] = Math.max(0, Math.min(k === "avg_km" ? 250 : 60, stepKm(draft[k], Number(b.dataset.d)))); dialog.innerHTML = body(); wire(); dialog.querySelector(`[data-s="${k}"][data-d="${b.dataset.d}"]`).focus(); }; });
       dialog.querySelectorAll('[data-b="level"]').forEach((b) => { b.onclick = () => { draft.level = b.dataset.v; dialog.innerHTML = body(); wire(); }; });
       dialog.querySelector("[data-close]").onclick = close;
       dialog.querySelector("[data-save]").onclick = () => { Object.assign(a, draft); saveAnswers(); close(); buildDid("numbers", { typed: B.inputs.none ? "yes" : "no" }); drawBuild(); };
@@ -3657,7 +3786,7 @@ function addRaceSheet() {
     <label class="stack-8"><span class="field-label">Date</span><input class="field" id="race-date" type="date" min="${min}" ${max ? `max="${max}"` : ""}></label>
     <div class="stack-8"><span class="field-label">Distance</span>${seg([...DISTS.map(([id, l]) => [id, l]), ["ultra", "Ultra"]], dist, "dist", "small")}</div>
     <label class="stack-8" id="ultra-km" hidden><span class="field-label">How far</span>
-      <span class="b-km"><input class="field" id="race-km" type="number" inputmode="numeric" min="43" max="250" step="1" value="50"><span class="meta">km</span></span></label>
+      <span class="b-km"><input class="field" id="race-km" type="number" inputmode="numeric" min="${MILES ? 27 : 43}" max="${MILES ? 155 : 250}" step="1" value="${MILES ? 31 : 50}"><span class="meta">${U()}</span></span></label>
     <button type="button" class="pill tall light" data-save>Add it</button>`;
   sheet(body(), (holder, close) => {
     const dialog = holder.querySelector(".sheet");
@@ -3674,11 +3803,11 @@ function addRaceSheet() {
         if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(when)) { toast("Give the race a name and a date."); return; }
         if (when < min || (max && when > max)) { toast(B.inputs.window?.said || "Pick a date from this plan's start to 30 weeks ahead."); return; }
         const ultra = dist === "ultra";
-        const km = ultra ? Math.round(Number(dialog.querySelector("#race-km").value)) : DISTS.find((x) => x[0] === dist)[2];
-        if (ultra && !(km >= 43 && km <= 250)) { toast("An ultra is 43 to 250 km."); return; }
+        const km = ultra ? typedKm(dialog.querySelector("#race-km").value) : DISTS.find((x) => x[0] === dist)[2];
+        if (ultra && !(km >= 43 && km <= 250)) { toast(MILES ? "An ultra is 27 to 155 miles." : "An ultra is 43 to 250 km."); return; }
         const a = B.answers;
         const id = `u${Date.now()}`;
-        a.races.push({ id, name, date: when, km, meta: `${ultra ? `Ultra · ${km} km` : DISTS.find((x) => x[0] === dist)[1]} · added`, tier: km >= 10 ? "B" : "C" });
+        a.races.push({ id, name, date: when, km, meta: `${ultra ? `Ultra · ${D(km)} ${U()}` : DISTS.find((x) => x[0] === dist)[1]} · added`, tier: km >= 10 ? "B" : "C" });
         if (!a.races.some((r) => r.tier === "A") && km >= 10) { a.races.find((r) => r.id === id).tier = "A"; a.open = false; }
         settle(id); saveAnswers(); close(); buildDid("add race", { dist: distOf(km) }); drawBuild(); refreshBuild();
       };
@@ -3823,23 +3952,35 @@ function buildSendView(step) {
 // proposes is a card: nothing reaches Garmin until Confirm.
 const PILOT_KEY = "daash.pilot";
 let CHAT = store.get(PILOT_KEY) === "1";
+// The top bar's Ask the coach question, worded on the server with the others.
+const TOP_COACH_KEY = "daash.coach_q";
+let TOP_COACH = CHAT ? store.get(TOP_COACH_KEY) || "" : "";
 let featuresAsked = false;
 async function askFeatures() {
   if (featuresAsked || !token.access) return;
   featuresAsked = true;
-  let on = false;
-  try { on = !!(await api("features", { ahead: true })).chat; } catch (e) { featuresAsked = false; return; }
-  if (on === CHAT) return;
-  CHAT = on;
+  let f;
+  try { f = await api("features", { ahead: true }); } catch (e) { featuresAsked = false; return; }
+  const on = !!f.chat;
+  const q = on && typeof f.coach?.text === "string" ? f.coach.text : "";
+  if (on === CHAT && q === TOP_COACH) return;
+  CHAT = on; TOP_COACH = q;
   if (on) store.set(PILOT_KEY, "1"); else store.drop(PILOT_KEY);
+  if (q) store.set(TOP_COACH_KEY, q); else store.drop(TOP_COACH_KEY);
   const screen = document.body.dataset.screen;
-  if (!on && screen === "chat") { location.hash = "#/today"; return; }
-  if (["today", "plan", "crew", "you"].includes(screen)) tabs(screen);
+  if (!on && (screen === "chat" || screen === "coach")) { location.hash = "#/today"; return; }
+  // Drawn again, so its Ask buttons match (Ask the coach, or Ask Claude as before).
+  if (["today", "plan", "crew", "you", "session", "run"].includes(screen)) route(true);
 }
 
-const CS = { loaded: false, messages: [], starters: [], busy: false, error: null, last: null, drawn: 0 };
+// draft: what's in the box, kept across redraws. ask: where an Ask the coach question came
+// from and what it's about, sent with it; dropped once the box is emptied. focus: put the
+// cursor in the box at the next draw (after Ask the coach).
+const CS = { loaded: false, messages: [], starters: [], busy: false, error: null, last: null, drawn: 0,
+  draft: "", ask: null, focus: false };
 
 async function showChat() {
+  document.body.dataset.screen = "chat";
   tabs("chat");
   base = "chat";
   if (!CS.loaded) loading(); else drawChat();
@@ -3889,7 +4030,7 @@ function chatMessage(m) {
 function chatLog() {
   const items = CS.messages.map(chatMessage).join("");
   const chips = !CS.messages.length && CS.starters.length
-    ? `<div class="chat-empty stack"><span class="meta">Ask about your training, or start with one of these.</span>
+    ? `<div class="chat-empty stack"><span class="meta">Ask Coach about your training, or start with one of these.</span>
        <div class="chips">${CS.starters.map((s) => `<button type="button" class="pill chip-starter" data-starter="${esc(s)}">${esc(s)}</button>`).join("")}</div></div>` : "";
   const error = CS.error ? `<div class="card amber pad stack-8 chat-error" role="alert"><span>${esc(CS.error.message)}</span>
     ${CS.error.retry ? '<button type="button" class="pill amber-line" data-act="retry">Try again</button>' : ""}</div>` : "";
@@ -3898,23 +4039,44 @@ function chatLog() {
 
 function drawChat() {
   document.body.dataset.screen = "chat";
+  const typing = document.activeElement && document.activeElement.id === "chat-input";
   $("screen").innerHTML = `<div class="chat-wrap">
-    <header class="section-head" style="align-items:center"><div class="stack-tight"><span class="kicker">Pilot · only you can see this</span><h1 class="headline">Chat</h1></div>
-      <button type="button" class="pill" id="chat-new" style="height:36px;font-size:13.5px" ${CS.busy ? "disabled" : ""}>New chat</button></header>
+    <header class="section-head" style="align-items:center"><div class="stack-tight"><span class="kicker">Pilot · only you can see this</span><h1 class="headline">Coach</h1></div>
+      <button type="button" class="pill" id="chat-new" style="height:36px;font-size:13.5px" ${CS.busy ? "disabled" : ""}>New conversation</button></header>
     <div class="chat-log" id="chat-log">${chatLog()}</div>
     <form class="chat-bar" id="chat-form" autocomplete="off"><div class="chat-bar-in">
-      <textarea id="chat-input" class="field" rows="1" maxlength="2000" placeholder="Ask about your training" aria-label="Message"></textarea>
+      <textarea id="chat-input" class="field" rows="1" maxlength="2000" placeholder="Ask about your training" aria-label="Message to Coach"></textarea>
       <button type="submit" class="pill light" id="chat-send" ${CS.busy ? "disabled" : ""}>${CS.busy ? "…" : "Send"}</button></div></form></div>`;
   const input = $("chat-input");
   const grow = () => {
     input.style.height = "auto";
     input.style.height = Math.min(input.scrollHeight, parseFloat(getComputedStyle(input).maxHeight) || 140) + "px";
   };
-  input.addEventListener("input", () => { const near = chatNear(); grow(); if (near) scrollChat(true); });
+  input.addEventListener("input", () => {
+    CS.draft = input.value;
+    if (!input.value.trim()) CS.ask = null;
+    const near = chatNear(); grow(); if (near) scrollChat(true);
+  });
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("chat-form").requestSubmit(); } });
-  $("chat-form").onsubmit = (e) => { e.preventDefault(); const t = input.value.trim(); if (!t || CS.busy) return; input.value = ""; grow(); chatSend(t, false); };
+  $("chat-form").onsubmit = (e) => {
+    e.preventDefault();
+    const t = input.value.trim();
+    if (!t || CS.busy) return;
+    // Still the question Ask the coach put there (edited or added to), or something else
+    // pasted or typed over it: only the first goes as that run's or session's ask.
+    const ask = CS.ask && stillAsked(t, CS.ask.text) ? CS.ask : null;
+    input.value = ""; CS.draft = ""; CS.ask = null; grow();
+    chatSend(t, false, ask);
+  };
   $("chat-new").onclick = chatNew;
   $("chat-log").onclick = chatClick;
+  // What was in the box, or Ask the coach's question: there to edit, not sent.
+  if (CS.draft) { input.value = CS.draft; grow(); }
+  if (CS.loaded && (CS.focus || typing)) {
+    CS.focus = false;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
   scrollChat(true);
 }
 
@@ -3997,7 +4159,7 @@ function chatClick(e) {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.starter) return chatSend(b.dataset.starter, true);
-  if (b.dataset.act === "retry" && CS.last) return chatSend(CS.last.text, CS.last.starter);
+  if (b.dataset.act === "retry" && CS.last) return chatSend(CS.last.text, CS.last.starter, CS.last.ask);
   if (b.dataset.act === "confirm" || b.dataset.act === "decline") return chatAction(Number(b.dataset.id), b.dataset.act);
   if (b.dataset.fb) return chatFeedback(Number(b.dataset.id), b.dataset.fb);
 }
@@ -4023,15 +4185,18 @@ function sseEvent(raw) {
   try { return { event, data: JSON.parse(data.join("\n") || "{}") }; } catch { return { event, data: {} }; }
 }
 
-async function chatSend(text, starter) {
+async function chatSend(text, starter, ask) {
   if (CS.busy) return;
-  CS.busy = true; CS.error = null; CS.last = { text, starter };
+  CS.busy = true; CS.error = null; CS.last = { text, starter, ask };
   const mine = { id: "u" + Date.now(), role: "user", text, local: true };
   const live = { id: "a" + Date.now(), role: "assistant", text: "", status: "streaming", label: "Thinking", local: true };
   CS.messages.push(mine, live);
   drawLog(); scrollChat();
   try {
-    const res = await chatPost("chat/send", { text, starter: !!starter });
+    // From Ask the coach: where it was asked and what it's about, so the server counts it
+    // (chat_message_sent, source "ask") and the Coach finds the right run or session.
+    const res = await chatPost("chat/send", { text, starter: !!starter,
+      ...(ask ? { source: "ask", where: ask.where, ...(ask.context ? { context: ask.context } : {}) } : {}) });
     if (!res.ok || !(res.headers.get("content-type") || "").includes("event-stream") || !res.body) {
       const b = await res.json().catch(() => ({}));
       const err = new Error(b.error || "Daash didn't answer. Try again in a moment.");
@@ -4151,7 +4316,8 @@ async function route(stay) {
   if (screen === "plan") return showPlan(arg === "block" ? "block" : "week", params);
   if (screen === "crew") return showCrew(params);
   if (screen === "you") return showYou();
-  if (screen === "chat") {
+  // #/coach is the same screen, by its name in the pilot.
+  if (screen === "chat" || screen === "coach") {
     if (CHAT) return showChat();
     // Not on for this person: Today, with nothing left in the address to say Chat exists.
     history.replaceState(null, "", "/app/#/today");

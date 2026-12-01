@@ -2558,10 +2558,11 @@ async def _activity_details(activity_id: int, together: bool = False) -> dict[st
     lap_rows = [_summarise_lap(lap, i, ride) for i, lap in enumerate(laps, start=1)]
     planned, workout = (None, None) if ride else await _planned_and_workout(activity_id)
     device = await _device_name(flat)
+    miles = await _in_miles()
     return _with_share_image(drop_empty(
         {
             "activity_id": activity_id,
-            "card": None if ride else _run_card(activity_id, planned, workout, laps, recording),
+            "card": None if ride else _run_card(activity_id, planned, workout, laps, recording, miles),
             "summary": _with_device(_with_power(_summarise_activity(flat), around.get("first", {}).pop("power", None)), device) or None,
             **around.get("first", {}),
             "hr_zones": hr_zones(zones),
@@ -2609,7 +2610,7 @@ async def _planned_and_workout(activity_id: Any) -> tuple[dict[str, Any] | None,
 
 
 def _run_card(activity_id: Any, planned: dict[str, Any] | None, workout: dict[str, Any] | None,
-              laps: Any, recording: Any) -> dict[str, Any] | None:
+              laps: Any, recording: Any, miles: bool = False) -> dict[str, Any] | None:
     """What the run card adds to a run's answer: the planned session's type,
     name and week, the verdict the app's run screen gives, and the app's link.
     Only where the card is drawn (run_card_on); nothing more is read."""
@@ -2625,6 +2626,8 @@ def _run_card(activity_id: Any, planned: dict[str, Any] | None, workout: dict[st
         extra = result.get("extra")
         if verdict and extra and not verdict.startswith("Ran "):
             verdict = f"Ran {extra['extra_km']:g} km longer than planned. {verdict}"
+        if verdict and miles:
+            verdict = share.miles_text(verdict)
     except Exception:  # noqa: BLE001 - the card draws without its verdict
         log.debug("run verdict failed", exc_info=True)
     week = (planned or {}).get("w") or [None, None]

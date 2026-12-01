@@ -1,0 +1,696 @@
+{
+ "a": {
+  "activity_id": 9097,
+  "date": "2026-11-24",
+  "kicker": "TUE 24 NOV · 06:33 · EASY",
+  "name": "6.5 mi easy + strides",
+  "planned_line": "Planned about 4.9 mi · ran 1.6 mi extra",
+  "type": "easy",
+  "type_label": "Easy",
+  "colour": "easy",
+  "credit": "Garmin Forerunner 965",
+  "assistant": "Claude",
+  "ask": {
+   "claude": "https://claude.ai/new?q=x",
+   "chatgpt": "https://chatgpt.com/?q=x"
+  },
+  "verdict": "Stayed easy all the way. HR 110⁠–⁠132, never above your 120⁠–⁠145 easy range.",
+  "short": "6.5 mi at 8:19 /mi",
+  "stats": [
+   {
+    "v": "6.5",
+    "l": "mi"
+   },
+   {
+    "v": "53:46",
+    "l": "time"
+   },
+   {
+    "v": "8:19",
+    "l": "/mi avg"
+   },
+   {
+    "v": "123",
+    "l": "bpm avg",
+    "plan": "120–145 easy range"
+   }
+  ],
+  "splits": [
+   {
+    "km": "1",
+    "time": "8:30",
+    "seconds": 510,
+    "pace": "8:30",
+    "hr": 113
+   },
+   {
+    "km": "2",
+    "time": "8:19",
+    "seconds": 499,
+    "pace": "8:19",
+    "hr": 120
+   },
+   {
+    "km": "3",
+    "time": "8:13",
+    "seconds": 493,
+    "pace": "8:13",
+    "hr": 124
+   },
+   {
+    "km": "4",
+    "time": "8:07",
+    "seconds": 487,
+    "pace": "8:07",
+    "hr": 124
+   },
+   {
+    "km": "5",
+    "time": "8:05",
+    "seconds": 485,
+    "pace": "8:05",
+    "hr": 127
+   },
+   {
+    "km": "6",
+    "time": "7:59",
+    "seconds": 479,
+    "pace": "7:59",
+    "hr": 129
+   },
+   {
+    "km": "0.5",
+    "time": "4:33",
+    "seconds": 273,
+    "pace": "9:35",
+    "hr": 132,
+    "partial": true
+   }
+  ],
+  "km": 6.5,
+  "seconds": 3226,
+  "chart": {
+   "mode": "km",
+   "parts": [
+    {
+     "k": "km",
+     "s": 510,
+     "p": 510,
+     "hr": 113,
+     "label": "1"
+    },
+    {
+     "k": "km",
+     "s": 499,
+     "p": 499,
+     "hr": 120,
+     "label": "2"
+    },
+    {
+     "k": "km",
+     "s": 493,
+     "p": 493,
+     "hr": 124,
+     "label": "3"
+    },
+    {
+     "k": "km",
+     "s": 487,
+     "p": 487,
+     "hr": 124,
+     "label": "4"
+    },
+    {
+     "k": "km",
+     "s": 485,
+     "p": 485,
+     "hr": 127,
+     "label": "5"
+    },
+    {
+     "k": "km",
+     "s": 479,
+     "p": 479,
+     "hr": 129,
+     "label": "6"
+    },
+    {
+     "k": "km",
+     "s": 273,
+     "p": 575,
+     "hr": 132,
+     "label": "0.5"
+    },
+    {
+     "k": "stride",
+     "at": 5.7,
+     "s": 18,
+     "p": 362,
+     "hr": 117
+    },
+    {
+     "k": "stride",
+     "at": 5.85,
+     "s": 22,
+     "p": 354,
+     "hr": 130
+    },
+    {
+     "k": "stride",
+     "at": 5.97,
+     "s": 23,
+     "p": 370,
+     "hr": 138
+    },
+    {
+     "k": "stride",
+     "at": 6.25,
+     "s": 24,
+     "p": 351,
+     "hr": 132
+    },
+    {
+     "k": "stride",
+     "at": 6.34,
+     "s": 20,
+     "p": 322,
+     "hr": 124
+    },
+    {
+     "k": "stride",
+     "at": 6.44,
+     "s": 27,
+     "p": 362,
+     "hr": 122
+    }
+   ],
+   "strides": "6 × strides",
+   "total_km": 6.5,
+   "plan_ends": 5,
+   "plan_km": 4.908832418674939,
+   "band": {
+    "kind": "hr",
+    "lo": 120,
+    "hi": 145,
+    "text": "120–145"
+   }
+  }
+ },
+ "b": {
+  "activity_id": 9098,
+  "date": "2026-11-24",
+  "kicker": "WED 11 NOV · 07:02 · EASY",
+  "name": "10km easy + strides",
+  "planned_line": null,
+  "type": "easy",
+  "type_label": "Easy",
+  "colour": "easy",
+  "credit": "Garmin Forerunner 965",
+  "assistant": "Claude",
+  "ask": {
+   "claude": "https://claude.ai/new?q=x",
+   "chatgpt": "https://chatgpt.com/?q=x"
+  },
+  "verdict": "Stayed easy all the way. HR 111⁠–⁠137, never above your 120⁠–⁠145 easy range.",
+  "short": "6.3 mi at 7:58 /mi",
+  "stats": [
+   {
+    "v": "6.3",
+    "l": "mi"
+   },
+   {
+    "v": "50:23",
+    "l": "time"
+   },
+   {
+    "v": "7:58",
+    "l": "/mi avg"
+   },
+   {
+    "v": "128",
+    "l": "bpm avg",
+    "plan": "120–145 easy range"
+   }
+  ],
+  "planned_and_run": [
+   {
+    "label": "Run",
+    "kind": "interval",
+    "note": "5.9 mi",
+    "target": "120–145 bpm",
+    "pace": "8:00",
+    "hr": 126
+   },
+   {
+    "label": "Strides",
+    "kind": "strides",
+    "note": "6 × 20 s · 5:15–7:05",
+    "pace": "5:48",
+    "hr": 134,
+    "spark": [
+     197,
+     220,
+     221,
+     196,
+     264,
+     213
+    ]
+   }
+  ],
+  "matched": true,
+  "splits": [
+   {
+    "km": "1",
+    "time": "8:25",
+    "seconds": 505,
+    "pace": "8:25",
+    "hr": 115
+   },
+   {
+    "km": "2",
+    "time": "7:56",
+    "seconds": 476,
+    "pace": "7:56",
+    "hr": 124
+   },
+   {
+    "km": "3",
+    "time": "7:55",
+    "seconds": 475,
+    "pace": "7:55",
+    "hr": 128
+   },
+   {
+    "km": "4",
+    "time": "7:53",
+    "seconds": 473,
+    "pace": "7:53",
+    "hr": 132
+   },
+   {
+    "km": "5",
+    "time": "7:51",
+    "seconds": 471,
+    "pace": "7:51",
+    "hr": 132
+   },
+   {
+    "km": "0.5",
+    "time": "4:23",
+    "seconds": 263,
+    "pace": "7:59",
+    "hr": 130,
+    "partial": true
+   },
+   {
+    "km": "Strides",
+    "time": "2:00",
+    "seconds": 120,
+    "pace": "5:48 (6 × 20 s)",
+    "fastest": "5:16",
+    "hr": 134,
+    "strides": true
+   },
+   {
+    "km": "Recoveries",
+    "time": "4:00",
+    "seconds": 240,
+    "pace": "4:00 for 0.4 mi",
+    "hr": 138,
+    "rest": true
+   }
+  ],
+  "km": 6.3,
+  "seconds": 3023,
+  "chart": {
+   "mode": "km",
+   "parts": [
+    {
+     "k": "km",
+     "s": 505,
+     "p": 505,
+     "hr": 115,
+     "label": "1"
+    },
+    {
+     "k": "km",
+     "s": 476,
+     "p": 476,
+     "hr": 124,
+     "label": "2"
+    },
+    {
+     "k": "km",
+     "s": 475,
+     "p": 475,
+     "hr": 128,
+     "label": "3"
+    },
+    {
+     "k": "km",
+     "s": 473,
+     "p": 473,
+     "hr": 132,
+     "label": "4"
+    },
+    {
+     "k": "km",
+     "s": 471,
+     "p": 471,
+     "hr": 132,
+     "label": "5"
+    },
+    {
+     "k": "km",
+     "s": 473,
+     "p": 473,
+     "hr": 133,
+     "label": "6"
+    },
+    {
+     "k": "km",
+     "s": 150,
+     "p": 448,
+     "hr": 137,
+     "label": "0.3"
+    },
+    {
+     "k": "stride",
+     "at": 5.58,
+     "s": 20,
+     "p": 317,
+     "hr": 141
+    },
+    {
+     "k": "stride",
+     "at": 5.76,
+     "s": 20,
+     "p": 354,
+     "hr": 133
+    },
+    {
+     "k": "stride",
+     "at": 5.9,
+     "s": 20,
+     "p": 356,
+     "hr": 129
+    },
+    {
+     "k": "stride",
+     "at": 6.03,
+     "s": 20,
+     "p": 315,
+     "hr": 134
+    },
+    {
+     "k": "stride",
+     "at": 6.18,
+     "s": 20,
+     "p": 425,
+     "hr": 135
+    },
+    {
+     "k": "stride",
+     "at": 6.31,
+     "s": 20,
+     "p": 343,
+     "hr": 133
+    }
+   ],
+   "strides": "6 × strides",
+   "total_km": 6.3,
+   "band": {
+    "kind": "hr",
+    "lo": 120,
+    "hi": 145,
+    "text": "120–145"
+   }
+  }
+ },
+ "c": {
+  "activity_id": 9099,
+  "date": "2026-11-24",
+  "kicker": "SAT 21 NOV · 08:10 · RUN",
+  "name": "Tower Hamlets Running",
+  "planned_line": null,
+  "type": "run",
+  "type_label": "Run",
+  "colour": "easy",
+  "credit": "Garmin Forerunner 965",
+  "assistant": "Claude",
+  "ask": {
+   "claude": "https://claude.ai/new?q=x",
+   "chatgpt": "https://chatgpt.com/?q=x"
+  },
+  "verdict": "4.6 mi at 8:35 /mi, heart rate averaging 128.",
+  "short": "4.6 mi at 8:35 /mi",
+  "stats": [
+   {
+    "v": "4.6",
+    "l": "mi"
+   },
+   {
+    "v": "39:31",
+    "l": "time"
+   },
+   {
+    "v": "8:35",
+    "l": "/mi avg"
+   },
+   {
+    "v": "128",
+    "l": "bpm avg"
+   }
+  ],
+  "splits": [
+   {
+    "km": "1",
+    "time": "8:46",
+    "seconds": 526,
+    "pace": "8:46",
+    "hr": 120
+   },
+   {
+    "km": "2",
+    "time": "8:34",
+    "seconds": 514,
+    "pace": "8:34",
+    "hr": 127
+   },
+   {
+    "km": "3",
+    "time": "8:32",
+    "seconds": 512,
+    "pace": "8:32",
+    "hr": 130
+   },
+   {
+    "km": "4",
+    "time": "8:30",
+    "seconds": 510,
+    "pace": "8:30",
+    "hr": 131
+   },
+   {
+    "km": "0.6",
+    "time": "5:09",
+    "seconds": 309,
+    "pace": "8:26",
+    "hr": 134,
+    "partial": true
+   }
+  ],
+  "km": 4.6,
+  "seconds": 2371,
+  "chart": {
+   "mode": "km",
+   "parts": [
+    {
+     "k": "km",
+     "s": 526,
+     "p": 526,
+     "hr": 120,
+     "label": "1"
+    },
+    {
+     "k": "km",
+     "s": 514,
+     "p": 514,
+     "hr": 127,
+     "label": "2"
+    },
+    {
+     "k": "km",
+     "s": 512,
+     "p": 512,
+     "hr": 130,
+     "label": "3"
+    },
+    {
+     "k": "km",
+     "s": 510,
+     "p": 510,
+     "hr": 131,
+     "label": "4"
+    },
+    {
+     "k": "km",
+     "s": 309,
+     "p": 506,
+     "hr": 134,
+     "label": "0.6"
+    }
+   ],
+   "total_km": 4.6
+  }
+ },
+ "d": {
+  "activity_id": 9100,
+  "date": "2026-11-24",
+  "kicker": "THU 19 NOV · 18:20 · EASY",
+  "name": "12km easy",
+  "planned_line": null,
+  "type": "easy",
+  "type_label": "Easy",
+  "colour": "easy",
+  "credit": "Garmin Forerunner 965",
+  "assistant": "Claude",
+  "ask": {
+   "claude": "https://claude.ai/new?q=x",
+   "chatgpt": "https://chatgpt.com/?q=x"
+  },
+  "verdict": "Easy effort held all the way. HR 121⁠–⁠138, inside your easy range.",
+  "short": "5.7 mi at 8:08 /mi",
+  "stats": [
+   {
+    "v": "5.7",
+    "l": "mi"
+   },
+   {
+    "v": "46:00",
+    "l": "time"
+   },
+   {
+    "v": "8:08",
+    "l": "/mi avg"
+   },
+   {
+    "v": "133",
+    "l": "bpm avg",
+    "plan": "120–145 easy range"
+   }
+  ],
+  "planned_and_run": [
+   {
+    "label": "Run",
+    "kind": "interval",
+    "note": "7.5 mi",
+    "target": "120–145 bpm",
+    "pace": "8:08",
+    "hr": 133
+   }
+  ],
+  "matched": true,
+  "splits": [
+   {
+    "km": "1",
+    "time": "8:18",
+    "seconds": 498,
+    "pace": "8:18",
+    "hr": 124
+   },
+   {
+    "km": "2",
+    "time": "8:08",
+    "seconds": 488,
+    "pace": "8:08",
+    "hr": 131
+   },
+   {
+    "km": "3",
+    "time": "8:07",
+    "seconds": 487,
+    "pace": "8:07",
+    "hr": 134
+   },
+   {
+    "km": "4",
+    "time": "8:05",
+    "seconds": 485,
+    "pace": "8:05",
+    "hr": 135
+   },
+   {
+    "km": "5",
+    "time": "8:02",
+    "seconds": 482,
+    "pace": "8:02",
+    "hr": 137
+   },
+   {
+    "km": "0.7",
+    "time": "5:20",
+    "seconds": 320,
+    "pace": "8:09",
+    "hr": 137,
+    "partial": true
+   }
+  ],
+  "km": 5.7,
+  "seconds": 2760,
+  "chart": {
+   "mode": "km",
+   "parts": [
+    {
+     "k": "km",
+     "s": 498,
+     "p": 498,
+     "hr": 124,
+     "label": "1"
+    },
+    {
+     "k": "km",
+     "s": 488,
+     "p": 488,
+     "hr": 131,
+     "label": "2"
+    },
+    {
+     "k": "km",
+     "s": 487,
+     "p": 487,
+     "hr": 134,
+     "label": "3"
+    },
+    {
+     "k": "km",
+     "s": 485,
+     "p": 485,
+     "hr": 135,
+     "label": "4"
+    },
+    {
+     "k": "km",
+     "s": 482,
+     "p": 482,
+     "hr": 137,
+     "label": "5"
+    },
+    {
+     "k": "km",
+     "s": 320,
+     "p": 489,
+     "hr": 137,
+     "label": "0.7"
+    }
+   ],
+   "total_km": 5.7,
+   "band": {
+    "kind": "hr",
+    "lo": 120,
+    "hi": 145,
+    "text": "120–145"
+   }
+  }
+ }
+}

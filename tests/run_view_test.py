@@ -285,11 +285,62 @@ r = analysis.analyse(None, ON, "easy", None, story=True)
 check("a run with no plan keeps its plain verdict: there's no range to judge it by",
       not r["verdict"].startswith(("Effort", "Stayed", "Easy effort")) and not (r.get("chart") or {}).get("band"), r["verdict"])
 
+print("The run screen for a person on miles (Nov 30)")
+import json  # noqa: E402
+from garmin_mcp import units  # noqa: E402
+
+for label, args in (("a threshold session", (THRESHOLD, THRESHOLD_LAPS, "threshold")),
+                    ("an easy run with strides", (EASY, {"lapDTOs": EASY_LAPS}, "easy"))):
+    in_km = analysis.analyse(*args, story=True)
+    token = units.use(True)
+    try:
+        in_mi = analysis.analyse(*args, story=True)
+    finally:
+        units.reset(token)
+    again = analysis.analyse(*args, story=True)
+    check(f"{label}: the flag is reset, so the next run is in km again", again["km"] == in_km["km"] and again["stats"] == in_km["stats"])
+    check(f"{label}: the distance is in miles", abs(in_mi["km"] - in_km["km"] / 1.609344) < 0.06 and in_mi["stats"][0]["l"] == "mi",
+          f"{in_km['km']} -> {in_mi['km']}")
+    pace_tile = next(t for t in in_mi["stats"] if t["l"].startswith("/mi"))
+    km_tile = next(t for t in in_km["stats"] if t["l"].startswith("/km"))
+    secs = lambda text: int(text.split(":")[0]) * 60 + int(text.split(":")[1])  # noqa: E731
+    check(f"{label}: the pace tile is per mile, to the second", abs(secs(pace_tile["v"]) - secs(km_tile["v"]) * 1.609344) <= 1.5,
+          f"{km_tile['v']} -> {pace_tile['v']}")
+    check(f"{label}: the splits are by the mile, and their times still add up to the run's",
+          len(in_mi["splits"]) < len(in_km["splits"])
+          and sum(r["seconds"] for r in in_mi["splits"] if not r.get("rest") and not r.get("strides"))
+          == sum(r["seconds"] for r in in_km["splits"] if not r.get("rest") and not r.get("strides")),
+          f"{len(in_km['splits'])} km splits, {len(in_mi['splits'])} mile splits")
+    first_mi = in_mi["splits"][0]
+    check(f"{label}: a whole mile's pace is its time, since it is one mile", abs(secs(first_mi["pace"]) - first_mi["seconds"]) <= 1,
+          str(first_mi))
+    check(f"{label}: the chart's total is the run's distance in miles",
+          in_mi["chart"].get("total_km") is None or abs(in_mi["chart"]["total_km"] - in_mi["km"]) < 0.06,
+          str(in_mi["chart"].get("total_km")))
+    check(f"{label}: what was decided is the same in either unit (verdict, matching)",
+          in_mi["verdict"] == in_km["verdict"] and in_mi.get("matched") == in_km.get("matched"))
+    check(f"{label}: nothing drawn still says per km",
+          "/km" not in json.dumps({k: in_mi.get(k) for k in ("stats", "splits", "chart", "planned_and_run")}, ensure_ascii=False),
+          json.dumps(in_mi["chart"], ensure_ascii=False)[:200])
+rep_run = analysis.analyse(THRESHOLD, THRESHOLD_LAPS, "threshold", story=True)
+token = units.use(True)
+try:
+    rep_mi = analysis.analyse(THRESHOLD, THRESHOLD_LAPS, "threshold", story=True)
+finally:
+    units.reset(token)
+check("the reps' target band and caption are per mile too: 3:58-4:08 is 6:23-6:39",
+      rep_mi["chart"]["band"]["text"] == "6:23\u20136:39" and rep_mi["chart"]["caption"] == "All three reps inside the target: 6:31, 6:32 and 6:32.",
+      str(rep_mi["chart"]["band"]) + rep_mi["chart"]["caption"])
+check("and in km they are as they were", rep_run["chart"]["band"]["text"] == "3:58\u20134:08")
+
 print("The browser test's four runs are what this code answers")
 import json  # noqa: E402
 import run_screens  # noqa: E402
 check("tests/fixtures/run_screens.json is up to date (python tests/run_screens.py rewrites it)",
       json.loads(run_screens.FIXTURE.read_text()) == json.loads(json.dumps(run_screens.screens(), ensure_ascii=False)))
+
+check("tests/fixtures/run_screens_miles.json is up to date too",
+      json.loads(run_screens.FIXTURE_MILES.read_text()) == json.loads(json.dumps(run_screens.screens_miles(), ensure_ascii=False)))
 
 print()
 if FAILED:

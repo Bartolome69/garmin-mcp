@@ -164,6 +164,8 @@ reads = []
 
 def as_person(token, fn, *args):
     reads.append(getattr(fn, "__name__", "?"))
+    if fn is hosted.server_mod._in_miles:  # this account is in km; notifications are converted only for miles
+        return False
     if fn is hosted.app_routes.heads_up_payload:
         return {"date": args[0], "name": planned[args[0]], "stats": [{"v": "8", "u": "km"}]} if args[0] in planned else None
     if fn is hosted.app_routes.run_payload:
