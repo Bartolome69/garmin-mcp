@@ -1,0 +1,713 @@
+{
+ "id": "race_week_shakeout",
+ "intent": "Race week: an easy shakeout with strides three days before the goal 10k, heart rate low, readiness good.",
+ "today": "2026-12-03",
+ "question": "How did my run on Thu 3 Dec (Shakeout 5 km + strides) go against the plan?",
+ "ask": {
+  "where": "run",
+  "context": {
+   "activity_id": 910000007,
+   "date": "2026-12-03"
+  }
+ },
+ "tools": {
+  "get_plan": {
+   "current_plan": {
+    "label": "CT",
+    "name": "City 10k",
+    "starts": "2026-09-28",
+    "ends": "2026-12-06",
+    "weeks_total": 10,
+    "week": 10,
+    "goal": "10k, 41:30, 6 December",
+    "method": "Three easy days, one quality day, one long run a week"
+   },
+   "source": "calendar",
+   "phases": [
+    {
+     "label": "Base",
+     "from_week": 1,
+     "to_week": 3,
+     "short": "Base weeks 1-3"
+    },
+    {
+     "label": "Build",
+     "from_week": 4,
+     "to_week": 6,
+     "short": "Build weeks 4-6"
+    },
+    {
+     "label": "Peak",
+     "from_week": 7,
+     "to_week": 9,
+     "short": "Peak weeks 7-9"
+    },
+    {
+     "label": "Taper",
+     "from_week": 10,
+     "to_week": 10,
+     "short": "Taper weeks 10-10"
+    }
+   ],
+   "races": [
+    {
+     "name": "City 10k",
+     "distance_km": 10.0,
+     "target": "41:30",
+     "date": "2026-12-06",
+     "week": 10,
+     "day": 6,
+     "tier": "goal"
+    }
+   ],
+   "this_week": {
+    "planned": 32.5,
+    "done": 19.6,
+    "unit": "km",
+    "to_go": 12.9
+   },
+   "starts": "2026-09-28",
+   "ends": "2026-12-06",
+   "sessions_total": 6,
+   "completed": 4,
+   "missed": 0,
+   "remaining": 2,
+   "next_session": {
+    "date": "2026-12-05",
+    "day": "Sat",
+    "name": "Shakeout 3 km · CT",
+    "type": "easy",
+    "sport": "run",
+    "kind": "run",
+    "status": "ahead",
+    "workout_id": 880000004,
+    "schedule_id": 770000004,
+    "planned_km": 3
+   },
+   "completion_percent": 100,
+   "review": {
+    "this_week_remaining": [
+     "Shakeout 3 km · CT",
+     "City 10k · CT"
+    ]
+   },
+   "for_the_assistant": "Answer in a sentence or two; the card is drawn for the user.",
+   "app": "https://example.invalid/app/#/plan",
+   "_card": "plan",
+   "how_to_adapt": "To move a session: unschedule_workout with its schedule_id, then schedule_workout.",
+   "weeks": [
+    {
+     "week": 9,
+     "starts": "2026-11-23",
+     "sessions": [
+      {
+       "date": "2026-11-27",
+       "day": "Fri",
+       "name": "Easy run 8 km · CT",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000071,
+       "actual_km": 8.0,
+       "actual_pace": "5:25 /km",
+       "actual_bpm": 138,
+       "workout_id": 880000002,
+       "schedule_id": 770000002,
+       "planned_km": 8
+      }
+     ],
+     "done": 1,
+     "missed": 0,
+     "planned": 1,
+     "current": false,
+     "planned_km": 8,
+     "run_km": 8.0
+    },
+    {
+     "week": 10,
+     "starts": "2026-11-30",
+     "sessions": [
+      {
+       "date": "2026-11-30",
+       "day": "Mon",
+       "name": "Tempo 2 x 2 km · CT",
+       "type": "threshold",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000072,
+       "actual_km": 8.0,
+       "actual_pace": "5:00 /km",
+       "actual_bpm": 152,
+       "workout_id": 880000001,
+       "schedule_id": 770000001,
+       "planned_km": 8
+      },
+      {
+       "date": "2026-12-02",
+       "day": "Wed",
+       "name": "Easy run 6 km · CT",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000073,
+       "actual_km": 6.0,
+       "actual_pace": "5:30 /km",
+       "actual_bpm": 135,
+       "workout_id": 880000003,
+       "schedule_id": 770000003,
+       "planned_km": 6
+      },
+      {
+       "date": "2026-12-03",
+       "day": "Thu",
+       "name": "Shakeout 5 km + strides · CT",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000007,
+       "actual_km": 5.6,
+       "actual_pace": "5:36 /km",
+       "actual_bpm": 128,
+       "workout_id": 880000700,
+       "schedule_id": 770000006,
+       "planned_km": 5.5
+      },
+      {
+       "date": "2026-12-05",
+       "day": "Sat",
+       "name": "Shakeout 3 km · CT",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000004,
+       "schedule_id": 770000004,
+       "planned_km": 3
+      },
+      {
+       "date": "2026-12-06",
+       "day": "Sun",
+       "name": "City 10k · CT",
+       "type": "race",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000005,
+       "schedule_id": 770000005,
+       "planned_km": 10
+      }
+     ],
+     "done": 3,
+     "missed": 0,
+     "planned": 5,
+     "current": true,
+     "planned_km": 32.5,
+     "run_km": 19.6
+    }
+   ]
+  },
+  "get_activities": {
+   "count": 2,
+   "activities": [
+    {
+     "activity_id": 910000007,
+     "name": "Shakeout 5 km + strides",
+     "type": "running",
+     "start_local": "2026-12-03 08:00:00",
+     "distance_km": 5.5,
+     "duration": "30m 42s",
+     "pace_per_km": "5:35 /km",
+     "heart_rate": {
+      "average_bpm": 128,
+      "max_bpm": 140
+     }
+    },
+    {
+     "activity_id": 910000073,
+     "name": "Easy run 6 km",
+     "type": "running",
+     "start_local": "2026-12-02 07:40:00",
+     "distance_km": 6.0,
+     "duration": "33m 00s",
+     "pace_per_km": "5:30 /km",
+     "heart_rate": {
+      "average_bpm": 135,
+      "max_bpm": 147
+     }
+    }
+   ]
+  },
+  "get_readiness": {
+   "date": "2026-12-03",
+   "readiness": {
+    "score": 82.0,
+    "level": "High",
+    "message": "READY",
+    "recovery_time_hours": 5.0,
+    "factors": {
+     "sleep": "Good"
+    }
+   },
+   "training_status": {
+    "status": "Peaking",
+    "acute_chronic_ratio": 1.05,
+    "ratio_status": "Optimal"
+   },
+   "hrv": {
+    "last_night_ms": 60.0,
+    "weekly_avg_ms": 58.0,
+    "balanced_range_ms": [
+     48.0,
+     64.0
+    ],
+    "status": "Balanced"
+   },
+   "resting_hr": {
+    "today": 46,
+    "seven_day_avg": 47
+   },
+   "sleep": {
+    "score": 86,
+    "total": "8h 00m 00s",
+    "overnight_hrv_ms": 60.0
+   },
+   "how_to_read": "Readiness is Garmin's own 0-100 call for today. Acute/chronic ratio near 1.0 is steady; above ~1.3 is a spike, below ~0.8 is undertraining. HRV below the balanced range with high stress and short sleep is the classic 'make today easy' pattern. Missing fields mean the watch was not worn overnight or the account's device does not report them."
+  },
+  "get_fitness": {
+   "race_predictions": {
+    "5k": {
+     "time": "19m 40s"
+    },
+    "10k": {
+     "time": "41m 10s"
+    },
+    "half_marathon": {
+     "time": "1h 31m 20s"
+    },
+    "marathon": {
+     "time": "3h 12m 00s"
+    }
+   },
+   "race_predictions_as_of": "2026-11-27",
+   "lactate_threshold": {
+    "heart_rate_bpm": 168,
+    "pace_per_km": "4:05 /km"
+   },
+   "vo2max": 54.0,
+   "zones": {
+    "heart_rate": {
+     "max_hr": 188,
+     "resting_hr": 48,
+     "zones": [
+      {
+       "zone": 1,
+       "bpm": [
+        95,
+        130
+       ]
+      },
+      {
+       "zone": 2,
+       "bpm": [
+        131,
+        150
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "get_activity_details": {
+   "activity_id": 910000007,
+   "summary": {
+    "activity_id": 910000007,
+    "name": "Shakeout 5 km + strides",
+    "type": "running",
+    "start_local": "2026-12-03 08:00:00",
+    "location": "Riverside",
+    "distance_km": 5.62,
+    "duration": "31m 27s",
+    "duration_seconds": 1887.0,
+    "moving_time": "31m 27s",
+    "pace_per_km": "5:36 /km",
+    "pace_per_mile": "9:00 /mi",
+    "avg_speed_kmh": 10.72,
+    "heart_rate": {
+     "average_bpm": 128.0,
+     "max_bpm": 152.0
+    },
+    "calories": 348.0,
+    "elevation_gain_m": 39.0,
+    "avg_cadence_spm": 172.0,
+    "training_effect": {
+     "aerobic": 3.1,
+     "anaerobic": 1.2
+    },
+    "vo2max": 54.0
+   },
+   "weather": {
+    "conditions": "Clear",
+    "temperature_c": 7.0,
+    "feels_like_c": 5.0,
+    "dew_point_c": 3.0,
+    "humidity_pct": 70.0,
+    "wind_kmh": 9,
+    "gusts_kmh": 14,
+    "wind_from": "SW",
+    "station": "Riverside station"
+   },
+   "shoes": {
+    "name": "Daily trainer",
+    "total_km": 412
+   },
+   "hr_zones": [
+    {
+     "zone": 1,
+     "time": "3m 00s"
+    },
+    {
+     "zone": 2,
+     "time": "28m 00s"
+    },
+    {
+     "zone": 3,
+     "time": "12m 00s"
+    },
+    {
+     "zone": 4,
+     "time": "5m 00s"
+    },
+    {
+     "zone": 5,
+     "time": "1m 00s"
+    }
+   ],
+   "easy_check": {
+    "verdict": "easy",
+    "against": "its 135 bpm cap",
+    "over_share_pct": 0,
+    "from_km": null,
+    "detail": null,
+    "note": "Whether this easy session was run easy, against its own target. When the verdict is too_hard, say so in one plain line after the rest of the answer, with the figure (how much of it ran over and from where), and why it matters in a few words: easy days kept easy leave the legs for the hard ones. Don't lecture, and don't change the plan unless they ask. When it's easy, leave it unsaid unless they ask."
+   },
+   "splits_count": 12,
+   "splits": [
+    {
+     "split": 1,
+     "distance_km": 1.0,
+     "duration": "5m 45s",
+     "pace_per_km": "5:45 /km",
+     "avg_hr": 122.0,
+     "max_hr": 128.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 2,
+     "distance_km": 1.0,
+     "duration": "5m 40s",
+     "pace_per_km": "5:40 /km",
+     "avg_hr": 126.0,
+     "max_hr": 132.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 3,
+     "distance_km": 1.0,
+     "duration": "5m 38s",
+     "pace_per_km": "5:38 /km",
+     "avg_hr": 128.0,
+     "max_hr": 134.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 4,
+     "distance_km": 1.0,
+     "duration": "5m 36s",
+     "pace_per_km": "5:36 /km",
+     "avg_hr": 129.0,
+     "max_hr": 135.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 5,
+     "distance_km": 1.0,
+     "duration": "5m 35s",
+     "pace_per_km": "5:35 /km",
+     "avg_hr": 130.0,
+     "max_hr": 136.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 6,
+     "intensity": "interval",
+     "distance_km": 0.08,
+     "duration": "17s",
+     "pace_per_km": "3:30 /km",
+     "avg_hr": 142.0,
+     "max_hr": 148.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 7,
+     "intensity": "recovery",
+     "distance_km": 0.1,
+     "duration": "42s",
+     "pace_per_km": "7:00 /km",
+     "avg_hr": 130.0,
+     "max_hr": 136.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 8,
+     "intensity": "interval",
+     "distance_km": 0.08,
+     "duration": "17s",
+     "pace_per_km": "3:32 /km",
+     "avg_hr": 144.0,
+     "max_hr": 150.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 9,
+     "intensity": "recovery",
+     "distance_km": 0.1,
+     "duration": "42s",
+     "pace_per_km": "7:00 /km",
+     "avg_hr": 130.0,
+     "max_hr": 136.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 10,
+     "intensity": "interval",
+     "distance_km": 0.08,
+     "duration": "17s",
+     "pace_per_km": "3:29 /km",
+     "avg_hr": 145.0,
+     "max_hr": 151.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 11,
+     "intensity": "recovery",
+     "distance_km": 0.1,
+     "duration": "42s",
+     "pace_per_km": "7:00 /km",
+     "avg_hr": 131.0,
+     "max_hr": 137.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 12,
+     "intensity": "interval",
+     "distance_km": 0.08,
+     "duration": "17s",
+     "pace_per_km": "3:30 /km",
+     "avg_hr": 146.0,
+     "max_hr": 152.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    }
+   ],
+   "inside": {
+    "km_splits": [
+     {
+      "km": 1,
+      "pace": "5:01"
+     },
+     {
+      "km": 2,
+      "pace": "5:02"
+     },
+     {
+      "km": 3,
+      "pace": "5:03"
+     },
+     {
+      "km": 4,
+      "pace": "5:04"
+     },
+     {
+      "km": 5,
+      "pace": "5:05"
+     },
+     {
+      "km": 6,
+      "pace": "5:06"
+     },
+     {
+      "km": 7,
+      "pace": "5:07"
+     },
+     {
+      "km": 8,
+      "pace": "5:08"
+     },
+     {
+      "km": 9,
+      "pace": "5:09"
+     },
+     {
+      "km": 10,
+      "pace": "5:10"
+     },
+     {
+      "km": 11,
+      "pace": "5:11"
+     }
+    ],
+    "laps": [
+     {
+      "lap": 1,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 2,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 3,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 4,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 5,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 6,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 7,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 8,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 9,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 10,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 11,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 12,
+      "hr_drift_bpm": 0
+     }
+    ]
+   },
+   "terrain": {
+    "ascent_m": 39,
+    "profile": "rolling"
+   },
+   "same_route": {
+    "runs": 6,
+    "note": "Run on this route six times this year"
+   },
+   "card": {
+    "type": "run",
+    "planned": "Shakeout 5 km + strides",
+    "week": "Week 10 of 10",
+    "verdict": "An easy shakeout.",
+    "app_url": "https://example.invalid/app/#/run/910000007"
+   },
+   "share_image": "https://example.invalid/share/910000007.png",
+   "strava_caption": "Shakeout 5 km + strides, from Daash"
+  },
+  "get_workout": {
+   "880000700": {
+    "workout_id": 880000700,
+    "name": "Shakeout 5 km + strides · CT",
+    "sport": "running",
+    "estimated_duration": "32m 00s",
+    "estimated_distance_km": 5.5,
+    "main_target": "3:30–3:45/km",
+    "steps": [
+     {
+      "kind": "interval",
+      "label": "Run",
+      "amount": "5 km",
+      "target": "up to 135 bpm"
+     },
+     {
+      "kind": "repeat",
+      "times": 4,
+      "steps": [
+       {
+        "kind": "interval",
+        "label": "Run",
+        "amount": "20 s",
+        "target": "3:30–3:45/km"
+       },
+       {
+        "kind": "recovery",
+        "label": "Recover",
+        "amount": "40 s"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "splits": {}
+ },
+ "expect": {
+  "parts": [
+   "run",
+   "planned",
+   "actual",
+   "goal",
+   "phase",
+   "next",
+   "similar",
+   "readiness"
+  ],
+  "contains": [
+   "City 10k",
+   "target 41:30",
+   "3 days to go",
+   "Plan: race week",
+   "up to 135 bpm",
+   "Sat 5 Dec",
+   "Sun 6 Dec"
+  ],
+  "absent": [
+   "activity_id",
+   "workout_id",
+   "schedule_id",
+   "http",
+   "\"weeks\"",
+   "\"splits\"",
+   "\"inside\""
+  ],
+  "similar_count": 2,
+  "max_chars": 4500,
+  "verdict_hint": "Controlled and sharp: race week framing, one cue about the first kilometre of the race, the plan stands, no changes."
+ }
+}

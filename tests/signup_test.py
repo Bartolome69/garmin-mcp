@@ -866,6 +866,28 @@ async def main() -> int:
         check("nor is a read sent alongside get_plan held back",
               hosted._before_tool_for(subject_of(listed_token), alone=True)("get_sleep_data") == 0.0)
 
+        print("\n/mcp's own resource metadata (Nov 27)")
+        code, body, _ = await run(lambda: http("GET", "/.well-known/oauth-protected-resource/mcp"))
+        meta = json.loads(body) if code == 200 else {}
+        check("the usual address has metadata where RFC 9728 clients look first, not a 404",
+              code == 200 and meta.get("resource") == f"{BASE}/mcp" and meta.get("authorization_servers") == [f"{BASE}/"],
+              f"{code} {meta}")
+        code, body, _ = await run(lambda: http("GET", "/.well-known/oauth-protected-resource"))
+        check("the root's metadata is still there for clients that look there",
+              code == 200 and json.loads(body).get("resource", "").rstrip("/") == BASE, f"{code} {body[:120]}")
+        flow_m, verifier_m = await start(resource=f"{BASE}/mcp")
+        NEXT_GARMIN["id"] = "g-mcp-path"
+        code, body = await through_garmin(flow_m)
+        _, _, headers = await run(lambda: http("POST", "/oauth/consent", {
+            "consent": consent_of(body), "decision": "allow", "email": "mcppath@example.com"}))
+        mcp_token = await token_for(headers.get("location", ""), verifier_m)
+        names, _said = await listing(mcp_token, "/mcp")
+        check("a client that asks for a token for /mcp by name gets one /mcp accepts",
+              bool(mcp_token) and "get_plan" in names, str(sorted(names))[:120])
+        check("stamped with the server's own resource, like a named address's",
+              _oauth._issued_for(f"{BASE}/mcp") == _oauth._own_resource()
+              and _oauth._issued_for("https://elsewhere.example/mcp") == "https://elsewhere.example/mcp")
+
         print("\nGarmin's page first, then a password on another device")
         # Oct 30: approved on Garmin's page on a tablet, then signed in with a
         # password on a phone, and kept reading from the official API alone.
@@ -1012,6 +1034,71 @@ async def main() -> int:
               all(sends[:-1]) and sends[-1] is None and store.code_wait("cap-test") == "day")
         _, body, _ = await run(lambda: http("GET", "/official/signup?flow=made-up"))
         check("a sign-up link with no request behind it says start again", "Start again" in body)
+
+        print("\nthe Daash phone app, through Garmin's page")
+        native = hosted.oauth.NATIVE_CALLBACK
+
+        async def start_native() -> tuple[str, str]:
+            verifier = secrets.token_urlsafe(48)
+            challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+            query = urllib.parse.urlencode({"response_type": "code", "client_id": hosted.oauth.APP_CLIENT_ID,
+                                            "redirect_uri": native, "code_challenge": challenge,
+                                            "code_challenge_method": "S256", "state": "phone-state",
+                                            "resource": f"{BASE}/mcp"})
+            _, _, headers = await run(lambda: http("GET", f"/authorize?{query}"))
+            return urllib.parse.parse_qs(urllib.parse.urlparse(headers.get("location", "")).query)["flow"][0], verifier
+
+        NEXT_GARMIN["id"] = "g-phone"
+        flow6, verifier6 = await start_native()
+        code, body = await through_garmin(flow6)
+        consent6 = consent_of(body)
+        check("a new runner from the phone app gets the email step only, with no consent wording",
+              code == 200 and bool(consent6) and "name=email" in body and ">Continue<" in body
+              and "Allow access?" not in body and "Connect Daash to" not in body and "Connected to Garmin" in body,
+              body[:300])
+        code, body, _ = await run(lambda: http("POST", "/oauth/consent", {
+            "consent": consent6, "decision": "allow", "email": "not-an-email"}))
+        check("a bad address keeps them on the same step", code == 200 and "look like an email" in body
+              and "Allow access?" not in body, body[:200])
+        code, _, headers = await run(lambda: http("POST", "/oauth/consent", {
+            "consent": consent6, "decision": "allow", "email": "phone-runner@example.com"}))
+        back = headers.get("location", "") or headers.get("Location", "")
+        check("Continue hands straight back to the app's own scheme, with a code and the state",
+              code == 303 and back.startswith(native + "?code=") and "state=phone-state" in back, f"{code} {back[:80]}")
+        auth_code = urllib.parse.parse_qs(urllib.parse.urlparse(back).query).get("code", [""])[0]
+        _, body, _ = await run(lambda: http("POST", "/token", {
+            "grant_type": "authorization_code", "code": auth_code, "redirect_uri": native,
+            "client_id": hosted.oauth.APP_CLIENT_ID, "code_verifier": verifier6}))
+        tokens6 = json.loads(body)
+        check("which the app exchanges for an access and a refresh token",
+              bool(tokens6.get("access_token")) and bool(tokens6.get("refresh_token")) and tokens6.get("expires_in") == 3600,
+              body[:120])
+        first_subject = subject_of(tokens6.get("access_token", ""))
+
+        flow7, verifier7 = await start_native()
+        _, _, headers = await run(lambda: http("GET", f"/official/signup?flow={urllib.parse.quote(flow7)}"))
+        state7 = urllib.parse.parse_qs(urllib.parse.urlparse(headers.get("location", "")).query).get("state", [""])[0]
+        code, body, headers = await run(lambda: http(
+            "GET", f"/official/callback?code=garmin-code&state={urllib.parse.quote(state7)}"))
+        back = headers.get("location", "") or headers.get("Location", "")
+        check("signing in again from the phone goes straight back: email on file, nothing to approve",
+              code == 303 and back.startswith(native + "?code=") and "Allow access?" not in body, f"{code} {back[:80]}")
+        auth_code = urllib.parse.parse_qs(urllib.parse.urlparse(back).query).get("code", [""])[0]
+        _, body, _ = await run(lambda: http("POST", "/token", {
+            "grant_type": "authorization_code", "code": auth_code, "redirect_uri": native,
+            "client_id": hosted.oauth.APP_CLIENT_ID, "code_verifier": verifier7}))
+        tokens7 = json.loads(body)
+        check("as the same runner", bool(first_subject) and subject_of(tokens7.get("access_token", "")) == first_subject)
+        _, body, _ = await run(lambda: http("POST", "/token", {
+            "grant_type": "refresh_token", "refresh_token": tokens7.get("refresh_token", ""),
+            "client_id": hosted.oauth.APP_CLIENT_ID}))
+        renewed = json.loads(body)
+        check("and the refresh token renews it", bool(renewed.get("access_token"))
+              and renewed.get("refresh_token") not in (None, tokens7.get("refresh_token")), body[:120])
+        _, body, _ = await run(lambda: http("POST", "/token", {
+            "grant_type": "refresh_token", "refresh_token": "made-up", "client_id": hosted.oauth.APP_CLIENT_ID}))
+        check("a refresh token Daash never issued is invalid_grant", json.loads(body).get("error") == "invalid_grant",
+              body[:120])
     finally:
         server.should_exit = True
         thread.join(timeout=10)

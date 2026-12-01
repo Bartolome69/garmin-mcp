@@ -3,7 +3,9 @@
 The calendar is the home, the watch is the output, and the AI is a door. The
 app is the daily place to see, check and lightly adjust the plan that Claude
 or ChatGPT built. It has no chatbot and makes no model calls: "Ask Claude"
-opens Claude with the context filled in.
+opens Claude with the context filled in. One deliberate, temporary exception:
+the chat pilot below, for the people in `CHAT_PILOT_USER_IDS` only, and for
+the same people the native app's Coach lines (`coach_lines.py`).
 
 Designs: `design_handoff_daash_mvp_v2` (pass 2, with the desktop screens
 3a to 3c). This file says how the app plugs into what the server already does.
@@ -98,6 +100,14 @@ ways in, the first two without Garmin:
    hands out random ids, so nobody else can be it, and its sign-ins back to
    its own callback skip the consent page. Any other client pointing at the
    same callback still gets consent.
+
+   The iOS and Android app (mobile/) is the same client, with a second
+   callback on its own scheme, `daash://oauth/callback` (`oauth.NATIVE_CALLBACK`).
+   It opens `/authorize` in the phone's browser sheet with PKCE; the password
+   route and Garmin's own page both hand straight back to the scheme, Garmin's
+   page after an email step (Continue, no consent wording) when no email is
+   on file. No other client may register the `daash` scheme, whatever
+   `GARMIN_MCP_STRICT_REDIRECTS` says.
 
 All three issue the same tokens as Claude's connector, against the same
 account (`_finish` keeps one identity per email), and a refresh token lasts a
@@ -279,10 +289,378 @@ the crew's page link, or its invite code when the link is off.
   calendar with no plan (the phone's "No sessions" card in the main column).
 - Crew with no matches: a card saying runs that line up show there. Not in a
   crew: what a crew is, and Start a crew with Claude (joining with a code
-  goes through the assistant too). One crew per person, so several crews
+  goes through the assistant too; for the Coach pilot both are Ask the
+  coach). One crew per person, so several crews
   can't happen.
 - Crew's grid places a Daash member's run at their usual time of day for
   weekdays or weekends; a run with no usual time fills all three slots.
+
+## The chat pilot (Nov 27)
+
+A private, flag-gated Chat tab, to see whether a chat view is useful before
+any Plus or iPhone work. For the people listed in `CHAT_PILOT_USER_IDS` only
+(Bart); off for everyone else and off for everyone when the variable is unset.
+Code in `garmin_mcp/chat_pilot.py`; the tab in `app.js` under "Chat (pilot)".
+
+- **The flag** is server-side. `CHAT_PILOT_USER_IDS` is a comma list of
+  PostHog distinct ids (the same ids `ANALYTICS_INTERNAL_IDS` takes) or email
+  fingerprints. `GET /app/api/features` answers `{"chat": true}` for them and
+  `{}` for everyone else; every chat route answers anyone else with the same
+  404 an unknown `/app/api/` path gives.
+- **Routes** (signed in like the rest of `/app/api/`): `GET /app/api/chat`
+  (the thread and the starter chips), `POST /app/api/chat/send` (the answer as
+  server-sent events: `start`, `tool`, `delta`, `pending`, then `done` or
+  `error`), `POST /app/api/chat/action` (`confirm` or `decline` one proposed
+  change), `POST /app/api/chat/feedback` (`up` or `down`), `POST
+  /app/api/chat/new` (a fresh thread; the old one is kept, anything it still
+  proposes expires).
+- **Reads** are the MCP tool functions themselves (`server.get_plan`,
+  `get_activities`, `get_readiness`, `get_sleep_data`...), offered to the model
+  with the MCP tools' own descriptions and schemas. Nothing is registered as a
+  tool, so MCP clients see no change. A tool's answer is cut to what the model
+  needs (no card fields, a plan cut to last week through three weeks ahead,
+  at most `CHAT_TOOL_RESULT_CHARS`) and never stored.
+- **Writes never run while the model answers.** A write the model asks for is
+  stored as a proposed change (a `chat_messages` row, `pending`) with a
+  plain-English summary worked out by rule from the stored call, and shown as
+  a card. Only Confirm runs it: one UPDATE moves it from pending to running, so
+  it runs once, for its owner, within a day of being proposed, with no model
+  involved. Decline cancels it. `delete_workout` and `remove_plan` keep their
+  MCP preview: the first call (a read) names what would go, and the stored call
+  carries the confirm it asked for. Moving a session is `app.move`, counting a
+  run is `app.match_apply` (the Match buttons' own code).
+- **The crew (Nov 29)**: `get_crew` is a read, and `join_crew`, `update_crew`
+  and `leave_crew` are writes like the rest, offered only where crews exist
+  (the hosted server). `get_crew`'s answer reaches the model as named fields
+  (`chat_pilot._crew_view`): the crew's name, invite code and page link (how
+  the person invites friends), each member's name, usual times and runs by
+  day, the runs that line up and the group message; never the card's own note,
+  a by-hand runner's id, the raw page token, app links or beacons. A crew
+  change is checked before any card (`_crew_problem`: a join needs a code or a
+  start, one crew at a time, only the starter renames, sets the club run,
+  removes someone or changes the page, the page alone in its own call, names
+  no longer than the crew keeps (40 for a crew, 24 for a person), and a code
+  is looked up first: no card for a code no crew has, a full crew or a name
+  already taken there), and its card says what Confirm will do, with names as
+  the crew will keep them: start a crew called X, join “Crew” (code Y), each
+  detail changed, turn the page on (and who can see what), leave (and whether
+  the crew goes too). `update_crew` and `leave_crew` take no confirm from the
+  model: the card's Confirm is that yes, so the stored call carries it
+  (`crew_confirm`; `update_crew` only for a page going on; a blank code is
+  dropped so a start is stored as a start). The stored call also carries the
+  crew it was proposed for (`crew_pin`), checked again on Confirm
+  (`crew_still`): a card waits up to a day, so if the person has since left,
+  joined or switched crews, or a leave card's "takes it over" / "deleted too"
+  no longer holds, or the code now names another crew, nothing runs and the
+  card says "Ask again".
+- **The prompt** is short: today in Europe/London, this week's and next
+  week's sessions (with their ids), the last six activities, today's readiness.
+  The model is told to be brief, use tools for figures, propose changes rather
+  than claim them, and give no medical or injury advice.
+- **Storage**: `chat_threads` and `chat_messages` (store.py, `CHAT_SCHEMA`),
+  one active thread a person, text and a change's arguments encrypted like the
+  Garmin tokens. Deleted with the account. The model sees the last
+  `CHAT_CONTEXT_MESSAGES` (20) as plain text.
+- **Guards**: `CHAT_DAILY_MESSAGE_CAP` (500, a 429 with a clear message),
+  `CHAT_MAX_OUTPUT_TOKENS` per model call (1,024), `CHAT_MAX_REQUEST_TOKENS`
+  per message across its tool loop (60,000), `CHAT_MAX_TOOL_CALLS` per message
+  (8; the same call twice in a message is refused, as the MCP loop guard does
+  across calls), timeouts on the provider (`CHAT_PROVIDER_TIMEOUT_S`, 30 s
+  between chunks), each read (`CHAT_TOOL_TIMEOUT_S`, 25), the whole message
+  (`CHAT_TURN_TIMEOUT_S`, 90) and a confirmed write (`CHAT_WRITE_TIMEOUT_S`,
+  120). A stream that dies, or a phone that goes, saves what was said as
+  `partial` (or `failed`) rather than leaving it hanging.
+- **Memory**: the reply streams as it's written; nothing lives between
+  requests but the rows, Garmin's fitness markers (an hour, per person) and, for
+  run reviews, a small bounded map of earlier sessions' reps (below). Nothing
+  else is kept per person.
+- **Run reviews** (`garmin_mcp/coach_review.py`). A message that is a review of
+  a run gets a compact, labelled block of context assembled on the server
+  before the model is called, and a system prompt that says how a good coach
+  answers. Other messages are exactly as before (apart from the trust rule below).
+  - *Which messages*: Ask the coach on a run (the ask carries the run's id),
+    or a typed question about a run ("how was my run yesterday?", "was my easy
+    run too fast?"); never a starter, the week, or a change (`coach_review.detect`).
+    A review phrase alone is not enough ("review my race plan", "how was my
+    sleep before the race", "how was my gym session" are the usual flow): the
+    message must be about a run the person did (a run word, or "my workout" or
+    "my session", with a review phrase) and not about another sport, sleep, the
+    plan or the crew. With no id the latest run in the last three days is found from the
+    activities the prompt already read (`resolve_latest`: a named day picks that
+    day's run, none if there was none); when no run matches, the usual flow runs,
+    with no review structure. A ride or a gym session is not a run review: the
+    usual flow.
+  - *The block* (about a thousand tokens, 4,500 characters at most, plain text,
+    no payload keys, ids or links): the run and what it was meant to be (the
+    planned workout's steps and targets); the run's reps, splits and heart rate
+    worked out into observations by rule (reps against the target range, the
+    first rep against the last, heart rate across reps, drift in a steady run,
+    "cut short"); conditions only when notable, with Daash's own note on them;
+    the goal race, its date, target and days to go; the block's phase (race
+    week at 0 to 7 days, taper at 8 to 14 days or the plan's own Taper); the last
+    three sessions of the same type and how this run compares; the next five
+    sessions; the readiness, HRV, sleep and load markers (today's, which
+    the block says); and a "Verdict basis" line worked out by rule from the
+    observations (inside its targets, over what it asked, cut short, slower in
+    notable heat, slower in mild weather), so the verdict follows the numbers and
+    a low readiness is said and a lighter session suggested. A part that could not be read is one short line, so the
+    model can say once, at the end, what it could not see. It states
+    observations, never causes (`tests/coach_review_test.py` runs the Coach's
+    own `domain/coach_guard` over every fixture's block).
+  - *Cost*: the run is read before the model instead of by it, and the turn keeps
+    that answer so the model's own call for the same run is answered from it
+    (`Turn.held`), the planned workout is usually cached, and for a hard or long
+    run the laps of at most three earlier sessions are read in parallel (3 s cap,
+    through the same cached read the run screen makes) and kept 24 hours per
+    person in a `BoundedDict(2000)` of about 200 bytes each; a session with no
+    laps is kept too, and one whose read failed for five minutes, so a review
+    never re-reads them. Everything else is what the prompt already read. `coach_run_review`
+    (PostHog) carries counts and sizes: source, resolved, parts, context
+    characters, lap reads, latency. No text, no ids.
+  - *The answer*: one verdict sentence and why it matters in this phase, two or
+    three interpreting bullets, "One thing to work on:", "What's next:", under
+    about 180 words (the prompt asks for fewer, as small models run long), never the numbers listed back: a budget of five figures in the whole answer, none in "What's next" (`RUN_REVIEW_PROMPT`, placed after the run block so it is the last thing the model reads).
+    Uncertainty is said once, briefly, last.
+  - *Units*: km, like the rest of the chat; a person on miles gets km figures.
+  - *The native app's run debrief* (`coach_lines.py`, surface `run`, with its own
+    hard limits) is a different surface and is unchanged. `coach_review.build` is
+    its natural next input.
+- **Trust.** Writes in this chat are proposals; a reply that says one is done is
+  untrue, and the Coach says so only when it is. Three layers:
+  1. The prompt: a write tool's answer is always "proposed"; saved, scheduled,
+     moved, updated, deleted or sent to the watch is said only when the thread has
+     a note that it was confirmed and done.
+  2. A reply guard (`garmin_mcp/reply_guard.py`, every chat turn, no model call).
+     The reply is checked a sentence at a time as it streams; a sentence that
+     claims a completed change (first person "I've scheduled", "I moved", the
+     passive "has been moved", "is now on your watch", a bare "Done." when a
+     change was proposed this turn) is held back and one honest line is added
+     ("To be clear, nothing has changed on your Garmin yet: the change I proposed
+     is waiting for your Confirm."). A plain report of the plan ("A tempo is
+     scheduled for Thursday") is not a claim, and neither is an offer, a question
+     or a negation. A claim for a kind of change the thread already confirmed and
+     read back, in the latest exchange (the actions after the runner's last
+     message), is a report of it and passes; a change Garmin took that could not
+     be read back is stored as `done_unverified` (the app shows it as done), and
+     a claim of it is held with its own line ("Garmin accepted that change but I
+     couldn't confirm it by reading it back"). Set `reply_guard.STRICT = True` to
+     hold confirmed ones back too. The guard reads a clause at a time, so a hedge
+     in one clause does not switch off a claim in the next, and it catches
+     fragments ("Saved your tempo workout.", "It's been saved.", "Done - it's on
+     your calendar."); an edit to the analysis ("I removed the first km from the
+     average") is not a change to the plan. The stored reply is what was streamed. `coach_unverified_claim`
+     (PostHog): count, kind, verb, whether it was a review, whether a change was
+     proposed; no text. It is a net under the prompt, not proof: it prefers a few
+     missed phrasings to rewriting an honest report (the table in
+     `tests/coach_review_test.py` pins both sides).
+  3. A read-back after Confirm (`chat_pilot.readback`). After the confirmed write
+     runs, the matching read tool reads it back: `get_workout` for a created,
+     updated or deleted workout, `get_session` for the day a session was put on,
+     taken off or moved to, `get_plan` for a plan, the crew itself for a crew
+     change. The thread then says "Done, and I checked it on Garmin." when it
+     matched, that Garmin accepted it but it read back differently, or that it
+     could not be read back (a read that fails or takes more than 10 s; for a
+     removed plan only "no such plan" says it is gone, an outage says nothing; an
+     edited workout's steps are compared step by step, and steps that cannot be
+     compared are not called confirmed). The write
+     is never run again; a change with no read tool (how a run counts) is not called
+     done. The confirm answer carries `verified` (`yes`, `differs`, `unreadable`,
+     `unchecked`) and the app's toast follows it.
+- **The run-review eval.** `scripts/coach_review_eval.py` and ten synthetic
+  fixtures in `tests/fixtures/coach_review/` (a hit, a miss, too fast, heat, humid
+  drift, race week, base phase, a fast first rep, thin context; generated by
+  `scripts/make_coach_review_fixtures.py`, with the shapes the real producers
+  give). `--dump DIR` writes each fixture's exact model input, the old flow's
+  (`<id>.before.json`: the old system prompt kept in the script, the question and
+  the raw run as the old flow handed it back) and the new one's (`<id>.after.json`),
+  deterministically and with no model. `--live` calls the configured provider (the
+  `CHAT_*` settings) and writes real answers to
+  `tests/fixtures/coach_review/outputs/<id>.before.txt` and `.after.txt`;
+  nothing writes them by hand, and tests never call a provider. `--check`
+  validates every after answer (`--strict`: all ten, with their before answers,
+  none stale): a one-sentence verdict that opens the line (whole words, in its
+  first six) and fits the run's read by rule (a quick first rep is not "Spot on";
+  "Slightly hot" only when the conditions were notable; a cut-short session says
+  so), at least two bullets with at least one that interprets (not a list of
+  numbers), "One thing to work on:", "What's next:", a forward cue, no more than
+  180 words and five figures (the race's own name excepted), no claim of a
+  change, nothing the Coach's reply guard rejects, no reassurance about the body,
+  a bullet that does not contradict the observations, a low readiness mentioned
+  with an offer to ease, uncertainty brief and last. An answer is judged only
+  against the inputs it was written for (`outputs/manifest.json` holds a digest
+  of each); one written for an older prompt or context is reported STALE until
+  `--live` writes it again. To regenerate the snapshots:
+  `CHAT_API_KEY=... .venv/bin/python scripts/coach_review_eval.py --live`, then
+  `--check --strict`. The check is structural, so a regenerated set passes the same
+  rules without being identical.
+- **Provider**: `CHAT_PROVIDER` `anthropic` (default, `claude-haiku-5-5`),
+  `openai` (`gpt-4o-mini`) or `gemini` (`gemini-2.5-flash`, through Google's
+  OpenAI-compatible endpoint); `CHAT_MODEL`, `CHAT_API_KEY` (or the provider's
+  own `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`), `CHAT_BASE_URL`,
+  `CHAT_EFFORT` (Claude only, `low`; empty sends none). Raw HTTP over the
+  `httpx2` the MCP SDK already brings, so no SDK is added. Cost is estimated
+  from list prices in `chat_pilot.PRICES`, or `CHAT_PRICE_INPUT_PER_M` and
+  `CHAT_PRICE_OUTPUT_PER_M`.
+
+**Coach and Ask the coach (Nov 29).** For the pilot's people the tab, its
+screen and its messages are called Coach (`#/chat` still opens it; `#/coach`
+too). Every Ask Claude or Ask ChatGPT on a screen becomes "Ask the coach",
+with a small "Open in Claude" or "Open in ChatGPT" under it that does what Ask
+always did (the Ask sheet). Ask the coach opens Coach with a question in the
+box, focused and not sent. The question is worded on the server next to the
+Ask link it stands beside (`coach` in the screen's answer, from `app._coach`,
+sent only to the pilot's people): in the person's words, with no ids and no
+"Use Daash to". What the Coach needs to find the run, session or week goes as
+`coach.context` (`activity_id`, `workout_id`, `schedule_id`, `date`, `week`),
+which the app sends with the message (`source: "ask"`, `where`, `context`)
+only while what's sent is still that question: edited or added to is fine,
+but emptied, or replaced by something else (most of its words gone, as a
+paste-over does), it goes as a typed message with no context.
+`chat_pilot.ask_context` keeps only whole-number ids of up to 15 ASCII digits
+and real dates, dropping anything else rather than failing.
+`chat_pilot.ask_note` adds it to what the model sees for that turn; the
+thread keeps only what the person sent. With no plan, Get your plan's chat
+choice is "Build it with Coach" (the same build question; still counted as
+the `chat` choice in `plan_choice_picked`), with "Or build it in Claude" (or
+ChatGPT) under the choices leading to the three steps as before. The desktop
+top bar's Ask the coach takes its question from `/app/api/features`
+(`coach.text`, `app.TRAINING_COACH`) and isn't drawn on Coach itself, where
+it would replace what's being typed. In Not feeling 100%, the question names
+the session's own day ("today", or "Sunday's session") and the taper note
+says "consider asking Coach". With no crew, Start a crew is Ask the coach
+("Help me start a crew with my friends.") and joining with a friend's code
+is "Ask the coach to join with it" ("I have a crew code from a friend. Can
+you help me join?", sent as `join.coach`), each with Open in Claude (or
+ChatGPT) under it; in a crew, its week has an "Ask about your crew" card
+("Who in my crew is running this week, and when could we run together?",
+the week as context), which the screen didn't show before. The questions
+are `app.CREW_START_COACH`, `CREW_JOIN_COACH` and `CREW_WEEK_COACH`. Without
+the pilot nothing changes. Counted: `app_ask_coach_clicked` (`where`)
+and `chat_message_sent` with `source` (`ask`, `starter` or `typed`) and `where`.
+
+Counted in PostHog: `chat_opened`, `chat_message_sent` (`starter_used`,
+`matched_tool`: the first tool the model called, to set beside MCP's
+`tool_called`; from Nov 29 `source` and, for an ask, `where`), `chat_tool_called` (`tool`, `ok`), `chat_write_confirmed`,
+`chat_write_declined`, `chat_response` (`latency_ms`, `input_tokens`,
+`output_tokens`, `est_cost_usd`, `model`), `chat_feedback` (`value`). Never
+what was said. The same tokens, model, cost and time are logged on the server
+and kept on each answer's row. The website sent a different
+`chat_message_sent` until Oct 1: count the pilot's with `$lib =
+'garmin-mcp-hosted'`.
+
+`scripts/chat_replay.py` sends one prompt for each of the six most-used MCP
+tools through the real endpoint as the allowlisted account and prints tools,
+tokens, latency and cost per request; proposed changes are declined unless
+`--confirm`, and name dates ten weeks out. Locally:
+`DEMO_CHAT=1 CHAT_API_KEY=... .venv/bin/python scripts/app_dev.py`.
+
+## The native app's API (/app/api/v1/*)
+
+`native.py`: the iOS and Android app's screens, behind the same bearer check
+as `/app/api/*`, registered before the web app's own files. Built from the
+same tool functions and Garmin reads, worked into numbers by the engines in
+`garmin_mcp/domain/` (readiness, load, paces, predict, adjust, proposal,
+onboarding, postrun, connections). No model behind any number: the Coach's
+lines (below) are the only model text, and only for people who have the
+Coach.
+
+| Route | What |
+|---|---|
+| `GET v1/today` | readiness from sleep, HRV and load, the next session this week, the week strip |
+| `GET v1/plan` | last week to three ahead, with steps, the block, the load chart and the prediction |
+| `POST v1/plan/propose` | easier, rest, swap, Life happened, trim: a proposal, read only |
+| `POST v1/watch/ops` | the only write: one operation the person confirmed, idempotent by its id |
+| `POST v1/watch/synced` | which accepted operations the watch has synced since |
+| `POST v1/onboarding/import`, `v1/onboarding/plan` | 12 weeks of runs read, then the plan; nothing goes to Garmin |
+| `GET v1/runs`, `v1/runs/{id}` | runs of the last 12 weeks, and one run worked out |
+| `GET v1/connections`, `POST .../priority`, `.../keep-apart`, `.../request` | Garmin's card and the runner's choices |
+| `GET v1/entitlements` | `{tier: "free"}` for everyone: nothing is sold yet |
+
+Kept on disk: the onboarding plan (one row a person, so weeks 2 onward show
+as not on the watch without being written to Garmin), each watch operation
+by its id for 30 days, with each write (workout made, scheduled) recorded as
+Garmin takes it so a retried operation carries on and never writes twice, and
+a small preferences row (`store.native_*`). Kept in memory, bounded:
+proposals issued in the last hour (ten a person), the day's readiness inputs,
+the watch's last sync for five minutes. Once a plan made in the app has weeks
+on Garmin, the stored plan still gives its weeks, phases and race day. A
+device request counts in analytics only as a maker from a fixed list; the
+words typed stay in the person's preferences. Errors: 401 signed out, 409
+`{code: "reconnect_needed", provider: "Garmin"}`, a readable `{error}`
+otherwise. Not built yet: Plus and purchases, push, widgets, profile, crew
+and memory, the builder's Coach note, and Race moved with a new date
+(without one it answers that nothing needs to change); the app shows its own
+states for those.
+
+**Easier/Harder on a session.** Plan sends `detail.adjustable: true` only
+where the server can send it: the person has a plan made in the app (its
+basis gives the zones), the session has steps, isn't done or past, isn't a
+race, strength or rest, has at least one pace target in a zone, every such
+target moves the way the button says at each step (a target sits in a zone
+anywhere within 15 s/km of its midpoint, but a step gives it that zone's
+range 2% on, so one near the edge could get slower on Harder; then the
+session isn't offered it), and isn't already a stepped copy (its
+description carries "Daash paces stepped."; stepping it again could read a
+neighbouring zone, so Edit instead). The app steps the targets itself
+(`paces.ts`, the twin of `domain/paces.py`) and, on confirm, sends one
+replace with id `adjust:<sid>:<step>` (step -3..3, not 0) and no workout.
+The server works from the same zones: each pace target in a zone, read at
+step 0, takes `paces(basis, step=n)` for that zone; any other target stays.
+On Garmin, as in every workout Daash writes, a range under 10 s/km wide goes
+on as its centre ±5 s (`workouts.PACE_WINDOW_SECONDS`), so a narrow zone the
+app draws as 4:37–4:43 is held as 4:35–4:45 on the watch. A stored session
+goes through `create_workout`; a Garmin one is uploaded as its own JSON with
+the new `targetValueOne/Two`. Then the copy goes on the day and the old one
+comes off, each write kept on the op row (a retry carries on, the same id
+writes nothing again, and if Garmin won't take the old one off the new one
+comes back off). A Garmin session that was a stored session sent earlier
+takes that stored session with it, so it doesn't come back as a second,
+unsent session on the day; a second Easier/Harder on a stored session that
+was already replaced answers that it has expired. Named as the app names it
+("Tempo 2 × 6 min, 2% easier", in the plan's tag). A wrong session, day or
+step is refused in words; a session with no pace in a zone answers
+`{refused}`. Counted as `native_adjust_sent` (`step`, `source`).
+
+**The Coach's lines** (`coach_lines.py`). Five text fields, each added last
+to a payload the engines already built, so every number is the same with or
+without them: Today's `readiness.coachLine`, each Plan session's
+`detail.coachNote`, a proposal's `coachNote`, the reveal's `coachNote` and a
+run's `coach.debrief`. Only when the app asks (`?coach=1`, or `"coach":
+true` in the onboarding body), the person has the Coach
+(`chat_pilot.enabled_for`, the same people `/app/api/features` gives chat)
+and a provider key is set; otherwise the field is left out. With the Coach
+it is always there, a string or null, and the app shows "Ask about this"
+for null.
+
+- Made from a small copy of what the screen already shows (never Garmin,
+  never a series), through `chat_pilot.complete` with the chat's provider,
+  model and key, no tools, at most `COACH_LINE_MAX_TOKENS` (160).
+- Guarded: `coach_guard` (no cause, medical advice, diagnosis or certainty;
+  no number it wasn't given, and no number written as a word, such as
+  "two", "twice" or "half", unless its inputs have the same word), no
+  exclamation marks, markdown, emoji or line breaks, no mention of AI or an
+  assistant, sentence case, ending in a full stop or question mark, within
+  the surface's length (2 sentences and 160 characters on Today, 200 on
+  Plan, 220 for a proposal or the reveal, 3 and 300 for a run). A reply the
+  provider stopped at the token limit counts as too long. A finding is sent
+  back once as "Avoid: ..."; a second one is null.
+- Never waited on long: Today 1.5 s, a proposal 2.5 s, the reveal 3 s (it's
+  never asked for again), a run 2 s, Plan not at all (up to four notes for
+  the next week started per load). Past its budget the call carries on in
+  the background (`COACH_LINE_TIMEOUT_S`, 8) and the line is there on the
+  next load. Any error is null, never a failed screen.
+- Kept in memory, bounded: 3,000 lines (Today 3 h, Plan 24 h, proposal and
+  reveal 1 h, run 30 days; a null for 10 minutes), keyed by the person, the
+  surface and its inputs; at most `COACH_LINE_CONCURRENCY` (4) calls at once
+  and 64 in flight, 6 of them one person's. `COACH_LINE_DAILY_CAP` (40)
+  model calls a person a London day, retries included, each counted as it's
+  started so a burst can't pass it (given back if it never reaches the
+  model); cache hits are free. Separate from the chat's
+  `CHAT_DAILY_MESSAGE_CAP`.
+- Counted as `coach_line_made` (`surface`, `outcome`: ok, guarded, timeout,
+  error, cap, busy or cached, `regenerated`, `latency_ms`, tokens,
+  `est_cost_usd`, `model`, `provider`) and logged with the same numbers.
+  Never the text, never an id.
 
 ## Running it locally
 

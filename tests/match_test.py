@@ -144,7 +144,22 @@ q = [x for x in extras(result) if x.get("question")]
 check("started from Friday's workout on a day with its own session: asked, plan unchanged",
       len(q) == 1 and {o["schedule"] for o in q[0]["question"]} == {"601", "602"}
       and row(result, 601)["status"] == "today" and row(result, 602)["status"] == "ahead", str(q))
+
+# Bart's week (Nov 29): "Full body (runner) v4" on Monday and Saturday, Monday's
+# missed, Saturday's done from the watch (45 min against ~27). It asked which.
+S_MON = Planned(MON, "s-mon", "strength", seconds=1620, title="Full body (runner) v4")
+S_SAT = Planned(SAT, "s-sat", "strength", seconds=1620, title="Full body (runner) v4")
+lift = Actual(SAT, "Full body (runner) v4", "strength", seconds=2749, activity_id=88)
+r = match_v2([S_MON, S_SAT], [lift], SUN)
+check("one workout planned Monday and Saturday, done Saturday: Saturday's, no question",
+      not r.questions and [(d["name"], d["reason"]) for d in r.done] == [("s-sat", "same_day")]
+      and [m["name"] for m in r.missed] == ["s-mon"], str((r.questions, r.done, r.missed)))
+r = match_v2([S_MON, Planned(SAT, "s-sat", "strength", seconds=1620, title="Core 20")], [lift], SUN)
+check("but Monday's workout done on a day with a different one of its own: still asked",
+      len(r.questions) == 1 and {o["schedule"] for o in r.questions[0]["options"]} == {"s-mon", "s-sat"},
+      str(r.questions))
 from garmin_mcp import app  # noqa: E402
+from garmin_mcp import server  # noqa: E402
 
 view = app._question(q[0], THU)
 check("the card asks it in words, days by name and date", view["text"] == "Was this Thu 26 Easy 12 km or Fri 27 Tempo 9 km?",
@@ -188,6 +203,39 @@ check("the PostHog flag match-v2 turns it on for one account", matching.enabled(
 os.environ["GARMIN_MCP_MATCH_V2"] = "off"
 check("GARMIN_MCP_MATCH_V2=off turns it off for everyone", not matching.enabled(user_token))
 os.environ["GARMIN_MCP_MATCH_V2"] = "flag"
+
+# Nov 27: matching goes to everyone; taking sessions off the watch stays with
+# Bart (its own flag) until it has been seen to be right.
+check("the watch: on for Daash's own accounts", matching.watch_enabled(user_token))
+check("but not for an account with only match-v2: matching alone never writes to the watch",
+      matching.enabled("tok-flagged-0123456789") and not matching.watch_enabled("tok-flagged-0123456789"))
+analytics._fetch_flags = lambda who: {"flags": {
+    "match-v2": {"enabled": who == analytics.distinct_id("fp-flagged")},
+    "match-v2-watch": {"enabled": who == analytics.distinct_id("fp-flagged")}}}
+analytics._FLAGS.clear() if hasattr(analytics, "_FLAGS") else None
+check("the PostHog flag match-v2-watch turns the watch on for one account",
+      matching.watch_enabled("tok-flagged-0123456789"))
+os.environ["GARMIN_MCP_MATCH_V2_WATCH"] = "off"
+check("GARMIN_MCP_MATCH_V2_WATCH=off turns the watch off for everyone, matching stays",
+      not matching.watch_enabled(user_token) and matching.enabled(user_token))
+os.environ["GARMIN_MCP_MATCH_V2_WATCH"] = "flag"
+analytics._fetch_flags = lambda who: {"flags": {"match-v2": {"enabled": who == analytics.distinct_id("fp-flagged")}}}
+analytics._FLAGS.clear() if hasattr(analytics, "_FLAGS") else None
+synced: list = []
+real_sync = matching.sync_watch
+
+
+async def _no_sync(*a, **k):
+    synced.append(a)
+    return 0
+matching.sync_watch = _no_sync
+try:
+    asyncio.run(server._after_matching({"user_token": "tok-flagged-0123456789"}, {"weeks": []}, [], THU))
+    check("a plan read for someone without the watch flag never calls the watch sync", synced == [], str(synced))
+    asyncio.run(server._after_matching({"user_token": user_token}, {"weeks": []}, [], THU))
+    check("and one for Bart does", len(synced) == 1, str(synced))
+finally:
+    matching.sync_watch = real_sync
 
 calls: list[tuple] = []
 

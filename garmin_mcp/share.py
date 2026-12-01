@@ -19,6 +19,10 @@ from datetime import date
 from typing import Any
 
 SHARE_PAGE = "https://garmin.daash.run/share/"
+# A Garmin set to miles (Nov 29): the link says mi: 1, its words are in miles,
+# and its numbers (laps, the average pace) stay in km and s/km for the page
+# to turn, as the plan card's own link does.
+KM_PER_MI = 1.609344
 
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -151,10 +155,19 @@ def plan_context(plan: dict[str, Any] | None, activity_id: Any,
     return {k: v for k, v in out.items() if v is not None}
 
 
-def run_payload(details: dict[str, Any], planned: dict[str, Any] | None = None) -> dict[str, Any] | None:
+def run_payload(details: dict[str, Any], planned: dict[str, Any] | None = None,
+                miles: bool = False) -> dict[str, Any] | None:
     """The share page's run, from a get_activity_details answer; None for
     anything that isn't a run with a distance. With planned (plan_context),
-    the caption says what was planned against what was run."""
+    the caption says what was planned against what was run. miles: the
+    person's Garmin is set to miles, so the words are in miles."""
+    unit = "mi" if miles else "km"
+    per = KM_PER_MI if miles else 1.0
+
+    def pace_words(text: Any) -> str:
+        """"6:22 /km" as the bare figure in the person's unit: "6:22" or "10:15"."""
+        secs = _secs(text)
+        return _pace_text(secs * per) if secs and miles else re.sub(r"\s*/km$", "", str(text))
     summary = details.get("summary") or {}
     if "running" not in str(summary.get("type") or "") or not summary.get("distance_km"):
         return None
@@ -178,9 +191,9 @@ def run_payload(details: dict[str, Any], planned: dict[str, Any] | None = None) 
     pace = summary.get("pace_per_km")
     bpm = (summary.get("heart_rate") or {}).get("average_bpm")
     facts = [
-        [_fmt_km(summary["distance_km"]), "km"],
+        [_fmt_km(summary["distance_km"] / per), unit],
         [_clock(summary.get("duration_seconds") or _clock_secs(summary.get("duration"))), "time"],
-        [re.sub(r"\s*/km$", "", pace), "/km average"] if pace else None,
+        [pace_words(pace), f"/{unit} average"] if pace else None,
         [str(int(bpm)), "bpm average"] if bpm else None,
     ]
     facts = [f for f in facts if f and f[0]]
@@ -217,12 +230,12 @@ def run_payload(details: dict[str, Any], planned: dict[str, Any] | None = None) 
             quick = [l for l in laps if l[2] == 1]
             took_s, km = sum(l[0] for l in quick), sum(l[3] or 0 for l in quick)
             if km:
-                line = f"{_fmt_km(km)} km at {_pace_text(took_s / km)} /km"
+                line = f"{_fmt_km(km / per)} {unit} at {_pace_text(took_s / km * per)} /{unit}"
                 if all(l[4] for l in quick):
                     line += f" · heart rate {round(sum(l[4] * l[0] for l in quick) / took_s)}"
                 notes.append(["threshold", line])
         elif 1 < len(reps) < len(splits) and len(reps) <= 8:
-            line = "Reps at " + ", ".join(re.sub(r"\s*/km$", "", x["pace_per_km"]) for x in reps) + " /km"
+            line = "Reps at " + ", ".join(pace_words(x["pace_per_km"]) for x in reps) + f" /{unit}"
             if all(x.get("avg_hr") for x in reps):
                 line += " · heart rate " + ", ".join(str(int(x["avg_hr"])) for x in reps)
             notes.append(["c", line])
@@ -233,6 +246,8 @@ def run_payload(details: dict[str, Any], planned: dict[str, Any] | None = None) 
     }
     if planned:
         out["pl"] = planned
+    if miles:
+        out["mi"] = 1
     return out
 
 
@@ -319,7 +334,7 @@ def caption(payload: dict[str, Any]) -> str | None:
         target = plan.get("tg")
         unit = distance[1].split(" ")[0] if distance else "km"
         shown = re.sub(r"\s*/(km|mi)$", "", target) if target else None
-        lines.append("Reps: " + " · ".join(_pace(r[1]) for r in reps) + f" /{unit}"
+        lines.append("Reps: " + " · ".join(_pace(r[1] * (KM_PER_MI if unit == "mi" else 1)) for r in reps) + f" /{unit}"
                      + (f" (target {shown})" if shown else ""))
         bpm = [r[4] for r in reps if len(r) > 4 and r[4]]
         average = next((f[0] for f in facts if str(f[1]).startswith("bpm")), None)
@@ -352,10 +367,63 @@ def link(payload: dict[str, Any]) -> str:
     return SHARE_PAGE + "#" + base64.urlsafe_b64encode(text).decode("ascii").rstrip("=")
 
 
-def run_link(details: dict[str, Any], planned: dict[str, Any] | None = None) -> str | None:
-    payload = run_payload(details, planned)
+def run_link(details: dict[str, Any], planned: dict[str, Any] | None = None, miles: bool = False) -> str | None:
+    payload = run_payload(details, planned, miles)
     return link(payload) if payload else None
 
 
-def run_caption(details: dict[str, Any], planned: dict[str, Any] | None = None) -> str | None:
-    return caption(run_payload(details, planned) or {})
+def run_caption(details: dict[str, Any], planned: dict[str, Any] | None = None, miles: bool = False) -> str | None:
+    return caption(run_payload(details, planned, miles) or {})
+
+
+_NUM = r"\d+(?:\.\d+)?"
+_KM_TEXT = re.compile(rf"(?<![\w/])({_NUM}) km(?![\w/])")
+_PACE_TEXT = re.compile(r"\b(\d{1,2}):(\d{2}) ?/km\b")
+_SECS_TEXT = re.compile(rf"(?<![\w/])({_NUM}) s/km\b")
+# Figures that carry their unit once, on the second: "49 of 66 km", "20\u201332 km", "on course for 69".
+_OF_TEXT = re.compile(rf"(?<![\w/])({_NUM}) of ({_NUM}) km(?![\w/])")
+_RANGE_TEXT = re.compile(rf"(?<![\w/])({_NUM})([\u2013-])({_NUM}) km(?![\w/])")
+_COURSE_TEXT = re.compile(rf"(on course for )({_NUM})(?![\d.]| ?(?:km|mi)\b)")
+
+
+def _mi(value: str) -> str:
+    return f"{float(value) / KM_PER_MI:.1f}".rstrip("0").rstrip(".")
+
+
+def miles_text(text: Any) -> Any:
+    """A sentence written in km, in miles (Nov 30): "6.9 km easy" is "4.3 mi easy", "7:08 /km" is "11:26 /mi".
+
+    For the run card's written lines (title, planned line, verdict), which are
+    built from km figures in several places. Anything that isn't a string, and
+    km/h, are left alone.
+    """
+    if not isinstance(text, str):
+        return text
+
+    def pace(m: re.Match) -> str:
+        secs = round((int(m.group(1)) * 60 + int(m.group(2))) * KM_PER_MI)
+        return f"{secs // 60}:{secs % 60:02d} /mi"
+
+    if "km" in text:  # a figure with no unit of its own is only a km figure beside one that has
+        text = _COURSE_TEXT.sub(lambda m: m.group(1) + _mi(m.group(2)), text)
+    text = _OF_TEXT.sub(lambda m: f"{_mi(m.group(1))} of {_mi(m.group(2))} mi", text)
+    text = _RANGE_TEXT.sub(lambda m: f"{_mi(m.group(1))}{m.group(2)}{_mi(m.group(3))} mi", text)
+    text = _KM_TEXT.sub(lambda m: f"{_mi(m.group(1))} mi", text)
+    text = _SECS_TEXT.sub(lambda m: f"{round(float(m.group(1)) * KM_PER_MI)} s/mi", text)
+    return _PACE_TEXT.sub(pace, text)
+
+
+# Keys whose strings are somebody's own words, not Daash's: session and workout names
+# ("3 x 1 km"), which the watch shows as they are written.
+_OWN_WORDS = {"name", "n", "workout_name", "activity_name", "session", "title_raw"}
+
+
+def miles_json(value: Any, key: str | None = None) -> Any:
+    """miles_text through a whole answer: every sentence Daash wrote, none of the names."""
+    if isinstance(value, str):
+        return value if key in _OWN_WORDS else miles_text(value)
+    if isinstance(value, dict):
+        return {k: miles_json(v, k) for k, v in value.items()}
+    if isinstance(value, list):
+        return [miles_json(v, key) for v in value]
+    return value
