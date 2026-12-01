@@ -64,17 +64,35 @@ NEXT_MAX = 5
 # A first rep this much quicker than the last is a pattern worth naming; a drift this big likewise.
 QUICK_FIRST_S = 4
 DRIFT_BPM = 4
-# Earlier sessions do not change: their laps are kept a day.
+# Earlier sessions do not change: their laps are kept a day, and a session with no laps (or none readable)
+# is remembered too, for a day or, when the read failed, five minutes, so a review never re-reads them.
 SIMILAR_TTL = 24 * 3600
-_SIMILAR: BoundedDict = BoundedDict(2000)
+SIMILAR_FAILED_TTL = 300
+_SIMILAR: BoundedDict = BoundedDict(2000)   # (person, activity id) -> (when, summary or None, ttl)
 
 
 # -- is this message a run review? ----------------------------------------------------------
 
-RUN_WORDS = re.compile(r"\b(run|runs|ran|tempo|intervals?|long run|easy run|threshold|session|workout|parkrun|race)\b", re.I)
-REVIEW_WORDS = re.compile(
-    r"\b(how (was|did|were)|go (against|compared)|review|rate|verdict|thoughts on|analy[sz]e|talk me through"
-    r"|what do you make of|was (?:it|that|my(?: \w+){1,2}) (?:too|ok|good|fast|slow|hot))\b", re.I)
+# What a message must say to be a run review typed in free text. A review phrase on its own is not
+# enough ("review my race plan", "how was my sleep before the race", "analyze my session history"):
+# it has to be about a run the person did, named by a word only a run has, or by "workout"/"session"
+# with "my" and a recent day, and not about another sport, sleep, the plan or the crew.
+RUN_OBJ = (r"(?:run|runs|ran|long run|easy run|recovery run|tempo(?: run)?|intervals?|threshold(?: run)?|parkrun|shakeout"
+           r"|fartlek|hill repeats|track session|speed ?work)")
+WEAK_OBJ = r"(?:workout|session)"
+OWNER = r"(?:my|our|the|that|this|today'?s|yesterday'?s|last night'?s|(?:mon|tues|wednes|thurs|fri|satur|sun)day'?s)"
+_GAP = r"[^?.!]{0,25}?"
+REVIEW_PATTERNS = tuple(re.compile(p, re.I) for p in (
+    rf"\bhow (?:was|were|did|is)\b{_GAP}\b{OWNER}\b{_GAP}\b{RUN_OBJ}\b",
+    rf"\b(?:review|rate|analy[sz]e|critique|grade|break down)\b{_GAP}\b{OWNER}\b{_GAP}\b{RUN_OBJ}\b",
+    rf"\b(?:thoughts on|what do you make of|talk me through|walk me through)\b{_GAP}\b{OWNER}?\b{_GAP}\b{RUN_OBJ}\b",
+    rf"\bwas (?:it|that|my|the)\b{_GAP}\b{RUN_OBJ}\b{_GAP}\b(?:too \w+|ok|okay|good|fast|slow|hot|right|easy|hard)\b",
+    rf"\bhow (?:was|did) (?:my|today'?s|yesterday'?s) {WEAK_OBJ}\b",
+))
+# Another subject, or not a run done: the plan, sleep, the crew, another sport, a future session.
+NOT_A_RUN_REVIEW = re.compile(
+    r"\b(?:gym|strength|weights?|lifting|ride|rides|riding|cycling|bike|swim|swimming|yoga|pilates|hike|hiking|sleep|crew|friends?"
+    r"|race plan|training plan|plan for|my plan|history|tomorrow|next week|upcoming)\b", re.I)
 # A question about the week or the plan as a whole is not about one run. "plan" alone is not here:
 # the app's own ask is "How did my run on Sun 22 Nov (Easy run) go against the plan?".
 WEEK_WORDS = re.compile(r"\b(this|my|the|last|next) week\b|\btraining going\b|\bam i on track\b|\bhow am i doing\b", re.I)
@@ -102,8 +120,10 @@ def detect(text: str, ask: Mapping[str, Any] | None, starter: bool) -> ReviewAsk
                 pass
             return ReviewAsk(int(ctx["activity_id"]), day, "ask")
         return None
-    said = text or ""
-    if RUN_WORDS.search(said) and REVIEW_WORDS.search(said) and not WEEK_WORDS.search(said):
+    said = (text or "").replace("\u2019", "'")
+    if WEEK_WORDS.search(said) or NOT_A_RUN_REVIEW.search(said):
+        return None
+    if any(rx.search(said) for rx in REVIEW_PATTERNS):
         return ReviewAsk(None, None, "text")
     return None
 
@@ -181,6 +201,13 @@ class Review:
     chars: int = 0
     details: dict | None = None
     similar_calls: int = 0
+    # What the rules read from the run (see _Block.basis_line): "cut", "quick", "slow_hot", "slow", "inside" or
+    # "none"; the observations behind it ("firstrep", "hrrise", "drift"); and whether readiness is low.
+    lean: str = "none"
+    flags: frozenset = frozenset()
+    low_readiness: bool = False
+    notable: bool = False
+    race_name: str = ""
 
     @property
     def applies(self) -> bool:
@@ -206,7 +233,10 @@ async def read_workout(workout_id: Any) -> Any:
 
 
 async def read_splits(activity_id: int) -> Any:
-    return await server_mod._call(lambda c: c.get_activity_splits(int(activity_id)))
+    # The same cached read the run screen makes (app.py: today_splits), so an earlier session costs nothing
+    # when its screen was opened.
+    aid = int(activity_id)
+    return await server_mod._read(("today_splits", aid), SIMILAR_TTL, lambda c: c.get_activity_splits(aid))
 
 
 async def _quiet(coro: Any, seconds: float) -> Any:
@@ -423,8 +453,9 @@ async def gather(rv: ReviewAsk, held: Held, *, person: str | None = None, today:
         for s in sims:
             sid = int(s["activity_id"])
             kept = _SIMILAR.get((person, sid)) if person else None
-            if kept and now - kept[0] < SIMILAR_TTL:
-                raw["similar"][sid] = kept[1]
+            if kept and now - kept[0] < kept[2]:
+                if kept[1] is not None:
+                    raw["similar"][sid] = kept[1]
             else:
                 fetch.append(sid)
         for sid in fetch:
@@ -435,11 +466,14 @@ async def gather(rv: ReviewAsk, held: Held, *, person: str | None = None, today:
             raw["workout"] = done["workout"]
         for sid in fetch:
             laps = done.get(f"s{sid}")
-            summary_ = lap_summary(laps) if _ok(laps) else None
-            if summary_ is not None:
+            if _ok(laps):
+                # Read fine: its summary, or an empty one when it has no laps (kept all the same).
+                summary_ = lap_summary(laps) or {"reps": [], "drift": None}
                 raw["similar"][sid] = summary_
                 if person:
-                    _SIMILAR[(person, sid)] = (time.monotonic(), summary_)
+                    _SIMILAR[(person, sid)] = (time.monotonic(), summary_, SIMILAR_TTL)
+            elif person:
+                _SIMILAR[(person, sid)] = (time.monotonic(), None, SIMILAR_FAILED_TTL)
         raw["similar_calls"] = len(fetch)
     return raw
 
@@ -503,6 +537,8 @@ class _Block:
         self.raw = raw
         self.today: date = raw["today"]
         self.parts: dict[str, Any] = {}
+        self.flags: set[str] = set()
+        self.race_name = ""
         details = raw.get("details") if _ok(raw.get("details")) else None
         self.details: Mapping[str, Any] | None = details
         self.summary: Mapping[str, Any] = (details or {}).get("summary") or {}
@@ -602,14 +638,17 @@ class _Block:
     # -- what the numbers show: by rule, never a cause ---------------------------------------------------
     def observations(self) -> list[str]:
         out: list[str] = []
+        self.flags = set()
         s, row = self.summary, self.row
         planned_km = _num((row or {}).get("planned_km")) or _num((self.workout or {}).get("estimated_distance_km"))
         ran_km = _num(s.get("distance_km"))
         if planned_km and ran_km and ran_km < 0.8 * planned_km:
             out.append(f"Cut short: {ran_km:g} km of {planned_km:g} km planned.")
+            self.flags.add("cut")
         planned_reps = _planned_reps(self.steps)
         if planned_reps and self.reps and len(self.reps) < planned_reps:
             out.append(f"Only {len(self.reps)} of {planned_reps} planned reps were done.")
+            self.flags.add("cut")
         window = _target_window(self.target)
         hr_window = _hr_target(self.target)
         if window and self.reps:
@@ -620,6 +659,7 @@ class _Block:
             word = (f"{lo - p} s/km quicker than the range" if p < lo else f"{p - hi} s/km slower than the range"
                     if p > hi else "inside the range")
             out.append(f"Average pace was {word}.")
+            self.flags.add("quick" if p < lo else "slow" if p > hi else "inside")
         elif hr_window and not self.reps:
             hr = _num((s.get("heart_rate") or {}).get("average_bpm"))
             low, top = hr_window
@@ -627,16 +667,21 @@ class _Block:
                 what = self._hr_range(hr_window)
                 if hr > top:
                     out.append(f"Average heart rate was {round(hr - top)} bpm over the top of its {what} target.")
+                    self.flags.add("quick")
                 elif low and hr < low:
                     out.append(f"Average heart rate was {round(low - hr)} bpm under the bottom of its {what} target.")
+                    self.flags.add("inside")
                 elif low:
                     out.append(f"Average heart rate sat inside its {what} target.")
+                    self.flags.add("inside")
                 else:
                     out.append(f"Average heart rate stayed {round(top - hr)} bpm under its {what}.")
+                    self.flags.add("inside")
         check = (self.details or {}).get("easy_check")
         if isinstance(check, Mapping) and check.get("verdict"):
             if check["verdict"] == "too_hard":
                 out.append(f"Daash's easy check: ran harder than easy, {check.get('detail') or 'over its target'}.")
+                self.flags.add("quick")
             else:
                 out.append("Daash's easy check: it stayed easy against its target.")
         reps = self.reps
@@ -644,17 +689,63 @@ class _Block:
             delta = reps[-1]["pace"] - reps[0]["pace"]
             if abs(delta) >= QUICK_FIRST_S:
                 out.append(f"The first rep was {abs(delta)} s/km {'quicker' if delta > 0 else 'slower'} than the last.")
+                if delta >= QUICK_FIRST_S:
+                    self.flags.add("firstrep")
+                    if delta >= 2 * QUICK_FIRST_S:
+                        self.flags.add("quick")
         if len(reps) >= 2 and reps[0]["hr"] and reps[-1]["hr"]:
             rise = round(reps[-1]["hr"] - reps[0]["hr"])
             if abs(rise) >= 3:
                 out.append(f"Heart rate {'rose' if rise > 0 else 'fell'} {abs(rise)} bpm across the reps.")
+                if rise > 0:
+                    self.flags.add("hrrise")
         if self.drift:
             bpm = self.drift["bpm"]
             if bpm >= DRIFT_BPM:
                 out.append(f"Heart rate averaged {bpm} bpm higher in the second half than the first, at an even pace.")
+                self.flags.add("drift")
             else:
                 out.append(f"Heart rate held steady across the run: the second half within {max(bpm, 0)} bpm of the first, at an even pace.")
         return out
+
+    def basis_line(self) -> str:
+        """The read of the session by rule, so the verdict follows the numbers: a quick opening rep is not
+        "Spot on", an effort overrun in mild weather is not "Slightly hot". Never a cause. Called after
+        observations() and conditions_line()."""
+        key = self.lean_key()
+        lean = {
+            "cut": "not completed as planned: open with \"Cut short\" or \"Missed\", whatever the pace was",
+            "quick": ("above what the session asked (pace or heart rate over its target, or a quick opening rep): "
+                      "open with a caution such as \"A touch quick\", never \"Spot on\""),
+            "slow_hot": "slower than the range in notable conditions: \"Slightly hot\" fits",
+            "slow": "slower than the range in mild conditions: \"A touch slow\", not a heat verdict",
+            "inside": "inside its target: \"Spot on\" or \"Solid and steady\" fits",
+            "none": "no target to judge against: judge by heart rate and the last runs, with a plain verdict",
+        }[key]
+        if "drift" in self.flags:
+            lean += "; the heart rate drift is notable, so call it worth watching"
+        if self._low_readiness():
+            lean += ("; readiness is low in the block below: say so as an observation and suggest easing the next hard "
+                     "session as a suggestion, not a change")
+        return "Verdict basis (by rule): " + lean + "."
+
+    def lean_key(self) -> str:
+        f, hot = self.flags, bool(self.parts.get("conditions"))
+        if "cut" in f:
+            return "cut"
+        if "quick" in f:
+            return "quick"
+        if "slow" in f:
+            return "slow_hot" if hot else "slow"
+        return "inside" if "inside" in f else "none"
+
+    def _low_readiness(self) -> bool:
+        r = self.raw.get("readiness")
+        if not _ok(r):
+            return False
+        rd, hrv = r.get("readiness") or {}, r.get("hrv") or {}
+        return (str(rd.get("level") or "").lower() in ("low", "poor") or str(hrv.get("status") or "").lower() in ("low", "poor", "unbalanced")
+                or (rd.get("score") is not None and float(rd["score"]) < 40))
 
     @staticmethod
     def _hr_range(window: tuple[int, int]) -> str:
@@ -670,6 +761,12 @@ class _Block:
                 slow.append((i, r["pace"] - hi))
             else:
                 inside.append(i)
+        if quick:
+            self.flags.add("quick")
+        if slow:
+            self.flags.add("slow")
+        if not quick and not slow:
+            self.flags.add("inside")
         if len(self.reps) == 1:
             word = (f"{quick[0][1]} s/km quicker than" if quick else f"{slow[0][1]} s/km slower than" if slow else "inside")
             return f"The work block was {word} the target range."
@@ -727,6 +824,7 @@ class _Block:
         if goal:
             d, r = goal
             togo = (d - self.today).days
+            self.race_name = _name(r.get("name"))
             bits = [_name(r.get("name"))]
             if _num(r.get("distance_km")) and not re.search(r"\d", str(r.get("name"))):
                 bits.append(f"{r['distance_km']:g} km")
@@ -950,7 +1048,9 @@ def build(raw: Mapping[str, Any], today: date | None = None, *, miles: bool = Fa
     else:
         text = text[:MAX_CHARS].rsplit("\n", 1)[0]
     return Review(text=text, parts=dict(b.parts), activity_id=b.aid, chars=len(text), details=b.details,
-                  similar_calls=int(raw.get("similar_calls") or 0))
+                  similar_calls=int(raw.get("similar_calls") or 0), lean=b.lean_key(), flags=frozenset(b.flags),
+                  low_readiness=b._low_readiness(), notable=bool(b.parts.get("conditions")),
+                  race_name=b.race_name)
 
 
 def _assemble(b: _Block, race_day: date | None, goal_line: str, togo: int | None, level: int) -> str:
@@ -964,6 +1064,7 @@ def _assemble(b: _Block, race_day: date | None, goal_line: str, togo: int | None
     if obs:
         lines.append("What the numbers show: " + " ".join(obs))
     lines.append(b.conditions_line())
+    lines.append(b.basis_line())
     lines.append(goal_line)
     lines.append(b.phase(race_day, togo))
     lines += b.similar_lines(per_rep=level < 2)
@@ -980,27 +1081,21 @@ def _assemble(b: _Block, race_day: date | None, goal_line: str, togo: int | None
 RUN_REVIEW_PROMPT = """The message above is a run review. Daash has already read the run and what surrounds it: it is the block "The run to review" above. Answer from that block. Don't call get_activity_details, get_plan or get_readiness again for what it holds; call a tool only for something it doesn't have, and never twice for the same run.
 
 Write it the way a good coach talks to a runner after a session, not as a report. This reply replaces the short-answer rule above. It has exactly this shape, in plain text with no headings and no bold:
-Line 1: one sentence. The verdict in two or three words ("Spot on", "Slightly hot", "A touch quick", "Missed", "Solid and steady"), then why it matters in this phase of the plan (name the phase; near the race, the weeks or days to go).
-Then two or three lines that each start with "- ". Each one says what something means, in words. Cover: what the pace and heart rate say about fitness and fatigue, as observations; the day's conditions when they were notable (warm, humid, windy), as conditions; and one pattern against the last similar sessions (a quick first rep, heart rate climbing, the same pace at fewer beats), described in words ("a few seconds quicker", "a few beats lower", "steadier than the last two").
-One thing to work on: one specific cue for the next session like this one, tied to the goal race (name the race; not its pace or time).
-What's next: the next sessions by day and kind only ("easy Wednesday and Thursday, the long run Saturday, tempo again next Tuesday"), then whether the plan stands. It stands unless the run gave a clear reason to change it; if you would change something, call it a suggestion and offer to propose it.
+Line 1: one sentence. The verdict in two or three words, then why it matters in this phase of the plan (name the phase; near the race, the weeks or days to go). Take the verdict from the block's "Verdict basis" and "What the numbers show" lines: inside its targets is "Spot on" or "Solid and steady"; over what the session asked (quicker than its range, heart rate over its cap, a quick opening rep) is "A touch quick", never "Spot on"; not completed is "Cut short" or "Missed". "Slightly hot" is only for notable conditions in the block, never for an effort overrun in mild weather.
+Then two or three lines that each start with "- ". Each one says what something means, in words, and agrees with "What the numbers show" (if the first rep was quicker than the last, don't say the effort stayed level). Cover: what the pace and heart rate say about fitness and fatigue, as observations; the day's conditions when they were notable, as conditions; and one pattern against the last similar sessions (a quick first rep, heart rate climbing, the same pace at fewer beats), in words ("a few seconds quicker", "a few beats lower", "steadier than the last two"). A pattern that is new against those sessions is "worth watching"; never call a rise "normal" or "common", and don't reassure about the body.
+One thing to work on: one specific cue for the next session like this one, tied to the goal race (name the race; not its pace or time). It names the pattern from this session (the opening rep, the climbing heart rate, the cap on an easy day), not a stock line about patience.
+What's next: the next sessions by day and kind only, then whether the plan stands. It stands when the run went to plan. When the session was cut short or missed, or the block shows low readiness or a strained load, say what you would ease or swap as a suggestion and offer to propose it. Say readiness as an observation ("readiness was low today"), not as the reason for anything.
 
-The number rule matters most. The whole reply may hold at most five numbers: count every time, pace, heart rate, distance, date and count of days or weeks. Most of the reply should have none. Use a number only where it proves the point you just made, once, never as a list, never a range, never a column of paces or heart rates. A bullet with no number at all is usually the best one. "What's next" and "One thing to work on" carry no distances, dates or paces. If a line would only repeat figures from the block, say what they mean instead ("the reps came out level and the heart rate barely climbed").
+The number rule matters most. The whole reply may hold at most five numbers: count every time, pace, heart rate, distance, date and count of days or weeks (the race's name does not count). Most of the reply should have none. Use a number only where it proves the point you just made, once, never as a list, never a range, never a column of paces or heart rates. A bullet with no number at all is usually the best one. "What's next" and "One thing to work on" carry no distances, dates or paces. If a line would only repeat figures from the block, say what they mean instead.
 Plain, warm, confident, and short: 90 to 140 words in all, never more than 150. No exclamation marks, no emoji, no comparing with other runners.
-Say what the data shows, not why a body did something: heat, humidity and wind are conditions you can name ("in warm, humid air"), but never say sleep, HRV, stress or load caused or explains anything, and don't use "because of", "due to" or "that's why" about the runner's body. No medical or injury advice; if they mention pain or illness, suggest easing off and checking with a physio or doctor.
+Say what the data shows, not why a body did something: heat, humidity and wind are conditions you can name ("it was warm and humid"), but never say sleep, HRV, readiness, stress or load caused or explains anything, never say what a fade or a rise "looks like", and don't use "because of", "due to" or "that's why" about the runner's body. No medical or injury advice; if they mention pain or illness, suggest easing off and checking with a physio or doctor.
+A review makes no changes. Never say you saved, scheduled, updated, moved or deleted anything; if you would change something, say it is a suggestion and offer to propose it, which the runner confirms on a card.
 If the block lacks something that would change your read (no similar sessions, no weather, no readiness, the run wasn't on the plan), say so once, in one short sentence at the very end. Never make it the main point.
 
-The shape, with invented content (do not copy its words, follow its proportions):
-Steady and on target, which is what a build week asks for with the race six weeks away.
-- The effort stayed level from the first rep to the last and the heart rate barely climbed, a sign the fitness is arriving rather than being forced.
-- Mild conditions, so nothing to adjust for.
-- Against the last few sessions of this kind, the pace is a little quicker for fewer beats, and nobody went out too hard this time.
-One thing to work on: keep the first rep honest next week; the half rewards patience in the opening kilometres more than a fast start.
-What's next: easy running midweek, the long run at the weekend, then tempo again next Tuesday. The plan stands."""
-
-NO_RUN_LINE = ("No run in the last few days could be matched to that question: ask which run they mean, "
-               "or read it with get_activities.")
-
-
-def unmatched_block() -> str:
-    return "The run to review\n" + NO_RUN_LINE
+The shape. Square brackets are placeholders to fill from this run's block; no wording is to be copied from it:
+[Verdict in two or three words], [why it matters in this phase of the plan, naming the phase or the days to go].
+- [what the effort and heart rate mean for fitness or fatigue, agreeing with the block]
+- [the conditions, only when the block calls them notable]
+- [one pattern against the last similar sessions, in words]
+One thing to work on: [a cue for the pattern in this session, tied to the named race].
+What's next: [the next sessions by day and kind]. [The plan stands, or: I would ease something, as a suggestion, and offer to propose it.]"""

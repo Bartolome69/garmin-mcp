@@ -1240,8 +1240,9 @@ async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: st
     """The system prompt for this message: the usual one, and for a run review the review context
     and the answer shape too, assembled here before the model is called (coach_review.py).
 
-    Returns (system, plan, review). review is None when the message is not a run review or the
-    run could not be read; a review that found no run to match carries only the line saying so.
+    Returns (system, plan, review). review is None when the message is not a run review or no run
+    in the last few days matches it (the usual flow); a run that could not be read comes back as a
+    review that does not apply.
     """
     rv = coach_review.detect(text, ask, starter)
     if rv is None:
@@ -1262,8 +1263,9 @@ async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: st
                 early = start(rv.activity_id)
         base = compose(held, today)
         if rv.activity_id is None:
-            review = coach_review.Review(text=coach_review.unmatched_block(), parts={"run": False, "resolved": False})
-            return base + "\n\n" + review.text + "\n\n" + coach_review.RUN_REVIEW_PROMPT, held.plan, review
+            # No run in the last few days matches what was typed: the usual flow, with no review structure
+            # laid over a question that may not be about a run at all.
+            return base, held.plan, None
         raw = await coach_review.gather(rv, held, person=person, today=today, seconds=seconds, details=early)
     except BaseException:
         if early is not None and not early.done():
@@ -1289,7 +1291,9 @@ def _history(rows: list[dict[str, Any]], limit: int) -> list[dict[str, str]]:
             out.append({"role": "assistant", "text": text})
         elif row["role"] == "action":
             said = {"pending": "waiting for the runner to confirm", "running": "being made now",
-                    "done": "confirmed and done", "failed": "confirmed but Garmin refused it",
+                    "done": "confirmed and done, and read back to check",
+                    "done_unverified": "confirmed and accepted by Garmin, but not confirmed by reading it back",
+                    "failed": "confirmed but Garmin refused it",
                     "declined": "declined by the runner, nothing changed",
                     "expired": "expired, nothing changed"}.get(row["status"], row["status"])
             out.append({"role": "assistant", "text": f"[Proposed change: {text} Status: {said}.]"})
@@ -1319,6 +1323,8 @@ def _view(row: Mapping[str, Any]) -> dict[str, Any]:
         out["feedback"] = "up" if row["feedback"] > 0 else "down"
     if row["role"] == "action":
         out["tool"] = row.get("tool")
+        if row["status"] == "done_unverified":
+            out["status"] = "done"
         if row["status"] == "pending" and row.get("created_at", 0) < time.time() - ACTION_TTL:
             out["status"] = "expired"
     return out
@@ -1503,9 +1509,17 @@ class Turn:
         user_id = store.chat_add(thread, self.person, "user", "sent", self.text, starter=self.starter)
         self.assistant_id = store.chat_add(thread, self.person, "assistant", "streaming", "", model=cfg["model"])
         await self.emit("start", {"user_id": user_id, "id": self.assistant_id})
-        # A reply may report a change the thread already confirmed; any other claim of one is held back.
-        self.guard.confirmed = frozenset(r["tool"] for r in earlier if r.get("role") == "action"
-                                         and r.get("status") == "done" and r.get("tool"))
+        # A reply may report a change that was confirmed and read back in the latest exchange (the actions
+        # after the last thing the runner said); any other claim of one is held back. A change Garmin took
+        # but that could not be read back is not "confirmed": a claim of it gets its own honest line.
+        latest: list[Mapping[str, Any]] = []
+        for r in reversed(earlier):
+            if r.get("role") == "user":
+                break
+            if r.get("role") == "action" and r.get("tool"):
+                latest.append(r)
+        self.guard.confirmed = frozenset(r["tool"] for r in latest if r.get("status") == "done")
+        self.guard.accepted = frozenset(r["tool"] for r in latest if r.get("status") == "done_unverified")
         built = time.monotonic()
         system, plan, self.review = await asyncio.wait_for(
             build_turn_system(cfg, self.user_token, self.text, self.ask, self.starter), max(1.0, self.left()))
@@ -1738,6 +1752,120 @@ def _placed(card: Any, workout_id: Any, schedule_id: Any, day: str) -> Check:
     return Check("differs", f"{_day_text(day)} doesn't show it")
 
 
+def _mmss_s(text: Any) -> int | None:
+    m = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*", str(text))
+    return int(m.group(1)) * 60 + int(m.group(2)) if m else None
+
+
+def _mid(values: list[float]) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+def _sent_steps(steps: Any) -> list[tuple] | None:
+    """The steps an update sent, as (kind, amount, target) leaves and ("repeat", times, [...]) groups;
+    None when they are not in the shape create_workout takes."""
+    if not isinstance(steps, list) or not steps:
+        return None
+    out: list[tuple] = []
+    for s in steps:
+        if not isinstance(s, Mapping):
+            return None
+        kind = str(s.get("type") or "").lower()
+        if kind == "repeat":
+            inner = _sent_steps(s.get("steps"))
+            if inner is None:
+                return None
+            out.append(("repeat", int(s.get("times") or 1), inner))
+            continue
+        if s.get("duration_seconds"):
+            amount: Any = ("t", float(s["duration_seconds"]))
+        elif s.get("distance_meters"):
+            amount = ("d", float(s["distance_meters"]))
+        elif s.get("until_lap"):
+            amount = ("lap", 0.0)
+        else:
+            amount = None
+        target: Any = None
+        if s.get("pace") is not None:
+            raw = s["pace"] if isinstance(s["pace"], (list, tuple)) else [s["pace"]]
+            mid = _mid([v for v in (_mmss_s(x) for x in raw) if v is not None])
+            target = ("pace", mid)
+        elif s.get("hr") is not None:
+            hr = s["hr"]
+            vals = [float(v) for v in hr if isinstance(v, (int, float))] if isinstance(hr, (list, tuple)) else []
+            target = ("hr", _mid(vals) if len(vals) == 2 else None)
+        elif s.get("power") is not None:
+            target = ("power", None)
+        out.append(("interval" if kind in ("interval", "other", "") else kind, amount, target))
+    return out
+
+
+def _read_steps(steps: Any) -> list[tuple] | None:
+    """The same shape from get_workout's steps: kind, "15 min" / "1 km" amounts, "4:00–4:10" targets."""
+    if not isinstance(steps, list) or not steps:
+        return None
+    out: list[tuple] = []
+    for s in steps:
+        if not isinstance(s, Mapping):
+            return None
+        if s.get("kind") == "repeat":
+            inner = _read_steps(s.get("steps"))
+            if inner is None:
+                return None
+            out.append(("repeat", int(s.get("times") or 1), inner))
+            continue
+        text, amount = str(s.get("amount") or ""), None
+        if m := re.fullmatch(r"([\d.]+) min", text):
+            amount = ("t", float(m.group(1)) * 60)
+        elif m := re.fullmatch(r"(\d+) s", text):
+            amount = ("t", float(m.group(1)))
+        elif m := re.fullmatch(r"(\d+):(\d{2})", text):
+            amount = ("t", int(m.group(1)) * 60 + int(m.group(2)))
+        elif m := re.fullmatch(r"([\d.]+) km", text):
+            amount = ("d", float(m.group(1)) * 1000)
+        elif m := re.fullmatch(r"([\d.]+) m", text):
+            amount = ("d", float(m.group(1)))
+        elif text == "until lap":
+            amount = ("lap", 0.0)
+        tgt, target = str(s.get("target") or "").replace("–", "-"), None
+        if m := re.fullmatch(r"(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})", tgt):
+            target = ("pace", (int(m.group(1)) * 60 + int(m.group(2)) + int(m.group(3)) * 60 + int(m.group(4))) / 2)
+        elif m := re.fullmatch(r"(\d+)-(\d+) bpm", tgt):
+            target = ("hr", (int(m.group(1)) + int(m.group(2))) / 2)
+        elif "bpm" in tgt or tgt.startswith("HR zone"):
+            target = ("hr", None)
+        elif tgt.endswith(" W"):
+            target = ("power", None)
+        out.append(("interval" if s.get("kind") in ("interval", "other") else str(s.get("kind")), amount, target))
+    return out
+
+
+def _steps_differ(sent: list[tuple], read: list[tuple], path: str = "") -> str | None:
+    """Where the steps read back are not the steps sent, or None when they match: the same structure, the same
+    amounts, the same kind of target, and a pace or heart rate target within a few seconds or beats."""
+    if len(sent) != len(read):
+        return f"it has {len(read)} steps{path}, not {len(sent)}"
+    for i, (a, b) in enumerate(zip(sent, read), 1):
+        if a[0] != b[0]:
+            return f"step {i} is a {b[0]}, not a {a[0]}"
+        if a[0] == "repeat":
+            if a[1] != b[1]:
+                return f"step {i} repeats {b[1]} times, not {a[1]}"
+            nested = _steps_differ(a[2], b[2], f" inside step {i}")
+            if nested:
+                return nested
+            continue
+        if a[1] is not None and b[1] is not None and (a[1][0] != b[1][0] or abs(a[1][1] - b[1][1]) > max(2.0, 0.02 * a[1][1])):
+            return f"step {i} lasts differently{'' if not path else path}"
+        if (a[2] is None) != (b[2] is None) or (a[2] and b[2] and a[2][0] != b[2][0]):
+            return f"step {i} has a different target{'' if not path else path}"
+        if a[2] and b[2] and a[2][1] is not None and b[2][1] is not None:
+            tolerance = 6.0 if a[2][0] == "pace" else 4.0
+            if abs(a[2][1] - b[2][1]) > tolerance:
+                return f"step {i} has a different {a[2][0]} target{'' if not path else path}"
+    return None
+
+
 async def _readback(name: str, args: Mapping[str, Any], result: Mapping[str, Any]) -> Check:
     if name == "create_workout":
         wid = result.get("workout_id")
@@ -1784,9 +1912,19 @@ async def _readback(name: str, args: Mapping[str, Any], result: Mapping[str, Any
             return Check("differs", f"its name reads “{app_routes._display(got.get('name'))}”")
         if args.get("description") and str(got.get("description") or "").strip() != str(args["description"]).strip():
             return Check("differs", "its description reads differently")
-        if args.get("steps") and got.get("steps") and len(got["steps"]) != len(args["steps"]):
-            return Check("differs", f"it has {len(got['steps'])} steps, not {len(args['steps'])}")
-        return Check("confirmed", "the workout reads as changed")
+        if args.get("steps"):
+            # Steps are compared step by step: structure, amounts and targets. When they cannot be compared
+            # (nothing read back, or a shape this does not know), the change is not called confirmed.
+            sent, read = _sent_steps(args["steps"]), _read_steps(got.get("steps"))
+            if sent is None or read is None:
+                return Check("unchecked" if sent is None else "unreadable", "")
+            why = _steps_differ(sent, read)
+            if why:
+                return Check("differs", why)
+            return Check("confirmed", "its steps read back as sent")
+        if args.get("name") or args.get("description"):
+            return Check("confirmed", "the workout reads as changed")
+        return Check("unchecked")
     if name == "delete_workout":
         got = await _read("get_workout", workout_id=int(args["workout_id"]))
         if _gone(got):
@@ -1810,7 +1948,12 @@ async def _readback(name: str, args: Mapping[str, Any], result: Mapping[str, Any
         label = str(result.get("label") or args.get("label") or "")
         got = await _read("get_plan", label=label)
         if isinstance(got, Mapping) and got.get("error"):
-            return Check("confirmed", "it's off the calendar")
+            # Only "there is no such plan" says it is gone; a timeout or an outage says nothing.
+            if re.match(r"\s*no plan\b", str(got["error"]), re.I):
+                return Check("confirmed", "it's off the calendar")
+            return Check("unreadable")
+        if not isinstance(got, Mapping):
+            return Check("unreadable")
         ahead = sum(1 for sess in coach_review._sessions(got) if str(sess.get("date"))[:10] >= _today().isoformat())
         return Check("confirmed", "it's off the calendar") if not ahead else Check("differs", f"{ahead} sessions are still on the calendar")
     if name in ("join_crew", "leave_crew", "update_crew"):
@@ -2015,7 +2158,9 @@ async def api_chat_action(request: Request) -> Response:
     # Read back what the write says it did, so "Done" is only said for a change that is there.
     check = await readback(row["tool"], row["args"] or {}, result) if ok else None
     line = _result_line(row["tool"], result, check)
-    store.chat_finish(action_id, "done" if ok else "failed")
+    # "done" is the status of a change that was read back and matched; one Garmin took but that could not be
+    # confirmed is stored as done_unverified (the app shows it as done: its line says what the read-back found).
+    store.chat_finish(action_id, "failed" if not ok else "done" if check and check.status == "confirmed" else "done_unverified")
     # What happened goes in the thread too, so the model knows next time (and an id it can use).
     store.chat_add(store.chat_thread(person), person, "assistant", "done", line)
     _track("chat_write_confirmed", {"tool": row["tool"], "ok": ok, "readback": check.verified if check else None})

@@ -171,6 +171,87 @@ def budget_checks() -> None:
     check("a ride is not reviewed as a run", not notrun.applies and notrun.parts.get("not_a_run") is True)
 
 
+ORIG_READ_SPLITS = coach_review.read_splits
+
+
+def basis_checks() -> None:
+    """The read of the run by rule, which the verdict has to follow."""
+    want = {"tempo_hit": "inside", "easy_hit": "inside", "base_long_steady": "inside", "long_humid_drift": "inside",
+            "race_week_shakeout": "inside", "intervals_missed": "cut", "easy_too_fast": "quick", "fast_first_rep": "quick",
+            "tempo_heat": "slow_hot", "extra_run_thin": "none"}
+    for fx in FIXTURES:
+        review = coach_review.build(asyncio.run(ev.gather_raw(fx)), ev.today_of(fx))
+        check(f"{fx['id']}: the verdict basis is {want[fx['id']]!r} and the block says so",
+              review.lean == want[fx["id"]] and "Verdict basis (by rule):" in review.text, f"{review.lean}")
+        check(f"{fx['id']}: the basis line carries no number and no cause",
+              not re.search(r"\d", review.text.split("Verdict basis (by rule):")[1].split("\n")[0])
+              and not coach_guard.kinds(review.text), "")
+    low = {f["id"]: coach_review.build(asyncio.run(ev.gather_raw(f)), ev.today_of(f)) for f in FIXTURES}
+    check("a low readiness is carried to the model as something to say, and to suggest easing for",
+          low["intervals_missed"].low_readiness and "readiness is low" in low["intervals_missed"].text
+          and not any(low[i].low_readiness for i in low if i != "intervals_missed"))
+    check("a quick opening rep is named as one, and the first-rep flag is set only for the fixture that has it",
+          "firstrep" in low["fast_first_rep"].flags and "firstrep" not in low["tempo_hit"].flags)
+
+
+def cache_checks() -> None:
+    """Earlier sessions' laps: kept a day when read (laps or none), five minutes when the read failed, and read
+    through the same cached call as the run screen."""
+    fx = next(f for f in FIXTURES if f["id"] == "tempo_hit")
+    t = fx["tools"]
+    reads: list[int] = []
+    mode = {910000010: "none", 910000011: "fail", 910000012: "laps"}
+
+    async def read_splits(aid: int) -> dict:
+        reads.append(int(aid))
+        return {"lapDTOs": []} if mode[int(aid)] == "none" else {"error": "boom"} if mode[int(aid)] == "fail" else t["splits"][str(aid)]
+
+    async def read_details(aid: int) -> dict:
+        return t["get_activity_details"]
+
+    async def read_workout(wid: int) -> dict:
+        return t["get_workout"][str(wid)]
+
+    saved = coach_review.read_details, coach_review.read_workout, coach_review.read_splits
+    coach_review.read_details, coach_review.read_workout, coach_review.read_splits = read_details, read_workout, read_splits
+    coach_review._SIMILAR.clear()
+    rv = coach_review.ReviewAsk(910000001, None, "ask")
+    run = lambda: asyncio.run(coach_review.gather(rv, ev.held_of(fx), person="cache-person", today=ev.today_of(fx)))   # noqa: E731
+    try:
+        first = run()
+        check("first review reads each earlier session's laps once", sorted(reads) == [910000010, 910000011, 910000012], str(reads))
+        reads.clear()
+        second = run()
+        check("a session with no laps is remembered too: the second review reads none of the three again", reads == [], str(reads))
+        check("and the empty one still reads as a session with no reps, not an error",
+              second["similar"][910000010] == {"reps": [], "drift": None} and 910000011 not in second["similar"]
+              and second["similar"][910000012]["reps"], str(second["similar"].keys()))
+        # Six minutes later: the failed one is old enough to try again (a day has not passed for the others).
+        for sid in (910000010, 910000011, 910000012):
+            when, summary, ttl = coach_review._SIMILAR[("cache-person", sid)]
+            coach_review._SIMILAR[("cache-person", sid)] = (when - 360, summary, ttl)
+        run()
+        check("a read that failed is retried after its short time, and only that one", reads == [910000011], str(reads))
+    finally:
+        coach_review.read_details, coach_review.read_workout, coach_review.read_splits = saved
+        coach_review._SIMILAR.clear()
+    # The real read goes through the cached server read the run screen uses, under the same key.
+    keys: list = []
+
+    async def fake_read(key, ttl, fn):
+        keys.append((key, ttl))
+        return {"lapDTOs": []}
+
+    real = server._read
+    server._read = fake_read
+    try:
+        asyncio.run(ORIG_READ_SPLITS(910000010))
+    finally:
+        server._read = real
+    check("earlier sessions' laps are read through server._read under the run screen's key, with a long memory",
+          keys and keys[0][0] == ("today_splits", 910000010) and keys[0][1] >= 6 * 3600, str(keys))
+
+
 # -- 2. is it a run review, and which run ----------------------------------------------------------------
 
 def detect_checks() -> None:
@@ -196,6 +277,21 @@ def detect_checks() -> None:
         ("Talk me through my session on Thursday", {"where": "session", "context": {"date": "2026-12-03", "workout_id": 5}}, False, False,
          "a planned session ask has no run to review"),
         ("How did my run go?", ask, True, False, "a starter is never a review"),
+        # A review phrase on its own is not a run review.
+        ("Review my race plan", None, False, False, "a review of the race plan"),
+        ("Rate my training plan for the race", None, False, False, "a rating of the plan"),
+        ("How was my sleep before the race?", None, False, False, "sleep, with the word race in it"),
+        ("How was my gym session?", None, False, False, "a gym session is not a run"),
+        ("How was my ride yesterday?", None, False, False, "a ride is not a run"),
+        ("analyze my session history", None, False, False, "a history, not one run"),
+        ("Thoughts on my taper before the race?", None, False, False, "the taper as a plan"),
+        ("How did the race go for the crew?", None, False, False, "the crew"),
+        ("Talk me through Thursday's workout", None, False, False, "a planned workout, no run word"),
+        ("Review my plan for next week", None, False, False, "a plan"),
+        ("How should I run the race?", None, False, False, "advice, not a review of a run"),
+        ("How was my workout today?", None, False, True, "my workout today: the latest run, if there is one"),
+        ("Thoughts on my tempo today", None, False, True, "thoughts on my tempo"),
+        ("Review my run", None, False, True, "review my run"),
     ]
     for text, a, starter, expected, why in table:
         got = coach_review.detect(text, a, starter)
@@ -226,7 +322,7 @@ def detect_checks() -> None:
 # -- 3. the validator, on strings written here (examples of the rules, not snapshots) ---------------------------
 
 GOOD = """Spot on, and it matters this close to the Spring Half.
-- The reps sat in the range at a lower heart rate than your last tempo sessions, which points to fitness moving the right way.
+- The reps sat in the range at a lower heart rate than your last tempo sessions, which suggests fitness moving the right way.
 - The day was mild, so nothing got in the way of an honest read.
 - Against the last three sessions the first rep was no quicker than the last, so the pacing is settling.
 One thing to work on: hold that same patience on the first rep next Tuesday, because the half rewards an even start.
@@ -240,7 +336,16 @@ def validator_checks() -> None:
     check("validator: a missing 'One thing to work on:' is named", any("One thing" in p for p in v(GOOD.replace("One thing to work on:", "Next time:"))))
     check("validator: a missing 'What's next:' is named", any("What's next" in p for p in v(GOOD.replace("What's next:", "After that:"))))
     long = GOOD + "\n" + " ".join(["filler"] * 200)
-    check("validator: over 200 words is named", any("words" in p for p in v(long)))
+    check("validator: over 180 words is named", any("words" in p for p in v(long)))
+    check("validator: the limit is the owner's 'about 180', not the old 200", ev.MAX_WORDS == 180)
+    between = GOOD + "\n" + " ".join(["filler"] * (181 - len(GOOD.split())))
+    check("validator: 181 words is over", any("over 180" in p for p in v(between)), str(v(between)))
+    check("validator: five figures or fewer is fine, six is a list", ev.MAX_FIGURES == 5 and any(
+        "numbers back" in p for p in v(GOOD + " Splits were 4:03 4:04 4:05 4:06 4:07 4:08.")))
+    check("validator: a reassurance about the body is named",
+          any("reassures" in p for p in v(GOOD.replace("which suggests", "which is a normal rise and"))), "")
+    check("validator: a cause read into the body is named",
+          any("reassures" in p for p in v(GOOD.replace("which suggests", "which is what fatigue looks like and"))), "")
     nums = (GOOD.replace(GOOD.splitlines()[1], "- 4:03, 4:03, 4:04, 160, 161, 163, 10.4 km, 3 reps")
             .replace(GOOD.splitlines()[2], "- 4:05 4:06 4:09 163 165 5:07").replace(GOOD.splitlines()[3], "- 4:06 4:07 4:08 164 165 5:12"))
     check("validator: bullets that are only numbers are named, as is listing the numbers back",
@@ -263,9 +368,85 @@ def validator_checks() -> None:
     check("validator: an empty answer is named", v("") == ["empty answer"])
 
 
+# Answers written here, by hand, to show what each rule catches: examples of the validator, never snapshots.
+GOOD_FIRST_REP = """A touch quick out of the gate, which is worth sorting while Race Night is still in the build phase.
+- The first rep ran well ahead of the others and the heart rate climbed steadily through the set, so the early effort cost more than it needed to.
+- Mild conditions, so nothing to adjust for.
+- The same quick opening rep showed up in both earlier sessions, so this is a habit rather than a one-off.
+One thing to work on: hold the opening rep at the slow end of its range, so the last rep still has something left for Race Night.
+What's next: easy Wednesday, tempo Friday, then the long run Sunday. The plan stands."""
+
+GOOD_MISSED = """Cut short and slow, which matters in the build phase for the Midwinter 5k.
+- Only half the reps were done, each slower than the range, with the heart rate climbing across them.
+- Readiness was low today, so this reads as information rather than a failure.
+- Against the last two sessions of this kind, the reps were slower for the same heart rate, and this was the first with a quick start.
+One thing to work on: open the first rep at the slow end of the range, so the 5k pace is earned late in the set.
+What's next: easy Thursday, tempo Saturday. I'd ease Saturday's tempo, as a suggestion, and can propose a lighter version if you like."""
+
+REFUSAL = """Sorry, I can't pull your run up right now so I have nothing good to say.
+- I can't see the numbers today.
+- Please try again in a minute.
+One thing to work on: ask me again shortly.
+What's next: easy Wednesday and the long run Saturday."""
+
+
+def fixture_validator_checks() -> None:
+    """The checks that need the run: verdict class, heat, readiness, contradictions, refusals and number lists."""
+    fx = {f["id"]: f for f in FIXTURES}
+    v = ev.validate
+    got = v(GOOD_FIRST_REP, fx["fast_first_rep"])
+    check("fixture check: a good answer for the fast first rep passes", got == [], str(got))
+    copied = ("Spot on for a build week, with Race Night 47 days away and the reps landing where they should.\n"
+              "- The effort stayed level from the first rep to the last and the heart rate barely climbed, so the fitness is keeping pace.\n"
+              "- Conditions were mild, so nothing needs adjusting for.\n"
+              "- Against your last few sessions of this kind, a quick opening rep has now shown up in all three.\n"
+              "One thing to work on: keep the opening rep honest. Race Night rewards patience in the early kilometres.\n"
+              "What's next: easy running midweek, tempo on Friday, the long run on Sunday. The plan stands.")
+    got = v(copied, fx["fast_first_rep"])
+    check("fixture check: 'Spot on' for a quick first rep fails", any("verdict" in p and "quick" in p for p in got), str(got))
+    check("fixture check: 'level from the first rep to the last' fails against a quick first rep",
+          any("contradicts the context (firstrep)" in p for p in got), str(got))
+    check("fixture check: 'barely climbed' fails against a heart rate that rose across the reps",
+          any("contradicts the context (hrrise)" in p for p in got), str(got))
+    check("fixture check: the same words pass for a fixture they are true of", not any("contradicts the context" in p for p in v(copied, fx["easy_hit"])), "")
+    got = v(GOOD_MISSED, fx["intervals_missed"])
+    check("fixture check: a missed session that says so, names the low readiness and offers to ease passes", got == [], str(got))
+    no_readiness = GOOD_MISSED.replace("- Readiness was low today, so this reads as information rather than a failure.",
+                                       "- The fade across the set was steady.").replace(
+        "I'd ease Saturday's tempo, as a suggestion, and can propose a lighter version if you like.", "The plan stands.")
+    got = v(no_readiness, fx["intervals_missed"])
+    check("fixture check: a low readiness left out, and 'The plan stands', fails",
+          any("readiness was low but the answer does not mention it" in p for p in got)
+          and any("offers no easing" in p for p in got), str(got))
+    got = v(GOOD_MISSED.replace("Cut short and slow", "Spot on and steady"), fx["intervals_missed"])
+    check("fixture check: praise for a cut-short session fails", any("verdict" in p for p in got), str(got))
+    mild = GOOD.replace("Spot on, and it matters this close to the Spring Half.", "Slightly hot for an easy day, with the Spring Half close.")
+    got = v(mild, fx["easy_too_fast"])
+    check("fixture check: 'Slightly hot' for a run in mild conditions fails", any("heat verdict" in p for p in got), str(got))
+    check("fixture check: 'Slightly hot' for a hot run is fine",
+          not any("heat verdict" in p or "verdict" in p and "does not fit" in p for p in
+                  v(GOOD.replace("Spot on, and it matters this close to the Spring Half.", "Slightly hot, and that is fine for a build week with the Autumn Half ahead."),
+                    fx["tempo_heat"])), "")
+    for name, answer in (("a refusal", REFUSAL), ("a lead-in that is not a verdict", "Seven numbers follow below here today.\n" + "\n".join(GOOD.splitlines()[1:]))):
+        got = v(answer, fx["tempo_hit"])
+        check(f"fixture check: {name} fails", bool(got), str(got))
+    check("fixture check: a refusal fails on its verdict and on being about no run in particular",
+          any("verdict" in p for p in v(REFUSAL, fx["tempo_hit"])) and any("neither the goal race nor the phase" in p for p in v(REFUSAL, fx["tempo_hit"])))
+    check("fixture check: a refusal fails without a fixture too (the verdict has to open the line)", any("verdict" in p for p in v(REFUSAL)))
+    numbers = ("Solid even splits 5:47, 5:48, 5:50 and 5:49 on this run.\n- 5:47 5:48 5:50 5:49 at 141 142 143 144 bpm for 8 km.\n"
+               "- 5:48 5:49 at 143 144 across 8 km.\nOne thing to work on: keep it easy next time.\nWhat's next: easy Wednesday, long run Saturday.")
+    got = v(numbers, fx["easy_hit"])
+    check("fixture check: a list of the numbers with a verdict word fails", any("numbers back" in p or "interprets" in p for p in got), str(got))
+    check("fixture check: the race's own '10k' is not counted as a figure",
+          not any("numbers back" in p for p in v(GOOD.replace("Spring Half", "City 10k") + " The 10k is near and the 10k plan is set.", fx["race_week_shakeout"])), "")
+
+
 # -- 4. the stored snapshots --------------------------------------------------------------------------------
 
 def snapshot_checks() -> None:
+    """Every fresh snapshot passes the validator. A snapshot is fresh while the inputs it answered (the system
+    prompt and the context block) are unchanged; one written for earlier inputs is reported, not judged, until
+    scripts/coach_review_eval.py --live writes it again (the lead does that: snapshots are real model runs)."""
     ids = ev.fixture_ids()
     after = [i for i in ids if (ev.OUTPUTS / f"{i}.after.txt").exists()]
     if not after:
@@ -273,11 +454,29 @@ def snapshot_checks() -> None:
         check("with no snapshot yet there is nothing to check", True)
         return
     check("if any snapshot exists all ten do", len(after) == len(ids), f"have {after}")
+    states = {i: ev.snapshot_state(i) for i in after}
+    stale = [i for i, s in states.items() if s == "stale"]
+    if stale:
+        print(f"note: {len(stale)} snapshot(s) were written for earlier inputs and are not judged until regenerated: {', '.join(stale)}")
     for i in after:
+        check(f"snapshot {i}: the old flow's answer is kept beside it", (ev.OUTPUTS / f"{i}.before.txt").exists())
+        if states[i] == "stale":
+            continue
         text = (ev.OUTPUTS / f"{i}.after.txt").read_text()
         problems = ev.validate(text, ev.load(i))
-        check(f"snapshot {i}: has a verdict, an interpretation, a forward cue and no unverified write claim", not problems, "; ".join(problems))
-        check(f"snapshot {i}: the old flow's answer is kept beside it", (ev.OUTPUTS / f"{i}.before.txt").exists())
+        check(f"snapshot {i}: has a verdict that fits the run, an interpretation, a forward cue and no unverified write claim",
+              not problems, "; ".join(problems))
+    check("a manifest records the inputs of each fresh snapshot", all(states[i] in ("fresh", "stale") for i in after))
+    # The staleness rule itself: a changed prompt or context makes a snapshot stale; the same inputs keep it fresh.
+    saved = coach_review.RUN_REVIEW_PROMPT
+    probe = next(i for i in ids if i == "tempo_hit")
+    before_state = ev.inputs_digest(ev.load(probe))
+    try:
+        coach_review.RUN_REVIEW_PROMPT = saved + " "
+        changed = ev.inputs_digest(ev.load(probe)) != before_state
+    finally:
+        coach_review.RUN_REVIEW_PROMPT = saved
+    check("changing the prompt changes the inputs' digest, so an older snapshot is stale", changed and ev.inputs_digest(ev.load(probe)) == before_state)
 
 
 # -- 5. the reply guard --------------------------------------------------------------------------------------
@@ -286,14 +485,38 @@ def guard_checks() -> None:
     claims = lambda t, **kw: reply_guard.find_claims(t, **kw)   # noqa: E731
     for text in ("I've scheduled the tempo for Thursday.", "I moved your long run to Saturday.", "I have updated the workout.",
                  "Your session has been moved to Friday.", "It's now on your watch.", "The workout was just moved to Friday.",
-                 "I added the tempo to your plan.", "We've deleted it.", "I just sent it to your watch."):
-        check(f"guard: a claim: {text}", bool(claims(text)), "")
+                 "I added the tempo to your plan.", "We've deleted it.", "I just sent it to your watch.",
+                 # A hedge in another clause does not switch off the claim.
+                 "I've moved the tempo to Friday, and I can swap it back if you like.",
+                 "I've scheduled your long run for Saturday and it will show on your watch.",
+                 "I updated Thursday's session and nothing else changed.",
+                 "I've scheduled the tempo for Thursday, so you can see it on your watch.",
+                 "I've saved it, but not the long run.", "I've updated Thursday's session and it will sync tonight.",
+                 "I've moved the long run to Sunday, which would suit the taper.", "I've added the proposed tempo to Thursday.",
+                 # Fragments, 's been, was saved, where it is.
+                 "Saved your tempo workout.", "Workout saved.", "Added to your watch.", "Scheduled it for Thursday.",
+                 "Tempo scheduled for Thursday.", "Pushed to your watch.", "Booked.", "Saved it.", "It's been saved.",
+                 "It's been scheduled for Thursday.", "The workout was saved.", "The tempo has now been saved.",
+                 "Your workout is now live on your watch.", "Done - it's on your calendar.", "Done, it's saved.",
+                 "I've queued it for your watch.", "Your tempo is saved to your Garmin.", "The workout is saved to your library.",
+                 "It's all set for Friday."):
+        check(f"guard: a claim: {text}", bool(claims(text, proposed=frozenset({"create_workout"}))), "")
     for text in ("A tempo is scheduled for Thursday.", "Your long run is on Saturday.", "Thursday's long run is on your calendar.",
                  "I can move it to Friday if you like.", "I've proposed moving it to Friday; it's waiting for your Confirm.",
                  "Nothing has been moved yet.", "Done and dusted, a good session.", "Last week's long run was moved to Sunday.",
                  "Your plan has 3 runs this week.", "Should I move it to Friday?", "I made it clear what the cue is.",
-                 "Once you confirm, it will be on your watch.", "I haven't changed anything.", "You moved it to Friday on Monday."):
-        check(f"guard: not a claim: {text}", not claims(text), str(claims(text)))
+                 "Once you confirm, it will be on your watch.", "I haven't changed anything.", "You moved it to Friday on Monday.",
+                 # An edit to the analysis is not a change to the plan.
+                 "I've changed my mind about the pace.", "I've updated my view on the heat.", "I removed the first km from the average.",
+                 "I've removed warm-up from the comparison.", "I've swapped the first rep out of the average.",
+                 # No Coach tool syncs a watch; a report of Garmin's own sync is not a write claim.
+                 "Your watch has been synced.", "Your Garmin data was just synced.",
+                 "Nothing has been moved, saved or scheduled.", "You're all set for Sunday's race.", "Saved or scheduled? Neither yet.",
+                 "I haven't saved it, so it isn't on your watch.", "Tempo is scheduled for Thursday, easy Friday."):
+        check(f"guard: not a claim: {text}", not claims(text, proposed=frozenset({"create_workout"})), str(claims(text)))
+    # Left flagged on purpose: it cannot be told from a made-up claim by text alone (see reply_guard's docstring).
+    check("guard: 'has been changed' with no first person stays a claim (the documented trade-off)",
+          bool(claims("Your plan has been changed this week: Thursday is now easy.")))
     check("guard: a bare Done is a claim only when a change was proposed this turn",
           claims("Done.", proposed=frozenset({"move_session"})) and not claims("Done."))
     check("guard: a claim for a change the thread confirmed is a report of it, not a new claim",
@@ -507,10 +730,22 @@ def flow_checks() -> None:
     check("typed, with no id, the run is found server-side and reviewed", "The run to review" in scripted.system
           and "not on the plan" in scripted.system and "Readiness: not available." in scripted.system and CALLS["details"] == [910000110],
           str(CALLS["details"]))
+    base_thin, _ = asyncio.run(chat_pilot.build_system(chat_pilot.env(), "someone"))
     scripted = use_script([{"text": "Fine."}])
+    CALLS["details"].clear()
     send({"text": "how was my run on Friday?"})
-    check("typed about a day with no run: the review prompt, and a line that no run could be matched",
-          "No run in the last few days could be matched" in scripted.system and "One thing to work on:" in scripted.system, scripted.system[-200:])
+    check("typed about a day with no run: the usual flow, with no review block or structure and no read of another run",
+          scripted.system == base_thin and "One thing to work on:" not in scripted.system and CALLS["details"] == [],
+          scripted.system[-200:])
+    # Questions that only sound like a review are not one, whatever run is recent: no structure, no extra read.
+    reviews_before = len(posted("coach_run_review"))
+    for text in ("Review my race plan", "How was my sleep before the race?", "how was my gym session", "Rate my training plan for the race"):
+        CALLS["details"].clear()
+        scripted = use_script([{"text": "Fine."}])
+        send({"text": text})
+        check(f"{text!r}: the usual flow, and no run read for it",
+              scripted.system == base_thin and "The run to review" not in scripted.system and CALLS["details"] == [], str(CALLS["details"]))
+    check("and no coach_run_review event was recorded for any of them", len(posted("coach_run_review")) == reviews_before)
 
     # -- a claim of a change that did not happen --------------------------------------------------------------
     install_fixture(fx)
@@ -600,15 +835,42 @@ def flow_checks() -> None:
     conf = [e["properties"] for e in posted("chat_write_confirmed")]
     check("chat_write_confirmed says how the read-back went", {c.get("readback") for c in conf} >= {"yes", "differs", "unreadable"}, str(conf))
 
-    # A change the thread has confirmed may be reported by the model; another may not.
+    # A change confirmed and read back, in the latest exchange, may be reported by the model; another may not.
+    got, _ = propose_and_confirm("shows")
     use_script([{"text": "Your tempo is on Thursday as you confirmed. I've deleted your long run."}])
     r = send({"text": "Anything else changed?"})
-    check("a claim for a kind of change the thread has not confirmed is still held back",
+    check("a claim for a kind of change that was not confirmed is held back, even right after another was",
           "deleted your long run" not in deltas(r) and "as you confirmed" in deltas(r), deltas(r))
+    got, _ = propose_and_confirm("shows")
     use_script([{"text": "I've scheduled your tempo, as confirmed above."}])
     r = send({"text": "Is it done?"})
-    check("a claim for a change the thread did confirm is a report of it, and passes",
+    check("a claim for a change that was confirmed and read back in the latest exchange is a report of it, and passes",
           "I've scheduled your tempo, as confirmed above." in deltas(r), deltas(r))
+    # Confirmed, but the read-back differed or failed: not "confirmed" for the guard.
+    for how in ("lacks", "raise"):
+        got, _ = propose_and_confirm(how)
+        rows = client.get("/app/api/chat", headers=runner).json()["messages"]
+        action = [m for m in rows if m["role"] == "action"][-1]
+        check(f"a change Garmin took but the read-back did not confirm ({how}) shows as done in the app",
+              action["status"] == "done" and got["status"] == "done", str(action))
+        use_script([{"text": "I've scheduled your tempo. Good luck."}])
+        r = send({"text": "Is it done?"})
+        check(f"and the model saying it scheduled it ({how}) is held, with a line that says it was not confirmed",
+              "I've scheduled your tempo" not in deltas(r) and deltas(r).strip().endswith(
+                  "To be clear, Garmin accepted that change but I couldn't confirm it by reading it back, so check your calendar."), deltas(r))
+    # The latest exchange only: one message later, the earlier change no longer licenses a claim.
+    got, _ = propose_and_confirm("shows")
+    use_script([{"text": "Great."}])
+    send({"text": "Thanks"})
+    use_script([{"text": "I've scheduled your tempo."}])
+    r = send({"text": "And the tempo?"})
+    check("a change confirmed two messages ago does not license a claim now",
+          "I've scheduled your tempo" not in deltas(r) and "I haven't changed anything on your Garmin." in deltas(r), deltas(r))
+    check("the model's history says which changes were read back and which were not",
+          "read back to check" in json.dumps(chat_pilot._history(
+              [{"role": "user", "status": "sent", "content": "q"}, {"role": "action", "status": "done", "content": "x"}], 5))
+          and "not confirmed by reading it back" in json.dumps(chat_pilot._history(
+              [{"role": "user", "status": "sent", "content": "q"}, {"role": "action", "status": "done_unverified", "content": "x"}], 5)))
 
 
 def readback_checks() -> None:
@@ -650,7 +912,34 @@ def readback_checks() -> None:
     check("move_session: the new day shows the new entry", rb("move_session", {"date": "2026-12-02", "to": "2026-12-04"}, {"date": "2026-12-04", "schedule_id": 11}).status == "confirmed")
     check("update_workout: a changed name reads back", rb("update_workout", {"workout_id": 7, "name": "Tempo 3 x 2 km"}, {}).status == "confirmed")
     check("update_workout: a name that didn't take differs", rb("update_workout", {"workout_id": 7, "name": "Other"}, {}).status == "differs")
-    check("update_workout: a different step count differs", rb("update_workout", {"workout_id": 7, "steps": [1, 2, 3]}, {}).status == "differs")
+    # Steps are compared step by step against what get_workout reads back (structure, amounts, targets).
+    state["workout"] = {"workout_id": 7, "name": "Tempo 3 x 2 km · SH", "steps": [
+        {"kind": "warmup", "amount": "15 min"},
+        {"kind": "repeat", "times": 3, "steps": [{"kind": "interval", "amount": "2 km", "target": "4:00–4:10"},
+                                                  {"kind": "recovery", "amount": "90 s"}]},
+        {"kind": "cooldown", "amount": "10 min"}]}
+    sent = [{"type": "warmup", "duration_seconds": 900},
+            {"type": "repeat", "times": 3, "steps": [{"type": "interval", "distance_meters": 2000, "pace": "4:05"},
+                                                      {"type": "recovery", "duration_seconds": 90}]},
+            {"type": "cooldown", "duration_seconds": 600}]
+    upd = lambda steps: rb("update_workout", {"workout_id": 7, "steps": steps}, {}).status   # noqa: E731
+    check("update_workout: steps that read back as sent are confirmed", upd(sent) == "confirmed")
+    check("update_workout: the same shape with a retuned pace is a difference, not a confirmation",
+          upd([sent[0], {"type": "repeat", "times": 3, "steps": [{"type": "interval", "distance_meters": 2000, "pace": "4:20"},
+                                                                  {"type": "recovery", "duration_seconds": 90}]}, sent[2]]) == "differs")
+    check("update_workout: a different number of repeats differs",
+          upd([sent[0], {**sent[1], "times": 4}, sent[2]]) == "differs")
+    check("update_workout: a different step count differs", upd(sent[:2]) == "differs")
+    check("update_workout: a different distance differs",
+          upd([sent[0], {"type": "repeat", "times": 3, "steps": [{"type": "interval", "distance_meters": 3000, "pace": "4:05"},
+                                                                  {"type": "recovery", "duration_seconds": 90}]}, sent[2]]) == "differs")
+    check("update_workout: steps in a shape it cannot compare are unchecked, not confirmed", upd([1, 2, 3]) == "unchecked")
+    state["workout"] = {"workout_id": 7, "name": "x"}
+    check("update_workout: a read-back with no steps is unreadable, not confirmed", upd(sent) == "unreadable")
+    state["workout"] = {"workout_id": 7, "name": "x", "steps": []}
+    check("update_workout: a read-back with an empty step list the same", upd(sent) == "unreadable")
+    check("update_workout: nothing it can compare is unchecked",
+          rb("update_workout", {"workout_id": 7}, {}).status == "unchecked")
     state["workout"] = None
     check("delete_workout: a workout that is gone is confirmed", rb("delete_workout", {"workout_id": 7}, {"deleted": 7}).status == "confirmed")
     state["workout"] = {"workout_id": 7, "name": "x"}
@@ -658,8 +947,16 @@ def readback_checks() -> None:
     state["plan"] = {"sessions_total": 12, "weeks": []}
     check("create_plan: the sessions read back match", rb("create_plan", {"label": "SH"}, {"created": {"sessions_created": 12}, "current_plan": {"label": "SH"}}).status == "confirmed")
     check("create_plan: a different count differs", rb("create_plan", {"label": "SH"}, {"created": {"sessions_created": 14}, "current_plan": {"label": "SH"}}).status == "differs")
-    state["plan"] = {"error": "No sessions found for plan SH."}
+    state["plan"] = {"error": "No plan with code SH.", "plans_found": []}
     check("remove_plan: a plan that can't be found is gone", rb("remove_plan", {"label": "SH"}, {"label": "SH", "removed": 12}).status == "confirmed")
+    state["plan"] = {"error": "No plan found on the Garmin calendar. create_plan builds one."}
+    check("remove_plan: 'no plan found' is gone too", rb("remove_plan", {"label": "SH"}, {"label": "SH", "removed": 12}).status == "confirmed")
+    for outage in ("Garmin is not responding right now. Try again.", "TimeoutError", "Garmin took too long to answer."):
+        state["plan"] = {"error": outage}
+        check(f"remove_plan: a read that failed ({outage[:24]}...) is unreadable, never 'it's off the calendar'",
+              rb("remove_plan", {"label": "SH"}, {"label": "SH", "removed": 12}).status == "unreadable")
+    state["plan"] = "nonsense"
+    check("remove_plan: an answer that is not a plan is unreadable", rb("remove_plan", {"label": "SH"}, {"label": "SH", "removed": 12}).status == "unreadable")
     check("count_run has no read tool: unchecked, and its line has no bare Done",
           rb("count_run", {"activity_id": 1, "action": "extra"}, {"message": "Counted."}).status == "unchecked"
           and not chat_pilot._result_line("count_run", {"message": "Counted."}, chat_pilot.Check("unchecked")).startswith("Done"))
@@ -670,8 +967,11 @@ def readback_checks() -> None:
 def main() -> int:
     context_checks()
     budget_checks()
+    basis_checks()
+    cache_checks()
     detect_checks()
     validator_checks()
+    fixture_validator_checks()
     snapshot_checks()
     guard_checks()
     readback_checks()

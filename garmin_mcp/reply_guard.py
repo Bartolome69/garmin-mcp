@@ -10,19 +10,30 @@ The prompt says so; this is the deterministic net under it. It reads the reply a
 sentence at a time and holds back a sentence that claims a completed change, then
 adds one honest line. It runs on every chat turn, with no model call.
 
-What counts as a claim (sentence level, case-insensitive):
+What counts as a claim (case-insensitive, read a clause at a time, so a hedge in
+one clause does not switch off a claim in the next: "I've moved it, and I can
+swap it back" is a claim):
 
 - first person: "I've scheduled the tempo for Thursday", "I moved your long run";
-- result: "Your session has been moved", "It's now on your watch", "was just moved";
+- result: "Your session has been moved", "It's been saved", "The workout was saved",
+  "It's now on your watch", "was just moved";
+- a fragment: "Saved your tempo workout.", "Workout saved.", "Added to your watch.",
+  "Done - it's on your calendar.", "It's all set for Friday.";
 - a bare "Done." / "All set." / "Sorted." when a change was proposed in this turn.
 
 What does not: a plain report of the plan ("A tempo is scheduled for Thursday",
 "Thursday's long run is on your calendar"), an offer or a proposal ("I can move
 it", "I've proposed moving it", "it's waiting for your Confirm"), a negation
-("nothing has been moved yet"), a question, and plan history ("last week's long
-run was moved to Sunday", with no just/now/already). The trade-off is on
-purpose: a few missed phrasings rather than rewriting an honest report of the
-plan. tests/coach_review_test.py pins both sides.
+("nothing has been moved yet"), a question, plan history ("last week's long
+run was moved to Sunday", with no just/now/already), and an edit to the analysis
+rather than the plan ("I removed the first km from the average", "I've changed my
+mind about the pace"). The trade-off is on purpose: a few missed phrasings rather
+than rewriting an honest report of the plan. Left unflagged on purpose: a result
+with no verb ("Thursday's tempo is now an easy run") and replies that are not in
+English (the Coach answers in English). Flagged on purpose although it may be a
+report of the plan: "has been changed/moved/added" with no first person, since by
+text alone it cannot be told from a made-up claim.
+tests/coach_review_test.py pins both sides.
 
 A claim whose verb maps to a write the thread already confirmed and read back
 (`confirmed`) is a report of that change and is allowed; STRICT = True flags every
@@ -42,9 +53,9 @@ STRICT = False
 # Past-tense verbs that say a change was made, and the write tools each can describe.
 VERB_TOOLS: dict[str, frozenset[str]] = {}
 for _verbs, _tools in (
-    (("saved", "created", "made", "built", "added", "joined"),
+    (("saved", "created", "made", "built", "added", "joined", "uploaded"),
      ("create_workout", "create_strength_workout", "create_plan", "join_crew")),
-    (("scheduled", "put", "sent", "pushed", "synced", "booked"),
+    (("scheduled", "put", "sent", "pushed", "booked", "queued"),
      ("schedule_workout", "create_workout", "create_plan", "move_session")),
     (("moved", "rescheduled", "shifted", "swapped"), ("move_session", "schedule_workout")),
     (("updated", "changed", "edited", "adjusted", "renamed", "replaced"), ("update_workout", "update_crew", "count_run")),
@@ -58,24 +69,51 @@ VERB_TOOLS["set up"] = frozenset(("create_workout", "create_plan", "schedule_wor
 _PP = r"(?P<verb>set up|" + "|".join(sorted((v for v in VERB_TOOLS if v != "set up"), key=len, reverse=True)) + r")"
 # Verbs that are ordinary English on their own ("I made it clear", "I left it there"): a claim only
 # next to something a runner's plan is made of.
-_LOOSE = {"made", "put", "left", "built", "added", "joined", "set up", "sent"}
+_LOOSE = {"made", "put", "left", "built", "added", "joined", "set up", "sent", "uploaded"}
 _NOUN = re.compile(r"\b(workout|workouts|session|sessions|run|runs|plan|change|changes|calendar|watch|crew|schedule|"
                    r"tempo|intervals?|threshold|long|easy|strides|garmin|monday|tuesday|wednesday|thursday|friday|"
-                   r"saturday|sunday|tomorrow|today|week)\b", re.I)
+                   r"saturday|sunday|tomorrow|today|week|library)\b", re.I)
+# Something a write changes: the plan's own things. With one of these a verb is a write for sure.
+_WRITE_OBJECT = re.compile(r"\b(workouts?|sessions?|plan|calendar|schedule|watch|crew|library|tempo|intervals?|"
+                           r"threshold|long run|easy run|strides)\b", re.I)
+# What an analysis edits instead: "I removed the first km from the average" changes no plan.
+_ANALYSIS_OBJECT = re.compile(r"\b(mind|view|opinion|read|reading|take|estimate|average|averages|comparison|calculation|"
+                              r"figures?|numbers?|km|kms|rep|reps|lap|laps|split|splits|warm-?up|pace|heart rate|data|"
+                              r"verdict|answer)\b", re.I)
 
 FIRST_PERSON = re.compile(
     r"\b(?:i|we)(?:'ve| have|'ve just| have just)?(?:\s+(?:just|already|now|also|gone ahead and|went ahead and))*"
     r"\s+(?:\w+\s+){0,1}?" + _PP + r"\b(?P<rest>[^.!?\n]*)", re.I)
-PASSIVE_BEEN = re.compile(r"\b(?:has|have|had) been\s+(?:\w+\s+)?" + _PP + r"\b", re.I)
+PASSIVE_BEEN = re.compile(r"\b(?:has|have|had|'s)\s+(?:(?:now|just|already)\s+)?been\s+(?:\w+\s+)?" + _PP + r"\b", re.I)
 PASSIVE_NOW = re.compile(r"\b(?:is|are) now\s+(?:\w+\s+)?" + _PP + r"\b", re.I)
 WAS_JUST = re.compile(r"\b(?:got|was|were)\s+(?:just|now|already)\s+(?:\w+\s+)?" + _PP + r"\b", re.I)
-NOW_ON = re.compile(r"\bnow\s+(?:on|in)\s+your\s+(?:watch|calendar|plan|garmin)\b", re.I)
+# "The workout was saved", "your tempo is saved to your Garmin": these verbs name a change a coach
+# makes, not a state of the plan ("is scheduled" is how a plan is described, so it is not here).
+_MADE = r"(?P<verb>saved|created|added|pushed|booked|queued|uploaded|sent)"
+STATE_MADE = re.compile(r"\b(?:it|that|this|workout|session|plan|tempo|run|intervals?)(?:'s| is| was| got)\s+"
+                        r"(?:now\s+|all\s+|already\s+|just\s+)*" + _MADE + r"\b", re.I)
+NOW_ON = re.compile(r"\b(?:now|live)\s+(?:live\s+)?(?:on|in)\s+your\s+(?:watch|calendar|plan|garmin)\b", re.I)
+ALL_SET = re.compile(r"\b(?:it|that)(?:'s| is)\s+all set\s+(?:for|on)\b", re.I)
 DONE_WORD = re.compile(r"^\W*(?:done|all done|all set|sorted|that's (?:done|booked|sorted|saved)|it's (?:done|booked|sorted|saved))\W*$", re.I)
+# "Done - it's on your calendar", "Done, it's saved": a done word leading a clause that says where it is.
+DONE_LEAD = re.compile(r"^\W*(?:done|all done|all set|sorted|booked|saved)\s*[-,:–—]+\s*(?P<rest>.+)$", re.I)
+DONE_REST = re.compile(r"\b(?:it|that|this)(?:'s| is)\s+(?:all\s+|now\s+)*(?:on your|in your|saved|booked|set|done|sorted|scheduled|live)\b",
+                       re.I)
+# A sentence that starts with the past participle: "Saved your tempo workout.", "Workout saved.",
+# "Added to your watch." A subject first ("Workout saved") or none ("Saved it").
+LEAD_FRAGMENT = re.compile(r"^\W*(?:(?:the|your|new)\s+)*(?:(?:workout|session|tempo|plan|run|intervals?|it)\s+)?" + _PP
+                           + r"\b(?P<rest>[^.!?\n]*)", re.I)
 
+# A hedge in the clause: an offer, a proposal, a condition, a negation. Read per clause.
 HEDGE = re.compile(
-    r"propos|suggest|\bwould\b|\bcould\b|\bcan\b|\bwill\b|'ll\b|\bonce you\b|\bif you\b|\bwhen you\b|\bafter you\b"
+    r"\bpropos(?:e|es|ing|al)\b|\b(?:i|we)(?:'ve| have)\s+proposed\b|\bproposed\s+(?:moving|adding|changing|saving|scheduling|that)\b"
+    r"|\bsuggest|\bwould\b|\bcould\b"
+    r"|\bcan\b|\bwill\b|'ll\b|\bonce you\b|\bif you\b|\bwhen you\b|\bafter you\b"
     r"|\bconfirm\b|\btap\b|\bwaiting\b|\?|\bwant me to\b|\bshall i\b|\bnot yet\b|\bnothing has\b|\bhaven't\b|\bhasn't\b"
     r"|\bdidn't\b|\bwon't\b|\bunless\b|\bnot\b|\bnever\b|\bcan't\b|\bcouldn't\b|\bno change\b|\bnothing\b", re.I)
+
+# A clause ends at a comma, semicolon, dash or one of these joining words.
+_CLAUSE = re.compile(r"\s*(?:[,;:–—]|\s-\s|\band\b|\bbut\b|\bso\b|\bwhich\b|\bwhile\b|\bthough\b|\bthen\b)\s*", re.I)
 
 # A sentence ends at . ! ? followed by space and a new sentence; a line ends at a newline.
 _BOUNDARY = re.compile(r"(?<=[.!?])[ \t]+(?=[A-Z0-9\"'(\-•*])|\n+")
@@ -85,7 +123,7 @@ FORCE_AT = 400
 @dataclass(frozen=True)
 class Claim:
     sentence: str
-    kind: str   # first_person | passive | done_word
+    kind: str   # first_person | passive | fragment | done_word
     verb: str
 
 
@@ -97,36 +135,70 @@ def _verb(raw: str) -> str:
     return re.sub(r"\s+", " ", raw.lower())
 
 
+def _analysis(rest: str) -> bool:
+    """Whether the words after a verb say it edited the analysis, not the plan."""
+    return bool(_ANALYSIS_OBJECT.search(rest) and not _WRITE_OBJECT.search(rest))
+
+
+def _first_person(clause: str) -> str | None:
+    """The verb of "I've scheduled it", unless it is an ordinary use ("I made it clear") or an edit to the
+    analysis ("I removed the first km from the average")."""
+    for m in FIRST_PERSON.finditer(clause):
+        verb, rest = _verb(m.group("verb")), m.group("rest") or ""
+        if _analysis(rest) or (verb in _LOOSE and not _NOUN.search(rest)):
+            continue
+        return verb
+    return None
+
+
+def _in_clause(clause: str, first: bool) -> tuple[str, str] | None:
+    """(kind, verb) when one clause claims a completed write. `first` is the first clause of the sentence,
+    the only place a sentence can open with a fragment."""
+    if HEDGE.search(clause):
+        return None
+    verb = _first_person(clause)
+    if verb:
+        return "first_person", verb
+    for rx in (PASSIVE_BEEN, PASSIVE_NOW, WAS_JUST):
+        m = rx.search(clause)
+        if m and not _analysis(clause):
+            return "passive", _verb(m.group("verb"))
+    m = STATE_MADE.search(clause)
+    if m:
+        return "passive", _verb(m.group("verb"))
+    if NOW_ON.search(clause):
+        return "passive", "put"
+    if ALL_SET.search(clause):
+        return "passive", "set up"
+    if first:
+        m = LEAD_FRAGMENT.match(clause)
+        if m:
+            verb, rest = _verb(m.group("verb")), m.group("rest") or ""
+            if not _analysis(rest) and (verb not in _LOOSE or _NOUN.search(rest)):
+                return "fragment", verb
+    return None
+
+
 def claim_in(sentence: str, proposed: frozenset[str] = frozenset(), confirmed: frozenset[str] = frozenset()) -> Claim | None:
     """The claim a sentence makes of a completed write, or None."""
     text = _plain(sentence).strip()
-    if not text:
+    if not text or text.rstrip("\"')*_ ").endswith("?"):
         return None
-    done = DONE_WORD.match(text)
-    if done:
+    if DONE_WORD.match(text):
         return Claim(sentence, "done_word", "done") if proposed else None
-    if HEDGE.search(text):
-        return None
-    found: tuple[str, str] | None = None
-    m = FIRST_PERSON.search(text)
-    if m:
-        verb = _verb(m.group("verb"))
-        if verb not in _LOOSE or _NOUN.search(m.group("rest") or ""):
-            found = ("first_person", verb)
-    if found is None:
-        for rx in (PASSIVE_BEEN, PASSIVE_NOW, WAS_JUST):
-            m = rx.search(text)
-            if m:
-                found = ("passive", _verb(m.group("verb")))
-                break
-    if found is None and NOW_ON.search(text):
-        found = ("passive", "put")
-    if found is None:
-        return None
-    kind, verb = found
-    if not STRICT and VERB_TOOLS.get(verb, frozenset()) & confirmed:
-        return None
-    return Claim(sentence, kind, verb)
+    lead = DONE_LEAD.match(text)
+    if lead and DONE_REST.search(lead.group("rest")) and not HEDGE.search(lead.group("rest")):
+        return Claim(sentence, "done_word", "done")
+    clauses = [c for c in _CLAUSE.split(text) if c and c.strip()]
+    for i, clause in enumerate(clauses):
+        found = _in_clause(clause, i == 0)
+        if found is None:
+            continue
+        kind, verb = found
+        if not STRICT and VERB_TOOLS.get(verb, frozenset()) & confirmed:
+            continue
+        return Claim(sentence, kind, verb)
+    return None
 
 
 def split_sentences(text: str) -> list[str]:
@@ -159,6 +231,8 @@ class StreamGuard:
     def __init__(self, proposed: Callable[[], frozenset[str]] = lambda: frozenset(),
                  confirmed: frozenset[str] = frozenset(), force_at: int = FORCE_AT) -> None:
         self.proposed, self.confirmed, self.force_at = proposed, frozenset(confirmed), force_at
+        # Changes Garmin took that could not be read back: a claim of one is held, with a line that says so.
+        self.accepted: frozenset[str] = frozenset()
         self.buf = ""
         self.claims: list[Claim] = []
 
@@ -194,4 +268,6 @@ class StreamGuard:
             return None
         if self.proposed():
             return "To be clear, nothing has changed on your Garmin yet: the change I proposed is waiting for your Confirm."
+        if any(VERB_TOOLS.get(c.verb, frozenset()) & self.accepted for c in self.claims):
+            return "To be clear, Garmin accepted that change but I couldn't confirm it by reading it back, so check your calendar."
         return "To be clear, I haven't changed anything on your Garmin."

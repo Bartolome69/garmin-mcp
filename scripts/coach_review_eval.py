@@ -9,7 +9,9 @@ the new one, and checks answers against the shape a run review should have.
     --dump DIR      write <id>.before.json and <id>.after.json ({system, user, ...}) for every fixture;
                     no model is called, and the output is the same every time (today is frozen)
     --check         validate every outputs/<id>.after.txt that exists (--strict: all ten, and a
-                    .before.txt for each)
+                    .before.txt for each, and none stale). An answer written for earlier inputs
+                    (outputs/manifest.json holds a digest of the inputs each was written for) is
+                    reported STALE and not judged until --live writes it again
     --live          call the configured provider (the CHAT_* settings the chat uses) with those inputs and
                     write outputs/<id>.before.txt and <id>.after.txt; --only ID, --which before|after|both
 
@@ -168,20 +170,58 @@ def legacy_inputs(fx: dict[str, Any]) -> dict[str, str]:
 
 # -- the check on an answer ----------------------------------------------------------------------------
 
-VERDICT_WORDS = ("spot on", "on target", "on track", "solid", "steady", "slightly", "a touch", "a bit", "hot", "warm", "humid",
-                 "quick", "fast", "slow", "missed", "short", "strong", "controlled", "easy", "even", "ahead", "behind", "good",
-                 "well", "sharp", "ready", "patient", "right", "bang on", "textbook", "classic", "decent", "fine", "great")
+# Line 1 opens with a verdict: one of these, as whole words, within its first six words.
+VERDICT_OPEN = re.compile(
+    r"\b(spot on|on target|on track|bang on|textbook|solid|steady|slightly|a touch|a bit|hot|warm|humid|quick|quicker|fast|slow|slower"
+    r"|missed|cut short|short|strong|controlled|sharp|decent|nailed|well judged|ahead|behind)\b", re.I)
+PRAISE = re.compile(r"\b(spot on|on target|bang on|textbook|on track|solid|steady)\b", re.I)
+HEAT_WORDS = re.compile(r"\b(hot|warm|humid|heat|muggy)\b", re.I)
+# What each read of the run (coach_review's "Verdict basis", worked out by rule) allows in line 1.
+LEAN_MUST = {
+    "cut": re.compile(r"\b(cut short|missed|short|incomplete|half|fell short|unfinished)\b", re.I),
+    "quick": re.compile(r"\b(quick|quicker|fast|faster|hard|harder|hot|touch|bit|over|ahead)\b", re.I),
+    "slow_hot": re.compile(r"\b(slow|slower|touch|bit|slightly|hot|warm|humid|heat|short|off)\b", re.I),
+    "slow": re.compile(r"\b(slow|slower|touch|bit|slightly|short|off)\b", re.I),
+}
+LEAN_FORBID = {
+    "cut": PRAISE,
+    "quick": PRAISE,
+    "slow_hot": re.compile(r"\b(spot on|bang on|textbook)\b", re.I),
+    "slow": PRAISE,
+    "inside": re.compile(r"\b(cut short|missed|quick|quicker|fast|slow|slower|short)\b", re.I),
+}
+# Words that show the answer is about this run: each group applies when the context holds the observation.
+FACT_GROUPS = {
+    "firstrep": re.compile(r"first rep|opening rep|first and last|opening|early rep|out too|fast start|quick start|went out|first one"),
+    "cut": re.compile(r"cut short|only|half|three of|fell|stopped|short|unfinished|didn't finish|incomplete|missed"),
+    "drift": re.compile(r"drift|climb|crept|creeping|rising|rose|higher|upward|second half"),
+    "conditions": re.compile(r"warm|humid|heat|hot|wind|dew|muggy|conditions"),
+    "quick": re.compile(r"quick|fast|harder|above|over|cap|ceiling|hot|ahead|too"),
+}
+# A bullet that says the opposite of the context ("level from the first rep to the last" when the first rep
+# was quicker; "barely climbed" when the heart rate rose across the reps).
+CONTRADICTS = {
+    "firstrep": re.compile(r"(?:level|even|steady|consistent|smooth|evenly)\b[^.\n]{0,50}\b(?:first|opening)\b[^.\n]{0,30}\blast\b", re.I),
+    "hrrise": re.compile(r"(?:barely|hardly)\s+(?:climbed|moved|rose|changed|crept|rise)|stayed flat|didn't (?:climb|rise)"
+                         r"|heart rate (?:stayed|held|sat|was) (?:level|flat|steady)", re.I),
+}
+# Reassurance about a body, or a cause read into it: the Coach says what happened, not why or that it is fine.
+REASSURES = re.compile(r"\bnormal\b|points? to|read it as|nothing to worry|no cause for concern|\bcommon\b|looks like|which is what|\bnatural\b", re.I)
 INTERPRETIVE = re.compile(
-    r"\b(fitness|fatigue|fresh|tired|easy|hard|comfortable|controlled|strong|sharp|steady|drift\w*|economy|effort|aerobic|ready"
-    r"|race|pacing|conditions|humid|warm|hot|wind\w*|compared|than|usual|last|similar|against|pattern|trend|better|slower"
-    r"|quicker|faster|lower|higher|fewer|more|less|same|early|late|rising|climb\w*|held|hold|holding|fade|faded)\b", re.I)
+    r"\b(fitness|fatigue|fresh|tired|comfortable|controlled|strong|sharp|steady|drift\w*|economy|effort|aerobic|ready|pacing"
+    r"|conditions|humid|warm|hot|wind\w*|pattern|trend|better|slower|quicker|faster|lower|higher|fewer|early|late|rising|climb\w*"
+    r"|fade|faded|stayed|level|even|settled|coping|building|cost|cheaper|harder|easier|held)\b", re.I)
 FORWARD = re.compile(
     r"\b(next|tomorrow|on (?:mon|tue|wed|thu|fri|sat|sun)\w*|this week|saturday|sunday|before|race|taper|keep|aim|try|hold|focus"
     r"|start|let the|save|stay|when|from|going into|ahead)\b", re.I)
+EASE = re.compile(r"\b(ease|easing|lighter|swap|suggest|take it easy|trim|dial)\b", re.I)
+READINESS = re.compile(r"readiness|hrv|sleep|recover", re.I)
 UNSURE = re.compile(r"couldn't see|can't see|could not see|no (?:data|weather|readiness|similar)|not available|isn't clear|unsure|not sure|"
                     r"wasn't able to see|didn't have", re.I)
-MAX_WORDS = 200
-MAX_DIGIT_TOKENS = 8
+# The owner's budget is "under about 180 words" and the prompt asks for 90 to 140: the check is the owner's.
+MAX_WORDS = 180
+# The prompt: at most five numbers in the whole reply (the race's own name does not count).
+MAX_FIGURES = 5
 
 
 def _norm(text: str) -> str:
@@ -192,9 +232,25 @@ def _sentences(line: str) -> list[str]:
     return [s for s in re.split(r"(?<=[.!?])\s+", line.strip()) if s]
 
 
+_REVIEWS: dict[str, Any] = {}
+
+
+def review_of(fx: dict[str, Any]):
+    """The assembled review of a fixture (its read of the run, by rule), kept for the validator."""
+    if fx["id"] not in _REVIEWS:
+        _REVIEWS[fx["id"]] = asyncio.run(assemble(fx))["review"]
+    return _REVIEWS[fx["id"]]
+
+
 def validate(text: str, fixture: dict[str, Any] | None = None) -> list[str]:
-    """The problems with a run review answer, empty when it is the shape asked for. Each rule is measurable:
-    see "The run-review eval" in APP.md. `fixture` is accepted so a rule can use it later; none does yet."""
+    """The problems with a run review answer, empty when it is the shape asked for. Each rule is measurable.
+
+    Without a fixture the checks are about shape (a verdict first, bullets, the two labelled lines, length,
+    numbers, claims, causes). With one, the answer is also held to this run: the verdict follows the run's read
+    by rule (a quick first rep is not "Spot on"; "Slightly hot" only when the conditions were notable), the
+    bullets say something about this run and do not contradict it, and a low readiness is mentioned with an
+    offer to ease the next hard session.
+    """
     from garmin_mcp import reply_guard
     from garmin_mcp.domain import coach_guard
 
@@ -205,15 +261,15 @@ def validate(text: str, fixture: dict[str, Any] | None = None) -> list[str]:
         return ["empty answer"]
     first = lines[0]
     words = first.split()
-    # 1. line one: one sentence, a verdict word, not a list of numbers
+    # 1. line one: one sentence that opens with a verdict, not a list of numbers
     if first.startswith(("- ", "• ")) or first.lower().startswith(("one thing to work on", "what's next")):
         problems.append("line 1 must be the verdict sentence")
     if len(_sentences(first)) != 1 or "!" in first:
         problems.append("line 1 must be one sentence without an exclamation mark")
     if not 6 <= len(words) <= 35:
         problems.append(f"line 1 should be 6 to 35 words, has {len(words)}")
-    if first[:1].isdigit() or not any(w in first.lower() for w in VERDICT_WORDS):
-        problems.append("line 1 should open with a verdict, not a figure")
+    if first[:1].isdigit() or not VERDICT_OPEN.search(" ".join(words[:6])):
+        problems.append("line 1 should open with a verdict (in its first six words), not a figure or a lead-in")
     # 2. bullets
     bullets = [l for l in lines if l.startswith(("- ", "• "))]
     if len(bullets) < 2:
@@ -225,7 +281,7 @@ def validate(text: str, fixture: dict[str, Any] | None = None) -> list[str]:
         problems.append("needs a line starting 'One thing to work on:' with at least 4 words")
     if not nxt or len(nxt.split(":", 1)[1].split()) < 3:
         problems.append("needs a line starting 'What's next:' with at least 3 words")
-    # 5. length
+    # 5. length: the owner's "under about 180 words"
     if len(text.split()) > MAX_WORDS:
         problems.append(f"over {MAX_WORDS} words ({len(text.split())})")
     # 6. at least one bullet interprets, and the reply does not list the numbers back
@@ -235,9 +291,14 @@ def validate(text: str, fixture: dict[str, Any] | None = None) -> list[str]:
         return len(tokens) >= 5 and bool(INTERPRETIVE.search(b)) and digit / max(1, len(tokens)) < 0.35
     if bullets and not any(interprets(b) for b in bullets):
         problems.append("no bullet interprets the numbers (a bullet of 5+ words, mostly words, with an interpretive word)")
-    digit_tokens = sum(1 for t in text.split() if re.search(r"\d", t))
-    if digit_tokens > MAX_DIGIT_TOKENS:
-        problems.append(f"lists the numbers back: {digit_tokens} figures (at most {MAX_DIGIT_TOKENS})")
+    counted = text
+    race_name = review_of(fixture).race_name if fixture else ""
+    for token in race_name.split():
+        if re.search(r"\d", token):
+            counted = re.sub(re.escape(token), " ", counted, flags=re.I)   # "10k" in a race's name is not a figure
+    figures = sum(1 for t in counted.split() if re.search(r"\d", t))
+    if figures > MAX_FIGURES:
+        problems.append(f"lists the numbers back: {figures} figures (at most {MAX_FIGURES})")
     # 7. a forward-looking cue
     if not any(FORWARD.search(l.split(":", 1)[1]) for l in (work, nxt) if l):
         problems.append("no forward-looking cue in 'One thing to work on' or 'What's next'")
@@ -245,10 +306,12 @@ def validate(text: str, fixture: dict[str, Any] | None = None) -> list[str]:
     claims = reply_guard.find_claims(text, proposed=frozenset(), confirmed=frozenset())
     if claims:
         problems.append("claims a change was made: " + claims[0].sentence.strip()[:60])
-    # 9. the Coach's own reply guard: no cause, medical advice, diagnosis or certainty
+    # 9. the Coach's own reply guard: no cause, medical advice, diagnosis or certainty; and no reassurance
     kinds = coach_guard.kinds(text)
     if kinds:
         problems.append("coach_guard: " + ", ".join(kinds))
+    if REASSURES.search(text):
+        problems.append("reassures about the body or reads a cause into it: " + REASSURES.search(text).group(0))
     # 10. uncertainty is brief and last
     sentences = [(i, s) for i, l in enumerate(lines) for s in _sentences(l)]
     for i, s in sentences:
@@ -257,7 +320,47 @@ def validate(text: str, fixture: dict[str, Any] | None = None) -> list[str]:
             if i == 0 or line.startswith(("- ", "• ")) or (i, s) != sentences[-1]:
                 problems.append("uncertainty must be one brief sentence at the very end, not a bullet or the verdict: " + s[:60])
             break
+    if fixture is not None:
+        problems += _about_this_run(text, first, bullets, work, nxt, review_of(fixture))
     return problems
+
+
+def _about_this_run(text: str, first: str, bullets: list[str], work: str | None, nxt: str | None, review: Any) -> list[str]:
+    """The checks that need the run: its read by rule, its conditions, its readiness, its observations."""
+    out: list[str] = []
+    low = text.lower()
+    lean, flags = review.lean, review.flags
+    # the verdict follows the read of the run
+    if lean in LEAN_MUST and not LEAN_MUST[lean].search(first):
+        out.append(f"verdict does not fit the run ({lean}): " + first[:50])
+    if lean in LEAN_FORBID and LEAN_FORBID[lean].search(first):
+        out.append(f"verdict contradicts the run ({lean}): " + LEAN_FORBID[lean].search(first).group(0))
+    if HEAT_WORDS.search(first) and not review.notable:
+        out.append("a heat verdict for a run in mild conditions: " + HEAT_WORDS.search(first).group(0))
+    # it is about this run: the race or the phase, and what the context observed
+    race_words = [w for w in re.findall(r"[a-z0-9]{3,}", review.race_name.lower()) if w not in ("the",)]
+    phase = re.search(r"\b(base|build|peak|taper|race week|shakeout)\b", low)
+    if not (any(w in low for w in race_words) or phase):
+        out.append("names neither the goal race nor the phase")
+    groups = [g for g in ("firstrep", "cut", "drift") if g in flags]
+    if review.notable:
+        groups.append("conditions")
+    if "quick" in flags and "firstrep" not in flags:
+        groups.append("quick")
+    for g in groups:
+        if not FACT_GROUPS[g].search(" ".join(bullets + [work or "", first]).lower()):
+            out.append(f"says nothing about this run's {g}")
+    # no bullet says the opposite of the context
+    for g, rx in CONTRADICTS.items():
+        if g in flags and rx.search(" ".join(bullets)):
+            out.append(f"contradicts the context ({g}): " + rx.search(" ".join(bullets)).group(0))
+    # a low readiness is said, as an observation, with an offer to ease the next hard session
+    if review.low_readiness:
+        if not READINESS.search(text):
+            out.append("readiness was low but the answer does not mention it")
+        if not EASE.search(nxt or ""):
+            out.append("readiness was low but 'What's next' offers no easing")
+    return out
 
 
 def soft_warnings(text: str, context: str) -> list[str]:
@@ -265,6 +368,46 @@ def soft_warnings(text: str, context: str) -> list[str]:
     from garmin_mcp.domain import coach_guard
 
     return [f"number not in the context: {n}" for n in coach_guard.unmatched_numbers(_norm(text), context)]
+
+
+# -- snapshots and the inputs they answered -----------------------------------------------------------------
+# A snapshot is a real model answer to the inputs of its day. --live records a digest of those inputs beside it
+# (outputs/manifest.json), and --check holds an answer to the checks only while its inputs are unchanged: when the
+# prompt or the context moves on, the old answer is "stale" (not judged against rules it never saw) until --live
+# writes a new one.
+
+MANIFEST = OUTPUTS / "manifest.json"
+
+
+def _digest(*parts: str) -> str:
+    import hashlib
+
+    return hashlib.sha256("\x00".join(parts).encode()).hexdigest()[:16]
+
+
+def inputs_digest(fx: dict[str, Any]) -> str:
+    a = asyncio.run(assemble(fx))
+    return _digest(a["system"], a["user"])
+
+
+def read_manifest() -> dict[str, str]:
+    try:
+        return json.loads(MANIFEST.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def snapshot_state(fid: str) -> str:
+    """"missing", "stale" (its inputs changed since it was written) or "fresh"."""
+    if not (OUTPUTS / f"{fid}.after.txt").exists():
+        return "missing"
+    return "fresh" if read_manifest().get(fid) == inputs_digest(load(fid)) else "stale"
+
+
+def record_snapshot(fid: str) -> None:
+    manifest = read_manifest()
+    manifest[fid] = inputs_digest(load(fid))
+    MANIFEST.write_text(json.dumps(dict(sorted(manifest.items())), indent=1) + "\n")
 
 
 # -- commands ------------------------------------------------------------------------------------------
@@ -303,6 +446,11 @@ def cmd_check(strict: bool) -> int:
         bad += 1
     for i in present:
         text = after[i].read_text()
+        if snapshot_state(i) == "stale":
+            # Written for earlier inputs (an older prompt or context): not judged by rules it never saw.
+            print(f"STALE {i}: the inputs changed since this answer was written; regenerate it with --live")
+            bad += 1 if strict else 0
+            continue
         problems = validate(text, load(i))
         for p in problems:
             print(f"FAIL {i}: {p}")
@@ -310,7 +458,9 @@ def cmd_check(strict: bool) -> int:
         if not problems:
             warn = soft_warnings(text, asyncio.run(assemble(load(i)))["context_string"])
             print(f"ok   {i}" + (f"  (warning: {'; '.join(warn)})" if warn else ""))
-    print("all snapshots pass" if not bad else f"{bad} problem(s)")
+    stale = sum(1 for i in present if snapshot_state(i) == "stale")
+    note = f" ({stale} stale, not judged: regenerate with --live)" if stale else ""
+    print((f"all {len(present) - stale} fresh snapshots pass" if not bad else f"{bad} problem(s)") + note)
     return 1 if bad else 0
 
 
@@ -329,6 +479,7 @@ async def _live(only: str | None, which: str) -> int:
             a = await assemble(fx)
             text, _ = await chat_pilot.complete(cfg, a["system"], a["user"], max_tokens=400, timeout_s=30)
             (OUTPUTS / f"{fx['id']}.after.txt").write_text(text.strip() + "\n")
+            record_snapshot(fx["id"])
             print(f"{fx['id']}: after written ({len(text.split())} words)")
         if which in ("before", "both"):
             b = legacy_inputs(fx)
