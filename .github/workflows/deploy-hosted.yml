@@ -144,6 +144,15 @@ jobs:
           pip install --only-binary :all: time-machine==2.16.0
           python tests/app_test.py
 
+      # The run screen's analysis, one run at a time, against five synthetic
+      # worlds (tests/fixtures/run_detail): the rep insights, "compared with last
+      # time", the missing-data cases, miles and the Coach on and off. The phone
+      # app reads the answers through a generated file; this fails when it drifts.
+      - name: Run analysis
+        run: |
+          python tests/run_detail_test.py
+          python scripts/run_detail_fixtures.py --check
+
       # The phone app's API (/app/api/v1/*) against the demo account, its
       # sign-in back to its own scheme, and the engines its numbers come from.
       - name: Native app
@@ -171,6 +180,7 @@ jobs:
           node tests/app_not100_test.js
           node tests/app_run_extra_test.js
           node tests/app_run_strides_test.js
+          node tests/app_run_detail_test.js
           node tests/app_getplan_test.js
           node tests/app_match_test.js
           node tests/app_pwa_test.js

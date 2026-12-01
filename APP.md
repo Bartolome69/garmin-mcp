@@ -74,6 +74,9 @@ only knows the API below.
 - `garmin_mcp/analysis.py`: planned against run for one session, worked out
   from the raw laps and the workout's steps. No model, so the same run always
   gets the same verdict, and every number comes from the same laps so they add up.
+- `garmin_mcp/run_detail.py` and `run_view.py`: the run screen's one analysis,
+  read by the web app and the phone app alike (see "The run screen's
+  analysis").
 - `garmin_mcp/app/`: the web app. No build step, like the in-chat cards in
   `garmin_mcp/ui/`: plain ES modules, one stylesheet, Geist bundled locally,
   a manifest and a service worker so it installs to the home screen.
@@ -592,7 +595,7 @@ Coach.
 | `POST v1/watch/ops` | the only write: one operation the person confirmed, idempotent by its id |
 | `POST v1/watch/synced` | which accepted operations the watch has synced since |
 | `POST v1/onboarding/import`, `v1/onboarding/plan` | 12 weeks of runs read, then the plan; nothing goes to Garmin |
-| `GET v1/runs`, `v1/runs/{id}` | runs of the last 12 weeks, and one run worked out |
+| `GET v1/runs`, `v1/runs/{id}` | runs of the last 12 weeks, and one run worked out; `v1/runs/{id}?detail=1` is the run screen's analysis (below) |
 | `GET v1/connections`, `POST .../priority`, `.../keep-apart`, `.../request` | Garmin's card and the runner's choices |
 | `GET v1/entitlements` | `{tier: "free"}` for everyone: nothing is sold yet |
 
@@ -681,6 +684,83 @@ for null.
   error, cap, busy or cached, `regenerated`, `latency_ms`, tokens,
   `est_cost_usd`, `model`, `provider`) and logged with the same numbers.
   Never the text, never an id.
+
+## The run screen's analysis (Dec 1)
+
+One analysis, read by both clients. The web app's run screen
+(`GET /app/api/run/{activity_id}`) and the phone app's Run Detail
+(`GET /app/api/v1/runs/{id}?detail=1`, answered as `{"id", "detail"}`) both
+get what `run_detail.payload` returns, and neither does any of the maths: the
+web script draws the chart's bars where the server says they stand, the phone
+app does only formatting. No model is called, so a run always reads the same
+way; nothing says why a body did what it did.
+
+- `garmin_mcp/run_detail.py`: the assembler. The same reads as the web run
+  screen always made (plan, laps, recording, activity, workout, device,
+  units), through the same caches; the last session like this one (up to two
+  candidates, two cached reads each) and the easy runs of the weeks before
+  are read beside them and left out rather than waited for past three seconds.
+- `garmin_mcp/analysis.py`: the rows, the stats, the verdict and how the
+  laps line up with the steps (`pairing`). `garmin_mcp/run_view.py`: the
+  chart, the rep insights, the comparison and the easy trend.
+- Without `?detail=1` the phone endpoint answers exactly what the deployed
+  app reads (the post-run engine's view), and a server that has not been
+  deployed yet ignores it, so the app and the server can ship in either order.
+
+What the answer carries (a key is absent when its value is empty or unknown,
+never zero): `kicker`, `when` ("Tue 1 Dec · 07:10"), `name`, `type`,
+`type_label`, `colour`, `view` (`steps`: a planned session of reps matched to
+its steps; `easy`: easy, recovery or long, or an unplanned run Garmin read as
+easy; `plain`: everything else), `verdict`, `stats` (four tiles, three when
+the run has no heart rate), `chart` (steps mode with the band and every bar's
+`w`, `y`, `pace` and `hr_text`), `planned_and_run` (rows in the order they
+were run, recoveries and extra laps as `compact` rows), `insights`,
+`compare`, `easy_trend`, `alignment`, `completion`, `partial_of`, `effect`
+(with `next`), `splits`, `has_hr`, `unit` and `pace_unit`, `share_url`,
+`share_text`, `credit`, and `coach` only for people with the Coach.
+
+**Rep insights** (`run_view.rep_insights`): only those that apply, at most
+three, each a sentence with its number. Paces are compared as whole seconds
+per km, as shown, whatever the person's unit; the constants are in the module
+and tested at their edges.
+
+| Insight | Applies when |
+|---|---|
+| Fade | the last rep is 5 s/km or more slower than the first, and there is no opening-rep line |
+| Opening rep | three reps or more, rep 1 the quickest, 6 s/km or more under the mean of the rest |
+| Heart rate | the last rep's heart rate is 5 bpm or more above the first's |
+| Even pacing | three reps or more, slowest minus quickest 5 s/km or less, no fade or opening-rep line |
+
+**Compared with last time** is one sentence ("3:50 at 160 bpm vs 3:52 at 166
+on 25 Nov: quicker for a lower heart rate") from the most recent earlier
+session of the same family: the plan row must be a threshold, sub-threshold,
+interval or long session; threshold and sub-threshold are one family, the
+others match only themselves; the candidate must have a run, be another
+activity, and have been run on an earlier day. Up to two candidates are tried
+for one with reps (a long run: a quicker stretch). Pace differs at 2 s/km or
+more on the displayed paces, heart rate at 2 bpm or more, and heart rate is
+left out of the sentence unless both runs have it. A session whose recoveries
+make it intervals rather than threshold has nothing to be compared with.
+
+**Missing data**, each with a fallback and a test (`tests/run_detail_test.py`):
+no heart rate (no tile, cells or sentences, no drift line), no plan match (a
+header, verdict, stats and splits, "Not on the plan"), a session stopped part
+way ("Ran three of four reps, all on target.", the rest listed as not run),
+a short run on the day of a session the plan lists as missed (40% of its
+distance or more: "Part of the session"), and laps that do not line up with
+the steps: a lap pressed by hand mid-rep is joined into its rep, a stray lap
+is listed as an extra lap, and where nothing lines up the run is shown as it
+was recorded, each with a note (`alignment`) and never a step that was not
+there. A missing value is a dash or the row is left out, never NaN or 0:00.
+
+**Fixtures.** `tests/fixtures/run_detail/` holds five invented worlds (a 4 x
+1 km sharpener on Tue 1 Dec, a 3 x 3 km threshold on 25 Nov, an easy run, a
+session stopped after three reps, a run with no heart rate) in the shapes
+Garmin returns, with the answers they must give next to them
+(`*.expected.json`; `python tests/run_detail_test.py --write` rewrites them).
+`scripts/run_detail_fixtures.py` copies those answers to
+`mobile/src/features/run/runDetail.fixture.json`, the file the phone app's
+snapshots and sample data read; `--check` fails when it has drifted.
 
 ## Running it locally
 
