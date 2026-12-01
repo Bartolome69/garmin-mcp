@@ -1,11 +1,20 @@
 #!/usr/bin/env node
-// Screenshots of Plan · Week (this week, and a week two on) and Plan · Block (the 20-week sample, and
-// the 25- and 12-week ones where the build has the `?weeks=` switch) from a web export, for a pull
-// request's before and after. The page's date is pinned (pin-day.js), so the same weeks are shown on any
-// day. The web build draws the Android layout (the FAB); the iOS button is covered by the Jest tests.
+// Screenshots of Plan · Week (this week, next week, three weeks on) and Plan · Block (the 20- and 25-week
+// sample plans, and the 12-week one where the build has the `?weeks=` switch) from a web export of the app
+// in fixture mode, for a pull request's before and after. Same method for both sides: build each commit
+// from a `git archive` copy, run this against each export with its prefix.
+//
+// The page's date is pinned (pin-day.js: Fri 22 Jan 2027, Europe/London), so the same weeks are shown on
+// any day. Dark theme, device scale 2. Week at 390x844. Block at 390 and at 360 wide (the narrow phone,
+// written as `<prefix>-block-20-360.png`), in a 1160 px tall window so the whole tab is on one image.
+// These are web exports with sample data (the browser's system font): not an Android device or an iPhone.
+// The web build draws the Android layout (the FAB); the iOS button is covered by the Jest tests.
 //
 //   EXPO_PUBLIC_DAASH_FIXTURE=1 npx expo export --platform web --output-dir /tmp/web
-//   node scripts/plan-shots.js /tmp/web docs/native-app/screenshots/plan-coherence/after
+//   node scripts/plan-shots.js /tmp/web docs/native-app/screenshots/plan-coherence after
+//
+// A build without the `?weeks=` switch (a "before" from a commit that has none) can be given one by a local
+// patch to its copy of features/sample/plan.ts; NO_WEEKS_12=1 skips the 12-week shots then.
 
 const fs = require('fs');
 const http = require('http');
@@ -15,6 +24,7 @@ const { pinDay } = require('./pin-day');
 
 const ROOT = path.resolve(process.argv[2] || 'dist');
 const OUT = path.resolve(process.argv[3] || 'shots');
+const PREFIX = process.argv[4] || 'after';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.json': 'application/json' };
 
 function serve() {
@@ -37,40 +47,46 @@ const click = (page, id) => page.locator(`[data-testid="${id}"]`).first().dispat
   const server = await serve();
   const base = `http://localhost:${server.address().port}`;
   const browser = await chromium.launch();
-  const shot = async (page, name, full = false) => page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: full });
-  for (const width of [360, 390]) {
-    for (const scheme of ['dark', 'light']) {
-      if (scheme === 'light' && width !== 360) continue; // dark first (the reference is dark); light once, at the narrow phone
-      const open = async (url, day) => {
-        const page = await browser.newPage({ viewport: { width, height: 844 }, colorScheme: scheme, deviceScaleFactor: 2, timezoneId: 'Europe/London' });
-        await pinDay(page, day);
-        await page.goto(`${base}${url}`);
-        await page.waitForSelector('[data-testid="week-title"]', { timeout: 20000 });
-        await page.waitForTimeout(600);
-        return page;
-      };
-      const tag = `${width}-${scheme}`;
-      // The week, this week and two weeks on (a future week).
-      let page = await open('/plan', '2027-01-22');
-      await shot(page, `week-current-${tag}`);
-      await click(page, 'week-next');
-      await click(page, 'week-next');
+  const written = [];
+  const shot = async (page, name, full = false) => {
+    await page.screenshot({ path: path.join(OUT, `${PREFIX}-${name}.png`), fullPage: full });
+    written.push(`${PREFIX}-${name}.png`);
+  };
+  const open = async (url, day, width, height) => {
+    const page = await browser.newPage({ viewport: { width, height }, colorScheme: 'dark', deviceScaleFactor: 2, timezoneId: 'Europe/London' });
+    await pinDay(page, day);
+    await page.goto(`${base}${url}`);
+    await page.waitForSelector('[data-testid="week-title"]', { timeout: 20000 });
+    await page.waitForTimeout(800);
+    return page;
+  };
+  // The Week tab at 390x844: this week, next week, and three weeks on.
+  let page = await open('/plan', '2027-01-22', 390, 844);
+  await shot(page, 'week-current');
+  await click(page, 'week-next');
+  await page.waitForTimeout(700);
+  await shot(page, 'week-next');
+  await click(page, 'week-next');
+  await click(page, 'week-next');
+  await page.waitForTimeout(700);
+  await shot(page, 'week-future');
+  await page.close();
+  // Block: the 20- and 25-week plans (and the 12-week one where the build has the switch), at 390 wide and at 360 wide.
+  const blocks = [['block-20', '/plan', '2027-01-22'], ['block-25', '/plan?weeks=25', '2027-01-22']];
+  if (!process.env.NO_WEEKS_12) blocks.push(['block-12', '/plan?weeks=12', '2027-03-05']);
+  for (const [name, url, day] of blocks) {
+    // The page scrolls inside its own container, so a full-page capture does not reach past the screen: Block is
+    // shot in a tall window (the whole tab on one image), 390 wide and 360 wide.
+    for (const [width, height, suffix] of [[390, 1160, ''], [360, 1160, '-360']]) {
+      page = await open(url, day, width, height);
+      await click(page, 'plan-tab-Block');
+      await page.waitForSelector('[data-testid="block"]', { timeout: 20000 });
       await page.waitForTimeout(600);
-      await shot(page, `week-future-${tag}`);
+      await shot(page, `${name}${suffix}`);
       await page.close();
-      // Block, the 20-week sample, and (a build with the switch) the 25- and 12-week ones.
-      for (const [name, url, day] of [['block-20', '/plan', '2027-01-22'], ['block-25', '/plan?weeks=25', '2027-01-22'], ['block-12', '/plan?weeks=12', '2027-03-05']]) {
-        if (name !== 'block-20' && process.env.NO_WEEKS_SWITCH) continue;
-        page = await open(url, day);
-        await click(page, 'plan-tab-Block');
-        await page.waitForSelector('[data-testid="block"]', { timeout: 20000 });
-        await page.waitForTimeout(500);
-        await shot(page, `${name}-${tag}`, true);
-        await page.close();
-      }
     }
   }
   await browser.close();
   server.close();
-  console.log(`plan-shots: wrote ${fs.readdirSync(OUT).length} screenshots to ${OUT}`);
+  console.log(`plan-shots: wrote ${written.length} screenshots to ${OUT}: ${written.join(', ')}`);
 })();
