@@ -15,8 +15,8 @@ button "Intervals. 5 × 1 km at threshold"
 button "Long. Long run 20 km"
 button "Strides. Easy 6 km + 6 strides"
 button "Hills. 8 × 1 min hills"
-button "Ask the Coach"
-text "Describe the session and the Coach builds it. You see the steps before anything is sent."
+button "Ask the coach"
+text "Describe the session and the coach builds it. You see the steps before anything is sent."
 
 ## dark · 100% · Coach off | dark · 200% · Coach off
 brand fills: 0

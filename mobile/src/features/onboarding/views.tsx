@@ -103,7 +103,7 @@ export function Welcome({ brand, onTry, onSetUp, onSignIn, signingIn = false, si
         <Text variant="t15" tone="muted">Pick a session, tune it and see the steps. No account needed to try.</Text>
         <Card style={{ gap: 8 }} testID="welcome-example">
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <TypeTag type="tempo" label="Threshold" />
+            <TypeTag type="tempo" label="Tempo" />
             <Text variant="t12" tone="muted">example</Text>
           </View>
           <Text variant="t15" weight="semibold">5 × 1 km at threshold, 2 min jog</Text>

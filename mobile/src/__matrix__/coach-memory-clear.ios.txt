@@ -8,6 +8,6 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 header "Clear memory?"
-text "Everything the Coach keeps in mind goes. Your plan, runs and the conversation stay."
+text "Everything the coach keeps in mind goes. Your plan, runs and the conversation stay."
 button "Clear memory"
 button "Keep it"
