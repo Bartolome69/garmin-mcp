@@ -1371,6 +1371,16 @@ _ERROR_CATEGORIES = (
 )
 
 
+_HTTP_IN_ERROR = re.compile(r", HTTP ([1-5]\d\d)\)")
+
+
+def error_http_status(error: Any) -> int | None:
+    """The HTTP status Garmin answered with, when the error says it (session.py puts it in the
+    message as ", HTTP 500"): the number only, never the message, which can name a workout."""
+    found = _HTTP_IN_ERROR.search(error if isinstance(error, str) else str(error or ""))
+    return int(found.group(1)) if found else None
+
+
 def error_category(error: Any) -> str | None:
     """A failed call's category, never its words: None when the call worked."""
     if not error:
@@ -1645,7 +1655,8 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
         analytics.capture("tool_called", person, drop_empty({
             "tool": name, "ok": not error, "success": not error, "error_kind": kind,
             "card_refresh": auto or None,
-            "error_category": error_category(error), "held": held or None,
+            "error_category": error_category(error), "http_status": error_http_status(error),
+            "held": held or None,
             "error_check": (strength_check(error) if name == "create_strength_workout"
                             else write_check(name, error)),
             # How the dates were asked for (Nov 26): a range, or one day at a time.
