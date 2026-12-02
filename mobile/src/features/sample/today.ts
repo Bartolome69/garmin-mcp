@@ -24,7 +24,8 @@ export function watchFor(plan: SamplePlan, date: string): { state: WatchState; a
 
 /** The sample's week strip for the week `today` is in. */
 export function sampleWeek(plan: SamplePlan, today: string): TodayVM['week'] {
-  const runs = Object.values(sampleRuns(today));
+  // Keyed as the run screen finds them (the key, not the run's own id): a done day opens its run.
+  const runs = Object.entries(sampleRuns(today)).map(([key, r]) => ({ ...r, key }));
   const monday = mondayOf(today);
   let doneKm = 0;
   const days: WeekDay[] = Array.from({ length: 7 }, (_, i) => {
@@ -33,7 +34,7 @@ export function sampleWeek(plan: SamplePlan, today: string): TodayVM['week'] {
     const row = rowAt(plan, date);
     if (date < today) {
       const run = runs.find((r) => r.date === date);
-      if (run) { doneKm += run.totalKm; return { ...base, type: run.type, label: SHORT[run.type], status: 'done' as const, runId: run.id }; }
+      if (run) { doneKm += run.totalKm; return { ...base, type: run.type, label: SHORT[run.type], status: 'done' as const, runId: run.key }; }
       if (row) { doneKm += row.km; return { ...base, type: row.type, label: SHORT[row.type], status: 'done' as const }; }
       return { ...base, type: 'rest' as const, label: 'Rest', status: 'rest_done' as const };
     }

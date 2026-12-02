@@ -54,8 +54,11 @@ are left out below unless they matter.
    structure once, as one image (*"Session structure:
    Warm-up 15 min, 3 × 2 km · 2 min jog, Cool 10"*; the words drawn under the bar aren't read
    again), *"This week"*, *"N of N km · 11 active weeks"*, and the week strip, Monday to Sunday
-   (*"Easy, <day>, done"* … *"<type>, <day>, planned, today"* … *"Long run, <day>,
-   planned"*).
+   (*"Tuesday 1 December, Easy, done"* … *"<weekday D month>, <type>, planned, today"* …
+   *"<weekday D month>, rest day"*). Each day is one element: a done day and a planned day are
+   buttons (a run's detail, or the planned session), a rest day is read but is not a button.
+   Between the session's type and its title there is one *"Share run"* button (the share icon),
+   quiet and not the primary.
 2. Double-tap *"Make it easier"*. The new week opens: *"New week"* (heading), what changes
    (each day as one element: *"FRI 27: 3 × 2 km at threshold, becomes Easy …"*), *"Rule used"*
    (heading) and the rule, then *"Review watch changes"*.
@@ -183,8 +186,9 @@ These can't be shown in Jest or on the web build (its tab bar and switch are oth
    chip, the chips keep to three rows over a conversation and scroll for the rest, and they
    step aside while the keyboard is up.
 4. **Red.** On a back-off day Today has no red at all (*"Make it easier"* is grey-filled);
-   on any other day *"Go as planned"* is the one red button. Today's date in the week strip
-   and in Plan has no red ring or red text.
+   on any other day *"Go as planned"* is the one primary, in the orange accent (red is for
+   destructive actions only). Today's date in the week strip and in Plan has no red ring or red
+   text.
 
 ## After the run
 

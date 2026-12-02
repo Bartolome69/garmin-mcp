@@ -2273,11 +2273,8 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   readiness, health data or watch status. A race is shared as the race ("Race: " is dropped from the title); a rest
   day, a recorded run and a day that has passed have no Share.
 - **Where the buttons are.** Session detail: "Share" in the header row, beside the type chip (it did not need a row of
-  its own, so the 10-rep session still fits). Today: "Share" in the session card's header row, and "Share tomorrow's
-  run" (or "session" for strength and other) under the session or rest card when tomorrow is planned in the week
-  strip. All are tonal or secondary: the screen's one red fill is untouched. Nothing in the confirm or send flows.
-  On Today the card's Share has a -10 pt vertical margin, so it is a full-height target that adds no height to the
-  card (a plain 44 pt button in the header row pushed This week 17 pt past the fold; `npm run layout` passes).
+  its own, so the 10-rep session still fits). Today: see "Today tidy-up" below (one ghost share icon on the next-run
+  card; the "Share" pill and "Share tomorrow's run" were removed). Nothing in the confirm or send flows.
 - **One route, in the plan stack.** `(tabs)/plan/share` (`?id=` a session, or `?date=` the planned session that day,
   and `?where=session|today|tomorrow`). It lives in the plan stack because it reads the plan the stack holds; Today
   reaches it the way it reaches `/plan/session/[id]`. A modal on iOS and a card on Android, because the content is
@@ -2326,9 +2323,8 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   and is the one line to change. TODO(server): the profile's distance unit.
 - **Time.** There is no numeric minutes field on `PlanSession`, so the card reads the "about ..." words from
   `detail.meta` (the session's own line). TODO(server), optional: numeric minutes on `PlanSession.detail`.
-- **Sundays.** Today's week strip holds only this week, so on a Sunday tomorrow (Monday) is not in it and there is
-  no "Share tomorrow's run" shortcut; the Share on tomorrow's own session detail works. TODO(server), optional:
-  `TodayVM.tomorrow { id, date, type, typeLabel }` so the shortcut shows on a Sunday too.
+- **Sundays.** (Superseded: the "Share tomorrow's run" shortcut is gone, see "Today tidy-up".) Tomorrow's run is
+  shared from its own session detail.
 - **Tests.** `features/share/model.test.ts` (the golden examples in both units, paces on and off, race, strength,
   rest, done, past, the six-line cap, title pace stripping, alt text), `ShareCard.test.tsx` (both looks under both
   appearances, fixed text, the image role and label, no red but the type dot, nothing about the runner),
@@ -2434,3 +2430,64 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   the same phase of the engine's 20 weeks, so a phase's weekly range is its own (it was Base, Build and Peak all
   "58 to 77 km/week" in a 12-week sample); the engine's own plateaus of 77 km in a 20-week plan are the engine's.
 
+
+## Today tidy-up (share icon, tappable week strip, accent primary, "This week")
+
+Branch `claude/today-tidy`, stacked on `claude/plan-coherence`. App only; `features/run/` (the Run Detail) and the
+server are untouched.
+
+- **Share.** The "Share" pill on the next-run card and the full-width "Share tomorrow's run" button are removed
+  (`TodayActions.shareTomorrow`, `tomorrowOf` and their tests with them). One ghost icon button, `ui/IconButton`
+  (no label, no fill or border at rest, the quiet text colour, the pressed tile is `sunken`, `MIN_TOUCH` square: 44 on
+  iOS and web, 48 on Android, `accessibilityLabel` "Share run", role button) sits at the card's top right: the chip and
+  the watch status wrap in a row of their own beside it, so they never run under it, and its margins (-8 above and
+  below, -10 to the right) add no height to the card and line its glyph up with the card's edge. It never takes the
+  accent or red. It runs the same handler as the old pill (`/plan/share?id=<session>&where=today`, same sheet, same
+  fallbacks). Only the next run has it: on a rest day there is no card to put it on, so Today has no Share then (the old
+  button sat under the rest card). Tomorrow's run is shared from its own session detail. The share route keeps its
+  `date=` and `where=tomorrow` support for links; Today no longer uses it.
+- **Analytics.** `today_share_tapped` is added to `EventName` and fired through the same `track()` as the other events,
+  once per tap, before the share route opens, with the payload `{ where: 'next_run' }` and nothing else (no ids, dates,
+  names, places or numbers; `where` is a key the server already keeps). It is separate from `share_session`, which
+  still fires when the system sheet resolves. The app has no analytics backend wired (the sink is a no-op, as for
+  `share_session`) and the server's `APP_EVENTS` (garmin_mcp/app.py) does not list the name, so it is recorded in tests
+  and goes nowhere yet. TODO(server): add `today_share_tapped` to `APP_EVENTS`, and point the sink at
+  `POST /app/api/event`; neither is in this change (no server change).
+- **Week strip.** Every day is a whole column (the pressable is the column: letter, date, mark and word), at least 44
+  wide (the card's 14 pt padding is given back 10 pt a side to the strip so seven fit the 298 pt inside a 360 pt card;
+  columns are 45 pt at 360, 49 at 390; the width is a literal 44, not `MIN_TOUCH`, because seven 48 dp columns cannot fit
+  a 360 dp phone) and 105 tall, with a pressed state (the `sunken` tile; today's own tile is already sunken, so it goes to
+  `button`). Labels are "<Weekday D Month>, <session>, <state>" ("Tuesday 1 December, Tempo, done"), with the strip's
+  existing state words (done, planned) and ", today" after them, and "<Weekday D Month>, rest day" for a rest day (`longDate`
+  in `domain/format.ts`). There is no "missed" state in the model (the server deliberately has none), so none is used.
+  - A done day with a run opens that run's Run Detail (`/today/run/[id]`, as before).
+  - Today's planned day and any later planned day open the planned session, the screen the Plan tab opens
+    (`/plan/session/[id]`). The strip carries no session id, so the next session's own id is used when it is that day
+    and any other day goes through `/plan/day?date=`, a route in the plan stack that finds the day's first planned
+    session in the plan and hands over to `/plan/session/[id]` (same route and params; Back returns to Today). A day with
+    two sessions opens the first (the strip's own rule: it shows the first non-rest session of the day). Nothing planned
+    that day: the session screen's own "This session isn't in your plan any more.".
+  - A rest day opens nothing: not a button (role summary, still in the reading order, still a full column), no pressed
+    state.
+  - Plain too, because the Plan tab opens neither: a done day with no run (the server has no activity to open), and a
+    planned day that has passed without a run (the server sends no steps for it, so the Plan tab's row is not
+    openable either). Both say what they are ("planned" or "done") and have no pressed state. TODO(server), optional:
+    a `sessionId` on each week day would replace the date lookup.
+- **Fixture mode only.** The sample strip gave a done day the run's own id where the run screen looks runs up by key, so
+  tapping it said "That run isn't in the sample"; it now carries the key (`features/sample/today.ts`).
+- **"Go as planned"** is `Button kind="accent"` (the orange primary), not the brand red: red is for destructive actions
+  only. It is Today's one primary at rest (the matrix has a new case, "Today · go as planned", with `accent: true`); a
+  back-off day still has none ("Make it easier" is tonal). The single-word change, so the pass that makes every
+  primary the accent merges cleanly.
+- **"This week" in full.** The header row was a wrapping, baseline-aligned row of two Texts with nothing holding the
+  title's width. It could not be reproduced in the web build (where "This week" is 84 pt wide at 360), so the cause on a
+  phone is not confirmed; the row is now hardened at the root: the title keeps its own width (`flexShrink: 0`), the
+  figures take what is left and wrap below it (`flexShrink: 1`), no baseline alignment, no line limit. Tests assert the
+  string, no `numberOfLines` and the wrap. Not checked on a device.
+- **Checks.** `scripts/today-check.js` (part of `npm run layout`): Today at 360 and 390 pt, 100% and 200% text, dark and
+  light, in a real browser on the web export: "This week" whole on one line, the share icon at least 44 square at the
+  card's top right and clear of the chip, status and title, no Share pill or "Share tomorrow", "Go as planned" in the
+  accent, seven days at least 44 wide and tall that do not overlap, buttons and plain days by role, nothing cut,
+  ellipsised or scrolling sideways, and a tap on a rest, a planned and a done day. Jest: `features/today/todayTidy.test.tsx`
+  (both platforms), `today.flows.test.tsx` (the three day types over the real routes), `share.flows.test.tsx`, the matrix
+  and the 200% snapshot.

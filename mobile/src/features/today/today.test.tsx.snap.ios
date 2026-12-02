@@ -1,6 +1,6 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
-exports[`Today at 200% text on ios stacks the signals, never clamps the Coach line, and has no brand fill on a back-off day: today-200-ios 1`] = `
+exports[`Today at 200% text on ios stacks the signals, never clamps the Coach line, and has no primary on a back-off day: today-200-ios 1`] = `
 <RCTScrollView
   contentContainerStyle={
     {
@@ -962,11 +962,9 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
       <View
         style={
           {
-            "alignItems": "center",
+            "alignItems": "flex-start",
             "flexDirection": "row",
-            "flexWrap": "wrap",
             "gap": 8,
-            "justifyContent": "space-between",
           }
         }
       >
@@ -974,105 +972,186 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           style={
             {
               "alignItems": "center",
-              "alignSelf": "flex-start",
-              "backgroundColor": "#2C2B28",
-              "borderRadius": 7,
+              "flex": 1,
               "flexDirection": "row",
-              "gap": 6,
-              "minHeight": 24,
-              "paddingLeft": 7,
-              "paddingRight": 9,
+              "flexWrap": "wrap",
+              "gap": 8,
             }
           }
         >
           <View
             style={
               {
-                "backgroundColor": "#E8A15F",
-                "borderColor": "#9A9993",
-                "borderRadius": 3,
-                "borderWidth": 0,
-                "height": 9,
-                "width": 9,
+                "alignItems": "center",
+                "alignSelf": "flex-start",
+                "backgroundColor": "#2C2B28",
+                "borderRadius": 7,
+                "flexDirection": "row",
+                "gap": 6,
+                "minHeight": 24,
+                "paddingLeft": 7,
+                "paddingRight": 9,
               }
             }
-          />
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                false,
-                {
-                  "fontWeight": "600",
-                },
-              ]
-            }
           >
-            Tempo
-          </Text>
+            <View
+              style={
+                {
+                  "backgroundColor": "#E8A15F",
+                  "borderColor": "#9A9993",
+                  "borderRadius": 3,
+                  "borderWidth": 0,
+                  "height": 9,
+                  "width": 9,
+                }
+              }
+            />
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 12,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#F4F3EE",
+                  },
+                  false,
+                  {
+                    "fontWeight": "600",
+                  },
+                ]
+              }
+            >
+              Tempo
+            </Text>
+          </View>
+          <View
+            accessibilityLabel="On your watch · 20:14"
+            accessible={true}
+            style={
+              {
+                "alignItems": "center",
+                "flexDirection": "row",
+                "gap": 6,
+                "maxWidth": "100%",
+              }
+            }
+            testID="watch-on_watch"
+          >
+            <ViewManagerAdapter_SymbolModule
+              accessible={false}
+              animated={false}
+              colors={[]}
+              importantForAccessibility="no-hide-descendants"
+              name="watch.analog"
+              size={17}
+              style={
+                {
+                  "height": 17,
+                  "width": 17,
+                }
+              }
+              tint={4289111455}
+              tintColor="#A6A59F"
+              type="monochrome"
+            />
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 13,
+                    "lineHeight": 18,
+                  },
+                  {
+                    "color": "#E2E1DB",
+                  },
+                  {
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                  },
+                  {
+                    "flexShrink": 1,
+                    "fontWeight": "500",
+                  },
+                ]
+              }
+            >
+              On your watch · 20:14
+            </Text>
+          </View>
         </View>
         <View
-          accessibilityLabel="On your watch · 20:14"
-          accessible={true}
-          style={
+          accessibilityLabel="Share run"
+          accessibilityRole="button"
+          accessibilityState={
             {
-              "alignItems": "center",
-              "flexDirection": "row",
-              "gap": 6,
-              "maxWidth": "100%",
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
             }
           }
-          testID="watch-on_watch"
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            [
+              {
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderRadius": 22,
+                "justifyContent": "center",
+                "minHeight": 44,
+                "minWidth": 44,
+              },
+              {
+                "marginBottom": -8,
+                "marginRight": -10,
+                "marginTop": -8,
+              },
+            ]
+          }
+          testID="share-run"
         >
           <ViewManagerAdapter_SymbolModule
             accessible={false}
             animated={false}
             colors={[]}
             importantForAccessibility="no-hide-descendants"
-            name="watch.analog"
-            size={17}
+            name="square.and.arrow.up"
+            size={22}
             style={
               {
-                "height": 17,
-                "width": 17,
+                "height": 22,
+                "width": 22,
               }
             }
-            tint={4289111455}
-            tintColor="#A6A59F"
+            tint={4293059035}
+            tintColor="#E2E1DB"
             type="monochrome"
           />
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 13,
-                  "lineHeight": 18,
-                },
-                {
-                  "color": "#E2E1DB",
-                },
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                {
-                  "flexShrink": 1,
-                  "fontWeight": "500",
-                },
-              ]
-            }
-          >
-            On your watch · 20:14
-          </Text>
         </View>
       </View>
       <View
@@ -1357,10 +1436,10 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
       <View
         style={
           {
-            "alignItems": "baseline",
+            "alignItems": "center",
+            "columnGap": 8,
             "flexDirection": "row",
             "flexWrap": "wrap",
-            "gap": 8,
             "justifyContent": "space-between",
           }
         }
@@ -1378,9 +1457,12 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 "color": "#F4F3EE",
               },
               false,
-              undefined,
+              {
+                "flexShrink": 0,
+              },
             ]
           }
+          testID="week-heading"
         >
           This week
         </Text>
@@ -1400,9 +1482,12 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                   "tabular-nums",
                 ],
               },
-              undefined,
+              {
+                "flexShrink": 1,
+              },
             ]
           }
+          testID="week-km"
         >
           <Text
             maxFontSizeMultiplier={2}
@@ -1436,19 +1521,20 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           {
             "flexDirection": "row",
             "flexWrap": "wrap",
-            "gap": 4,
+            "marginHorizontal": -10,
           }
         }
       >
         <View
-          accessibilityLabel="Rest, 23, rest day"
+          accessibilityLabel="Monday 23 November, rest day"
+          accessibilityRole="summary"
           accessible={true}
           style={
             {
               "alignItems": "center",
               "backgroundColor": "transparent",
               "borderRadius": 10,
-              "flexBasis": 36,
+              "flexBasis": 44,
               "flexGrow": 1,
               "gap": 5,
               "minHeight": 44,
@@ -1567,14 +1653,44 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           </Text>
         </View>
         <View
-          accessibilityLabel="Easy, 24, done"
+          accessibilityHint="Opens the run"
+          accessibilityLabel="Tuesday 24 November, Easy, done"
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
           accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
           style={
             {
               "alignItems": "center",
               "backgroundColor": "transparent",
               "borderRadius": 10,
-              "flexBasis": 36,
+              "flexBasis": 44,
               "flexGrow": 1,
               "gap": 5,
               "minHeight": 44,
@@ -1693,14 +1809,44 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           </Text>
         </View>
         <View
-          accessibilityLabel="Intervals, 25, done"
+          accessibilityHint="Opens the run"
+          accessibilityLabel="Wednesday 25 November, Intervals, done"
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
           accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
           style={
             {
               "alignItems": "center",
               "backgroundColor": "transparent",
               "borderRadius": 10,
-              "flexBasis": 36,
+              "flexBasis": 44,
               "flexGrow": 1,
               "gap": 5,
               "minHeight": 44,
@@ -1819,14 +1965,44 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           </Text>
         </View>
         <View
-          accessibilityLabel="Easy, 26, done"
+          accessibilityHint="Opens the run"
+          accessibilityLabel="Thursday 26 November, Easy, done"
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
           accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
           style={
             {
               "alignItems": "center",
               "backgroundColor": "transparent",
               "borderRadius": 10,
-              "flexBasis": 36,
+              "flexBasis": 44,
               "flexGrow": 1,
               "gap": 5,
               "minHeight": 44,
@@ -1945,14 +2121,44 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           </Text>
         </View>
         <View
-          accessibilityLabel="Tempo, 27, planned, today"
+          accessibilityHint="Opens the session"
+          accessibilityLabel="Friday 27 November, Tempo, planned, today"
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
           accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
           style={
             {
               "alignItems": "center",
               "backgroundColor": "#2C2B28",
               "borderRadius": 10,
-              "flexBasis": 36,
+              "flexBasis": 44,
               "flexGrow": 1,
               "gap": 5,
               "minHeight": 44,
@@ -2054,14 +2260,44 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           </Text>
         </View>
         <View
-          accessibilityLabel="Strength, 28, planned"
+          accessibilityHint="Opens the session"
+          accessibilityLabel="Saturday 28 November, Strength, planned"
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
           accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
           style={
             {
               "alignItems": "center",
               "backgroundColor": "transparent",
               "borderRadius": 10,
-              "flexBasis": 36,
+              "flexBasis": 44,
               "flexGrow": 1,
               "gap": 5,
               "minHeight": 44,
@@ -2162,14 +2398,44 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           </Text>
         </View>
         <View
-          accessibilityLabel="Long run, 29, planned"
+          accessibilityHint="Opens the session"
+          accessibilityLabel="Sunday 29 November, Long run, planned"
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
           accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
           style={
             {
               "alignItems": "center",
               "backgroundColor": "transparent",
               "borderRadius": 10,
-              "flexBasis": 36,
+              "flexBasis": 44,
               "flexGrow": 1,
               "gap": 5,
               "minHeight": 44,

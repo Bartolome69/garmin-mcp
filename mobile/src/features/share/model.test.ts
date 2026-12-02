@@ -5,7 +5,7 @@ import { describe, expect, it } from '@jest/globals';
 import { addDays, dayDate } from '../../domain/format';
 import { PINNED_TODAY as TODAY } from '../../testing/sample';
 import type { PlanSession, SessionDetail, StepItem, StepRow } from '../plan/model';
-import { dateLineOf, hasTargetsIn, noun, shareCardOf, timeOf, titleOf, tomorrowOf } from './model';
+import { dateLineOf, hasTargetsIn, noun, shareCardOf, timeOf, titleOf } from './model';
 import { distanceWords, mi, milesAmount, milesText, paceRange } from './units';
 
 const TOMORROW = addDays(TODAY, 1);
@@ -209,20 +209,6 @@ describe('who gets a share, and who does not', () => {
     expect(timeOf(session({ meta: 'Wed 2 Dec · 9.5 km · about 48 min' }))).toBe('about 48 min');
     expect(timeOf(session({ meta: 'Wed 2 Dec · 9.5 km' }))).toBeNull();
     expect(timeOf(session({ detail: null }))).toBeNull();
-  });
-});
-
-describe('tomorrow from Today\'s week', () => {
-  const day = (date: string, status: 'planned' | 'rest' | 'done', type: 'easy' | 'rest' = 'easy') =>
-    ({ date, letter: 'M', day: 1, type, label: 'x', status, today: false });
-  const vm = (days: ReturnType<typeof day>[]) => ({ date: TODAY, week: { days } }) as never;
-  it('is tomorrow\'s day when it is planned', () => {
-    expect(tomorrowOf(vm([day(TOMORROW, 'planned')]))?.date).toBe(TOMORROW);
-  });
-  it('is nothing for a rest day, a done day, or a day that is not in the week (a Sunday)', () => {
-    expect(tomorrowOf(vm([day(TOMORROW, 'rest', 'rest')]))).toBeNull();
-    expect(tomorrowOf(vm([day(TOMORROW, 'done')]))).toBeNull();
-    expect(tomorrowOf(vm([day(TODAY, 'planned')]))).toBeNull();
   });
 });
 

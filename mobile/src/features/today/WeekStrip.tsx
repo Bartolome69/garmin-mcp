@@ -1,10 +1,13 @@
 // This week (build prompt, section 5.1): seven days, each a type-coloured square
 // (filled with a tick when done, outlined when planned, dashed for rest) and a
 // word. Today's date sits on a sunken tile with a neutral ring (the text colour, never
-// red: red is the screen's primary action only, milestone 14), and is said as
-// ", today". Rest days count: no "Missed!".
+// red: red is for destructive actions only), and is said as ", today". Rest days count:
+// no "Missed!". Every day is a whole column, at least 44 wide: a done day opens its run, a planned
+// day (today or later) opens its session, as the Plan tab does; a rest day, and a past day with nothing
+// to open, is plain, with no pressed state.
 import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 
+import { longDate } from '../../domain/format';
 import { useTheme } from '../../theme/ThemeProvider';
 import { MIN_TOUCH } from '../../ui/Button';
 import { Card } from '../../ui/Card';
@@ -18,26 +21,38 @@ const SPOKEN: Partial<Record<WeekDay['type'], string>> = {
   easy: 'Easy', recovery: 'Recovery', tempo: 'Tempo', intervals: 'Intervals', long: 'Long run', race: 'Race', strength: 'Strength', rest: 'Rest',
 };
 
-// A day is as wide as its widest word. On a phone the strip goes from seven in a row to four and three
-// when the text is large enough that a word like "Tempo" wouldn't fit a seventh of the width; the web
-// build has no text size to read, so there the days wrap by what their words need.
-const WEB_MIN = { minWidth: 'min-content' } as unknown as { minWidth: number };
+// A day is as wide as its widest word, and never under 44: on a phone the strip goes from seven in a row to
+// four and three when the text is large enough that a word like "Tempo" wouldn't fit a seventh of the width; the
+// web build has no text size to read, so there the days wrap by what their words need.
+export const DAY_MIN = 44;
+const WEB_MIN = { minWidth: `max(${DAY_MIN}px, min-content)` } as unknown as { minWidth: number };
 const LARGE = 1.3;
+// The card pads 14 a side: the strip takes 10 of that back, so seven 44-wide days fit a 360 px phone (298 inside the card).
+const BLEED = 10;
 
-function Day({ d, onRun, perRow }: { d: WeekDay; onRun?: (id: string) => void; perRow: number }) {
+function Day({ d, today, onRun, onPlanned, perRow }: {
+  d: WeekDay; today: string; onRun?: (id: string) => void; onPlanned?: (date: string) => void; perRow: number;
+}) {
   const { colors } = useTheme();
   const colour = colors[TYPE_TOKEN[d.type]];
   const rest = d.status === 'rest' || d.status === 'rest_done';
   const done = d.status === 'done' || d.status === 'rest_done';
   const state = rest ? 'rest day' : done ? 'done' : 'planned';
-  // A done day opens its run (post-run); the others are information only.
+  // A done day opens its run; a planned day from today on opens its session (what the Plan tab opens). A rest day,
+  // a done day with no run, and a planned day that has passed have nothing to open: plain, no pressed state.
   const run = done && !rest && d.runId && onRun ? d.runId : null;
-  const Box = run ? Pressable : View;
-  return (
-    <Box accessible accessibilityLabel={`${SPOKEN[d.type] ?? d.label}, ${d.day}, ${state}${d.today ? ', today' : ''}`} testID={`day-${d.date}`}
-      {...(run ? { accessibilityRole: 'button' as const, accessibilityHint: 'Opens the run', onPress: () => onRun!(run) } : {})}
-      style={{ flexGrow: 1, flexBasis: perRow === 7 ? 36 : '24%', ...(Platform.OS === 'web' ? WEB_MIN : null), minHeight: MIN_TOUCH, alignItems: 'center', gap: 5, paddingVertical: 6, borderRadius: 10,
-        backgroundColor: d.today ? colors.sunken : 'transparent' }}>
+  const planned = !done && !rest && d.date >= today && onPlanned ? d.date : null;
+  const press = run ? () => onRun!(run) : planned ? () => onPlanned!(planned) : null;
+  // "Tuesday 1 December, Tempo, done"; "Thursday 3 December, rest day"; today adds ", today".
+  const label = `${longDate(d.date)}, ${rest ? 'rest day' : `${SPOKEN[d.type] ?? d.label}, ${state}`}${d.today ? ', today' : ''}`;
+  const look = (pressed: boolean) => ({
+    flexGrow: 1, flexBasis: perRow === 7 ? DAY_MIN : '24%', ...(Platform.OS === 'web' ? WEB_MIN : null), minHeight: MIN_TOUCH,
+    alignItems: 'center' as const, gap: 5, paddingVertical: 6, borderRadius: 10,
+    // Pressed: the sunken tile (today's own tile is already sunken, so it goes to the button grey).
+    backgroundColor: pressed ? (d.today ? colors.button : colors.sunken) : d.today ? colors.sunken : 'transparent',
+  });
+  const inside = (
+    <>
       <Text variant="caption" tone="muted" maxFontSizeMultiplier={1.5}>{d.letter}</Text>
       <View style={{ minWidth: 26, paddingHorizontal: 2, borderRadius: 13, borderWidth: 1.5, borderColor: d.today ? colors.text : 'transparent' }}
         testID={d.today ? 'today-ring' : undefined}>
@@ -50,24 +65,41 @@ function Day({ d, onRun, perRow }: { d: WeekDay; onRun?: (id: string) => void; p
         {done ? <Icon name="check" tone={rest ? 'cRest' : 'bg'} /> : null}
       </View>
       <Text variant="caption" tone="muted" maxFontSizeMultiplier={1.5} style={{ textAlign: 'center' }}>{d.label}</Text>
-    </Box>
+    </>
+  );
+  if (!press) {
+    return <View accessible accessibilityRole="summary" accessibilityLabel={label} testID={`day-${d.date}`} style={look(false)}>{inside}</View>;
+  }
+  return (
+    <Pressable accessible accessibilityRole="button" accessibilityLabel={label} accessibilityHint={run ? 'Opens the run' : 'Opens the session'}
+      testID={`day-${d.date}`} onPress={press} style={({ pressed }) => look(pressed)}>
+      {inside}
+    </Pressable>
   );
 }
 
-export function WeekStrip({ week, onRun }: { week: { doneKm: number; plannedKm: number; activeWeeks: number; days: WeekDay[] }; onRun?: (id: string) => void }) {
+export function WeekStrip({ week, today, onRun, onPlanned }: {
+  week: { doneKm: number; plannedKm: number; activeWeeks: number; days: WeekDay[] };
+  /** The device's date (ISO): a planned day before it has nothing to open. */
+  today: string;
+  onRun?: (id: string) => void;
+  onPlanned?: (date: string) => void;
+}) {
   const { fontScale } = useWindowDimensions();
   const perRow = fontScale >= LARGE ? 4 : 7;
   return (
     <Card testID="week" style={{ paddingVertical: 12 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-        <Text variant="headline">This week</Text>
-        <Text variant="footnote" tone="muted" numeric>
+      {/* The title keeps its own width and the figures take what is left, wrapping below it when they don't fit. A
+          baseline-aligned wrapping row with nothing holding the title's width is what let it shrink to "This". */}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', columnGap: 8, flexWrap: 'wrap' }}>
+        <Text variant="headline" testID="week-heading" style={{ flexShrink: 0 }}>This week</Text>
+        <Text variant="footnote" tone="muted" numeric testID="week-km" style={{ flexShrink: 1 }}>
           <Text variant="footnote" numeric style={{ fontWeight: '700' }}>{String(week.doneKm)}</Text>
           {` of ${week.plannedKm} km · ${week.activeWeeks} active weeks`}
         </Text>
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-        {week.days.map((d) => <Day key={d.date} d={d} onRun={onRun} perRow={perRow} />)}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -BLEED }}>
+        {week.days.map((d) => <Day key={d.date} d={d} today={today} onRun={onRun} onPlanned={onPlanned} perRow={perRow} />)}
       </View>
     </Card>
   );

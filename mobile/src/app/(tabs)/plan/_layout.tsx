@@ -23,6 +23,7 @@ export default function PlanLayout() {
       }}>
         <Stack.Screen name="index" options={{ title: 'Plan', headerLargeTitle: Platform.OS === 'ios', headerLargeTitleShadowVisible: false }} />
         <Stack.Screen name="session/[id]" options={{ title: '', headerBackTitle: 'Plan' }} />
+        <Stack.Screen name="day" options={{ title: '', headerBackTitle: 'Plan' }} />
         {/* Tall and scrolling (the card, two choices, Share): a modal on iOS and a card on Android, as the plus screen is. */}
         <Stack.Screen name="share" options={{ title: 'Share session', headerBackTitle: 'Plan', presentation: Platform.OS === 'ios' ? 'modal' : 'card' }} />
         <Stack.Screen name="move" options={{

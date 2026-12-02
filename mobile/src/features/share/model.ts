@@ -9,7 +9,7 @@
 // (distance and time are the session's own; a pace is the step's own target).
 import { addDays, dayDate } from '../../domain/format';
 import type { PlanSession, StepRow, Target } from '../plan/model';
-import type { SessionType, TodayVM, WeekDay } from '../today/model';
+import type { SessionType } from '../today/model';
 import { distanceWords, milesAmount, paceRange, type Units } from './units';
 
 /** Which colour a line's left bar (and a bar segment) takes: the session's type, the easy colour, or the recovery grey. */
@@ -222,14 +222,7 @@ export function shareCardOf(session: PlanSession, o: ShareOptions): ShareCardMod
   };
 }
 
-/** Tomorrow's planned session from Today's week, for "Share tomorrow’s run": null when tomorrow is a rest day, done, or in next week (a Sunday). */
-export function tomorrowOf(vm: TodayVM): WeekDay | null {
-  const date = addDays(vm.date, 1);
-  const day = vm.week.days.find((d) => d.date === date);
-  return day && day.status === 'planned' && day.type !== 'rest' ? day : null;
-}
-
-/** "run" for a running session, "session" for strength and the rest: "Share tomorrow’s run". */
+/** "run" for a running session, "session" for strength and the rest: "Share this run as an image". */
 export function noun(type: SessionType): 'run' | 'session' {
   return type === 'strength' || type === 'other' || type === 'rest' ? 'session' : 'run';
 }

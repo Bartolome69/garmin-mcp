@@ -1,6 +1,5 @@
-// Share a session as an image (milestone 15). Opened from a session's detail ("Share"),
-// Today's session card, and "Share tomorrow's run" on Today: ?id= a session, or ?date= the
-// planned session on that day (tomorrow's shortcut has the day, not an id). It lives in the
+// Share a session as an image (milestone 15). Opened from a session's detail ("Share") and from the share icon on Today's next-run card: ?id= a session, or ?date= the
+// planned session on that day (a link may carry the day, not an id). It lives in the
 // plan stack because it reads the plan the stack holds. Not part of any confirm or send flow.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 

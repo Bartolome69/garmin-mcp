@@ -96,7 +96,7 @@ describe('11. From Today', () => {
   it('a done day in the week strip opens its run; a planned day doesn\'t', async () => {
     await renderRouter(app(new FakeGarmin()), { initialUrl: '/today' });
     const today = within(await screen.findByTestId('today'));
-    expect(today.getByTestId('day-2026-11-28').props.accessibilityRole).toBeUndefined();
+    expect(today.getByTestId('day-2026-11-23').props.accessibilityRole).toBe('summary');
     expect(today.getByTestId('day-2026-11-26').props.accessibilityRole).toBe('button');
     await fireEvent.press(today.getByTestId('day-2026-11-26'));
     const run = within(await screen.findByTestId('run'));
