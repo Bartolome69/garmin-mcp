@@ -2491,3 +2491,8 @@ server are untouched.
   ellipsised or scrolling sideways, and a tap on a rest, a planned and a done day. Jest: `features/today/todayTidy.test.tsx`
   (both platforms), `today.flows.test.tsx` (the three day types over the real routes), `share.flows.test.tsx`, the matrix
   and the 200% snapshot.
+- **Screenshots.** `docs/native-app/screenshots/today-tidy/` (before from 61d87b7, after from the branch, the same way: a
+  git-archive copy, `EXPO_PUBLIC_DAASH_FIXTURE=1 CI=1 npx expo export --platform web`, Playwright Chromium, dark, 2x,
+  date pinned to Wed 20 Jan 2027, sample data). They are the web export of the native app, not a phone. The web build
+  draws no SF Symbols or Material icons (`SymbolView` has no web renderer, as for the ticks in the done days), so the
+  share icon is an empty 44 pt target in them: `today-check.js` measures it, and Jest asserts its label, size and place.
