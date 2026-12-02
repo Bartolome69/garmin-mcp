@@ -7,7 +7,7 @@ accent buttons: 1
 sample data strip: shown
 red outside the primary: none
 clipped: none
-cut to lines: Tempo 3 × 10 min (2 lines); Rest (2 lines)
+cut to lines: none
 header "New week"
 text "Skip · Tue 2"
 header "1 session comes off"

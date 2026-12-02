@@ -5,9 +5,10 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
   contentContainerStyle={
     {
       "alignSelf": "center",
-      "gap": 14,
+      "gap": 16,
       "maxWidth": 680,
-      "padding": 16,
+      "paddingHorizontal": 20,
+      "paddingVertical": 16,
       "width": "100%",
     }
   }
@@ -57,10 +58,10 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
         style={
           [
             {
-              "fontSize": 20,
-              "fontWeight": "600",
-              "letterSpacing": -0.2,
-              "lineHeight": 26,
+              "fontSize": 28,
+              "fontWeight": "700",
+              "letterSpacing": -0.56,
+              "lineHeight": 32,
             },
             {
               "color": "#F4F3EE",
@@ -245,7 +246,6 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
         </Text>
         <Text
           maxFontSizeMultiplier={2}
-          numberOfLines={2}
           style={
             [
               {
@@ -292,7 +292,6 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           />
           <Text
             maxFontSizeMultiplier={2}
-            numberOfLines={2}
             style={
               [
                 {
@@ -303,11 +302,12 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
                 {
                   "color": "#F4F3EE",
                 },
-                false,
+                {
+                  "fontWeight": "600",
+                },
                 false,
                 {
                   "flex": 1,
-                  "fontWeight": "600",
                 },
               ]
             }
@@ -359,7 +359,6 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
         </Text>
         <Text
           maxFontSizeMultiplier={2}
-          numberOfLines={2}
           style={
             [
               {
@@ -406,7 +405,6 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           />
           <Text
             maxFontSizeMultiplier={2}
-            numberOfLines={2}
             style={
               [
                 {
@@ -417,11 +415,12 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
                 {
                   "color": "#F4F3EE",
                 },
-                false,
+                {
+                  "fontWeight": "600",
+                },
                 false,
                 {
                   "flex": 1,
-                  "fontWeight": "600",
                 },
               ]
             }
@@ -473,7 +472,6 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
         </Text>
         <Text
           maxFontSizeMultiplier={2}
-          numberOfLines={2}
           style={
             [
               {
@@ -520,7 +518,6 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           />
           <Text
             maxFontSizeMultiplier={2}
-            numberOfLines={2}
             style={
               [
                 {
@@ -531,11 +528,12 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
                 {
                   "color": "#F4F3EE",
                 },
-                false,
+                {
+                  "fontWeight": "600",
+                },
                 false,
                 {
                   "flex": 1,
-                  "fontWeight": "600",
                 },
               ]
             }
@@ -587,7 +585,6 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
         </Text>
         <Text
           maxFontSizeMultiplier={2}
-          numberOfLines={2}
           style={
             [
               {
@@ -634,7 +631,6 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           />
           <Text
             maxFontSizeMultiplier={2}
-            numberOfLines={2}
             style={
               [
                 {
@@ -645,11 +641,12 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
                 {
                   "color": "#F4F3EE",
                 },
-                false,
+                {
+                  "fontWeight": "600",
+                },
                 false,
                 {
                   "flex": 1,
-                  "fontWeight": "600",
                 },
               ]
             }
@@ -668,9 +665,7 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             "gap": 12,
             "padding": 16,
           },
-          {
-            "gap": 6,
-          },
+          undefined,
         ]
       }
     >
@@ -691,67 +686,49 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             },
             false,
             false,
-            undefined,
+            {
+              "flexShrink": 1,
+            },
           ]
         }
       >
         Kilometres
       </Text>
-      <RNSVGSvgViewAndroid
+      <View
         accessibilityLabel="Kilometres a week. This week: 54 before, 38 after. Next week: unchanged at 55.5. Week 6: unchanged at 60."
         accessibilityRole="image"
         accessible={true}
-        align="xMidYMid"
-        bbHeight={130}
-        bbWidth="100%"
-        focusable={false}
-        height={130}
-        meetOrSlice={0}
-        minX={0}
-        minY={0}
+        onLayout={[Function]}
         style={
-          [
-            {
-              "backgroundColor": "transparent",
-              "borderWidth": 0,
-            },
-            {
-              "flex": 0,
-              "height": 130,
-              "width": "100%",
-            },
-          ]
+          {
+            "height": 130,
+            "width": "100%",
+          }
         }
         testID="diff-load"
-        vbHeight={130}
-        vbWidth={320}
-        width="100%"
       >
-        <RNSVGGroup
-          fill={
-            {
-              "payload": -16777216,
-              "type": 0,
-            }
+        <RNSVGSvgViewAndroid
+          accessibilityElementsHidden={true}
+          bbHeight={130}
+          bbWidth={318}
+          focusable={false}
+          height={130}
+          importantForAccessibility="no-hide-descendants"
+          style={
+            [
+              {
+                "backgroundColor": "transparent",
+                "borderWidth": 0,
+              },
+              {
+                "flex": 0,
+                "height": 130,
+                "width": 318,
+              },
+            ]
           }
+          width={318}
         >
-          <RNSVGRect
-            fill={
-              {
-                "payload": 452260846,
-                "type": 0,
-              }
-            }
-            height={12.779220779220786}
-            propList={
-              [
-                "fill",
-              ]
-            }
-            width={320}
-            x={0}
-            y={29.714285714285708}
-          />
           <RNSVGGroup
             fill={
               {
@@ -761,399 +738,434 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             }
           >
             <RNSVGRect
-              fill={null}
-              height={63.8961038961039}
-              propList={
-                [
-                  "fill",
-                  "stroke",
-                  "strokeWidth",
-                ]
-              }
-              rx={3}
-              stroke={
+              fill={
                 {
-                  "payload": -6645614,
+                  "payload": 452260846,
                   "type": 0,
                 }
               }
-              strokeWidth={1.5}
-              testID="diff-before-0"
-              width={22}
-              x={28.333333333333336}
-              y={36.1038961038961}
+              height={12.779220779220786}
+              propList={
+                [
+                  "fill",
+                ]
+              }
+              rx={0}
+              width={318}
+              x={0}
+              y={29.714285714285708}
             />
-            <RNSVGRect
+            <RNSVGGroup
               fill={
                 {
-                  "payload": -723986,
+                  "payload": -16777216,
                   "type": 0,
                 }
-              }
-              height={44.96392496392497}
-              propList={
-                [
-                  "fill",
-                ]
-              }
-              rx={3}
-              testID="diff-after-0"
-              width={22}
-              x={56.333333333333336}
-              y={55.03607503607503}
-            />
-            <RNSVGText
-              content={null}
-              dx={[]}
-              dy={[]}
-              fill={
-                {
-                  "payload": -6645614,
-                  "type": 0,
-                }
-              }
-              font={
-                {
-                  "fontSize": 12,
-                  "fontWeight": "600",
-                  "textAnchor": "middle",
-                }
-              }
-              propList={
-                [
-                  "fill",
-                ]
-              }
-              rotate={[]}
-              x={
-                [
-                  39.333333333333336,
-                ]
-              }
-              y={
-                [
-                  32.1038961038961,
-                ]
               }
             >
-              <RNSVGTSpan
-                content="54"
+              <RNSVGRect
+                fill={null}
+                height={62.3961038961039}
+                propList={
+                  [
+                    "fill",
+                    "stroke",
+                    "strokeWidth",
+                  ]
+                }
+                rx={3}
+                stroke={
+                  {
+                    "payload": -6645614,
+                    "type": 0,
+                  }
+                }
+                strokeWidth={1.5}
+                testID="diff-before-0"
+                width={20.5}
+                x={28.75}
+                y={36.8538961038961}
+              />
+              <RNSVGRect
+                fill={
+                  {
+                    "payload": -723986,
+                    "type": 0,
+                  }
+                }
+                height={44.96392496392497}
+                propList={
+                  [
+                    "fill",
+                  ]
+                }
+                rx={3}
+                testID="diff-after-0"
+                width={22}
+                x={56}
+                y={55.03607503607503}
+              />
+              <RNSVGText
+                content={null}
                 dx={[]}
                 dy={[]}
                 fill={
                   {
-                    "payload": -16777216,
+                    "payload": -6645614,
                     "type": 0,
                   }
                 }
-                font={{}}
+                font={
+                  {
+                    "fontFeatureSettings": "tnum",
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "textAnchor": "middle",
+                  }
+                }
+                propList={
+                  [
+                    "fill",
+                  ]
+                }
                 rotate={[]}
-                x={[]}
-                y={[]}
-              />
-            </RNSVGText>
-            <RNSVGText
-              content={null}
-              dx={[]}
-              dy={[]}
-              fill={
-                {
-                  "payload": -723986,
-                  "type": 0,
+                x={
+                  [
+                    39,
+                  ]
                 }
-              }
-              font={
-                {
-                  "fontSize": 12,
-                  "fontWeight": "600",
-                  "textAnchor": "middle",
+                y={
+                  [
+                    32.1038961038961,
+                  ]
                 }
-              }
-              propList={
-                [
-                  "fill",
-                ]
-              }
-              rotate={[]}
-              x={
-                [
-                  67.33333333333334,
-                ]
-              }
-              y={
-                [
-                  51.03607503607503,
-                ]
-              }
-            >
-              <RNSVGTSpan
-                content="38 km"
+              >
+                <RNSVGTSpan
+                  content="54"
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": -16777216,
+                      "type": 0,
+                    }
+                  }
+                  font={{}}
+                  rotate={[]}
+                  x={[]}
+                  y={[]}
+                />
+              </RNSVGText>
+              <RNSVGText
+                content={null}
                 dx={[]}
                 dy={[]}
                 fill={
                   {
-                    "payload": -16777216,
+                    "payload": -723986,
                     "type": 0,
                   }
                 }
-                font={{}}
+                font={
+                  {
+                    "fontFeatureSettings": "tnum",
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "textAnchor": "middle",
+                  }
+                }
+                propList={
+                  [
+                    "fill",
+                  ]
+                }
                 rotate={[]}
-                x={[]}
-                y={[]}
-              />
-            </RNSVGText>
-            <RNSVGText
-              content={null}
-              dx={[]}
-              dy={[]}
-              fill={
-                {
-                  "payload": -6645614,
-                  "type": 0,
+                x={
+                  [
+                    67,
+                  ]
                 }
-              }
-              font={
-                {
-                  "fontSize": 12,
-                  "textAnchor": "middle",
+                y={
+                  [
+                    51.03607503607503,
+                  ]
                 }
-              }
-              propList={
-                [
-                  "fill",
-                ]
-              }
-              rotate={[]}
-              x={
-                [
-                  53.333333333333336,
-                ]
-              }
-              y={
-                [
-                  116,
-                ]
-              }
-            >
-              <RNSVGTSpan
-                content="This week"
+              >
+                <RNSVGTSpan
+                  content="38 km"
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": -16777216,
+                      "type": 0,
+                    }
+                  }
+                  font={{}}
+                  rotate={[]}
+                  x={[]}
+                  y={[]}
+                />
+              </RNSVGText>
+              <RNSVGText
+                content={null}
                 dx={[]}
                 dy={[]}
                 fill={
                   {
-                    "payload": -16777216,
+                    "payload": -6645614,
                     "type": 0,
                   }
                 }
-                font={{}}
+                font={
+                  {
+                    "fontFeatureSettings": "tnum",
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "textAnchor": "middle",
+                  }
+                }
+                propList={
+                  [
+                    "fill",
+                  ]
+                }
                 rotate={[]}
-                x={[]}
-                y={[]}
+                x={
+                  [
+                    53,
+                  ]
+                }
+                y={
+                  [
+                    116,
+                  ]
+                }
+              >
+                <RNSVGTSpan
+                  content="This week"
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": -16777216,
+                      "type": 0,
+                    }
+                  }
+                  font={{}}
+                  rotate={[]}
+                  x={[]}
+                  y={[]}
+                />
+              </RNSVGText>
+            </RNSVGGroup>
+            <RNSVGGroup
+              fill={
+                {
+                  "payload": -16777216,
+                  "type": 0,
+                }
+              }
+            >
+              <RNSVGRect
+                fill={null}
+                height={64.17099567099568}
+                propList={
+                  [
+                    "fill",
+                    "stroke",
+                    "strokeWidth",
+                  ]
+                }
+                rx={3}
+                stroke={
+                  {
+                    "payload": -6645614,
+                    "type": 0,
+                  }
+                }
+                strokeWidth={1.5}
+                testID="diff-before-1"
+                width={20.5}
+                x={134.75}
+                y={35.07900432900432}
               />
-            </RNSVGText>
+              <RNSVGRect
+                fill={
+                  {
+                    "payload": -723986,
+                    "type": 0,
+                  }
+                }
+                height={65.67099567099568}
+                propList={
+                  [
+                    "fill",
+                  ]
+                }
+                rx={3}
+                testID="diff-after-1"
+                width={22}
+                x={162}
+                y={34.32900432900432}
+              />
+              <RNSVGText
+                content={null}
+                dx={[]}
+                dy={[]}
+                fill={
+                  {
+                    "payload": -6645614,
+                    "type": 0,
+                  }
+                }
+                font={
+                  {
+                    "fontFeatureSettings": "tnum",
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "textAnchor": "middle",
+                  }
+                }
+                propList={
+                  [
+                    "fill",
+                  ]
+                }
+                rotate={[]}
+                x={
+                  [
+                    159,
+                  ]
+                }
+                y={
+                  [
+                    116,
+                  ]
+                }
+              >
+                <RNSVGTSpan
+                  content="Next · unchanged"
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": -16777216,
+                      "type": 0,
+                    }
+                  }
+                  font={{}}
+                  rotate={[]}
+                  x={[]}
+                  y={[]}
+                />
+              </RNSVGText>
+            </RNSVGGroup>
+            <RNSVGGroup
+              fill={
+                {
+                  "payload": -16777216,
+                  "type": 0,
+                }
+              }
+            >
+              <RNSVGRect
+                fill={null}
+                height={69.49567099567099}
+                propList={
+                  [
+                    "fill",
+                    "stroke",
+                    "strokeWidth",
+                  ]
+                }
+                rx={3}
+                stroke={
+                  {
+                    "payload": -6645614,
+                    "type": 0,
+                  }
+                }
+                strokeWidth={1.5}
+                testID="diff-before-2"
+                width={20.5}
+                x={240.75}
+                y={29.75432900432901}
+              />
+              <RNSVGRect
+                fill={
+                  {
+                    "payload": -723986,
+                    "type": 0,
+                  }
+                }
+                height={70.99567099567099}
+                propList={
+                  [
+                    "fill",
+                  ]
+                }
+                rx={3}
+                testID="diff-after-2"
+                width={22}
+                x={268}
+                y={29.00432900432901}
+              />
+              <RNSVGText
+                content={null}
+                dx={[]}
+                dy={[]}
+                fill={
+                  {
+                    "payload": -6645614,
+                    "type": 0,
+                  }
+                }
+                font={
+                  {
+                    "fontFeatureSettings": "tnum",
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "textAnchor": "middle",
+                  }
+                }
+                propList={
+                  [
+                    "fill",
+                  ]
+                }
+                rotate={[]}
+                x={
+                  [
+                    265,
+                  ]
+                }
+                y={
+                  [
+                    116,
+                  ]
+                }
+              >
+                <RNSVGTSpan
+                  content="Week 6 · unchanged"
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": -16777216,
+                      "type": 0,
+                    }
+                  }
+                  font={{}}
+                  rotate={[]}
+                  x={[]}
+                  y={[]}
+                />
+              </RNSVGText>
+            </RNSVGGroup>
           </RNSVGGroup>
-          <RNSVGGroup
-            fill={
-              {
-                "payload": -16777216,
-                "type": 0,
-              }
-            }
-          >
-            <RNSVGRect
-              fill={null}
-              height={65.67099567099568}
-              propList={
-                [
-                  "fill",
-                  "stroke",
-                  "strokeWidth",
-                ]
-              }
-              rx={3}
-              stroke={
-                {
-                  "payload": -6645614,
-                  "type": 0,
-                }
-              }
-              strokeWidth={1.5}
-              testID="diff-before-1"
-              width={22}
-              x={135}
-              y={34.32900432900432}
-            />
-            <RNSVGRect
-              fill={
-                {
-                  "payload": -723986,
-                  "type": 0,
-                }
-              }
-              height={65.67099567099568}
-              propList={
-                [
-                  "fill",
-                ]
-              }
-              rx={3}
-              testID="diff-after-1"
-              width={22}
-              x={163}
-              y={34.32900432900432}
-            />
-            <RNSVGText
-              content={null}
-              dx={[]}
-              dy={[]}
-              fill={
-                {
-                  "payload": -6645614,
-                  "type": 0,
-                }
-              }
-              font={
-                {
-                  "fontSize": 12,
-                  "textAnchor": "middle",
-                }
-              }
-              propList={
-                [
-                  "fill",
-                ]
-              }
-              rotate={[]}
-              x={
-                [
-                  160,
-                ]
-              }
-              y={
-                [
-                  116,
-                ]
-              }
-            >
-              <RNSVGTSpan
-                content="Next · unchanged"
-                dx={[]}
-                dy={[]}
-                fill={
-                  {
-                    "payload": -16777216,
-                    "type": 0,
-                  }
-                }
-                font={{}}
-                rotate={[]}
-                x={[]}
-                y={[]}
-              />
-            </RNSVGText>
-          </RNSVGGroup>
-          <RNSVGGroup
-            fill={
-              {
-                "payload": -16777216,
-                "type": 0,
-              }
-            }
-          >
-            <RNSVGRect
-              fill={null}
-              height={70.99567099567099}
-              propList={
-                [
-                  "fill",
-                  "stroke",
-                  "strokeWidth",
-                ]
-              }
-              rx={3}
-              stroke={
-                {
-                  "payload": -6645614,
-                  "type": 0,
-                }
-              }
-              strokeWidth={1.5}
-              testID="diff-before-2"
-              width={22}
-              x={241.66666666666669}
-              y={29.00432900432901}
-            />
-            <RNSVGRect
-              fill={
-                {
-                  "payload": -723986,
-                  "type": 0,
-                }
-              }
-              height={70.99567099567099}
-              propList={
-                [
-                  "fill",
-                ]
-              }
-              rx={3}
-              testID="diff-after-2"
-              width={22}
-              x={269.6666666666667}
-              y={29.00432900432901}
-            />
-            <RNSVGText
-              content={null}
-              dx={[]}
-              dy={[]}
-              fill={
-                {
-                  "payload": -6645614,
-                  "type": 0,
-                }
-              }
-              font={
-                {
-                  "fontSize": 12,
-                  "textAnchor": "middle",
-                }
-              }
-              propList={
-                [
-                  "fill",
-                ]
-              }
-              rotate={[]}
-              x={
-                [
-                  266.6666666666667,
-                ]
-              }
-              y={
-                [
-                  116,
-                ]
-              }
-            >
-              <RNSVGTSpan
-                content="Week 6 · unchanged"
-                dx={[]}
-                dy={[]}
-                fill={
-                  {
-                    "payload": -16777216,
-                    "type": 0,
-                  }
-                }
-                font={{}}
-                rotate={[]}
-                x={[]}
-                y={[]}
-              />
-            </RNSVGText>
-          </RNSVGGroup>
-        </RNSVGGroup>
-      </RNSVGSvgViewAndroid>
+        </RNSVGSvgViewAndroid>
+      </View>
       <View
         accessibilityElementsHidden={true}
         importantForAccessibility="no-hide-descendants"
@@ -1278,7 +1290,7 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
     <View
       style={
         {
-          "gap": 2,
+          "gap": 4,
         }
       }
       testID="diff-rule"
@@ -1300,7 +1312,9 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             },
             false,
             false,
-            undefined,
+            {
+              "flexShrink": 1,
+            },
           ]
         }
       >
@@ -1317,7 +1331,7 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
               "lineHeight": 16,
             },
             {
-              "color": "#9A9892",
+              "color": "#C4C2BB",
             },
             false,
             false,
@@ -1489,8 +1503,8 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
     style={
       {
         "backgroundColor": "rgba(244, 243, 238, 0.1)",
-        "borderRadius": 12,
-        "paddingHorizontal": 12,
+        "borderRadius": 16,
+        "paddingHorizontal": 16,
       }
     }
     testID="confirm-list"

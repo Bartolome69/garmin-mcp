@@ -1,6 +1,6 @@
 // The workout editor before sign-up (build prompt, section 5.13; milestone 14): pick a type and
 // tweak its template with the paces of a 10K of 45:00; sending needs an account, so the one
-// primary here is "Create free account". Nothing is saved or sent from this screen.
+// primary here is "Create account". Nothing is saved or sent from this screen.
 import { useIsFocused, useRouter } from 'expo-router';
 
 import { localToday } from '../../data/today';

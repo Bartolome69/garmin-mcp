@@ -77,18 +77,20 @@ export function Dot({ x, y, r = 4, kind = 'done' }: { x: number; y: number; r?: 
  * A bar from its top (y) down height: done is filled text, planned a 1.5 pt muted outline (drawn inside its
  * box), now the accent ("this week so far"), band the quiet shade behind the current week.
  */
-export function Bar({ x, y, width, height, kind = 'done', radius = 2 }: {
+export function Bar({ x, y, width, height, kind = 'done', radius = 2, testID }: {
   x: number; y: number; width: number; height: number; kind?: 'done' | 'planned' | 'now' | 'band'; radius?: number;
+  /** Optional: lets a test find one bar. */
+  testID?: string;
 }) {
   const { colors, derived } = useTheme();
   const h = Math.max(0, height);
   if (kind === 'planned') {
     const s = 1.5;
-    return <Rect x={x + s / 2} y={y + s / 2} width={Math.max(0, width - s)} height={Math.max(0, h - s)} rx={radius}
+    return <Rect testID={testID} x={x + s / 2} y={y + s / 2} width={Math.max(0, width - s)} height={Math.max(0, h - s)} rx={radius}
       fill="none" stroke={colors.muted} strokeWidth={s} />;
   }
   const fill = kind === 'now' ? colors.accent : kind === 'band' ? derived.band : colors.text;
-  return <Rect x={x} y={y} width={Math.max(0, width)} height={h} rx={kind === 'band' ? 0 : radius} fill={fill} />;
+  return <Rect testID={testID} x={x} y={y} width={Math.max(0, width)} height={h} rx={kind === 'band' ? 0 : radius} fill={fill} />;
 }
 
 /** Nice gridline values for a maximum: steps of 10, 20, 30 or 50 so there are two or three lines (30 / 60 / 90 km). */

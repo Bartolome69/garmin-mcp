@@ -69,7 +69,7 @@ describe('what the sheet lists is what Garmin receives', () => {
     expect(screen.queryByTestId('confirm-steps-0')).toBeNull();
     await fireEvent.press(screen.getByTestId('steps-toggle-1'));
     expect(within(screen.getByTestId('confirm-steps-1')).getAllByText(/./).map((n) => n.props.children)).toEqual(stepLines(intervals).map((l) => l.text));
-    expect(screen.getByTestId('steps-toggle-1')).toHaveTextContent('Hide steps');
+    expect(screen.getByTestId('steps-toggle-1')).toHaveTextContent(/^Hide steps/);
   });
 
   it('stepsFor lists nothing for an operation with no steps (a remove)', () => {

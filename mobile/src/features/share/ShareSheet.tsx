@@ -12,6 +12,7 @@ import { Button, MIN_TOUCH } from '../../ui/Button';
 import { ListGroup, SwitchRow } from '../../ui/List';
 import { READABLE } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
+import { layout } from '../../theme/calm';
 import type { PlanSession } from '../plan/model';
 import { useShareIO } from './io';
 import type { CardView } from './native';
@@ -69,7 +70,7 @@ export function ShareSheet({ session, today, where, onClose }: {
 
   return (
     <ScrollView testID="share-sheet" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, padding: 16, gap: 12 }}>
+      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingVertical: 16, gap: layout.cardGap }}>
       <ShareCardPreview model={model} cardRef={cardRef} />
       {hasTargets ? (
         <ListGroup>

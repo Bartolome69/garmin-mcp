@@ -62,13 +62,17 @@ describe(`The shared diff on ${os}`, () => {
 
   it('kilometres: before an outline, after solid; unchanged weeks identical; labels only where it changes', async () => {
     await drawDiff(UNWELL);
-    const before = (i: number) => screen.getByTestId(`diff-before-${i}`).props;
-    const after = (i: number) => screen.getByTestId(`diff-after-${i}`).props;
+    const before = (i: number) => screen.getByTestId(`diff-before-${i}`, { includeHiddenElements: true }).props;
+    const after = (i: number) => screen.getByTestId(`diff-after-${i}`, { includeHiddenElements: true }).props;
     expect(before(0).stroke).toEqual(paint(colors.muted));
     expect(before(0).fill).toBeFalsy();
     expect(after(0).fill).toEqual(paint(colors.text));
     expect(before(0).height).toBeGreaterThan(after(0).height); // 54 → 38
-    for (const i of [1, 2]) expect([before(i).y, before(i).height]).toEqual([after(i).y, after(i).height]);
+    // Unchanged weeks: the same bar, the outline drawn inside its box (1.5 pt stroke, ui/chart Bar).
+    for (const i of [1, 2]) {
+      expect(before(i).y - after(i).y).toBeCloseTo(0.75);
+      expect(after(i).height - before(i).height).toBeCloseTo(1.5);
+    }
     expect(screen.getByLabelText('Kilometres a week. This week: 54 before, 38 after. Next week: unchanged at 55.5. Week 6: unchanged at 60.')).toBeTruthy();
   });
 
@@ -81,7 +85,7 @@ describe(`The shared diff on ${os}`, () => {
     expect(primaryFills(behind.toJSON())).toBe(0);
   });
 
-  it('Coach on: the rule stays and one observation is added, with "Ask about this"; every number the same', async () => {
+  it('Coach on: the rule stays and one observation is added, with "Ask the coach"; every number the same', async () => {
     const off = await drawDiff(UNWELL);
     const offSubtitle = screen.getByTestId('diff-subtitle').props.children;
     const coached = fixtureProposal({ kind: 'life', reason: 'unwell', since: '2026-11-27' }, true)!;
@@ -90,7 +94,7 @@ describe(`The shared diff on ${os}`, () => {
     expect(coached.rule).toBe(UNWELL.rule);
     expect(within(screen.getByTestId('diff-coach')).getByText(coached.coachNote!)).toBeTruthy();
     expect(screen.getByTestId('diff-subtitle').props.children).toBe(offSubtitle);
-    await fireEvent.press(screen.getByText('Ask about this'));
+    await fireEvent.press(within(screen.getByTestId('diff-coach')).getByText('Ask the coach'));
     expect(onAsk).toHaveBeenCalled();
     expect(off).toBeTruthy();
   });

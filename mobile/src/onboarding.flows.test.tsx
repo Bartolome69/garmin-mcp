@@ -257,7 +257,7 @@ describe('2. Onboarding → first workout lands', () => {
     expect(screen.queryByTestId('button-Save and send')).toBeNull();   // sending needs an account
     const card = within(screen.getByTestId('try-card'));
     expect(card.getByText('Like it? Make a plan that goes to your watch.')).toBeTruthy();
-    await fireEvent.press(card.getByTestId('button-Create free account'));
+    await fireEvent.press(card.getByTestId('button-Create account'));
 
     // Step 1: the goal.
     expect(await screen.findByText('Step 1 of 3')).toBeTruthy();

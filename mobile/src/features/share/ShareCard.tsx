@@ -17,7 +17,7 @@ import type { ComponentRef, Ref } from 'react';
 import { Text as RNText, useWindowDimensions, View, type TextProps } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
-import { tones } from '../../theme/calm';
+import { layout, tones } from '../../theme/calm';
 import { TABULAR } from '../../theme/typography';
 import type { SessionType } from '../today/model';
 import type { Role, ShareCardModel } from './model';
@@ -51,6 +51,23 @@ export function roleColour(c: Palette, type: SessionType, role: Role | 'more', b
 
 const BAR_HEIGHT = { work: px(100), easy: px(50), rec: px(25) } as const;
 
+/** The card's text column: the card less its side padding. */
+const COLUMN = CARD.width - 2 * px(84);
+/** Characters a line holds at a font size (an average glyph is a little over half the size). */
+const perLine = (size: number, width = COLUMN) => Math.floor(width / (size * 0.56));
+
+/**
+ * Nothing on the card is cut with an ellipsis (the restyle: nothing truncated). The image has a fixed
+ * size, so a long title steps down in size until it fits in two lines, and a long step line in one;
+ * the longest still wrap rather than lose words.
+ */
+export function titleSize(title: string): number {
+  return [80, 64, 52, 44].map(px).find((f) => Math.ceil(title.length / perLine(f)) <= 2) ?? px(44);
+}
+export function lineSize(text: string): number {
+  return [36, 30, 26].map(px).find((f) => text.length <= perLine(f, COLUMN - 2 * px(36) - px(32))) ?? px(26);
+}
+
 function T({ style, ...rest }: TextProps) {
   return <RNText allowFontScaling={false} maxFontSizeMultiplier={1} style={style} {...rest} />;
 }
@@ -62,8 +79,8 @@ export function ShareCard({ model, cardRef }: { model: ShareCardModel; cardRef?:
     <View ref={cardRef} collapsable={false} testID="share-card" accessible accessibilityRole="image" accessibilityLabel={model.alt}
       style={{ width: CARD.width, height: CARD.height, backgroundColor: c.bg, overflow: 'hidden', paddingHorizontal: px(84), paddingTop: px(120) }}>
       <T style={{ color: c.muted, fontSize: px(30), lineHeight: px(36), fontWeight: '600', letterSpacing: px(3) }}>{model.dateLine}</T>
-      <T numberOfLines={2} ellipsizeMode="tail"
-        style={{ color: c.text, fontSize: px(80), lineHeight: px(84), fontWeight: '700', letterSpacing: -px(80) * 0.035, marginTop: px(26) }}>
+      <T testID="share-title"
+        style={{ color: c.text, fontSize: titleSize(model.title), lineHeight: titleSize(model.title) * 1.05, fontWeight: '700', letterSpacing: -titleSize(model.title) * 0.035, marginTop: px(26) }}>
         {model.title}
       </T>
       <View style={{ marginTop: px(16), alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', height: px(60), gap: px(12),
@@ -86,12 +103,12 @@ export function ShareCard({ model, cardRef }: { model: ShareCardModel; cardRef?:
         </View>
       ) : null}
       {hasPanel ? (
-        <View testID="share-lines" style={{ marginTop: px(40), padding: px(36), borderRadius: px(40), backgroundColor: c.surface, borderWidth: px(2), borderColor: c.line }}>
+        <View testID="share-lines" style={{ marginTop: px(40), padding: px(36), borderRadius: px(48), backgroundColor: c.surface }}>
           {model.lines.map((l, i) => (
-            <View key={i} style={{ flexDirection: 'row', alignItems: 'center', height: px(58) }}>
+            <View key={i} style={{ flexDirection: 'row', alignItems: 'center', minHeight: px(58) }}>
               <View style={{ width: px(8), height: px(36), borderRadius: px(4), backgroundColor: roleColour(c, model.chip.type, l.role) }} />
-              <T numberOfLines={1} ellipsizeMode="tail"
-                style={{ ...TABULAR, flex: 1, marginLeft: px(24), color: l.role === 'more' ? c.muted : c.text, fontSize: px(36), lineHeight: px(44), fontWeight: '500' }}>
+              <T
+                style={{ ...TABULAR, flex: 1, marginLeft: px(24), color: l.role === 'more' ? c.muted : c.text, fontSize: lineSize(l.text), lineHeight: lineSize(l.text) * 1.22, fontWeight: '500' }}>
                 {l.text}
               </T>
             </View>
@@ -110,7 +127,8 @@ export function ShareCard({ model, cardRef }: { model: ShareCardModel; cardRef?:
 export function ShareCardPreview({ model, cardRef }: { model: ShareCardModel; cardRef?: Ref<ComponentRef<typeof View>> }) {
   const { width } = useWindowDimensions();
   const theme = useTheme();
-  const s = Math.min(1, Math.max(0.5, (Math.min(width, 680) - 34) / CARD.width));
+  // The sheet's 20 pt margin a side and the hairline: the preview never runs past the screen at 360.
+  const s = Math.min(1, Math.max(0.5, (Math.min(width, 680) - 2 * layout.screenMargin - 2) / CARD.width));
   return (
     // A hairline round the preview, so a dark card still reads as a card on the dark screen (it is not part of the image).
     <View style={{ alignSelf: 'center', borderWidth: 1, borderColor: theme.colors.line, borderRadius: 13 * s }}>

@@ -5,9 +5,10 @@ exports[`snapshot: the editor on ios: editor-ios 1`] = `
   contentContainerStyle={
     {
       "alignSelf": "center",
-      "gap": 12,
+      "gap": 16,
       "maxWidth": 680,
-      "padding": 16,
+      "paddingHorizontal": 20,
+      "paddingVertical": 16,
       "width": "100%",
     }
   }
@@ -34,48 +35,38 @@ exports[`snapshot: the editor on ios: editor-ios 1`] = `
       testID="totals"
     >
       <View
+        accessibilityLabel="Intervals"
+        accessibilityRole="text"
+        accessible={true}
         style={
           {
             "alignItems": "center",
             "alignSelf": "flex-start",
-            "backgroundColor": "rgba(244, 243, 238, 0.1)",
-            "borderRadius": 7,
             "flexDirection": "row",
-            "gap": 6,
-            "minHeight": 24,
-            "paddingLeft": 7,
-            "paddingRight": 9,
+            "gap": 4,
+            "maxWidth": "100%",
           }
         }
+        testID="totals-type"
       >
-        <View
-          style={
-            {
-              "backgroundColor": "#F2A35E",
-              "borderColor": "#9A9892",
-              "borderRadius": 3,
-              "borderWidth": 0,
-              "height": 9,
-              "width": 9,
-            }
-          }
-        />
         <Text
           maxFontSizeMultiplier={2}
           style={
             [
               {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
-                "color": "#F4F3EE",
+                "color": "#F2A35E",
+              },
+              {
+                "fontWeight": "600",
               },
               false,
-              false,
               {
+                "flexShrink": 1,
                 "fontWeight": "600",
               },
             ]
@@ -89,10 +80,10 @@ exports[`snapshot: the editor on ios: editor-ios 1`] = `
         style={
           [
             {
-              "fontSize": 20,
-              "fontWeight": "600",
-              "letterSpacing": -0.2,
-              "lineHeight": 26,
+              "fontSize": 28,
+              "fontWeight": "700",
+              "letterSpacing": -0.56,
+              "lineHeight": 32,
             },
             {
               "color": "#F4F3EE",
@@ -1829,11 +1820,11 @@ exports[`snapshot: the editor on ios: editor-ios 1`] = `
               {
                 "color": "#F4F3EE",
               },
-              false,
-              false,
               {
                 "fontWeight": "600",
               },
+              false,
+              undefined,
             ]
           }
         >
@@ -2103,9 +2094,10 @@ exports[`snapshot: the editor with the target picker open on ios: editor-target-
   contentContainerStyle={
     {
       "alignSelf": "center",
-      "gap": 12,
+      "gap": 16,
       "maxWidth": 680,
-      "padding": 16,
+      "paddingHorizontal": 20,
+      "paddingVertical": 16,
       "width": "100%",
     }
   }
@@ -2132,48 +2124,38 @@ exports[`snapshot: the editor with the target picker open on ios: editor-target-
       testID="totals"
     >
       <View
+        accessibilityLabel="Intervals"
+        accessibilityRole="text"
+        accessible={true}
         style={
           {
             "alignItems": "center",
             "alignSelf": "flex-start",
-            "backgroundColor": "rgba(244, 243, 238, 0.1)",
-            "borderRadius": 7,
             "flexDirection": "row",
-            "gap": 6,
-            "minHeight": 24,
-            "paddingLeft": 7,
-            "paddingRight": 9,
+            "gap": 4,
+            "maxWidth": "100%",
           }
         }
+        testID="totals-type"
       >
-        <View
-          style={
-            {
-              "backgroundColor": "#F2A35E",
-              "borderColor": "#9A9892",
-              "borderRadius": 3,
-              "borderWidth": 0,
-              "height": 9,
-              "width": 9,
-            }
-          }
-        />
         <Text
           maxFontSizeMultiplier={2}
           style={
             [
               {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
-                "color": "#F4F3EE",
+                "color": "#F2A35E",
+              },
+              {
+                "fontWeight": "600",
               },
               false,
-              false,
               {
+                "flexShrink": 1,
                 "fontWeight": "600",
               },
             ]
@@ -2187,10 +2169,10 @@ exports[`snapshot: the editor with the target picker open on ios: editor-target-
         style={
           [
             {
-              "fontSize": 20,
-              "fontWeight": "600",
-              "letterSpacing": -0.2,
-              "lineHeight": 26,
+              "fontSize": 28,
+              "fontWeight": "700",
+              "letterSpacing": -0.56,
+              "lineHeight": 32,
             },
             {
               "color": "#F4F3EE",
@@ -3432,9 +3414,9 @@ exports[`snapshot: the editor with the target picker open on ios: editor-target-
           style={
             {
               "backgroundColor": "rgba(244, 243, 238, 0.1)",
-              "borderRadius": 12,
-              "gap": 10,
-              "padding": 12,
+              "borderRadius": 16,
+              "gap": 12,
+              "padding": 16,
             }
           }
           testID="picker-rep-target"
@@ -4888,11 +4870,11 @@ exports[`snapshot: the editor with the target picker open on ios: editor-target-
               {
                 "color": "#F4F3EE",
               },
-              false,
-              false,
               {
                 "fontWeight": "600",
               },
+              false,
+              undefined,
             ]
           }
         >

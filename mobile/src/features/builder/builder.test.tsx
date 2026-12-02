@@ -232,12 +232,12 @@ describe(`Editor on ${os}: states`, () => {
     expect(screen.getByText('20 min at threshold')).toBeTruthy();
   });
 
-  it('Coach on: "Ask the Coach" opens the Coach; Coach off: a plain line about the connector, no button', async () => {
+  it('Coach on: "Ask the coach" opens the Coach; Coach off: a plain line about the connector, no button', async () => {
     const on = await draw({ start: null, coach: true });
-    await fireEvent.press(screen.getByTestId('button-Ask the Coach'));
+    await fireEvent.press(screen.getByTestId('button-Ask the coach'));
     expect(on.onAskCoach).toHaveBeenCalled();
     const off = await draw({ start: null, coach: false });
-    expect(screen.queryByTestId('button-Ask the Coach')).toBeNull();
+    expect(screen.queryByTestId('button-Ask the coach')).toBeNull();
     expect(screen.getByTestId('connector-note')).toHaveTextContent(has('You can also make workouts in a chat assistant with the Daash connector.'));
     expect(off.toJSON()).toBeTruthy();
   });
