@@ -2,9 +2,9 @@
 // (filled with a tick when done, outlined when planned, dashed for rest) and a
 // word. Today's date sits on a sunken tile with a neutral ring (the text colour, never
 // red: red is for destructive actions only), and is said as ", today". Rest days count:
-// no "Missed!". Every day is a whole column, at least 44 wide: a done day opens its run, a planned
-// day (today or later) opens its session, as the Plan tab does; a rest day, and a past day with nothing
-// to open, is plain, with no pressed state.
+// no "Missed!". Every day is a whole column, at least 44 wide: a done day opens its run (with no recorded run,
+// that day's session), a planned day (today or later) opens its session, as the Plan tab does; a rest day, and
+// a planned day that has passed, is plain, with no pressed state.
 import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { longDate } from '../../domain/format';
@@ -38,10 +38,11 @@ function Day({ d, today, onRun, onPlanned, perRow }: {
   const rest = d.status === 'rest' || d.status === 'rest_done';
   const done = d.status === 'done' || d.status === 'rest_done';
   const state = rest ? 'rest day' : done ? 'done' : 'planned';
-  // A done day opens its run; a planned day from today on opens its session (what the Plan tab opens). A rest day,
-  // a done day with no run, and a planned day that has passed have nothing to open: plain, no pressed state.
+  // A done day opens its run; with no recorded run (the server has none to point to) it opens that day's session
+  // instead, so no done day is a dead end. A planned day from today on opens its session (what the Plan tab opens).
+  // A rest day and a planned day that has passed have nothing to open: plain, no pressed state.
   const run = done && !rest && d.runId && onRun ? d.runId : null;
-  const planned = !done && !rest && d.date >= today && onPlanned ? d.date : null;
+  const planned = !rest && !run && (done ? true : d.date >= today) && onPlanned ? d.date : null;
   const press = run ? () => onRun!(run) : planned ? () => onPlanned!(planned) : null;
   // "Tuesday 1 December, Tempo, done"; "Thursday 3 December, rest day"; today adds ", today".
   const label = `${longDate(d.date)}, ${rest ? 'rest day' : `${SPOKEN[d.type] ?? d.label}, ${state}`}${d.today ? ', today' : ''}`;

@@ -110,6 +110,13 @@ describe(`The share icon on the next-run card on ${os}`, () => {
     expect(ids.indexOf('share-run')).toBeLessThan(ids.indexOf('session-open'));
   });
 
+  it('is drawn above the title\'s hit slop, so the part of its 44 that hangs below the row is the icon\'s, not the session link\'s', async () => {
+    await draw(PUSH_DAY);
+    const title = screen.getByTestId('session-open');
+    expect(title.props.hitSlop?.top ?? 0).toBeGreaterThan(0);
+    expect(rest().zIndex ?? 0).toBeGreaterThan(StyleSheet.flatten(title.props.style)?.zIndex ?? 0);
+  });
+
   it('runs the share handler once and counts the tap once, with nothing but where it was', async () => {
     const { a } = await draw(PUSH_DAY);
     await fireEvent.press(icon());
@@ -193,14 +200,15 @@ describe(`The week strip on ${os}`, () => {
     expect(labels.map((l) => l.split(' ')[1])).toEqual(['23', '24', '25', '26', '27', '28', '29']);
   });
 
-  it('a past day with nothing to open (done with no run; planned and not run) is plain too, as in the Plan tab', async () => {
+  it('a done day with no recorded run opens its session by date, like every other done day; a planned day that has passed is plain, as in the Plan tab', async () => {
     const { a } = await draw(week(DAYS));
-    for (const iso of ['2026-11-25', '2026-11-26']) {
-      expect(day(iso).props.accessibilityRole).toBe('summary');
-      await fireEvent.press(day(iso));
-    }
+    expect(day('2026-11-25').props.accessibilityRole).toBe('button');
+    await fireEvent.press(day('2026-11-25'));
+    expect(a.openPlanned).toHaveBeenCalledWith('2026-11-25');
     expect(a.openRun).not.toHaveBeenCalled();
-    expect(a.openPlanned).not.toHaveBeenCalled();
+    expect(day('2026-11-26').props.accessibilityRole).toBe('summary');
+    await fireEvent.press(day('2026-11-26'));
+    expect(a.openPlanned).toHaveBeenCalledTimes(1);
   });
 
   it('every tappable day is the whole column, at least 44 wide and tall, and changes when pressed', async () => {

@@ -26,8 +26,10 @@ export function SessionCard({ session, onOpen, onShare }: { session: TodaySessio
         </View>
         {onShare ? (
           // A full-size target that adds no height to the card, and whose glyph lines up with the card's edge:
-          // Today's next-run card and This week stay above the fold.
-          <IconButton icon="share" label="Share run" testID="share-run" style={{ marginVertical: -12, marginRight: -10 }}
+          // Today's next-run card and This week stay above the fold. The target reaches below the row, into the gap
+          // above the title, where the title's own hit slop begins: zIndex puts the icon above it, so the whole
+          // 44 pt is the icon's and a tap there never opens the session.
+          <IconButton icon="share" label="Share run" testID="share-run" style={{ marginVertical: -12, marginRight: -10, zIndex: 1 }}
             onPress={() => { track('today_share_tapped', { where: 'next_run' }); onShare(); }} />
         ) : null}
       </View>

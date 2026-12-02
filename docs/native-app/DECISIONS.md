@@ -2446,13 +2446,17 @@ server are untouched.
   fallbacks). Only the next run has it: on a rest day there is no card to put it on, so Today has no Share then (the old
   button sat under the rest card). Tomorrow's run is shared from its own session detail. The share route keeps its
   `date=` and `where=tomorrow` support for links; Today no longer uses it.
+  The icon's 44 pt target hangs a few points below the card's first row, into the gap above the title, where the
+  title link's hit slop begins; the icon has `zIndex: 1` so that overlap is the icon's (a tap there shares, never opens
+  the session). Not checked on a device.
 - **Analytics.** `today_share_tapped` is added to `EventName` and fired through the same `track()` as the other events,
   once per tap, before the share route opens, with the payload `{ where: 'next_run' }` and nothing else (no ids, dates,
   names, places or numbers; `where` is a key the server already keeps). It is separate from `share_session`, which
   still fires when the system sheet resolves. The app has no analytics backend wired (the sink is a no-op, as for
   `share_session`) and the server's `APP_EVENTS` (garmin_mcp/app.py) does not list the name, so it is recorded in tests
   and goes nowhere yet. TODO(server): add `today_share_tapped` to `APP_EVENTS`, and point the sink at
-  `POST /app/api/event`; neither is in this change (no server change).
+  `POST /app/api/event`; neither is in this change (no server change). Until both land the event cannot be seen in
+  PostHog, so this change alone does not yet answer "does anyone use it": it is the app half only.
 - **Week strip.** Every day is a whole column (the pressable is the column: letter, date, mark and word), at least 44
   wide (the card's 14 pt padding is given back 10 pt a side to the strip so seven fit the 298 pt inside a 360 pt card;
   columns are 45 pt at 360, 49 at 390; the width is a literal 44, not `MIN_TOUCH`, because seven 48 dp columns cannot fit
@@ -2464,15 +2468,17 @@ server are untouched.
   - Today's planned day and any later planned day open the planned session, the screen the Plan tab opens
     (`/plan/session/[id]`). The strip carries no session id, so the next session's own id is used when it is that day
     and any other day goes through `/plan/day?date=`, a route in the plan stack that finds the day's first planned
-    session in the plan and hands over to `/plan/session/[id]` (same route and params; Back returns to Today). A day with
+    session in the plan and hands over to `/plan/session/[id]` (same route and params; where Back lands is not asserted by a test and not checked on a device). A day with
     two sessions opens the first (the strip's own rule: it shows the first non-rest session of the day). Nothing planned
     that day: the session screen's own "This session isn't in your plan any more.".
   - A rest day opens nothing: not a button (role summary, still in the reading order, still a full column), no pressed
     state.
-  - Plain too, because the Plan tab opens neither: a done day with no run (the server has no activity to open), and a
-    planned day that has passed without a run (the server sends no steps for it, so the Plan tab's row is not
-    openable either). Both say what they are ("planned" or "done") and have no pressed state. TODO(server), optional:
-    a `sessionId` on each week day would replace the date lookup.
+  - A done day with no recorded run (the server can mark a session done with no activity to point to) opens that day's
+    session by date through the same `/plan/day` route, so no done day is a dead end and none looks tappable while
+    being inert. The session is shown as it was planned.
+  - Plain: a planned day that has passed without a run, because the Plan tab opens no such row either (the server
+    sends no steps for it). It says "planned" and has no pressed state. TODO(server), optional: a `sessionId` on each
+    week day would replace the date lookup.
 - **Fixture mode only.** The sample strip gave a done day the run's own id where the run screen looks runs up by key, so
   tapping it said "That run isn't in the sample"; it now carries the key (`features/sample/today.ts`).
 - **"Go as planned"** is `Button kind="accent"` (the orange primary), not the brand red: red is for destructive actions
