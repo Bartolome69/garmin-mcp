@@ -4,7 +4,7 @@
 // week is the week of the sample race. Everything the sample shows about the plan (Today,
 // Plan, Block, Trends, the onboarding reveal) is read from this one object, so the weeks,
 // phases, peak and predicted time can't differ between screens.
-import { addDays, dayDate, DAYS, parseDate } from '../../domain/format';
+import { addDays, dayDate, DAYS, finishTime, parseDate } from '../../domain/format';
 import { daysBetween, mondayOf } from '../../data/today';
 import type { Basis } from '../plan/model';
 import { buildFrame } from '../plan/planModel';
@@ -154,7 +154,33 @@ export function samplePlan(today: string, opts: Partial<SetUp> = {}): SamplePlan
   };
   // The 10K the paces come from was run six weeks before the week the sample's data was made.
   const basis: Basis = { raceKm: CASES.basis.raceKm, raceSeconds: CASES.basis.raceSeconds, raceDate: addDays(mondayOf(today), -42) };
-  return { race, today, start, summary, weeks, basis, easy: CASES.basis.easy, answers: CASES.answers };
+  return { race, today, start, summary: blockExtras(summary), weeks, basis, easy: CASES.basis.easy, answers: CASES.answers };
+}
+
+/** What run each week varies a little around the plan (synthetic: no real runner's weeks). */
+const RUN_SHARE = [0.94, 1, 0.9, 1.04];
+
+/**
+ * The typed optional fields Plan · Block draws that no server sends yet (plan/summary.ts), filled with invented values so the
+ * sample shows them: km run in the weeks before the window the app holds (the window's own weeks are summed from their
+ * sessions), one week that was planned higher before it changed, a tune-up race, a Garmin prediction and the longest run.
+ * The plan frame (weeks, phases, km, peak, race week) is untouched.
+ */
+export function blockExtras(s: PlanSummary): PlanSummary {
+  if (!s.calendar) return s;
+  const window = s.currentWeek > 0 ? s.currentWeek - 1 : 0;
+  const tuneUp = s.currentWeek > 0 && s.currentWeek + 2 < (s.raceWeek ?? s.weeks) ? s.calendar[s.currentWeek + 1] : null;
+  return {
+    ...s,
+    calendar: s.calendar.map((w) => ({
+      ...w,
+      ...(w.n < window && w.km != null ? { runKm: Math.round(w.km * RUN_SHARE[w.n % RUN_SHARE.length]) } : {}),
+      ...(w.n === window - 1 && w.km != null ? { plannedWas: w.km + 6 } : {}),
+    })),
+    ...(tuneUp ? { races: [{ name: 'Half', date: addDays(tuneUp.start, 5) }] } : {}),
+    ...(s.currentWeek > 0 && s.predictedSeconds != null ? { garminPrediction: finishTime(s.predictedSeconds + 90) } : {}),
+    ...(s.currentWeek > 1 ? { longestRunKm: Math.round(Math.max(...s.calendar.slice(0, s.currentWeek).map((w) => w.km ?? 0)) * 3.2) / 10 } : {}),
+  };
 }
 
 /** Fewer weeks than this to the race and onboarding plans for the next one. */
