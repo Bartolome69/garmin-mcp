@@ -2741,7 +2741,7 @@ the data layer, API calls and business logic are unchanged; where a mockup confl
   `Plan · Trends` row are gone): the predicted vs target time is Progress's race-estimate fallback, the load warning with
   *"Trim week N"* moved to Progress's Weekly volume (its "only the runner's own changes" tests moved to `progress.test.tsx`), and
   LoadChart and TrendChart are not carried over.
-- Week: in-content title, no FAB (the design has no elevation; `ui/Fab.tsx` is no longer used by Plan). The primary is *"Ask the
+- Week: in-content title, no FAB (the design has no elevation; `ui/Fab.tsx` is removed). The primary is *"Ask the
   coach"* with the Coach on, else *"New workout"*. The header's second line is the days only; km and the done count moved to the
   progress row (`week-progress`, `week-km`, `week-hard`). Today is a white 2 pt outline. The calm week is taller than one screen
   (rows carry the workout bar and the watch state), so the milestone-4 "seven rows above the fold" rule is now information only in
