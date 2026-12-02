@@ -10,31 +10,29 @@ import { PanResponder, Platform, Pressable, ScrollView, View } from 'react-nativ
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
+import { Status } from '../../ui/Status';
+import { TextLink } from '../../ui/TextLink';
+import { SectionLabel } from '../../ui/SectionLabel';
 import { Card } from '../../ui/Card';
 import { Icon } from '../../ui/Icon';
 import { openGarminSignIn } from '../../ui/StateViews';
 import { Text } from '../../ui/Text';
 import { badgeWords, mergeTitle, mergeWords, needsReconnect, prioritySummary, sourceName, youSummary, type ConnectionsVM, type Provider } from './model';
 import { READABLE } from '../../ui/Screen';
-import { tones } from '../../theme/calm';
+import { layout } from '../../theme/calm';
 
 export const DISCLAIMER = '“Connected to” means you linked your own account. Daash is independent and not endorsed by any watch maker.';
 
+/** The route in words: a direct link is the good status (mark and word); a link through another app is plain words. */
 function Badge({ p, os }: { p: Provider; os: string }) {
-  const { colors } = useTheme();
-  const tint = p.route === 'direct' ? colors.good : tones.long;
-  return (
-    <View style={{ minHeight: 22, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, justifyContent: 'center', overflow: 'hidden' }}>
-      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: tint, opacity: 0.18 }} />
-      <Text variant="t12" tone={p.route === 'direct' ? 'good' : 'text'} style={{ fontWeight: '700' }}>{badgeWords(p, os)}</Text>
-    </View>
-  );
+  if (p.route === 'direct') return <Status tone="good" mark="check" word={badgeWords(p, os)} />;
+  return <Text variant="t12" weight="semibold" tone="text2">{badgeWords(p, os)}</Text>;
 }
 
 function Tile() {
   const { derived } = useTheme();
   return (
-    <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: derived.band, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: derived.band, alignItems: 'center', justifyContent: 'center' }}>
       <Icon name="onWatch" tone="text2" />
     </View>
   );
@@ -48,8 +46,7 @@ export function ProviderCard({ p, os, onReconnect, connected = true }: {
   const { colors } = useTheme();
   const reconnect = p.state === 'reconnect' && connected;
   return (
-    <View testID={`provider-${p.key}`} style={{ gap: 10, padding: 14, borderRadius: os === 'android' ? 12 : 16, backgroundColor: colors.surface,
-      borderWidth: 1, borderColor: colors.line }}>
+    <View testID={`provider-${p.key}`} style={{ gap: 12, padding: layout.cardPadding, borderRadius: layout.cardRadius, backgroundColor: colors.surface }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Tile />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }} accessible accessibilityLabel={`${p.name}, ${badgeWords(p, os)}, ${p.status}`}>
@@ -83,13 +80,13 @@ function Row({ title, sub, right, onPress, chevron = false, testID }: {
 }) {
   const { derived } = useTheme();
   const body = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 10, paddingHorizontal: 14 }}>
-      <View style={{ flex: 1, minWidth: 0 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10, paddingHorizontal: 16 }}>
+      <View style={{ flex: 1, minWidth: 140 }}>
         <Text variant="t15">{title}</Text>
         {sub ? <Text variant="t12" tone="muted">{sub}</Text> : null}
       </View>
       {right}
-      {chevron ? <Icon name="chevronRight" tone="muted" /> : null}
+      {chevron ? <Icon name="chevronRight" size={16} tone="muted" /> : null}
     </View>
   );
   return onPress
@@ -102,18 +99,14 @@ function List({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
   const items = (Array.isArray(children) ? children : [children]).filter(Boolean);
   return (
-    <View style={{ borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' }}>
+    <View style={{ borderRadius: layout.cardRadius, backgroundColor: colors.surface, overflow: 'hidden' }}>
       {items.map((c, i) => <View key={i} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>{c}</View>)}
     </View>
   );
 }
 
 function Link({ label, onPress, testID }: { label: string; onPress: () => void; testID: string }) {
-  return (
-    <Pressable testID={testID} accessibilityRole="link" onPress={onPress} style={{ minHeight: MIN_TOUCH, justifyContent: 'center' }}>
-      <Text variant="t12" style={{ textDecorationLine: 'underline' }}>{label}</Text>
-    </Pressable>
-  );
+  return <TextLink testID={testID} label={label} onPress={onPress} />;
 }
 
 export type ConnectionsActions = {
@@ -133,7 +126,7 @@ export function ConnectionsView({ vm, asked, actions, os = Platform.OS, updated 
   const told = asked.includes(`tell:${coming}`);
   return (
     <ScrollView testID="connections" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, padding: 16, gap: 10 }}>
+      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingVertical: 16, gap: layout.cardGap }}>
       {updated ? <Text testID="connections-updated" variant="t12" tone="muted">{updated}</Text> : null}
       {vm.providers.map((p) => <ProviderCard key={p.key} p={p} os={os} onReconnect={actions.reconnect} connected={vm.priority.includes(p.key)} />)}
       {!vm.providers.length ? (
@@ -151,7 +144,7 @@ export function ConnectionsView({ vm, asked, actions, os = Platform.OS, updated 
         ) : null}
         <Row testID="row-request" title="Don’t see your device?" right={<Button label="Request it" small onPress={actions.request} />} />
       </List>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 12 }}>
+      <View>
         <Link testID="link-see" label="What Daash can and can’t see" onPress={actions.see} />
         <Link testID="link-trouble" label="Trouble connecting?" onPress={actions.trouble} />
       </View>
@@ -232,7 +225,7 @@ function PriorityRow({ index, count, title, sub, onMove }: { index: number; coun
       accessibilityHint="Swipe up or down to move it"
       accessibilityActions={[...(index > 0 ? [{ name: 'moveUp', label: 'Move up' }] : []), ...(index < count - 1 ? [{ name: 'moveDown', label: 'Move down' }] : [])]}
       onAccessibilityAction={(e) => onMove(index, index + (e.nativeEvent.actionName === 'moveUp' ? -1 : 1))}
-      style={{ minHeight: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, backgroundColor: colors.surface,
+      style={{ minHeight: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, backgroundColor: colors.surface,
         transform: [{ translateY: dy }], zIndex: dy ? 2 : 0, borderTopWidth: index ? 1 : 0, borderTopColor: colors.line }}>
       <Text variant="label" style={{ width: 16, textTransform: 'none' }} numeric>{String(index + 1)}</Text>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -250,7 +243,7 @@ export function PriorityView({ vm, os = Platform.OS, actions }: {
   vm: ConnectionsVM; os?: string;
   actions: { reorder: (order: string[]) => void; keepApart: (id: string) => void; mergeAgain: (pair: [string, string]) => void };
 }) {
-  const { colors, derived } = useTheme();
+  const { colors } = useTheme();
   const sources = vm.priority.map((k) => vm.providers.find((p) => p.key === k)!).filter(Boolean);
   const move = (from: number, to: number) => {
     const order = [...vm.priority];
@@ -261,19 +254,17 @@ export function PriorityView({ vm, os = Platform.OS, actions }: {
   const kept = (key: string) => { const p = vm.providers.find((x) => x.key === key); return p ? sourceName(p, os) : key; };
   return (
     <ScrollView testID="priority" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, padding: 16, gap: 12 }}>
+      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingVertical: 16, gap: layout.cardGap }}>
       <Text variant="t12" tone="muted">When two sources send the same run, Daash keeps the one higher on this list and hides the other. Drag to reorder.</Text>
-      <View testID="priority-list" style={{ borderRadius: 12, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' }}>
+      <View testID="priority-list" style={{ borderRadius: layout.cardRadius, overflow: 'hidden' }}>
         {sources.map((p, i) => <PriorityRow key={p.key} index={i} count={sources.length} title={sourceName(p, os)} sub={p.reads} onMove={move} />)}
       </View>
-      <Text variant="label" accessibilityRole="header" tone="muted" style={{ marginTop: 6 }}>Merged this month</Text>
+      <SectionLabel>Merged this month</SectionLabel>
       {vm.merges.length ? vm.merges.map((m) => (
         <Card key={m.id} testID={`merge-${m.id}`} style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
             <Text variant="t15" weight="semibold" numeric>{m.title}</Text>
-            <View style={{ minHeight: 22, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, justifyContent: 'center', backgroundColor: derived.band }}>
-              <Text variant="t12" tone="muted" style={{ fontWeight: '700' }}>{`Kept ${kept(m.keptProvider)}`}</Text>
-            </View>
+            <Text variant="t12" weight="semibold" tone="text2">{`Kept ${kept(m.keptProvider)}`}</Text>
           </View>
           <Text variant="t12" tone="muted" numeric>{mergeWords(m, vm, os)}</Text>
           <View style={{ alignSelf: 'flex-start' }}>
@@ -283,7 +274,7 @@ export function PriorityView({ vm, os = Platform.OS, actions }: {
       )) : <Text testID="no-merges" variant="t12" tone="muted">No runs came twice this month.</Text>}
       {vm.keptApart.length ? (
         <>
-          <Text variant="label" accessibilityRole="header" tone="muted" style={{ marginTop: 6 }}>Kept apart</Text>
+          <SectionLabel>Kept apart</SectionLabel>
           {vm.keptApart.map((pair) => (
             <Card key={pair.join('|')} testID={`apart-${pair.join('|')}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <Text variant="t15" style={{ flex: 1 }} numeric>{`${mergeTitle(pair.join('|'), vm)} · both shown`}</Text>
@@ -331,7 +322,7 @@ export function TroubleSheet({ vm, onReconnect }: { vm: ConnectionsVM; onReconne
         'Still stuck? Disconnect and connect again from this screen.',
       ].map((t, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
-          <Text variant="t15" style={{ fontWeight: '700', width: 16 }} numeric>{String(i + 1)}</Text>
+          <Text variant="t15" weight="semibold" style={{ width: 16 }} numeric>{String(i + 1)}</Text>
           <Text variant="t15" style={{ flex: 1 }}>{t}</Text>
         </View>
       ))}

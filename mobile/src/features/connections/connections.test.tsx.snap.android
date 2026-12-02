@@ -5,9 +5,10 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
   contentContainerStyle={
     {
       "alignSelf": "center",
-      "gap": 10,
+      "gap": 16,
       "maxWidth": 680,
-      "padding": 16,
+      "paddingHorizontal": 20,
+      "paddingVertical": 16,
       "width": "100%",
     }
   }
@@ -25,11 +26,9 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
       style={
         {
           "backgroundColor": "#222220",
-          "borderColor": "#3A3936",
-          "borderRadius": 12,
-          "borderWidth": 1,
-          "gap": 10,
-          "padding": 14,
+          "borderRadius": 16,
+          "gap": 12,
+          "padding": 16,
         }
       }
       testID="provider-garmin"
@@ -48,7 +47,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             {
               "alignItems": "center",
               "backgroundColor": "rgba(244, 243, 238, 0.1)",
-              "borderRadius": 10,
+              "borderRadius": 20,
               "height": 40,
               "justifyContent": "center",
               "width": 40,
@@ -128,30 +127,63 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               Garmin
             </Text>
             <View
+              accessibilityLabel="Live"
+              accessibilityRole="text"
+              accessible={true}
               style={
                 {
-                  "borderRadius": 6,
-                  "justifyContent": "center",
-                  "minHeight": 22,
-                  "overflow": "hidden",
-                  "paddingHorizontal": 8,
-                  "paddingVertical": 2,
+                  "alignItems": "center",
+                  "alignSelf": "flex-start",
+                  "flexDirection": "row",
+                  "gap": 6,
+                  "maxWidth": "100%",
                 }
               }
             >
               <View
+                accessibilityElementsHidden={true}
+                accessible={false}
+                importantForAccessibility="no-hide-descendants"
                 style={
                   {
+                    "alignItems": "center",
                     "backgroundColor": "#8CC08F",
-                    "bottom": 0,
-                    "left": 0,
-                    "opacity": 0.18,
-                    "position": "absolute",
-                    "right": 0,
-                    "top": 0,
+                    "borderRadius": 8,
+                    "height": 16,
+                    "justifyContent": "center",
+                    "width": 16,
                   }
                 }
-              />
+              >
+                <View
+                  accessible={false}
+                  collapsable={false}
+                  importantForAccessibility="no-hide-descendants"
+                  style={
+                    [
+                      {
+                        "height": 11,
+                        "width": 11,
+                      },
+                      undefined,
+                    ]
+                  }
+                >
+                  <Text
+                    aria-hidden={true}
+                    style={
+                      {
+                        "color": "#161614",
+                        "fontFamily": "MaterialSymbols_400Regular",
+                        "fontSize": 11,
+                        "lineHeight": 11,
+                      }
+                    }
+                  >
+                    
+                  </Text>
+                </View>
+              </View>
               <Text
                 maxFontSizeMultiplier={2}
                 style={
@@ -165,10 +197,17 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                     {
                       "color": "#8CC08F",
                     },
-                    false,
-                    false,
                     {
-                      "fontWeight": "700",
+                      "fontWeight": "600",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "flexShrink": 1,
+                      "fontWeight": "600",
                     },
                   ]
                 }
@@ -404,11 +443,9 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
       style={
         {
           "backgroundColor": "#222220",
-          "borderColor": "#3A3936",
-          "borderRadius": 12,
-          "borderWidth": 1,
-          "gap": 10,
-          "padding": 14,
+          "borderRadius": 16,
+          "gap": 12,
+          "padding": 16,
         }
       }
       testID="provider-intervals"
@@ -427,7 +464,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             {
               "alignItems": "center",
               "backgroundColor": "rgba(244, 243, 238, 0.1)",
-              "borderRadius": 10,
+              "borderRadius": 20,
               "height": 40,
               "justifyContent": "center",
               "width": 40,
@@ -506,55 +543,29 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             >
               COROS
             </Text>
-            <View
+            <Text
+              maxFontSizeMultiplier={2}
               style={
-                {
-                  "borderRadius": 6,
-                  "justifyContent": "center",
-                  "minHeight": 22,
-                  "overflow": "hidden",
-                  "paddingHorizontal": 8,
-                  "paddingVertical": 2,
-                }
+                [
+                  {
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#C4C2BB",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  undefined,
+                ]
               }
             >
-              <View
-                style={
-                  {
-                    "backgroundColor": "#7FA8E0",
-                    "bottom": 0,
-                    "left": 0,
-                    "opacity": 0.18,
-                    "position": "absolute",
-                    "right": 0,
-                    "top": 0,
-                  }
-                }
-              />
-              <Text
-                maxFontSizeMultiplier={2}
-                style={
-                  [
-                    {
-                      "fontSize": 12,
-                      "fontWeight": "500",
-                      "letterSpacing": 0.24,
-                      "lineHeight": 16,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    false,
-                    false,
-                    {
-                      "fontWeight": "700",
-                    },
-                  ]
-                }
-              >
-                Via Intervals.icu
-              </Text>
-            </View>
+              Via Intervals.icu
+            </Text>
           </View>
           <View
             style={
@@ -901,11 +912,9 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
       style={
         {
           "backgroundColor": "#222220",
-          "borderColor": "#3A3936",
-          "borderRadius": 12,
-          "borderWidth": 1,
-          "gap": 10,
-          "padding": 14,
+          "borderRadius": 16,
+          "gap": 12,
+          "padding": 16,
         }
       }
       testID="provider-health"
@@ -924,7 +933,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             {
               "alignItems": "center",
               "backgroundColor": "rgba(244, 243, 238, 0.1)",
-              "borderRadius": 10,
+              "borderRadius": 20,
               "height": 40,
               "justifyContent": "center",
               "width": 40,
@@ -1003,55 +1012,29 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             >
               Pixel Watch
             </Text>
-            <View
+            <Text
+              maxFontSizeMultiplier={2}
               style={
-                {
-                  "borderRadius": 6,
-                  "justifyContent": "center",
-                  "minHeight": 22,
-                  "overflow": "hidden",
-                  "paddingHorizontal": 8,
-                  "paddingVertical": 2,
-                }
+                [
+                  {
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#C4C2BB",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  undefined,
+                ]
               }
             >
-              <View
-                style={
-                  {
-                    "backgroundColor": "#7FA8E0",
-                    "bottom": 0,
-                    "left": 0,
-                    "opacity": 0.18,
-                    "position": "absolute",
-                    "right": 0,
-                    "top": 0,
-                  }
-                }
-              />
-              <Text
-                maxFontSizeMultiplier={2}
-                style={
-                  [
-                    {
-                      "fontSize": 12,
-                      "fontWeight": "500",
-                      "letterSpacing": 0.24,
-                      "lineHeight": 16,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    false,
-                    false,
-                    {
-                      "fontWeight": "700",
-                    },
-                  ]
-                }
-              >
-                Via Health Connect
-              </Text>
-            </View>
+              Via Health Connect
+            </Text>
           </View>
           <Text
             maxFontSizeMultiplier={2}
@@ -1282,9 +1265,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
       style={
         {
           "backgroundColor": "#222220",
-          "borderColor": "#3A3936",
-          "borderRadius": 12,
-          "borderWidth": 1,
+          "borderRadius": 16,
           "overflow": "hidden",
         }
       }
@@ -1341,9 +1322,10 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               {
                 "alignItems": "center",
                 "flexDirection": "row",
-                "gap": 10,
+                "flexWrap": "wrap",
+                "gap": 12,
                 "minHeight": 56,
-                "paddingHorizontal": 14,
+                "paddingHorizontal": 16,
                 "paddingVertical": 10,
               }
             }
@@ -1352,7 +1334,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               style={
                 {
                   "flex": 1,
-                  "minWidth": 0,
+                  "minWidth": 140,
                 }
               }
             >
@@ -1405,8 +1387,8 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               style={
                 [
                   {
-                    "height": 24,
-                    "width": 24,
+                    "height": 16,
+                    "width": 16,
                   },
                   undefined,
                 ]
@@ -1418,8 +1400,8 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                   {
                     "color": "#9A9892",
                     "fontFamily": "MaterialSymbols_400Regular",
-                    "fontSize": 24,
-                    "lineHeight": 24,
+                    "fontSize": 16,
+                    "lineHeight": 16,
                   }
                 }
               >
@@ -1445,9 +1427,10 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               {
                 "alignItems": "center",
                 "flexDirection": "row",
-                "gap": 10,
+                "flexWrap": "wrap",
+                "gap": 12,
                 "minHeight": 56,
-                "paddingHorizontal": 14,
+                "paddingHorizontal": 16,
                 "paddingVertical": 10,
               }
             }
@@ -1456,7 +1439,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               style={
                 {
                   "flex": 1,
-                  "minWidth": 0,
+                  "minWidth": 140,
                 }
               }
             >
@@ -1599,9 +1582,10 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               {
                 "alignItems": "center",
                 "flexDirection": "row",
-                "gap": 10,
+                "flexWrap": "wrap",
+                "gap": 12,
                 "minHeight": 56,
-                "paddingHorizontal": 14,
+                "paddingHorizontal": 16,
                 "paddingVertical": 10,
               }
             }
@@ -1610,7 +1594,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               style={
                 {
                   "flex": 1,
-                  "minWidth": 0,
+                  "minWidth": 140,
                 }
               }
             >
@@ -1717,23 +1701,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
         </View>
       </View>
     </View>
-    <View
-      style={
-        {
-          "columnGap": 12,
-          "flexDirection": "row",
-          "flexWrap": "wrap",
-          "justifyContent": "space-between",
-        }
-      }
-    >
+    <View>
       <View
-        accessibilityRole="link"
+        accessibilityLabel="What Daash can and can’t see"
+        accessibilityRole="button"
         accessibilityState={
           {
             "busy": undefined,
             "checked": undefined,
-            "disabled": undefined,
+            "disabled": false,
             "expanded": undefined,
             "selected": undefined,
           }
@@ -1759,10 +1735,17 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
         onResponderTerminationRequest={[Function]}
         onStartShouldSetResponder={[Function]}
         style={
-          {
-            "justifyContent": "center",
-            "minHeight": 48,
-          }
+          [
+            {
+              "alignItems": "center",
+              "alignSelf": "flex-start",
+              "flexDirection": "row",
+              "gap": 4,
+              "minHeight": 48,
+              "opacity": 1,
+            },
+            undefined,
+          ]
         }
         testID="link-see"
       >
@@ -1771,32 +1754,67 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           style={
             [
               {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
               },
-              false,
-              false,
               {
-                "textDecorationLine": "underline",
+                "fontWeight": "600",
+              },
+              {
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+              },
+              {
+                "flexShrink": 1,
+                "fontWeight": "600",
               },
             ]
           }
         >
           What Daash can and can’t see
         </Text>
+        <View
+          accessible={false}
+          collapsable={false}
+          importantForAccessibility="no-hide-descendants"
+          style={
+            [
+              {
+                "height": 16,
+                "width": 16,
+              },
+              undefined,
+            ]
+          }
+        >
+          <Text
+            aria-hidden={true}
+            style={
+              {
+                "color": "#9A9892",
+                "fontFamily": "MaterialSymbols_400Regular",
+                "fontSize": 16,
+                "lineHeight": 16,
+              }
+            }
+          >
+            
+          </Text>
+        </View>
       </View>
       <View
-        accessibilityRole="link"
+        accessibilityLabel="Trouble connecting?"
+        accessibilityRole="button"
         accessibilityState={
           {
             "busy": undefined,
             "checked": undefined,
-            "disabled": undefined,
+            "disabled": false,
             "expanded": undefined,
             "selected": undefined,
           }
@@ -1822,10 +1840,17 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
         onResponderTerminationRequest={[Function]}
         onStartShouldSetResponder={[Function]}
         style={
-          {
-            "justifyContent": "center",
-            "minHeight": 48,
-          }
+          [
+            {
+              "alignItems": "center",
+              "alignSelf": "flex-start",
+              "flexDirection": "row",
+              "gap": 4,
+              "minHeight": 48,
+              "opacity": 1,
+            },
+            undefined,
+          ]
         }
         testID="link-trouble"
       >
@@ -1834,24 +1859,58 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           style={
             [
               {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
               },
-              false,
-              false,
               {
-                "textDecorationLine": "underline",
+                "fontWeight": "600",
+              },
+              {
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+              },
+              {
+                "flexShrink": 1,
+                "fontWeight": "600",
               },
             ]
           }
         >
           Trouble connecting?
         </Text>
+        <View
+          accessible={false}
+          collapsable={false}
+          importantForAccessibility="no-hide-descendants"
+          style={
+            [
+              {
+                "height": 16,
+                "width": 16,
+              },
+              undefined,
+            ]
+          }
+        >
+          <Text
+            aria-hidden={true}
+            style={
+              {
+                "color": "#9A9892",
+                "fontFamily": "MaterialSymbols_400Regular",
+                "fontSize": 16,
+                "lineHeight": 16,
+              }
+            }
+          >
+            
+          </Text>
+        </View>
       </View>
     </View>
     <Text
@@ -1884,9 +1943,10 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
   contentContainerStyle={
     {
       "alignSelf": "center",
-      "gap": 12,
+      "gap": 16,
       "maxWidth": 680,
-      "padding": 16,
+      "paddingHorizontal": 20,
+      "paddingVertical": 16,
       "width": "100%",
     }
   }
@@ -1924,9 +1984,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
     <View
       style={
         {
-          "borderColor": "#3A3936",
-          "borderRadius": 12,
-          "borderWidth": 1,
+          "borderRadius": 16,
           "overflow": "hidden",
         }
       }
@@ -1954,7 +2012,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
             "flexDirection": "row",
             "gap": 12,
             "minHeight": 64,
-            "paddingHorizontal": 14,
+            "paddingHorizontal": 16,
             "transform": [
               {
                 "translateY": 0,
@@ -2123,7 +2181,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
             "flexDirection": "row",
             "gap": 12,
             "minHeight": 64,
-            "paddingHorizontal": 14,
+            "paddingHorizontal": 16,
             "transform": [
               {
                 "translateY": 0,
@@ -2288,7 +2346,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
             "flexDirection": "row",
             "gap": 12,
             "minHeight": 64,
-            "paddingHorizontal": 14,
+            "paddingHorizontal": 16,
             "transform": [
               {
                 "translateY": 0,
@@ -2450,7 +2508,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           false,
           false,
           {
-            "marginTop": 6,
+            "flexShrink": 1,
           },
         ]
       }
@@ -2510,42 +2568,29 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         >
           Thu 26 · 9.2 km
         </Text>
-        <View
+        <Text
+          maxFontSizeMultiplier={2}
           style={
-            {
-              "backgroundColor": "rgba(244, 243, 238, 0.1)",
-              "borderRadius": 6,
-              "justifyContent": "center",
-              "minHeight": 22,
-              "paddingHorizontal": 8,
-              "paddingVertical": 2,
-            }
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              },
+              {
+                "color": "#C4C2BB",
+              },
+              {
+                "fontWeight": "600",
+              },
+              false,
+              undefined,
+            ]
           }
         >
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                {
-                  "fontWeight": "700",
-                },
-              ]
-            }
-          >
-            Kept Garmin
-          </Text>
-        </View>
+          Kept Garmin
+        </Text>
       </View>
       <Text
         maxFontSizeMultiplier={2}
@@ -2712,42 +2757,29 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         >
           Sun 22 · 16.0 km
         </Text>
-        <View
+        <Text
+          maxFontSizeMultiplier={2}
           style={
-            {
-              "backgroundColor": "rgba(244, 243, 238, 0.1)",
-              "borderRadius": 6,
-              "justifyContent": "center",
-              "minHeight": 22,
-              "paddingHorizontal": 8,
-              "paddingVertical": 2,
-            }
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              },
+              {
+                "color": "#C4C2BB",
+              },
+              {
+                "fontWeight": "600",
+              },
+              false,
+              undefined,
+            ]
           }
         >
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                {
-                  "fontWeight": "700",
-                },
-              ]
-            }
-          >
-            Kept Garmin
-          </Text>
-        </View>
+          Kept Garmin
+        </Text>
       </View>
       <Text
         maxFontSizeMultiplier={2}
