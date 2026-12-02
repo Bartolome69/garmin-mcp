@@ -207,7 +207,7 @@ describe('2. From a run', () => {
     await act(async () => { router.push({ pathname: '/plan/session/[id]', params: { id: '2026-11-29-long' } }); });
     await screen.findByTestId('coach-ask');
     expect(screen.queryByTestId('coach-note')).toBeNull();
-    await fireEvent.press(within(screen.getByTestId('coach-ask')).getByTestId('button-Ask about this session'));
+    await fireEvent.press(within(screen.getByTestId('coach-ask')).getByTestId('button-Ask the coach'));
     expect((await screen.findByTestId('context-tag')).props.accessibilityLabel).toMatch(/^About · .*Sun 29.*Long/i);
     await ask('Can I do this one slower?');
     expect(fake.sent[0].context).toMatchObject({ kind: 'session', id: '2026-11-29-long' });
