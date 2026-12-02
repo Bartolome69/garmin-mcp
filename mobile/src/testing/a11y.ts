@@ -7,7 +7,7 @@
 import { StyleSheet } from 'react-native';
 
 import { numbersIn } from '../domain/replyGuard';
-import { colors } from '../theme/tokens';
+import { colors } from '../theme/calm';
 import { MIN_TOUCH } from '../ui/Button';
 
 export type Node = { type: string; props: Record<string, any>; children: (Node | string)[] | null };
@@ -85,16 +85,16 @@ export function locate(tree: unknown, id: string): { scope: Node; front: Node; b
 }
 
 /** The red fills (the brand colour behind a button): a destructive action's confirm and nothing else, so a count of danger buttons. */
-export const brandFills = (tree: unknown, scheme: 'dark' | 'light') =>
-  all(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].brand).length;
+export const brandFills = (tree: unknown, _scheme?: 'dark') =>
+  all(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors.dangerFill).length;
 
 /**
  * The accent buttons: pressables with the accent fill, the one primary action of a screen or sheet (the design reference's
  * one primary). The Block timeline's current week is the accent too, but it is a chart mark and not a button, so it never
  * counts. A screen has at most one filled primary, accent or danger (brandFills + accentButtons).
  */
-export const accentButtons = (tree: unknown, scheme: 'dark' | 'light') =>
-  all(tree).filter((n) => n.props?.accessibilityRole === 'button' && StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].accent).length;
+export const accentButtons = (tree: unknown, _scheme?: 'dark') =>
+  all(tree).filter((n) => n.props?.accessibilityRole === 'button' && StyleSheet.flatten(n.props?.style)?.backgroundColor === colors.accent).length;
 
 /**
  * Red that isn't a destructive action's fill (red is for destructive actions only: the accent is every primary action). Found by colour value: words or an icon in brand or brand-text, a spinner in
@@ -105,17 +105,17 @@ export const accentButtons = (tree: unknown, scheme: 'dark' | 'light') =>
  * ring. The source lint (scripts/check-colours.js) is the other half: the red tokens are
  * named only in ui/Button and ui/Fab.
  */
-export function redMarks(tree: unknown, scheme: 'dark' | 'light'): string[] {
-  const red = new Set<unknown>([colors[scheme].brand, colors[scheme].brandText]);
+export function redMarks(tree: unknown, _scheme?: 'dark'): string[] {
+  const red = new Set<unknown>([colors.dangerFill, colors.danger]);
   const out: string[] = [];
   const holdsWords = (n: Node) => all(n).some((x) => x !== n && x.type === 'Text');
   for (const n of all(tree)) {
     const s = (StyleSheet.flatten(n.props?.style) ?? {}) as Record<string, unknown>;
-    const primary = s.backgroundColor === colors[scheme].brand;
+    const primary = s.backgroundColor === colors.dangerFill;
     const what = describeNode(n) || n.type;
     if (red.has(s.color) || red.has(n.props?.color)) out.push(`red ${n.type === 'Text' ? 'words' : 'mark'}: ${what}`);
     if (red.has(n.props?.tintColor) || red.has(s.tintColor)) out.push(`red icon: ${what}`);
-    if (s.backgroundColor === colors[scheme].brandText && holdsWords(n)) out.push(`red fill: ${what}`);
+    if (s.backgroundColor === colors.danger && holdsWords(n)) out.push(`red fill: ${what}`);
     const bordered = ['borderWidth', 'borderTopWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderRightWidth'].some((k) => Number(s[k]) > 0);
     const edge = ['borderColor', 'borderTopColor', 'borderBottomColor', 'borderLeftColor', 'borderRightColor'].some((k) => red.has(s[k]));
     if (!primary && bordered && edge && holdsWords(n) && !typeEdge(s)) out.push(`red outline: ${what}`);

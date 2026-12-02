@@ -8,13 +8,13 @@ import { Platform, StyleSheet } from 'react-native';
 import { CoachSection } from '../features/coach/MemoryView';
 import { all, type Node } from '../testing/a11y';
 import { ThemeProvider } from '../theme/ThemeProvider';
-import { colors } from '../theme/tokens';
+import { colors } from '../theme/calm';
 import { MIN_TOUCH } from './Button';
 import { SwitchRow } from './List';
 import { switchColors } from './NativeSwitch';
 
 const os = Platform.OS;
-const draw = (ui: React.ReactElement, scheme: 'dark' | 'light' = 'dark') => render(<ThemeProvider initial={scheme}>{ui}</ThemeProvider>);
+const draw = (ui: React.ReactElement, _scheme: 'dark' | 'light' = 'dark') => render(<ThemeProvider>{ui}</ThemeProvider>);
 const drawn = () => screen.getByTestId('coach-switch', { includeHiddenElements: true });
 
 describe(`the Coach toggle on ${os}`, () => {
@@ -30,7 +30,7 @@ describe(`the Coach toggle on ${os}`, () => {
     const view = await draw(<CoachSection available coach onToggle={onToggle} onOpen={() => {}} />);
     await fireEvent.press(screen.getByTestId('coach-switch-row'));
     expect(onToggle.mock.calls).toEqual([[false]]);
-    await view.rerender(<ThemeProvider initial="dark"><CoachSection available coach={false} onToggle={onToggle} onOpen={() => {}} /></ThemeProvider>);
+    await view.rerender(<ThemeProvider><CoachSection available coach={false} onToggle={onToggle} onOpen={() => {}} /></ThemeProvider>);
     await fireEvent.press(screen.getByTestId('coach-switch-row'));
     expect(onToggle.mock.calls).toEqual([[false], [true]]);
   });
@@ -40,7 +40,7 @@ describe(`the Coach toggle on ${os}`, () => {
     // React Native's Switch: UISwitch on iOS, the Android switch widget on Android.
     expect((drawn() as unknown as Node).type).toBe(os === 'ios' ? 'RCTSwitch' : 'AndroidSwitch');
     expect(drawn().props.value ?? drawn().props.on).toBe(true);
-    await view.rerender(<ThemeProvider initial="dark"><CoachSection available coach={false} onToggle={() => {}} onOpen={() => {}} /></ThemeProvider>);
+    await view.rerender(<ThemeProvider><CoachSection available coach={false} onToggle={() => {}} onOpen={() => {}} /></ThemeProvider>);
     expect(drawn().props.value ?? drawn().props.on).toBe(false);
   });
 
@@ -65,27 +65,27 @@ describe(`the Coach toggle on ${os}`, () => {
 });
 
 describe('a switch’s colours', () => {
-  it.each(['dark', 'light'] as const)('Android, %s: Material 3’s roles from the tokens, and no red or green', (scheme) => {
-    const c = colors[scheme];
+  it.each(['dark'] as const)('Android, %s: Material 3’s roles from the tokens, and no red or green', (_scheme) => {
+    const c = colors;
     expect(switchColors(c, true, 'android')).toEqual({ trackColor: { false: c.muted, true: c.text }, thumbColor: c.bg });
     expect(switchColors(c, false, 'android')).toEqual({ trackColor: { false: c.muted, true: c.text }, thumbColor: c.surface });
     const used = JSON.stringify([switchColors(c, true, 'android'), switchColors(c, false, 'android')]);
-    for (const not of [c.brand, c.brandText, c.success]) expect(used).not.toContain(not);
+    for (const not of [c.dangerFill, c.danger, c.good]) expect(used).not.toContain(not);
   });
 
-  it.each(['dark', 'light'] as const)('iOS, %s: the system green when on, and no red', (scheme) => {
-    const c = colors[scheme];
-    expect(switchColors(c, true, 'ios')).toEqual({ trackColor: { false: c.muted, true: c.success }, ios_backgroundColor: c.muted, thumbColor: c.surface });
-    expect(JSON.stringify(switchColors(c, true, 'ios'))).not.toContain(c.brand);
+  it.each(['dark'] as const)('iOS, %s: the system green when on, and no red', (_scheme) => {
+    const c = colors;
+    expect(switchColors(c, true, 'ios')).toEqual({ trackColor: { false: c.muted, true: c.good }, ios_backgroundColor: c.muted, thumbColor: c.surface });
+    expect(JSON.stringify(switchColors(c, true, 'ios'))).not.toContain(c.dangerFill);
   });
 
   it(`the drawn switch has this platform’s colours (${os})`, async () => {
-    await draw(<SwitchRow testID="coach-switch" title="Coach" value onChange={() => {}} />, 'light');
-    const want = switchColors(colors.light, true, os);
+    await draw(<SwitchRow testID="coach-switch" title="Coach" value onChange={() => {}} />);
+    const want = switchColors(colors, true, os);
     const p = drawn().props;
     // React Native hands the native switch its track and thumb colours under platform-specific names.
     const got = JSON.stringify(p);
-    expect(got).toContain(os === 'ios' ? want.trackColor.true : colors.light.text);
+    expect(got).toContain(os === 'ios' ? want.trackColor.true : colors.text);
     expect(got).toContain(want.thumbColor);
   });
 });

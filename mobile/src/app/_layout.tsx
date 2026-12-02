@@ -1,9 +1,5 @@
-// The app's root: theme, flags, Plus, fonts and the local database, then the tabs.
-// One font file: the serif for words the Coach wrote (theme/typography.ts); everything else is
-// the system sans. Imported by its own path: the package's index pulls in every weight (about
-// 60 font files in each update a phone downloads).
-import { SourceSerif4_400Regular } from '@expo-google-fonts/source-serif-4/400Regular';
-import { useFonts } from 'expo-font';
+// The app's root: theme (dark only), flags, Plus and the local database, then the tabs.
+// No font files: everything is the system sans (theme/typography.ts).
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -21,12 +17,11 @@ import { FlagsProvider, type CoachChoiceStore, type FlagsFetcher, type FlagsStor
 import { EntitlementsProvider } from '../features/plus/EntitlementsProvider';
 import { WatchToast } from '../features/watch/WatchToast';
 import { WatchProvider } from '../features/watch/WatchProvider';
-import { ThemeProvider, useTheme, type Appearance } from '../theme/ThemeProvider';
+import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 import { AppFrame, SessionGate } from '../ui/SessionGate';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const APPEARANCE_KEY = 'appearance';
 const FLAGS_KEY = 'flags';
 const COACH_OFF_KEY = 'coach:off';
 
@@ -40,23 +35,19 @@ const flagsFetcher: FlagsFetcher = () => (sampleData() || (__DEV__ && process.en
   : getJson<unknown>('/app/api/features').catch(() => null));
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({ SourceSerif4_400Regular });
   const [db, setDb] = useState<Db | null>(null);
-  const [appearance, setAppearance] = useState<Appearance | null>(null);
+  const [dbFailed, setDbFailed] = useState(false);
   // Whether this launch shows sample data, read before any provider asks (data/sample.ts).
   const [sampleKnown, setSampleKnown] = useState(false);
 
   useEffect(() => { resolveSampleData().finally(() => setSampleKnown(true)); }, []);
   useEffect(() => {
     openDb()
-      .then(async (opened) => {
-        setAppearance((await kv(opened).get<Appearance>(APPEARANCE_KEY)) ?? 'system');
-        setDb(opened);
-      })
-      .catch(() => setAppearance('system'));
+      .then((opened) => setDb(opened))
+      .catch(() => setDbFailed(true));
   }, []);
 
-  const ready = (fontsLoaded || !!fontError) && appearance !== null && sampleKnown;
+  const ready = (db !== null || dbFailed) && sampleKnown;
   useEffect(() => { if (ready) SplashScreen.hideAsync().catch(() => {}); }, [ready]);
 
   // Sample data is never kept on the phone (db/DbContext.tsx): its flags and Coach choice aren't either.
@@ -72,7 +63,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <DbContext.Provider value={db}>
-        <ThemeProvider initial={appearance} onChange={(a) => { if (db) kv(db).set(APPEARANCE_KEY, a); }}>
+        <ThemeProvider>
           {/* Sample data on or off (a sign-in, a sign-out): everything below starts again, in the new mode. */}
           <SessionGate>
             <FlagsProvider store={flagsStore} fetcher={flagsFetcher} choice={coachChoice}>
@@ -90,10 +81,10 @@ export default function RootLayout() {
 }
 
 function Root() {
-  const { scheme, colors } = useTheme();
+  const { colors } = useTheme();
   return (
     <AppFrame>
-      <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
+      <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />

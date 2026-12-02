@@ -11,9 +11,11 @@ import { FlagsProvider } from '../../flags/FlagsProvider';
 import { accentButtons, redMarks, smallTargets } from '../../testing/a11y';
 import { PERSONA_TODAY } from '../../testing/persona/today';
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../theme/calm';
 import type { TodayVM, WeekDay } from './model';
 import { TodayView, type TodayActions } from './TodayView';
+import { derived as makeDerived } from '../../theme/derived';
+const derived = makeDerived();
 
 const os = Platform.OS;
 const actions = (): TodayActions => ({
@@ -21,9 +23,9 @@ const actions = (): TodayActions => ({
   share: jest.fn(), openRun: jest.fn(), openPlanned: jest.fn(),
 });
 
-async function draw(vm: TodayVM, { scheme = 'dark' as 'dark' | 'light', fontScale = 1, a = actions() } = {}) {
+async function draw(vm: TodayVM, { fontScale = 1, a = actions() } = {}) {
   const utils = await render(
-    <ThemeProvider initial={scheme}>
+    <ThemeProvider>
       <FlagsProvider initial={{ ...DEFAULT_FLAGS, coach_enabled: false }}>
         <TodayView vm={vm} coach={false} brand fontScale={fontScale} fresh={{ stale: false, label: '07:02' }}
           refreshing={false} error={null} actions={a} />
@@ -82,15 +84,15 @@ describe(`The share icon on the next-run card on ${os}`, () => {
   });
 
   it('is ghost: no fill and no border at rest, in the quiet text colour (never accent, never red)', async () => {
-    for (const scheme of ['dark', 'light'] as const) {
-      const { toJSON } = await draw(PUSH_DAY, { scheme });
+    for (const scheme of ['dark'] as const) {
+      const { toJSON } = await draw(PUSH_DAY, {});
       expect(rest().backgroundColor).toBe('transparent');
       expect(rest().borderWidth).toBeUndefined();
-      expect((await held()).backgroundColor).toBe(colors[scheme].sunken);
+      expect((await held()).backgroundColor).toBe(derived.band);
       const drawn = JSON.stringify(nodes(toJSON()).find((n) => n.props?.testID === 'share-run'));
-      expect(drawn).toContain(colors[scheme].text2);
-      expect(drawn).not.toContain(colors[scheme].accent);
-      expect(drawn).not.toContain(colors[scheme].brand);
+      expect(drawn).toContain(colors.text2);
+      expect(drawn).not.toContain(colors.accent);
+      expect(drawn).not.toContain(colors.dangerFill);
       expect(redMarks(toJSON(), scheme)).toEqual([]);
       // It doesn't compete: the one primary is still "Go as planned".
       expect(accentButtons(toJSON(), scheme)).toBe(1);
@@ -212,9 +214,9 @@ describe(`The week strip on ${os}`, () => {
   });
 
   it('every tappable day is the whole column, at least 44 wide and tall, and changes when pressed', async () => {
-    for (const [iso, at, pressed] of [['2026-11-24', 'transparent', colors.dark.sunken], ['2026-11-29', 'transparent', colors.dark.sunken],
+    for (const [iso, at, pressed] of [['2026-11-24', 'transparent', derived.band], ['2026-11-29', 'transparent', derived.band],
       // Today's own tile is already sunken: pressed, it still changes (to the button grey).
-      ['2026-11-27', colors.dark.sunken, colors.dark.button]] as const) {
+      ['2026-11-27', derived.band, colors.line]] as const) {
       await draw(week(DAYS));
       expect(look(iso).flexBasis).toBeGreaterThanOrEqual(44);
       expect(look(iso).minHeight).toBeGreaterThanOrEqual(44);

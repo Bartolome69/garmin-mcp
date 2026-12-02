@@ -169,7 +169,7 @@ function StatePage({ view, width, onRetry, offscreen, past }: {
     <View testID={words.id} {...hide} style={{ width, paddingHorizontal: 16, minHeight: PAGE_MIN, justifyContent: 'center', gap: 12 }}>
       <View style={{ padding: 16, gap: 12, borderRadius: 12, backgroundColor: colors.surface }}>
         {/* No live region: a change of state is said by WeekView's announce (iOS has none, and TalkBack would say it twice). */}
-        <Text variant="body">{words.text}</Text>
+        <Text variant="t15">{words.text}</Text>
         {words.retry ? <Button testID="week-retry" label={words.retry} onPress={onRetry} /> : null}
       </View>
     </View>
@@ -269,7 +269,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
       <View style={{ paddingHorizontal: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           {/* Wraps, never cut: "Week 12 of 25 · Race week" is two lines at 200% text. */}
-          <Text variant="headline" accessibilityRole="header" testID="week-title" accessibilityLabel={spoken(head.title)} style={{ flexShrink: 1 }}>{head.title}</Text>
+          <Text variant="t15" weight="semibold" accessibilityRole="header" testID="week-title" accessibilityLabel={spoken(head.title)} style={{ flexShrink: 1 }}>{head.title}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Pressable testID="week-prev" accessibilityRole="button" accessibilityLabel="Previous week" disabled={index === 0}
               onPress={() => go(mondays[index - 1])} style={{ width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', opacity: index === 0 ? 0.35 : 1 }}>
@@ -281,19 +281,19 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
             </Pressable>
           </View>
         </View>
-        <Text variant="footnote" tone="muted" numeric testID="week-summary">{summaryLine(summary, head)}</Text>
+        <Text variant="t12" tone="muted" numeric testID="week-summary">{summaryLine(summary, head)}</Text>
         {current < 0 ? null : head.isCurrent ? (
           // This week: nothing to go back to. Shown (so the header does not jump as weeks swipe), inert, and said as disabled.
           <View testID="week-this" accessible accessibilityRole="button" accessibilityLabel={THIS_WEEK} accessibilityState={{ disabled: true }} aria-disabled
             style={{ minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.muted }} />
-            <Text variant="subhead" tone="muted" style={{ fontWeight: '600' }}>{THIS_WEEK}</Text>
+            <Text variant="t15" tone="muted" style={{ fontWeight: '600' }}>{THIS_WEEK}</Text>
           </View>
         ) : (
           <Pressable testID="week-this" accessibilityRole="button" accessibilityLabel={BACK_TO_THIS_WEEK} onPress={() => go(vm.currentWeek)}
             style={{ minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
             <Icon name={head.delta > 0 ? 'chevronLeft' : 'chevronRight'} />
-            <Text variant="subhead" style={{ fontWeight: '600' }}>{BACK_TO_THIS_WEEK}</Text>
+            <Text variant="t15" style={{ fontWeight: '600' }}>{BACK_TO_THIS_WEEK}</Text>
           </Pressable>
         )}
       </View>
@@ -327,37 +327,37 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
 
       <View style={{ paddingHorizontal: 16, gap: 8 }}>
         {pending?.kind === 'warn' ? (
-          <View testID="drag-warning" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.warningTint }}>
-            <Icon name="warning" tone="warning" />
+          <View testID="drag-warning" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.surface }}>
+            <Icon name="warning" tone="warn" />
             <View style={{ flex: 1, gap: 8 }}>
-              <Text variant="subhead"><Text variant="subhead" style={{ fontWeight: '700' }}>{pending.title}</Text> {pending.words}</Text>
+              <Text variant="t15"><Text variant="t15" style={{ fontWeight: '700' }}>{pending.title}</Text> {pending.words}</Text>
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 <Button label="Move anyway" small full onPress={actions.moveAnyway} />
-                <Button label={pending.keepLabel} kind="accent" brand={brand} small full onPress={actions.keep} />
+                <Button label={pending.keepLabel} kind="primary" brand={brand} small full onPress={actions.keep} />
               </View>
             </View>
           </View>
         ) : pending?.kind === 'refused' ? (
           <Pressable testID="drag-refused" accessibilityRole="button" accessibilityLiveRegion="polite" onPress={actions.keep}
-            style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.warningTint, alignItems: 'center' }}>
-            <Icon name="warning" tone="warning" />
-            <Text variant="subhead" style={{ flex: 1 }}>{pending.message}</Text>
-            <Text variant="subhead" style={{ fontWeight: '600' }}>OK</Text>
+            style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.surface, alignItems: 'center' }}>
+            <Icon name="warning" tone="warn" />
+            <Text variant="t15" style={{ flex: 1 }}>{pending.message}</Text>
+            <Text variant="t15" style={{ fontWeight: '600' }}>OK</Text>
           </Pressable>
         ) : proposalText ? (
-          <View testID="proposal" accessibilityLiveRegion="polite" style={{ gap: 8, padding: 12, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline }}>
-            <Text variant="subhead">{proposalText} Nothing changes on your watch until you confirm.</Text>
+          <View testID="proposal" accessibilityLiveRegion="polite" style={{ gap: 8, padding: 12, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
+            <Text variant="t15">{proposalText} Nothing changes on your watch until you confirm.</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button label="Undo" small full onPress={actions.undo} />
-              <Button label="Review and send" kind="accent" brand={brand} small full onPress={actions.review} />
+              <Button label="Review and send" kind="primary" brand={brand} small full onPress={actions.review} />
             </View>
           </View>
         ) : (
-          <Text variant="caption" tone="muted" style={{ textAlign: 'center' }}>Swipe for other weeks. Hold and drag a session to move it.</Text>
+          <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>Swipe for other weeks. Hold and drag a session to move it.</Text>
         )}
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button label="Life happened" shape="rect" full onPress={actions.life} />
-          {os === 'ios' ? <Button label="New workout" kind="accent" icon="add" full brand={accent} onPress={actions.newWorkout} /> : null}
+          <Button label="Life happened" full onPress={actions.life} />
+          {os === 'ios' ? <Button label="New workout" kind="primary" icon="add" full brand={accent} onPress={actions.newWorkout} /> : null}
         </View>
       </View>
     </View>

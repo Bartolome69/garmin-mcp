@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../theme/calm';
 import { ConnectionsView, PriorityView, SeeSheet, TroubleSheet, YouView, type ConnectionsActions } from './ConnectionsView';
 import { badgeWords, mergeRows, needsReconnect, prioritySummary, sourceName, withChanges, youSummary, type ConnectionsVM, type Provider } from './model';
 import { reconnectUrl } from './reconnect';
@@ -40,8 +40,8 @@ const nodes = (tree: unknown): Node[] => {
   walk(tree);
   return out;
 };
-const primaryFills = (tree: unknown, scheme: 'dark' | 'light') =>
-  nodes(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].accent).length;
+const primaryFills = (tree: unknown, _scheme: 'dark' | 'light') =>
+  nodes(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors.accent).length;
 const actions = (): ConnectionsActions => ({ reconnect: jest.fn(), priority: jest.fn(), see: jest.fn(), trouble: jest.fn(), request: jest.fn(), tell: jest.fn() });
 
 describe('the model', () => {
@@ -88,36 +88,36 @@ describe(`reconnects are only for connected providers (${os})`, () => {
   });
 
   it('a provider never linked: its card on Connections, and no Reconnect there, on You or in Trouble', async () => {
-    const you = await render(<ThemeProvider initial="dark"><YouView vm={stranger} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
+    const you = await render(<ThemeProvider><YouView vm={stranger} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
     expect(screen.queryByTestId('trust-polar')).toBeNull();
     expect(screen.queryByTestId('button-Reconnect')).toBeNull();
     expect(primaryFills(you.toJSON(), 'dark')).toBe(0);
     await you.unmount();
 
-    const list = await render(<ThemeProvider initial="dark"><ConnectionsView vm={stranger} asked={[]} actions={actions()} os={os} /></ThemeProvider>);
+    const list = await render(<ThemeProvider><ConnectionsView vm={stranger} asked={[]} actions={actions()} os={os} /></ThemeProvider>);
     expect(screen.getByTestId('provider-polar')).toBeTruthy();
     expect(screen.queryByTestId('button-Reconnect')).toBeNull();
     await list.unmount();
 
-    await render(<ThemeProvider initial="dark"><TroubleSheet vm={stranger} onReconnect={jest.fn()} /></ThemeProvider>);
+    await render(<ThemeProvider><TroubleSheet vm={stranger} onReconnect={jest.fn()} /></ThemeProvider>);
     expect(screen.queryByTestId('button-Reconnect Polar')).toBeNull();
   });
 
   it('two connected providers need one: two cards on You, one accent fill (the first in the runner’s order)', async () => {
     const two = withBroken(VM, 'intervals', 'garmin');
-    const { toJSON } = await render(<ThemeProvider initial="dark"><YouView vm={two} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
+    const { toJSON } = await render(<ThemeProvider><YouView vm={two} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
     expect(screen.getByTestId('trust-garmin')).toBeTruthy();
     expect(screen.getByTestId('trust-intervals')).toBeTruthy();
     expect(primaryFills(toJSON(), 'dark')).toBe(1);
     const fill = (id: string) => StyleSheet.flatten(within(screen.getByTestId(id)).getByTestId('button-Reconnect').props.style).backgroundColor;
-    expect(fill('trust-garmin')).toBe(colors.dark.accent);
+    expect(fill('trust-garmin')).toBe(colors.accent);
     expect(fill('trust-intervals')).toBe('transparent');
   });
 });
 
-describe.each(['dark', 'light'] as const)(`Connections on ${os}, %s`, (scheme) => {
+describe.each(['dark'] as const)(`Connections on ${os}, %s`, (scheme) => {
   it('one card per provider: name, badge, state in words, capability chips ticked or struck through', async () => {
-    const { toJSON } = await render(<ThemeProvider initial={scheme}><ConnectionsView vm={VM} asked={[]} actions={actions()} os={os} /></ThemeProvider>);
+    const { toJSON } = await render(<ThemeProvider><ConnectionsView vm={VM} asked={[]} actions={actions()} os={os} /></ThemeProvider>);
     expect(screen.getByLabelText('Garmin, Live, Connected to Garmin · Forerunner 965 · synced 07:02')).toBeTruthy();
     expect(screen.getByLabelText('COROS, Via Intervals.icu, Reconnect needed · last synced Tue')).toBeTruthy();
     const health = VM.providers.find((p) => p.route === 'health')!;
@@ -128,7 +128,7 @@ describe.each(['dark', 'light'] as const)(`Connections on ${os}, %s`, (scheme) =
     expect(coros.getByLabelText('Send workouts, no')).toBeTruthy();
     expect(StyleSheet.flatten(coros.getByText('Send workouts').props.style).textDecorationLine).toBe('line-through');
     // Reconnect needed: icon, words and the button, only where it's needed.
-    expect(StyleSheet.flatten(coros.getByTestId('status-intervals').props.style).color).toBe(colors[scheme].warning);
+    expect(StyleSheet.flatten(coros.getByTestId('status-intervals').props.style).color).toBe(colors.warn);
     expect(coros.getByTestId('button-Reconnect')).toBeTruthy();
     expect(within(screen.getByTestId('provider-garmin')).queryByTestId('button-Reconnect')).toBeNull();
     expect(primaryFills(toJSON(), scheme)).toBe(0);
@@ -138,7 +138,7 @@ describe.each(['dark', 'light'] as const)(`Connections on ${os}, %s`, (scheme) =
 describe(`Connections on ${os}: rows and trust`, () => {
   it('Source priority, coming soon, request, the two links and the independence line', async () => {
     const a = actions();
-    await render(<ThemeProvider initial="dark"><ConnectionsView vm={VM} asked={[]} actions={a} os={os} /></ThemeProvider>);
+    await render(<ThemeProvider><ConnectionsView vm={VM} asked={[]} actions={a} os={os} /></ThemeProvider>);
     expect(screen.getByLabelText('Source priority, Garmin first · 2 duplicate runs merged')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('row-priority'));
     expect(a.priority).toHaveBeenCalled();
@@ -153,11 +153,11 @@ describe(`Connections on ${os}: rows and trust`, () => {
     expect(screen.getByText('“Connected to” means you linked your own account. Daash is independent and not endorsed by any watch maker.')).toBeTruthy();
   });
   it('"Tell me when", once asked, says so', async () => {
-    await render(<ThemeProvider initial="dark"><ConnectionsView vm={VM} asked={['tell:Polar, Suunto']} actions={actions()} os={os} /></ThemeProvider>);
+    await render(<ThemeProvider><ConnectionsView vm={VM} asked={['tell:Polar, Suunto']} actions={actions()} os={os} /></ThemeProvider>);
     expect(screen.getByTestId('button-We’ll tell you')).toBeDisabled();
   });
   it('What Daash can and can\'t see, per source, from its capabilities', async () => {
-    await render(<ThemeProvider initial="dark"><SeeSheet vm={VM} os={os} /></ThemeProvider>);
+    await render(<ThemeProvider><SeeSheet vm={VM} os={os} /></ThemeProvider>);
     const coros = within(screen.getByTestId('see-intervals'));
     expect(coros.getByText('COROS via Intervals.icu')).toBeTruthy();
     expect(coros.getByText('Can: activities.')).toBeTruthy();
@@ -165,7 +165,7 @@ describe(`Connections on ${os}: rows and trust`, () => {
   });
   it('Trouble connecting: the steps, and a reconnect for what needs one', async () => {
     const onReconnect = jest.fn();
-    await render(<ThemeProvider initial="dark"><TroubleSheet vm={VM} onReconnect={onReconnect} /></ThemeProvider>);
+    await render(<ThemeProvider><TroubleSheet vm={VM} onReconnect={onReconnect} /></ThemeProvider>);
     await fireEvent.press(screen.getByTestId('button-Reconnect COROS'));
     expect(onReconnect).toHaveBeenCalledWith(expect.objectContaining({ key: 'intervals' }));
   });
@@ -174,7 +174,7 @@ describe(`Connections on ${os}: rows and trust`, () => {
 describe(`You on ${os}`, () => {
   it('a provider needing a reconnect comes first, with the one accent fill; under a sheet it gives it up', async () => {
     const reconnect = jest.fn();
-    const { toJSON } = await render(<ThemeProvider initial="dark"><YouView vm={VM} brand actions={{ connections: jest.fn(), reconnect }} /></ThemeProvider>);
+    const { toJSON } = await render(<ThemeProvider><YouView vm={VM} brand actions={{ connections: jest.fn(), reconnect }} /></ThemeProvider>);
     const card = within(screen.getByTestId('trust-intervals'));
     expect(card.getByText('Reconnect needed · last synced Tue')).toBeTruthy();
     expect(card.getByText('Your plan is safe. Runs from here wait until it’s back.')).toBeTruthy();
@@ -182,11 +182,11 @@ describe(`You on ${os}`, () => {
     await fireEvent.press(card.getByTestId('button-Reconnect'));
     expect(reconnect).toHaveBeenCalled();
     expect(screen.getByLabelText('Watches and apps, Connected to Garmin')).toBeTruthy();
-    const behind = await render(<ThemeProvider initial="dark"><YouView vm={VM} brand={false} actions={{ connections: jest.fn(), reconnect }} /></ThemeProvider>);
+    const behind = await render(<ThemeProvider><YouView vm={VM} brand={false} actions={{ connections: jest.fn(), reconnect }} /></ThemeProvider>);
     expect(primaryFills(behind.toJSON(), 'dark')).toBe(0);
   });
   it('Plus comes after Connections (the prompt’s order, section 4)', async () => {
-    const { toJSON } = await render(<ThemeProvider initial="dark">
+    const { toJSON } = await render(<ThemeProvider>
       <YouView vm={VM} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} plus={<View testID="plus-slot" />} />
     </ThemeProvider>);
     const tree = JSON.stringify(toJSON());
@@ -194,7 +194,7 @@ describe(`You on ${os}`, () => {
     expect(tree.indexOf('plus-slot')).toBeGreaterThan(tree.indexOf('row-connections'));
   });
   it('all connected: no trust card, and no accent fill', async () => {
-    const { toJSON } = await render(<ThemeProvider initial="dark"><YouView vm={withBroken(VM)} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
+    const { toJSON } = await render(<ThemeProvider><YouView vm={withBroken(VM)} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
     expect(screen.queryByTestId('trust-intervals')).toBeNull();
     expect(primaryFills(toJSON(), 'dark')).toBe(0);
   });
@@ -216,7 +216,7 @@ function PriorityHarness({ plus = jest.fn() }: { plus?: () => void }) {
 
 describe(`Source priority on ${os}`, () => {
   it('the order, numbered, and this month\'s merges with what was kept and how far apart', async () => {
-    await render(<ThemeProvider initial="dark"><PriorityHarness /></ThemeProvider>);
+    await render(<ThemeProvider><PriorityHarness /></ThemeProvider>);
     expect(screen.getByLabelText('1, Garmin, Activities, sleep, HRV')).toBeTruthy();
     expect(screen.getByLabelText(`2, ${HEALTH}, Activities, sleep`)).toBeTruthy();
     expect(screen.getByLabelText('3, COROS via Intervals.icu, Activities')).toBeTruthy();
@@ -228,7 +228,7 @@ describe(`Source priority on ${os}`, () => {
   });
 
   it('moved with a screen reader: the order changes and the merge keeps the new top source', async () => {
-    await render(<ThemeProvider initial="dark"><PriorityHarness /></ThemeProvider>);
+    await render(<ThemeProvider><PriorityHarness /></ThemeProvider>);
     const first = screen.getByTestId('source-0');
     expect(first.props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['moveDown']);
     await fireEvent(first, 'accessibilityAction', { nativeEvent: { actionName: 'moveDown' } });
@@ -237,7 +237,7 @@ describe(`Source priority on ${os}`, () => {
   });
 
   it('dragged by its handle: a row\'s height down is one place down', async () => {
-    await render(<ThemeProvider initial="dark"><PriorityHarness /></ThemeProvider>);
+    await render(<ThemeProvider><PriorityHarness /></ThemeProvider>);
     const grip = screen.getByTestId('grip-0');
     const touch = (y: number, t: number, prev = 0) => ({ nativeEvent: {}, touchHistory: {
       numberActiveTouches: 1, indexOfSingleActiveTouch: 0, mostRecentTimeStamp: t,
@@ -252,7 +252,7 @@ describe(`Source priority on ${os}`, () => {
   });
 
   it('"These are different runs" takes the merge apart, and it can be merged again', async () => {
-    await render(<ThemeProvider initial="dark"><PriorityHarness /></ThemeProvider>);
+    await render(<ThemeProvider><PriorityHarness /></ThemeProvider>);
     await fireEvent.press(within(screen.getByTestId('merge-g-1126|h-1126')).getByTestId('button-These are different runs'));
     expect(screen.queryByTestId('merge-g-1126|h-1126')).toBeNull();
     const apart = within(screen.getByTestId('apart-g-1126|h-1126'));
@@ -263,7 +263,7 @@ describe(`Source priority on ${os}`, () => {
 
   it('advanced merge rules are Plus: shown, locked, with today\'s rule in words', async () => {
     const plus = jest.fn();
-    await render(<ThemeProvider initial="dark"><PriorityHarness plus={plus} /></ThemeProvider>);
+    await render(<ThemeProvider><PriorityHarness plus={plus} /></ThemeProvider>);
     expect(screen.getByText('Pick the source per metric, tune match windows. Coming in an update. Now: within 1 minute and ±2%.')).toBeTruthy();
     expect(screen.getByTestId('advanced-plus')).toHaveTextContent('Plus');
     expect(screen.getByTestId('advanced').props.accessibilityLabel).toMatch(/^Advanced merge rules, Plus\./);
@@ -273,11 +273,11 @@ describe(`Source priority on ${os}`, () => {
 });
 
 it(`snapshot: Connections on ${os}`, async () => {
-  const { toJSON } = await render(<ThemeProvider initial="dark"><ConnectionsView vm={VM} asked={[]} actions={actions()} os={os} /></ThemeProvider>);
+  const { toJSON } = await render(<ThemeProvider><ConnectionsView vm={VM} asked={[]} actions={actions()} os={os} /></ThemeProvider>);
   expect(toJSON()).toMatchSnapshot(`connections-${os}`);
 });
 
 it(`snapshot: Source priority on ${os}`, async () => {
-  const { toJSON } = await render(<ThemeProvider initial="dark"><PriorityHarness /></ThemeProvider>);
+  const { toJSON } = await render(<ThemeProvider><PriorityHarness /></ThemeProvider>);
   expect(toJSON()).toMatchSnapshot(`priority-${os}`);
 });

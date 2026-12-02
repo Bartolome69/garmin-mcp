@@ -5,6 +5,7 @@
 // "—"; the heart-rate column is left out when the run has none.
 import { View } from 'react-native';
 
+import { tones } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../ui/Card';
 import { Icon } from '../../ui/Icon';
@@ -34,10 +35,10 @@ function CompactRow({ r, d, hasHr, token }: { r: Row; d: RunDetail; hasHr: boole
   const figures = [r.duration, r.pace ? `${r.pace} ${d.pace_unit ?? '/km'}` : null, hasHr && r.hr ? bpm(r.hr) : null].filter(Boolean).join(' · ');
   return (
     <View testID={`step-${r.kind}`} accessible accessibilityLabel={rowWords(r, d.pace_unit, hasHr)}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.hairline }}>
-      <View style={{ width: 3, alignSelf: 'stretch', minHeight: 14, borderRadius: 2, backgroundColor: colors[token as Exclude<typeof token, 'band'>], opacity: 0.6 }} />
-      <Text variant="caption" tone="muted" style={{ flex: 1 }}>{what ? `${r.label} · ${what}` : r.label}</Text>
-      {figures ? <Text variant="caption" tone="muted" numeric style={{ flexShrink: 1, textAlign: 'right' }}>{figures}</Text> : null}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.line }}>
+      <View style={{ width: 3, alignSelf: 'stretch', minHeight: 14, borderRadius: 2, backgroundColor: tones[token], opacity: 0.6 }} />
+      <Text variant="t12" tone="muted" style={{ flex: 1 }}>{what ? `${r.label} · ${what}` : r.label}</Text>
+      {figures ? <Text variant="t12" tone="muted" numeric style={{ flexShrink: 1, textAlign: 'right' }}>{figures}</Text> : null}
     </View>
   );
 }
@@ -46,28 +47,28 @@ function StepRow({ r, d, hasHr, token }: { r: Row; d: RunDetail; hasHr: boolean;
   const { colors } = useTheme();
   const notRun = r.note === NOT_RUN && !r.pace;
   // Pace is amber when the pace missed, the heart-rate cell when the heart rate ran over.
-  const paceTone = r.soft && r.miss !== 'high' ? 'warning' : notRun ? 'muted' : 'text';
-  const hrTone = r.miss === 'high' ? 'warning' : notRun ? 'muted' : 'text';
+  const paceTone = r.soft && r.miss !== 'high' ? 'warn' : notRun ? 'muted' : 'text';
+  const hrTone = r.miss === 'high' ? 'warn' : notRun ? 'muted' : 'text';
   const sub = notRun ? NOT_RUN : r.amount ?? r.note;
   return (
     <View testID={`step-${r.label}`} accessible accessibilityLabel={rowWords(r, d.pace_unit, hasHr)}
-      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 9, borderTopWidth: 1, borderTopColor: colors.hairline }}>
+      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 9, borderTopWidth: 1, borderTopColor: colors.line }}>
       <View style={{ flex: COL.step, flexDirection: 'row', gap: 8 }}>
-        <View style={{ width: 4, alignSelf: 'stretch', minHeight: 30, borderRadius: 2, backgroundColor: colors[token as Exclude<typeof token, 'band'>] }} />
+        <View style={{ width: 4, alignSelf: 'stretch', minHeight: 30, borderRadius: 2, backgroundColor: tones[token] }} />
         <View style={{ flex: 1, gap: 1 }}>
-          <Text variant="subhead" style={{ fontWeight: '600' }} tone={notRun ? 'muted' : 'text'}>{r.label}</Text>
-          {sub ? <Text variant="caption" tone="muted" numeric>{sub}</Text> : null}
+          <Text variant="t15" style={{ fontWeight: '600' }} tone={notRun ? 'muted' : 'text'}>{r.label}</Text>
+          {sub ? <Text variant="t12" tone="muted" numeric>{sub}</Text> : null}
           {r.soft && r.miss_text ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Icon name="warning" tone="warning" />
-              <Text variant="caption" tone="warning" numeric style={{ flexShrink: 1 }}>{r.miss_text}</Text>
+              <Icon name="warning" tone="warn" />
+              <Text variant="t12" tone="warn" numeric style={{ flexShrink: 1 }}>{r.miss_text}</Text>
             </View>
           ) : null}
         </View>
       </View>
-      <Text variant="subhead" tone={notRun ? 'muted' : 'text2'} numeric style={{ flex: COL.target }}>{shown(r.target)}</Text>
-      <Text variant="subhead" tone={paceTone} numeric style={{ flex: COL.pace, textAlign: 'right', fontWeight: '600' }}>{shown(r.pace)}</Text>
-      {hasHr ? <Text variant="subhead" tone={hrTone} numeric style={{ flex: COL.hr, textAlign: 'right' }}>{bpm(r.hr)}</Text> : null}
+      <Text variant="t15" tone={notRun ? 'muted' : 'text2'} numeric style={{ flex: COL.target }}>{shown(r.target)}</Text>
+      <Text variant="t15" tone={paceTone} numeric style={{ flex: COL.pace, textAlign: 'right', fontWeight: '600' }}>{shown(r.pace)}</Text>
+      {hasHr ? <Text variant="t15" tone={hrTone} numeric style={{ flex: COL.hr, textAlign: 'right' }}>{bpm(r.hr)}</Text> : null}
     </View>
   );
 }
@@ -79,10 +80,10 @@ export function StepTable({ d, rows }: { d: RunDetail; rows: Row[] }) {
     <View style={{ gap: 6 }}>
       <Card testID="steps" style={{ paddingVertical: 4, paddingHorizontal: 14, gap: 0 }}>
         <View style={{ flexDirection: 'row', gap: 8 }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-          <Text variant="kicker" tone="muted" style={{ ...head, flex: COL.step }}>Step</Text>
-          <Text variant="kicker" tone="muted" style={{ ...head, flex: COL.target }}>Target</Text>
-          <Text variant="kicker" tone="muted" style={{ ...head, flex: COL.pace, textAlign: 'right' }}>Pace</Text>
-          {hasHr ? <Text variant="kicker" tone="muted" style={{ ...head, flex: COL.hr, textAlign: 'right' }}>HR</Text> : null}
+          <Text variant="label" tone="muted" style={{ ...head, flex: COL.step }}>Step</Text>
+          <Text variant="label" tone="muted" style={{ ...head, flex: COL.target }}>Target</Text>
+          <Text variant="label" tone="muted" style={{ ...head, flex: COL.pace, textAlign: 'right' }}>Pace</Text>
+          {hasHr ? <Text variant="label" tone="muted" style={{ ...head, flex: COL.hr, textAlign: 'right' }}>HR</Text> : null}
         </View>
         {rows.map((r, i) => {
           const token = rowToken(r.colour, d);
@@ -90,7 +91,7 @@ export function StepTable({ d, rows }: { d: RunDetail; rows: Row[] }) {
           return r.compact ? <CompactRow key={key} r={r} d={d} hasHr={hasHr} token={token} /> : <StepRow key={key} r={r} d={d} hasHr={hasHr} token={token} />;
         })}
       </Card>
-      {d.alignment?.note ? <Text testID="alignment-note" variant="footnote" tone="muted">{d.alignment.note}</Text> : null}
+      {d.alignment?.note ? <Text testID="alignment-note" variant="t12" tone="muted">{d.alignment.note}</Text> : null}
     </View>
   );
 }

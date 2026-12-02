@@ -24,8 +24,8 @@ export default function MoveSheet() {
   if (!vm || !s) return null;
   return (
     <View testID="move-sheet" style={{ padding: 20, gap: 12 }}>
-      <Text variant="title" accessibilityRole="header">{`${swap ? 'Swap' : 'Move'} ${s.title}`}</Text>
-      <Text variant="footnote" tone="muted">Any change to the watch is confirmed first.</Text>
+      <Text variant="t20" accessibilityRole="header">{`${swap ? 'Swap' : 'Move'} ${s.title}`}</Text>
+      <Text variant="t12" tone="muted">Any change to the watch is confirmed first.</Text>
       <View style={{ gap: 8 }}>
         {moveTargets(vm, id).map((t) => {
           const there = vm.weeks.flatMap((w) => w.days).find((d) => d.date === t.date)?.sessions.find((x) => canMove(x, vm.today));

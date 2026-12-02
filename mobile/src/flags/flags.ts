@@ -76,12 +76,12 @@ export function parseFlags(raw: unknown, base: Flags = DEFAULT_FLAGS): Flags {
   };
 }
 
-export type TabName = 'today' | 'plan' | 'coach' | 'you';
+export type TabName = 'today' | 'plan' | 'progress' | 'coach' | 'you';
 
 /**
- * Today · Plan · (Coach) · You: four tabs, three with the Coach off. The Coach tab exists
- * only with coach_enabled. Crew is parked until the app can read crew data (milestone 14).
+ * Today · Plan · Progress · (Coach) · You: five tabs, four with the Coach off. The Coach tab exists
+ * only with coach_enabled (its pilot flag is kept, so a person without the Coach sees four). Crew is not a tab.
  */
 export function tabsFor(flags: Pick<Flags, 'coach_enabled'>): TabName[] {
-  return flags.coach_enabled ? ['today', 'plan', 'coach', 'you'] : ['today', 'plan', 'you'];
+  return flags.coach_enabled ? ['today', 'plan', 'progress', 'coach', 'you'] : ['today', 'plan', 'progress', 'you'];
 }

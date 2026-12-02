@@ -5,7 +5,7 @@
 // Deliberately not the app's own text and theme:
 //   - plain react-native Text with allowFontScaling off, so the image never reflows at 200%
 //     text (the screen around it still does);
-//   - colours read straight from the tokens by the Look the runner chose (dark or light), so
+//   - colours read straight from the tokens (dark only), so
 //     the picture is the same whatever the phone's own appearance is, and legible wherever
 //     it is posted;
 //   - its own small chip and bar (the app's StructureBar and TypeChip use the app's text and
@@ -17,13 +17,12 @@ import type { ComponentRef, Ref } from 'react';
 import { Text as RNText, useWindowDimensions, View, type TextProps } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/tokens';
+import { tones } from '../../theme/calm';
 import { TABULAR } from '../../theme/typography';
 import type { SessionType } from '../today/model';
 import type { Role, ShareCardModel } from './model';
 
-export type Look = 'dark' | 'light';
-type Palette = (typeof colors)[Look];
+type Palette = typeof tones;
 
 /** The spec is 1080 x 1350 px; this card is a third of it. */
 export const K = 1 / 3;
@@ -33,20 +32,20 @@ const px = (n: number): number => n * K;
 /** The session's colour: its type, as the app draws it, with intervals in the same amber as tempo (all hard sessions). */
 export function typeColour(c: Palette, type: SessionType): string {
   switch (type) {
-    case 'easy': case 'recovery': return c.cEasy;
-    case 'tempo': case 'intervals': return c.cTempo;
-    case 'long': return c.cLong;
+    case 'easy': case 'recovery': return c.easy;
+    case 'tempo': case 'intervals': return c.quality;
+    case 'long': return c.long;
     case 'race': return c.race;
-    case 'strength': return c.cStr;
-    default: return c.button;
+    case 'strength': return c.strength;
+    default: return c.line;
   }
 }
 
 /** A line's or a bar segment's colour by its role. A long run's easy body is the long colour, as the app's bar draws it. */
 export function roleColour(c: Palette, type: SessionType, role: Role | 'more', bar = false): string {
   if (role === 'work') return typeColour(c, type);
-  if (role === 'easy') return bar && type === 'long' ? c.cLong : c.cEasy;
-  if (role === 'rec') return c.button;
+  if (role === 'easy') return bar && type === 'long' ? c.long : c.easy;
+  if (role === 'rec') return c.line;
   return 'transparent';
 }
 
@@ -56,8 +55,8 @@ function T({ style, ...rest }: TextProps) {
   return <RNText allowFontScaling={false} maxFontSizeMultiplier={1} style={style} {...rest} />;
 }
 
-export function ShareCard({ model, look, cardRef }: { model: ShareCardModel; look: Look; cardRef?: Ref<ComponentRef<typeof View>> }) {
-  const c = colors[look];
+export function ShareCard({ model, cardRef }: { model: ShareCardModel; cardRef?: Ref<ComponentRef<typeof View>> }) {
+  const c = tones;
   const hasPanel = model.lines.length > 0;
   return (
     <View ref={cardRef} collapsable={false} testID="share-card" accessible accessibilityRole="image" accessibilityLabel={model.alt}
@@ -68,7 +67,7 @@ export function ShareCard({ model, look, cardRef }: { model: ShareCardModel; loo
         {model.title}
       </T>
       <View style={{ marginTop: px(16), alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', height: px(60), gap: px(12),
-        paddingLeft: px(22), paddingRight: px(26), borderRadius: px(20), backgroundColor: c.sunken }}>
+        paddingLeft: px(22), paddingRight: px(26), borderRadius: px(20), backgroundColor: c.line }}>
         <View style={{ width: px(24), height: px(24), borderRadius: px(8), backgroundColor: typeColour(c, model.chip.type) }} />
         <T style={{ color: c.text, fontSize: px(30), lineHeight: px(36), fontWeight: '600' }}>{model.chip.label}</T>
       </View>
@@ -87,7 +86,7 @@ export function ShareCard({ model, look, cardRef }: { model: ShareCardModel; loo
         </View>
       ) : null}
       {hasPanel ? (
-        <View testID="share-lines" style={{ marginTop: px(40), padding: px(36), borderRadius: px(40), backgroundColor: c.surface, borderWidth: px(2), borderColor: c.hairline }}>
+        <View testID="share-lines" style={{ marginTop: px(40), padding: px(36), borderRadius: px(40), backgroundColor: c.surface, borderWidth: px(2), borderColor: c.line }}>
           {model.lines.map((l, i) => (
             <View key={i} style={{ flexDirection: 'row', alignItems: 'center', height: px(58) }}>
               <View style={{ width: px(8), height: px(36), borderRadius: px(4), backgroundColor: roleColour(c, model.chip.type, l.role) }} />
@@ -108,16 +107,16 @@ export function ShareCard({ model, look, cardRef }: { model: ShareCardModel; loo
  * The card as the sheet shows it: scaled down to the window's width (never up), by a
  * transform on a wrapper, so the card itself, which is what gets captured, stays 360 x 450.
  */
-export function ShareCardPreview({ model, look, cardRef }: { model: ShareCardModel; look: Look; cardRef?: Ref<ComponentRef<typeof View>> }) {
+export function ShareCardPreview({ model, cardRef }: { model: ShareCardModel; cardRef?: Ref<ComponentRef<typeof View>> }) {
   const { width } = useWindowDimensions();
   const theme = useTheme();
   const s = Math.min(1, Math.max(0.5, (Math.min(width, 680) - 34) / CARD.width));
   return (
     // A hairline round the preview, so a dark card still reads as a card on the dark screen (it is not part of the image).
-    <View style={{ alignSelf: 'center', borderWidth: 1, borderColor: theme.colors.hairline, borderRadius: 13 * s }}>
+    <View style={{ alignSelf: 'center', borderWidth: 1, borderColor: theme.colors.line, borderRadius: 13 * s }}>
       <View testID="share-preview" style={{ width: CARD.width * s, height: CARD.height * s, overflow: 'hidden', borderRadius: 12 * s }}>
         <View style={{ position: 'absolute', top: 0, left: 0, width: CARD.width, height: CARD.height, transform: [{ scale: s }], transformOrigin: 'top left' }}>
-          <ShareCard cardRef={cardRef} model={model} look={look} />
+          <ShareCard cardRef={cardRef} model={model} />
         </View>
       </View>
     </View>

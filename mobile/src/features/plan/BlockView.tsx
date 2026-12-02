@@ -36,8 +36,8 @@ function Stat({ label, value, testID, stacked }: { label: string; value: string;
   return (
     <View testID={testID} accessible accessibilityLabel={`${label}, ${value}`}
       style={stacked ? { minWidth: 0, gap: 2 } : { flexGrow: 1, flexBasis: FACT_BASIS, minWidth: 0, gap: 2 }}>
-      <Text variant="kicker" tone="muted">{label}</Text>
-      <Text variant="subhead" numeric style={{ fontWeight: '600' }}>{glue(value)}</Text>
+      <Text variant="label" tone="muted">{label}</Text>
+      <Text variant="t15" numeric style={{ fontWeight: '600' }}>{glue(value)}</Text>
     </View>
   );
 }
@@ -52,8 +52,8 @@ function Header({ model, title, km }: { model: PlanModel; title: string; km: str
   ];
   return (
     <Card style={CARD}>
-      <Text variant="title" numeric accessibilityRole="header" testID="block-title">{title}</Text>
-      {model.raceDay ? <Text variant="footnote" tone="muted" numeric testID="block-race">{`Race day · ${model.raceDay}`}</Text> : null}
+      <Text variant="t20" numeric accessibilityRole="header" testID="block-title">{title}</Text>
+      {model.raceDay ? <Text variant="t12" tone="muted" numeric testID="block-race">{`Race day · ${model.raceDay}`}</Text> : null}
       <PlanTimeline model={model} />
       <View testID="block-stats" style={fontScale >= STACK_FROM ? { gap: 12 } : { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 12 }}>
         {stats.map((s) => <Stat key={s.id} testID={s.id} label={s.label} value={s.value} stacked={fontScale >= STACK_FROM} />)}
@@ -68,67 +68,67 @@ function Header({ model, title, km }: { model: PlanModel; title: string; km: str
  * No purpose line and no peak: nothing here is made up.
  */
 function WholePlan({ model }: { model: PlanModel }) {
-  const { colors } = useTheme();
+  const { colors, derived } = useTheme();
   const row = singlePhase(model);
   if (!row) return null;
   return (
     <Card style={{ ...CARD, gap: 4 }}>
-      <Text variant="kicker" tone="muted" accessibilityRole="header">Phases</Text>
+      <Text variant="label" tone="muted" accessibilityRole="header">Phases</Text>
       <View testID="phase-0" accessible accessibilityLabel={row.spoken}
-        style={{ gap: 4, padding: 12, borderRadius: 8, backgroundColor: row.current ? colors.sunken : 'transparent' }}>
+        style={{ gap: 4, padding: 12, borderRadius: 8, backgroundColor: row.current ? derived.band : 'transparent' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
             {/* The timeline's own tone for a week with no phase: the key from every segment to this row. */}
             <View testID="phase-0-swatch" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
               style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: colors.muted }} />
-            <Text variant="subhead" style={{ fontWeight: '600', flexShrink: 1 }}>{row.title}</Text>
+            <Text variant="t15" style={{ fontWeight: '600', flexShrink: 1 }}>{row.title}</Text>
           </View>
           {row.current ? (
             <View testID="phase-0-now" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.text }} />
-              <Text variant="footnote" style={{ fontWeight: '600' }}>Now</Text>
+              <Text variant="t12" style={{ fontWeight: '600' }}>Now</Text>
             </View>
           ) : null}
         </View>
-        <Text variant="footnote" tone="text2" numeric>{row.dates}</Text>
-        {row.km ? <Text variant="footnote" tone="text2" numeric>{glue(row.km)}</Text> : null}
-        {row.raceNote ? <Text variant="footnote" tone="muted" numeric>{row.raceNote}</Text> : null}
+        <Text variant="t12" tone="text2" numeric>{row.dates}</Text>
+        {row.km ? <Text variant="t12" tone="text2" numeric>{glue(row.km)}</Text> : null}
+        {row.raceNote ? <Text variant="t12" tone="muted" numeric>{row.raceNote}</Text> : null}
       </View>
     </Card>
   );
 }
 
 function Phases({ model }: { model: PlanModel }) {
-  const { colors } = useTheme();
+  const { colors, derived } = useTheme();
   return (
     <Card style={{ ...CARD, gap: 4 }}>
-      <Text variant="kicker" tone="muted" accessibilityRole="header">Phases</Text>
+      <Text variant="label" tone="muted" accessibilityRole="header">Phases</Text>
       {model.phases.map((p, i) => {
         const line = phaseLine(p, model);
         return (
           <Fragment key={p.name}>
             {/* A hairline of its own between two rows (a border on a rounded row draws as an arc); none beside the current row's tint. */}
-            {i && !p.current && !model.phases[i - 1].current ? <View testID={`phase-rule-${i}`} style={{ height: 1, marginHorizontal: 12, backgroundColor: colors.hairline }} /> : null}
+            {i && !p.current && !model.phases[i - 1].current ? <View testID={`phase-rule-${i}`} style={{ height: 1, marginHorizontal: 12, backgroundColor: colors.line }} /> : null}
             <View testID={`phase-${p.name}`} accessible accessibilityLabel={line.spoken}
-              style={{ gap: 4, padding: 12, borderRadius: 8, backgroundColor: p.current ? colors.sunken : 'transparent' }}>
+              style={{ gap: 4, padding: 12, borderRadius: 8, backgroundColor: p.current ? derived.band : 'transparent' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
                   {/* The phase's own tone on the timeline: the key from a segment to its row. Not spoken: the row says it in words. */}
                   <View testID={`phase-${p.name}-swatch`} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
                     style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: colors.text, opacity: toneOf(p.index) }} />
-                  <Text variant="subhead" style={{ fontWeight: '600', flexShrink: 1 }}>{line.title}</Text>
+                  <Text variant="t15" style={{ fontWeight: '600', flexShrink: 1 }}>{line.title}</Text>
                 </View>
                 {p.current ? (
                   <View testID={`phase-${p.name}-now`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.text }} />
-                    <Text variant="footnote" style={{ fontWeight: '600' }}>Now</Text>
+                    <Text variant="t12" style={{ fontWeight: '600' }}>Now</Text>
                   </View>
                 ) : null}
               </View>
-              <Text variant="footnote" tone="text2" numeric>{line.dates}</Text>
-              {line.km ? <Text variant="footnote" tone="text2" numeric>{glue(line.km)}</Text> : null}
-              {line.purpose ? <Text variant="subhead">{line.purpose}</Text> : null}
-              {line.raceNote ? <Text variant="footnote" tone="muted" numeric>{line.raceNote}</Text> : null}
+              <Text variant="t12" tone="text2" numeric>{line.dates}</Text>
+              {line.km ? <Text variant="t12" tone="text2" numeric>{glue(line.km)}</Text> : null}
+              {line.purpose ? <Text variant="t15">{line.purpose}</Text> : null}
+              {line.raceNote ? <Text variant="t12" tone="muted" numeric>{line.raceNote}</Text> : null}
             </View>
           </Fragment>
         );
@@ -150,7 +150,7 @@ export function BlockView({ block = null, plan = null, today, onChange, plus = f
   if (!model) {
     return (
       <View testID="block" style={{ padding: 16 }}>
-        <Card><Text variant="body" tone="muted">No plan yet. A plan shows its weeks to race day here.</Text></Card>
+        <Card><Text variant="t15" tone="muted">No plan yet. A plan shows its weeks to race day here.</Text></Card>
       </View>
     );
   }

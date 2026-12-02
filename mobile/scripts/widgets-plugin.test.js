@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const plugin = require('../native/widgets/plugin');
-const tokens = require('../src/theme/design-tokens.json');
+const tokens = require('../src/theme/widget-colors.json');
 
 describe('widgets config plugin', () => {
   it('adds the App Group once, keeping any others', () => {
@@ -16,15 +16,13 @@ describe('widgets config plugin', () => {
       .toEqual(['group.other', 'group.run.daash.app']);
   });
 
-  it('the widgets’ colours are the design tokens, light and dark, on both platforms', () => {
+  it('the widgets’ colours are the design tokens, one value for light and dark, on both platforms', () => {
     const swift = plugin.swiftTokens(tokens);
     const kotlin = plugin.kotlinTokens(tokens);
-    for (const [name, dark] of Object.entries(tokens.colors.dark)) {
-      if (!/^#[0-9a-fA-F]{6}$/.test(dark)) continue;
-      const light = tokens.colors.light[name].slice(1).toUpperCase();
-      const d = dark.slice(1).toUpperCase();
-      expect(swift).toContain(`static let daash${name[0].toUpperCase()}${name.slice(1)} = dyn(0x${light}, 0x${d})`);
-      expect(kotlin).toContain(`val ${name} = ColorProvider(day = Color(0xFF${light}), night = Color(0xFF${d}))`);
+    for (const [name, value] of Object.entries({ ...tokens.colors, ...tokens.sessionType })) {
+      const v = value.slice(1).toUpperCase();
+      expect(swift).toContain(`static let daash${name[0].toUpperCase()}${name.slice(1)} = dyn(0x${v}, 0x${v})`);
+      expect(kotlin).toContain(`val ${name} = ColorProvider(day = Color(0xFF${v}), night = Color(0xFF${v}))`);
     }
     expect(swift).not.toMatch(/rgba/);
   });

@@ -1,0 +1,25 @@
+{
+  "_note": "Hand-written, dark only, equal to src/theme/tokens.ts (scripts/check-tokens.js asserts it). The widgets plugin reads this file because native code cannot import TypeScript.",
+  "colors": {
+    "bg": "#161614",
+    "surface": "#222220",
+    "line": "#3A3936",
+    "text": "#F4F3EE",
+    "text2": "#C4C2BB",
+    "muted": "#9A9892",
+    "accent": "#FF8A3D",
+    "onAccent": "#161614",
+    "good": "#8CC08F",
+    "warn": "#E8C35F",
+    "danger": "#FF6B66",
+    "dangerFill": "#D93A35",
+    "onDanger": "#FFFFFF"
+  },
+  "sessionType": {
+    "easy": "#8CC08F",
+    "quality": "#F2A35E",
+    "race": "#F4F3EE",
+    "long": "#7FA8E0",
+    "strength": "#B6A1E0"
+  }
+}

@@ -28,8 +28,8 @@ const NOUN: Record<Role, string> = { warmup: 'warm-up', main: 'run', rep: 'rep',
 function Row({ label, children, panel }: { label: string; children: ReactNode; panel?: ReactNode }) {
   const { colors } = useTheme();
   return (
-    <View style={{ gap: 2, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.hairline }}>
-      <Text variant="kicker" tone="muted" accessibilityRole="header">{label}</Text>
+    <View style={{ gap: 2, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.line }}>
+      <Text variant="label" tone="muted" accessibilityRole="header">{label}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, alignItems: 'center' }}>{children}</View>
       {panel}
     </View>
@@ -44,9 +44,9 @@ function Types({ onPick }: { onPick: (k: (typeof TEMPLATES)[number]) => void }) 
       {TEMPLATES.map((k) => (
         <Pressable key={k} testID={`type-${k}`} accessibilityRole="button" accessibilityLabel={`${TEMPLATE_LABEL[k]}. ${titleOf(template(k))}`}
           onPress={() => onPick(k)} style={{ flexGrow: 1, flexBasis: 150, minHeight: 72, padding: 14, gap: 2, borderRadius: 12, borderWidth: 1,
-            borderColor: colors.hairline, backgroundColor: colors.surface, justifyContent: 'center' }}>
-          <Text variant="headline">{TEMPLATE_LABEL[k]}</Text>
-          <Text variant="footnote" tone="muted" numeric>{titleOf(template(k))}</Text>
+            borderColor: colors.line, backgroundColor: colors.surface, justifyContent: 'center' }}>
+          <Text variant="t15" weight="semibold">{TEMPLATE_LABEL[k]}</Text>
+          <Text variant="t12" tone="muted" numeric>{titleOf(template(k))}</Text>
         </Pressable>
       ))}
     </View>
@@ -74,14 +74,14 @@ export function EditorView({ ed, coach, onAskCoach, onSave, brand = true, trying
     return (
       <ScrollView testID="builder" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
         contentContainerStyle={{ ...READABLE, padding: 16, gap: 14 }}>
-        <Text variant="footnote" tone="muted">Pick a type to start from a template, then change anything.</Text>
+        <Text variant="t12" tone="muted">Pick a type to start from a template, then change anything.</Text>
         <Types onPick={ed.pick} />
         {coach && onAskCoach ? (
           <View testID="ask-coach" style={{ gap: 6 }}>
             <Button label="Ask the Coach" onPress={onAskCoach} />
-            <Text variant="footnote" tone="muted">Describe the session and the Coach builds it. You see the steps before anything is sent.</Text>
+            <Text variant="t12" tone="muted">Describe the session and the Coach builds it. You see the steps before anything is sent.</Text>
           </View>
-        ) : !coach && !trying ? <Text testID="connector-note" variant="footnote" tone="muted">{COACH_FOOTNOTE}</Text> : null}
+        ) : !coach && !trying ? <Text testID="connector-note" variant="t12" tone="muted">{COACH_FOOTNOTE}</Text> : null}
       </ScrollView>
     );
   }
@@ -133,10 +133,10 @@ export function EditorView({ ed, coach, onAskCoach, onSave, brand = true, trying
     </Card>
   ) : (
     <Card testID="review-steps" style={{ paddingVertical: 10, gap: 6 }}>
-      <Text variant="kicker" tone="muted" accessibilityRole="header">Steps</Text>
-      <Text variant="footnote" tone="muted">The editor can’t change this one. It goes to the watch as it is.</Text>
+      <Text variant="label" tone="muted" accessibilityRole="header">Steps</Text>
+      <Text variant="t12" tone="muted">The editor can’t change this one. It goes to the watch as it is.</Text>
       {stepLines(received(readOnly!)).map((l, i) => (
-        <Text key={i} testID={`step-line-${i}`} variant="subhead" numeric style={{ paddingLeft: l.depth * 16, fontWeight: l.repeat ? '700' : '400' }}>{l.text}</Text>
+        <Text key={i} testID={`step-line-${i}`} variant="t15" numeric style={{ paddingLeft: l.depth * 16, fontWeight: l.repeat ? '700' : '400' }}>{l.text}</Text>
       ))}
     </Card>
   );
@@ -146,8 +146,8 @@ export function EditorView({ ed, coach, onAskCoach, onSave, brand = true, trying
       style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ ...READABLE, padding: 16, gap: 12 }}>
       <View testID="totals" accessible accessibilityLiveRegion="polite" accessibilityLabel={`${title}. ${ed.estimate}`} style={{ gap: 4 }}>
         <TypeChip type={type} label={ed.built?.typeLabel ?? TYPE_LABEL[type]} />
-        <Text variant="title" numeric>{title}</Text>
-        <Text testID="estimate" variant="subhead" tone="text2" numeric>{ed.estimate}</Text>
+        <Text variant="t20" numeric>{title}</Text>
+        <Text testID="estimate" variant="t15" tone="text2" numeric>{ed.estimate}</Text>
       </View>
 
       {state ? (
@@ -158,12 +158,12 @@ export function EditorView({ ed, coach, onAskCoach, onSave, brand = true, trying
 
       {steps}
 
-      <Text testID="paces" variant="footnote" tone="muted" numeric>{ed.pacesLine}</Text>
+      <Text testID="paces" variant="t12" tone="muted" numeric>{ed.pacesLine}</Text>
 
       {ed.guardrail ? (
         <View testID="guardrail" accessible accessibilityLabel={ed.guardrail} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
           <Icon name="info" tone="muted" />
-          <Text variant="footnote" tone="muted" style={{ flex: 1 }}>{ed.guardrail}</Text>
+          <Text variant="t12" tone="muted" style={{ flex: 1 }}>{ed.guardrail}</Text>
         </View>
       ) : null}
 
@@ -172,7 +172,7 @@ export function EditorView({ ed, coach, onAskCoach, onSave, brand = true, trying
           accessibilityLiveRegion="polite" onPress={() => { if (fix.fieldId && open !== fix.fieldId) ed.toggle(fix.fieldId); }}
           style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start', minHeight: MIN_TOUCH, paddingVertical: 4 }}>
           <Icon name="warning" tone="text2" />
-          <Text variant="footnote" style={{ flex: 1, fontWeight: '600', textDecorationLine: 'underline' }}>{fix.message}</Text>
+          <Text variant="t12" style={{ flex: 1, fontWeight: '600', textDecorationLine: 'underline' }}>{fix.message}</Text>
         </Pressable>
       ) : null}
 
@@ -180,7 +180,7 @@ export function EditorView({ ed, coach, onAskCoach, onSave, brand = true, trying
         <>
           <View style={{ gap: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <Text variant="subhead" style={{ fontWeight: '600' }}>Day</Text>
+              <Text variant="t15" style={{ fontWeight: '600' }}>Day</Text>
               <View accessibilityRole="radiogroup" accessibilityLabel="Day" style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
                 {shown.map((d) => (
                   <Choice key={d.date} testID={`day-${d.date}`} label={picking ? d.label : d.long} on={d.date === ed.day}
@@ -191,10 +191,10 @@ export function EditorView({ ed, coach, onAskCoach, onSave, brand = true, trying
               </View>
             </View>
             {chosen?.planned && !(ed.editing && chosen.date === ed.day && chosen.planned === title) ? (
-              <Text testID="day-planned" variant="footnote" tone="muted">{`${chosen.planned} is already planned that day. This adds a second session.`}</Text>
+              <Text testID="day-planned" variant="t12" tone="muted">{`${chosen.planned} is already planned that day. This adds a second session.`}</Text>
             ) : null}
           </View>
-          <Button label="Save and send" kind="accent" brand={brand} full onPress={onSave} />
+          <Button label="Save and send" kind="primary" brand={brand} full onPress={onSave} />
         </>
       )}
     </ScrollView>

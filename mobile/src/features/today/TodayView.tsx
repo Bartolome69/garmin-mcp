@@ -72,15 +72,15 @@ export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, 
       <FailureBanner failure={failure} provider={provider} style={{ marginHorizontal: 0, marginTop: 0 }} onSignedIn={actions.refresh} />
       <View testID="today-header" style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-          <Text variant="kicker" tone="muted" testID="kicker" style={{ flex: 1 }}>{kickerText(kickerFor(vm))}</Text>
+          <Text variant="label" tone="muted" testID="kicker" style={{ flex: 1 }}>{kickerText(kickerFor(vm))}</Text>
           {fresh && (ios || !fresh.stale) ? (
-            <Text variant="footnote" tone="muted" numeric testID="freshness">{fresh.label}</Text>
+            <Text variant="t12" tone="muted" numeric testID="freshness">{fresh.label}</Text>
           ) : null}
         </View>
-        <Text variant={ios ? 'largeTitle' : 'title'} accessibilityRole="header" numeric>{vm.title}</Text>
+        <Text variant={ios ? 't28' : 't20'} accessibilityRole="header" numeric>{vm.title}</Text>
       </View>
       {error ? (
-        <Text variant="footnote" tone="muted" testID="refresh-error">{`Couldn’t refresh just now. ${fresh?.label ?? ''}`.trim()}</Text>
+        <Text variant="t12" tone="muted" testID="refresh-error">{`Couldn’t refresh just now. ${fresh?.label ?? ''}`.trim()}</Text>
       ) : null}
       <ReadinessStrip readiness={vm.readiness} coach={coach} brand={brand} xl={xl} planned={!!vm.session}
         onSignal={actions.signal} onRecommended={actions.recommended} onOptions={actions.options}
@@ -89,8 +89,8 @@ export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, 
         onShare={actions.share && vm.session.date >= vm.date ? actions.share : undefined} /> : null}
       {vm.planStart ? <PlanStartCard start={vm.planStart} planned={!!vm.session} onFill={() => actions.fillWeek?.()} />
         : vm.session ? null
-          : <Card testID="session-card"><Text variant="headline">Rest day</Text>
-            <Text variant="footnote" tone="muted">Nothing planned today. Rest counts toward your active week.</Text></Card>}
+          : <Card testID="session-card"><Text variant="t15" weight="semibold">Rest day</Text>
+            <Text variant="t12" tone="muted">Nothing planned today. Rest counts toward your active week.</Text></Card>}
       <WeekStrip week={vm.week} today={vm.date} onRun={actions.openRun} onPlanned={actions.openPlanned} />
     </ScrollView>
   );

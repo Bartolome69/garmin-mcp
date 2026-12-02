@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { Platform, StyleSheet } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../theme/calm';
 import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { MIN_TOUCH } from '../../ui/Button';
 import { EditorView } from './EditorView';
@@ -17,7 +17,7 @@ const has = (s: string) => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 
 let current: Editor | null = null;
 
-async function draw({ start = 'intervals' as TemplateKey | null, coach = false, scheme = 'dark' as 'dark' | 'light', brand = true, vm = null as typeof PERSONA_PLAN | null, trying = false } = {}) {
+async function draw({ start = 'intervals' as TemplateKey | null, coach = false, brand = true, vm = null as typeof PERSONA_PLAN | null, trying = false } = {}) {
   const onSave = jest.fn();
   const onAskCoach = jest.fn();
   function Harness() {
@@ -25,7 +25,7 @@ async function draw({ start = 'intervals' as TemplateKey | null, coach = false, 
     current = ed;
     return <EditorView ed={ed} coach={coach} onAskCoach={onAskCoach} onSave={() => { ed.save(); onSave(); }} brand={brand} />;
   }
-  const utils = await render(<ThemeProvider initial={scheme}><Harness /></ThemeProvider>);
+  const utils = await render(<ThemeProvider><Harness /></ThemeProvider>);
   return { ...utils, onSave, onAskCoach };
 }
 
@@ -41,14 +41,14 @@ const nodes = (tree: unknown): Node[] => {
   walk(tree);
   return out;
 };
-const primaryFills = (tree: unknown, scheme: 'dark' | 'light') =>
-  nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].accent).length;
+const primaryFills = (tree: unknown, _scheme: 'dark' | 'light') =>
+  nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors.accent).length;
 const texts = (tree: unknown) => nodes(tree).filter((n) => n.type === 'Text')
   .flatMap((n) => (n.children ?? []).filter((c): c is string => typeof c === 'string' && c.trim() !== ''));
 
-describe.each(['dark', 'light'] as const)(`Editor on ${os}, %s`, (scheme) => {
+describe.each(['dark'] as const)(`Editor on ${os}, %s`, (scheme) => {
   it('opens on a template: the type, totals, steps as chips and the day', async () => {
-    await draw({ scheme });
+    await draw({});
     expect(screen.getByText('5 × 1 km at threshold')).toBeTruthy();
     expect(screen.getByTestId('estimate')).toHaveTextContent(has('9.9 km · about 53 min'));
     const steps = within(screen.getByTestId('editor-steps'));
@@ -64,15 +64,15 @@ describe.each(['dark', 'light'] as const)(`Editor on ${os}, %s`, (scheme) => {
   });
 
   it('"Save and send" is the one accent fill, and gives it up under a sheet', async () => {
-    const { toJSON } = await draw({ scheme });
+    const { toJSON } = await draw({});
     expect(primaryFills(toJSON(), scheme)).toBe(1);
-    expect(StyleSheet.flatten(screen.getByTestId('button-Save and send').props.style).backgroundColor).toBe(colors[scheme].accent);
-    const behind = await draw({ scheme, brand: false });
+    expect(StyleSheet.flatten(screen.getByTestId('button-Save and send').props.style).backgroundColor).toBe(colors.accent);
+    const behind = await draw({ brand: false });
     expect(primaryFills(behind.toJSON(), scheme)).toBe(0);
   });
 
   it('a chip is a pill in a neutral fill; the open one and the chosen day are text fills, never brand', async () => {
-    await draw({ scheme });
+    await draw({});
     await fireEvent.press(screen.getByTestId('chip-reps'));
     const { toJSON } = screen;
     expect(primaryFills(toJSON(), scheme)).toBe(1);

@@ -14,9 +14,9 @@ import { Text } from '../../ui/Text';
 import type { Readiness, Signal, SignalKey } from './model';
 import { coachText } from '../coach/lines';
 
-const DECISION_TONE = { push: 'success', hold: 'text2', back_off: 'warning' } as const;
+const DECISION_TONE = { push: 'good', hold: 'text2', back_off: 'warn' } as const;
 
-const FOOTNOTE_LINE = typeStyle('footnote').lineHeight ?? 18;
+const FOOTNOTE_LINE = typeStyle('t12').lineHeight ?? 18;
 
 /** Garmin's readiness number in a ring. Neutral whatever the decision: the word beside it carries the decision's colour and says it. */
 export function ReadinessRing({ score, large }: { score: number | null; large?: boolean }) {
@@ -27,7 +27,7 @@ export function ReadinessRing({ score, large }: { score: number | null; large?: 
       testID="readiness-ring"
       style={{ width: size, height: size, borderRadius: size / 2, borderWidth: large ? 3.5 : 2.5, borderColor: colors.muted,
         alignItems: 'center', justifyContent: 'center' }}>
-      <Text variant="caption" tone="text" numeric style={{ fontWeight: '700' }} maxFontSizeMultiplier={1.4}>
+      <Text variant="t12" tone="text" numeric style={{ fontWeight: '700' }} maxFontSizeMultiplier={1.4}>
         {score != null ? String(score) : '–'}
       </Text>
     </View>
@@ -35,14 +35,14 @@ export function ReadinessRing({ score, large }: { score: number | null; large?: 
 }
 
 function SignalLink({ s, onPress, row }: { s: Signal; onPress: () => void; row: boolean }) {
-  const noteTone = s.status === 'low' ? 'warning' : s.status === 'usual' ? 'success' : 'muted';
+  const noteTone = s.status === 'low' ? 'warn' : s.status === 'usual' ? 'good' : 'muted';
   const label = `${s.label} ${s.value ?? 'missing'}, ${s.note}. Opens details`;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} testID={`signal-${s.key}`}
       style={{ minHeight: MIN_TOUCH, justifyContent: 'center', flex: row ? undefined : 1, paddingHorizontal: 2 }}>
-      <Text variant="caption" tone="muted">{s.label}</Text>
-      <Text variant="headline" numeric>{s.value ?? '–'}</Text>
-      <Text variant="caption" tone={noteTone} style={{ fontWeight: '600', textDecorationLine: 'underline', textDecorationStyle: 'dotted' }}>
+      <Text variant="t12" tone="muted">{s.label}</Text>
+      <Text variant="t15" weight="semibold" numeric>{s.value ?? '–'}</Text>
+      <Text variant="t12" tone={noteTone} style={{ fontWeight: '600', textDecorationLine: 'underline', textDecorationStyle: 'dotted' }}>
         {s.note}
       </Text>
     </Pressable>
@@ -68,17 +68,17 @@ export function ReadinessStrip({ readiness, coach, brand, xl, planned = true, on
   const tone = r.decision ? DECISION_TONE[r.decision] : 'muted';
   const sub = [r.garminScore != null ? `Garmin readiness ${r.garminScore}` : null, r.summary].filter(Boolean) as string[];
   return (
-    <Card tone={r.decision === 'back_off' ? 'warning' : 'surface'} testID="readiness" style={{ gap: 6 }}>
+    <Card testID="readiness" style={{ gap: 6 }}>
       {/* Wraps: at large text "How it works" drops under the word instead of leaving it a column too narrow for its own words. */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 }}>
         <ReadinessRing score={r.garminScore} large={xl} />
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 150 }}>
-          <Text variant="title" tone={tone} testID="readiness-word">{r.word ?? 'Not enough data yet'}</Text>
-          <Text variant="footnote" tone="muted" numeric>{xl ? sub.map((p) => p.replace(/ /g, ' ')).join(' · ') : sub.join(' · ')}</Text>
+          <Text variant="t20" tone={tone} testID="readiness-word">{r.word ?? 'Not enough data yet'}</Text>
+          <Text variant="t12" tone="muted" numeric>{xl ? sub.map((p) => p.replace(/ /g, ' ')).join(' · ') : sub.join(' · ')}</Text>
         </View>
         {!xl && (
           <Pressable accessibilityRole="link" onPress={onHow} style={{ minHeight: MIN_TOUCH, alignSelf: 'flex-start' }}>
-            <Text variant="footnote" tone="text2">How it works</Text>
+            <Text variant="t12" tone="text2">How it works</Text>
           </Pressable>
         )}
       </View>
@@ -95,16 +95,16 @@ export function ReadinessStrip({ readiness, coach, brand, xl, planned = true, on
           or the guard drops it, so nothing above or below moves. It is an observation of a sentence or two. */}
       {coachLine ? (
         <View style={{ gap: 2 }}>
-          <Text variant="coach" tone="text2" testID="coach-line">{coachLine}</Text>
+          <Text variant="t15" tone="text2" testID="coach-line">{coachLine}</Text>
           {/* Its own control rather than a link inside the line, so it has a full-size target. */}
           <Pressable testID="ask-why" accessibilityRole="link" onPress={onAskWhy} hitSlop={{ top: (MIN_TOUCH - FOOTNOTE_LINE) / 2, bottom: (MIN_TOUCH - FOOTNOTE_LINE) / 2 }}
             style={{ alignSelf: 'flex-start', minWidth: MIN_TOUCH }}>
-            <Text variant="footnote" style={{ textDecorationLine: 'underline' }}>Ask why</Text>
+            <Text variant="t12" style={{ textDecorationLine: 'underline' }}>Ask why</Text>
           </Pressable>
         </View>
       ) : null}
       <View style={{ flexDirection: xl ? 'column' : 'row', gap: 8, marginTop: 2 }}>
-        {planned ? <Button label={r.recommended.label} kind={r.recommended.kind === 'easier' ? 'tonal' : 'accent'} brand={brand} full={!xl} onPress={onRecommended} /> : null}
+        {planned ? <Button label={r.recommended.label} kind={r.recommended.kind === 'easier' ? 'secondary' : 'primary'} brand={brand} full={!xl} onPress={onRecommended} /> : null}
         <Button label="Other options" full={!xl} onPress={onOptions} />
       </View>
       {xl && <Button label="How it works" onPress={onHow} />}

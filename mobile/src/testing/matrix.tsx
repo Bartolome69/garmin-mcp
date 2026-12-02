@@ -1,7 +1,7 @@
 // The full snapshot matrix (build prompt, section 13; milestone 12): every screen (and
 // Plan's Block and Trends, and the loading, offline, expired, empty and streaming states in
 // STATE_SCREENS) ×
-// {light, dark} × {iOS, Android: this suite runs once per Jest project} × {100%, 200% text}
+// {dark} × {iOS, Android: this suite runs once per Jest project} × {100%, 200% text}
 // × {Coach on, Coach off}. Each cell is snapshotted as what a screen reader finds (role,
 // name, value, state, in reading order), with the brand-fill count and any clipping, not as a
 // React tree: one reviewable file per screen in src/__matrix__/ (cells that read the same
@@ -39,9 +39,9 @@ import { MIN_TOUCH } from '../ui/Button';
 
 const DIR = path.join(__dirname, '..', '__matrix__');
 const os = Platform.OS;
-type Scheme = 'light' | 'dark';
+type Scheme = 'dark';
 type Cell = { scheme: Scheme; text: 1 | 2; coach: boolean };
-const CELLS: Cell[] = (['light', 'dark'] as const).flatMap((scheme) => ([1, 2] as const).flatMap((text) => [true, false].map((coach) => ({ scheme, text, coach }))));
+const CELLS: Cell[] = (['dark'] as const).flatMap((scheme) => ([1, 2] as const).flatMap((text) => [true, false].map((coach) => ({ scheme, text, coach }))));
 const cellName = (c: Cell) => `${c.scheme} · ${c.text * 100}% · Coach ${c.coach ? 'on' : 'off'}`;
 
 const slug = (s: string) => s.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

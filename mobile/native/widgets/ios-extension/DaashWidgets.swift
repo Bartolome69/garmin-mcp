@@ -74,21 +74,21 @@ func daysTo(_ c: Snapshot.Countdown, now: Date) -> Int {
 
 func decisionColor(_ d: String) -> Color {
   switch d {
-  case "push": return .daashSuccess
-  case "back_off": return .daashWarning
+  case "push": return .daashGood
+  case "back_off": return .daashWarn
   default: return .daashText2
   }
 }
 
 func typeColor(_ t: String) -> Color {
   switch t {
-  case "easy", "recovery": return .daashCEasy
-  case "tempo": return .daashCTempo
-  case "intervals": return .daashCInt
-  case "long": return .daashCLong
+  case "easy", "recovery": return .daashEasy
+  case "tempo": return .daashQuality
+  case "intervals": return .daashQuality
+  case "long": return .daashLong
   case "race": return .daashRace
-  case "strength": return .daashCStr
-  case "rest": return .daashCRest
+  case "strength": return .daashStrength
+  case "rest": return .daashMuted
   default: return .daashMuted
   }
 }
@@ -134,7 +134,7 @@ struct Ring: View {
   let decision: String
   var body: some View {
     ZStack {
-      Circle().stroke(Color.daashHairline, lineWidth: 5)
+      Circle().stroke(Color.daashLine, lineWidth: 5)
       Circle().trim(from: 0, to: CGFloat(min(100, max(0, score ?? 0))) / 100)
         .stroke(decisionColor(decision), style: StrokeStyle(lineWidth: 5, lineCap: .round))
         .rotationEffect(.degrees(-90))
@@ -251,7 +251,7 @@ struct WeekView: View {
               Text(d.label).font(.caption2).foregroundStyle(d.done ? Color.daashMuted : Color.daashText).lineLimit(1)
             }
             .padding(.vertical, 2)
-            .background(d.today ? Color.daashSunken : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+            .background(d.today ? Color.daashLine : Color.clear, in: RoundedRectangle(cornerRadius: 6))
           }
         }
         Spacer(minLength: 0)

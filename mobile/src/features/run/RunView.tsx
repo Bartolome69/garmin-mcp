@@ -31,9 +31,9 @@ function Header({ d }: { d: RunDetail }) {
   return (
     <View testID="run-header" style={{ gap: 6 }}>
       <TypeChip type={chipType(d)} label={d.type_label} />
-      <Text variant="title" accessibilityRole="header">{d.name}</Text>
-      {d.planned_line ? <Text variant="footnote" tone="muted">{d.planned_line}</Text> : null}
-      {meta ? <Text variant="footnote" tone="muted" numeric>{meta}</Text> : null}
+      <Text variant="t20" accessibilityRole="header">{d.name}</Text>
+      {d.planned_line ? <Text variant="t12" tone="muted">{d.planned_line}</Text> : null}
+      {meta ? <Text variant="t12" tone="muted" numeric>{meta}</Text> : null}
     </View>
   );
 }
@@ -47,9 +47,9 @@ export function StatRow({ stats }: { stats: Stat[] }) {
       {stats.map((s, i) => (
         <View key={`${i}:${s.l}`} accessible accessibilityLabel={[`${shown(s.v)} ${s.l}`, s.plan].filter(Boolean).join(', ')}
           style={{ flexBasis: wrap ? '47%' : 0, flexGrow: 1, gap: 1, minWidth: 0 }}>
-          <Text variant="title" numeric>{shown(s.v)}</Text>
-          <Text variant="caption" tone="muted">{s.l}</Text>
-          {s.plan ? <Text variant="caption" tone="muted" numeric>{s.plan}</Text> : null}
+          <Text variant="t20" numeric>{shown(s.v)}</Text>
+          <Text variant="t12" tone="muted">{s.l}</Text>
+          {s.plan ? <Text variant="t12" tone="muted" numeric>{s.plan}</Text> : null}
         </View>
       ))}
     </View>
@@ -62,11 +62,11 @@ function Actions({ share, coach, onShare, onAsk }: { share: boolean; coach: bool
   const row = fontScale < WRAP_AT;
   return (
     <View style={{ flexDirection: row ? 'row' : 'column', gap: 10 }}>
-      {share ? <Button kind="accent" full={row} label="Share this run" icon="share" onPress={onShare} /> : null}
+      {share ? <Button kind="primary" full={row} label="Share this run" icon="share" onPress={onShare} /> : null}
       {coach ? (
         // The only Coach thing on the screen, and only with the Coach on.
         <View testID="coach-ask" style={row ? { flexGrow: 1, flexBasis: 0, flexDirection: 'row' } : undefined}>
-          <Button kind="tonal" full={row} label="Ask the coach" onPress={onAsk} />
+          <Button kind="secondary" full={row} label="Ask the coach" onPress={onAsk} />
         </View>
       ) : null}
     </View>
@@ -84,7 +84,7 @@ function Detail({ d, coach, onShare, onAsk }: { d: RunDetail; coach: boolean; on
   return (
     <>
       <Header d={d} />
-      <Text testID="verdict" variant="headline" numeric>{d.verdict}</Text>
+      <Text testID="verdict" variant="t15" weight="semibold" numeric>{d.verdict}</Text>
       {d.stats.length ? <StatRow stats={d.stats} /> : null}
       {rows ? (
         <View testID="planned-and-run" style={{ gap: 10 }}>
@@ -92,7 +92,7 @@ function Detail({ d, coach, onShare, onAsk }: { d: RunDetail; coach: boolean; on
           {chart ? <PlannedChart chart={chart} token={token} /> : null}
           <StepTable d={d} rows={rows} />
         </View>
-      ) : d.alignment?.note ? <Text testID="alignment-note" variant="footnote" tone="muted">{d.alignment.note}</Text> : null}
+      ) : d.alignment?.note ? <Text testID="alignment-note" variant="t12" tone="muted">{d.alignment.note}</Text> : null}
       {view === 'easy' && d.easy_check ? <EasyCheck card={d.easy_check} /> : null}
       {view === 'easy' && d.easy_trend ? <EasyTrendNote trend={d.easy_trend} /> : null}
       {d.insights?.length ? <RepInsights items={d.insights} /> : null}
@@ -111,13 +111,13 @@ function Older({ res }: { res: RunResponse }) {
     <>
       <View testID="run-header" style={{ gap: 6 }}>
         {res.type && res.typeLabel ? <TypeChip type={res.type} label={res.typeLabel} /> : null}
-        <Text variant="title" accessibilityRole="header">{shown(res.title)}</Text>
-        {res.when ? <Text variant="footnote" tone="muted" numeric>{res.when}</Text> : null}
+        <Text variant="t20" accessibilityRole="header">{shown(res.title)}</Text>
+        {res.when ? <Text variant="t12" tone="muted" numeric>{res.when}</Text> : null}
       </View>
       <StatRow stats={tiles} />
       <Card testID="run-older" style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
         <Icon name="info" tone="muted" />
-        <Text variant="subhead" tone="text2" style={{ flex: 1 }}>The full run analysis isn’t available yet.</Text>
+        <Text variant="t15" tone="text2" style={{ flex: 1 }}>The full run analysis isn’t available yet.</Text>
       </Card>
     </>
   );

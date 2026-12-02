@@ -58,7 +58,7 @@ function Probe() { queue = useWatch(); return null; }
 
 function app(store: Store, { flags = DEFAULT_FLAGS, garmin = new FakeGarmin(), fetcher = offline }: { flags?: Flags; garmin?: FakeGarmin; fetcher?: () => Promise<Entitlement> } = {}) {
   const Root = ({ children }: { children?: ReactNode }) => (
-    <ThemeProvider initial="dark">
+    <ThemeProvider>
       <FlagsProvider initial={flags}>
         <EntitlementsProvider store={store} fetcher={fetcher} verify={async () => null}>
           <WatchProvider transport={garmin} store={memoryStore()} auto={false} pollEveryMs={0}>

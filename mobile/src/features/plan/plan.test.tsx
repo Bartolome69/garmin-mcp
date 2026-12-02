@@ -7,7 +7,7 @@ import { Platform, processColor, StyleSheet, Text as RNText } from 'react-native
 import { DEFAULT_FLAGS } from '../../flags/flags';
 import { FlagsProvider } from '../../flags/FlagsProvider';
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../theme/calm';
 import { PERSONA_PLAN, PERSONA_PLAN_COACH, PERSONA_PLAN_PLUS } from '../../testing/persona/plan';
 import { samplePlanVM } from '../sample/planVM';
 import { findSession, numbersOf, weekIndexOf, type PlanVM } from './model';
@@ -19,6 +19,8 @@ import type { Pending } from './PlanProvider';
 import { memoryStore } from '../watch/store';
 import { FakeGarmin } from '../watch/transport';
 import { WatchProvider } from '../watch/WatchProvider';
+import { derived as makeDerived } from '../../theme/derived';
+const derived = makeDerived();
 
 const os = Platform.OS;
 const actions = (): PlanActions => ({
@@ -26,10 +28,10 @@ const actions = (): PlanActions => ({
   life: jest.fn(), newWorkout: jest.fn(), refresh: jest.fn(), trim: jest.fn(), plus: jest.fn(), change: jest.fn(),
 });
 
-async function draw(vm: PlanVM, { scheme = 'dark' as 'dark' | 'light', tab = 'Week' as PlanTab, brand = true, plus = false,
+async function draw(vm: PlanVM, { tab = 'Week' as PlanTab, brand = true, plus = false,
   pending = null as Pending | null, proposalText = null as string | null, a = actions(), index = weekIndexOf(vm, vm.currentWeek) } = {}) {
   const utils = await render(
-    <ThemeProvider initial={scheme}>
+    <ThemeProvider>
       <PlanView vm={vm} tab={tab} onTab={jest.fn()} shown={vm.weeks[index].start} onShown={jest.fn()} pending={pending} proposalText={proposalText}
         plus={plus} brand={brand} fresh={{ stale: false, label: '07:02' }} refreshing={false} width={390} actions={a} />
     </ThemeProvider>,
@@ -38,14 +40,14 @@ async function draw(vm: PlanVM, { scheme = 'dark' as 'dark' | 'light', tab = 'We
 }
 
 // `adjust` is the flag session_adjust: the Easier / Harder row is out of the screen unless it is on (milestone 14).
-async function drawSession(id: string, { coach = false, scheme = 'dark' as 'dark' | 'light', vm = PERSONA_PLAN, adjust = true } = {}) {
+async function drawSession(id: string, { coach = false, vm = PERSONA_PLAN, adjust = true } = {}) {
   const send = jest.fn(), move = jest.fn(), swap = jest.fn(), skip = jest.fn(), resend = jest.fn(), remove = jest.fn(), trouble = jest.fn();
   function Harness() {
     const [step, setStep] = require('react').useState(0);
     return <SessionDetailView session={findSession(vm, id)!} basis={vm.basis} coach={coach} step={step} onStep={setStep} adjust={adjust}
       actions={{ send, move, swap, skip, resend, remove, trouble }} />;
   }
-  const utils = await render(<ThemeProvider initial={scheme}><Harness /></ThemeProvider>);
+  const utils = await render(<ThemeProvider><Harness /></ThemeProvider>);
   return { ...utils, send, move };
 }
 
@@ -62,18 +64,18 @@ const nodes = (tree: unknown): Node[] => {
   return out;
 };
 /** The red fills: none on Plan (red is for destructive actions only). */
-const brandFills = (tree: unknown, scheme: 'dark' | 'light') =>
-  nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].brand).length;
-const accentFills = (tree: unknown, scheme: 'dark' | 'light') =>
-  nodes(tree).filter((n) => n.props.accessibilityRole === 'button' && StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].accent).length;
+const brandFills = (tree: unknown, _scheme: 'dark' | 'light') =>
+  nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors.dangerFill).length;
+const accentFills = (tree: unknown, _scheme: 'dark' | 'light') =>
+  nodes(tree).filter((n) => n.props.accessibilityRole === 'button' && StyleSheet.flatten(n.props.style)?.backgroundColor === colors.accent).length;
 const texts = (tree: unknown) => nodes(tree).filter((n) => n.type === 'Text')
   .flatMap((n) => (n.children ?? []).filter((c): c is string => typeof c === 'string' && c.trim() !== ''));
 
 const WEEK4 = PERSONA_PLAN.weeks[1];
 
-describe.each(['dark', 'light'] as const)(`Plan · Week on ${os}, %s`, (scheme) => {
+describe.each(['dark'] as const)(`Plan · Week on ${os}, %s`, (scheme) => {
   it('draws "Week 4 of 25 · Base", its summary and seven rows', async () => {
-    await draw(PERSONA_PLAN, { scheme });
+    await draw(PERSONA_PLAN, {});
     expect(screen.getByTestId('week-title')).toHaveTextContent('Week 4 of 25 · Base');
     expect(screen.getByTestId('week-summary')).toHaveTextContent('23 to 29 Nov · 28 of 54 km · 3 of 6 done');
     const page = within(screen.getByTestId('week-2026-11-23'));
@@ -83,20 +85,20 @@ describe.each(['dark', 'light'] as const)(`Plan · Week on ${os}, %s`, (scheme) 
   });
 
   it('status icons are distinct shapes with words: Done, On your watch', async () => {
-    await draw(PERSONA_PLAN, { scheme });
+    await draw(PERSONA_PLAN, {});
     const page = within(screen.getByTestId('week-2026-11-23'));
     expect(page.getAllByLabelText('Done')).toHaveLength(4);
     expect(page.getAllByLabelText('On your watch')).toHaveLength(3);
   });
 
-  // Milestone 14: today is the sunken row with its date bolder in the text colour; red is for destructive actions only.
-  it("today's row is on the sunken tone with its date bold in the text colour, never red, and not a fill", async () => {
-    const { toJSON } = await draw(PERSONA_PLAN, { scheme });
+  // Milestone 14: today is the quiet-fill row with its date bolder in the text colour; red is for destructive actions only.
+  it("today's row is on the quiet fill with its date bold in the text colour, never red, and not a fill", async () => {
+    const { toJSON } = await draw(PERSONA_PLAN, {});
     const row = screen.getByTestId('row-2026-11-27-tempo');
-    expect(StyleSheet.flatten(row.props.style).backgroundColor).toBe(colors[scheme].sunken);
+    expect(StyleSheet.flatten(row.props.style).backgroundColor).toBe(derived.band);
     const date = within(row).getByText('27');
-    expect(StyleSheet.flatten(date.props.style)).toMatchObject({ color: colors[scheme].text, fontWeight: '700' });
-    expect(StyleSheet.flatten(within(row).getByText('FRI').props.style)).toMatchObject({ color: colors[scheme].text, fontWeight: '700' });
+    expect(StyleSheet.flatten(date.props.style)).toMatchObject({ color: colors.text, fontWeight: '700' });
+    expect(StyleSheet.flatten(within(row).getByText('FRI').props.style)).toMatchObject({ color: colors.text, fontWeight: '700' });
     const other = within(screen.getByTestId('row-2026-11-28-strength')).getByText('28');
     expect(StyleSheet.flatten(other.props.style).fontWeight).not.toBe('700');
     // Red is for destruction: the one primary here is the accent (the FAB on Android, the button on iOS), and no brand fill at rest.
@@ -105,13 +107,13 @@ describe.each(['dark', 'light'] as const)(`Plan · Week on ${os}, %s`, (scheme) 
   });
 
   it('rows read as one sentence for screen readers', async () => {
-    await draw(PERSONA_PLAN, { scheme });
+    await draw(PERSONA_PLAN, {});
     expect(screen.getByLabelText('Fri 27, today, 3 × 2 km at threshold, Tempo · 10 km · 4:23–4:28 per km, On your watch')).toBeTruthy();
     // The next week's page is drawn beside this one but hidden from screen readers (its days
     // would be read under this week's heading) until it's the week on screen.
     expect(screen.queryByLabelText('Mon 30, Rest day, Rest · Recovery')).toBeNull();
     expect(screen.getByLabelText('Mon 30, Rest day, Rest · Recovery', { includeHiddenElements: true })).toBeTruthy();
-    await draw(PERSONA_PLAN, { scheme, index: weekIndexOf(PERSONA_PLAN, PERSONA_PLAN.currentWeek) + 1 });
+    await draw(PERSONA_PLAN, { index: weekIndexOf(PERSONA_PLAN, PERSONA_PLAN.currentWeek) + 1 });
     expect(screen.getByLabelText('Mon 30, Rest day, Rest · Recovery')).toBeTruthy();
     expect(screen.getByLabelText('Tue 1, 8 km easy, Easy · 8 km · 5:27–6:10 per km, Not on your watch')).toBeTruthy();
     expect(screen.queryByLabelText(/^Fri 27, today/)).toBeNull();
@@ -129,12 +131,12 @@ describe(`Plan on ${os}: the platform's controls`, () => {
     });
 
     it('"New workout" is the accent, not the brand red, in dark and light, with the accent\'s label on it; behind a sheet or a waiting move it has no fill', async () => {
-      for (const scheme of ['dark', 'light'] as const) {
-        await draw(PERSONA_PLAN, { scheme });
+      for (const _scheme of ['dark'] as const) {
+        await draw(PERSONA_PLAN, {});
         const button = StyleSheet.flatten(screen.getByTestId('button-New workout').props.style as object) as Record<string, unknown>;
-        expect(button).toMatchObject({ backgroundColor: colors[scheme].accent, borderColor: colors[scheme].accent, minHeight: 48, borderRadius: 12 });
-        expect(button.backgroundColor).not.toBe(colors[scheme].brand);
-        expect(StyleSheet.flatten(within(screen.getByTestId('button-New workout')).getByText('New workout').props.style)).toMatchObject({ color: colors[scheme].onAccent });
+        expect(button).toMatchObject({ backgroundColor: colors.accent, borderColor: colors.accent, minHeight: 48, borderRadius: 12 });
+        expect(button.backgroundColor).not.toBe(colors.dangerFill);
+        expect(StyleSheet.flatten(within(screen.getByTestId('button-New workout')).getByText('New workout').props.style)).toMatchObject({ color: colors.onAccent });
         expect(screen.getByTestId('button-Life happened')).toBeTruthy();
         await screen.unmount();
       }
@@ -145,7 +147,7 @@ describe(`Plan on ${os}: the platform's controls`, () => {
       // The waiting move's banner button ("Review and send") is the screen's one accent; New workout steps aside, so never two.
       expect(StyleSheet.flatten(screen.getByTestId('button-New workout').props.style)).toMatchObject({ backgroundColor: 'transparent' });
       expect(accentFills(waiting.toJSON(), 'dark')).toBe(1);
-      expect(StyleSheet.flatten(screen.getByTestId('button-Review and send').props.style)).toMatchObject({ backgroundColor: colors.dark.accent });
+      expect(StyleSheet.flatten(screen.getByTestId('button-Review and send').props.style)).toMatchObject({ backgroundColor: colors.accent });
       expect(brandFills(waiting.toJSON(), 'dark')).toBe(0);
     });
   } else {
@@ -155,19 +157,16 @@ describe(`Plan on ${os}: the platform's controls`, () => {
       expect(screen.getByRole('tab', { selected: true })).toBe(screen.getByTestId('plan-tab-Week'));
       expect(screen.queryByTestId('button-New workout')).toBeNull();
       const fab = screen.getByTestId('fab-New workout');
-      expect(StyleSheet.flatten(fab.props.style).backgroundColor).toBe(colors.dark.accent);
-      expect(StyleSheet.flatten(fab.props.style).backgroundColor).not.toBe(colors.dark.brand);
+      expect(StyleSheet.flatten(fab.props.style).backgroundColor).toBe(colors.accent);
+      expect(StyleSheet.flatten(fab.props.style).backgroundColor).not.toBe(colors.dangerFill);
       expect(brandFills(toJSON(), 'dark')).toBe(0);
       expect(accentFills(toJSON(), 'dark')).toBe(1);
-      expect(StyleSheet.flatten(within(fab).getByText('New workout').props.style)).toMatchObject({ color: colors.dark.onAccent });
+      expect(StyleSheet.flatten(within(fab).getByText('New workout').props.style)).toMatchObject({ color: colors.onAccent });
       await fireEvent.press(fab);
       expect(a.newWorkout).toHaveBeenCalled();
-      const light = await draw(PERSONA_PLAN, { scheme: 'light' });
-      expect(StyleSheet.flatten(screen.getByTestId('fab-New workout').props.style).backgroundColor).toBe(colors.light.accent);
-      expect(accentFills(light.toJSON(), 'light')).toBe(1);
       const behind = await draw(PERSONA_PLAN, { brand: false });
       expect(accentFills(behind.toJSON(), 'dark')).toBe(0);
-      expect(StyleSheet.flatten(screen.getByTestId('fab-New workout').props.style).backgroundColor).toBe(colors.dark.sunken);
+      expect(StyleSheet.flatten(screen.getByTestId('fab-New workout').props.style).backgroundColor).toBe(derived.band);
     });
 
     it('no FAB on Block or Trends', async () => {
@@ -179,7 +178,7 @@ describe(`Plan on ${os}: the platform's controls`, () => {
   it('the chevrons, and "Back to this week" from another week', async () => {
     const onIndex = jest.fn();
     await render(
-      <ThemeProvider initial="dark">
+      <ThemeProvider>
         <PlanView vm={PERSONA_PLAN} tab="Week" onTab={jest.fn()} shown={PERSONA_PLAN.weeks[2].start} onShown={onIndex} pending={null} proposalText={null}
           plus={false} brand fresh={null} refreshing={false} width={390} actions={actions()} />
       </ThemeProvider>,
@@ -312,7 +311,7 @@ describe(`Plan · Block and Trends on ${os}`, () => {
     expect(screen.getByLabelText(/^Build, weeks 9 to 17, 28 Dec to 28 Feb, /)).toBeTruthy();
     // Neutral: the timeline is the text colour in steps, with the one accent on this week, never a session colour.
     const fills = new Set(nodes(toJSON()).filter((n) => /^timeline-week-/.test(n.props.testID ?? '')).map((n) => StyleSheet.flatten(n.props.style).backgroundColor));
-    expect([...fills].sort()).toEqual([colors.dark.accent, colors.dark.text].sort());
+    expect([...fills].sort()).toEqual([colors.accent, colors.text].sort());
   });
 
   it('Trends (Free): load chart with the band, the week over it in warning with "Trim week 7", the prediction, and a locked trend', async () => {
@@ -321,11 +320,11 @@ describe(`Plan · Block and Trends on ${os}`, () => {
     // react-native-svg hands the native side processed colours.
     const paint = (c: string) => ({ type: 0, payload: processColor(c) });
     const bar = (starts: string) => screen.getByTestId(`load-${starts}`).props;
-    expect(bar('2026-12-14').fill).toEqual(paint(colors.dark.warning));
+    expect(bar('2026-12-14').fill).toEqual(paint(colors.warn));
     expect(bar('2026-12-07').fill).toBeFalsy(); // planned: no fill,
-    expect(bar('2026-12-07').stroke).toEqual(paint(colors.dark.text)); // a dashed outline
+    expect(bar('2026-12-07').stroke).toEqual(paint(colors.text)); // a dashed outline
     expect(bar('2026-12-07').strokeDasharray).toBeTruthy();
-    expect(bar('2026-11-16').fill).toEqual(paint(colors.dark.text)); // done: solid
+    expect(bar('2026-11-16').fill).toEqual(paint(colors.text)); // done: solid
     expect(screen.getByText('Week 7 is 18% above your target band.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('trim'));
     expect(a.trim).toHaveBeenCalled();
@@ -409,7 +408,7 @@ describe(`Session detail on ${os}`, () => {
     expect(screen.getByTestId('button-Skip')).toBeTruthy();
     expect(accentFills(toJSON(), 'dark')).toBe(1);
     expect(brandFills(toJSON(), 'dark')).toBe(0);
-    expect(StyleSheet.flatten(screen.getByTestId('button-Send to watch').props.style).backgroundColor).toBe(colors.dark.accent);
+    expect(StyleSheet.flatten(screen.getByTestId('button-Send to watch').props.style).backgroundColor).toBe(colors.accent);
   });
 
   it('Coach on adds one card on why this session, and nothing else changes', async () => {
@@ -470,7 +469,7 @@ describe(`"Trim week N" is for the runner's own edits, on ${os}`, () => {
     // A planned week is an outline in the text colour; over the band it would be filled in warning.
     const bar = screen.getByTestId('load-2026-12-14').props;
     expect(bar.fill).toBeFalsy();
-    expect(bar.stroke).toEqual(paint(colors.dark.text));
+    expect(bar.stroke).toEqual(paint(colors.text));
   });
 
   it('a server that doesn\'t say which weeks were edited: its own Trim stands', async () => {

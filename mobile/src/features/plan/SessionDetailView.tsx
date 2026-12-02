@@ -60,7 +60,7 @@ export function SessionDetailView({ session, basis, coach, step, onStep, adjust 
   brand?: boolean;
   actions: SessionActions;
 }) {
-  const { colors } = useTheme();
+  const { colors, derived } = useTheme();
   const d = session.detail;
   const adjusted = stepLabel(step);
   const coachNote = coach ? coachText(d?.coachNote) : null;
@@ -72,19 +72,19 @@ export function SessionDetailView({ session, basis, coach, step, onStep, adjust 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <TypeChip type={session.type} label={session.typeLabel} />
           {actions.share && !session.done && session.type !== 'rest' && isUpcoming(session.date, localToday()) ? (
-            <Button label="Share" small kind="tonal" icon="share" testID="share-session" onPress={actions.share}
+            <Button label="Share" small kind="secondary" icon="share" testID="share-session" onPress={actions.share}
               accessibilityLabel={`Share this ${noun(session.type)} as an image`} />
           ) : null}
         </View>
-        <Text variant="title" accessibilityRole="header" numeric>{session.title}</Text>
-        <Text variant="footnote" tone="muted" numeric>{d?.meta ?? session.sub}</Text>
+        <Text variant="t20" accessibilityRole="header" numeric>{session.title}</Text>
+        <Text variant="t12" tone="muted" numeric>{d?.meta ?? session.sub}</Text>
       </View>
       {d ? <StructureBar parts={d.structure} type={session.type} legend={d.legend} /> : null}
       {d ? <StepsCard steps={d.steps} type={session.type} basis={basis} step={step} /> : null}
       {adjust && d?.adjustable && basis && !adjusting ? (
         <View testID="adjust" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, paddingLeft: 12, borderRadius: 12,
-          backgroundColor: colors.sunken, flexWrap: 'wrap' }}>
-          <Text variant="footnote" style={{ flex: 1, minWidth: 160 }} numeric>
+          backgroundColor: derived.band, flexWrap: 'wrap' }}>
+          <Text variant="t12" style={{ flex: 1, minWidth: 160 }} numeric>
             {paces(basis.raceKm, basis.raceSeconds, { raceDate: basis.raceDate }).basis}{adjusted ? ` · ${adjusted}` : ''}
           </Text>
           <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -107,9 +107,9 @@ export function SessionDetailView({ session, basis, coach, step, onStep, adjust 
       {/* The Coach comes last (milestone 12 review): turning it on adds this block and moves
           nothing above it, so the 10-rep session still fits on one screen with the Coach on. */}
       {coachNote ? (
-        <View testID="coach-note" style={{ gap: 6, padding: 14, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline }}>
-          <Text variant="kicker" accessibilityRole="header" tone="muted">Coach · why this session</Text>
-          <Text variant="coach">{coachNote}</Text>
+        <View testID="coach-note" style={{ gap: 6, padding: 14, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
+          <Text variant="label" accessibilityRole="header" tone="muted">Coach · why this session</Text>
+          <Text variant="t15">{coachNote}</Text>
           {actions.ask ? <Button label="Ask about this session" small onPress={actions.ask} style={{ alignSelf: 'flex-start' }} /> : null}
         </View>
       ) : coach && actions.ask ? (

@@ -26,16 +26,17 @@ import {
   DISTANCES, EXPERIENCE, WEEKLY, goalValid, parseRaceDate, raceName, raceSeconds,
   type Experience, type Goal, type Landing, type PaceResult, type Reveal, type Weekly,
 } from './model';
+import { tones } from '../../theme/calm';
 
 function Step({ kicker, title, sub, children, footer, testID }: { kicker?: string; title: string; sub?: string; children: ReactNode; footer?: ReactNode; testID: string }) {
   const { colors } = useTheme();
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...READABLE, padding: 20, paddingTop: 24, gap: 12 }}>
-        {kicker ? <Text variant="kicker" tone="muted">{kicker}</Text> : null}
+        {kicker ? <Text variant="label" tone="muted">{kicker}</Text> : null}
         {/* Capped at 1.5: at the largest text sizes a long word ("September") in a large title is wider than the screen. */}
-        <Text variant="largeTitle" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{title}</Text>
-        {sub ? <Text variant="body" tone="muted">{sub}</Text> : null}
+        <Text variant="t28" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{title}</Text>
+        {sub ? <Text variant="t15" tone="muted">{sub}</Text> : null}
         {children}
       </ScrollView>
       {footer ? <View style={{ padding: 20, paddingBottom: 36, gap: 8 }}>{footer}</View> : null}
@@ -49,20 +50,20 @@ function Chip({ label, on, onPress, testID }: { label: string; on: boolean; onPr
     <Pressable testID={testID} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={onPress} style={{ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, justifyContent: 'center' }}>
       <View style={{ minHeight: 34, minWidth: MIN_TOUCH, alignItems: 'center', paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: on ? colors.text : 'transparent',
         borderWidth: 1, borderColor: on ? colors.text : colors.muted }}>
-        <Text variant="subhead" tone={on ? 'bg' : 'text'} style={{ fontWeight: '600' }}>{label}</Text>
+        <Text variant="t15" tone={on ? 'bg' : 'text'} style={{ fontWeight: '600' }}>{label}</Text>
       </View>
     </Pressable>
   );
 }
 
 function Field({ label, value, onChange, placeholder, testID, hint }: { label: string; value: string; onChange: (t: string) => void; placeholder: string; testID: string; hint?: string }) {
-  const { colors } = useTheme();
+  const { colors, derived } = useTheme();
   return (
     <View style={{ gap: 4 }}>
-      <Text variant="footnote" tone="muted">{label}</Text>
+      <Text variant="t12" tone="muted">{label}</Text>
       <TextInput testID={testID} accessibilityLabel={label} accessibilityHint={hint} value={value} onChangeText={onChange} placeholder={placeholder}
         placeholderTextColor={colors.muted} autoCorrect={false}
-        style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.sunken, color: colors.text, fontSize: 17 }} />
+        style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: derived.band, color: colors.text, fontSize: 15 }} />
     </View>
   );
 }
@@ -71,8 +72,8 @@ function Field({ label, value, onChange, placeholder, testID, hint }: { label: s
 function Problem({ testID, children, live = true }: { testID: string; children: string; live?: boolean }) {
   return (
     <View testID={testID} accessible accessibilityLiveRegion={live ? 'polite' : undefined} accessibilityLabel={children} style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
-      <Icon name="error" tone="warning" />
-      <Text variant="footnote" tone="warning" style={{ flex: 1 }}>{children}</Text>
+      <Icon name="error" tone="warn" />
+      <Text variant="t12" tone="warn" style={{ flex: 1 }}>{children}</Text>
     </View>
   );
 }
@@ -87,40 +88,40 @@ export function Welcome({ brand, onTry, onSetUp, onSignIn, signingIn = false, si
   /** Sign in was tapped: Garmin's page is open, and "I've signed in" checks for the account. */
   signingIn?: boolean; signInProblem?: string | null; onSignedIn?: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, derived } = useTheme();
   return (
     <ScrollView testID="welcome" style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ ...READABLE, flexGrow: 1, padding: 24, paddingTop: 72, paddingBottom: 40, gap: 24, justifyContent: 'space-between' }}>
       <View style={{ gap: 18 }}>
         {/* The mark: decoration, so it doesn't grow with the text and isn't read out. */}
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-          style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: colors.sunken, alignItems: 'center', justifyContent: 'center' }}>
-          <Text variant="largeTitle" tone="text" maxFontSizeMultiplier={1} style={{ fontWeight: '800' }}>D</Text>
+          style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: derived.band, alignItems: 'center', justifyContent: 'center' }}>
+          <Text variant="t28" tone="text" maxFontSizeMultiplier={1} style={{ fontWeight: '800' }}>D</Text>
         </View>
-        <Text variant="largeTitle" accessibilityRole="header">{'Plan the run.\nSend it to your watch.'}</Text>
-        <Text variant="body" tone="muted">Pick a session, tune it and see the steps. No account needed to try.</Text>
+        <Text variant="t28" accessibilityRole="header">{'Plan the run.\nSend it to your watch.'}</Text>
+        <Text variant="t15" tone="muted">Pick a session, tune it and see the steps. No account needed to try.</Text>
         <Card style={{ gap: 8 }} testID="welcome-example">
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <TypeChip type="tempo" label="Tempo" />
-            <Text variant="footnote" tone="muted">example</Text>
+            <Text variant="t12" tone="muted">example</Text>
           </View>
-          <Text variant="headline">5 × 1 km at threshold, 2 min jog</Text>
+          <Text variant="t15" weight="semibold">5 × 1 km at threshold, 2 min jog</Text>
           <StructureBar type="tempo" parts={[{ part: 'wu', weight: 10 }, ...Array.from({ length: 5 }, (_, i) => [{ part: 'work' as const, weight: 4.4 }, ...(i < 4 ? [{ part: 'rec' as const, weight: 2 }] : [])]).flat(), { part: 'cd', weight: 10 }]} legend={[]}
             label="Session structure: Warm-up, 5 × 1 km with 2 min jog between, Cool-down" />
         </Card>
       </View>
       <View style={{ gap: 10 }}>
-        <Button label="Try the workout editor" kind="accent" brand={brand} onPress={onTry} />
+        <Button label="Try the workout editor" kind="primary" brand={brand} onPress={onTry} />
         <Button label="Set up my plan" onPress={onSetUp} />
         <Pressable testID="sign-in" accessibilityRole="button" onPress={onSignIn} style={{ minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' }}>
-          <Text variant="headline">Sign in</Text>
+          <Text variant="t15" weight="semibold">Sign in</Text>
         </Pressable>
         {signingIn ? (
           <View testID="signing-in" style={{ gap: 8 }}>
-            <Text variant="footnote" tone="muted" style={{ textAlign: 'center' }}>Sign in on Garmin’s page, then come back here.</Text>
+            <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>Sign in on Garmin’s page, then come back here.</Text>
             <Button label="I’ve signed in" onPress={onSignedIn} />
             {signInProblem ? <Problem testID="sign-in-problem">{signInProblem}</Problem> : null}
-            <Text variant="footnote" tone="muted" style={{ textAlign: 'center' }}>{INDEPENDENT}</Text>
+            <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>{INDEPENDENT}</Text>
           </View>
         ) : null}
       </View>
@@ -132,9 +133,9 @@ export function Welcome({ brand, onTry, onSetUp, onSignIn, signingIn = false, si
 export function TryCard({ brand, onCreate }: { brand: boolean; onCreate: () => void }) {
   return (
     <Card testID="try-card" style={{ gap: 8 }}>
-      <Text variant="headline">Like it? Make a plan that goes to your watch.</Text>
-      <Text variant="footnote" tone="muted">A free account and a watch connection. Sending is always free. This try isn’t saved.</Text>
-      <Button label="Create free account" kind="accent" brand={brand} onPress={onCreate} />
+      <Text variant="t15" weight="semibold">Like it? Make a plan that goes to your watch.</Text>
+      <Text variant="t12" tone="muted">A free account and a watch connection. Sending is always free. This try isn’t saved.</Text>
+      <Button label="Create free account" kind="primary" brand={brand} onPress={onCreate} />
     </Card>
   );
 }
@@ -164,17 +165,17 @@ export function GoalStep({ initial, today, brand, onContinue }: { initial: Goal 
     <Pressable testID={`goal-${k}`} accessibilityRole="radio" accessibilityState={{ selected: kind === k }} accessibilityLabel={`${title}. ${sub}`}
       onPress={() => setKind(k)}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: MIN_TOUCH, borderRadius: 16, backgroundColor: colors.surface,
-        borderWidth: 1, borderColor: kind === k ? colors.text : colors.hairline }}>
+        borderWidth: 1, borderColor: kind === k ? colors.text : colors.line }}>
       <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: kind === k ? colors.text : colors.muted, backgroundColor: kind === k ? colors.text : 'transparent' }} />
       <View style={{ flex: 1 }}>
-        <Text variant="headline">{title}</Text>
-        <Text variant="footnote" tone="muted">{sub}</Text>
+        <Text variant="t15" weight="semibold">{title}</Text>
+        <Text variant="t12" tone="muted">{sub}</Text>
       </View>
     </Pressable>
   );
   return (
     <Step testID="ob-goal" kicker="Step 1 of 3" title="What are you training for?"
-      footer={<Button label="Continue" kind="accent" brand={brand} disabled={!goalValid(goal, today)} onPress={() => onContinue(goal)} />}>
+      footer={<Button label="Continue" kind="primary" brand={brand} disabled={!goalValid(goal, today)} onPress={() => onContinue(goal)} />}>
       <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
         {choice('race', 'A race', 'Name, date and a target if you have one')}
         {choice('fit', 'Just get fitter', 'Steady weeks, no race date')}
@@ -183,13 +184,13 @@ export function GoalStep({ initial, today, brand, onContinue }: { initial: Goal 
         <Card style={{ gap: 12 }}>
           <Field testID="race-name" label="Race" value={name} onChange={setName} placeholder="London Marathon" />
           <View style={{ gap: 4 }}>
-            <Text variant="footnote" tone="muted">Distance</Text>
+            <Text variant="t12" tone="muted">Distance</Text>
             <View accessibilityRole="radiogroup" accessibilityLabel="Distance" style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
               {DISTANCES.map((d) => <Chip key={d.label} testID={`distance-${d.label}`} label={d.label} on={km === d.km} onPress={() => setKm(d.km)} />)}
             </View>
           </View>
           <Field testID="race-date" label="Date" value={dateText} onChange={setDateText} placeholder="25 Apr 2027" hint="Day, month and year" />
-          {date && !dateProblem ? <Text testID="race-date-read" variant="footnote" tone="muted">{longDate(date)}</Text> : null}
+          {date && !dateProblem ? <Text testID="race-date-read" variant="t12" tone="muted">{longDate(date)}</Text> : null}
           {dateProblem ? <Problem testID="date-problem">{dateProblem}</Problem> : null}
           <Field testID="race-target" label="Target, optional" value={target} onChange={setTarget} placeholder={long ? '3:15' : '45:00'}
             hint={long ? 'Hours and minutes' : 'Minutes and seconds'} />
@@ -223,23 +224,23 @@ export function PacesStep({ brand, busy, connected, problem, onImport, onQuestio
       <Card style={{ gap: 8, borderWidth: 1, borderColor: colors.text }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
           <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, justifyContent: 'center', overflow: 'hidden' }}>
-            <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: colors.success, opacity: 0.18 }} />
-            <Text variant="caption" tone="success" style={{ fontWeight: '700' }}>Recommended</Text>
+            <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: colors.good, opacity: 0.18 }} />
+            <Text variant="t12" tone="good" style={{ fontWeight: '700' }}>Recommended</Text>
           </View>
-          <Text variant="footnote" tone="muted">about 20 seconds</Text>
+          <Text variant="t12" tone="muted">about 20 seconds</Text>
         </View>
-        <Text variant="title">Import my recent runs from my watch</Text>
-        <Text variant="footnote" tone="muted">Reads the last 12 weeks to set easy, threshold and race paces.</Text>
-        <Button label={busy ? 'Reading your runs…' : connected ? 'Import my runs' : 'Connect Garmin'} kind="accent" brand={brand} disabled={busy} onPress={onImport} />
+        <Text variant="t20">Import my recent runs from my watch</Text>
+        <Text variant="t12" tone="muted">Reads the last 12 weeks to set easy, threshold and race paces.</Text>
+        <Button label={busy ? 'Reading your runs…' : connected ? 'Import my runs' : 'Connect Garmin'} kind="primary" brand={brand} disabled={busy} onPress={onImport} />
         {problem ? <Problem testID="import-problem">{IMPORT_PROBLEM[problem]}</Problem> : null}
       </Card>
       <Pressable testID="questions" accessibilityRole="button" onPress={onQuestions}
-        style={{ gap: 6, padding: 16, minHeight: MIN_TOUCH, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline }}>
-        <Text variant="headline">Answer 4 questions instead</Text>
-        <Text variant="footnote" tone="muted">Experience, days a week, recent distance, a recent race</Text>
+        style={{ gap: 6, padding: 16, minHeight: MIN_TOUCH, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
+        <Text variant="t15" weight="semibold">Answer 4 questions instead</Text>
+        <Text variant="t12" tone="muted">Experience, days a week, recent distance, a recent race</Text>
       </Pressable>
-      <Text variant="footnote" tone="muted">Daash reads activities only for this. You can disconnect any time in You › Connections.</Text>
-      <Text testID="independent" variant="footnote" tone="muted">{INDEPENDENT}</Text>
+      <Text variant="t12" tone="muted">Daash reads activities only for this. You can disconnect any time in You › Connections.</Text>
+      <Text testID="independent" variant="t12" tone="muted">{INDEPENDENT}</Text>
     </Step>
   );
 }
@@ -255,19 +256,19 @@ export function QuestionsStep({ brand, onContinue }: { brand: boolean; onContinu
   const ready = !!(experience && days && weekly && raceOk);
   const group = (title: string, items: ReactNode) => (
     <Card style={{ gap: 6 }}>
-      <Text variant="headline">{title}</Text>
+      <Text variant="t15" weight="semibold">{title}</Text>
       <View accessibilityRole="radiogroup" accessibilityLabel={title} style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>{items}</View>
     </Card>
   );
   return (
     <Step testID="ob-questions" kicker="Step 2 of 3" title="How do you train?"
-      footer={<Button label="Continue" kind="accent" brand={brand} disabled={!ready}
+      footer={<Button label="Continue" kind="primary" brand={brand} disabled={!ready}
         onPress={() => onContinue({ experience: experience!, days: days!, weekly: weekly!, race: raceKm != null && secs != null ? { km: raceKm, secs } : null })} />}>
       {group('Experience', EXPERIENCE.map((e) => <Chip key={e.key} testID={`exp-${e.key}`} label={e.label} on={experience === e.key} onPress={() => setExperience(e.key)} />))}
       {group('Days a week', [3, 4, 5, 6, 7].map((d) => <Chip key={d} testID={`days-${d}`} label={String(d)} on={days === d} onPress={() => setDays(d)} />))}
       {group('A usual week lately', WEEKLY.map((w) => <Chip key={w.key} testID={`weekly-${w.key}`} label={w.label} on={weekly === w.key} onPress={() => setWeekly(w.key)} />))}
       <Card style={{ gap: 8 }}>
-        <Text variant="headline">A recent race, optional</Text>
+        <Text variant="t15" weight="semibold">A recent race, optional</Text>
         <View accessibilityRole="radiogroup" accessibilityLabel="A recent race" style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
           {DISTANCES.map((d) => <Chip key={d.label} testID={`qrace-${d.label}`} label={d.label} on={raceKm === d.km} onPress={() => setRaceKm(raceKm === d.km ? null : d.km)} />)}
         </View>
@@ -285,27 +286,27 @@ export function ResultStep({ result, device, brand, onAdjust, onRight }: { resul
       footer={(
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button label="Adjust" full onPress={onAdjust} />
-          <Button label="Looks right" kind="accent" brand={brand} full onPress={onRight} />
+          <Button label="Looks right" kind="primary" brand={brand} full onPress={onRight} />
         </View>
       )}>
-      <View style={{ borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline }}>
+      <View style={{ borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
         {/* Each row is stacked: the label, the value, then where it came from on a line of its own
             that wraps ("from your half marathon"). Sharing a line with the value cut it short. */}
         {result.rows.map((r, i) => (
           <View key={r.key} testID={`result-${r.key}`} accessible accessibilityLabel={`${r.label}, ${r.value.replace('–', ' to ')}, ${r.note}`}
-            style={{ gap: 2, padding: 14, borderTopWidth: i ? 1 : 0, borderTopColor: colors.hairline }}>
-            <Text variant="footnote" tone="muted">{r.label}</Text>
-            <Text variant="headline" numeric>{r.value}</Text>
-            <Text testID={`result-${r.key}-source`} variant="footnote" tone="muted">{r.note}</Text>
+            style={{ gap: 2, padding: 14, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
+            <Text variant="t12" tone="muted">{r.label}</Text>
+            <Text variant="t15" weight="semibold" numeric>{r.value}</Text>
+            <Text testID={`result-${r.key}-source`} variant="t12" tone="muted">{r.note}</Text>
           </View>
         ))}
       </View>
       {result.runs === 0 ? (
-        <Text testID="result-empty" variant="body" tone="muted">
+        <Text testID="result-empty" variant="t15" tone="muted">
           {`Nothing to read from the last 12 weeks, so these paces use a ${raceName(result.basis.raceKm)} of ${mmss(result.basis.raceSeconds)}. Adjust to answer 4 questions for paces closer to yours.`}
         </Text>
       ) : null}
-      {result.source === 'import' ? <Text testID="result-connection" variant="footnote" tone="muted">{`Connected to Garmin${device ? ` · ${device}` : ''}`}</Text> : null}
+      {result.source === 'import' ? <Text testID="result-connection" variant="t12" tone="muted">{`Connected to Garmin${device ? ` · ${device}` : ''}`}</Text> : null}
     </Step>
   );
 }
@@ -339,13 +340,13 @@ export function RevealView({ r, coach, brand, onSend }: { r: Reveal; coach: bool
   const coachNote = coach ? coachText(r.coachNote) : null;
   const big = (value: string, label: string, testID: string) => (
     <View testID={testID} accessible accessibilityLabel={`${label}, ${value}`} style={{ gap: 2 }}>
-      <Text variant="largeTitle" numeric style={{ fontWeight: '700' }}>{value}</Text>
-      <Text variant="footnote" tone="muted">{label}</Text>
+      <Text variant="t28" numeric style={{ fontWeight: '700' }}>{value}</Text>
+      <Text variant="t12" tone="muted">{label}</Text>
     </View>
   );
   return (
     <Step testID="ob-reveal" kicker={`Step 3 of 3 · ${w.kicker}`} title={w.title}
-      footer={<Button label="Send week 1 to my watch" kind="accent" brand={brand} onPress={onSend} />}>
+      footer={<Button label="Send week 1 to my watch" kind="primary" brand={brand} onPress={onSend} />}>
       <Card style={{ gap: 12 }}>
         <View testID="phases" accessible accessibilityRole="image" accessibilityLabel={`Phases: ${w.phases.map((p) => `${p.label} ${p.weeks} weeks`).join(', ')}`}
           style={{ gap: 8 }}>
@@ -357,8 +358,8 @@ export function RevealView({ r, coach, brand, onSend }: { r: Reveal; coach: bool
             {w.phases.map((p, i) => (
               <View key={p.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: colors.text, opacity: RAMP[i] ?? 1 }} />
-                <Text variant="footnote" style={{ fontWeight: '600' }}>{p.label}</Text>
-                <Text variant="caption" tone="muted">{`${p.weeks} wks`}</Text>
+                <Text variant="t12" style={{ fontWeight: '600' }}>{p.label}</Text>
+                <Text variant="t12" tone="muted">{`${p.weeks} wks`}</Text>
               </View>
             ))}
           </View>
@@ -370,26 +371,26 @@ export function RevealView({ r, coach, brand, onSend }: { r: Reveal; coach: bool
         </View>
       </Card>
       {/* The rule's line always shows (it carries numbers); the Coach adds its note to it, never replaces it. */}
-      <Text testID="because" variant="footnote" tone="muted">{r.because}</Text>
+      <Text testID="because" variant="t12" tone="muted">{r.because}</Text>
       {coachNote ? (
-        <View testID="coach-note" style={{ gap: 4, padding: 14, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline }}>
-          <Text variant="kicker" accessibilityRole="header" tone="muted">Coach · why this shape</Text>
-          <Text variant="coach">{coachNote}</Text>
+        <View testID="coach-note" style={{ gap: 4, padding: 14, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
+          <Text variant="label" accessibilityRole="header" tone="muted">Coach · why this shape</Text>
+          <Text variant="t15">{coachNote}</Text>
         </View>
       ) : null}
       <Card testID="week1" style={{ gap: 0, paddingVertical: 6 }}>
-        <Text variant="kicker" accessibilityRole="header" tone="muted" style={{ paddingVertical: 6 }}>Week 1</Text>
+        <Text variant="label" accessibilityRole="header" tone="muted" style={{ paddingVertical: 6 }}>Week 1</Text>
         {r.week1.map((s, i) => (
           <View key={s.id} accessible accessibilityLabel={`${s.dow} ${s.day}, ${s.title}, ${s.sub.replace('–', ' to ')}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, borderTopWidth: i ? 1 : 0, borderTopColor: colors.hairline }}>
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
             <View style={{ width: 34, alignItems: 'center' }}>
-              <Text variant="caption" tone="muted">{s.dow}</Text>
-              <Text variant="headline" numeric>{String(s.day)}</Text>
+              <Text variant="t12" tone="muted">{s.dow}</Text>
+              <Text variant="t15" weight="semibold" numeric>{String(s.day)}</Text>
             </View>
-            <View style={{ width: 4, alignSelf: 'stretch', marginVertical: 10, borderRadius: 2, backgroundColor: colors[TYPE_TOKEN[s.type]] }} />
+            <View style={{ width: 4, alignSelf: 'stretch', marginVertical: 10, borderRadius: 2, backgroundColor: tones[TYPE_TOKEN[s.type]] }} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text variant="subhead" style={{ fontWeight: '600' }} numeric>{s.title}</Text>
-              <Text variant="footnote" tone="muted" numeric>{s.sub}</Text>
+              <Text variant="t15" style={{ fontWeight: '600' }} numeric>{s.title}</Text>
+              <Text variant="t12" tone="muted" numeric>{s.sub}</Text>
             </View>
           </View>
         ))}
@@ -403,15 +404,15 @@ export function RevealWait({ failure, brand, onRetry, onConnect }: { failure: Fa
   const { colors } = useTheme();
   const body = (title: string, text: string, actions: ReactNode) => (
     <View testID="ob-reveal-wait" style={{ flex: 1, backgroundColor: colors.bg, padding: 20, paddingTop: 24, gap: 12 }}>
-      <Text variant="title" accessibilityRole="header">{title}</Text>
-      <Text variant="body" tone="muted">{text}</Text>
+      <Text variant="t20" accessibilityRole="header">{title}</Text>
+      <Text variant="t15" tone="muted">{text}</Text>
       {actions}
     </View>
   );
   if (failure === 'loading' || failure == null) {
     return (
       <View testID="ob-reveal-wait" accessible accessibilityLabel="Making your plan" accessibilityLiveRegion="polite" style={{ flex: 1, backgroundColor: colors.bg, padding: 20, paddingTop: 24, gap: 12 }}>
-        <Text variant="title">Making your plan…</Text>
+        <Text variant="t20">Making your plan…</Text>
         {[120, 64, 220].map((h, i) => <View key={i} style={{ height: h, borderRadius: 12, backgroundColor: colors.surface }} />)}
       </View>
     );
@@ -420,9 +421,9 @@ export function RevealWait({ failure, brand, onRetry, onConnect }: { failure: Fa
   if (failure === 'signedOut') {
     return body('Connect Garmin to make your plan', 'Your plan is kept with your account, and week 1 goes to your watch from there. You sign in on Garmin’s own page.', (
       <>
-        <Button label="Connect Garmin" kind="accent" brand={brand} onPress={onConnect} />
+        <Button label="Connect Garmin" kind="primary" brand={brand} onPress={onConnect} />
         <Button label="I’ve signed in" onPress={onRetry} />
-        <Text variant="footnote" tone="muted">{INDEPENDENT}</Text>
+        <Text variant="t12" tone="muted">{INDEPENDENT}</Text>
       </>
     ));
   }
@@ -431,9 +432,9 @@ export function RevealWait({ failure, brand, onRetry, onConnect }: { failure: Fa
     const w = FAILURE_WORDS.reconnect;
     return body(w.title(''), 'Garmin needs you to sign in again before your plan is made. Your answers are kept.', (
       <>
-        <Button label={w.action} kind="accent" brand={brand} onPress={onConnect} />
+        <Button label={w.action} kind="primary" brand={brand} onPress={onConnect} />
         <Button label="I’ve signed in" onPress={onRetry} />
-        <Text variant="footnote" tone="muted">{INDEPENDENT}</Text>
+        <Text variant="t12" tone="muted">{INDEPENDENT}</Text>
       </>
     ));
   }
@@ -447,7 +448,7 @@ export function SuccessCheck() {
   const { colors } = useTheme();
   return (
     <Svg testID="success-check" width={56} height={56} viewBox="0 0 24 24" accessible accessibilityRole="image" accessibilityLabel="Done">
-      <Circle cx={12} cy={12} r={11} fill={colors.success} />
+      <Circle cx={12} cy={12} r={11} fill={colors.good} />
       <Path d="M7 12.4l3.3 3.3 6.7-7.2" fill="none" stroke={colors.bg} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
@@ -495,8 +496,8 @@ export function LandedView({ first, landing, sent = [], brand, device, home = 'T
     return page(
       <>
         <SuccessCheck />
-        <Text variant="largeTitle" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{`${day}’s run is on your watch.`}</Text>
-        <Text testID="landed-detail" variant="body" tone="muted" numeric>
+        <Text variant="t28" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{`${day}’s run is on your watch.`}</Text>
+        <Text testID="landed-detail" variant="t15" tone="muted" numeric>
           {`${first.title} landed on ${landing.device ?? 'your watch'} at ${landing.at}.${restLine(landing.rest, landing.total, landing.failed)}`}
         </Text>
         {landing.failed > 0 ? (
@@ -511,21 +512,21 @@ export function LandedView({ first, landing, sent = [], brand, device, home = 'T
         {list}
         {ask === true ? (
           <Card testID="notify-ask" style={{ gap: 10 }}>
-            <Text variant="headline">Want a heads-up when sessions land or change?</Text>
-            <Text variant="footnote" tone="muted">Asked now, not at sign-up, because now you know what they’re for.</Text>
+            <Text variant="t15" weight="semibold">Want a heads-up when sessions land or change?</Text>
+            <Text variant="t12" tone="muted">Asked now, not at sign-up, because now you know what they’re for.</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               <Button label="Not now" full onPress={onNotNow} />
-              <Button label="Allow notifications" kind="accent" brand={brand} full onPress={onAllow} />
+              <Button label="Allow notifications" kind="primary" brand={brand} full onPress={onAllow} />
             </View>
           </Card>
-        ) : ask === false ? <Button label={`Go to ${home}`} kind="accent" brand={brand} onPress={onLeave} /> : null}
+        ) : ask === false ? <Button label={`Go to ${home}`} kind="primary" brand={brand} onPress={onLeave} /> : null}
       </>,
     );
   }
   if (landing.state === 'failed') {
     return page(
       <>
-        <Text variant="largeTitle" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{`${day}’s run isn’t on your watch yet.`}</Text>
+        <Text variant="t28" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{`${day}’s run isn’t on your watch yet.`}</Text>
         <WatchCard watch={{ state: 'failed', at: landing.at }} device={device} error={landing.error} retrying={landing.retrying} adjusted={false}
           brand={brand} onSend={onResend} onResend={onResend} onRemove={() => {}} onTrouble={onTrouble} />
         {list}
@@ -540,8 +541,8 @@ export function LandedView({ first, landing, sent = [], brand, device, home = 'T
       <View testID="landed-waiting" accessible
         accessibilityLabel={pending ? `${day}’s run arrives at the next sync` : `Sending ${day}’s run to your watch`} style={{ gap: 12 }}>
         {pending ? null : <ActivityIndicator testID="landed-spinner" size="small" color={colors.muted} style={{ alignSelf: 'flex-start' }} />}
-        <Text variant="largeTitle" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{pending ? `${day}’s run arrives at the next sync.` : `Sending ${day}’s run to your watch…`}</Text>
-        <Text variant="body" tone="muted">
+        <Text variant="t28" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{pending ? `${day}’s run arrives at the next sync.` : `Sending ${day}’s run to your watch…`}</Text>
+        <Text variant="t15" tone="muted">
           {pending ? 'Garmin has it. It shows on the watch next time it syncs with your phone. No need to wait here.'
             : 'Sending to Garmin. No need to wait here.'}
         </Text>

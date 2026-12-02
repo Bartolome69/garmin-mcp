@@ -70,7 +70,7 @@ export const screenRoutes = () => routeFiles().filter((r) => !/(^|\/)_layout$/.t
 
 const realShare = new DeviceShareIO();
 
-export function app(scheme: 'dark' | 'light', coach = true, opts: {
+export function app(_scheme: 'dark' = 'dark', coach = true, opts: {
   messages?: () => ServerMessage[]; api?: CoachApi; garmin?: WatchTransport; watchStore?: WatchStore;
   /** Plus (the features flag the entitlement reads). */
   plus?: boolean;
@@ -81,7 +81,7 @@ export function app(scheme: 'dark' | 'light', coach = true, opts: {
 } = {}) {
   setTodayForTests(opts.day ?? PINNED_TODAY);
   const Root = ({ children }: { children?: ReactNode }) => (
-    <ThemeProvider initial={scheme}>
+    <ThemeProvider>
       <SessionGate>
         <FlagsProvider initial={{ ...DEFAULT_FLAGS, coach_enabled: coach, plus: !!opts.plus }}>
           <EntitlementsProvider store={new FakeStore()} fetcher={async () => { throw new Error('offline'); }}>
@@ -201,7 +201,6 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Post-run (You)', route: '(tabs)/you/run/[id]', url: `/you/run/${SAMPLE_IDS.runTue}`, id: 'run', primary: 'accent' },
   { name: 'Units and zones', route: '(tabs)/you/training', url: '/you/training', id: 'training' },
   { name: 'Notifications', route: '(tabs)/you/notifications', url: '/you/notifications', id: 'notifications' },
-  { name: 'Appearance', route: '(tabs)/you/appearance', url: '/you/appearance', id: 'appearance' },
   { name: 'Privacy', route: '(tabs)/you/privacy', url: '/you/privacy', id: 'privacy' },
   { name: 'Help', route: '(tabs)/you/help', url: '/you/help', id: 'help' },
   { name: 'Sign out', route: '(tabs)/you/sign-out', url: '/you/sign-out', id: 'sign-out-sheet', sheet: true, primary: 'accent' },
@@ -276,7 +275,7 @@ export async function selectPlanTab(t: 'Week' | 'Block' | 'Trends') {
 export const stagedProposal = () => skipProposal(findSession(samplePlanVM(localToday(), true, false), SAMPLE_IDS.nextTempo)!);
 
 /** Opens a case's screen and waits for its root, in this window when one is given. */
-export async function openScreen(c: ScreenCase, scheme: 'dark' | 'light' = 'dark', coach = true, window?: WindowSize) {
+export async function openScreen(c: ScreenCase, scheme: 'dark' = 'dark', coach = true, window?: WindowSize) {
   // One app at a time: the last one is unmounted first (the testing library would only do it
   // after the test, leaving every earlier tree alive and re-rendering), and only then is the
   // window changed, so no earlier tree redraws for it.

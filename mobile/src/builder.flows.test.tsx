@@ -53,7 +53,7 @@ function Probe() { queue = useWatch(); return null; }
 
 function app(garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
   const Root = ({ children }: { children?: ReactNode }) => (
-    <ThemeProvider initial="dark">
+    <ThemeProvider>
       <FlagsProvider initial={flags}>
         <WatchProvider transport={garmin} store={memoryStore()} auto={false} pollEveryMs={0}>
           <Probe />

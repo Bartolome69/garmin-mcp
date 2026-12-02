@@ -16,7 +16,7 @@ export const PLAN_TABS = ['Week', 'Block', 'Trends'] as const;
 export type PlanTab = (typeof PLAN_TABS)[number];
 
 export function PlanTabs({ value, onChange, os = Platform.OS }: { value: PlanTab; onChange: (t: PlanTab) => void; os?: string }) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const index = PLAN_TABS.indexOf(value);
   if (os === 'ios') {
     return (
@@ -25,7 +25,7 @@ export function PlanTabs({ value, onChange, os = Platform.OS }: { value: PlanTab
           testID="plan-tabs"
           values={[...PLAN_TABS]}
           selectedIndex={index}
-          appearance={scheme === 'light' ? 'light' : 'dark'}
+          appearance="dark"
           onValueChange={(v) => onChange(v as PlanTab)}
           accessibilityLabel="Plan view"
           // The system control is 32 pt; every control here is at least MIN_TOUCH tall.
@@ -36,13 +36,13 @@ export function PlanTabs({ value, onChange, os = Platform.OS }: { value: PlanTab
   }
   return (
     <View testID="plan-tabs" accessibilityRole="tablist"
-      style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.hairline }}>
+      style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.line }}>
       {PLAN_TABS.map((t) => {
         const on = t === value;
         return (
           <Pressable key={t} testID={`plan-tab-${t}`} accessibilityRole="tab" accessibilityState={{ selected: on }}
             onPress={() => onChange(t)} style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
-            <Text variant="subhead" tone={on ? 'text' : 'muted'} style={{ fontWeight: '500' }}>{t}</Text>
+            <Text variant="t15" tone={on ? 'text' : 'muted'} style={{ fontWeight: '500' }}>{t}</Text>
             {on ? <View style={{ position: 'absolute', bottom: 0, left: '28%', right: '28%', height: 3,
               borderTopLeftRadius: 3, borderTopRightRadius: 3, backgroundColor: colors.text }} /> : null}
           </Pressable>

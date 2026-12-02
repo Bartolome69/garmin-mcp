@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ScrollView } from 'react-native';
 
+import { layout } from '../theme/calm';
 import { useTheme } from '../theme/ThemeProvider';
 
 /**
@@ -18,7 +19,7 @@ export function Screen({ children, testID }: { children?: ReactNode; testID?: st
       testID={testID}
       contentInsetAdjustmentBehavior="automatic"
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, padding: 16, gap: 16 }}
+      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingVertical: 16, gap: layout.cardGap }}
     >
       {children}
     </ScrollView>

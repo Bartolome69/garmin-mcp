@@ -49,7 +49,7 @@ const slotsOf = (answer: SlotView | ((monday: string) => SlotView)): WeekSlots &
 function Pager({ start, slots, onShown, view = vm }: { start: string; slots?: WeekSlots; onShown?: (m: string) => void; view?: PlanVM }) {
   const [shown, setShown] = useState(start);
   return (
-    <ThemeProvider initial="dark">
+    <ThemeProvider>
       <PlanView vm={view} tab="Week" onTab={jest.fn()} shown={shown} onShown={(m) => { setShown(m); onShown?.(m); }} slots={slots} pending={null} proposalText={null}
         plus={false} brand fresh={null} refreshing={false} width={390} actions={actions()} />
     </ThemeProvider>
@@ -92,7 +92,7 @@ describe('the header of any week of the block, before its sessions have loaded',
       const title = screen.getByTestId('week-title').props.accessibilityLabel as string;
       await unmount();
       const here = { ...plan, currentWeek: n };
-      await render(<ThemeProvider initial="dark"><BlockView block={planVM(here).block} plan={here} today={MON(n)} onChange={jest.fn()} /></ThemeProvider>);
+      await render(<ThemeProvider><BlockView block={planVM(here).block} plan={here} today={MON(n)} onChange={jest.fn()} /></ThemeProvider>);
       expect(screen.getByTestId('block-now')).toHaveTextContent(`Week ${n} of 26`, { exact: false });
       expect(title).toContain(`Week ${n} of 26`);
       await screen.unmount();
@@ -291,7 +291,7 @@ describe('with the real provider, an older server', () => {
       const p = usePlan();
       const [shown, setShown] = useState(MON(19));
       return p.shown ? (
-        <ThemeProvider initial="dark">
+        <ThemeProvider>
           <PlanView vm={p.shown} tab="Week" onTab={jest.fn()} shown={shown} onShown={setShown} slots={p.weekSlots} pending={null} proposalText={null}
             plus={false} brand fresh={null} refreshing={false} width={390} actions={actions()} />
         </ThemeProvider>
@@ -327,7 +327,7 @@ describe('with the real provider, an older server', () => {
       const p = usePlan();
       const [shown, setShown] = useState(MON(19));
       return p.shown ? (
-        <ThemeProvider initial="dark">
+        <ThemeProvider>
           <PlanView vm={p.shown} tab="Week" onTab={jest.fn()} shown={shown} onShown={setShown} slots={p.weekSlots} pending={null} proposalText={null}
             plus={false} brand fresh={null} refreshing={false} width={390} actions={actions()} />
         </ThemeProvider>

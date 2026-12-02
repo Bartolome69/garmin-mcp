@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import Svg, { G, Rect } from 'react-native-svg';
 
 import { useTheme } from '../../theme/ThemeProvider';
-import type { ColorName } from '../../theme/tokens';
+import { tones, type ToneName } from '../../theme/calm';
 import { SvgText } from '../../ui/SvgText';
 import { Text } from '../../ui/Text';
 import type { Chart } from './model';
@@ -16,14 +16,14 @@ const W = 340, H = 150, GAP = 2, MIN_BAR = 3, LABEL_ROOM = 26;
 // A pace label needs a bar this wide to sit on, a heart-rate label and a step name more.
 const PACE_AT = 26, HR_AT = 40, NAME_AT = 56;
 
-export function PlannedChart({ chart, token }: { chart: Chart; token: ColorName }) {
+export function PlannedChart({ chart, token }: { chart: Chart; token: ToneName }) {
   const { colors, derived } = useTheme();
   const parts = chart.parts ?? [];
   const band = chart.band && chart.band.kind === 'pace' && chart.band.top != null && chart.band.bottom != null ? chart.band : null;
   const room = W - GAP * (parts.length - 1);
   const bandTop = band ? band.top! * H : 0, bandBot = band ? band.bottom! * H : 0;
-  const session = colors[token as Exclude<ColorName, 'band'>];
-  const shade = derived.tint(token as Exclude<ColorName, 'band'>);
+  const session = tones[token];
+  const shade = derived.tint(token);
   let x = 0;
   const bars = parts.map((p, i) => {
     const w = Math.max(MIN_BAR, p.w * room);
@@ -38,31 +38,31 @@ export function PlannedChart({ chart, token }: { chart: Chart; token: ColorName 
         <G key={i}>
           {band ? (
             <>
-              <Rect x={left} y={bandTop} width={w} height={H - bandTop} rx={3} fill="none" stroke={colors.button} strokeDasharray="3 3" />
+              <Rect x={left} y={bandTop} width={w} height={H - bandTop} rx={3} fill="none" stroke={colors.line} strokeDasharray="3 3" />
               <Rect x={left} y={bandTop} width={w} height={bandBot - bandTop} fill={shade} />
             </>
           ) : null}
-          <Rect x={left + inset} y={y} width={Math.max(2, w - 2 * inset)} height={H - y} rx={3} fill={p.on === false ? colors.warning : session} />
-          {w >= PACE_AT && p.pace ? <SvgText x={mid} y={Math.max(8, top - 6)} textAnchor="middle" fill={colors.text} fontSize={11} fontWeight="600">{p.pace}</SvgText> : null}
-          {w >= HR_AT && p.hr_text ? <SvgText x={mid} y={H + 16} textAnchor="middle" fill={colors.muted} fontSize={10.5}>{p.hr_text}</SvgText> : null}
+          <Rect x={left + inset} y={y} width={Math.max(2, w - 2 * inset)} height={H - y} rx={3} fill={p.on === false ? colors.warn : session} />
+          {w >= PACE_AT && p.pace ? <SvgText x={mid} y={Math.max(8, top - 6)} textAnchor="middle" fill={colors.text} fontSize={12} fontWeight="600">{p.pace}</SvgText> : null}
+          {w >= HR_AT && p.hr_text ? <SvgText x={mid} y={H + 16} textAnchor="middle" fill={colors.muted} fontSize={12}>{p.hr_text}</SvgText> : null}
         </G>
       );
     }
-    if (p.k === 'stride') return <Rect key={i} x={left + 0.5} y={y} width={Math.max(2, w - 1)} height={H - y} rx={1.5} fill={colors.cTempo} />;
+    if (p.k === 'stride') return <Rect key={i} x={left + 0.5} y={y} width={Math.max(2, w - 1)} height={H - y} rx={1.5} fill={tones.quality} />;
     return (
       <G key={i}>
-        <Rect x={left} y={y} width={w} height={H - y} rx={2} fill={colors.button} />
-        {p.label && w >= NAME_AT ? <SvgText x={left + 2} y={H + 16} fill={colors.muted} fontSize={10.5}>{p.label}</SvgText> : null}
+        <Rect x={left} y={y} width={w} height={H - y} rx={2} fill={colors.line} />
+        {p.label && w >= NAME_AT ? <SvgText x={left + 2} y={H + 16} fill={colors.muted} fontSize={12}>{p.label}</SvgText> : null}
       </G>
     );
   });
   const swatch = { width: 14, height: 10, borderRadius: 2 } as const;
   const key = band
-    ? [{ words: 'Planned', mark: <View style={{ ...swatch, borderWidth: 1, borderColor: colors.button, borderStyle: 'dashed' }} /> },
+    ? [{ words: 'Planned', mark: <View style={{ ...swatch, borderWidth: 1, borderColor: colors.line, borderStyle: 'dashed' }} /> },
       { words: `Target ${band.text}`, mark: <View style={{ ...swatch, backgroundColor: shade }} /> },
       { words: 'Your rep', mark: <View style={{ ...swatch, backgroundColor: session }} /> }]
     : [{ words: 'Repeats', mark: <View style={{ ...swatch, backgroundColor: session }} /> },
-      { words: 'Easy and recoveries', mark: <View style={{ ...swatch, backgroundColor: colors.button }} /> }];
+      { words: 'Easy and recoveries', mark: <View style={{ ...swatch, backgroundColor: colors.line }} /> }];
   // One picture for a screen reader, named by the caption; the table under it carries each step.
   return (
     <View testID="planned-chart" accessible accessibilityRole="image" accessibilityLabel={chart.caption ?? 'The session as planned and as run'} style={{ gap: 8 }}>
@@ -73,11 +73,11 @@ export function PlannedChart({ chart, token }: { chart: Chart; token: ColorName 
         {key.map((k) => (
           <View key={k.words} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             {k.mark}
-            <Text variant="caption" tone="muted">{k.words}</Text>
+            <Text variant="t12" tone="muted">{k.words}</Text>
           </View>
         ))}
       </View>
-      {chart.caption ? <Text variant="footnote" tone="text2" numeric>{chart.caption}</Text> : null}
+      {chart.caption ? <Text variant="t12" tone="text2" numeric>{chart.caption}</Text> : null}
     </View>
   );
 }

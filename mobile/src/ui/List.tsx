@@ -10,15 +10,15 @@ import { NativeSwitch } from './NativeSwitch';
 import { Text } from './Text';
 
 export function SectionTitle({ children, testID }: { children: string; testID?: string }) {
-  return <Text testID={testID} variant="kicker" tone="muted" accessibilityRole="header" style={{ marginTop: 6 }}>{children}</Text>;
+  return <Text testID={testID} variant="label" tone="muted" accessibilityRole="header" style={{ marginTop: 6 }}>{children}</Text>;
 }
 
 export function ListGroup({ children, testID }: { children: ReactNode; testID?: string }) {
   const { colors } = useTheme();
   const items = (Array.isArray(children) ? children.flat() : [children]).filter(Boolean);
   return (
-    <View testID={testID} style={{ borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, overflow: 'hidden' }}>
-      {items.map((c, i) => <View key={i} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: colors.hairline }}>{c}</View>)}
+    <View testID={testID} style={{ borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' }}>
+      {items.map((c, i) => <View key={i} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>{c}</View>)}
     </View>
   );
 }
@@ -42,8 +42,8 @@ export function SwitchRow({ title, sub, label, value, onChange, testID, disabled
       accessibilityState={{ checked: value, disabled }}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight, paddingVertical: 10, paddingHorizontal: 14 }}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text variant="body">{title}</Text>
-        {sub ? <Text variant="footnote" tone="muted">{sub}</Text> : null}
+        <Text variant="t15">{title}</Text>
+        {sub ? <Text variant="t12" tone="muted">{sub}</Text> : null}
       </View>
       <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <NativeSwitch testID={testID} value={value} disabled={disabled} />
@@ -56,14 +56,14 @@ export function SwitchRow({ title, sub, label, value, onChange, testID, disabled
 export function ListRow({ title, sub, value, right, onPress, chevron = false, testID }: {
   title: string; sub?: string; value?: string; right?: ReactNode; onPress?: () => void; chevron?: boolean; testID?: string;
 }) {
-  const { colors } = useTheme();
+  const { derived } = useTheme();
   const body = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 10, paddingHorizontal: 14 }}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text variant="body">{title}</Text>
-        {sub ? <Text variant="footnote" tone="muted">{sub}</Text> : null}
+        <Text variant="t15">{title}</Text>
+        {sub ? <Text variant="t12" tone="muted">{sub}</Text> : null}
       </View>
-      {value ? <Text variant="body" tone="text2" numeric style={{ flexShrink: 1, textAlign: 'right' }}>{value}</Text> : null}
+      {value ? <Text variant="t15" tone="text2" numeric style={{ flexShrink: 1, textAlign: 'right' }}>{value}</Text> : null}
       {right}
       {chevron ? <Icon name="chevronRight" tone="muted" /> : null}
     </View>
@@ -71,6 +71,6 @@ export function ListRow({ title, sub, value, right, onPress, chevron = false, te
   const label = [title, value, sub].filter(Boolean).join(', ');
   return onPress
     ? <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-        style={({ pressed }) => ({ backgroundColor: pressed ? colors.sunken : 'transparent' })}>{body}</Pressable>
+        style={({ pressed }) => ({ backgroundColor: pressed ? derived.pressed : 'transparent' })}>{body}</Pressable>
     : <View testID={testID} accessible={!right} accessibilityLabel={right ? undefined : label}>{body}</View>;
 }

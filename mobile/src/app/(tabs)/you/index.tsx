@@ -16,7 +16,6 @@ import { PlusSection } from '../../../features/plus/PaywallView';
 import { PREFS_KEY, readPrefs } from '../../../features/settings/notifications';
 import { SettingsSection } from '../../../features/settings/SettingsViews';
 import { useFlags } from '../../../flags/FlagsProvider';
-import { useTheme } from '../../../theme/ThemeProvider';
 import { Text } from '../../../ui/Text';
 
 // You: Connections, then the Coach (its switch, when the server offers it) and Coach
@@ -32,7 +31,6 @@ export default function YouScreen() {
   const focused = useIsFocused();
   const [restored, setRestored] = useState<string | null>(null);
   const status = plusStatus(e.entitlement, Date.now(), Platform.OS, coach);
-  const { appearance } = useTheme();
   const db = useDb();
   const [notificationsOn, setNotificationsOn] = useState(4);
   useEffect(() => {
@@ -42,11 +40,10 @@ export default function YouScreen() {
   return (
     <YouView vm={c.vm} brand={focused}
       settings={(
-        <SettingsSection appearance={appearance} notificationsOn={notificationsOn} actions={{
+        <SettingsSection notificationsOn={notificationsOn} actions={{
           activities: () => router.push('/you/activities'),
           training: () => router.push('/you/training'),
           notifications: () => router.push('/you/notifications'),
-          appearance: () => router.push('/you/appearance'),
           privacy: () => router.push('/you/privacy'),
           help: () => router.push('/you/help'),
           signOut: () => router.push('/you/sign-out'),
@@ -65,7 +62,7 @@ export default function YouScreen() {
             },
             manage: () => { if (e.manageUrl) Linking.openURL(e.manageUrl).catch(() => {}); },
           }} />
-          {restored ? <Text testID="restore-message" variant="footnote" tone="text2">{restored}</Text> : null}
+          {restored ? <Text testID="restore-message" variant="t12" tone="text2">{restored}</Text> : null}
         </>
       )}>
       <CoachSection available={coachAvailable} coach={coach}

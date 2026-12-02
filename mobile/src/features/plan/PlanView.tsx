@@ -60,7 +60,7 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
       >
         {os === 'ios' ? tabs : null}
         {fresh?.stale ? (
-          <Text testID="plan-stale" variant="footnote" tone="muted" style={{ paddingHorizontal: 16, paddingTop: 8 }}>{fresh.label}</Text>
+          <Text testID="plan-stale" variant="t12" tone="muted" style={{ paddingHorizontal: 16, paddingTop: 8 }}>{fresh.label}</Text>
         ) : null}
         <View style={{ paddingTop: 8 }}>
           {tab === 'Week' ? (

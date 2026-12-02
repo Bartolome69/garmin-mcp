@@ -29,14 +29,14 @@ export function NewWeekScreen() {
     const n = sent.length;
     return (
       <Screen testID="diff-sent">
-        <Text variant="title" accessibilityRole="header">{n === 1 ? '1 change sent' : `${n} changes sent`}</Text>
+        <Text variant="t20" accessibilityRole="header">{n === 1 ? '1 change sent' : `${n} changes sent`}</Text>
         <SentList kicker="On their way to your watch" rows={opRows(sent)} />
         <Button label="Back to the plan" onPress={() => router.replace('/plan')} />
       </Screen>
     );
   }
   if (!p) {
-    return <Screen testID="diff-gone"><Text variant="body" tone="muted">This proposal has gone. Start again from the plan.</Text></Screen>;
+    return <Screen testID="diff-gone"><Text variant="t15" tone="muted">This proposal has gone. Start again from the plan.</Text></Screen>;
   }
   return (
     <DiffView

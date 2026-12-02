@@ -85,7 +85,7 @@ function server(url: string, init: RequestInit = {}) {
 function routes(db: Db) {
   const Root = ({ children }: { children?: ReactNode }) => (
     <DbContext.Provider value={db}>
-      <ThemeProvider initial="dark">
+      <ThemeProvider>
         <SessionGate>
           <FlagsProvider initial={DEFAULT_FLAGS}>
             <EntitlementsProvider>

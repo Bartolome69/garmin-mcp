@@ -67,7 +67,7 @@ export default function BuilderScreen() {
           headerLeft: () => (
             <Pressable accessibilityRole="button" onPress={() => router.back()}
               style={{ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, justifyContent: 'center' }}>
-              <Text variant="body">Cancel</Text>
+              <Text variant="t15">Cancel</Text>
             </Pressable>
           ),
         } : {}),

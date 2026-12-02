@@ -59,7 +59,7 @@ afterEach(() => { (console.error as unknown as { mockRestore: () => void }).mock
 
 const findings: Record<string, ReturnType<typeof audit>> = {};
 
-describe.each(['light', 'dark'] as const)(`every screen on ${Platform.OS}, %s`, (scheme) => {
+describe.each(['dark'] as const)(`every screen on ${Platform.OS}, %s`, (scheme) => {
   it.each(SCREENS.map((c) => [c.name, c] as const))('%s', async (name, c) => {
     expect(await openScreen(c, scheme)).toBeTruthy();
     expect(errors.filter((e) => !/overlapping act|not configured to support act/.test(e))).toEqual([]);

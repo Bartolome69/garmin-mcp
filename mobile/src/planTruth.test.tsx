@@ -33,7 +33,7 @@ const fixture = <T,>(name: string) => (JSON.parse(readFileSync(join(FIXTURES, na
 
 const noop = jest.fn();
 const actions = (): TodayActions => ({ signal: noop, recommended: noop, options: noop, how: noop, askWhy: noop, openSession: noop, refresh: noop });
-const wrap = (children: React.ReactNode) => <ThemeProvider initial="dark"><FlagsProvider initial={DEFAULT_FLAGS}>{children}</FlagsProvider></ThemeProvider>;
+const wrap = (children: React.ReactNode) => <ThemeProvider><FlagsProvider initial={DEFAULT_FLAGS}>{children}</FlagsProvider></ThemeProvider>;
 
 /** What each surface says about the plan, read from what it draws. */
 async function said(reveal: Reveal, plan: PlanVM, today: TodayVM) {

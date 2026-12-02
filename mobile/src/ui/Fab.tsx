@@ -11,7 +11,7 @@ import { Text } from './Text';
 export function Fab({ label, icon, onPress, brand = true, testID }: {
   label: string; icon: IconName; onPress: () => void; brand?: boolean; testID?: string;
 }) {
-  const { colors } = useTheme();
+  const { colors, derived } = useTheme();
   return (
     <Pressable
       testID={testID ?? `fab-${label}`}
@@ -20,12 +20,12 @@ export function Fab({ label, icon, onPress, brand = true, testID }: {
       onPress={onPress}
       style={({ pressed }) => ({
         position: 'absolute', right: 16, bottom: 16, minHeight: 56, borderRadius: 16, paddingLeft: 16, paddingRight: 20,
-        flexDirection: 'row', alignItems: 'center', gap: 10, elevation: 6, ...(pressed ? { transform: [{ scale: 0.97 }] } : null),
-        backgroundColor: brand ? colors.accent : colors.sunken,
+        flexDirection: 'row', alignItems: 'center', gap: 10, ...(pressed ? { transform: [{ scale: 0.97 }] } : null),
+        backgroundColor: brand ? colors.accent : derived.band,
       })}
     >
       <Icon name={icon} tone={brand ? 'onAccent' : 'text'} />
-      <Text variant="subhead" tone={brand ? 'onAccent' : 'text'} style={{ fontWeight: '600' }}>{label}</Text>
+      <Text variant="t15" tone={brand ? 'onAccent' : 'text'} style={{ fontWeight: '600' }}>{label}</Text>
     </Pressable>
   );
 }

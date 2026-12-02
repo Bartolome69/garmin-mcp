@@ -16,7 +16,7 @@ import { Platform, StyleSheet } from 'react-native';
 
 import { a11yElements, all, headerTitle, locate, sharedNames, unnamed, words, type Node } from './testing/a11y';
 import { openScreen, SCREENS } from './testing/screens';
-import { colors } from './theme/tokens';
+import { colors } from './theme/calm';
 
 const CONTROL_ROLES = new Set(['button', 'link', 'radio', 'tab', 'checkbox', 'switch', 'adjustable', 'menuitem', 'textfield', 'tablist']);
 // Navigation chrome a screen reader meets before the title, as in the system's own modals.
@@ -58,7 +58,7 @@ describe(`focus order on ${Platform.OS}`, () => {
     expect(sharedNames(els)).toEqual([]);
 
     // The primary action (the accent button; a destructive confirm's red fill) is focusable.
-    const filled = (n: Node) => [colors.dark.accent, colors.dark.brand].includes(StyleSheet.flatten(n.props?.style)?.backgroundColor);
+    const filled = (n: Node) => [colors.accent, colors.dangerFill].includes(StyleSheet.flatten(n.props?.style)?.backgroundColor);
     const primaries = all(front).filter((n: Node) => n.props?.accessibilityRole === 'button' && filled(n));
     for (const b of primaries) {
       const label = b.props.accessibilityLabel ?? words(b).join(' ').trim();

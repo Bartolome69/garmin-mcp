@@ -6,7 +6,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { Platform, StyleSheet, Text as RNText } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../theme/calm';
 import FIXTURE from '../watch/proposals.fixture.json';
 import type { Proposal } from '../watch/model';
 import { CHIP_ROWS, CoachView, type CardState, type CoachActions } from './CoachView';
@@ -38,13 +38,13 @@ const SHORT_STARTERS = ['Why Back off?', 'How’s my week?', 'Move Sunday'];
 const SERVER_STARTERS = ['How did this week go?', 'I’m short on time tomorrow, adjust', 'Move my long run to Saturday',
   'Am I recovered enough for a hard session today?', 'What’s on my plan this weekend?'];
 
-function draw({ scheme = 'dark' as 'dark' | 'light', messages = THREAD, limit = FREE, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS,
+function draw({ messages = THREAD, limit = FREE, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS,
   showEarlier = false, authFailure = null as 'signedOut' | 'reconnect' | null, cards = { 6: { proposal: EASIER, canReview: true, batch: null } } as Record<string, CardState> } = {}) {
   const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'review', 'decline', 'inPlan', 'resend', 'showEarlier',
     'limit', 'editMemory', 'retryLoad', 'endSearch', 'clearFilter'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
   const latest = Object.entries(cards).filter(([, c]) => (!c.batch && c.canReview) || c.batch?.state === 'failed').map(([k]) => k).at(-1) ?? null;
   return render(
-    <ThemeProvider initial={scheme}>
+    <ThemeProvider>
       <CoachView rows={threadRows(messages, NOW, showEarlier)} empty={!messages.length} starters={starters}
         limit={limit} offline={offline} streaming={streaming} context={null} searching={false} query="" onQuery={() => {}} filter={null}
         cards={cards} latestPending={latest} brand={brand} actions={actions} loadFailed={null} authFailure={authFailure} />
@@ -59,11 +59,11 @@ const nodes = (t: unknown): Node[] => {
   walk(t);
   return out;
 };
-const primaryFills = (t: unknown, scheme: 'dark' | 'light') => nodes(t).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].accent).length;
+const primaryFills = (t: unknown, _scheme: 'dark' | 'light') => nodes(t).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors.accent).length;
 
-describe.each(['dark', 'light'] as const)(`The Coach on ${os}, %s`, (scheme) => {
+describe.each(['dark'] as const)(`The Coach on ${os}, %s`, (scheme) => {
   it('one thread: older days collapsed, today with its tags, a reply with a chart and sources, a proposal card', async () => {
-    const { toJSON } = await draw({ scheme });
+    const { toJSON } = await draw({});
     expect(screen.getByTestId('coach-earlier').props.accessibilityLabel).toBe('Earlier · 2 messages since Wed. Show');
     expect(screen.getAllByTestId('context-tag').map((t) => t.props.accessibilityLabel)).toEqual(['From Today · Back off']);
     expect(within(screen.getByTestId('coach-reply-4')).getByLabelText(HRV_CHART.summary)).toBeTruthy();
@@ -71,10 +71,10 @@ describe.each(['dark', 'light'] as const)(`The Coach on ${os}, %s`, (scheme) => 
     expect(toJSON()).toMatchSnapshot(`coach-${scheme}-${os}`);
   });
   it('one accent fill, the newest proposal’s Review; none behind a sheet; the send button is neutral', async () => {
-    const { toJSON } = await draw({ scheme });
+    const { toJSON } = await draw({});
     expect(primaryFills(toJSON(), scheme)).toBe(1);
-    expect(StyleSheet.flatten(screen.getByTestId('button-Review 1 watch change').props.style).backgroundColor).toBe(colors[scheme].accent);
-    const behind = await draw({ scheme, brand: false });
+    expect(StyleSheet.flatten(screen.getByTestId('button-Review 1 watch change').props.style).backgroundColor).toBe(colors.accent);
+    const behind = await draw({ brand: false });
     expect(primaryFills(behind.toJSON(), scheme)).toBe(0);
     expect(StyleSheet.flatten(screen.getAllByTestId('coach-send').at(-1)!.props.style).backgroundColor).toBeUndefined();
   });
@@ -178,7 +178,7 @@ describe(`The Coach's states on ${os}`, () => {
     expect(actions.resend).toHaveBeenCalledWith('op1');
     expect(screen.getByText('Nothing changed on your watch.')).toBeTruthy();
     // The failed send is the card that needs an action, so Resend carries the screen's one fill (the accent).
-    expect(StyleSheet.flatten(screen.getByTestId('button-Resend').props.style).backgroundColor).toBe(colors.dark.accent);
+    expect(StyleSheet.flatten(screen.getByTestId('button-Resend').props.style).backgroundColor).toBe(colors.accent);
   });
   it('the empty thread says what the Coach reads, and the medical line', async () => {
     await draw({ messages: [], cards: {} });
@@ -210,7 +210,7 @@ describe(`The Coach's states on ${os}`, () => {
 
 describe('the inline chart', () => {
   it('a marked bar has a shape as well as a colour: an outline and a dot', async () => {
-    const { toJSON } = await render(<ThemeProvider initial="dark"><InlineChartView chart={REP_HR_CHART} testID="chart" /></ThemeProvider>);
+    const { toJSON } = await render(<ThemeProvider><InlineChartView chart={REP_HR_CHART} testID="chart" /></ThemeProvider>);
     const last = REP_HR_CHART.values.length - 1;
     const marked = nodes(toJSON()).find((n) => n.props.testID === `bar-marked-${last}`);
     const plain = nodes(toJSON()).find((n) => n.props.testID === 'bar-0');

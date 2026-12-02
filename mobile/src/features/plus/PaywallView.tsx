@@ -45,11 +45,11 @@ function Item({ title, sub, soon = false, icon, testID }: { title: string; sub?:
   const words = [title, sub, soon ? COMING_NOTE : null].filter(Boolean).join(', ');
   return (
     <View testID={testID} accessible accessibilityLabel={words} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 6 }}>
-      <Icon name={icon} tone={icon === 'check' ? 'success' : 'text'} />
+      <Icon name={icon} tone={icon === 'check' ? 'good' : 'text'} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="body" style={{ fontWeight: '600' }}>{title}</Text>
-        {sub ? <Text variant="footnote" tone="muted">{sub}</Text> : null}
-        {soon ? <Text variant="caption" tone="text2" style={{ fontWeight: '600' }}>{COMING_NOTE}</Text> : null}
+        <Text variant="t15" style={{ fontWeight: '600' }}>{title}</Text>
+        {sub ? <Text variant="t12" tone="muted">{sub}</Text> : null}
+        {soon ? <Text variant="t12" tone="text2" style={{ fontWeight: '600' }}>{COMING_NOTE}</Text> : null}
       </View>
     </View>
   );
@@ -82,8 +82,8 @@ export function PaywallView({ coach, coachLimit, plus, trialOffered, brand, mess
             <Icon name="close" tone="muted" context="toolbar" />
           </Pressable>
         </View>
-        <Text variant="kicker" tone="muted">Daash Plus</Text>
-        <Text variant="largeTitle" accessibilityRole="header">See where your training is heading.</Text>
+        <Text variant="label" tone="muted">Daash Plus</Text>
+        <Text variant="t28" accessibilityRole="header">See where your training is heading.</Text>
         {/* Faded, with no figures: the person's own trend stays on the server until they have Plus. */}
         <View testID="paywall-preview" accessible accessibilityRole="image" style={{ opacity: 0.35 }}
           accessibilityLabel="A preview of the prediction trend and race-day projection">
@@ -92,27 +92,27 @@ export function PaywallView({ coach, coachLimit, plus, trialOffered, brand, mess
         <View testID="plus-items" style={{ gap: 2 }}>
           {plusItems(coach, coachLimit, os, lead).map((i) => <Item key={i.title} testID={i.id ? `plus-item-${i.id}` : undefined} icon="lock" title={i.title} sub={i.sub} soon={i.soon} />)}
         </View>
-        <Text variant="kicker" accessibilityRole="header" tone="muted" style={{ marginTop: 6 }}>Always free</Text>
+        <Text variant="label" accessibilityRole="header" tone="muted" style={{ marginTop: 6 }}>Always free</Text>
         <View testID="always-free" style={{ gap: 0 }}>
           {ALWAYS_FREE.map((t) => <Item key={t} icon="check" title={t} />)}
         </View>
-        {message ? <Text testID="paywall-message" variant="footnote" tone="text2">{message}</Text> : null}
+        {message ? <Text testID="paywall-message" variant="t12" tone="text2">{message}</Text> : null}
       </ScrollView>
-      <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 28, gap: 6, borderTopWidth: 1, borderTopColor: colors.hairline }}>
+      <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 28, gap: 6, borderTopWidth: 1, borderTopColor: colors.line }}>
         {plus ? (
           <>
-            <Text testID="paywall-have" variant="subhead" style={{ textAlign: 'center' }}>You have Daash Plus.</Text>
+            <Text testID="paywall-have" variant="t15" style={{ textAlign: 'center' }}>You have Daash Plus.</Text>
             {canManage ? <Button label="Manage subscription" onPress={actions.manage} /> : null}
           </>
         ) : (
-          <Button label={trialOffered === false ? 'Get Plus' : 'Try Plus free for 7 days'} kind="accent" brand={brand} onPress={actions.start} />
+          <Button label={trialOffered === false ? 'Get Plus' : 'Try Plus free for 7 days'} kind="primary" brand={brand} onPress={actions.start} />
         )}
         <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: 16 }}>
           <Pressable testID="paywall-restore" accessibilityRole="button" onPress={actions.restore} style={{ minHeight: MIN_TOUCH, justifyContent: 'center' }}>
-            <Text variant="footnote" style={{ textDecorationLine: 'underline' }}>Restore purchases</Text>
+            <Text variant="t12" style={{ textDecorationLine: 'underline' }}>Restore purchases</Text>
           </Pressable>
         </View>
-        <Text variant="caption" tone="muted" style={{ textAlign: 'center' }}>
+        <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>
           {`Plus renews until you cancel. Cancel anytime in ${storeName(os)}.`}
         </Text>
       </View>
@@ -136,37 +136,37 @@ export function TrialSheet({ product, loading, error, busy, outcome, brand, acti
   const steps = trialTimeline(product?.price ?? null, product?.period ?? 'month');
   return (
     <ScrollView testID="trial-sheet" contentContainerStyle={{ ...READABLE, padding: 20, paddingBottom: 32, gap: 14 }}>
-      <Text variant="title" accessibilityRole="header">{trial ? 'How your free week works' : 'Daash Plus'}</Text>
+      <Text variant="t20" accessibilityRole="header">{trial ? 'How your free week works' : 'Daash Plus'}</Text>
       {trial ? (
         <View testID="trial-timeline" style={{ gap: 0 }}>
           {steps.map((s, i) => <Step key={s.when} when={s.when} what={s.what} first={i === 0} last={i === steps.length - 1} />)}
         </View>
       ) : product ? (
-        <Text testID="trial-price" variant="body">{`${product.price} a ${product.period}, from today.`}</Text>
+        <Text testID="trial-price" variant="t15">{`${product.price} a ${product.period}, from today.`}</Text>
       ) : null}
       {loading ? (
         <View testID="trial-loading" accessible accessibilityLabel="Asking the store for the price" style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <ActivityIndicator size="small" />
-          <Text variant="footnote" tone="muted">Asking the store for the price</Text>
+          <Text variant="t12" tone="muted">Asking the store for the price</Text>
         </View>
       ) : null}
       {error ? (
         <View testID="trial-error" style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <Icon name="error" tone="muted" />
-            <Text variant="footnote" style={{ flex: 1 }}>{error}</Text>
+            <Text variant="t12" style={{ flex: 1 }}>{error}</Text>
           </View>
           <View style={{ alignSelf: 'flex-start' }}><Button label="Try again" small onPress={actions.retry} /></View>
         </View>
       ) : null}
-      <Text variant="subhead" style={{ fontWeight: '600' }}>{trial ? 'No payment due today. Cancel anytime.' : 'Cancel anytime.'}</Text>
-      {outcome ? <Text testID="trial-outcome" variant="footnote" tone="text2">{outcome}</Text> : null}
+      <Text variant="t15" style={{ fontWeight: '600' }}>{trial ? 'No payment due today. Cancel anytime.' : 'Cancel anytime.'}</Text>
+      {outcome ? <Text testID="trial-outcome" variant="t12" tone="text2">{outcome}</Text> : null}
       <View style={{ gap: 8 }}>
-        <Button label={busy ? 'Starting…' : trial ? 'Start free week' : 'Get Plus'} kind="accent" brand={brand}
+        <Button label={busy ? 'Starting…' : trial ? 'Start free week' : 'Get Plus'} kind="primary" brand={brand}
           disabled={!product || busy} onPress={actions.start} />
         <Button label="Not now" onPress={actions.notNow} />
       </View>
-      <Text variant="footnote" tone="muted" style={{ textAlign: 'center' }}>Plans, Today and sending to your watch stay free either way.</Text>
+      <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>Plans, Today and sending to your watch stay free either way.</Text>
     </ScrollView>
   );
 }
@@ -176,13 +176,13 @@ function Step({ when, what, first, last }: { when: string; what: string; first: 
   return (
     <View accessible accessibilityLabel={`${when}: ${what}`} style={{ flexDirection: 'row', gap: 12 }}>
       <View style={{ width: 14, alignItems: 'center' }}>
-        <View style={{ width: 2, flex: 1, backgroundColor: first ? 'transparent' : colors.hairline }} />
+        <View style={{ width: 2, flex: 1, backgroundColor: first ? 'transparent' : colors.line }} />
         <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: first ? colors.text : colors.surface, borderWidth: 2, borderColor: colors.text }} />
-        <View style={{ width: 2, flex: 1, backgroundColor: last ? 'transparent' : colors.hairline }} />
+        <View style={{ width: 2, flex: 1, backgroundColor: last ? 'transparent' : colors.line }} />
       </View>
       <View style={{ flex: 1, paddingVertical: 8, gap: 2 }}>
-        <Text variant="subhead" style={{ fontWeight: '700' }}>{when}</Text>
-        <Text variant="footnote" tone="muted">{what}</Text>
+        <Text variant="t15" style={{ fontWeight: '700' }}>{when}</Text>
+        <Text variant="t12" tone="muted">{what}</Text>
       </View>
     </View>
   );
@@ -199,28 +199,28 @@ export function PlusSection({ status, plus, canManage = plus, os = Platform.OS, 
   os?: string;
   actions: { open: () => void; widgets: () => void; restore: () => void; manage: () => void };
 }) {
-  const { colors } = useTheme();
+  const { colors, derived } = useTheme();
   const places = os === 'android' ? 'Home screen' : 'Home and lock screen';
   const row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, minHeight: 56, paddingVertical: 10, paddingHorizontal: 14 };
-  const line = { borderTopWidth: 1, borderTopColor: colors.hairline };
+  const line = { borderTopWidth: 1, borderTopColor: colors.line };
   return (
     <View testID="you-plus" style={{ gap: 10 }}>
-      <Text variant="kicker" accessibilityRole="header" tone="muted" style={{ marginTop: 6 }}>Plus</Text>
-      <View style={{ borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, overflow: 'hidden' }}>
+      <Text variant="label" accessibilityRole="header" tone="muted" style={{ marginTop: 6 }}>Plus</Text>
+      <View style={{ borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' }}>
         <Pressable testID="row-plus" accessibilityRole="button" onPress={plus && canManage ? actions.manage : actions.open}
           accessibilityLabel={`${status.title}, ${status.sub}${status.badge ? `, ${status.badge}` : ''}`}
           accessibilityHint={plus && canManage ? 'Manage your subscription' : 'Opens Daash Plus'} style={row}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text variant="body">{status.title}</Text>
-            <Text testID="plus-status" variant="footnote" tone="muted">{status.sub}</Text>
+            <Text variant="t15">{status.title}</Text>
+            <Text testID="plus-status" variant="t12" tone="muted">{status.sub}</Text>
           </View>
           {status.badge ? (
-            <View style={{ minHeight: 22, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, justifyContent: 'center', backgroundColor: colors.sunken }}>
-              <Text testID="plus-badge" variant="caption" tone="success" style={{ fontWeight: '700' }}>{status.badge}</Text>
+            <View style={{ minHeight: 22, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, justifyContent: 'center', backgroundColor: derived.band }}>
+              <Text testID="plus-badge" variant="t12" tone="good" style={{ fontWeight: '700' }}>{status.badge}</Text>
             </View>
           ) : (
             <View style={{ paddingHorizontal: 12, minHeight: 32, borderRadius: 999, borderWidth: 1, borderColor: colors.muted, justifyContent: 'center' }}>
-              <Text variant="subhead" style={{ fontWeight: '600' }}>Get Plus</Text>
+              <Text variant="t15" style={{ fontWeight: '600' }}>Get Plus</Text>
             </View>
           )}
         </Pressable>
@@ -228,14 +228,14 @@ export function PlusSection({ status, plus, canManage = plus, os = Platform.OS, 
           accessibilityLabel={plus ? `Widgets, ${places.toLowerCase()}` : `Widgets, Plus. ${places}`} style={[row, line]}>
           {plus ? null : <Icon name="lock" tone="muted" />}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text variant="body">Widgets</Text>
-            <Text variant="footnote" tone="muted">Readiness, week and countdown</Text>
+            <Text variant="t15">Widgets</Text>
+            <Text variant="t12" tone="muted">Readiness, week and countdown</Text>
           </View>
           <Icon name="chevronRight" tone="muted" />
         </Pressable>
         {plus && !canManage ? null : (
           <Pressable testID={plus ? 'row-manage' : 'row-restore'} accessibilityRole="button" onPress={plus ? actions.manage : actions.restore} style={[row, line]}>
-            <Text variant="body" style={{ flex: 1 }}>{plus ? 'Manage subscription' : 'Restore purchases'}</Text>
+            <Text variant="t15" style={{ flex: 1 }}>{plus ? 'Manage subscription' : 'Restore purchases'}</Text>
           </Pressable>
         )}
       </View>

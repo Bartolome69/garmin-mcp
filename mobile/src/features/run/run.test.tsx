@@ -10,7 +10,7 @@ import { Platform, processColor, StyleSheet } from 'react-native';
 import { a11yElements, all, accentButtons, plainNumbers, redMarks, sharedNames, smallTargets, unnamed, type Node } from '../../testing/a11y';
 import { usePersonaWeek } from '../../testing/persona/mocks';
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../theme/calm';
 import { analysedRuns, sampleRunDetail } from '../sample/runs';
 import { numbersOf, type Row, type RunDetail, type RunResponse } from './model';
 import { rowWords } from './StepTable';
@@ -30,9 +30,9 @@ const COACH = (d: RunDetail) => ({ text: `How did my run on ${(d.when ?? '').spl
 const res = (name: Name, coach = false): RunResponse => ({ id: `fixture-${name}`, detail: coach ? { ...CASES[name], coach: COACH(CASES[name]) } : CASES[name] });
 const of = (d: RunDetail, coach = false): RunResponse => ({ id: 'x', detail: coach ? { ...d, coach: COACH(d) } : d });
 
-async function draw(r: RunResponse, { coach = false, scheme = 'dark' as 'dark' | 'light' } = {}) {
+async function draw(r: RunResponse, { coach = false, } = {}) {
   const onShare = jest.fn(), onAsk = jest.fn();
-  const utils = await render(<ThemeProvider initial={scheme}><RunView res={r} coach={coach && !!r.detail?.coach} onShare={onShare} onAsk={onAsk} /></ThemeProvider>);
+  const utils = await render(<ThemeProvider><RunView res={r} coach={coach && !!r.detail?.coach} onShare={onShare} onAsk={onAsk} /></ThemeProvider>);
   return { ...utils, onShare, onAsk };
 }
 
@@ -59,9 +59,9 @@ const highRep = (): RunDetail => {
   return { ...d, planned_and_run: d.planned_and_run!.map((r) => (r.label === 'Rep 2' ? { ...r, soft: true as const, miss: 'high' as const, miss_text: 'HR 6 over range' } : r)) };
 };
 
-describe.each(['dark', 'light'] as const)(`Run Detail on ${os}, %s`, (scheme) => {
+describe.each(['dark'] as const)(`Run Detail on ${os}, %s`, (scheme) => {
   it('the 1 Dec Sharpener, top to bottom: header, verdict, stat row, planned and run, insights, compare, splits, counts as done, buttons', async () => {
-    const { toJSON } = await draw(res('sharpener_4x1km', true), { scheme, coach: true });
+    const { toJSON } = await draw(res('sharpener_4x1km', true), { coach: true });
     const order = ids(toJSON()).filter((t) => ['run-header', 'verdict', 'stats', 'planned-and-run', 'planned-chart', 'steps', 'insights', 'compare', 'splits', 'effect', 'button-Share this run', 'coach-ask'].includes(t));
     expect(order).toEqual(['run-header', 'verdict', 'stats', 'planned-and-run', 'planned-chart', 'steps', 'insights', 'compare', 'splits', 'effect', 'button-Share this run', 'coach-ask']);
     expect(screen.getAllByRole('header')[0]).toHaveTextContent('Sharpener 4 × 1 km');
@@ -74,7 +74,7 @@ describe.each(['dark', 'light'] as const)(`Run Detail on ${os}, %s`, (scheme) =>
   });
 
   it('the stat row: distance, time, rep pace with its planned range below, average rep heart rate', async () => {
-    await draw(res('sharpener_4x1km'), { scheme });
+    await draw(res('sharpener_4x1km'), {});
     const tiles = within(screen.getByTestId('stats'));
     expect(tiles.getByLabelText('8.8 km')).toBeTruthy();
     expect(tiles.getByLabelText('42:49 time')).toBeTruthy();
@@ -83,7 +83,7 @@ describe.each(['dark', 'light'] as const)(`Run Detail on ${os}, %s`, (scheme) =>
   });
 
   it('the step table: every step, recoveries as small rows, the four reps in their colour', async () => {
-    const { toJSON } = await draw(res('sharpener_4x1km'), { scheme });
+    const { toJSON } = await draw(res('sharpener_4x1km'), {});
     const rows = CASES.sharpener_4x1km.planned_and_run!;
     expect(rows).toHaveLength(10);
     for (const r of rows) expect(screen.getAllByLabelText(rowWords(r, '/km', true)).length).toBeGreaterThan(0);
@@ -95,30 +95,30 @@ describe.each(['dark', 'light'] as const)(`Run Detail on ${os}, %s`, (scheme) =>
   });
 
   it('on target: no amber and no off-target words anywhere', async () => {
-    const { toJSON } = await draw(res('sharpener_4x1km'), { scheme });
-    expect(all(toJSON()).filter((n) => style(n).color === colors[scheme].warning)).toHaveLength(0);
+    const { toJSON } = await draw(res('sharpener_4x1km'), {});
+    expect(all(toJSON()).filter((n) => style(n).color === colors.warn)).toHaveLength(0);
     expect(texts(toJSON()).join(' ')).not.toMatch(/off target|slower than range/);
   });
 
   it('an off-target rep is amber, in words and an icon as well as the colour, and never red', async () => {
-    const { toJSON } = await draw(of(slowRep()), { scheme });
+    const { toJSON } = await draw(of(slowRep()), {});
     const pace = all(toJSON()).filter((n) => n.type === 'Text' && (n.children ?? []).includes('4:09'));
     expect(pace.length).toBeGreaterThan(0);
-    for (const n of pace) expect(style(n).color).toBe(colors[scheme].warning);
+    for (const n of pace) expect(style(n).color).toBe(colors.warn);
     const miss = textNode(toJSON(), '11 s/km slower than range')!;
-    expect(style(miss).color).toBe(colors[scheme].warning);
+    expect(style(miss).color).toBe(colors.warn);
     expect(screen.getByLabelText('Rep 3, 3 km, target 3:48–3:58, pace 4:09 per km, 168 bpm, off target: 11 s/km slower than range')).toBeTruthy();
     // The other reps keep the ordinary text colour.
-    expect(style(textNode(toJSON(), '3:52')!).color).not.toBe(colors[scheme].warning);
+    expect(style(textNode(toJSON(), '3:52')!).color).not.toBe(colors.warn);
     expect(redMarks(toJSON(), scheme)).toEqual([]);
     expect(accentButtons(toJSON(), scheme)).toBe(1);
   });
 
   it('a heart rate over its range is the amber cell, the pace is not', async () => {
-    const { toJSON } = await draw(of(highRep()), { scheme });
+    const { toJSON } = await draw(of(highRep()), {});
     const row = within(screen.getByLabelText(/^Rep 2, .*off target: HR 6 over range$/));
     expect(row.getByText('HR 6 over range')).toBeTruthy();
-    const cells = all(toJSON()).filter((n) => n.type === 'Text' && style(n).color === colors[scheme].warning).flatMap((n) => n.children ?? []);
+    const cells = all(toJSON()).filter((n) => n.type === 'Text' && style(n).color === colors.warn).flatMap((n) => n.children ?? []);
     expect(cells).toContain('HR 6 over range');
     expect(cells).toContain(String(CASES.threshold_3x3km.planned_and_run!.find((r) => r.label === 'Rep 2')!.hr));
     expect(cells).not.toContain(CASES.threshold_3x3km.planned_and_run!.find((r) => r.label === 'Rep 2')!.pace);
@@ -126,7 +126,7 @@ describe.each(['dark', 'light'] as const)(`Run Detail on ${os}, %s`, (scheme) =>
 
   it('Share this run is the screen\'s only accent fill, and nothing is red', async () => {
     for (const name of NAMES) {
-      const { toJSON, unmount } = await draw(res(name, true), { scheme, coach: true });
+      const { toJSON, unmount } = await draw(res(name, true), { coach: true });
       expect([name, accentButtons(toJSON(), scheme)]).toEqual([name, 1]);
       expect([name, redMarks(toJSON(), scheme)]).toEqual([name, []]);
       await unmount();
@@ -259,7 +259,7 @@ describe(`Run Detail on ${os}: the Coach`, () => {
   it('on: Ask the coach is the second, tonal button; Share this run is first', async () => {
     const { toJSON, onAsk, onShare } = await draw(res('sharpener_4x1km', true), { coach: true });
     const ask = within(screen.getByTestId('coach-ask')).getByTestId('button-Ask the coach');
-    expect(style(ask as unknown as Node).backgroundColor).toBe(colors.dark.button);
+    expect(style(ask as unknown as Node).backgroundColor).toBe(colors.line);
     expect(accentButtons(toJSON(), 'dark')).toBe(1);
     await fireEvent.press(ask);
     expect(onAsk).toHaveBeenCalledTimes(1);
@@ -305,11 +305,11 @@ describe(`Run Detail on ${os}: the chart`, () => {
   });
 
   it('a rep that missed its target is drawn in amber, not the session colour', async () => {
-    const { toJSON } = await draw(of(slowRep()), { scheme: 'dark' });
+    const { toJSON } = await draw(of(slowRep()), {});
     const fills = all(toJSON()).filter((n) => /^RNSVGRect$/.test(n.type)).map((n) => n.props.fill?.payload);
-    expect(fills.filter((f) => f === processColor(colors.dark.warning))).toHaveLength(1);
-    await draw(res('threshold_3x3km'), { scheme: 'dark' });
-    expect(all(screen.toJSON()).filter((n) => /^RNSVGRect$/.test(n.type)).filter((n) => n.props.fill?.payload === processColor(colors.dark.warning))).toHaveLength(0);
+    expect(fills.filter((f) => f === processColor(colors.warn))).toHaveLength(1);
+    await draw(res('threshold_3x3km'), {});
+    expect(all(screen.toJSON()).filter((n) => /^RNSVGRect$/.test(n.type)).filter((n) => n.props.fill?.payload === processColor(colors.warn))).toHaveLength(0);
   });
 
   it('drawn only for a structured session: not on an easy run, and not when the server sent no bars', async () => {
@@ -435,9 +435,5 @@ describe.each(NAMES)(`snapshot: Run Detail %s on ${os}`, (name) => {
   it('dark', async () => {
     const { toJSON } = await draw(res(name, true), { coach: true });
     expect(toJSON()).toMatchSnapshot(`run-${name}-dark-${os}`);
-  });
-  it('light, Coach off', async () => {
-    const { toJSON } = await draw(res(name), { scheme: 'light' });
-    expect(toJSON()).toMatchSnapshot(`run-${name}-light-${os}`);
   });
 });

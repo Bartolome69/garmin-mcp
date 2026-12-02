@@ -36,6 +36,7 @@ import { MEDICAL } from '../watch/proposals';
 import { InlineChartView } from './InlineChart';
 import { inPlanFor, type CoachMessage, type ContextTag, type Limit, type ThreadRow } from './model';
 import { READABLE } from '../../ui/Screen';
+import { tones } from '../../theme/calm';
 
 /** Where a proposal card stands: still to review, or following its watch operations. */
 export type CardState = {
@@ -72,13 +73,13 @@ export function flagWords(flags: GuardKind[]): string | null {
 }
 
 function Tag({ tag }: { tag: ContextTag }) {
-  const { colors } = useTheme();
+  const { derived } = useTheme();
   return (
     <View testID="context-tag" accessible accessibilityLabel={tag.label}
       style={{ alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28, paddingHorizontal: 10, paddingVertical: 4,
-        borderRadius: 999, backgroundColor: colors.sunken }}>
+        borderRadius: 999, backgroundColor: derived.band }}>
       <Icon name="link" tone="muted" />
-      <Text variant="caption" tone="muted" numeric style={{ flexShrink: 1 }}>{tag.label}</Text>
+      <Text variant="t12" tone="muted" numeric style={{ flexShrink: 1 }}>{tag.label}</Text>
     </View>
   );
 }
@@ -89,8 +90,8 @@ function Sources({ list }: { list: string[] }) {
   return (
     <View testID="sources" accessible accessibilityLabel={`Sources: ${list.join(', ')}`} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
       {list.map((s) => (
-        <View key={s} style={{ borderWidth: 1, borderColor: colors.hairline, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 }}>
-          <Text variant="caption" tone="muted">{s}</Text>
+        <View key={s} style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 }}>
+          <Text variant="t12" tone="muted">{s}</Text>
         </View>
       ))}
     </View>
@@ -98,12 +99,12 @@ function Sources({ list }: { list: string[] }) {
 }
 
 function Thumb({ up, on, onPress }: { up: boolean; on: boolean; onPress: () => void }) {
-  const { colors } = useTheme();
+  const { colors, derived } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={up ? 'Helpful' : 'Not helpful'} accessibilityState={{ selected: on }}
       testID={up ? 'thumb-up' : 'thumb-down'} onPress={onPress} hitSlop={(MIN_TOUCH - 34) / 2}
-      style={{ width: 34, height: 34, borderRadius: 999, borderWidth: 1, borderColor: on ? colors.text : colors.hairline,
-        backgroundColor: on ? colors.sunken : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+      style={{ width: 34, height: 34, borderRadius: 999, borderWidth: 1, borderColor: on ? colors.text : colors.line,
+        backgroundColor: on ? derived.band : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={up ? 'thumbUp' : 'thumbDown'} tone={on ? 'text' : 'muted'} />
     </Pressable>
   );
@@ -119,12 +120,12 @@ const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: Co
   return (
     <View testID={`coach-reply-${m.id}`}
       style={{ alignSelf: 'flex-start', maxWidth: '92%', padding: 14, paddingVertical: 12, borderRadius: 18, borderBottomLeftRadius: 6,
-        backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline }}>
-      {m.text ? <Text variant="coach" testID={`reply-text-${m.id}`}>{m.text}</Text> : null}
+        backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
+      {m.text ? <Text variant="t15" testID={`reply-text-${m.id}`}>{m.text}</Text> : null}
       {streaming ? (
         <View testID="streaming" accessible accessibilityLabel={m.working ?? 'Writing'} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: m.text ? 6 : 0 }}>
           <ActivityIndicator size="small" color={colors.muted} />
-          <Text variant="footnote" tone="muted">{m.working ?? 'Writing'}</Text>
+          <Text variant="t12" tone="muted">{m.working ?? 'Writing'}</Text>
         </View>
       ) : null}
       {m.chart ? <InlineChartView chart={m.chart} testID={`chart-${m.id}`} /> : null}
@@ -132,14 +133,14 @@ const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: Co
       {note ? (
         <View testID={`flag-${m.id}`} accessible accessibilityLabel={note} style={{ flexDirection: 'row', gap: 6, marginTop: 8, alignItems: 'flex-start' }}>
           <Icon name="info" tone="muted" />
-          <Text variant="footnote" tone="muted" style={{ flex: 1 }}>{note}</Text>
+          <Text variant="t12" tone="muted" style={{ flex: 1 }}>{note}</Text>
         </View>
       ) : null}
       {m.error ? (
         <View style={{ gap: 6, marginTop: 8 }}>
           <View accessible accessibilityLabel={m.error} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-            <Icon name="error" tone="warning" />
-            <Text variant="footnote" tone="warning" style={{ flex: 1 }} testID={`reply-error-${m.id}`}>{m.error}</Text>
+            <Icon name="error" tone="warn" />
+            <Text variant="t12" tone="warn" style={{ flex: 1 }} testID={`reply-error-${m.id}`}>{m.error}</Text>
           </View>
           <Button label="Try again" small onPress={() => actions.retry(m.id)} style={{ alignSelf: 'flex-start' }} />
         </View>
@@ -161,14 +162,14 @@ const Question = memo(function Question({ m, actions, blocked }: { m: CoachMessa
     <View style={{ gap: 6, alignSelf: 'stretch' }}>
       {m.context ? <Tag tag={m.context} /> : null}
       <View testID={`question-${m.id}`} style={{ alignSelf: 'flex-end', maxWidth: '85%', paddingHorizontal: 14, paddingVertical: 12,
-        borderRadius: 18, borderBottomRightRadius: 6, backgroundColor: colors.button, opacity: m.status === 'sending' ? 0.7 : 1 }}>
-        <Text variant="body">{m.text}</Text>
+        borderRadius: 18, borderBottomRightRadius: 6, backgroundColor: colors.line, opacity: m.status === 'sending' ? 0.7 : 1 }}>
+        <Text variant="t15">{m.text}</Text>
       </View>
       {m.status === 'not_sent' ? (
         <View style={{ alignSelf: 'flex-end', alignItems: 'flex-end', gap: 4 }}>
           <View accessible accessibilityLabel={`Not sent. ${m.error ?? ''}`} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-            <Icon name="error" tone="warning" />
-            <Text variant="footnote" tone="warning" testID={`not-sent-${m.id}`}>{`Not sent. ${m.error ?? ''}`.trim()}</Text>
+            <Icon name="error" tone="warn" />
+            <Text variant="t12" tone="warn" testID={`not-sent-${m.id}`}>{`Not sent. ${m.error ?? ''}`.trim()}</Text>
           </View>
           {!blocked ? <Button label="Send again" small onPress={() => actions.sendAgain(m.id)} /> : null}
         </View>
@@ -192,49 +193,49 @@ const Card = memo(function Card({ m, card, actions, brand }: { m: CoachMessage; 
   const inPlan = inPlanFor(m.tool);
   return (
     <View testID={`proposal-${m.id}`} style={{ alignSelf: 'stretch', gap: 10, padding: 16, borderRadius: 16, backgroundColor: colors.surface,
-      borderWidth: 1, borderColor: colors.hairline }}>
-      <Text variant="kicker" accessibilityRole="header" tone="muted">Proposed change</Text>
+      borderWidth: 1, borderColor: colors.line }}>
+      <Text variant="label" accessibilityRole="header" tone="muted">Proposed change</Text>
       {p && p.days.some((d) => d.changed) ? (
         <View testID={`proposal-days-${m.id}`} style={{ gap: 4 }}>
           {p.days.filter((d) => d.changed).map((d) => (
             <View key={d.date} accessible accessibilityLabel={`${d.label}: ${sessionWords(d.before)}, becomes ${sessionWords(d.after)}`}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 }}>
-              <Text variant="kicker" tone="muted" style={{ width: 52 }} maxFontSizeMultiplier={1.5}>{d.label}</Text>
-              <Text variant="subhead" tone="muted" numberOfLines={2} style={{ flex: 1, textDecorationLine: 'line-through' }}>{sessionWords(d.before)}</Text>
-              <View style={{ width: 4, height: 16, borderRadius: 2, backgroundColor: d.after ? colors[TYPE_TOKEN[d.after.type]] : 'transparent',
-                borderWidth: d.after ? 0 : 1.5, borderStyle: 'dashed', borderColor: colors.cRest }} />
-              <Text variant="subhead" numberOfLines={2} style={{ flex: 1, fontWeight: '600' }}>{sessionWords(d.after)}</Text>
+              <Text variant="label" tone="muted" style={{ width: 52 }} maxFontSizeMultiplier={1.5}>{d.label}</Text>
+              <Text variant="t15" tone="muted" numberOfLines={2} style={{ flex: 1, textDecorationLine: 'line-through' }}>{sessionWords(d.before)}</Text>
+              <View style={{ width: 4, height: 16, borderRadius: 2, backgroundColor: d.after ? tones[TYPE_TOKEN[d.after.type]] : 'transparent',
+                borderWidth: d.after ? 0 : 1.5, borderStyle: 'dashed', borderColor: colors.muted }} />
+              <Text variant="t15" numberOfLines={2} style={{ flex: 1, fontWeight: '600' }}>{sessionWords(d.after)}</Text>
             </View>
           ))}
         </View>
-      ) : <Text variant="subhead" testID={`proposal-text-${m.id}`}>{m.text}</Text>}
+      ) : <Text variant="t15" testID={`proposal-text-${m.id}`}>{m.text}</Text>}
 
       {card.batch ? (
         <View testID={`proposal-sent-${m.id}`} style={{ gap: 8 }}>
           <WatchStatus state={card.batch.state} at={card.batch.at} />
           {card.batch.state === 'failed' ? (
             <>
-              {card.batch.error ? <Text variant="footnote" tone="warning">{card.batch.error}</Text> : null}
+              {card.batch.error ? <Text variant="t12" tone="warn">{card.batch.error}</Text> : null}
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                <Button label="Resend" kind="accent" brand={brand} small onPress={() => card.batch?.opId && actions.resend(card.batch.opId)} />
+                <Button label="Resend" kind="primary" brand={brand} small onPress={() => card.batch?.opId && actions.resend(card.batch.opId)} />
                 <Button label="Do it in Plan" small onPress={() => actions.inPlan(m)} />
               </View>
-              <Text variant="footnote" tone="muted">Nothing changed on your watch.</Text>
+              <Text variant="t12" tone="muted">Nothing changed on your watch.</Text>
             </>
           ) : null}
         </View>
       ) : pending ? (
         <>
-          {!card.canReview ? <Text variant="footnote" tone="muted" testID={`proposal-hint-${m.id}`}>{inPlan.hint}</Text> : null}
+          {!card.canReview ? <Text variant="t12" tone="muted" testID={`proposal-hint-${m.id}`}>{inPlan.hint}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             {card.canReview
-              ? <Button label={n ? `Review ${n} watch change${n === 1 ? '' : 's'}` : m.workout ? 'Review the workout' : 'Review the change'} kind="accent" brand={brand} small onPress={() => actions.review(m)} />
+              ? <Button label={n ? `Review ${n} watch change${n === 1 ? '' : 's'}` : m.workout ? 'Review the workout' : 'Review the change'} kind="primary" brand={brand} small onPress={() => actions.review(m)} />
               : <Button label={inPlan.label} small onPress={() => actions.inPlan(m)} />}
             <Button label="Not now" small onPress={() => actions.decline(m.id)} />
           </View>
         </>
       ) : (
-        <Text variant="footnote" tone="muted" testID={`proposal-status-${m.id}`}>
+        <Text variant="t12" tone="muted" testID={`proposal-status-${m.id}`}>
           {m.status === 'declined' ? 'Not now · nothing changed' : m.status === 'expired' ? 'This proposal expired. Ask again for a new one.'
             : m.status === 'done' ? 'Done' : m.status === 'failed' ? 'Not made. Nothing changed.' : 'Being made now'}
         </Text>
@@ -248,10 +249,10 @@ const MemoryNote = memo(function MemoryNote({ m, actions }: { m: CoachMessage; a
   return (
     <View testID={`memory-note-${m.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', alignSelf: 'flex-start' }}>
       <Icon name="check" tone="muted" />
-      <Text variant="footnote" tone="muted" style={{ flexShrink: 1 }}>{`Saved to memory: ${m.text}`}</Text>
+      <Text variant="t12" tone="muted" style={{ flexShrink: 1 }}>{`Saved to memory: ${m.text}`}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={`Edit memory: ${m.text}`} onPress={onEdit}
         style={{ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
-        <Text variant="footnote" tone="text" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>Edit</Text>
+        <Text variant="t12" tone="text" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>Edit</Text>
       </Pressable>
     </View>
   );
@@ -268,7 +269,7 @@ function Chip({ label, onPress, disabled }: { label: string; onPress: () => void
     <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} testID={`chip-${label}`}
       style={{ minHeight: MIN_TOUCH, maxWidth: '100%', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
       <View style={{ minHeight: 34, paddingHorizontal: 14, paddingVertical: 6, justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: colors.muted }}>
-        <Text variant="subhead" style={{ fontWeight: '500', flexShrink: 1 }}>{label}</Text>
+        <Text variant="t15" style={{ fontWeight: '500', flexShrink: 1 }}>{label}</Text>
       </View>
     </Pressable>
   );
@@ -277,8 +278,8 @@ function Chip({ label, onPress, disabled }: { label: string; onPress: () => void
 function Banner({ testID, children, onPress, label }: { testID: string; children: React.ReactNode; onPress?: () => void; label: string }) {
   const { colors } = useTheme();
   const body = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.warningTint, minHeight: MIN_TOUCH }}>
-      <Icon name="warning" tone="warning" />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.surface, minHeight: MIN_TOUCH }}>
+      <Icon name="warning" tone="warn" />
       <View style={{ flex: 1 }}>{children}</View>
     </View>
   );
@@ -315,7 +316,7 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
   /** Opened from "Ask the Coach" in the workout editor: words put in the composer, not sent until the runner sends them. */
   draft?: string | null;
 }) {
-  const { colors } = useTheme();
+  const { colors, derived } = useTheme();
   const [text, setText] = useState(draft ?? '');
   useEffect(() => { if (draft) setText(draft); }, [draft]);
   const list = useRef<ComponentRef<typeof FlatList<ThreadRow>>>(null);
@@ -352,13 +353,13 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
       return (
         <Pressable testID="coach-earlier" accessibilityRole="button" accessibilityLabel={`${r.label}. Show`} onPress={actions.showEarlier}
           style={{ minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12,
-            borderRadius: 999, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.hairline }}>
-          <Text variant="footnote" tone="muted">{r.label}</Text>
-          <Text variant="footnote" style={{ fontWeight: '600' }}>Show</Text>
+            borderRadius: 999, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line }}>
+          <Text variant="t12" tone="muted">{r.label}</Text>
+          <Text variant="t12" style={{ fontWeight: '600' }}>Show</Text>
         </Pressable>
       );
     }
-    if (r.kind === 'day') return <Text testID="coach-day" variant="kicker" tone="muted" accessibilityRole="header" style={{ alignSelf: 'center', paddingVertical: 4 }} numeric>{r.label}</Text>;
+    if (r.kind === 'day') return <Text testID="coach-day" variant="label" tone="muted" accessibilityRole="header" style={{ alignSelf: 'center', paddingVertical: 4 }} numeric>{r.label}</Text>;
     const m = r.m;
     if (m.role === 'user') return <Question m={m} actions={actions} blocked={blocked} />;
     if (m.role === 'assistant') return <Reply m={m} actions={actions} />;
@@ -368,19 +369,19 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
 
   const top = loadFailed && empty ? (
     <View testID="coach-error" style={{ gap: 10 }}>
-      <Text variant="headline" accessibilityRole="header">Couldn’t open the conversation</Text>
-      <Text variant="body" tone="muted">{loadFailed}</Text>
+      <Text variant="t15" weight="semibold" accessibilityRole="header">Couldn’t open the conversation</Text>
+      <Text variant="t15" tone="muted">{loadFailed}</Text>
       <Button label="Try again" onPress={actions.retryLoad} style={{ alignSelf: 'flex-start' }} />
     </View>
   ) : empty ? (
     <View testID="coach-empty" style={{ gap: 8, paddingTop: 8 }}>
-      <Text variant="kicker" tone="muted">Coach</Text>
+      <Text variant="label" tone="muted">Coach</Text>
       {/* The app's words about the Coach, not the Coach's own: the system sans. */}
-      <Text variant="body" testID="coach-intro">Ask about your plan, your runs or how today looks. The Coach reads the same numbers as the rest of Daash and proposes changes you can review.</Text>
-      <Text variant="footnote" tone="muted">{MEDICAL}</Text>
+      <Text variant="t15" testID="coach-intro">Ask about your plan, your runs or how today looks. The Coach reads the same numbers as the rest of Daash and proposes changes you can review.</Text>
+      <Text variant="t12" tone="muted">{MEDICAL}</Text>
     </View>
   ) : (searching || filter) && !rows.length ? (
-    <Text variant="body" tone="muted" testID="coach-no-results">{searching ? (query.trim() ? 'Nothing in the conversation matches.' : 'Type to search the conversation.') : 'Nothing here yet.'}</Text>
+    <Text variant="t15" tone="muted" testID="coach-no-results">{searching ? (query.trim() ? 'Nothing in the conversation matches.' : 'Type to search the conversation.') : 'Nothing here yet.'}</Text>
   ) : null;
 
   return (
@@ -388,7 +389,7 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
       {offline ? (
         <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
           <Banner testID="coach-offline" label="Offline">
-            <Text variant="subhead">Offline · the Coach needs a connection. Your plan and runs still work.</Text>
+            <Text variant="t15">Offline · the Coach needs a connection. Your plan and runs still work.</Text>
             <Button label="Try again" small onPress={actions.retryLoad} style={{ alignSelf: 'flex-start', marginTop: 6 }} />
           </Banner>
         </View>
@@ -396,17 +397,17 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
       <FailureBanner failure={authFailure} provider={authProvider} onSignedIn={actions.retryLoad} />
       {searching ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8 }}>
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.sunken, minHeight: MIN_TOUCH }}>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: derived.band, minHeight: MIN_TOUCH }}>
             <Icon name="search" tone="muted" />
             <TextInput testID="coach-search-input" value={query} onChangeText={onQuery} placeholder="Search the conversation" placeholderTextColor={colors.muted}
-              autoFocus accessibilityLabel="Search the conversation" style={{ flex: 1, color: colors.text, fontSize: 16, minHeight: MIN_TOUCH }} />
+              autoFocus accessibilityLabel="Search the conversation" style={{ flex: 1, color: colors.text, fontSize: 15, minHeight: MIN_TOUCH }} />
           </View>
           <Button label="Done" small onPress={actions.endSearch} />
         </View>
       ) : null}
       {filter ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8 }}>
-          <Text variant="subhead" tone="muted" style={{ flex: 1 }} testID="coach-filter">{filter.label}</Text>
+          <Text variant="t15" tone="muted" style={{ flex: 1 }} testID="coach-filter">{filter.label}</Text>
           <Button label="Show all" small onPress={actions.clearFilter} />
         </View>
       ) : null}
@@ -423,13 +424,13 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
         }}
         scrollEventThrottle={64} />
 
-      <View testID="coach-dock" style={{ backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.hairline, paddingTop: 8,
+      <View testID="coach-dock" style={{ backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8,
         paddingBottom: inset ? inset + 8 : 10, gap: 6 }}>
         {locked ? (
           <View style={{ paddingHorizontal: 16 }}>
             <Banner testID="coach-limit" label={`You’ve used today’s ${limit.limit} free messages. See what Plus changes`} onPress={actions.limit}>
-              <Text variant="subhead">{`You’ve used today’s ${limit.limit} free messages`}</Text>
-              <Text variant="footnote" tone="muted">A change already proposed can still be reviewed.</Text>
+              <Text variant="t15">{`You’ve used today’s ${limit.limit} free messages`}</Text>
+              <Text variant="t12" tone="muted">A change already proposed can still be reviewed.</Text>
             </Banner>
           </View>
         ) : starters.length && !searching && !keyboard.visible && !text.trim() ? (
@@ -449,12 +450,12 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
           </View>
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, paddingLeft: 16, paddingRight: 4, borderRadius: 24,
-          backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, minHeight: MIN_TOUCH + 8 }}>
+          backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, minHeight: MIN_TOUCH + 8 }}>
           <TextInput testID="composer" value={text} onChangeText={setText} multiline editable={!locked} autoFocus={draft ? true : undefined}
             placeholder={offline ? 'The Coach needs a connection' : 'Ask the Coach'} placeholderTextColor={colors.muted}
-            accessibilityLabel="Message the Coach" style={{ flex: 1, color: colors.text, fontSize: 16, paddingVertical: 10, minHeight: MIN_TOUCH, maxHeight: 120 }} />
+            accessibilityLabel="Message the Coach" style={{ flex: 1, color: colors.text, fontSize: 15, paddingVertical: 10, minHeight: MIN_TOUCH, maxHeight: 120 }} />
           {limit.remaining != null && !locked ? (
-            <Text variant="caption" tone="muted" numeric testID="coach-remaining">{`${limit.remaining} left today`}</Text>
+            <Text variant="t12" tone="muted" numeric testID="coach-remaining">{`${limit.remaining} left today`}</Text>
           ) : null}
           {streaming ? (
             <Pressable testID="coach-stop" accessibilityRole="button" accessibilityLabel="Stop" onPress={actions.stop}

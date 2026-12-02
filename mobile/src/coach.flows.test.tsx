@@ -83,7 +83,7 @@ const noAnswer = async (): Promise<Entitlement> => { throw new Error('offline');
 
 function app(coach: CoachApi, garmin = new FakeGarmin(), flags: Flags = ON, entitlement: () => Promise<Entitlement> = noAnswer) {
   const Root = ({ children }: { children?: ReactNode }) => (
-    <ThemeProvider initial="dark">
+    <ThemeProvider>
       <FlagsProvider initial={flags}>
         <EntitlementsProvider store={new FakeStore()} fetcher={entitlement} verify={async () => null}>
           <WatchProvider transport={garmin} store={memoryStore()} auto={false} pollEveryMs={0}>

@@ -11,7 +11,7 @@ import { DbContext } from '../../db/DbContext';
 import { kv } from '../../db/kv';
 import { migratedNodeDb } from '../../db/testing/nodeDb';
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../theme/calm';
 import {
   goalValid, parseRaceDate, questions, raceName, raceSeconds, type Goal, type PaceResult, type Reveal,
 } from './model';
@@ -29,7 +29,7 @@ afterEach(() => { setSampleDataForTests(null); });
 
 const TODAY = '2026-11-27';
 const LONDON: Goal = { kind: 'race', name: 'London Marathon', date: '2027-04-25', km: 42.195, target: '3:15' };
-const wrap = (ui: React.ReactElement, scheme: 'dark' | 'light' = 'dark') => <ThemeProvider initial={scheme}>{ui}</ThemeProvider>;
+const wrap = (ui: React.ReactElement, _scheme: 'dark' | 'light' = 'dark') => <ThemeProvider>{ui}</ThemeProvider>;
 
 type Node = { type: string; props: Record<string, any>; children: (Node | string)[] | null };
 const nodes = (tree: unknown): Node[] => {
@@ -43,8 +43,8 @@ const nodes = (tree: unknown): Node[] => {
   walk(tree);
   return out;
 };
-const primaryFills = (scheme: 'dark' | 'light' = 'dark') =>
-  nodes(screen.toJSON()).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].accent).length;
+const primaryFills = (_scheme: 'dark' | 'light' = 'dark') =>
+  nodes(screen.toJSON()).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors.accent).length;
 
 describe('the four questions on the phone: the server\'s answers, exactly', () => {
   it('no race: the experience\'s 10K, said as such', () => {

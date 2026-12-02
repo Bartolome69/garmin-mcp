@@ -25,22 +25,22 @@ export function Splits({ d, rows }: { d: RunDetail; rows: Split[] }) {
       <Pressable testID="splits-toggle" accessibilityRole="button" accessibilityLabel={`Splits${total ? `, ${total}` : ''}`}
         accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}
         style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: MIN_TOUCH, gap: 8 }}>
-        <Text variant="headline">{total ? `Splits · ${total}` : 'Splits'}</Text>
+        <Text variant="t15" weight="semibold">{total ? `Splits · ${total}` : 'Splits'}</Text>
         <Icon name={open ? 'chevronUp' : 'chevronDown'} tone="muted" />
       </Pressable>
       {open ? (
         <View testID="splits-table" style={{ paddingBottom: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 4 }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-            <Text variant="kicker" tone="muted" style={{ flex: 1 }}>{word}</Text>
-            <Text variant="kicker" tone="muted" style={{ flex: 1.4, textAlign: 'right' }}>Pace</Text>
-            {hasHr ? <Text variant="kicker" tone="muted" style={{ flex: 0.8, textAlign: 'right' }}>HR</Text> : null}
+            <Text variant="label" tone="muted" style={{ flex: 1 }}>{word}</Text>
+            <Text variant="label" tone="muted" style={{ flex: 1.4, textAlign: 'right' }}>Pace</Text>
+            {hasHr ? <Text variant="label" tone="muted" style={{ flex: 0.8, textAlign: 'right' }}>HR</Text> : null}
           </View>
           {rows.map((s, i) => (
             <View key={`${i}:${s.km}`} accessible accessibilityLabel={[s.rest ? 'Jogs' : `${word} ${s.km}`, paceOf(s, unit), hasHr && s.hr ? `${s.hr} bpm` : null].filter(Boolean).join(', ')}
-              style={{ flexDirection: 'row', gap: 8, paddingVertical: 7, borderTopWidth: 1, borderTopColor: colors.hairline }}>
-              <Text variant="subhead" tone="muted" numeric style={{ flex: 1 }}>{s.rest ? 'Jogs' : s.km}</Text>
-              <Text variant="subhead" numeric style={{ flex: 1.4, textAlign: 'right', fontWeight: '600' }}>{shown(paceOf(s, unit))}</Text>
-              {hasHr ? <Text variant="subhead" tone="text2" numeric style={{ flex: 0.8, textAlign: 'right' }}>{bpm(s.hr)}</Text> : null}
+              style={{ flexDirection: 'row', gap: 8, paddingVertical: 7, borderTopWidth: 1, borderTopColor: colors.line }}>
+              <Text variant="t15" tone="muted" numeric style={{ flex: 1 }}>{s.rest ? 'Jogs' : s.km}</Text>
+              <Text variant="t15" numeric style={{ flex: 1.4, textAlign: 'right', fontWeight: '600' }}>{shown(paceOf(s, unit))}</Text>
+              {hasHr ? <Text variant="t15" tone="text2" numeric style={{ flex: 0.8, textAlign: 'right' }}>{bpm(s.hr)}</Text> : null}
             </View>
           ))}
         </View>

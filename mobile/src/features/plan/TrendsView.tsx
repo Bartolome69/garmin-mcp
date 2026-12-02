@@ -30,7 +30,7 @@ export function loadSummary(weeks: LoadWeek[]): string {
 }
 
 function LoadChart({ weeks }: { weeks: LoadWeek[] }) {
-  const { colors } = useTheme();
+  const { colors, derived } = useTheme();
   const max = Math.max(...weeks.map((w) => Math.max(w.load, w.high ?? 0)), 1) * 1.05;
   const y = (v: number) => BASE - (v / max) * (BASE - TOP);
   const slot = W / weeks.length;
@@ -39,7 +39,7 @@ function LoadChart({ weeks }: { weeks: LoadWeek[] }) {
   return (
     <Svg testID="load-chart" width="100%" height={H} viewBox={`0 0 ${W} ${H}`} accessible accessibilityRole="image" accessibilityLabel={loadSummary(weeks)}>
       {weeks.map((w, i) => (w.low != null && w.high != null
-        ? <Rect key={`b${i}`} x={i * slot} y={y(w.high)} width={slot} height={y(w.low) - y(w.high)} fill={colors.band} />
+        ? <Rect key={`b${i}`} x={i * slot} y={y(w.high)} width={slot} height={y(w.low) - y(w.high)} fill={derived.band} />
         : null))}
       {weeks.map((w, i) => {
         const x = i * slot + (slot - bar) / 2;
@@ -47,19 +47,19 @@ function LoadChart({ weeks }: { weeks: LoadWeek[] }) {
         const solid = w.state !== 'planned' || flagged(w);
         return (
           <Rect key={`w${i}`} testID={`load-${w.starts}`} x={x} y={top} width={bar} height={BASE - top} rx={3}
-            fill={flagged(w) ? colors.warning : solid ? colors.text : 'none'}
+            fill={flagged(w) ? colors.warn : solid ? colors.text : 'none'}
             stroke={solid ? 'none' : colors.text} strokeWidth={1.5} strokeDasharray={solid ? undefined : '3 3'} />
         );
       })}
       {split > 0 ? (
         <>
           <Line x1={split * slot - 1} y1={4} x2={split * slot - 1} y2={BASE + 2} stroke={colors.muted} strokeDasharray="2 3" />
-          <SvgText x={split * slot - 5} y={12} textAnchor="end" fill={colors.muted} fontSize={10}>Done</SvgText>
-          <SvgText x={split * slot + 3} y={12} fill={colors.muted} fontSize={10}>Planned</SvgText>
+          <SvgText x={split * slot - 5} y={12} textAnchor="end" fill={colors.muted} fontSize={12}>Done</SvgText>
+          <SvgText x={split * slot + 3} y={12} fill={colors.muted} fontSize={12}>Planned</SvgText>
         </>
       ) : null}
       {weeks.map((w, i) => (flagged(w) && w.number != null
-        ? <SvgText key={`l${i}`} x={i * slot + slot / 2} y={BASE + 14} textAnchor="middle" fill={colors.warning} fontSize={10}>{`Wk ${w.number}`}</SvgText>
+        ? <SvgText key={`l${i}`} x={i * slot + slot / 2} y={BASE + 14} textAnchor="middle" fill={colors.warn} fontSize={12}>{`Wk ${w.number}`}</SvgText>
         : null))}
     </Svg>
   );
@@ -81,9 +81,9 @@ function TrendChart({ points, target, start, projection, label }: {
       {target != null ? <Line x1={0} y1={y(target)} x2={320} y2={y(target)} stroke={colors.muted} strokeDasharray="3 3" /> : null}
       <Polyline points={line} fill="none" stroke={colors.text} strokeWidth={2.4} />
       {ahead ? <Polyline points={ahead} fill="none" stroke={colors.text} strokeWidth={2} strokeDasharray="4 4" /> : null}
-      {target != null ? <SvgText x={4} y={y(target) - 6} fill={colors.muted} fontSize={10}>{`Target ${finishTime(target)}`}</SvgText> : null}
-      <SvgText x={0} y={88} fill={colors.muted} fontSize={10}>{start}</SvgText>
-      <SvgText x={316} y={88} textAnchor="end" fill={colors.muted} fontSize={10}>{projection}</SvgText>
+      {target != null ? <SvgText x={4} y={y(target) - 6} fill={colors.muted} fontSize={12}>{`Target ${finishTime(target)}`}</SvgText> : null}
+      <SvgText x={0} y={88} fill={colors.muted} fontSize={12}>{start}</SvgText>
+      <SvgText x={316} y={88} textAnchor="end" fill={colors.muted} fontSize={12}>{projection}</SvgText>
     </Svg>
   );
 }
@@ -95,7 +95,7 @@ const PREVIEW = [12000, 11940, 11880, 11800, 11760, 11700, 11640];
 export function TrendPreview() {
   return (
     <Card>
-      <Text variant="headline">Prediction trend</Text>
+      <Text variant="t15" weight="semibold">Prediction trend</Text>
       <TrendChart points={PREVIEW} target={null} start="" projection="" label="" />
     </Card>
   );
@@ -115,18 +115,18 @@ export function TrendsView({ vm, plus, onTrim, onPlus, plan = null }: {
     <View testID="trends" style={{ padding: 16, gap: 12 }}>
       <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-          <Text variant="headline" accessibilityRole="header">Training load</Text>
-          <Text variant="footnote" tone="muted">{vm.load.caption}</Text>
+          <Text variant="t15" weight="semibold" accessibilityRole="header">Training load</Text>
+          <Text variant="t12" tone="muted">{vm.load.caption}</Text>
         </View>
         <LoadChart weeks={vm.load.weeks} />
         {warning ? (
-          <View testID="load-warning" style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.warningTint }}>
-            <Icon name="warning" tone="warning" />
+          <View testID="load-warning" style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.surface }}>
+            <Icon name="warning" tone="warn" />
             <View style={{ flex: 1, gap: 4 }}>
-              <Text variant="subhead">{warning}</Text>
+              <Text variant="t15">{warning}</Text>
               {over?.trim ? (
                 <Pressable testID="trim" accessibilityRole="link" onPress={onTrim} hitSlop={12} style={{ alignSelf: 'flex-start', minHeight: 24 }}>
-                  <Text variant="subhead" tone="text" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>{over.trim}</Text>
+                  <Text variant="t15" tone="text" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>{over.trim}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -137,18 +137,18 @@ export function TrendsView({ vm, plus, onTrim, onPlus, plan = null }: {
       {vm.prediction ? (
         <Card testID="prediction">
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-            <Text variant="headline" accessibilityRole="header">{`Predicted ${vm.prediction.race} time`}</Text>
-            <Text variant="footnote" tone="muted">{vm.prediction.basis}</Text>
+            <Text variant="t15" weight="semibold" accessibilityRole="header">{`Predicted ${vm.prediction.race} time`}</Text>
+            <Text variant="t12" tone="muted">{vm.prediction.basis}</Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 40, flexWrap: 'wrap' }}>
             <View accessible accessibilityLabel={`Today ${times!.today}`}>
-              <Text variant="largeTitle" numeric>{times!.today}</Text>
-              <Text variant="footnote" tone="muted">Today</Text>
+              <Text variant="t28" numeric>{times!.today}</Text>
+              <Text variant="t12" tone="muted">Today</Text>
             </View>
             {times!.target ? (
               <View accessible accessibilityLabel={`Your target ${times!.target}`}>
-                <Text variant="largeTitle" numeric>{times!.target}</Text>
-                <Text variant="footnote" tone="muted">Your target</Text>
+                <Text variant="t28" numeric>{times!.target}</Text>
+                <Text variant="t12" tone="muted">Your target</Text>
               </View>
             ) : null}
           </View>
@@ -158,8 +158,8 @@ export function TrendsView({ vm, plus, onTrim, onPlus, plan = null }: {
       {plus && vm.trend ? (
         <Card testID="trend">
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-            <Text variant="headline" accessibilityRole="header">Prediction trend</Text>
-            <Text variant="footnote" tone="muted">12 weeks</Text>
+            <Text variant="t15" weight="semibold" accessibilityRole="header">Prediction trend</Text>
+            <Text variant="t12" tone="muted">12 weeks</Text>
           </View>
           <TrendChart points={vm.trend.points.map((p) => p.seconds)} target={vm.trend.target} start={vm.trend.start} projection={vm.trend.projection}
             label={`Predicted time over 12 weeks, from ${vm.trend.start.replace(' · ', ' ')} to ${mmss(vm.trend.points[vm.trend.points.length - 1].seconds)} now. ${vm.trend.projection}.`} />

@@ -11,7 +11,7 @@ export default function PlanNext() {
   const { kind } = useLocalSearchParams<{ kind?: string }>();
   return (
     <Screen testID="plan-next">
-      <Text variant="body" tone="muted">{COMING[kind ?? ''] ?? `${COMING_NOTE}.`}</Text>
+      <Text variant="t15" tone="muted">{COMING[kind ?? ''] ?? `${COMING_NOTE}.`}</Text>
     </Screen>
   );
 }

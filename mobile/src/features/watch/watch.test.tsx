@@ -5,7 +5,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { Platform, processColor, StyleSheet } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../theme/calm';
 import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { findSession, type Watch } from '../plan/model';
 import { DiffView } from './DiffView';
@@ -33,14 +33,14 @@ const nodes = (tree: unknown): Node[] => {
   walk(tree);
   return out;
 };
-const primaryFills = (tree: unknown) => nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors.dark.accent).length;
+const primaryFills = (tree: unknown) => nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors.accent).length;
 /** The red fills: only the unwatch confirm has one (removing a session from the watch is the one destructive confirm here). */
-const dangerFills = (tree: unknown) => nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors.dark.brand).length;
+const dangerFills = (tree: unknown) => nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors.dangerFill).length;
 const paint = (c: string) => ({ type: 0, payload: processColor(c) });
 
 const drawDiff = (p: Proposal, { coach = false, brand = true } = {}) => {
   const a = { onReview: jest.fn(), onBack: jest.fn(), onAsk: jest.fn() };
-  return render(<ThemeProvider initial="dark"><DiffView p={p} coach={coach} brand={brand} {...a} /></ThemeProvider>).then((u) => ({ ...u, ...a }));
+  return render(<ThemeProvider><DiffView p={p} coach={coach} brand={brand} {...a} /></ThemeProvider>).then((u) => ({ ...u, ...a }));
 };
 
 describe(`The shared diff on ${os}`, () => {
@@ -52,7 +52,7 @@ describe(`The shared diff on ${os}`, () => {
     const fri = screen.getByTestId('diff-2026-11-27');
     expect(fri.props.accessibilityLabel).toBe('FRI 27: 3 × 2 km at threshold, becomes Easy 3 km, Easy · 3 km');
     const before = within(fri).getByText('3 × 2 km at threshold');
-    expect(StyleSheet.flatten(before.props.style)).toMatchObject({ textDecorationLine: 'line-through', color: colors.dark.muted });
+    expect(StyleSheet.flatten(before.props.style)).toMatchObject({ textDecorationLine: 'line-through', color: colors.muted });
     const sat = screen.getByTestId('diff-2026-11-28');
     expect(StyleSheet.flatten(sat.props.style).opacity).toBe(0.55); // unchanged, faded
     expect(sat.props.accessibilityLabel).toBe('SAT 28: Full body (runner), unchanged');
@@ -64,9 +64,9 @@ describe(`The shared diff on ${os}`, () => {
     await drawDiff(UNWELL);
     const before = (i: number) => screen.getByTestId(`diff-before-${i}`).props;
     const after = (i: number) => screen.getByTestId(`diff-after-${i}`).props;
-    expect(before(0).stroke).toEqual(paint(colors.dark.muted));
+    expect(before(0).stroke).toEqual(paint(colors.muted));
     expect(before(0).fill).toBeFalsy();
-    expect(after(0).fill).toEqual(paint(colors.dark.text));
+    expect(after(0).fill).toEqual(paint(colors.text));
     expect(before(0).height).toBeGreaterThan(after(0).height); // 54 → 38
     for (const i of [1, 2]) expect([before(i).y, before(i).height]).toEqual([after(i).y, after(i).height]);
     expect(screen.getByLabelText('Kilometres a week. This week: 54 before, 38 after. Next week: unchanged at 55.5. Week 6: unchanged at 60.')).toBeTruthy();
@@ -111,7 +111,7 @@ describe(`The shared diff on ${os}`, () => {
 
 const drawConfirm = (p: Proposal) => {
   const a = { onConfirm: jest.fn(), onBack: jest.fn() };
-  return render(<ThemeProvider initial="dark"><ConfirmSheet p={p} connection={CONN} {...a} /></ThemeProvider>).then((u) => ({ ...u, ...a }));
+  return render(<ThemeProvider><ConfirmSheet p={p} connection={CONN} {...a} /></ThemeProvider>).then((u) => ({ ...u, ...a }));
 };
 
 describe(`The watch confirm on ${os}`, () => {
@@ -146,11 +146,11 @@ describe(`The watch confirm on ${os}`, () => {
     // Removing is the one red fill (kind="danger"); there is no accent on this sheet.
     expect(dangerFills(toJSON())).toBe(1);
     expect(primaryFills(toJSON())).toBe(0);
-    expect(StyleSheet.flatten(screen.getByTestId('button-Remove from watch').props.style).backgroundColor).toBe(colors.dark.brand);
+    expect(StyleSheet.flatten(screen.getByTestId('button-Remove from watch').props.style).backgroundColor).toBe(colors.dangerFill);
   });
 
   it('no watch name known: "your watch"', async () => {
-    await render(<ThemeProvider initial="dark"><ConfirmSheet p={UNWELL} connection={{ provider: 'Garmin', device: null, syncedAt: null }}
+    await render(<ThemeProvider><ConfirmSheet p={UNWELL} connection={{ provider: 'Garmin', device: null, syncedAt: null }}
       onConfirm={jest.fn()} onBack={jest.fn()} /></ThemeProvider>);
     expect(screen.getByText('This is exactly what your watch gets. Nothing else on the watch changes.')).toBeTruthy();
     expect(screen.getByLabelText('Connected to Garmin')).toBeTruthy();
@@ -165,7 +165,7 @@ describe(`The watch confirm on ${os}`, () => {
 describe(`Life happened on ${os}`, () => {
   it('five reasons, since today by default, the medical line, one accent fill', async () => {
     const onSee = jest.fn();
-    const { toJSON } = await render(<ThemeProvider initial="dark"><LifeSheet today="2026-11-27" busy={false} onSee={onSee} /></ThemeProvider>);
+    const { toJSON } = await render(<ThemeProvider><LifeSheet today="2026-11-27" busy={false} onSee={onSee} /></ThemeProvider>);
     expect(screen.getAllByRole('radio').filter((r) => r.props.testID?.startsWith('reason-')).map((r) => r.props.accessibilityLabel)).toEqual([
       'Not feeling 100%. Cold, tired, run down', 'Niggle or injury. Something hurts when you run', 'Travelling. Fewer days, maybe a treadmill',
       'Race moved. New date or distance', 'Busy week. Fewer days free']);
@@ -181,7 +181,7 @@ describe(`Life happened on ${os}`, () => {
 describe(`Send states on ${os}`, () => {
   const draw = (watch: Watch, extra: Partial<Parameters<typeof WatchCard>[0]> = {}) => {
     const a = { onSend: jest.fn(), onResend: jest.fn(), onRemove: jest.fn(), onTrouble: jest.fn() };
-    return render(<ThemeProvider initial="dark"><WatchCard watch={watch} device="Forerunner 965" error={null} retrying={false} adjusted={false} {...a} {...extra} /></ThemeProvider>)
+    return render(<ThemeProvider><WatchCard watch={watch} device="Forerunner 965" error={null} retrying={false} adjusted={false} {...a} {...extra} /></ThemeProvider>)
       .then((u) => ({ ...u, ...a }));
   };
 
@@ -203,12 +203,12 @@ describe(`Send states on ${os}`, () => {
   it('accepted: "Changed · arrives at next sync" in warning', async () => {
     await draw({ state: 'changed_pending_sync', at: null });
     const words = screen.getByText('Changed · arrives at next sync');
-    expect(StyleSheet.flatten(words.props.style).color).toBe(colors.dark.warning);
+    expect(StyleSheet.flatten(words.props.style).color).toBe(colors.warn);
   });
 
   it('on your watch: text-2, with the time, and "Remove from watch" as an outline', async () => {
     const { onRemove, toJSON } = await draw({ state: 'on_watch', at: '20:14' });
-    expect(StyleSheet.flatten(screen.getByText('On your watch · 20:14').props.style).color).toBe(colors.dark.text2);
+    expect(StyleSheet.flatten(screen.getByText('On your watch · 20:14').props.style).color).toBe(colors.text2);
     await fireEvent.press(screen.getByTestId('button-Remove from watch'));
     expect(onRemove).toHaveBeenCalled();
     expect(primaryFills(toJSON())).toBe(0);
@@ -217,7 +217,7 @@ describe(`Send states on ${os}`, () => {
   // Milestone 14: a problem is the warning colour with its icon and words; red is for destructive actions only (Resend, here, is the accent).
   it('failed: icon and words in the warning colour, "Resend", "Trouble connecting?", nothing changed on the watch', async () => {
     const { onResend, onTrouble } = await draw({ state: 'failed', at: '20:14' }, { error: 'Not sent. Garmin didn’t answer.', retrying: true });
-    expect(StyleSheet.flatten(screen.getByText('Not sent. Garmin didn’t answer.').props.style).color).toBe(colors.dark.warning);
+    expect(StyleSheet.flatten(screen.getByText('Not sent. Garmin didn’t answer.').props.style).color).toBe(colors.warn);
     expect(screen.getByText('Nothing changed on your watch. Daash retries when Garmin is back.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('button-Resend'));
     await fireEvent.press(screen.getByTestId('button-Trouble connecting?'));
@@ -235,12 +235,12 @@ describe(`Send states on ${os}`, () => {
 
 describe(`The send toast and the watch status at large text on ${Platform.OS}`, () => {
   it('the toast wraps, so "Remove from watch" drops under the question and is never cut at the edge', async () => {
-    await render(<ThemeProvider initial="dark"><SendToast onRemove={jest.fn()} onDismiss={jest.fn()} /></ThemeProvider>);
+    await render(<ThemeProvider><SendToast onRemove={jest.fn()} onDismiss={jest.fn()} /></ThemeProvider>);
     expect(StyleSheet.flatten(screen.getByTestId('send-toast').props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
     expect(StyleSheet.flatten(screen.getByTestId('toast-remove').props.style).flexShrink).toBe(1);
   });
   it('the status words shrink to the room they have, instead of running off the screen', async () => {
-    await render(<ThemeProvider initial="dark"><WatchStatus state="changed_pending_sync" at={null} /></ThemeProvider>);
+    await render(<ThemeProvider><WatchStatus state="changed_pending_sync" at={null} /></ThemeProvider>);
     expect(StyleSheet.flatten(screen.getByText('Changed · arrives at next sync').props.style).flexShrink).toBe(1);
     expect(StyleSheet.flatten(screen.getByTestId('watch-changed_pending_sync').props.style).maxWidth).toBe('100%');
   });

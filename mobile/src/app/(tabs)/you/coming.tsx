@@ -8,7 +8,7 @@ import { Text } from '../../../ui/Text';
 export default function YouComing() {
   return (
     <Screen testID="you-coming">
-      <Text variant="body" tone="muted">{COMING.merge_rules}</Text>
+      <Text variant="t15" tone="muted">{COMING.merge_rules}</Text>
     </Screen>
   );
 }

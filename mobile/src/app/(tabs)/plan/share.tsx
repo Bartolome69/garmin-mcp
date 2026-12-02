@@ -25,7 +25,7 @@ export default function ShareScreen() {
   // The same rule as the buttons that open this screen: a rest day, a recorded run and a day that has
   // passed are not shared, however the screen was reached (a link, a stale back stack).
   if (!session || session.done || session.type === 'rest' || !isUpcoming(session.date, localToday())) {
-    return <Screen testID="share-missing"><Text variant="body" tone="muted">This session isn’t in your plan any more.</Text></Screen>;
+    return <Screen testID="share-missing"><Text variant="t15" tone="muted">This session isn’t in your plan any more.</Text></Screen>;
   }
   const from = WHERE.find((w) => w === where) ?? 'session';
   return <ShareSheet session={session} today={localToday()} where={from} onClose={() => router.back()} />;

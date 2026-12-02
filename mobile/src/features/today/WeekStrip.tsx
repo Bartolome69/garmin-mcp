@@ -15,6 +15,7 @@ import { Icon } from '../../ui/Icon';
 import { TYPE_TOKEN } from '../../ui/session/types';
 import { Text } from '../../ui/Text';
 import type { WeekDay } from './model';
+import { tones } from '../../theme/calm';
 
 // The strip's short words ("Int", "Str") said in full.
 const SPOKEN: Partial<Record<WeekDay['type'], string>> = {
@@ -33,8 +34,8 @@ const BLEED = 10;
 function Day({ d, today, onRun, onPlanned, perRow }: {
   d: WeekDay; today: string; onRun?: (id: string) => void; onPlanned?: (date: string) => void; perRow: number;
 }) {
-  const { colors } = useTheme();
-  const colour = colors[TYPE_TOKEN[d.type]];
+  const { colors, derived } = useTheme();
+  const colour = tones[TYPE_TOKEN[d.type]];
   const rest = d.status === 'rest' || d.status === 'rest_done';
   const done = d.status === 'done' || d.status === 'rest_done';
   const state = rest ? 'rest day' : done ? 'done' : 'planned';
@@ -50,22 +51,22 @@ function Day({ d, today, onRun, onPlanned, perRow }: {
     flexGrow: 1, flexBasis: perRow === 7 ? DAY_MIN : '24%', ...(Platform.OS === 'web' ? WEB_MIN : null), minHeight: MIN_TOUCH,
     alignItems: 'center' as const, gap: 5, paddingVertical: 6, borderRadius: 10,
     // Pressed: the sunken tile (today's own tile is already sunken, so it goes to the button grey).
-    backgroundColor: pressed ? (d.today ? colors.button : colors.sunken) : d.today ? colors.sunken : 'transparent',
+    backgroundColor: pressed ? (d.today ? colors.line : derived.band) : d.today ? derived.band : 'transparent',
   });
   const inside = (
     <>
-      <Text variant="caption" tone="muted" maxFontSizeMultiplier={1.5}>{d.letter}</Text>
+      <Text variant="t12" tone="muted" maxFontSizeMultiplier={1.5}>{d.letter}</Text>
       <View style={{ minWidth: 26, paddingHorizontal: 2, borderRadius: 13, borderWidth: 1.5, borderColor: d.today ? colors.text : 'transparent' }}
         testID={d.today ? 'today-ring' : undefined}>
-        <Text variant="subhead" tone="text" numeric maxFontSizeMultiplier={1.5}
+        <Text variant="t15" tone="text" numeric maxFontSizeMultiplier={1.5}
           style={{ fontWeight: d.today ? '700' : '600', textAlign: 'center' }}>{String(d.day)}</Text>
       </View>
       <View style={{ width: 24, height: 24, borderRadius: 7, alignItems: 'center', justifyContent: 'center',
         backgroundColor: done && !rest ? colour : 'transparent',
         borderWidth: done && !rest ? 0 : rest ? 1.5 : 2, borderStyle: rest ? 'dashed' : 'solid', borderColor: colour }}>
-        {done ? <Icon name="check" tone={rest ? 'cRest' : 'bg'} /> : null}
+        {done ? <Icon name="check" tone={rest ? 'muted' : 'bg'} /> : null}
       </View>
-      <Text variant="caption" tone="muted" maxFontSizeMultiplier={1.5} style={{ textAlign: 'center' }}>{d.label}</Text>
+      <Text variant="t12" tone="muted" maxFontSizeMultiplier={1.5} style={{ textAlign: 'center' }}>{d.label}</Text>
     </>
   );
   if (!press) {
@@ -93,9 +94,9 @@ export function WeekStrip({ week, today, onRun, onPlanned }: {
       {/* The title keeps its own width and the figures take what is left, wrapping below it when they don't fit. A
           baseline-aligned wrapping row with nothing holding the title's width is what let it shrink to "This". */}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', columnGap: 8, flexWrap: 'wrap' }}>
-        <Text variant="headline" testID="week-heading" style={{ flexShrink: 0 }}>This week</Text>
-        <Text variant="footnote" tone="muted" numeric testID="week-km" style={{ flexShrink: 1 }}>
-          <Text variant="footnote" numeric style={{ fontWeight: '700' }}>{String(week.doneKm)}</Text>
+        <Text variant="t15" weight="semibold" testID="week-heading" style={{ flexShrink: 0 }}>This week</Text>
+        <Text variant="t12" tone="muted" numeric testID="week-km" style={{ flexShrink: 1 }}>
+          <Text variant="t12" numeric style={{ fontWeight: '700' }}>{String(week.doneKm)}</Text>
           {` of ${week.plannedKm} km · ${week.activeWeeks} active weeks`}
         </Text>
       </View>

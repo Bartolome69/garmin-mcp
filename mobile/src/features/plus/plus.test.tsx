@@ -6,7 +6,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { Platform, StyleSheet } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../theme/calm';
 import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { PERSONA_TODAY } from '../../testing/persona/today';
 import { buildSnapshot } from '../widgets/snapshot';
@@ -28,17 +28,17 @@ const nodes = (tree: unknown): Node[] => {
   walk(tree);
   return out;
 };
-const primaryFills = (tree: unknown, scheme: 'dark' | 'light') =>
-  nodes(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].accent).length;
+const primaryFills = (tree: unknown, _scheme: 'dark' | 'light') =>
+  nodes(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors.accent).length;
 
 const paywallActions = () => ({ start: jest.fn(), close: jest.fn(), restore: jest.fn(), manage: jest.fn() });
 const PRODUCT: Product = { id: PRODUCT_IDS.monthly, price: '4,99 €', period: 'month', trialDays: 7, title: 'Daash Plus' };
 const READ = new Date(2026, 10, 27, 7, 2).getTime();
 
-describe.each(['dark', 'light'] as const)(`Paywall on ${os}, %s`, (scheme) => {
+describe.each(['dark'] as const)(`Paywall on ${os}, %s`, (scheme) => {
   it('value first: kicker, headline, faded trend, Plus items, Always free, one accent fill', async () => {
     const a = paywallActions();
-    const { toJSON } = await render(<ThemeProvider initial={scheme}>
+    const { toJSON } = await render(<ThemeProvider>
       <PaywallView coach={false} coachLimit={10} plus={false} trialOffered={null} brand os={os} actions={a} />
     </ThemeProvider>);
     expect(screen.getByText('Daash Plus')).toBeTruthy();
@@ -57,11 +57,11 @@ describe.each(['dark', 'light'] as const)(`Paywall on ${os}, %s`, (scheme) => {
   });
 
   it('behind the trial sheet it loses its accent fill; Plus already: manage, no offer', async () => {
-    const { toJSON, rerender } = await render(<ThemeProvider initial={scheme}>
+    const { toJSON, rerender } = await render(<ThemeProvider>
       <PaywallView coach={false} coachLimit={10} plus={false} trialOffered brand={false} os={os} actions={paywallActions()} />
     </ThemeProvider>);
     expect(primaryFills(toJSON(), scheme)).toBe(0);
-    await rerender(<ThemeProvider initial={scheme}>
+    await rerender(<ThemeProvider>
       <PaywallView coach coachLimit={10} plus trialOffered brand os={os} actions={paywallActions()} />
     </ThemeProvider>);
     expect(screen.getByTestId('paywall-have')).toHaveTextContent('You have Daash Plus.');
@@ -85,15 +85,15 @@ describe(`Paywall copy on ${os}`, () => {
   });
 
   it('cancel words name the platform’s store', async () => {
-    await render(<ThemeProvider initial="dark"><PaywallView coach={false} coachLimit={10} plus={false} trialOffered brand os={os} actions={paywallActions()} /></ThemeProvider>);
+    await render(<ThemeProvider><PaywallView coach={false} coachLimit={10} plus={false} trialOffered brand os={os} actions={paywallActions()} /></ThemeProvider>);
     expect(screen.getByText(`Plus renews until you cancel. Cancel anytime in ${os === 'android' ? 'Google Play' : 'the App Store'}.`)).toBeTruthy();
   });
 });
 
-describe.each(['dark', 'light'] as const)(`Free week sheet on ${os}, %s`, (scheme) => {
+describe.each(['dark'] as const)(`Free week sheet on ${os}, %s`, (scheme) => {
   it('the timeline with the store’s price, the promise, one accent fill', async () => {
     const actions = { start: jest.fn(), notNow: jest.fn(), retry: jest.fn() };
-    const { toJSON } = await render(<ThemeProvider initial={scheme}>
+    const { toJSON } = await render(<ThemeProvider>
       <TrialSheet product={PRODUCT} loading={false} error={null} busy={false} outcome={null} brand actions={actions} />
     </ThemeProvider>);
     expect(screen.getByText('How your free week works')).toBeTruthy();
@@ -110,7 +110,7 @@ describe.each(['dark', 'light'] as const)(`Free week sheet on ${os}, %s`, (schem
   });
 
   it('asking the store: a spinner in words, Start waits', async () => {
-    await render(<ThemeProvider initial={scheme}>
+    await render(<ThemeProvider>
       <TrialSheet product={null} loading error={null} busy={false} outcome={null} brand actions={{ start: jest.fn(), notNow: jest.fn(), retry: jest.fn() }} />
     </ThemeProvider>);
     expect(screen.getByLabelText('Asking the store for the price')).toBeTruthy();
@@ -122,7 +122,7 @@ describe(`Plus in You on ${os}`, () => {
   const sectionActions = () => ({ open: jest.fn(), widgets: jest.fn(), restore: jest.fn(), manage: jest.fn() });
   it('Free: Get Plus opens the paywall; Widgets locked; Restore purchases', async () => {
     const a = sectionActions();
-    await render(<ThemeProvider initial="dark"><PlusSection status={plusStatus({ ...FREE, lapsed: null }, READ, os, false)} plus={false} actions={a} /></ThemeProvider>);
+    await render(<ThemeProvider><PlusSection status={plusStatus({ ...FREE, lapsed: null }, READ, os, false)} plus={false} actions={a} /></ThemeProvider>);
     expect(screen.getByTestId('row-plus').props.accessibilityLabel).toBe('Daash Plus, Prediction trend, plan styles, widgets');
     expect(screen.getByTestId('row-widgets').props.accessibilityLabel).toBe(os === 'android' ? 'Widgets, Plus. Home screen' : 'Widgets, Plus. Home and lock screen');
     await fireEvent.press(screen.getByTestId('row-plus'));
@@ -136,7 +136,7 @@ describe(`Plus in You on ${os}`, () => {
   it('On Plus (the YouPlus board): Active, since when, manage where', async () => {
     const a = sectionActions();
     const status = plusStatus({ tier: 'plus', expiresAt: null, source: 'web', since: new Date(2026, 10, 3).getTime(), willRenew: true, productId: null }, READ, os, false);
-    await render(<ThemeProvider initial="dark"><PlusSection status={status} plus actions={a} /></ThemeProvider>);
+    await render(<ThemeProvider><PlusSection status={status} plus actions={a} /></ThemeProvider>);
     expect(screen.getByTestId('plus-status')).toHaveTextContent('Since Nov · manage on daash.run');
     expect(screen.getByTestId('plus-badge')).toHaveTextContent('Active');
     await fireEvent.press(screen.getByTestId('row-manage'));
@@ -145,11 +145,11 @@ describe(`Plus in You on ${os}`, () => {
   });
 });
 
-describe.each(['dark', 'light'] as const)(`Widgets setup on ${os}, %s`, (scheme) => {
+describe.each(['dark'] as const)(`Widgets setup on ${os}, %s`, (_scheme) => {
   const snapshot = buildSnapshot({ today: { data: PERSONA_TODAY, fetchedAt: READ }, block: PERSONA_PLAN.block, plus: true, now: READ + 60000 });
 
   it('Plus: the previews, as the widgets will draw them, and how to add one', async () => {
-    await render(<ThemeProvider initial={scheme}><WidgetsView snapshot={snapshot} plus os={os} onPlus={jest.fn()} /></ThemeProvider>);
+    await render(<ThemeProvider><WidgetsView snapshot={snapshot} plus os={os} onPlus={jest.fn()} /></ThemeProvider>);
     expect(screen.getByTestId('widget-small').props.accessibilityLabel).toBe('Readiness 26 Back off. Today · Tempo, 3 × 2 km, on watch');
     expect(screen.getByTestId('widget-countdown').props.accessibilityLabel).toBe('London, 149 days, Sun 25 Apr');
     expect(screen.getByTestId('widget-medium').props.accessibilityLabel).toMatch(/^Week 4 of 25 · Base\. This week · 28 of 54 km\. M 23 Rest done/);
@@ -170,7 +170,7 @@ describe.each(['dark', 'light'] as const)(`Widgets setup on ${os}, %s`, (scheme)
 
   it('Free: the same previews faded behind a lock that opens Plus', async () => {
     const onPlus = jest.fn();
-    await render(<ThemeProvider initial={scheme}><WidgetsView snapshot={snapshot} plus={false} os={os} onPlus={onPlus} /></ThemeProvider>);
+    await render(<ThemeProvider><WidgetsView snapshot={snapshot} plus={false} os={os} onPlus={onPlus} /></ThemeProvider>);
     expect(screen.getByTestId('widgets-locked')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('widgets-see-plus'));
     expect(onPlus).toHaveBeenCalled();
@@ -181,15 +181,15 @@ describe.each(['dark', 'light'] as const)(`Widgets setup on ${os}, %s`, (scheme)
     const old = buildSnapshot({ today: { data: PERSONA_TODAY, fetchedAt: READ }, plus: true, now: READ + 3 * 3600000 });
     expect(smallWords(old)).toMatch(/Updated 07:02$/);
     const empty = buildSnapshot({ today: null, plus: true, now: READ });
-    await render(<ThemeProvider initial={scheme}><WidgetsView snapshot={empty} plus os={os} onPlus={jest.fn()} /></ThemeProvider>);
+    await render(<ThemeProvider><WidgetsView snapshot={empty} plus os={os} onPlus={jest.fn()} /></ThemeProvider>);
     expect(screen.getByTestId('widget-message').props.accessibilityLabel).toBe('Open Daash to load today.');
   });
 });
 
 it(`snapshot: paywall and free week sheet on ${os}`, async () => {
-  const paywall = await render(<ThemeProvider initial="dark"><PaywallView coach coachLimit={10} plus={false} trialOffered brand os={os} actions={paywallActions()} /></ThemeProvider>);
+  const paywall = await render(<ThemeProvider><PaywallView coach coachLimit={10} plus={false} trialOffered brand os={os} actions={paywallActions()} /></ThemeProvider>);
   expect(paywall.toJSON()).toMatchSnapshot(`paywall-${os}`);
-  const sheet = await render(<ThemeProvider initial="dark">
+  const sheet = await render(<ThemeProvider>
     <TrialSheet product={PRODUCT} loading={false} error={null} busy={false} outcome={null} brand actions={{ start: jest.fn(), notNow: jest.fn(), retry: jest.fn() }} />
   </ThemeProvider>);
   expect(sheet.toJSON()).toMatchSnapshot(`trial-sheet-${os}`);

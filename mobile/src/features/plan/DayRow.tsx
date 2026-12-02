@@ -13,6 +13,7 @@ import { TYPE_TOKEN } from '../../ui/session/types';
 import { watchWords } from '../../ui/session/WatchStatus';
 import { Text } from '../../ui/Text';
 import type { PlanDay, PlanSession } from './model';
+import { tones } from '../../theme/calm';
 
 /** How long a press must last before the row lifts. */
 export const LIFT_AFTER_MS = 350;
@@ -34,8 +35,8 @@ function Status({ s }: { s: PlanSession }) {
       {state === 'sending' ? <ActivityIndicator size="small" color={colors.muted} />
         : <Icon
             name={state === 'done' ? 'done' : state === 'on_watch' ? 'onWatch' : state === 'failed' ? 'error' : 'sync'}
-            tone={state === 'done' ? 'success' : state === 'on_watch' ? 'text2' : state === 'failed' ? 'warning'
-              : state === 'changed_pending_sync' ? 'warning' : 'muted'} />}
+            tone={state === 'done' ? 'good' : state === 'on_watch' ? 'text2' : state === 'failed' ? 'warn'
+              : state === 'changed_pending_sync' ? 'warn' : 'muted'} />}
     </View>
   );
 }
@@ -61,7 +62,7 @@ export function DayRow({ day, session, first, onOpen, onAction, drag, lifted = f
   translate?: Animated.Value;
   onLayout?: (e: LayoutChangeEvent) => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, derived } = useTheme();
   const started = useRef(false);   // lifted by the long press
   const panning = useRef(false);   // the pan responder has taken the touch
   const today = day.today;
@@ -93,26 +94,26 @@ export function DayRow({ day, session, first, onOpen, onAction, drag, lifted = f
       testID={s ? `row-${s.id}` : `row-empty-${day.date}`}
       style={[{
         flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 6,
-        borderTopWidth: first || today ? 0 : 1, borderTopColor: colors.hairline,
-      }, today && { backgroundColor: colors.sunken, borderRadius: 12, marginHorizontal: -8, paddingHorizontal: 8 },
-      target && !lifted && { backgroundColor: colors.sunken, borderRadius: 12 },
+        borderTopWidth: first || today ? 0 : 1, borderTopColor: colors.line,
+      }, today && { backgroundColor: derived.band, borderRadius: 12, marginHorizontal: -8, paddingHorizontal: 8 },
+      target && !lifted && { backgroundColor: derived.band, borderRadius: 12 },
       lifted && {
         backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.text, borderRadius: 12,
-        marginHorizontal: -8, paddingHorizontal: 8, zIndex: 10, elevation: 8,
+        marginHorizontal: -8, paddingHorizontal: 8, zIndex: 10,
         transform: [{ translateY: translate ?? 0 }, { rotate: '-1deg' }],
       }]}
     >
       <View style={{ width: 38, alignItems: 'center' }}>
         {/* Today: the sunken row and bolder text, never red (red is for destructive actions only). */}
-        <Text variant="kicker" tone={today ? 'text' : 'muted'} maxFontSizeMultiplier={1.5} style={today ? { fontWeight: '700' } : undefined}>{day.dow}</Text>
-        <Text variant="headline" tone="text" numeric maxFontSizeMultiplier={1.5} style={today ? { fontWeight: '700' } : undefined}>{day.day}</Text>
+        <Text variant="label" tone={today ? 'text' : 'muted'} maxFontSizeMultiplier={1.5} style={today ? { fontWeight: '700' } : undefined}>{day.dow}</Text>
+        <Text variant="t15" weight="semibold" tone="text" numeric maxFontSizeMultiplier={1.5} style={today ? { fontWeight: '700' } : undefined}>{day.day}</Text>
       </View>
       <View style={{ width: 4, height: 36, borderRadius: 2,
-        backgroundColor: !s || rest ? 'transparent' : colors[TYPE_TOKEN[s.type]],
-        borderWidth: !s || rest ? 1.5 : 0, borderStyle: 'dashed', borderColor: colors.cRest }} />
+        backgroundColor: !s || rest ? 'transparent' : tones[TYPE_TOKEN[s.type]],
+        borderWidth: !s || rest ? 1.5 : 0, borderStyle: 'dashed', borderColor: colors.muted }} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text variant="subhead" style={{ fontWeight: '600' }} numberOfLines={2}>{s ? s.title : 'Nothing planned'}</Text>
-        {s ? <Text variant="footnote" tone="muted" numeric numberOfLines={2}>{dropping ? `${s.typeLabel} · ${dropping}` : s.sub}</Text> : null}
+        <Text variant="t15" style={{ fontWeight: '600' }} numberOfLines={2}>{s ? s.title : 'Nothing planned'}</Text>
+        {s ? <Text variant="t12" tone="muted" numeric numberOfLines={2}>{dropping ? `${s.typeLabel} · ${dropping}` : s.sub}</Text> : null}
       </View>
       {s ? <Status s={s} /> : <View style={{ width: 24 }} />}
     </Animated.View>

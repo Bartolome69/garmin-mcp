@@ -15,12 +15,12 @@ export function IconButton({ icon, label, onPress, testID, style }: {
   testID?: string;
   style?: ViewStyle;
 }) {
-  const { colors } = useTheme();
+  const { derived } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} testID={testID} onPress={onPress}
       style={({ pressed }) => [{
         minWidth: MIN_TOUCH, minHeight: MIN_TOUCH, borderRadius: MIN_TOUCH / 2, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: pressed ? colors.sunken : 'transparent',
+        backgroundColor: pressed ? derived.pressed : 'transparent',
       }, style]}>
       <Icon name={icon} context="toolbar" tone="text2" />
     </Pressable>

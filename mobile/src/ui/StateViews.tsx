@@ -58,10 +58,10 @@ export function LoadState({ what, failure, error, onRetry, testID, provider = nu
   const act = signs ? () => { void auth.start({ after: onRetry }); } : onRetry;
   return (
     <View testID={`${testID}-error`} style={{ flex: 1, backgroundColor: colors.bg, padding: 16, gap: 12, justifyContent: 'center' }}>
-      <Text variant="headline" accessibilityRole="header">{w.title(what, provider)}</Text>
-      <Text variant="body" tone="muted">{kind === 'server' && error ? error : w.body(provider)}</Text>
-      <Button label={w.action} kind={signs ? 'accent' : 'secondary'} disabled={auth.busy} onPress={act} />
-      {signs && auth.problem ? <Text testID={`${testID}-sign-in-problem`} variant="footnote" tone="muted" accessibilityLiveRegion="polite">{auth.problem}</Text> : null}
+      <Text variant="t15" weight="semibold" accessibilityRole="header">{w.title(what, provider)}</Text>
+      <Text variant="t15" tone="muted">{kind === 'server' && error ? error : w.body(provider)}</Text>
+      <Button label={w.action} kind={signs ? 'primary' : 'secondary'} disabled={auth.busy} onPress={act} />
+      {signs && auth.problem ? <Text testID={`${testID}-sign-in-problem`} variant="t12" tone="muted" accessibilityLiveRegion="polite">{auth.problem}</Text> : null}
     </View>
   );
 }
@@ -83,11 +83,11 @@ export function FailureBanner({ failure, style, onSignedIn, provider = null }: {
   return (
     <View testID="failure-banner" accessibilityLiveRegion="polite"
       style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 8, padding: 12, borderRadius: 12,
-        backgroundColor: colors.warningTint, borderWidth: 1, borderColor: colors.warning }, style]}>
-      <Icon name="warning" tone="warning" />
+        backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.warn }, style]}>
+      <Icon name="warning" tone="warn" />
       <View style={{ flex: 1 }}>
-        <Text variant="subhead" style={{ fontWeight: '600' }}>{w.title('', provider)}</Text>
-        <Text variant="footnote" tone="muted">{auth.problem ?? 'Showing what’s on your phone.'}</Text>
+        <Text variant="t15" style={{ fontWeight: '600' }}>{w.title('', provider)}</Text>
+        <Text variant="t12" tone="muted">{auth.problem ?? 'Showing what’s on your phone.'}</Text>
       </View>
       <Button label={w.action} small disabled={auth.busy} onPress={() => { void auth.start({ after: onSignedIn }); }} />
     </View>
@@ -108,7 +108,7 @@ export function SampleDataLabel({ style, inline = false }: { style?: object; inl
         gap: 6, marginHorizontal: 16, marginTop: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1,
         borderColor: colors.muted }, style]}>
       <Icon name="info" tone="muted" />
-      <Text variant="footnote" tone="text2">Sample data</Text>
+      <Text variant="t12" tone="text2">Sample data</Text>
     </View>
   );
 }

@@ -1,4 +1,4 @@
-// The shared image drawn as a view (milestone 15): in both looks and under both of the
+// The shared image drawn as a view (milestone 15): dark only, under the
 // phone's own appearances, with fixed text, its own colours from the tokens, and nothing on it
 // but the session. Runs once per platform.
 import { describe, expect, it } from '@jest/globals';
@@ -9,10 +9,10 @@ import { addDays } from '../../domain/format';
 import { all, redMarks, words, type Node } from '../../testing/a11y';
 import { PINNED_TODAY as TODAY } from '../../testing/sample';
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/tokens';
+import { colors, tones } from '../../theme/calm';
 import type { PlanSession, StepItem, StepRow } from '../plan/model';
 import { shareCardOf } from './model';
-import { CARD, ShareCard, ShareCardPreview, typeColour, type Look } from './ShareCard';
+import { CARD, ShareCard, ShareCardPreview, typeColour } from './ShareCard';
 
 const row = (kind: StepRow['kind'], name: string, detail: string, target: StepRow['target'] = { kind: 'none' }): StepRow => ({ kind, name, detail, target });
 const session = (o: Partial<PlanSession> = {}, steps: StepItem[] = []): PlanSession => ({
@@ -26,22 +26,22 @@ const intervals = () => session({}, [
   row('cooldown', 'Cool-down', '10 min easy'),
 ]);
 
-const draw = (s: PlanSession, look: Look = 'dark', scheme: 'dark' | 'light' = 'dark', targets = true) =>
-  render(<ThemeProvider initial={scheme}><ShareCard model={shareCardOf(s, { today: TODAY, units: 'km', targets })} look={look} /></ThemeProvider>);
+const draw = (s: PlanSession, targets = true) =>
+  render(<ThemeProvider><ShareCard model={shareCardOf(s, { today: TODAY, units: 'km', targets })} /></ThemeProvider>);
 
-describe.each(['dark', 'light'] as const)('the card in the %s look', (look) => {
-  it.each(['dark', 'light'] as const)('under a %s phone: its own colours, whatever the appearance', async (scheme) => {
-    await draw(intervals(), look, scheme);
+describe('the card', () => {
+  it('has its own colours', async () => {
+    await draw(intervals());
     const root = screen.getByTestId('share-card');
     const style = StyleSheet.flatten(root.props.style);
-    expect(style.backgroundColor).toBe(colors[look].bg);
+    expect(style.backgroundColor).toBe(colors.bg);
     expect([style.width, style.height]).toEqual([CARD.width, CARD.height]);
     expect(CARD.width / CARD.height).toBeCloseTo(4 / 5);
   });
 
   it('is one image to a screen reader, with the words of the card as its label', async () => {
     const m = shareCardOf(intervals(), { today: TODAY, units: 'km', targets: true });
-    await draw(intervals(), look);
+    await draw(intervals());
     const root = screen.getByTestId('share-card');
     expect(root.props.accessibilityRole).toBe('image');
     expect(root.props.accessibilityLabel).toBe(m.alt);
@@ -49,20 +49,20 @@ describe.each(['dark', 'light'] as const)('the card in the %s look', (look) => {
   });
 
   it('every word is fixed-size text of its own, never the app\'s scaling text', async () => {
-    await draw(intervals(), look);
+    await draw(intervals());
     const texts = all(screen.toJSON()).filter((n) => n.type === 'Text');
     expect(texts.length).toBeGreaterThan(8);
     for (const t of texts) {
       expect(t.props.allowFontScaling).toBe(false);
       expect(t.props.maxFontSizeMultiplier).toBe(1);
-      // the app's Text sets its type scale and tone; this card's text sets its own colours from the Look
+      // the app's Text sets its type scale and tone; this card's text sets its own colours from the tokens
       const c = StyleSheet.flatten(t.props.style).color;
-      expect([colors[look].text, colors[look].muted]).toContain(c);
+      expect([colors.text, colors.muted]).toContain(c);
     }
   });
 
   it('shows the chip with its label, the facts, the bar and the lines', async () => {
-    await draw(intervals(), look);
+    await draw(intervals());
     const shown = words(screen.toJSON()).join('|');
     for (const w of ['Intervals', '11 km', 'about 56 min', 'Warm-up 15 min easy', '5 × 1 km hard · 4:05–4:15 /km', '2 min jog between', 'Cool-down 10 min easy', 'Daash']) {
       expect(shown).toContain(w);
@@ -74,15 +74,15 @@ describe.each(['dark', 'light'] as const)('the card in the %s look', (look) => {
 
   it('has no red but the race type\'s own dot, bar and bars (no red words, no red fill round words, no red wordmark)', async () => {
     const race = session({ type: 'race', typeLabel: 'Race', title: 'Race: London Marathon', distanceKm: 42.2 });
-    await draw(race, look);
-    expect(redMarks(screen.toJSON(), look)).toEqual([]);
+    await draw(race);
+    expect(redMarks(screen.toJSON())).toEqual([]);
     // and the dot is the type's colour, with the word beside it
-    expect(typeColour(colors[look], 'race')).toBe(colors[look].race);
+    expect(typeColour(tones, 'race')).toBe(tones.race);
     expect(words(screen.toJSON()).join('|')).toContain('Race');
   });
 
   it('carries nothing about the runner: no name, email, account, place, readiness or watch', async () => {
-    await draw(intervals(), look);
+    await draw(intervals());
     const shown = words(screen.toJSON()).join(' ');
     expect(shown).not.toMatch(/@|readiness|sleep|hrv|watch|garmin|account|sign|Forerunner/i);
   });
@@ -91,7 +91,7 @@ describe.each(['dark', 'light'] as const)('the card in the %s look', (look) => {
 describe('the card\'s shape', () => {
   it('six lines fit: every line is one line, with an ellipsis, and the panel ends above the wordmark', async () => {
     const many = Array.from({ length: 6 }, (_, i) => row('work', `${i + 1} km`, 'Steady'));
-    await draw(session({ type: 'tempo', typeLabel: 'Tempo', title: 'A rather long title that needs two lines on the card to say all of it' }, many), 'dark', 'dark', false);
+    await draw(session({ type: 'tempo', typeLabel: 'Tempo', title: 'A rather long title that needs two lines on the card to say all of it' }, many), false);
     const lines = screen.getByTestId('share-lines');
     expect(lines.children).toHaveLength(6);
     const text = (lines.children as unknown as { children: Node[] }[]).map((r) => r.children[1]);
@@ -107,13 +107,13 @@ describe('the card\'s shape', () => {
     expect(bottom).toBeLessThan(1266 * K - 40 * K);
   });
   it('a missing panel and bar leave only the head: no empty boxes', async () => {
-    await draw(session({ type: 'long', typeLabel: 'Long run', title: 'Long run', detail: null }), 'dark', 'dark', false);
+    await draw(session({ type: 'long', typeLabel: 'Long run', title: 'Long run', detail: null }), false);
     expect(screen.queryByTestId('share-lines')).toBeNull();
     expect(screen.queryByTestId('share-bar')).toBeNull();
   });
   it('the preview scales the card down to a narrow window and never up', async () => {
     const m = shareCardOf(intervals(), { today: TODAY, units: 'km', targets: true });
-    await render(<ThemeProvider initial="dark"><ShareCardPreview model={m} look="dark" /></ThemeProvider>);
+    await render(<ThemeProvider><ShareCardPreview model={m} /></ThemeProvider>);
     const box = StyleSheet.flatten(screen.getByTestId('share-preview').props.style);
     // 390 wide window, less 16 a side and the hairline: (390 - 34) / 360
     expect(box.width).toBeCloseTo(356);

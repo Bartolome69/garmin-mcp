@@ -15,8 +15,8 @@ export function PlanStartCard({ start, onFill, planned = false }: {
 }) {
   return (
     <Card testID="plan-start" style={{ gap: 6 }}>
-      <Text variant="headline" accessibilityRole="header">{`Your plan starts ${start.label}`}</Text>
-      {planned ? null : <Text variant="footnote" tone="muted">Nothing is planned before then.</Text>}
+      <Text variant="t15" weight="semibold" accessibilityRole="header">{`Your plan starts ${start.label}`}</Text>
+      {planned ? null : <Text variant="t12" tone="muted">Nothing is planned before then.</Text>}
       {start.fill.length ? <Button label="Fill this week" onPress={onFill} /> : null}
     </Card>
   );

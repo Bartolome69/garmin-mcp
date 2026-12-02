@@ -26,7 +26,7 @@ const intervals = received(toWorkout(setReps(template('intervals'), 6), found));
 const built = (date = '2026-12-04') => buildProposal(builtFrom(intervals, { found, date, type: 'intervals' }), { id: 'built-1', date });
 
 const draw = (p: Proposal, problem: string | null = null, onConfirm = () => {}) =>
-  render(<ThemeProvider initial="dark"><ConfirmSheet p={p} connection={conn} onConfirm={onConfirm} onBack={() => {}} problem={problem} /></ThemeProvider>);
+  render(<ThemeProvider><ConfirmSheet p={p} connection={conn} onConfirm={onConfirm} onBack={() => {}} problem={problem} /></ThemeProvider>);
 
 const lines = () => within(screen.getByTestId('confirm-steps')).getAllByText(/./).map((n) => n.props.children as string);
 
@@ -118,7 +118,7 @@ describe('a workout with a problem is never confirmed', () => {
   it('WatchProvider.confirm creates no operation, and nothing is sent, whole or in part', async () => {
     const garmin = new FakeGarmin();
     const wrapper = ({ children }: { children: ReactNode }) => (
-      <ThemeProvider initial="dark"><WatchProvider transport={garmin} store={memoryStore()} auto={false}>{children}</WatchProvider></ThemeProvider>
+      <ThemeProvider><WatchProvider transport={garmin} store={memoryStore()} auto={false}>{children}</WatchProvider></ThemeProvider>
     );
     const { result } = await renderHook(() => useWatch(), { wrapper });
     const p = broken();

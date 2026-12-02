@@ -78,7 +78,7 @@ export default function TodayScreen() {
         <Stack.Screen options={{ headerRight: () => (
           <View accessible accessibilityLabel={fresh.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 4 }}>
             <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.text2 }} />
-            <Text variant="footnote" tone="muted">{fresh.label}</Text>
+            <Text variant="t12" tone="muted">{fresh.label}</Text>
           </View>
         ) }} />
       ) : null}

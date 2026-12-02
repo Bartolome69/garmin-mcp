@@ -1,19 +1,21 @@
 // SF Symbols on iOS, Material Symbols on Android, by one semantic name, at the
-// standard sizes (build prompt, section 2): 17 pt in rows, 22 pt toolbar, 25 pt
-// tab bar on iOS; 24 dp everywhere on Android. Every icon that means something
+// standard sizes: 17 pt in rows, 22 pt toolbar on iOS; 24 for the tab bar on both
+// (outline only, selection is shown by the label colour); 24 dp everywhere on Android. Every icon that means something
 // carries an accessibility label.
 import { SymbolView, type AndroidSymbol } from 'expo-symbols';
 import { Platform } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
-import { useTheme } from '../theme/ThemeProvider';
-import type { colors } from '../theme/tokens';
+import { tones, type ToneName } from '../theme/calm';
 
 export const ICONS = {
-  today: { ios: 'sun.max', iosSelected: 'sun.max.fill', android: 'today' },
-  plan: { ios: 'list.bullet.rectangle.portrait', iosSelected: 'list.bullet.rectangle.portrait.fill', android: 'calendar_month' },
-  coach: { ios: 'bubble.left', iosSelected: 'bubble.left.fill', android: 'forum' },
-  you: { ios: 'person.crop.circle', iosSelected: 'person.crop.circle.fill', android: 'person' },
+  today: { ios: 'sun.max', android: 'today' },
+  plan: { ios: 'list.bullet.rectangle.portrait', android: 'calendar_month' },
+  progress: { ios: 'chart.line.uptrend.xyaxis', android: 'show_chart' },
+  coach: { ios: 'bubble.left', android: 'forum' },
+  you: { ios: 'person.crop.circle', android: 'person' },
+  arrowUp: { ios: 'arrow.up', android: 'arrow_upward' },
+  arrowDown: { ios: 'arrow.down', android: 'arrow_downward' },
   done: { ios: 'checkmark.circle.fill', android: 'check_circle' },
   onWatch: { ios: 'watch.analog', android: 'watch' },
   chevronRight: { ios: 'chevron.right', android: 'chevron_right' },
@@ -46,27 +48,26 @@ export type IconName = keyof typeof ICONS;
 export type IconContext = 'row' | 'toolbar' | 'tab';
 
 export function iconSize(context: IconContext, os: string = Platform.OS): number {
-  if (os === 'android') return 24;
-  return context === 'tab' ? 25 : context === 'toolbar' ? 22 : 17;
+  if (os === 'android' || context === 'tab') return 24;
+  return context === 'toolbar' ? 22 : 17;
 }
 
-type Tone = keyof (typeof colors)['dark'];
+type Tone = ToneName;
 
 export function Icon({ name, context = 'row', tone = 'text', label, selected = false }: {
   name: IconName;
   context?: IconContext;
-  tone?: Exclude<Tone, 'band'>;
+  tone?: Tone;
   /** Spoken by VoiceOver and TalkBack. Leave out only for decoration beside words that say the same. */
   label?: string;
   selected?: boolean;
 }) {
-  const { colors } = useTheme();
   const icon: { ios: SFSymbol; iosSelected?: SFSymbol; android: AndroidSymbol } = ICONS[name];
   return (
     <SymbolView
       name={{ ios: selected && icon.iosSelected ? icon.iosSelected : icon.ios, android: icon.android }}
       size={iconSize(context)}
-      tintColor={colors[tone]}
+      tintColor={tones[tone]}
       accessible={!!label}
       accessibilityLabel={label}
       importantForAccessibility={label ? 'yes' : 'no-hide-descendants'}

@@ -13,13 +13,13 @@ export function EmptyPlan({ brand, onCreate, onWeekByWeek }: { brand: boolean; o
   return (
     <ScrollView testID="plan-empty" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16 }}>
       <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 32, paddingHorizontal: 20 }}>
-        <Text variant="title" accessibilityRole="header" style={{ textAlign: 'center' }}>No plan yet</Text>
-        <Text variant="body" tone="muted" style={{ textAlign: 'center' }}>
+        <Text variant="t20" accessibilityRole="header" style={{ textAlign: 'center' }}>No plan yet</Text>
+        <Text variant="t15" tone="muted" style={{ textAlign: 'center' }}>
           Pick a race or a goal and Daash builds the weeks. Nothing goes to your watch until you confirm it.
         </Text>
         <View style={{ alignSelf: 'stretch', gap: 8, marginTop: 6 }}>
-          {onCreate ? <Button label="Create a plan" kind="accent" brand={brand} onPress={onCreate} /> : null}
-          <Button label="Or plan week by week" kind={onCreate ? 'secondary' : 'accent'} brand={brand} onPress={onWeekByWeek} />
+          {onCreate ? <Button label="Create a plan" kind="primary" brand={brand} onPress={onCreate} /> : null}
+          <Button label="Or plan week by week" kind={onCreate ? 'secondary' : 'primary'} brand={brand} onPress={onWeekByWeek} />
         </View>
       </Card>
     </ScrollView>

@@ -11,7 +11,7 @@ import { join } from 'path';
 import { AccessibilityInfo, FlatList, Platform, StyleSheet } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/tokens';
+import { colors, sessionType } from '../../theme/calm';
 import { MIN_TOUCH } from '../../ui/Button';
 import { FRAME_PLANS, GARMIN_PLANS, LENGTHS, mondayOfWeek, oldBlock, planAt, planVM, withoutFrame, withoutPhases } from '../../testing/plans';
 import { PINNED_TODAY } from '../../testing/sample';
@@ -20,6 +20,8 @@ import { PlanTimeline, PHASE_TONES, segmentWidth, TIMELINE } from './PlanTimelin
 import { phaseLine, planModel, timelineSpoken, PURPOSE } from './planModel';
 import { PlanView, type PlanActions } from './PlanView';
 import type { PlanSummary } from './summary';
+import { derived as makeDerived } from '../../theme/derived';
+const derived = makeDerived();
 
 const os = Platform.OS;
 const noop = jest.fn();
@@ -43,7 +45,7 @@ const nodes = (tree: unknown): Node[] => {
 const style = (n: Node) => (StyleSheet.flatten(n.props.style) ?? {}) as Record<string, any>;
 const byId = (tree: unknown, id: string | RegExp) => nodes(tree).filter((n) => (typeof n.props.testID === 'string' && (typeof id === 'string' ? n.props.testID === id : id.test(n.props.testID))));
 
-const wrap = (el: React.ReactNode, scheme: 'dark' | 'light' = 'dark') => <ThemeProvider initial={scheme}>{el}</ThemeProvider>;
+const wrap = (el: React.ReactNode, _scheme: 'dark' | 'light' = 'dark') => <ThemeProvider>{el}</ThemeProvider>;
 const drawBlock = (plan: PlanSummary | null, block: ReturnType<typeof planVM>['block'], scheme: 'dark' | 'light' = 'dark', today = PINNED_TODAY) =>
   render(wrap(<BlockView block={block} plan={plan} today={today} onChange={noop} onPlanStyles={noop} />, scheme));
 const drawWeek = (vm: ReturnType<typeof planVM>, index: number, onIndex = jest.fn(), scheme: 'dark' | 'light' = 'dark') =>
@@ -57,13 +59,13 @@ describe.each(LENGTHS)(`the Block timeline of a %i-week plan on ${os}`, (M) => {
   const plan = planAt(M, Math.round(M / 2));
   const model = planModel(plan, PINNED_TODAY);
 
-  it.each(['dark', 'light'] as const)('draws one segment per week in neutral tones by phase, one accent on this week, %s', async (scheme) => {
+  it.each(['dark'] as const)('draws one segment per week in neutral tones by phase, one accent on this week, %s', async (scheme) => {
     const { toJSON } = await render(wrap(<PlanTimeline model={model} />, scheme));
     const tree = toJSON();
     const segments = byId(tree, /^timeline-week-\d+$/);
     expect(segments).toHaveLength(M);
     expect(segments.map((s) => s.props.testID)).toEqual(Array.from({ length: M }, (_, i) => `timeline-week-${i + 1}`));
-    const c = colors[scheme];
+    const c = colors;
     segments.forEach((seg, i) => {
       const st = style(seg);
       const w = model.weekList[i];
@@ -83,7 +85,7 @@ describe.each(LENGTHS)(`the Block timeline of a %i-week plan on ${os}`, (M) => {
     const toneOfPhase = model.phases.map((p) => PHASE_TONES[p.index % PHASE_TONES.length]);
     toneOfPhase.forEach((t, i) => { if (i) expect(t).not.toBe(toneOfPhase[i - 1]); });
     // No session colour anywhere in it.
-    const session = new Set<string>([c.cEasy, c.cTempo, c.cInt, c.cLong, c.cStr, c.cRest, c.race, c.brand, c.brandText]);
+    const session = new Set<string>([sessionType.easy, sessionType.quality, sessionType.long, sessionType.strength, c.muted, sessionType.race, c.dangerFill, c.danger]);
     for (const n of nodes(tree)) expect(session.has(style(n).backgroundColor)).toBe(false);
   });
 
@@ -91,7 +93,7 @@ describe.each(LENGTHS)(`the Block timeline of a %i-week plan on ${os}`, (M) => {
     for (const current of [0]) {
       const m = planModel({ ...plan, currentWeek: current }, '2026-11-30');
       const { toJSON } = await render(wrap(<PlanTimeline model={m} />));
-      expect(byId(toJSON(), /^timeline-week-/).filter((s) => style(s).backgroundColor === colors.dark.accent)).toHaveLength(0);
+      expect(byId(toJSON(), /^timeline-week-/).filter((s) => style(s).backgroundColor === colors.accent)).toHaveLength(0);
       expect(byId(toJSON(), 'timeline-now')).toHaveLength(0);
       await screen.unmount();
     }
@@ -108,8 +110,8 @@ describe.each(LENGTHS)(`the Block timeline of a %i-week plan on ${os}`, (M) => {
     expect(at(lanes[0], 'timeline-peak')).toBe(plan.peakWeek);
     expect(at(lanes[1], `timeline-week-${plan.currentWeek}`)).toBe(plan.currentWeek);
     expect(at(lanes[2], 'timeline-now')).toBe(plan.currentWeek);
-    expect(style(byId(root, 'timeline-peak')[0]).backgroundColor).toBe(colors.dark.text);
-    expect(style(byId(root, 'timeline-now')[0]).borderBottomColor).toBe(colors.dark.text);
+    expect(style(byId(root, 'timeline-peak')[0]).backgroundColor).toBe(colors.text);
+    expect(style(byId(root, 'timeline-now')[0]).borderBottomColor).toBe(colors.text);
     // The peak week lies in Peak (Build with no Peak); the mark sits above it.
     expect(model.phases[model.weekList[plan.peakWeek! - 1].phaseIndex].name).toBe('Peak');
     expect(nodes(root).filter((n) => n.type === 'Text')).toHaveLength(0);
@@ -144,8 +146,8 @@ describe.each(LENGTHS)(`the Block timeline of a %i-week plan on ${os}`, (M) => {
 });
 
 describe('the timeline\'s tones', () => {
-  it.each(['dark', 'light'] as const)('every step of the text colour keeps 3:1 against the card, %s', (scheme) => {
-    const c = colors[scheme];
+  it.each(['dark'] as const)('every step of the text colour keeps 3:1 against the card, %s', (_scheme) => {
+    const c = colors;
     const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
     const lum = (rgb: number[]) => { const f = (v: number) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]); };
     const ratio = (a: number[], b: number[]) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
@@ -166,7 +168,7 @@ describe.each(LENGTHS)(`Block of a %i-week plan on ${os}`, (M) => {
   const model = planModel(plan, PINNED_TODAY);
   const vm = planVM(plan);
 
-  it.each(['dark', 'light'] as const)('says the title, the race day with its weekday, this week, the distance and the peak, %s', async (scheme) => {
+  it.each(['dark'] as const)('says the title, the race day with its weekday, this week, the distance and the peak, %s', async (scheme) => {
     await drawBlock(plan, vm.block, scheme);
     expect(screen.getByTestId('block-title')).toHaveTextContent(`${M} weeks to London Marathon`);
     expect(screen.getByTestId('block-race')).toHaveTextContent('Race day · Sun 25 Apr');
@@ -205,10 +207,10 @@ describe.each(LENGTHS)(`Block of a %i-week plan on ${os}`, (M) => {
     });
     // This phase: the sunken tone and "Now", not colour alone; the others are on the card.
     const now = model.phases.find((p) => p.current)!;
-    expect(style(rows[now.index]).backgroundColor).toBe(colors.dark.sunken);
+    expect(style(rows[now.index]).backgroundColor).toBe(derived.band);
     expect(within(screen.getByTestId(`phase-${now.name}`)).getByText('Now')).toBeTruthy();
     expect(screen.getAllByText('Now')).toHaveLength(1);
-    rows.forEach((r, i) => { if (i !== now.index) expect(style(r).backgroundColor).not.toBe(colors.dark.sunken); });
+    rows.forEach((r, i) => { if (i !== now.index) expect(style(r).backgroundColor).not.toBe(derived.band); });
     expect(rows[model.phases.length - 1].props.accessibilityLabel).toContain(`Race week is week ${M}, Sun 25 Apr.`);
   });
 
@@ -415,15 +417,15 @@ describe(`an older server on Block, on ${os}`, () => {
     expect(row).toHaveTextContent('Now', { exact: false });
     expect(row.props.accessibilityLabel).toBe(`Plan from Garmin Coach. Weeks 1 to 25, 2 Nov to 25 Apr. ${km ? `${km.replace('km/week', 'kilometres a week')}. ` : ''}Race week is week 25, Sun 25 Apr. You are in week 12.`);
     // The row's swatch is the timeline's own tone for a week with no phase, so it keys to the bars.
-    expect(style(byId(toJSON(), 'phase-0-swatch')[0]).backgroundColor).toBe(colors.dark.muted);
+    expect(style(byId(toJSON(), 'phase-0-swatch')[0]).backgroundColor).toBe(colors.muted);
     // No purpose line, no peak: nothing here is made up.
     expect(screen.queryByTestId('block-peak')).toBeNull();
     expect(screen.queryByTestId('timeline-peak', HIDDEN)).toBeNull();
     const weeks = screen.getAllByTestId(/^timeline-week-/, HIDDEN);
     expect(weeks).toHaveLength(25);
-    const fills = new Set(weeks.filter((n) => style(n as unknown as Node).backgroundColor !== colors.dark.accent).map((n) => style(n as unknown as Node).backgroundColor));
-    expect([...fills]).toEqual([colors.dark.muted]);
-    expect(weeks.filter((n) => style(n as unknown as Node).backgroundColor === colors.dark.accent)).toHaveLength(1);
+    const fills = new Set(weeks.filter((n) => style(n as unknown as Node).backgroundColor !== colors.accent).map((n) => style(n as unknown as Node).backgroundColor));
+    expect([...fills]).toEqual([colors.muted]);
+    expect(weeks.filter((n) => style(n as unknown as Node).backgroundColor === colors.accent)).toHaveLength(1);
     expect(screen.getByTestId('block-timeline').props.accessibilityLabel).toBe('Plan timeline, 25 weeks. You are in week 12. Race week is week 25.');
     expect(screen.getByTestId('block-now')).toHaveTextContent('Week 12 of 25', { exact: false });
     expect(screen.getByTestId('block-race')).toHaveTextContent('Race day · Sun 25 Apr', { exact: false });
@@ -441,11 +443,6 @@ describe(`an older server on Block, on ${os}`, () => {
     expect(screen.queryByTestId('phase-0-now')).toBeNull();
   });
 
-  it('draws the one row in light as well, with the same fills', async () => {
-    const { toJSON } = await drawBlock(GARMIN_PLANS.read, planVM(GARMIN_PLANS.read).block, 'light');
-    expect(style(byId(toJSON(), 'phase-0-swatch')[0]).backgroundColor).toBe(colors.light.muted);
-    expect(byId(toJSON(), /^timeline-week-/).filter((s) => style(s).backgroundColor === colors.light.accent)).toHaveLength(1);
-  });
 });
 
 describe('the plans themselves', () => {
@@ -463,7 +460,7 @@ describe(`the legend, the facts and the header's voice on ${os}`, () => {
     const tree = toJSON();
     for (const p of model.phases) {
       const swatch = byId(tree, `phase-${p.name}-swatch`)[0];
-      expect(style(swatch)).toMatchObject({ backgroundColor: colors.dark.text, opacity: PHASE_TONES[p.index % PHASE_TONES.length] });
+      expect(style(swatch)).toMatchObject({ backgroundColor: colors.text, opacity: PHASE_TONES[p.index % PHASE_TONES.length] });
       expect(swatch.props.importantForAccessibility).toBe('no-hide-descendants');
       // The same tone the timeline paints for any week of that phase.
       const week = model.weekList.find((w) => w.phaseIndex === p.index && !w.current);
@@ -475,7 +472,7 @@ describe(`the legend, the facts and the header's voice on ${os}`, () => {
     const rules = byId(tree, /^phase-rule-\d+$/).map((r) => r.props.testID);
     const expected = model.phases.flatMap((p, i) => (i && !p.current && !model.phases[i - 1].current ? [`phase-rule-${i}`] : []));
     expect(rules).toEqual(expected);
-    for (const rule of byId(tree, /^phase-rule-\d+$/)) expect(style(rule)).toMatchObject({ height: 1, backgroundColor: colors.dark.hairline });
+    for (const rule of byId(tree, /^phase-rule-\d+$/)) expect(style(rule)).toMatchObject({ height: 1, backgroundColor: colors.line });
   });
 
   it('keeps a number with its unit and a total with its "of": no break between "77" and "km" or "12 of" and "25"', async () => {

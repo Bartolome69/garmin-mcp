@@ -70,11 +70,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
 /** "Sample data", over the whole app while the sample shows. */
 export function SampleBanner() {
   const sample = useSampleData();
-  const { colors } = useTheme();
+  const { derived } = useTheme();
   const insets = useSafeAreaInsets();
   if (!sample) return null;
   return (
-    <View testID="sample-banner" style={{ paddingTop: insets.top + 4, paddingBottom: 6, alignItems: 'center', backgroundColor: colors.sunken }}>
+    <View testID="sample-banner" style={{ paddingTop: insets.top + 4, paddingBottom: 6, alignItems: 'center', backgroundColor: derived.band }}>
       <SampleDataLabel inline />
     </View>
   );

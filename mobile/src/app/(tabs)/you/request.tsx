@@ -11,7 +11,7 @@ import { Button } from '../../../ui/Button';
 import { Text } from '../../../ui/Text';
 
 export default function Request() {
-  const { colors } = useTheme();
+  const { colors, derived } = useTheme();
   const { ask } = useConnections();
   const router = useRouter();
   const [device, setDevice] = useState('');
@@ -25,19 +25,19 @@ export default function Request() {
   };
   return (
     <View testID="request-sheet" style={{ padding: 20, gap: 12 }}>
-      <Text variant="title" accessibilityRole="header">Request a device</Text>
+      <Text variant="t20" accessibilityRole="header">Request a device</Text>
       {sent ? (
         <>
-          <Text testID="request-sent" variant="body">Thanks. Every request is read, and the most asked-for come first.</Text>
+          <Text testID="request-sent" variant="t15">Thanks. Every request is read, and the most asked-for come first.</Text>
           <Button label="Done" onPress={() => router.back()} />
         </>
       ) : (
         <>
-          <Text variant="footnote" tone="muted">Which watch or app should Daash connect to?</Text>
+          <Text variant="t12" tone="muted">Which watch or app should Daash connect to?</Text>
           <TextInput testID="request-input" accessibilityLabel="Watch or app" value={device} onChangeText={setDevice}
             placeholder="Polar Vantage, Wahoo, Strava…" placeholderTextColor={colors.muted} autoFocus returnKeyType="send" onSubmitEditing={send}
-            style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.sunken, color: colors.text, fontSize: 17 }} />
-          <Button label="Send request" kind="accent" disabled={!device.trim()} onPress={send} />
+            style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: derived.band, color: colors.text, fontSize: 15 }} />
+          <Button label="Send request" kind="primary" disabled={!device.trim()} onPress={send} />
         </>
       )}
     </View>

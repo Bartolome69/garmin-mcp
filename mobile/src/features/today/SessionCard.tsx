@@ -35,9 +35,9 @@ export function SessionCard({ session, onOpen, onShare }: { session: TodaySessio
       </View>
       <Pressable testID="session-open" accessibilityRole="link" accessibilityHint="Opens the session" onPress={onOpen}
         hitSlop={{ top: (MIN_TOUCH - 28) / 2, bottom: (MIN_TOUCH - 28) / 2 }}>
-        <Text variant="title" numeric>{session.title}</Text>
+        <Text variant="t20" numeric>{session.title}</Text>
       </Pressable>
-      <Text variant="footnote" tone="muted" numeric style={{ marginTop: -4 }}>{session.meta}</Text>
+      <Text variant="t12" tone="muted" numeric style={{ marginTop: -4 }}>{session.meta}</Text>
       <StructureBar parts={session.structure} type={session.type} legend={session.legend} />
     </Card>
   );

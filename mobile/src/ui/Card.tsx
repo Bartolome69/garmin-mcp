@@ -1,18 +1,17 @@
 import type { ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 
+import { layout } from '../theme/calm';
 import { useTheme } from '../theme/ThemeProvider';
 
-/** A surface card, or the warning card (Back off): warning-tint, no border. */
-export function Card({ children, tone = 'surface', style, testID }: {
-  children: ReactNode; tone?: 'surface' | 'warning'; style?: ViewStyle; testID?: string;
+/** The one card: surface, radius 16, padding 16, no border, no shadow; 16 between cards (the screen's gap). */
+export function Card({ children, style, testID }: {
+  children: ReactNode; style?: ViewStyle; testID?: string;
 }) {
   const { colors } = useTheme();
   return (
     <View testID={testID} style={[{
-      backgroundColor: tone === 'warning' ? colors.warningTint : colors.surface,
-      borderColor: tone === 'warning' ? colors.warningTint : colors.hairline,
-      borderWidth: 1, borderRadius: 12, padding: 14, gap: 8,
+      backgroundColor: colors.surface, borderRadius: layout.cardRadius, padding: layout.cardPadding, gap: 12,
     }, style]}>
       {children}
     </View>

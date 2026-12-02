@@ -44,7 +44,7 @@ usePersonaWeek();
 
 function app(garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
   const Root = ({ children }: { children?: ReactNode }) => (
-    <ThemeProvider initial="dark">
+    <ThemeProvider>
       <FlagsProvider initial={flags}>
         <WatchProvider transport={garmin} store={memoryStore()} auto={false} pollEveryMs={0}>
           {children ?? <Stack screenOptions={{ headerShown: false }} />}
