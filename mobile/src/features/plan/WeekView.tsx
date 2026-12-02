@@ -227,6 +227,9 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
   const { colors } = useTheme();
   const list = useRef<FlatList<string>>(null);
   const [dragging, setDragging] = useState(false);
+  // Each page's own height: the pager is as tall as the week shown (a longer week beside it does not leave a gap under this one).
+  const [heights, setHeights] = useState<Record<string, number>>({});
+  const measured = useCallback((m: string, h: number) => setHeights((was) => (Math.abs((was[m] ?? 0) - h) < 1 ? was : { ...was, [m]: h })), []);
   const model = useMemo(() => (plan ? planModel(plan, vm.today) : null), [plan, vm.today]);
   const mondays = useMemo(() => pagerMondays(vm.weeks, model, !!slots), [vm.weeks, model, slots]);
   const byStart = useMemo(() => new Map(vm.weeks.map((w) => [w.start, w])), [vm.weeks]);
@@ -368,12 +371,14 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
         renderItem={({ item }) => {
           const w = byStart.get(item);
           const offscreen = item !== monday;
-          if (w) return <WeekPage week={w} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} />;
-          const v = slots ? slots.view(item) : ({ kind: 'loading' } as const);
-          if (v.kind === 'week') return <WeekPage week={v.week} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} />;
-          return <StatePage view={v} width={width} offscreen={offscreen} past={item < vm.currentWeek} onRetry={() => slots?.retry(item)} />;
+          const v = w ? null : slots ? slots.view(item) : ({ kind: 'loading' } as const);
+          const page = w ? <WeekPage week={w} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} />
+            : v!.kind === 'week' ? <WeekPage week={v!.week} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} />
+              : <StatePage view={v!} width={width} offscreen={offscreen} past={item < vm.currentWeek} onRetry={() => slots?.retry(item)} />;
+          return <View onLayout={(e) => measured(item, e.nativeEvent.layout.height)}>{page}</View>;
         }}
         accessibilityLabel="Weeks"
+        style={heights[monday] ? { height: heights[monday] } : undefined}
       />
 
       <View style={{ paddingHorizontal: layout.screenMargin, gap: 16 }}>
