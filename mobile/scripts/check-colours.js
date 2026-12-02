@@ -74,7 +74,8 @@ function scanButtons(text, file) {
       const m = rule.re.exec(line);
       if (m) found.push({ file, line: i + 1, rule: rule.name, match: m[0] });
     }
-    const d = /kind=\{?['"`]danger['"`]/.exec(line);
+    // Any 'danger' literal on a kind expression, literal or conditional (kind={x ? 'danger' : 'secondary'}).
+    const d = /kind\s*[:=]\s*[^'"`\n]*['"`]danger['"`]/.exec(line);
     if (d && !DANGER_LABELS.some((l) => line.includes(l))) found.push({ file, line: i + 1, rule: `kind="danger" (the red fill) only for ${DANGER_LABELS.join(', ')}`, match: d[0] });
   });
   return found;

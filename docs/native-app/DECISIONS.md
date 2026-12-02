@@ -2561,7 +2561,12 @@ screen or sheet has at most one filled primary, and a screen behind a sheet has 
 - **Red (danger) stays on three buttons, all confirms:** "Clear conversation" and "Clear memory" (irreversible) and "Remove from watch" in
   the confirm sheet (a removal; the session stays in the plan, so this is the judgement call to review). "Sign out" is not destructive (the
   account and plan stay), so it is the accent. Delete account is not an in-app button: it is a plain row on You > Privacy that opens the
-  system's destructive alert, so there is nothing to recolour; a red-styled row is optional later work.
+  system's destructive alert, so there is nothing to recolour; a red-styled row is optional later work. So no screenshot shows Delete account
+  in red: it is red only inside the OS alert (`style: 'destructive'`), and nothing in the PR text claims a red button.
+- **Deleting one memory item is deliberately neutral.** "Delete" on a memory note or preference (memory edit) stays a secondary outline: it removes
+  one short line the person can type again, so it is not an irreversible loss like "Clear memory" (all of it, red, with a confirm). If it should
+  become red, it needs a confirm sheet first and its label added to `DANGER_LABELS`; recorded for the owner, not done here. The lint now also
+  refuses a conditional `kind={x ? 'danger' : ...}` on any label outside the list.
 - **One primary per screen (all accent unless noted).** Today: "Go as planned" on a day to go; none on a back-off day ("Make it easier" stays
   tonal, the earlier decision) or with nothing planned; sign-in expired: "Reconnect Garmin". Plan Week: "New workout" (the Android FAB), replaced
   by "Keep it on <day>" or "Review and send" while a move waits (the existing `deciding` gate). Empty plan: "Create a plan". Session detail:
@@ -2571,12 +2576,13 @@ screen or sheet has at most one filled primary, and a screen behind a sheet has 
   (goal, questions), "Import my runs" or "Connect Garmin", "Looks right", "Send week 1 to my watch", "Connect Garmin" (wait), "Allow
   notifications" or "Go to Today", and the sign-in return's "Continue". Paywall: "Try Plus free for 7 days" or "Get Plus"; the trial sheet's
   "Start free week" or "Get Plus". You: "Reconnect" on the first broken provider only; Connections empty: "Connect Garmin"; Request a device:
-  "Send request"; Sign out sheet: "Sign out". Coach: "Review ..." or "Resend" (the newest proposal still to review keeps the fill, as before);
+  "Send request"; Sign out sheet: "Sign out". Coach: "Review ..." or "Resend" (the newest card that needs an action keeps the fill: a proposal still to review, or a send that failed);
   limit sheet: "See Plus"; memory edit: "Save". Everything else is tonal or secondary.
 - **What is not done.** Today's design reference has an accent "See the session" button; the title is a link in the app and adding a button
   would be a second primary beside "Go as planned", so it is left for the dark pass. `features/run/` is untouched (the Run Detail rebuild owns
   it; its primary moves to the accent in the whole-app dark pass). The PWA keeps its red pill. A failed send's "Resend" on the Coach card
-  never had a fill (the screen's one fill goes to the newest proposal still to review); that is unchanged.
+  used to be an accent kind that could never show its fill; a failed send now counts as a card that needs an action, so the newest such card
+  (a proposal to review or a failed send) takes the screen's one fill.
 - **Shape change.** About fifteen small primaries (watch card, Coach cards, Plan banners, the You trust card) go from a pill 44 high on iOS
   to a rect 48 high. The 360 px layout check, Today's above-the-fold check and the 200% matrix cells pass with it.
 - **Tests.** `ScreenCase.primary` is `'accent' | 'danger'` (matrix: exactly one fill of that kind, none behind a sheet, red outside a danger

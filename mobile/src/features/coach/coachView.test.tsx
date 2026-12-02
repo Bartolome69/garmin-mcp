@@ -42,7 +42,7 @@ function draw({ scheme = 'dark' as 'dark' | 'light', messages = THREAD, limit = 
   showEarlier = false, authFailure = null as 'signedOut' | 'reconnect' | null, cards = { 6: { proposal: EASIER, canReview: true, batch: null } } as Record<string, CardState> } = {}) {
   const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'review', 'decline', 'inPlan', 'resend', 'showEarlier',
     'limit', 'editMemory', 'retryLoad', 'endSearch', 'clearFilter'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
-  const latest = Object.entries(cards).filter(([, c]) => !c.batch && c.canReview).map(([k]) => k).at(-1) ?? null;
+  const latest = Object.entries(cards).filter(([, c]) => (!c.batch && c.canReview) || c.batch?.state === 'failed').map(([k]) => k).at(-1) ?? null;
   return render(
     <ThemeProvider initial={scheme}>
       <CoachView rows={threadRows(messages, NOW, showEarlier)} empty={!messages.length} starters={starters}
@@ -177,6 +177,8 @@ describe(`The Coach's states on ${os}`, () => {
     await fireEvent.press(screen.getByTestId('button-Resend'));
     expect(actions.resend).toHaveBeenCalledWith('op1');
     expect(screen.getByText('Nothing changed on your watch.')).toBeTruthy();
+    // The failed send is the card that needs an action, so Resend carries the screen's one fill (the accent).
+    expect(StyleSheet.flatten(screen.getByTestId('button-Resend').props.style).backgroundColor).toBe(colors.dark.accent);
   });
   it('the empty thread says what the Coach reads, and the medical line', async () => {
     await draw({ messages: [], cards: {} });

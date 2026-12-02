@@ -47,9 +47,11 @@ describe('token lint', () => {
       '<Button label="Save and send" kind="danger" />',
       '<Button label="Save and send" kind="accent" />',
       '// kind="primary" was the red pill',
+      "<Button label=\"Bad C\" kind={x ? 'danger' : 'secondary'} />",
+      "<Button label=\"Remove from watch\" kind={gone ? 'danger' : 'secondary'} />",
     ].join('\n');
     expect(scanButtons(text, path.join(SRC, 'features', 'x.tsx')).map((f) => [f.line, f.match])).toEqual([
-      [1, 'kind="primary"'], [2, "kind={x ? 'primary'"], [5, 'kind="danger"'],
+      [1, 'kind="primary"'], [2, "kind={x ? 'primary'"], [5, 'kind="danger"'], [8, "kind={x ? 'danger'"],
     ]);
   });
 
