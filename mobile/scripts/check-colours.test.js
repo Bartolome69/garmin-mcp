@@ -36,7 +36,7 @@ describe('token lint', () => {
     ].join('\n');
     expect(scanAccent(text, at('features', 'x.tsx')).map((f) => [f.line, f.match])).toEqual([[1, 'tone="onAccent"'], [2, 'colors.accent']]);
     for (const allowed of [['ui', 'Button.tsx'], ['features', 'today', 'WeekStrip.tsx'], ['features', 'plan', 'WeeklyKmChart.tsx'],
-      ['features', 'progress', 'VolumeChart.tsx'], ['theme', 'calm.ts'], ['testing', 'a11y.ts']]) {
+      ['features', 'progress', 'VolumeChart.tsx'], ['ui', 'chart', 'index.tsx'], ['theme', 'calm.ts'], ['testing', 'a11y.ts']]) {
       expect(scanAccent(text, at(...allowed))).toEqual([]);
     }
   });

@@ -41,6 +41,7 @@ export const ICONS = {
   chevronUp: { ios: 'chevron.up', android: 'expand_less' },
   search: { ios: 'magnifyingglass', android: 'search' },
   link: { ios: 'link', android: 'link' },
+  bang: { ios: 'exclamationmark', android: 'priority_high' },
 } as const satisfies Record<string, { ios: SFSymbol; iosSelected?: SFSymbol; android: AndroidSymbol }>;
 
 export type IconName = keyof typeof ICONS;
@@ -53,9 +54,11 @@ export function iconSize(context: IconContext, os: string = Platform.OS): number
 
 type Tone = ToneName;
 
-export function Icon({ name, context = 'row', tone = 'text', label, selected = false }: {
+export function Icon({ name, context = 'row', size, tone = 'text', label, selected = false }: {
   name: IconName;
   context?: IconContext;
+  /** A size the design names (the Race tag's 16 pt flag, a status mark's 11 pt glyph); else the context's size. */
+  size?: number;
   tone?: Tone;
   /** Spoken by VoiceOver and TalkBack. Leave out only for decoration beside words that say the same. */
   label?: string;
@@ -65,7 +68,7 @@ export function Icon({ name, context = 'row', tone = 'text', label, selected = f
   return (
     <SymbolView
       name={{ ios: selected && icon.iosSelected ? icon.iosSelected : icon.ios, android: icon.android }}
-      size={iconSize(context)}
+      size={size ?? iconSize(context)}
       tintColor={tones[tone]}
       accessible={!!label}
       accessibilityLabel={label}
