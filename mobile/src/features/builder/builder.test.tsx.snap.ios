@@ -1989,16 +1989,16 @@ exports[`snapshot: the editor on ios: editor-ios 1`] = `
         [
           {
             "alignItems": "center",
-            "backgroundColor": "#DD2C25",
-            "borderColor": "#DD2C25",
-            "borderRadius": 999,
+            "backgroundColor": "#FF8A3D",
+            "borderColor": "#FF8A3D",
+            "borderRadius": 12,
             "borderWidth": 1,
             "flexBasis": 0,
             "flexDirection": "row",
             "flexGrow": 1,
             "gap": 6,
             "justifyContent": "center",
-            "minHeight": 44,
+            "minHeight": 48,
             "opacity": 1,
             "paddingHorizontal": 18,
           },
@@ -2017,7 +2017,7 @@ exports[`snapshot: the editor on ios: editor-ios 1`] = `
               "lineHeight": 22,
             },
             {
-              "color": "#FFFFFF",
+              "color": "#161614",
             },
             false,
             {
@@ -4941,16 +4941,16 @@ exports[`snapshot: the editor with the target picker open on ios: editor-target-
         [
           {
             "alignItems": "center",
-            "backgroundColor": "#DD2C25",
-            "borderColor": "#DD2C25",
-            "borderRadius": 999,
+            "backgroundColor": "#FF8A3D",
+            "borderColor": "#FF8A3D",
+            "borderRadius": 12,
             "borderWidth": 1,
             "flexBasis": 0,
             "flexDirection": "row",
             "flexGrow": 1,
             "gap": 6,
             "justifyContent": "center",
-            "minHeight": 44,
+            "minHeight": 48,
             "opacity": 1,
             "paddingHorizontal": 18,
           },
@@ -4969,7 +4969,7 @@ exports[`snapshot: the editor with the target picker open on ios: editor-target-
               "lineHeight": 22,
             },
             {
-              "color": "#FFFFFF",
+              "color": "#161614",
             },
             false,
             {

@@ -49,8 +49,8 @@ const nodes = (tree: unknown): Node[] => {
 };
 
 /** Every element filled with the brand colour: at most one per screen (build prompt, section 13). */
-function brandFills(tree: unknown, scheme: 'dark' | 'light'): number {
-  return nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].brand).length;
+function primaryFills(tree: unknown, scheme: 'dark' | 'light'): number {
+  return nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].accent).length;
 }
 
 // A day with nothing below usual: the recommended action is "Go as planned" (the server's
@@ -84,10 +84,10 @@ describe.each(['dark', 'light'] as const)(`Today on ${os}, %s`, (scheme) => {
     expect(StyleSheet.flatten(screen.getByTestId('readiness-word').props.style).color).toBe(colors[scheme].warning);
   });
 
-  // Milestone 14: red is the single primary action and nothing else.
-  it('"Make it easier" is tonal, not red: a back-off day has no brand fill and no red at all', async () => {
+  // Milestone 14: red is for destructive actions only, and a back-off day has no primary.
+  it('"Make it easier" is tonal, not red: a back-off day has no accent fill and no red at all', async () => {
     const { toJSON } = await draw(PERSONA_TODAY, { scheme });
-    expect(brandFills(toJSON(), scheme)).toBe(0);
+    expect(primaryFills(toJSON(), scheme)).toBe(0);
     expect(redMarks(toJSON(), scheme)).toEqual([]);
     const easier = StyleSheet.flatten(screen.getByTestId('button-Make it easier').props.style);
     expect(easier.backgroundColor).toBe(colors[scheme].button);
@@ -97,13 +97,13 @@ describe.each(['dark', 'light'] as const)(`Today on ${os}, %s`, (scheme) => {
     expect(StyleSheet.flatten(screen.getByTestId('button-Other options').props.style).backgroundColor).toBe('transparent');
   });
 
-  it('"Go as planned" is the one brand fill on a day to go, and gives it up behind an open sheet', async () => {
+  it('"Go as planned" is the one accent fill on a day to go, and gives it up behind an open sheet', async () => {
     const { toJSON } = await draw(PUSH_DAY, { scheme });
-    expect(brandFills(toJSON(), scheme)).toBe(1);
+    expect(primaryFills(toJSON(), scheme)).toBe(1);
     expect(redMarks(toJSON(), scheme)).toEqual([]);
-    expect(StyleSheet.flatten(screen.getByTestId('button-Go as planned').props.style).backgroundColor).toBe(colors[scheme].brand);
+    expect(StyleSheet.flatten(screen.getByTestId('button-Go as planned').props.style).backgroundColor).toBe(colors[scheme].accent);
     const behind = await draw(PUSH_DAY, { scheme, brand: false });
-    expect(brandFills(behind.toJSON(), scheme)).toBe(0);
+    expect(primaryFills(behind.toJSON(), scheme)).toBe(0);
   });
 
   it("today's date has a neutral ring (the text colour), not a red one and not a fill", async () => {
@@ -165,12 +165,12 @@ describe(`A day with nothing planned on ${os}`, () => {
     expect(screen.queryByTestId('button-Go as planned')).toBeNull();
     expect(screen.queryByTestId('button-Make it easier')).toBeNull();
     expect(screen.getByTestId('button-Other options')).toBeTruthy();
-    expect(brandFills(toJSON(), 'dark')).toBe(0);
+    expect(primaryFills(toJSON(), 'dark')).toBe(0);
     // The same day with a session keeps its one primary.
     await screen.unmount();
     const { toJSON: planned } = await draw(PUSH_DAY);
     expect(screen.getByTestId('button-Go as planned')).toBeTruthy();
-    expect(brandFills(planned(), 'dark')).toBe(1);
+    expect(primaryFills(planned(), 'dark')).toBe(1);
   });
 });
 
@@ -200,8 +200,8 @@ describe(`Today at 200% text on ${os}`, () => {
     expect(StyleSheet.flatten(screen.getByTestId('signals').props.style).flexDirection).toBe('column');
     expect(screen.getByTestId('coach-line').props.numberOfLines).toBeUndefined();
     expect(screen.getByTestId('button-How it works')).toBeTruthy();
-    expect(brandFills(toJSON(), 'dark')).toBe(0);
-    expect(brandFills((await draw(PUSH_DAY, { coach: true, fontScale: 2 })).toJSON(), 'dark')).toBe(1);
+    expect(primaryFills(toJSON(), 'dark')).toBe(0);
+    expect(primaryFills((await draw(PUSH_DAY, { coach: true, fontScale: 2 })).toJSON(), 'dark')).toBe(1);
     await draw(PERSONA_TODAY_COACH, { coach: true, fontScale: 2 });
     expect(toJSON()).toMatchSnapshot(`today-200-${os}`);
   });
@@ -236,9 +236,9 @@ describe(`Today's sheets on ${os}`, () => {
     await fireEvent.press(screen.getByTestId('button-Done'));
     expect(done).toHaveBeenCalled();
   });
-  it('"Done" is a secondary button: no brand fill in the sheet', async () => {
+  it('"Done" is a secondary button: no accent fill in the sheet', async () => {
     const { toJSON } = await render(<ThemeProvider initial="light"><ReadinessSheet signal={hrv} onDone={jest.fn()} /></ThemeProvider>);
-    expect(brandFills(toJSON(), 'light')).toBe(0);
+    expect(primaryFills(toJSON(), 'light')).toBe(0);
   });
   it('other options: go as planned, swap a day, rest and recover (which counts)', async () => {
     const choose = jest.fn();
@@ -278,25 +278,25 @@ describe(`Your plan starts later, on ${os}`, () => {
     expect(screen.queryByTestId('button-Fill this week')).toBeNull();
   });
 
-  it('with nothing planned today there is no "Go as planned" and no brand fill: the offer is secondary', async () => {
+  it('with nothing planned today there is no "Go as planned" and no accent fill: the offer is secondary', async () => {
     const { toJSON } = await draws(LATER);
     expect(screen.queryByTestId('button-Go as planned')).toBeNull();
     expect(screen.queryByTestId('button-Make it easier')).toBeNull();
-    expect(brandFills(toJSON(), 'dark')).toBe(0);
+    expect(primaryFills(toJSON(), 'dark')).toBe(0);
   });
 
-  it('the offer is a secondary button: the screen has one brand fill, the readiness action\'s', async () => {
+  it('the offer is a secondary button: the screen has one accent fill, the readiness action\'s', async () => {
     // A session from before the plan (planned today), so the readiness action has something to act on.
     const planned = { ...LATER, session: PUSH_DAY.session };
     for (const scheme of ['dark', 'light'] as const) {
       const { toJSON } = await draws({ ...planned, readiness: { ...LATER.readiness, recommended: { kind: 'as_planned', label: 'Go as planned' } } }, scheme);
-      expect(brandFills(toJSON(), scheme)).toBe(1);
+      expect(primaryFills(toJSON(), scheme)).toBe(1);
       expect(within(screen.getByTestId('plan-start')).getByTestId('button-Fill this week').props.accessibilityRole).toBe('button');
       await screen.unmount();
     }
-    // On a back-off day with a hard session the suggested action is tonal: no brand fill at all, and Fill this week is not one.
+    // On a back-off day with a hard session the suggested action is tonal: no accent fill at all, and Fill this week is not one.
     const { toJSON } = await draws({ ...planned, readiness: { ...LATER.readiness, recommended: { kind: 'easier', label: 'Make it easier' } } });
-    expect(brandFills(toJSON(), 'dark')).toBe(0);
+    expect(primaryFills(toJSON(), 'dark')).toBe(0);
   });
 
   it('an older server\'s day (no plan object, no planStart) is drawn as it always was', async () => {

@@ -1346,9 +1346,9 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
         [
           {
             "alignItems": "center",
-            "backgroundColor": "#DD2C25",
-            "borderColor": "#DD2C25",
-            "borderRadius": 999,
+            "backgroundColor": "#FF8A3D",
+            "borderColor": "#FF8A3D",
+            "borderRadius": 12,
             "borderWidth": 1,
             "flexBasis": "auto",
             "flexDirection": "row",
@@ -1374,7 +1374,7 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
               "lineHeight": 24,
             },
             {
-              "color": "#FFFFFF",
+              "color": "#161614",
             },
             false,
             {
@@ -1696,9 +1696,9 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
       [
         {
           "alignItems": "center",
-          "backgroundColor": "#DD2C25",
-          "borderColor": "#DD2C25",
-          "borderRadius": 999,
+          "backgroundColor": "#FF8A3D",
+          "borderColor": "#FF8A3D",
+          "borderRadius": 12,
           "borderWidth": 1,
           "flexBasis": "auto",
           "flexDirection": "row",
@@ -1724,7 +1724,7 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
             "lineHeight": 24,
           },
           {
-            "color": "#FFFFFF",
+            "color": "#161614",
           },
           false,
           {

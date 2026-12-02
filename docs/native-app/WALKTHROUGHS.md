@@ -192,8 +192,8 @@ These can't be shown in Jest or on the web build (its tab bar and switch are oth
    the default and the largest text size: every chip is whole, a long one wraps inside its
    chip, the chips keep to three rows over a conversation and scroll for the rest, and they
    step aside while the keyboard is up.
-4. **Red.** On a back-off day Today has no red at all (*"Make it easier"* is grey-filled);
-   on any other day *"Go as planned"* is the one red button. Today's date in the week strip
+4. **Red and orange.** On a back-off day Today has no red at all (*"Make it easier"* is grey-filled);
+   on any other day *"Go as planned"* is the one orange (accent) button; red is only for destructive confirms. Today's date in the week strip
    and in Plan has no red ring or red text.
 
 ## After the run

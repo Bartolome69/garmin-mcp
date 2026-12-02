@@ -194,7 +194,7 @@ export function EditorView({ ed, coach, onAskCoach, onSave, brand = true, trying
               <Text testID="day-planned" variant="footnote" tone="muted">{`${chosen.planned} is already planned that day. This adds a second session.`}</Text>
             ) : null}
           </View>
-          <Button label="Save and send" kind="primary" brand={brand} full onPress={onSave} />
+          <Button label="Save and send" kind="accent" brand={brand} full onPress={onSave} />
         </>
       )}
     </ScrollView>

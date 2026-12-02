@@ -1088,16 +1088,16 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
         [
           {
             "alignItems": "center",
-            "backgroundColor": "#DD2C25",
-            "borderColor": "#DD2C25",
-            "borderRadius": 999,
+            "backgroundColor": "#FF8A3D",
+            "borderColor": "#FF8A3D",
+            "borderRadius": 12,
             "borderWidth": 1,
             "flexBasis": "auto",
             "flexDirection": "row",
             "flexGrow": 0,
             "gap": 6,
             "justifyContent": "center",
-            "minHeight": 44,
+            "minHeight": 48,
             "opacity": 1,
             "paddingHorizontal": 18,
           },
@@ -1116,7 +1116,7 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
               "lineHeight": 22,
             },
             {
-              "color": "#FFFFFF",
+              "color": "#161614",
             },
             false,
             {
@@ -1624,16 +1624,16 @@ exports[`snapshot: paywall and free week sheet on ios: trial-sheet-ios 1`] = `
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
+              "backgroundColor": "#FF8A3D",
+              "borderColor": "#FF8A3D",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": "auto",
               "flexDirection": "row",
               "flexGrow": 0,
               "gap": 6,
               "justifyContent": "center",
-              "minHeight": 44,
+              "minHeight": 48,
               "opacity": 1,
               "paddingHorizontal": 18,
             },
@@ -1652,7 +1652,7 @@ exports[`snapshot: paywall and free week sheet on ios: trial-sheet-ios 1`] = `
                 "lineHeight": 22,
               },
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
               },
               false,
               {

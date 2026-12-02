@@ -40,8 +40,8 @@ const nodes = (tree: unknown): Node[] => {
   walk(tree);
   return out;
 };
-const brandFills = (tree: unknown, scheme: 'dark' | 'light') =>
-  nodes(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].brand).length;
+const primaryFills = (tree: unknown, scheme: 'dark' | 'light') =>
+  nodes(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].accent).length;
 const actions = (): ConnectionsActions => ({ reconnect: jest.fn(), priority: jest.fn(), see: jest.fn(), trouble: jest.fn(), request: jest.fn(), tell: jest.fn() });
 
 describe('the model', () => {
@@ -91,7 +91,7 @@ describe(`reconnects are only for connected providers (${os})`, () => {
     const you = await render(<ThemeProvider initial="dark"><YouView vm={stranger} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
     expect(screen.queryByTestId('trust-polar')).toBeNull();
     expect(screen.queryByTestId('button-Reconnect')).toBeNull();
-    expect(brandFills(you.toJSON(), 'dark')).toBe(0);
+    expect(primaryFills(you.toJSON(), 'dark')).toBe(0);
     await you.unmount();
 
     const list = await render(<ThemeProvider initial="dark"><ConnectionsView vm={stranger} asked={[]} actions={actions()} os={os} /></ThemeProvider>);
@@ -103,14 +103,14 @@ describe(`reconnects are only for connected providers (${os})`, () => {
     expect(screen.queryByTestId('button-Reconnect Polar')).toBeNull();
   });
 
-  it('two connected providers need one: two cards on You, one brand fill (the first in the runner’s order)', async () => {
+  it('two connected providers need one: two cards on You, one accent fill (the first in the runner’s order)', async () => {
     const two = withBroken(VM, 'intervals', 'garmin');
     const { toJSON } = await render(<ThemeProvider initial="dark"><YouView vm={two} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
     expect(screen.getByTestId('trust-garmin')).toBeTruthy();
     expect(screen.getByTestId('trust-intervals')).toBeTruthy();
-    expect(brandFills(toJSON(), 'dark')).toBe(1);
+    expect(primaryFills(toJSON(), 'dark')).toBe(1);
     const fill = (id: string) => StyleSheet.flatten(within(screen.getByTestId(id)).getByTestId('button-Reconnect').props.style).backgroundColor;
-    expect(fill('trust-garmin')).toBe(colors.dark.brand);
+    expect(fill('trust-garmin')).toBe(colors.dark.accent);
     expect(fill('trust-intervals')).toBe('transparent');
   });
 });
@@ -131,7 +131,7 @@ describe.each(['dark', 'light'] as const)(`Connections on ${os}, %s`, (scheme) =
     expect(StyleSheet.flatten(coros.getByTestId('status-intervals').props.style).color).toBe(colors[scheme].warning);
     expect(coros.getByTestId('button-Reconnect')).toBeTruthy();
     expect(within(screen.getByTestId('provider-garmin')).queryByTestId('button-Reconnect')).toBeNull();
-    expect(brandFills(toJSON(), scheme)).toBe(0);
+    expect(primaryFills(toJSON(), scheme)).toBe(0);
   });
 });
 
@@ -172,18 +172,18 @@ describe(`Connections on ${os}: rows and trust`, () => {
 });
 
 describe(`You on ${os}`, () => {
-  it('a provider needing a reconnect comes first, with the one brand fill; under a sheet it gives it up', async () => {
+  it('a provider needing a reconnect comes first, with the one accent fill; under a sheet it gives it up', async () => {
     const reconnect = jest.fn();
     const { toJSON } = await render(<ThemeProvider initial="dark"><YouView vm={VM} brand actions={{ connections: jest.fn(), reconnect }} /></ThemeProvider>);
     const card = within(screen.getByTestId('trust-intervals'));
     expect(card.getByText('Reconnect needed · last synced Tue')).toBeTruthy();
     expect(card.getByText('Your plan is safe. Runs from here wait until it’s back.')).toBeTruthy();
-    expect(brandFills(toJSON(), 'dark')).toBe(1);
+    expect(primaryFills(toJSON(), 'dark')).toBe(1);
     await fireEvent.press(card.getByTestId('button-Reconnect'));
     expect(reconnect).toHaveBeenCalled();
     expect(screen.getByLabelText('Watches and apps, Connected to Garmin')).toBeTruthy();
     const behind = await render(<ThemeProvider initial="dark"><YouView vm={VM} brand={false} actions={{ connections: jest.fn(), reconnect }} /></ThemeProvider>);
-    expect(brandFills(behind.toJSON(), 'dark')).toBe(0);
+    expect(primaryFills(behind.toJSON(), 'dark')).toBe(0);
   });
   it('Plus comes after Connections (the prompt’s order, section 4)', async () => {
     const { toJSON } = await render(<ThemeProvider initial="dark">
@@ -193,10 +193,10 @@ describe(`You on ${os}`, () => {
     expect(tree.indexOf('row-connections')).toBeGreaterThan(-1);
     expect(tree.indexOf('plus-slot')).toBeGreaterThan(tree.indexOf('row-connections'));
   });
-  it('all connected: no trust card, and no brand fill', async () => {
+  it('all connected: no trust card, and no accent fill', async () => {
     const { toJSON } = await render(<ThemeProvider initial="dark"><YouView vm={withBroken(VM)} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
     expect(screen.queryByTestId('trust-intervals')).toBeNull();
-    expect(brandFills(toJSON(), 'dark')).toBe(0);
+    expect(primaryFills(toJSON(), 'dark')).toBe(0);
   });
 });
 

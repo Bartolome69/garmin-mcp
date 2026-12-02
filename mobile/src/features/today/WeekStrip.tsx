@@ -1,7 +1,7 @@
 // This week (build prompt, section 5.1): seven days, each a type-coloured square
 // (filled with a tick when done, outlined when planned, dashed for rest) and a
 // word. Today's date sits on a sunken tile with a neutral ring (the text colour, never
-// red: red is the screen's primary action only, milestone 14), and is said as
+// red: red is for destructive actions only), and is said as
 // ", today". Rest days count: no "Missed!".
 import { Platform, Pressable, useWindowDimensions, View } from 'react-native';
 

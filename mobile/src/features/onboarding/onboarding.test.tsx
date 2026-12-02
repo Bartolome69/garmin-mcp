@@ -43,8 +43,8 @@ const nodes = (tree: unknown): Node[] => {
   walk(tree);
   return out;
 };
-const brandFills = (scheme: 'dark' | 'light' = 'dark') =>
-  nodes(screen.toJSON()).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].brand).length;
+const primaryFills = (scheme: 'dark' | 'light' = 'dark') =>
+  nodes(screen.toJSON()).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].accent).length;
 
 describe('the four questions on the phone: the server\'s answers, exactly', () => {
   it('no race: the experience\'s 10K, said as such', () => {
@@ -349,10 +349,10 @@ describe('the goal step', () => {
 });
 
 describe('the paces step', () => {
-  it('connecting first when not signed in, importing when signed in; one brand fill', async () => {
+  it('connecting first when not signed in, importing when signed in; one accent fill', async () => {
     const { rerender } = await render(wrap(<PacesStep brand busy={false} connected={false} problem={null} onImport={() => {}} onQuestions={() => {}} />));
     expect(screen.getByTestId('button-Connect Garmin')).toBeTruthy();
-    expect(brandFills()).toBe(1);
+    expect(primaryFills()).toBe(1);
     await rerender(wrap(<PacesStep brand busy={false} connected problem={null} onImport={() => {}} onQuestions={() => {}} />));
     expect(screen.getByTestId('button-Import my runs')).toBeTruthy();
     await rerender(wrap(<PacesStep brand busy connected problem={null} onImport={() => {}} onQuestions={() => {}} />));
@@ -402,7 +402,7 @@ describe('the result', () => {
     expect(screen.getByLabelText('Best recent race, 10K · 43:30, 12 Oct')).toBeTruthy();
     expect(screen.getByTestId('result-connection')).toHaveTextContent('Connected to Garmin · Forerunner 965');
     expect(screen.queryByTestId('result-empty')).toBeNull();
-    expect(brandFills()).toBe(1);
+    expect(primaryFills()).toBe(1);
   });
   it('nothing to read: says so and what Adjust does', async () => {
     await render(wrap(<ResultStep result={CASES.import_empty} device={null} brand onAdjust={() => {}} onRight={() => {}} />));
@@ -454,7 +454,7 @@ describe('the plan reveal', () => {
       `km in week 1 · peak ${CASES.reveal.peakKm}, ${CASES.reveal.startKm}`]);
     expect(off[1]).toHaveLength(CASES.reveal.week1.length);
     expect(screen.getByTestId('because')).toHaveTextContent(CASES.reveal.because);
-    expect(brandFills()).toBe(1);
+    expect(primaryFills()).toBe(1);
     await rerender(wrap(<RevealView r={{ ...CASES.reveal, coachNote: 'Base is long because your weeks have been steady.' }} coach brand onSend={() => {}} />));
     expect([words(), days()]).toEqual(off);
     expect(screen.getByTestId('coach-note')).toHaveTextContent(/Coach · why this shape/);
@@ -517,7 +517,7 @@ describe('the landing', () => {
     await fireEvent.press(screen.getByTestId('button-Allow notifications'));
     await fireEvent.press(screen.getByTestId('button-Not now'));
     expect([h.onAllow.mock.calls.length, h.onNotNow.mock.calls.length]).toEqual([1, 1]);
-    expect(brandFills()).toBe(1);
+    expect(primaryFills()).toBe(1);
   });
   // Milestone 14: the send success screen shows the sent workouts with dates and a watch icon, not empty space.
   const week = CASES.reveal.week1;
@@ -546,8 +546,8 @@ describe('the landing', () => {
       expect(row.props.accessibilityLabel).toBe(`${DATES[i]}, ${s.title}, ${s.sub.replace('–', ' to ')}, On your watch · 20:14`);
     });
     expect(spacers(toJSON())).toEqual([]);
-    // The check, the list, then the ask: still one brand fill.
-    expect(brandFills()).toBe(1);
+    // The check, the list, then the ask: still one accent fill.
+    expect(primaryFills()).toBe(1);
   });
 
   it('each row says where that session is: on the watch, on its way, sending or not sent, in words with its icon', async () => {
@@ -573,7 +573,7 @@ describe('the landing', () => {
     expect(screen.queryByTestId('notify-ask')).toBeNull();
     await fireEvent.press(screen.getByTestId('button-Go to Plan'));
     expect(h.onLeave).toHaveBeenCalled();
-    expect(brandFills()).toBe(1);
+    expect(primaryFills()).toBe(1);
   });
   it('some of week 1 not sent: said in words with Resend, not "follows as the watch syncs"', async () => {
     const h = handlers();
@@ -582,7 +582,7 @@ describe('the landing', () => {
     expect(screen.getByTestId('landed-failed-words').props.accessibilityLabel).toBe('2 sessions of week 1 weren’t sent. Nothing changed on your watch for those.');
     await fireEvent.press(screen.getByTestId('button-Resend'));
     expect(h.onResend).toHaveBeenCalled();
-    expect(brandFills()).toBe(1);
+    expect(primaryFills()).toBe(1);
   });
   it('sending: a muted spinner, and nothing said about the watch until Garmin has it', async () => {
     await render(wrap(<LandedView first={first} landing={{ state: 'sending' }} brand device={null} {...handlers()} />));
@@ -621,7 +621,7 @@ describe('the welcome and the try card', () => {
     expect(screen.getByTestId('sign-in-problem').props.accessibilityLabel).toBe('Not signed in yet.');
     await fireEvent.press(screen.getByTestId('button-I’ve signed in'));
     expect(onSignedIn).toHaveBeenCalled();
-    expect(brandFills()).toBe(1);
+    expect(primaryFills()).toBe(1);
   });
   it('the try card promises a plan, not to send the session tried (it isn\'t kept)', async () => {
     await render(wrap(<TryCard brand onCreate={() => {}} />));

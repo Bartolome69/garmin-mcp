@@ -1,6 +1,8 @@
 // The accent button and the accent FAB ("New workout"): the design reference's one primary, the orange
 // fill with its own label, never the brand red (red is for destruction), in dark and light, 48 high with
 // radius 12, a pressed state that keeps its label at 4.5:1, and no fill behind a sheet or a waiting move.
+// Every primary action in the app is kind="accent"; kind="danger" is the old red pill, the only red fill, for a
+// destructive confirm (Clear conversation, Clear memory, Remove from watch).
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
@@ -67,6 +69,13 @@ describe.each(['dark', 'light'] as const)('Button kind="accent", %s', (scheme) =
     expect(flat(screen.getByTestId('button-New workout'))).toMatchObject({ backgroundColor: 'transparent', opacity: 0.4 });
   });
 
+  it('a danger button has no fill behind a sheet and is dimmed when disabled, like the accent; the accent is never red', async () => {
+    await draw(<><Button label="Behind" kind="danger" brand={false} /><Button label="Off" kind="danger" disabled /><Button label="Go" kind="accent" /></>, scheme);
+    expect(flat(screen.getByTestId('button-Behind'))).toMatchObject({ backgroundColor: 'transparent', borderColor: c.muted });
+    expect(flat(screen.getByTestId('button-Off'))).toMatchObject({ backgroundColor: 'transparent', opacity: 0.4 });
+    for (const bad of [c.brand, c.brandText]) expect(flat(screen.getByTestId('button-Go')).backgroundColor).not.toBe(bad);
+  });
+
   it('presses', async () => {
     const onPress = jest.fn();
     await draw(<Button label="New workout" kind="accent" onPress={onPress} />, scheme);
@@ -74,9 +83,10 @@ describe.each(['dark', 'light'] as const)('Button kind="accent", %s', (scheme) =
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('the other kinds are as they were: primary is the brand red pill, secondary an outline, and "rect" only changes the corner', async () => {
-    await draw(<><Button label="One" kind="primary" /><Button label="Two" /><Button label="Three" shape="rect" /></>, scheme);
+  it('danger is the one brand red fill, a pill: the only red a button has; secondary is an outline, and "rect" only changes the corner', async () => {
+    await draw(<><Button label="One" kind="danger" /><Button label="Two" /><Button label="Three" shape="rect" /></>, scheme);
     expect(flat(screen.getByTestId('button-One'))).toMatchObject({ backgroundColor: c.brand, borderRadius: 999 });
+    expect(flat(within(screen.getByTestId('button-One')).getByText('One'))).toMatchObject({ color: c.onBrand });
     expect(flat(screen.getByTestId('button-Two'))).toMatchObject({ backgroundColor: 'transparent', borderColor: c.muted, borderRadius: 999 });
     expect(flat(screen.getByTestId('button-Three'))).toMatchObject({ backgroundColor: 'transparent', borderRadius: ACCENT_RADIUS });
   });

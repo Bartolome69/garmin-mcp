@@ -67,7 +67,7 @@ function Field({ label, value, onChange, placeholder, testID, hint }: { label: s
   );
 }
 
-/** A problem in words with its icon, in the warning colour (never colour alone, never red: red is the primary action only). `live: false` when something else says it. */
+/** A problem in words with its icon, in the warning colour (never colour alone, never red: red is for destructive actions only). `live: false` when something else says it. */
 function Problem({ testID, children, live = true }: { testID: string; children: string; live?: boolean }) {
   return (
     <View testID={testID} accessible accessibilityLiveRegion={live ? 'polite' : undefined} accessibilityLabel={children} style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
@@ -110,7 +110,7 @@ export function Welcome({ brand, onTry, onSetUp, onSignIn, signingIn = false, si
         </Card>
       </View>
       <View style={{ gap: 10 }}>
-        <Button label="Try the workout editor" kind="primary" brand={brand} onPress={onTry} />
+        <Button label="Try the workout editor" kind="accent" brand={brand} onPress={onTry} />
         <Button label="Set up my plan" onPress={onSetUp} />
         <Pressable testID="sign-in" accessibilityRole="button" onPress={onSignIn} style={{ minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' }}>
           <Text variant="headline">Sign in</Text>
@@ -134,7 +134,7 @@ export function TryCard({ brand, onCreate }: { brand: boolean; onCreate: () => v
     <Card testID="try-card" style={{ gap: 8 }}>
       <Text variant="headline">Like it? Make a plan that goes to your watch.</Text>
       <Text variant="footnote" tone="muted">A free account and a watch connection. Sending is always free. This try isn’t saved.</Text>
-      <Button label="Create free account" kind="primary" brand={brand} onPress={onCreate} />
+      <Button label="Create free account" kind="accent" brand={brand} onPress={onCreate} />
     </Card>
   );
 }
@@ -174,7 +174,7 @@ export function GoalStep({ initial, today, brand, onContinue }: { initial: Goal 
   );
   return (
     <Step testID="ob-goal" kicker="Step 1 of 3" title="What are you training for?"
-      footer={<Button label="Continue" kind="primary" brand={brand} disabled={!goalValid(goal, today)} onPress={() => onContinue(goal)} />}>
+      footer={<Button label="Continue" kind="accent" brand={brand} disabled={!goalValid(goal, today)} onPress={() => onContinue(goal)} />}>
       <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
         {choice('race', 'A race', 'Name, date and a target if you have one')}
         {choice('fit', 'Just get fitter', 'Steady weeks, no race date')}
@@ -230,7 +230,7 @@ export function PacesStep({ brand, busy, connected, problem, onImport, onQuestio
         </View>
         <Text variant="title">Import my recent runs from my watch</Text>
         <Text variant="footnote" tone="muted">Reads the last 12 weeks to set easy, threshold and race paces.</Text>
-        <Button label={busy ? 'Reading your runs…' : connected ? 'Import my runs' : 'Connect Garmin'} kind="primary" brand={brand} disabled={busy} onPress={onImport} />
+        <Button label={busy ? 'Reading your runs…' : connected ? 'Import my runs' : 'Connect Garmin'} kind="accent" brand={brand} disabled={busy} onPress={onImport} />
         {problem ? <Problem testID="import-problem">{IMPORT_PROBLEM[problem]}</Problem> : null}
       </Card>
       <Pressable testID="questions" accessibilityRole="button" onPress={onQuestions}
@@ -261,7 +261,7 @@ export function QuestionsStep({ brand, onContinue }: { brand: boolean; onContinu
   );
   return (
     <Step testID="ob-questions" kicker="Step 2 of 3" title="How do you train?"
-      footer={<Button label="Continue" kind="primary" brand={brand} disabled={!ready}
+      footer={<Button label="Continue" kind="accent" brand={brand} disabled={!ready}
         onPress={() => onContinue({ experience: experience!, days: days!, weekly: weekly!, race: raceKm != null && secs != null ? { km: raceKm, secs } : null })} />}>
       {group('Experience', EXPERIENCE.map((e) => <Chip key={e.key} testID={`exp-${e.key}`} label={e.label} on={experience === e.key} onPress={() => setExperience(e.key)} />))}
       {group('Days a week', [3, 4, 5, 6, 7].map((d) => <Chip key={d} testID={`days-${d}`} label={String(d)} on={days === d} onPress={() => setDays(d)} />))}
@@ -285,7 +285,7 @@ export function ResultStep({ result, device, brand, onAdjust, onRight }: { resul
       footer={(
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button label="Adjust" full onPress={onAdjust} />
-          <Button label="Looks right" kind="primary" brand={brand} full onPress={onRight} />
+          <Button label="Looks right" kind="accent" brand={brand} full onPress={onRight} />
         </View>
       )}>
       <View style={{ borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline }}>
@@ -345,7 +345,7 @@ export function RevealView({ r, coach, brand, onSend }: { r: Reveal; coach: bool
   );
   return (
     <Step testID="ob-reveal" kicker={`Step 3 of 3 · ${w.kicker}`} title={w.title}
-      footer={<Button label="Send week 1 to my watch" kind="primary" brand={brand} onPress={onSend} />}>
+      footer={<Button label="Send week 1 to my watch" kind="accent" brand={brand} onPress={onSend} />}>
       <Card style={{ gap: 12 }}>
         <View testID="phases" accessible accessibilityRole="image" accessibilityLabel={`Phases: ${w.phases.map((p) => `${p.label} ${p.weeks} weeks`).join(', ')}`}
           style={{ gap: 8 }}>
@@ -420,7 +420,7 @@ export function RevealWait({ failure, brand, onRetry, onConnect }: { failure: Fa
   if (failure === 'signedOut') {
     return body('Connect Garmin to make your plan', 'Your plan is kept with your account, and week 1 goes to your watch from there. You sign in on Garmin’s own page.', (
       <>
-        <Button label="Connect Garmin" kind="primary" brand={brand} onPress={onConnect} />
+        <Button label="Connect Garmin" kind="accent" brand={brand} onPress={onConnect} />
         <Button label="I’ve signed in" onPress={onRetry} />
         <Text variant="footnote" tone="muted">{INDEPENDENT}</Text>
       </>
@@ -431,7 +431,7 @@ export function RevealWait({ failure, brand, onRetry, onConnect }: { failure: Fa
     const w = FAILURE_WORDS.reconnect;
     return body(w.title(''), 'Garmin needs you to sign in again before your plan is made. Your answers are kept.', (
       <>
-        <Button label={w.action} kind="primary" brand={brand} onPress={onConnect} />
+        <Button label={w.action} kind="accent" brand={brand} onPress={onConnect} />
         <Button label="I’ve signed in" onPress={onRetry} />
         <Text variant="footnote" tone="muted">{INDEPENDENT}</Text>
       </>
@@ -515,10 +515,10 @@ export function LandedView({ first, landing, sent = [], brand, device, home = 'T
             <Text variant="footnote" tone="muted">Asked now, not at sign-up, because now you know what they’re for.</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               <Button label="Not now" full onPress={onNotNow} />
-              <Button label="Allow notifications" kind="primary" brand={brand} full onPress={onAllow} />
+              <Button label="Allow notifications" kind="accent" brand={brand} full onPress={onAllow} />
             </View>
           </Card>
-        ) : ask === false ? <Button label={`Go to ${home}`} kind="primary" brand={brand} onPress={onLeave} /> : null}
+        ) : ask === false ? <Button label={`Go to ${home}`} kind="accent" brand={brand} onPress={onLeave} /> : null}
       </>,
     );
   }

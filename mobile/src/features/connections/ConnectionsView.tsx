@@ -141,7 +141,7 @@ export function ConnectionsView({ vm, asked, actions, os = Platform.OS, updated 
         <Card testID="connections-empty" style={{ gap: 8 }}>
           <Text variant="headline">Nothing connected yet</Text>
           <Text variant="footnote" tone="muted">Connect your watch and Daash reads your runs, sleep and readiness, and sends the sessions you confirm.</Text>
-          <Button label="Connect Garmin" kind="primary" onPress={() => openGarminSignIn(onSignedIn)} />
+          <Button label="Connect Garmin" kind="accent" onPress={() => openGarminSignIn(onSignedIn)} />
         </Card>
       ) : null}
       <List>
@@ -166,7 +166,7 @@ export function ConnectionsView({ vm, asked, actions, os = Platform.OS, updated 
 /**
  * You (build prompt, section 4): a connected provider needing a reconnect comes first. Only
  * providers the runner has connected (model needsReconnect), and only the first has the
- * screen's one brand fill; a second one's Reconnect is a plain button.
+ * screen's one accent fill; a second one's Reconnect is a plain button.
  */
 export function YouView({ vm, brand, actions, children, plus, settings }: {
   vm: ConnectionsVM | null; brand: boolean; actions: { connections: () => void; reconnect: (p: Provider) => void };
@@ -195,7 +195,7 @@ export function YouView({ vm, brand, actions, children, plus, settings }: {
             </View>
           </View>
           <Text variant="footnote" tone="muted">Your plan is safe. Runs from here wait until it’s back.</Text>
-          <Button label="Reconnect" kind={i === 0 ? 'primary' : 'secondary'} brand={brand} onPress={() => actions.reconnect(p)} />
+          <Button label="Reconnect" kind={i === 0 ? 'accent' : 'secondary'} brand={brand} onPress={() => actions.reconnect(p)} />
         </Card>
       ))}
       <Text variant="kicker" accessibilityRole="header" tone="muted" style={{ marginTop: 6 }}>Connections</Text>

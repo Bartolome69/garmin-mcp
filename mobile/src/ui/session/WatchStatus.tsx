@@ -1,6 +1,6 @@
 // The one inline watch status (build prompt, section 5.8). Each state is words plus
 // an icon, never a colour alone, and never red: a failed send is the warning colour
-// with its own icon and "Not sent" (red is a screen's primary action only).
+// with its own icon and "Not sent" (red is for destructive actions only).
 import { ActivityIndicator, View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';

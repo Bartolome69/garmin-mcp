@@ -128,14 +128,15 @@ export type ScreenCase = {
   day?: string;
   /** Needs a proposal staged first; url gets the proposal's id. */
   staged?: boolean;
-  /** Drawn over the tab's first screen (a sheet): the screen behind has no brand fill. */
+  /** Drawn over the tab's first screen (a sheet): the screen behind has no fill (accent or danger). */
   sheet?: boolean;
   /** Opened from this screen (pushed over it) rather than straight from its link. */
   from?: string;
-  /** Has a primary action (the one brand fill), on both platforms or only Android; screens without one have none. */
-  primary?: boolean | 'android';
-  /** Its primary is the accent button (Plan · Week's "New workout": the Android FAB, iOS's button), and so it has no brand fill at rest. */
-  accent?: boolean;
+  /**
+   * Has a primary action, and what kind: 'accent' (the orange button: every primary action) or 'danger' (the red fill, only for
+   * a destructive action: Clear conversation, Clear memory). Exactly one such fill at rest; screens without one have none.
+   */
+  primary?: 'accent' | 'danger';
   /** Only with the Coach on (the Coach tab's own screens). */
   coachOnly?: boolean;
   /** On Plus (Plus features unlocked). */
@@ -159,25 +160,25 @@ async function sendWeekOne() {
 }
 
 export const SCREENS: ScreenCase[] = [
-  // The persona's day is a back-off day: "Make it easier" is tonal, so Today has no brand fill (milestone 14).
+  // The persona's day is a back-off day: "Make it easier" is tonal, so Today has no primary (milestone 14).
   { name: 'Today', route: '(tabs)/today/index', url: '/today', id: 'today' },
   // Week 1 of the plan is next week: Today says so and offers this week's sessions (the sample on Mon 30 Nov 2026).
-  { name: 'Today · plan starts later', route: '(tabs)/today/index', url: '/today', id: 'plan-start', day: '2026-11-30' },   // nothing is planned that Monday: no "Go as planned", so no brand fill
+  { name: 'Today · plan starts later', route: '(tabs)/today/index', url: '/today', id: 'plan-start', day: '2026-11-30' },   // nothing is planned that Monday: no "Go as planned", so no primary
   { name: 'Readiness sheet', route: '(tabs)/today/readiness', url: '/today/readiness?signal=sleep', id: 'readiness-sheet', sheet: true },
   { name: 'Other options', route: '(tabs)/today/options', url: '/today/options', id: 'options-sheet', sheet: true },
-  { name: 'Plan · Week', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', accent: true },
+  { name: 'Plan · Week', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', primary: 'accent' },
   { name: 'Plan · Block', route: '(tabs)/plan/index', url: '/plan', id: 'block', tab: 'Block' },
   { name: 'Plan · Trends', route: '(tabs)/plan/index', url: '/plan', id: 'trends', tab: 'Trends' },
   { name: 'Plan · Trends (Plus)', route: '(tabs)/plan/index', url: '/plan', id: 'trends', tab: 'Trends', plus: true },
-  { name: 'Session detail', route: '(tabs)/plan/session/[id]', url: `/plan/session/${SAMPLE_IDS.nextTempo}`, id: 'session', primary: true },
-  // Share a session as an image (milestone 15): the card, Include paces, Look, Share (tonal) and Close, so no brand fill.
-  { name: 'Share session', route: '(tabs)/plan/share', url: `/plan/share?id=${SAMPLE_IDS.nextTempo}`, id: 'share-sheet' },
+  { name: 'Session detail', route: '(tabs)/plan/session/[id]', url: `/plan/session/${SAMPLE_IDS.nextTempo}`, id: 'session', primary: 'accent' },
+  // Share a session as an image (milestone 15): the card, Include paces, Look, Share (the sheet's one accent) and Close.
+  { name: 'Share session', route: '(tabs)/plan/share', url: `/plan/share?id=${SAMPLE_IDS.nextTempo}`, id: 'share-sheet', primary: 'accent' },
   { name: 'Move sheet', route: '(tabs)/plan/move', url: `/plan/move?id=${SAMPLE_IDS.nextTempo}`, id: 'move-sheet', sheet: true },
-  { name: 'Life happened', route: '(tabs)/plan/life', url: '/plan/life', id: 'life-sheet', sheet: true, primary: true },
+  { name: 'Life happened', route: '(tabs)/plan/life', url: '/plan/life', id: 'life-sheet', sheet: true, primary: 'accent' },
   // The workout editor (milestone 14): the types first, then a template with its chips, then a planned session opened to edit.
   { name: 'Builder', route: '(tabs)/plan/builder', url: '/plan/builder', id: 'builder' },
-  { name: 'Builder · intervals', route: '(tabs)/plan/builder', url: '/plan/builder?start=intervals', id: 'builder', primary: true },
-  { name: 'Builder · edit', route: '(tabs)/plan/builder', url: `/plan/builder?id=${SAMPLE_IDS.today}`, id: 'builder', primary: true },
+  { name: 'Builder · intervals', route: '(tabs)/plan/builder', url: '/plan/builder?start=intervals', id: 'builder', primary: 'accent' },
+  { name: 'Builder · edit', route: '(tabs)/plan/builder', url: `/plan/builder?id=${SAMPLE_IDS.today}`, id: 'builder', primary: 'accent' },
   { name: 'Post-run (Plan)', route: '(tabs)/plan/run/[id]', url: `/plan/run/${SAMPLE_IDS.runWed}`, id: 'run' },
   { name: 'Post-run (Today)', route: '(tabs)/today/run/[id]', url: `/today/run/${SAMPLE_IDS.runThu}`, id: 'run' },
   { name: 'Plus feature to come', route: '(tabs)/plan/next', url: '/plan/next?kind=plan_styles', id: 'plan-next' },
@@ -197,38 +198,38 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Appearance', route: '(tabs)/you/appearance', url: '/you/appearance', id: 'appearance' },
   { name: 'Privacy', route: '(tabs)/you/privacy', url: '/you/privacy', id: 'privacy' },
   { name: 'Help', route: '(tabs)/you/help', url: '/you/help', id: 'help' },
-  { name: 'Sign out', route: '(tabs)/you/sign-out', url: '/you/sign-out', id: 'sign-out-sheet', sheet: true, primary: true },
+  { name: 'Sign out', route: '(tabs)/you/sign-out', url: '/you/sign-out', id: 'sign-out-sheet', sheet: true, primary: 'accent' },
   // Development builds only (Jest is one): Try onboarding and Reset to new user.
   { name: 'Debug', route: '(tabs)/you/debug', url: '/you/debug', id: 'debug' },
-  { name: 'Plus (paywall)', route: 'plus/index', url: '/plus?from=you', id: 'paywall', primary: true },
-  { name: 'Plus (paywall) from the Coach’s limit', route: 'plus/index', url: '/plus?from=coach', id: 'paywall', primary: true },
-  { name: 'Plus · free week sheet', route: 'plus/trial', url: '/plus/trial', id: 'trial-sheet', sheet: true, primary: true, from: '/plus?from=you' },
-  { name: 'Coach', route: '(tabs)/coach/index', url: '/coach', id: 'coach', coachOnly: true, primary: true },
-  { name: 'Coach · from a run', route: '(tabs)/coach/index', url: `/coach?run=${SAMPLE_IDS.runWed}&label=Wed%2020%20%C2%B7%206%20%C3%97%20800%20m`, id: 'coach', coachOnly: true, primary: true },
+  { name: 'Plus (paywall)', route: 'plus/index', url: '/plus?from=you', id: 'paywall', primary: 'accent' },
+  { name: 'Plus (paywall) from the Coach’s limit', route: 'plus/index', url: '/plus?from=coach', id: 'paywall', primary: 'accent' },
+  { name: 'Plus · free week sheet', route: 'plus/trial', url: '/plus/trial', id: 'trial-sheet', sheet: true, primary: 'accent', from: '/plus?from=you' },
+  { name: 'Coach', route: '(tabs)/coach/index', url: '/coach', id: 'coach', coachOnly: true, primary: 'accent' },
+  { name: 'Coach · from a run', route: '(tabs)/coach/index', url: `/coach?run=${SAMPLE_IDS.runWed}&label=Wed%2020%20%C2%B7%206%20%C3%97%20800%20m`, id: 'coach', coachOnly: true, primary: 'accent' },
   { name: 'Coach · menu', route: '(tabs)/coach/menu', url: '/coach/menu', id: 'coach-menu', sheet: true, coachOnly: true },
   { name: 'Coach · filter', route: '(tabs)/coach/filter', url: '/coach/filter', id: 'coach-filter-sheet', sheet: true, coachOnly: true },
-  { name: 'Coach · clear', route: '(tabs)/coach/clear', url: '/coach/clear', id: 'coach-clear-sheet', sheet: true, coachOnly: true, primary: true },
-  { name: 'Coach · limit', route: '(tabs)/coach/limit', url: '/coach/limit', id: 'coach-limit-sheet', sheet: true, coachOnly: true, primary: true },
+  { name: 'Coach · clear', route: '(tabs)/coach/clear', url: '/coach/clear', id: 'coach-clear-sheet', sheet: true, coachOnly: true, primary: 'danger' },
+  { name: 'Coach · limit', route: '(tabs)/coach/limit', url: '/coach/limit', id: 'coach-limit-sheet', sheet: true, coachOnly: true, primary: 'accent' },
   { name: 'Coach memory', route: '(tabs)/you/memory', url: '/you/memory', id: 'memory' },
-  { name: 'Coach memory · edit', route: '(tabs)/you/memory-edit', url: '/you/memory-edit?id=persona-goal', id: 'memory-edit', sheet: true, primary: true },
+  { name: 'Coach memory · edit', route: '(tabs)/you/memory-edit', url: '/you/memory-edit?id=persona-goal', id: 'memory-edit', sheet: true, primary: 'accent' },
   { name: 'Coach memory · add', route: '(tabs)/you/memory-edit', url: '/you/memory-edit', id: 'memory-edit', sheet: true },
-  { name: 'Coach memory · clear', route: '(tabs)/you/memory-clear', url: '/you/memory-clear', id: 'memory-clear-sheet', sheet: true, coachOnly: true, primary: true },
-  { name: 'Onboarding · welcome', route: 'onboarding/index', url: '/onboarding', id: 'welcome', primary: true },
-  { name: 'Onboarding · try', route: 'onboarding/try', url: '/onboarding/try', id: 'try-card', primary: true },
-  { name: 'Onboarding · goal', route: 'onboarding/goal', url: '/onboarding/goal', id: 'ob-goal', primary: true },
-  { name: 'Onboarding · goal from Plan', route: 'onboarding/goal', url: '/onboarding/goal?from=plan', id: 'ob-goal', primary: true },
-  { name: 'Onboarding · paces', route: 'onboarding/paces', url: '/onboarding/paces', id: 'ob-paces', primary: true },
+  { name: 'Coach memory · clear', route: '(tabs)/you/memory-clear', url: '/you/memory-clear', id: 'memory-clear-sheet', sheet: true, coachOnly: true, primary: 'danger' },
+  { name: 'Onboarding · welcome', route: 'onboarding/index', url: '/onboarding', id: 'welcome', primary: 'accent' },
+  { name: 'Onboarding · try', route: 'onboarding/try', url: '/onboarding/try', id: 'try-card', primary: 'accent' },
+  { name: 'Onboarding · goal', route: 'onboarding/goal', url: '/onboarding/goal', id: 'ob-goal', primary: 'accent' },
+  { name: 'Onboarding · goal from Plan', route: 'onboarding/goal', url: '/onboarding/goal?from=plan', id: 'ob-goal', primary: 'accent' },
+  { name: 'Onboarding · paces', route: 'onboarding/paces', url: '/onboarding/paces', id: 'ob-paces', primary: 'accent' },
   { name: 'Onboarding · questions', route: 'onboarding/questions', url: '/onboarding/questions', id: 'ob-questions' },
-  { name: 'Onboarding · result', route: 'onboarding/result', url: '/onboarding/result', id: 'ob-result', primary: true },
-  { name: 'Onboarding · reveal', route: 'onboarding/reveal', url: '/onboarding/reveal', id: 'ob-reveal', primary: true },
+  { name: 'Onboarding · result', route: 'onboarding/result', url: '/onboarding/result', id: 'ob-result', primary: 'accent' },
+  { name: 'Onboarding · reveal', route: 'onboarding/reveal', url: '/onboarding/reveal', id: 'ob-reveal', primary: 'accent' },
   { name: 'Onboarding · landed, sending', route: 'onboarding/landed', url: '/onboarding/landed', id: 'ob-landed' },
   // Week 1 confirmed and on the watch: the success screen, listing what was sent (milestone 14).
-  { name: 'Onboarding · landed', route: 'onboarding/landed', url: '/onboarding/landed', id: 'ob-landed', primary: true, setup: sendWeekOne },
-  { name: 'Sign-in return, not finished', route: 'oauth/callback', url: '/oauth/callback?error=server_error', id: 'oauth-problem' },
-  { name: 'New week (diff)', route: '(tabs)/plan/new-week', url: '/plan/new-week?id=', id: 'diff', staged: true, primary: true },
-  { name: 'New week from Today (diff)', route: '(tabs)/today/new-week', url: '/today/new-week?id=', id: 'diff', staged: true, primary: true },
-  { name: 'New week from the Coach (diff)', route: '(tabs)/coach/new-week', url: '/coach/new-week?id=', id: 'diff', staged: true, coachOnly: true, primary: true },
-  { name: 'Watch confirm', route: 'watch/confirm', url: '/watch/confirm?id=', id: 'confirm-sheet', staged: true, sheet: true, primary: true },
+  { name: 'Onboarding · landed', route: 'onboarding/landed', url: '/onboarding/landed', id: 'ob-landed', primary: 'accent', setup: sendWeekOne },
+  { name: 'Sign-in return, not finished', route: 'oauth/callback', url: '/oauth/callback?error=server_error', id: 'oauth-problem', primary: 'accent' },
+  { name: 'New week (diff)', route: '(tabs)/plan/new-week', url: '/plan/new-week?id=', id: 'diff', staged: true, primary: 'accent' },
+  { name: 'New week from Today (diff)', route: '(tabs)/today/new-week', url: '/today/new-week?id=', id: 'diff', staged: true, primary: 'accent' },
+  { name: 'New week from the Coach (diff)', route: '(tabs)/coach/new-week', url: '/coach/new-week?id=', id: 'diff', staged: true, coachOnly: true, primary: 'accent' },
+  { name: 'Watch confirm', route: 'watch/confirm', url: '/watch/confirm?id=', id: 'confirm-sheet', staged: true, sheet: true, primary: 'accent' },
 ];
 
 /**
@@ -240,16 +241,16 @@ export const SCREENS: ScreenCase[] = [
 export const STATE_SCREENS: ScreenCase[] = [
   { name: 'Today · loading', route: '(tabs)/today/index', url: '/today', id: 'today-loading', data: 'loading' },
   { name: 'Today · offline', route: '(tabs)/today/index', url: '/today', id: 'today-error', data: 'offline' },
-  { name: 'Today · Garmin sign-in expired', route: '(tabs)/today/index', url: '/today', id: 'today-error', data: 'reconnect', primary: true },
+  { name: 'Today · Garmin sign-in expired', route: '(tabs)/today/index', url: '/today', id: 'today-error', data: 'reconnect', primary: 'accent' },
   { name: 'Today · nothing planned', route: '(tabs)/today/index', url: '/today', id: 'today', data: 'empty' },
   { name: 'Plan · loading', route: '(tabs)/plan/index', url: '/plan', id: 'plan-loading', data: 'loading' },
   { name: 'Plan · offline', route: '(tabs)/plan/index', url: '/plan', id: 'plan-error', data: 'offline' },
-  { name: 'Plan · no plan yet', route: '(tabs)/plan/index', url: '/plan', id: 'plan-empty', data: 'empty', primary: true },
+  { name: 'Plan · no plan yet', route: '(tabs)/plan/index', url: '/plan', id: 'plan-empty', data: 'empty', primary: 'accent' },
   { name: 'Coach · empty', route: '(tabs)/coach/index', url: '/coach', id: 'coach', coachOnly: true,
     coachApi: () => new FakeCoach({ messages: [] }) },
   { name: 'Coach · offline', route: '(tabs)/coach/index', url: '/coach', id: 'coach', coachOnly: true,
     coachApi: () => new FakeCoach({ messages: COACH_MESSAGES(), offlineThread: true }) },
-  { name: 'Coach · streaming', route: '(tabs)/coach/index', url: '/coach', id: 'coach', coachOnly: true, primary: true,
+  { name: 'Coach · streaming', route: '(tabs)/coach/index', url: '/coach', id: 'coach', coachOnly: true, primary: 'accent',
     coachApi: () => new FakeCoach({ messages: COACH_MESSAGES(), hold: true }),
     setup: async () => {
       await fireEvent.changeText(screen.getByTestId('composer'), 'How was my week?');

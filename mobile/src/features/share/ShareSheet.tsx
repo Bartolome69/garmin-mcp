@@ -1,6 +1,6 @@
 // The share sheet (milestone 15): the card as it will be sent, "Include paces" (only when the
 // session has paces, heart-rate or power targets), the Look (dark or light), Share, Close.
-// Share is tonal, never the red primary: this screen has no brand fill. The picture is
+// Share is the sheet's one accent primary (the small Share on a card is tonal, a shortcut to this sheet). The picture is
 // captured from the card on screen, here on the phone; nothing about the session goes to a
 // server. A cancelled share is silent; a failure is said once, quietly.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -92,7 +92,7 @@ export function ShareSheet({ session, today, where, onClose, units = shareUnits(
           Sharing isn’t available on this device.
         </Text>
       ) : (
-        <Button kind="tonal" icon="share" label="Share" full testID="share-send" disabled={avail === null || busy} onPress={share}
+        <Button kind="accent" icon="share" label="Share" full testID="share-send" disabled={avail === null || busy} onPress={share}
           accessibilityLabel={`Share this ${noun(session.type)} as an image`} />
       )}
       {status ? (

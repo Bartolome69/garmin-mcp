@@ -1992,9 +1992,9 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
         [
           {
             "alignItems": "center",
-            "backgroundColor": "#DD2C25",
-            "borderColor": "#DD2C25",
-            "borderRadius": 999,
+            "backgroundColor": "#FF8A3D",
+            "borderColor": "#FF8A3D",
+            "borderRadius": 12,
             "borderWidth": 1,
             "flexBasis": 0,
             "flexDirection": "row",
@@ -2020,7 +2020,7 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
               "lineHeight": 24,
             },
             {
-              "color": "#FFFFFF",
+              "color": "#161614",
             },
             false,
             {
@@ -4958,9 +4958,9 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
         [
           {
             "alignItems": "center",
-            "backgroundColor": "#DD2C25",
-            "borderColor": "#DD2C25",
-            "borderRadius": 999,
+            "backgroundColor": "#FF8A3D",
+            "borderColor": "#FF8A3D",
+            "borderRadius": 12,
             "borderWidth": 1,
             "flexBasis": 0,
             "flexDirection": "row",
@@ -4986,7 +4986,7 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
               "lineHeight": 24,
             },
             {
-              "color": "#FFFFFF",
+              "color": "#161614",
             },
             false,
             {

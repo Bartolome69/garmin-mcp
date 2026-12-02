@@ -83,7 +83,7 @@ export function ClearSheet({ onClear, onKeep, error = null, busy = false, offlin
           <Text variant="footnote" tone="warning" style={{ flex: 1 }}>{error ?? 'Clearing needs a connection. The conversation is still here.'}</Text>
         </View>
       ) : null}
-      <Button label={busy ? 'Clearing…' : 'Clear conversation'} kind="primary" onPress={onClear} disabled={busy || offline} />
+      <Button label={busy ? 'Clearing…' : 'Clear conversation'} kind="danger" onPress={onClear} disabled={busy || offline} />
       <Button label="Keep it" onPress={onKeep} />
     </View>
   );
@@ -94,7 +94,7 @@ export function LimitSheet({ limit, onPlus, onLater }: { limit: number; onPlus: 
     <View testID="coach-limit-sheet" style={{ padding: 20, gap: 12 }}>
       <Text variant="title" accessibilityRole="header">{`That’s today’s ${limit}`}</Text>
       <Text variant="body" tone="muted">{`Free Daash has ${limit} Coach messages a day. Your plan, runs and crew keep working, and a change the Coach already proposed can still be reviewed and sent. Plus removes the limit.`}</Text>
-      <Button label="See Plus" kind="primary" onPress={onPlus} />
+      <Button label="See Plus" kind="accent" onPress={onPlus} />
       <Button label="Tomorrow is fine" onPress={onLater} />
     </View>
   );

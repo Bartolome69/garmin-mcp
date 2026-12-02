@@ -33,7 +33,7 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
   pending: Pending | null;
   proposalText: string | null;
   plus: boolean;
-  /** false while a sheet is open over Plan: the FAB (and iOS's New workout) lose their fill, and the banner's button its brand fill. */
+  /** false while a sheet is open over Plan: the FAB (and iOS's New workout) lose their fill, and the banner's button its fill. */
   brand: boolean;
   fresh: Freshness | null;
   refreshing: boolean;
@@ -73,7 +73,7 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
           )}
         </View>
       </ScrollView>
-      {/* New workout is the screen's one accent fill (Android's FAB, iOS's button in the week). While a move waits for a decision its banner's button has the brand fill and the FAB steps aside, so a screen never has two filled primaries. */}
+      {/* New workout is the screen's one accent fill (Android's FAB, iOS's button in the week). While a move waits for a decision its banner's button (Keep it, Review and send) is the accent and the FAB steps aside, so a screen never has two filled primaries. */}
       {os !== 'ios' && tab === 'Week' && !deciding ? <Fab label="New workout" icon="add" brand={brand} onPress={actions.newWorkout} /> : null}
     </View>
   );

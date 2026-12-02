@@ -37,7 +37,7 @@ export default function Request() {
           <TextInput testID="request-input" accessibilityLabel="Watch or app" value={device} onChangeText={setDevice}
             placeholder="Polar Vantage, Wahoo, Strava…" placeholderTextColor={colors.muted} autoFocus returnKeyType="send" onSubmitEditing={send}
             style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.sunken, color: colors.text, fontSize: 17 }} />
-          <Button label="Send request" kind="primary" disabled={!device.trim()} onPress={send} />
+          <Button label="Send request" kind="accent" disabled={!device.trim()} onPress={send} />
         </>
       )}
     </View>

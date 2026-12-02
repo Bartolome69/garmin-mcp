@@ -1,6 +1,6 @@
 // The Coach tab as drawn (boards P3-Coach-conv-ios/android, CoachStreaming, CoachLimit,
 // CoachOffline, P1-Coach-confirm): one thread in dark and light (this suite runs once per
-// platform), the one brand fill, no hue on the Coach, the send button, and the states.
+// platform), the one accent fill, no hue on the Coach, the send button, and the states.
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Platform, StyleSheet, Text as RNText } from 'react-native';
@@ -59,7 +59,7 @@ const nodes = (t: unknown): Node[] => {
   walk(t);
   return out;
 };
-const brandFills = (t: unknown, scheme: 'dark' | 'light') => nodes(t).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].brand).length;
+const primaryFills = (t: unknown, scheme: 'dark' | 'light') => nodes(t).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].accent).length;
 
 describe.each(['dark', 'light'] as const)(`The Coach on ${os}, %s`, (scheme) => {
   it('one thread: older days collapsed, today with its tags, a reply with a chart and sources, a proposal card', async () => {
@@ -70,12 +70,12 @@ describe.each(['dark', 'light'] as const)(`The Coach on ${os}, %s`, (scheme) => 
     expect(within(screen.getByTestId('proposal-6')).getByLabelText('FRI 27: 3 × 2 km at threshold, becomes Easy 6 km')).toBeTruthy();
     expect(toJSON()).toMatchSnapshot(`coach-${scheme}-${os}`);
   });
-  it('one brand fill, the newest proposal’s Review; none behind a sheet; the send button is neutral', async () => {
+  it('one accent fill, the newest proposal’s Review; none behind a sheet; the send button is neutral', async () => {
     const { toJSON } = await draw({ scheme });
-    expect(brandFills(toJSON(), scheme)).toBe(1);
-    expect(StyleSheet.flatten(screen.getByTestId('button-Review 1 watch change').props.style).backgroundColor).toBe(colors[scheme].brand);
+    expect(primaryFills(toJSON(), scheme)).toBe(1);
+    expect(StyleSheet.flatten(screen.getByTestId('button-Review 1 watch change').props.style).backgroundColor).toBe(colors[scheme].accent);
     const behind = await draw({ scheme, brand: false });
-    expect(brandFills(behind.toJSON(), scheme)).toBe(0);
+    expect(primaryFills(behind.toJSON(), scheme)).toBe(0);
     expect(StyleSheet.flatten(screen.getAllByTestId('coach-send').at(-1)!.props.style).backgroundColor).toBeUndefined();
   });
 });

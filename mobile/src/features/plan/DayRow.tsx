@@ -103,7 +103,7 @@ export function DayRow({ day, session, first, onOpen, onAction, drag, lifted = f
       }]}
     >
       <View style={{ width: 38, alignItems: 'center' }}>
-        {/* Today: the sunken row and bolder text, never red (red is the screen's primary action only). */}
+        {/* Today: the sunken row and bolder text, never red (red is for destructive actions only). */}
         <Text variant="kicker" tone={today ? 'text' : 'muted'} maxFontSizeMultiplier={1.5} style={today ? { fontWeight: '700' } : undefined}>{day.dow}</Text>
         <Text variant="headline" tone="text" numeric maxFontSizeMultiplier={1.5} style={today ? { fontWeight: '700' } : undefined}>{day.day}</Text>
       </View>

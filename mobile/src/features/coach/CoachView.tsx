@@ -8,7 +8,7 @@
 // one wraps inside its chip), so none is cut off at the screen's edge. Over a conversation
 // they keep to three rows and scroll for the rest; they step aside while the keyboard is
 // up or there are words in the composer. The Coach has no hue: a muted label, serif
-// prose and a neutral send button. The screen's one brand fill is the newest
+// prose and a neutral send button. The screen's one accent fill is the newest
 // proposal's "Review" button, and it loses it behind a sheet.
 //
 // The keyboard (milestone 12): the screen never moves. The header stays, the thread
@@ -216,7 +216,7 @@ const Card = memo(function Card({ m, card, actions, brand }: { m: CoachMessage; 
             <>
               {card.batch.error ? <Text variant="footnote" tone="warning">{card.batch.error}</Text> : null}
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                <Button label="Resend" kind="primary" brand={brand} small onPress={() => card.batch?.opId && actions.resend(card.batch.opId)} />
+                <Button label="Resend" kind="accent" brand={brand} small onPress={() => card.batch?.opId && actions.resend(card.batch.opId)} />
                 <Button label="Do it in Plan" small onPress={() => actions.inPlan(m)} />
               </View>
               <Text variant="footnote" tone="muted">Nothing changed on your watch.</Text>
@@ -228,7 +228,7 @@ const Card = memo(function Card({ m, card, actions, brand }: { m: CoachMessage; 
           {!card.canReview ? <Text variant="footnote" tone="muted" testID={`proposal-hint-${m.id}`}>{inPlan.hint}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             {card.canReview
-              ? <Button label={n ? `Review ${n} watch change${n === 1 ? '' : 's'}` : m.workout ? 'Review the workout' : 'Review the change'} kind="primary" brand={brand} small onPress={() => actions.review(m)} />
+              ? <Button label={n ? `Review ${n} watch change${n === 1 ? '' : 's'}` : m.workout ? 'Review the workout' : 'Review the change'} kind="accent" brand={brand} small onPress={() => actions.review(m)} />
               : <Button label={inPlan.label} small onPress={() => actions.inPlan(m)} />}
             <Button label="Not now" small onPress={() => actions.decline(m.id)} />
           </View>
@@ -302,7 +302,7 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
   onQuery: (q: string) => void;
   filter: ContextTag | null;
   cards: Record<string, CardState>;
-  /** The newest proposal still to review: the screen's one brand fill. */
+  /** The newest proposal still to review: the screen's one accent fill. */
   latestPending: string | null;
   brand: boolean;
   actions: CoachActions;

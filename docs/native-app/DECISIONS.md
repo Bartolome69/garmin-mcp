@@ -124,7 +124,8 @@ source; the app's `mobile/src/domain/` holds only what runs on the device.
   Coach off. The prompt says that with `coach_enabled` off nothing reads like
   a Coach, so Coach off shows the signals and their notes only. With Coach on,
   the line is the Coach's, clamped to 2 lines at 200%, with "Ask why".
-- **Brand fill.** "Make it easier" (or whatever the recommended action is) is
+- **Brand fill.** (Superseded: every primary is now the accent, see "Accent for every primary
+  action" at the end.) "Make it easier" (or whatever the recommended action is) is
   the screen's one brand fill. It loses the fill whenever Today isn't focused,
   so the readiness and options sheets sit over a screen with none.
 - **"Next" is a placeholder.** Choosing "Make it easier", "Swap a day" or
@@ -206,7 +207,9 @@ source; the app's `mobile/src/domain/` holds only what runs on the device.
 
 ## Milestone 5 (diff, watch confirm, watch queue, Life happened, Remove from watch), 27 Nov
 
-- **Correction to milestone 4: the boards' primary pill is a brand fill.** In
+- **Correction to milestone 4: the boards' primary pill is a brand fill.** (Superseded: the one
+  primary is now the orange accent and red is for destructive actions only, see "Accent for every
+  primary action" at the end; "Remove from watch" is the one of these that stays red.) In
   the canvas CSS a later rule (`daash.css`, line 339) makes `.pill.primary`
   brand red, not the text-colour fill I read in M4. The text-filled "emphasis"
   button is gone. "Keep it on Fri", "Review and send", "Send to watch",
@@ -366,7 +369,7 @@ source; the app's `mobile/src/domain/` holds only what runs on the device.
   takes a planned one's place. Two hard days in a row are said with the
   back-to-back engine and never blocked.
 - **Disabled primary buttons lose the brand fill.** A greyed "Save and send"
-  in brand red looked pressable. This applies to every primary button; no
+  in the fill looked pressable. This applies to every primary button (now the accent); no
   earlier screen's snapshot changed.
 - **The steps card is shared** (`features/plan/StepsCard.tsx`) by session
   detail and the builder. Session detail's snapshots are unchanged.
@@ -1301,8 +1304,8 @@ Built on `claude/native-app-m11` (which holds every earlier milestone), 28 Nov.
   line-capped text, into one file per screen in `src/__matrix__/` (cells that read the same
   are written once, listing every cell they stand for). 58 screen cases and 10 state cases (review fixes), about 1,000 cells; the
   files are about 130 KB together. Rewrite with `npx jest src/matrix -u`.
-- **What every cell must hold:** one brand fill where the screen has a primary action (pinned
-  per screen, Android-only for Plan's FAB), at most one otherwise, none behind a sheet; no
+- **What every cell must hold:** one filled primary where the screen has a primary action (pinned
+  per screen as `primary: 'accent'` or, for a destructive confirm, `'danger'`), none otherwise, none behind a sheet; no
   scalable text in a box of fixed height; every control at least 44 pt / 48 dp; with the
   Coach off, none of its blocks and no mention of it; the same numbers with the Coach on and
   off. **The screen list comes from the routes on disk**: a route with no case fails.
@@ -1757,7 +1760,8 @@ workout builder) is a separate stage and adds its own part.
 
 ### Visual
 
-- **Red is the single primary action, and nothing else.**
+- **Red is the single primary action, and nothing else.** (Superseded: the one primary is the accent and red is for
+  destructive actions only; see "Accent for every primary action" at the end. The rest of this entry stands: no other red.)
   - `ui/Button` has a third kind, `tonal`: the button grey behind the text colour, with the
     muted outline a secondary has (the fill alone is under 3:1 on a card). Today's
     recommended action is tonal when the server says `recommended.kind: "easier"` ("Make it
@@ -2417,7 +2421,7 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   with #FFFFFF so the fill keeps 3:1 on the card and the label 4.5:1). Named only in `ui/Button`, `ui/Fab` and
   `PlanTimeline` (the colour lint). "New workout" (the Android FAB and the iOS button) is the accent: Plan · Week
   has no brand fill at rest, and the matrix counts the accent as the screen's one primary. Send to watch, Review
-  and send, Keep, Today's primary and the paywall keep the brand red: a wider pass is the lead's decision.
+  and send, Keep, Today's primary and the paywall kept the brand red here; the next section moves them to the accent.
 - **Race date.** No formatter turned out to be wrong: `dayDate`, `shortDate`, `addDays` and `weekday` are UTC
   arithmetic on the calendar date. It is held by `dates.tz.test.ts`, run in UTC, Europe/London, America/Los_Angeles
   and Pacific/Auckland (`npm run test:tz`; Jest cannot change zone inside a process), and by a source guard that
@@ -2543,3 +2547,40 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
 - **km only.** `TODO(miles)` marks the app's km formatters; a miles setting is later (`OPEN_QUESTIONS.md`).
 - **Needs a device.** VoiceOver and TalkBack on the Week tab's header, the skeleton and the unavailable states; and the
   widgets' reading of the race date in the phone's own zone (the Swift and Kotlin sources were not changed or run here).
+
+## Accent for every primary action (native app)
+
+The owner's answer: every primary action in the app uses the orange accent; red is only for destructive actions. A
+screen or sheet has at most one filled primary, and a screen behind a sheet has none.
+
+- **`Button` kinds are `accent`, `danger`, `tonal` and `secondary`.** `accent` is the old accent button (orange fill, dark label in dark
+  mode and white in light, a 12 radius rect 48 high, even `small`). `danger` is the old `primary` (the brand red pill, `colors.brand` with
+  `onBrand`); no new token, so `app.css` and the PWA stay as they are. `kind="primary"` no longer exists: the type refuses it and the colour
+  lint (`scripts/check-colours.js`, `scanButtons`) fails any `kind="primary"` and any `kind="danger"` whose label is not one of the three
+  below. The prop named `brand` is unchanged ("has its fill"); a screen behind a sheet still passes `brand={false}`.
+- **Red (danger) stays on three buttons, all confirms:** "Clear conversation" and "Clear memory" (irreversible) and "Remove from watch" in
+  the confirm sheet (a removal; the session stays in the plan, so this is the judgement call to review). "Sign out" is not destructive (the
+  account and plan stay), so it is the accent. Delete account is not an in-app button: it is a plain row on You > Privacy that opens the
+  system's destructive alert, so there is nothing to recolour; a red-styled row is optional later work.
+- **One primary per screen (all accent unless noted).** Today: "Go as planned" on a day to go; none on a back-off day ("Make it easier" stays
+  tonal, the earlier decision) or with nothing planned; sign-in expired: "Reconnect Garmin". Plan Week: "New workout" (the Android FAB), replaced
+  by "Keep it on <day>" or "Review and send" while a move waits (the existing `deciding` gate). Empty plan: "Create a plan". Session detail:
+  "Send to watch", "Send changes" or "Resend", none when it is on the watch. Share sheet: "Share" (the small tonal Share on cards stays a
+  shortcut). New week diff: "Review watch changes". Confirm sheets: "Confirm and send" (build, send/adjust, batch); the unwatch confirm is danger.
+  Life happened: "See the new week". Builder: "Save and send"; try mode: "Create free account". Onboarding: "Try the workout editor", "Continue"
+  (goal, questions), "Import my runs" or "Connect Garmin", "Looks right", "Send week 1 to my watch", "Connect Garmin" (wait), "Allow
+  notifications" or "Go to Today", and the sign-in return's "Continue". Paywall: "Try Plus free for 7 days" or "Get Plus"; the trial sheet's
+  "Start free week" or "Get Plus". You: "Reconnect" on the first broken provider only; Connections empty: "Connect Garmin"; Request a device:
+  "Send request"; Sign out sheet: "Sign out". Coach: "Review ..." or "Resend" (the newest proposal still to review keeps the fill, as before);
+  limit sheet: "See Plus"; memory edit: "Save". Everything else is tonal or secondary.
+- **What is not done.** Today's design reference has an accent "See the session" button; the title is a link in the app and adding a button
+  would be a second primary beside "Go as planned", so it is left for the dark pass. `features/run/` is untouched (the Run Detail rebuild owns
+  it; its primary moves to the accent in the whole-app dark pass). The PWA keeps its red pill. A failed send's "Resend" on the Coach card
+  never had a fill (the screen's one fill goes to the newest proposal still to review); that is unchanged.
+- **Shape change.** About fifteen small primaries (watch card, Coach cards, Plan banners, the You trust card) go from a pill 44 high on iOS
+  to a rect 48 high. The 360 px layout check, Today's above-the-fold check and the 200% matrix cells pass with it.
+- **Tests.** `ScreenCase.primary` is `'accent' | 'danger'` (matrix: exactly one fill of that kind, none behind a sheet, red outside a danger
+  fill fails); the matrix line "brand fills:" now counts the red fills and "accent buttons:" the accent. 56 matrix files and 18 named snapshot
+  entries changed (the matrix flips only "brand fills: 1" to 0 plus "accent buttons: 1"; the named snapshots only the fill, border, label colour,
+  radius and height). Contrast: the label on the accent is 5.29:1 light and 7.73:1 dark, and the fill is 4.40 to 5.29 (light) and 6.04 to 7.73
+  (dark) against the page, card, sunken card and warning tint (`theme/tokens.source.test.ts`, `ui/Button.test.tsx`).

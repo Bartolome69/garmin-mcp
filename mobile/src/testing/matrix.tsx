@@ -9,8 +9,9 @@
 // rewrite them after a deliberate change.
 //
 // Every cell must hold:
-//   - one brand fill on a screen with a primary action, at most one otherwise, none behind a sheet; and a screen's primary
-//     is either the brand fill or the accent button (Plan · Week's "New workout"), never both, and no accent behind a sheet;
+//   - exactly one filled primary on a screen with a primary action, none otherwise, none behind a sheet: the accent button
+//     (every primary action; Plan · Week's "New workout" is the FAB on Android) or, for a destructive confirm only, the red
+//     "brand fill" (Clear conversation, Clear memory); never both;
 //   - the "Sample data" strip above the screen while sample data is on, and not otherwise;
 //   - no red anywhere else: no red words, icons or rings (milestone 14; a11y.ts redMarks);
 //   - no scalable text in a box of fixed height (it clips at 200%);
@@ -106,12 +107,11 @@ function cases(group: string) {
       const coachBits = cell.coach ? [] : coachSurfaces(front);
       if (c.sheet && !behind.length) problems.push(`${where}: nothing drawn behind the sheet`);
       if (behindFills) problems.push(`${where}: ${behindFills} brand fill(s) behind the screen`);
-      const wantsOne = c.primary === true || c.primary === os;
-      if (fills > 1 || (wantsOne && fills !== 1)) problems.push(`${where}: ${fills} brand fills${wantsOne ? ', expected 1' : ''}`);
-      // One primary a screen: the accent button (a screen that has one says so) counts with the brand fills.
-      if (fills + accents > 1) problems.push(`${where}: ${fills} brand fill(s) and ${accents} accent button(s): one primary a screen`);
-      if (accents !== (c.accent ? 1 : 0)) problems.push(`${where}: ${accents} accent buttons${c.accent ? ', expected 1' : ', expected none'}`);
-      if (reds.length) problems.push(`${where}: red outside the primary action: ${reds.join('; ')}`);
+      // One primary a screen: the accent button (every primary action) or the red fill (a destructive confirm), as the case says.
+      const wantFills = c.primary === 'danger' ? 1 : 0, wantAccents = c.primary === 'accent' ? 1 : 0;
+      if (fills !== wantFills) problems.push(`${where}: ${fills} brand fills, expected ${wantFills} (red is for a destructive action only)`);
+      if (accents !== wantAccents) problems.push(`${where}: ${accents} accent buttons, expected ${wantAccents}`);
+      if (reds.length) problems.push(`${where}: red outside a destructive action: ${reds.join('; ')}`);
       if (clip.length) problems.push(`${where}: clipped ${clip.join('; ')}`);
       if (small.length) problems.push(`${where}: under ${MIN_TOUCH}: ${small.join('; ')}`);
       if (coachBits.length) problems.push(`${where}: Coach off but shows ${coachBits.join('; ')}`);
@@ -126,7 +126,7 @@ function cases(group: string) {
       const title = headerTitle(front);
       const body = [
         `brand fills: ${fills}${c.sheet ? ` (behind the sheet: ${behindFills} on ${behind.length} screen${behind.length === 1 ? '' : 's'})` : ''}`,
-        ...(accents || c.accent ? [`accent buttons: ${accents}`] : []),
+        ...(accents || c.primary === 'accent' ? [`accent buttons: ${accents}`] : []),
         `sample data strip: ${strip ? 'shown' : 'none'}`,
         `red outside the primary: ${reds.length ? reds.join('; ') : 'none'}`,
         `clipped: ${clip.length ? clip.join('; ') : 'none'}`,

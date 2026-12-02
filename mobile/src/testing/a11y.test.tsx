@@ -9,16 +9,25 @@ import { MIN_TOUCH } from '../ui/Button';
 import { SwitchRow } from '../ui/List';
 import { colors } from '../theme/tokens';
 import { Button } from '../ui/Button';
-import { a11yElements, brandFills, redMarks, sharedNames, smallTargets, unnamed } from './a11y';
+import { a11yElements, accentButtons, brandFills, redMarks, sharedNames, smallTargets, unnamed } from './a11y';
 
 const tree = async (ui: React.ReactElement) => (await render(<ThemeProvider initial="dark">{ui}</ThemeProvider>)).toJSON();
 
-describe('red is the primary action and nothing else', () => {
+describe('red is for destructive actions only; the accent is every primary action', () => {
   const c = colors.dark;
-  it('a primary button is one brand fill and no red mark; tonal and secondary are neither', async () => {
-    const t = await tree(<View><Button label="Send" kind="primary" /><Button label="Make it easier" kind="tonal" /><Button label="Other options" /></View>);
+  it('a danger button is one brand fill and no red mark; accent, tonal and secondary are none', async () => {
+    const t = await tree(<View><Button label="Clear memory" kind="danger" /><Button label="Make it easier" kind="tonal" /><Button label="Other options" /></View>);
     expect(brandFills(t, 'dark')).toBe(1);
+    expect(accentButtons(t, 'dark')).toBe(0);
     expect(redMarks(t, 'dark')).toEqual([]);
+  });
+
+  it('an accent button is one accent fill, no brand fill and no red mark, in both themes', async () => {
+    const t = await tree(<View><Button label="Send to watch" kind="accent" /><Button label="Make it easier" kind="tonal" /></View>);
+    expect(accentButtons(t, 'dark')).toBe(1);
+    expect(brandFills(t, 'dark')).toBe(0);
+    expect(redMarks(t, 'dark')).toEqual([]);
+    expect(redMarks(t, 'light')).toEqual([]);
   });
 
   it('red words, a red icon tint, a red spinner and a red ring round words are all found', async () => {

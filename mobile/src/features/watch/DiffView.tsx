@@ -103,7 +103,7 @@ function Legend() {
 export function DiffView({ p, coach, brand = true, onReview, onBack, onAsk }: {
   p: Proposal;
   coach: boolean;
-  /** false while the watch confirm is open over it: the button loses its brand fill. */
+  /** false while the watch confirm is open over it: the button loses its accent fill. */
   brand?: boolean;
   onReview: () => void;
   onBack: () => void;
@@ -163,7 +163,7 @@ export function DiffView({ p, coach, brand = true, onReview, onBack, onAsk }: {
 
       {nothing
         ? <Button label="Back to the plan" onPress={onBack} />
-        : <Button label="Review watch changes" kind="primary" brand={brand} onPress={onReview} />}
+        : <Button label="Review watch changes" kind="accent" brand={brand} onPress={onReview} />}
     </ScrollView>
   );
 }

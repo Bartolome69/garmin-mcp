@@ -1,8 +1,8 @@
 // The compact readiness strip (build prompt, section 5.1): a neutral ring with Garmin's
 // number, the decision word in its colour, three tappable signals, the recommended
 // action and a secondary "Other options". The recommended action is the screen's
-// primary (the one red fill) when it is "Go as planned"; "Make it easier" is tonal
-// (milestone 14), so a back-off day has no red on Today. With the Coach on, one serif
+// primary (the one accent fill) when it is "Go as planned"; "Make it easier" is tonal
+// (milestone 14), so a back-off day has no primary on Today. With the Coach on, one serif
 // observation line and "Ask why"; nothing else changes.
 import { Pressable, View } from 'react-native';
 
@@ -104,7 +104,7 @@ export function ReadinessStrip({ readiness, coach, brand, xl, planned = true, on
         </View>
       ) : null}
       <View style={{ flexDirection: xl ? 'column' : 'row', gap: 8, marginTop: 2 }}>
-        {planned ? <Button label={r.recommended.label} kind={r.recommended.kind === 'easier' ? 'tonal' : 'primary'} brand={brand} full={!xl} onPress={onRecommended} /> : null}
+        {planned ? <Button label={r.recommended.label} kind={r.recommended.kind === 'easier' ? 'tonal' : 'accent'} brand={brand} full={!xl} onPress={onRecommended} /> : null}
         <Button label="Other options" full={!xl} onPress={onOptions} />
       </View>
       {xl && <Button label="How it works" onPress={onHow} />}
