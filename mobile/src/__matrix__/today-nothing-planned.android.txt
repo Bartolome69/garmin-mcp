@@ -1,30 +1,25 @@
 # Today · nothing planned · android
 # /today
 
-## dark · 100% · Coach on
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
 brand fills: 0
 sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
-header "Today"
 text "Fri 22 Jan · Week 7 of 20 · Build"
 text "12:18"
 header "London Marathon in 93 days"
-group "Garmin readiness 26"
-text "Back off"
-text "Garmin readiness 26 · 2 of 3 below usual"
-link "How it works"
-button "Sleep 4:45, 2h under. Opens details"
-button "HRV 49 ms, below range. Opens details"
-button "Load 1.12, in range. Opens details"
-text "Sleep was 2h under your usual and HRV is below your range."
-link "Ask why"
-button "Other options"
+text "Garmin Forerunner 965"
 text "Rest day"
 text "Nothing planned today. Rest counts toward your active week."
-text "This week"
-text "40 of 70 km · 11 active weeks"
+header "Readiness"
+text "from Garmin"
+button "Garmin readiness 26, Back off. 2 of 3 below usual"
+button "Sleep 4:45, Score 61"
+button "HRV 49 ms, below range"
+header "This week"
+text "40 of 70 km"
 button "Monday 18 January, Easy, done"
 button "Tuesday 19 January, Easy, done"
 button "Wednesday 20 January, Intervals, done"
@@ -32,95 +27,4 @@ button "Thursday 21 January, Easy, done"
 button "Friday 22 January, Intervals, planned, today"
 summary "Saturday 23 January, rest day"
 button "Sunday 24 January, Long run, planned"
-
-## dark · 100% · Coach off
-brand fills: 0
-sample data strip: shown
-red outside the primary: none
-clipped: none
-cut to lines: none
-header "Today"
-text "Fri 22 Jan · Week 7 of 20 · Build"
-text "12:18"
-header "London Marathon in 93 days"
-group "Garmin readiness 26"
-text "Back off"
-text "Garmin readiness 26 · 2 of 3 below usual"
-link "How it works"
-button "Sleep 4:45, 2h under. Opens details"
-button "HRV 49 ms, below range. Opens details"
-button "Load 1.12, in range. Opens details"
-button "Other options"
-text "Rest day"
-text "Nothing planned today. Rest counts toward your active week."
-text "This week"
-text "40 of 70 km · 11 active weeks"
-button "Monday 18 January, Easy, done"
-button "Tuesday 19 January, Easy, done"
-button "Wednesday 20 January, Intervals, done"
-button "Thursday 21 January, Easy, done"
-button "Friday 22 January, Intervals, planned, today"
-summary "Saturday 23 January, rest day"
-button "Sunday 24 January, Long run, planned"
-
-## dark · 200% · Coach on
-brand fills: 0
-sample data strip: shown
-red outside the primary: none
-clipped: none
-cut to lines: none
-header "Today"
-text "Fri 22 Jan · Week 7 of 20 · Build"
-text "12:18"
-header "London Marathon in 93 days"
-group "Garmin readiness 26"
-text "Back off"
-text "Garmin readiness 26 · 2 of 3 below usual"
-button "Sleep 4:45, 2h under. Opens details"
-button "HRV 49 ms, below range. Opens details"
-button "Load 1.12, in range. Opens details"
-text "Sleep was 2h under your usual and HRV is below your range."
-link "Ask why"
-button "Other options"
-button "How it works"
-text "Rest day"
-text "Nothing planned today. Rest counts toward your active week."
-text "This week"
-text "40 of 70 km · 11 active weeks"
-button "Monday 18 January, Easy, done"
-button "Tuesday 19 January, Easy, done"
-button "Wednesday 20 January, Intervals, done"
-button "Thursday 21 January, Easy, done"
-button "Friday 22 January, Intervals, planned, today"
-summary "Saturday 23 January, rest day"
-button "Sunday 24 January, Long run, planned"
-
-## dark · 200% · Coach off
-brand fills: 0
-sample data strip: shown
-red outside the primary: none
-clipped: none
-cut to lines: none
-header "Today"
-text "Fri 22 Jan · Week 7 of 20 · Build"
-text "12:18"
-header "London Marathon in 93 days"
-group "Garmin readiness 26"
-text "Back off"
-text "Garmin readiness 26 · 2 of 3 below usual"
-button "Sleep 4:45, 2h under. Opens details"
-button "HRV 49 ms, below range. Opens details"
-button "Load 1.12, in range. Opens details"
-button "Other options"
-button "How it works"
-text "Rest day"
-text "Nothing planned today. Rest counts toward your active week."
-text "This week"
-text "40 of 70 km · 11 active weeks"
-button "Monday 18 January, Easy, done"
-button "Tuesday 19 January, Easy, done"
-button "Wednesday 20 January, Intervals, done"
-button "Thursday 21 January, Easy, done"
-button "Friday 22 January, Intervals, planned, today"
-summary "Saturday 23 January, rest day"
-button "Sunday 24 January, Long run, planned"
+text "Two hard days and a long run on Sunday. Rest on Saturday."

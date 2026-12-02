@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-// Today's above-the-fold rule (build prompt, section 5.1): at 390x844 the session
-// card and This week are fully visible without scrolling. Measured in a browser on
+// Today's above-the-fold rule (the restyle: design brief N01): at 390x844 the next session's primary,
+// "See the session", is fully visible without scrolling, with and without the Done today card above it;
+// before the plan starts, the plan start card is. This week may scroll. Measured in a browser on
 // the web build of the app, against the room an iPhone actually leaves: the status
 // bar and safe area at the top (59 pt) and the tab bar with the home indicator at
 // the bottom (49 + 34 pt). The web build has neither, so they're added here.
 // An approximation of a phone (the web uses the browser's system font), not a
 // replacement for checking on one.
 //
-// Two days, because the sample is dated from the device's clock and the page's clock is
-// pinned (pin-day.js): mid-plan (Fri 22 Jan 2027: the session card and This week) and the
-// day before week 1 (Mon 30 Nov 2026: "Your plan starts Mon 7 Dec" and This week; there is no
-// session card then).
+// Three days, because the sample is dated from the device's clock and the page's clock is
+// pinned (pin-day.js): mid-plan (Fri 22 Jan 2027: today's session), an easy day (Wed 20 Jan 2027: the
+// easy run done this morning, Friday's session next) and the week before week 1 (Mon 30 Nov 2026:
+// "Your plan starts Mon 7 Dec"; there is no session card then).
 //
 // Measured from the top of the first thing Today draws in its scroll view (the
 // "Sample data" label, a banner or the header, whichever comes first), not from the
@@ -31,9 +32,11 @@ const SHOTS = process.argv[3];
 const W = 390, H = 844, IOS_TOP = 59, IOS_BOTTOM = 49 + 34;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.json': 'application/json' };
 
+const DONE_THIS_MORNING = '2027-01-20';
 const DAYS = [
-  { iso: MID_PLAN, name: 'mid-plan', shot: 'today', cards: [['session card', 'session-card'], ['This week', 'week']] },
-  { iso: PLAN_STARTS_LATER, name: 'plan starts later', shot: 'today-later', cards: [['plan start card', 'plan-start'], ['This week', 'week']], says: 'Your plan starts Mon 7 Dec' },
+  { iso: MID_PLAN, name: 'mid-plan', shot: 'today', cards: [['"See the session"', 'button-See the session']] },
+  { iso: DONE_THIS_MORNING, name: 'done this morning', shot: 'today-done', cards: [['Done today', 'done-today'], ['"See the session"', 'button-See the session']] },
+  { iso: PLAN_STARTS_LATER, name: 'plan starts later', shot: 'today-later', cards: [['plan start card', 'plan-start']], says: 'Your plan starts Mon 7 Dec' },
 ];
 
 function serve() {
@@ -97,6 +100,6 @@ function serve() {
   }
   await browser.close();
   server.close();
-  console.log(failed ? `\n${failed} failed` : '\nabove the fold at 390x844: Today fully visible mid-plan and before the plan starts');
+  console.log(failed ? `\n${failed} failed` : '\nabove the fold at 390x844: "See the session" fully visible mid-plan and after a run this morning, the plan start card before the plan starts');
   process.exit(failed ? 1 : 0);
 })();

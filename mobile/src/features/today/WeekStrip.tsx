@@ -132,25 +132,32 @@ export function WeekDays({ days, today, onRun, onPlanned }: {
   );
 }
 
+/**
+ * This week (design brief, N01): "This week" (20) and "19 of 60 km" over a card holding the seven days and,
+ * when the server sends it, one line about the week's shape.
+ */
 export function WeekStrip({ week, today, onRun, onPlanned }: {
-  week: { doneKm: number; plannedKm: number; activeWeeks: number; days: WeekDay[] };
+  week: { doneKm: number; plannedKm: number; activeWeeks: number; days: WeekDay[]; summary?: string | null };
   /** The device's date (ISO): a planned day before it has nothing to open. */
   today: string;
   onRun?: (id: string) => void;
   onPlanned?: (date: string) => void;
 }) {
   return (
-    <Card testID="week">
+    <View testID="week" style={{ gap: 8 }}>
       {/* The title keeps its own width and the figures take what is left, wrapping below it when they don't fit. A
           baseline-aligned wrapping row with nothing holding the title's width is what let it shrink to "This". */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', columnGap: 8, flexWrap: 'wrap' }}>
-        <Text variant="t15" weight="semibold" testID="week-heading" style={{ flexShrink: 0 }}>This week</Text>
-        <Text variant="t12" tone="muted" numeric testID="week-km" style={{ flexShrink: 1 }}>
-          <Text variant="t12" numeric style={{ fontWeight: '700' }}>{String(week.doneKm)}</Text>
-          {` of ${week.plannedKm} km · ${week.activeWeeks} active weeks`}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', columnGap: 12, flexWrap: 'wrap' }}>
+        <Text variant="t20" accessibilityRole="header" testID="week-heading" style={{ flexShrink: 0 }}>This week</Text>
+        <Text variant="t15" tone="text2" numeric testID="week-km" style={{ flexShrink: 1 }}>
+          <Text variant="t15" weight="semibold" numeric>{String(week.doneKm)}</Text>
+          {` of ${week.plannedKm} km`}
         </Text>
       </View>
-      <WeekDays days={week.days} today={today} onRun={onRun} onPlanned={onPlanned} />
-    </Card>
+      <Card testID="week-card">
+        <WeekDays days={week.days} today={today} onRun={onRun} onPlanned={onPlanned} />
+        {week.summary ? <Text variant="t15" testID="week-summary">{week.summary}</Text> : null}
+      </Card>
+    </View>
   );
 }

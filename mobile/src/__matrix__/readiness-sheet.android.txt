@@ -7,10 +7,16 @@ sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
+group "Garmin readiness 26"
+text "Back off"
+text "Garmin readiness 26 · 2 of 3 below usual"
+text "Sleep was 2h under your usual and HRV is below your range."
+button "Ask why"
 header "Sleep · 4:45"
 text "2h under your usual"
 image "Sleep over the last 14 nights. Your usual 7:15. Last night 4:45 · 2h under."
 text "From your watch overnight. Daash compares last night with your own last 28 nights, not a population average."
+header "How it works"
 text "2 or 3 signals below usual"
 text "Back off"
 text "1 signal below usual"
@@ -26,10 +32,14 @@ sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
+group "Garmin readiness 26"
+text "Back off"
+text "Garmin readiness 26 · 2 of 3 below usual"
 header "Sleep · 4:45"
 text "2h under your usual"
 image "Sleep over the last 14 nights. Your usual 7:15. Last night 4:45 · 2h under."
 text "From your watch overnight. Daash compares last night with your own last 28 nights, not a population average."
+header "How it works"
 text "2 or 3 signals below usual"
 text "Back off"
 text "1 signal below usual"

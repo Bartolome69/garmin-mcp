@@ -8,7 +8,6 @@ sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
-header "Today"
 header "Garmin needs you to sign in again"
 text "Your plan is safe. Sign in on Garmin’s page and Daash picks up where it left off."
 button "Reconnect"

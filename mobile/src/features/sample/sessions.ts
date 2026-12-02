@@ -115,6 +115,6 @@ export function todaySession(row: SampleSession, watch: { state: WatchState; at:
   return {
     id: sessionId(row.date, row.type), date: row.date, type: row.type, typeLabel: row.typeLabel, title: row.title,
     meta: ['Today', kmWords(row.km), `about ${minutesWords(row.minutes)}`, pace].filter(Boolean).join(' · '),
-    structure: row.structure as StructurePart[], legend: row.legend, watch,
+    structure: row.structure as StructurePart[], legend: row.legend, watch, km: row.km, minutes: row.minutes,
   };
 }

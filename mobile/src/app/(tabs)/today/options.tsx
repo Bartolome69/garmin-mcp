@@ -1,5 +1,5 @@
-// Other options for today: as planned goes back; Swap a day and Rest and recover
-// ask for the change, which opens as the new week, then the watch confirm.
+// Not feeling 100%: the other ways to spend the day. Go as planned opens the session; Make it easier, Swap a
+// day and Rest and recover ask for the change, which opens as the new week, then the watch confirm.
 import { useRouter } from 'expo-router';
 import { Alert } from 'react-native';
 
@@ -15,15 +15,21 @@ export default function OtherOptions() {
   return (
     <OptionsSheet
       options={data.options}
+      recommended={data.session ? data.readiness.recommended : null}
       onCancel={() => router.back()}
       onChoose={async (o) => {
-        if (o.kind === 'as_planned') { router.back(); return; }
+        if (o.kind === 'as_planned') {
+          router.back();
+          if (data.session) router.push({ pathname: '/plan/session/[id]', params: { id: data.session.id } });
+          return;
+        }
         try {
           const p = await watch.propose({ kind: o.kind });
           router.back();
           router.push({ pathname: '/today/new-week', params: { id: p.id } });
         } catch (err) {
-          Alert.alert('Couldn’t work out the change', err instanceof Error ? err.message : 'Try again in a moment.');
+          Alert.alert(o.kind === 'easier' ? 'Couldn’t work out an easier day' : 'Couldn’t work out the change',
+            err instanceof Error ? err.message : 'Try again in a moment.');
         }
       }}
     />

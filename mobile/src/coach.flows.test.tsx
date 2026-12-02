@@ -33,6 +33,7 @@ import PlanRun from './app/(tabs)/plan/run/[id]';
 import PlanSession from './app/(tabs)/plan/session/[id]';
 import TodayLayout from './app/(tabs)/today/_layout';
 import TodayIndex from './app/(tabs)/today/index';
+import TodayReadiness from './app/(tabs)/today/readiness';
 import YouLayout from './app/(tabs)/you/_layout';
 import YouIndex from './app/(tabs)/you/index';
 import YouMemory from './app/(tabs)/you/memory';
@@ -87,7 +88,7 @@ function app(coach: CoachApi, garmin = new FakeGarmin(), flags: Flags = ON) {
   return {
     _layout: () => <Root />,
     '(tabs)/_layout': TabsLayout,
-    '(tabs)/today/_layout': TodayLayout, '(tabs)/today/index': TodayIndex,
+    '(tabs)/today/_layout': TodayLayout, '(tabs)/today/index': TodayIndex, '(tabs)/today/readiness': TodayReadiness,
     '(tabs)/plan/_layout': PlanLayout, '(tabs)/plan/index': PlanIndex, '(tabs)/plan/builder': PlanBuilder,
     '(tabs)/plan/run/[id]': PlanRun, '(tabs)/plan/session/[id]': PlanSession,
     '(tabs)/coach/_layout': CoachLayout, '(tabs)/coach/index': CoachIndex, '(tabs)/coach/menu': CoachMenu,
@@ -570,13 +571,14 @@ describe('11. You: memory and preferences', () => {
 
 describe('12. The Coach switch in You', () => {
   it('off hides the tab and every Coach block; on brings them back', async () => {
-    await renderRouter(app(new FakeCoach()), { initialUrl: '/today' });
+    // Today's Coach line is in its readiness sheet.
+    await renderRouter(app(new FakeCoach()), { initialUrl: '/today/readiness?signal=sleep' });
     expect(await screen.findByTestId('coach-line')).toBeTruthy();
     await act(async () => { router.push('/you'); });
     await fireEvent.press(await screen.findByTestId('coach-switch-row'));
     expect(await screen.findByTestId('row-memory')).toHaveTextContent(/Training preferences/);
-    await act(async () => { router.push('/today'); });
-    await screen.findByTestId('today');
+    await act(async () => { router.push('/today/readiness?signal=sleep'); });
+    await screen.findByTestId('readiness-sheet');
     expect(screen.queryByTestId('coach-line')).toBeNull();
     await act(async () => { router.push('/coach'); });
     expect(screen.queryByTestId('coach')).toBeNull();

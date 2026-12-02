@@ -3,12 +3,15 @@
 // out), at 360 and 390 pt wide, in the browser's own text size and at twice that (the words are zoomed by
 // text-check.js's mechanism), dark only, on a day with a done run, today, planned days and a rest day:
 //   - the week card's title reads "This week" whole, on one line, clear of the figures, never cut or ellipsised;
-//   - the share icon on the next-run card is at least 44 x 44, inside the card at its top right, clear of the chip,
-//     the watch status and the title, and there is no "Share" pill and no "Share tomorrow" button;
+//   - the share icon on the next-run card is the small icon button: 36 x 36 drawn, its hit slop (4 a side, which the web
+//     build doesn't draw) making the target 44 x 44; at 100% text it sits in the card's top right; at every size it is clear
+//     of the label, the watch status and the title, and there is no "Share" pill and no "Share tomorrow" button;
 //   - every day of the week strip is a whole column at least 44 wide and 44 tall, none overlapping another, all inside the
 //     card; a done day and a planned day are buttons, a rest day is not;
-//   - "Go as planned" is the accent, not the brand red;
-//   - nothing on Today is cut, clipped, broken mid-word, ends in an ellipsis or off the screen, and the page does not scroll sideways;
+//   - "See the session" is the accent (the screen's one primary), not the brand red;
+//   - nothing on Today is cut, clipped, broken mid-word, ends in an ellipsis or off the screen, and the page does not scroll sideways
+//     (at 200% the readiness columns are left out of the mid-word test: on a phone at that size the app stacks them, from the
+//     system's font scale, which the zoomed web page can't report; Jest renders them stacked at 200%);
 //   - tapping a done day opens its run, a planned day opens its session (the screen the Plan tab opens) and a rest day opens nothing.
 //
 // An approximation of a phone (the web uses the browser's system font), not a replacement for checking on one:
@@ -31,7 +34,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const ACCENT = { dark: 'rgb(255, 138, 61)' };
 const BRAND = { dark: 'rgb(217, 58, 53)' };
 
-// Wed 20 Jan 2027: Mon 18 done (no recorded run: opens its session), Tue 19 done (a run), Wed 20 today (easy, so "Go as planned"), Thu 21 rest, Fri 22 intervals, Sat 23 rest, Sun 24 long.
+// Wed 20 Jan 2027: Mon 18 done (no recorded run: opens its session), Tue 19 done (a run), Wed 20 today (easy, run this morning: Done today, Fri's intervals next), Thu 21 rest, Fri 22 intervals, Sat 23 rest, Sun 24 long.
 const DAY = '2027-01-20';
 const DAYS = ['2027-01-18', '2027-01-19', '2027-01-20', '2027-01-21', '2027-01-22', '2027-01-23', '2027-01-24'];
 const BUTTONS = ['2027-01-18', '2027-01-19', '2027-01-20', '2027-01-22', '2027-01-24'];
@@ -51,7 +54,7 @@ function serve() {
 }
 
 /** In the page: everything under Today that is cut off sideways, broken mid-word, clamped, ellipsised, or ends outside the screen. */
-function cutOff() {
+function cutOff(skip) {
   const roots = Array.from(document.querySelectorAll('[data-testid="today"]')).filter((el) => el.getBoundingClientRect().width > 0);
   const root = roots[roots.length - 1];
   if (!root) return { missing: true, problems: [] };
@@ -72,6 +75,7 @@ function cutOff() {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (!node.textContent.trim()) continue;
+    if (skip && node.parentElement && node.parentElement.closest(skip)) continue;
     const re = /[^\s\-‐-―/]+/g;
     for (let m = re.exec(node.textContent); m; m = re.exec(node.textContent)) {
       if (m[0].length < 3) continue;
@@ -132,7 +136,7 @@ const pick = (id) => `[data-testid="${id}"]`;
         }, run.scale);
         await page.waitForTimeout(200);
       }
-      const ids = ['week', 'week-heading', 'week-km', 'session-card', 'share-run', 'session-open', 'button-Go as planned', ...DAYS.map((d) => `day-${d}`)];
+      const ids = ['week', 'week-heading', 'week-km', 'session-card', 'share-run', 'session-open', 'button-See the session', ...DAYS.map((d) => `day-${d}`)];
       const f = await page.evaluate(facts, ids);
       const by = Object.fromEntries(f.boxes.map((b) => [b.id, b]));
 
@@ -147,10 +151,11 @@ const pick = (id) => `[data-testid="${id}"]`;
       // -- the share icon ---------------------------------------------------------------------
       const s = by['share-run'];
       const card = by['session-card'];
-      check(!s.missing && s.width >= 44 && s.height >= 44, `${where}: the share icon is ${Math.round(s.width)} x ${Math.round(s.height)} (at least 44 x 44)`);
+      const SLOP = 4;   // IconButton's small variant: (44 - 36) / 2 a side, as hitSlop
+      check(!s.missing && s.width + 2 * SLOP >= 44 && s.height + 2 * SLOP >= 44, `${where}: the share icon's target is ${Math.round(s.width + 2 * SLOP)} x ${Math.round(s.height + 2 * SLOP)} (${Math.round(s.width)} drawn; at least 44 x 44)`);
       check(s.label === 'Share run' && s.role === 'button', `${where}: it is a button named "${s.label}"`);
       check(s.text === '', `${where}: it has no label text ("${s.text}")`);
-      check(s.right <= card.right + 0.5 && card.right - s.right <= 20 && s.top < card.top + 30, `${where}: it sits at the card's top right (${Math.round(card.right - s.right)} from the right edge, ${Math.round(s.top - card.top)} from the top)`);
+      if (run.scale === 1) check(s.right <= card.right + 0.5 && card.right - s.right <= 20 && s.top < card.top + 30, `${where}: it sits at the card's top right (${Math.round(card.right - s.right)} from the right edge, ${Math.round(s.top - card.top)} from the top)`);
       check(!intersects(s, by['session-open']), `${where}: it does not overlap the title`);
       const headerRow = await page.evaluate((id) => {
         const root = Array.from(document.querySelectorAll('[data-testid="today"]')).filter((el) => el.getBoundingClientRect().width > 0).pop();
@@ -162,10 +167,12 @@ const pick = (id) => `[data-testid="${id}"]`;
       check(headerRow.every((w) => !intersects(w, s)), `${where}: the chip and the watch status are clear of it (${headerRow.map((w) => w.text).join(', ')})`);
       check(f.pills === 0 && f.shareWords === 0, `${where}: no Share pill and no "Share tomorrow" button (${f.pills} buttons, ${f.shareWords} words)`);
 
-      // -- "Go as planned" --------------------------------------------------------------------
-      const go = by['button-Go as planned'];
-      check(!go.missing && go.bg === ACCENT[run.scheme], `${where}: "Go as planned" is the accent (${go.bg}), not the brand red`);
-      check(go.bg !== BRAND.dark, `${where}: "Go as planned" is not red`);
+      check(inside(s, card), `${where}: it sits inside the card`);
+
+      // -- "See the session" ------------------------------------------------------------------
+      const go = by['button-See the session'];
+      check(!go.missing && go.bg === ACCENT[run.scheme], `${where}: "See the session" is the accent (${go.bg}), not the brand red`);
+      check(go.bg !== BRAND.dark, `${where}: "See the session" is not red`);
 
       // -- the week strip ---------------------------------------------------------------------
       const days = DAYS.map((d) => by[`day-${d}`]);
@@ -178,7 +185,7 @@ const pick = (id) => `[data-testid="${id}"]`;
       check(by['day-2027-01-21'].label === 'Thursday 21 January, rest day', `${where}: a rest day says "${by['day-2027-01-21'].label}"`);
 
       // -- the screen as a whole --------------------------------------------------------------
-      const cut = (await page.evaluate(cutOff)).problems;
+      const cut = (await page.evaluate(cutOff, run.scale !== 1 ? '[data-testid="signals"]' : null)).problems;
       check(!cut.length, `${where}: nothing on Today is cut, clipped, broken mid-word or ellipsised${cut.length ? `: ${cut.join('; ')}` : ''}`);
       check(f.page <= f.inner && f.body <= f.inner, `${where}: the page does not scroll sideways (${f.page} in ${f.inner})`);
       if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `today-${run.width}-${run.scale * 100}-${run.scheme}.png`) }); }
