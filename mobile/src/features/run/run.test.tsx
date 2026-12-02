@@ -256,10 +256,10 @@ describe(`Run Detail on ${os}: the Coach`, () => {
     expect(texts(toJSON()).join(' ')).not.toMatch(/coach/i);
   });
 
-  it('on: Ask the coach is the second, tonal button; Share this run is first', async () => {
+  it('on: Ask the coach is the second, a secondary button; Share this run is first', async () => {
     const { toJSON, onAsk, onShare } = await draw(res('sharpener_4x1km', true), { coach: true });
     const ask = within(screen.getByTestId('coach-ask')).getByTestId('button-Ask the coach');
-    expect(style(ask as unknown as Node).backgroundColor).toBe(colors.line);
+    expect(style(ask as unknown as Node).backgroundColor).toBe('transparent');
     expect(accentButtons(toJSON(), 'dark')).toBe(1);
     await fireEvent.press(ask);
     expect(onAsk).toHaveBeenCalledTimes(1);

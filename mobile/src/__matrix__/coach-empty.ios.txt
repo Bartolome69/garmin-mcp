@@ -1,7 +1,7 @@
 # Coach · empty · ios
 # /coach
 
-## light · 100% · Coach on | light · 200% · Coach on | dark · 100% · Coach on | dark · 200% · Coach on
+## dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 0
 sample data strip: shown
 red outside the primary: none

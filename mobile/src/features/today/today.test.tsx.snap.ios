@@ -23,7 +23,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
       }
       onRefresh={[MockFunction]}
       refreshing={false}
-      tintColor="#A6A59F"
+      tintColor="#9A9892"
     />
   }
   style={
@@ -60,14 +60,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               {
                 "flex": 1,
@@ -83,12 +84,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           style={
             [
               {
-                "fontSize": 13,
-                "lineHeight": 18,
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               {
                 "fontVariant": [
                   "tabular-nums",
@@ -108,13 +112,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
         style={
           [
             {
-              "fontSize": 34,
+              "fontSize": 28,
               "fontWeight": "700",
-              "lineHeight": 41,
+              "letterSpacing": -0.56,
+              "lineHeight": 32,
             },
             {
               "color": "#F4F3EE",
             },
+            false,
             {
               "fontVariant": [
                 "tabular-nums",
@@ -131,12 +137,10 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
       style={
         [
           {
-            "backgroundColor": "#2A2520",
-            "borderColor": "#2A2520",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 8,
-            "padding": 14,
+            "backgroundColor": "#222220",
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
           },
           {
             "gap": 6,
@@ -161,7 +165,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           style={
             {
               "alignItems": "center",
-              "borderColor": "#A6A59F",
+              "borderColor": "#9A9892",
               "borderRadius": 30,
               "borderWidth": 3.5,
               "height": 60,
@@ -177,11 +181,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -210,13 +217,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             style={
               [
                 {
-                  "fontSize": 22,
-                  "fontWeight": "700",
-                  "lineHeight": 28,
+                  "fontSize": 20,
+                  "fontWeight": "600",
+                  "letterSpacing": -0.2,
+                  "lineHeight": 26,
                 },
                 {
                   "color": "#E8C35F",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -230,12 +239,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             style={
               [
                 {
-                  "fontSize": 13,
-                  "lineHeight": 18,
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -316,11 +328,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   false,
                   undefined,
                 ]
@@ -333,12 +348,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               style={
                 [
                   {
-                    "fontSize": 17,
-                    "fontWeight": "600",
+                    "fontSize": 15,
+                    "fontWeight": "400",
                     "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
+                  },
+                  {
+                    "fontWeight": "600",
                   },
                   {
                     "fontVariant": [
@@ -357,11 +375,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
                     "color": "#E8C35F",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -433,11 +454,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   false,
                   undefined,
                 ]
@@ -450,12 +474,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               style={
                 [
                   {
-                    "fontSize": 17,
-                    "fontWeight": "600",
+                    "fontSize": 15,
+                    "fontWeight": "400",
                     "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
+                  },
+                  {
+                    "fontWeight": "600",
                   },
                   {
                     "fontVariant": [
@@ -474,11 +501,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
                     "color": "#E8C35F",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -550,11 +580,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   false,
                   undefined,
                 ]
@@ -567,12 +600,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               style={
                 [
                   {
-                    "fontSize": 17,
-                    "fontWeight": "600",
+                    "fontSize": 15,
+                    "fontWeight": "400",
                     "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
+                  },
+                  {
+                    "fontWeight": "600",
                   },
                   {
                     "fontVariant": [
@@ -591,11 +627,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
                     "color": "#8CC08F",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -622,13 +661,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           style={
             [
               {
-                "fontFamily": "SourceSerif4_400Regular",
-                "fontSize": 17,
-                "lineHeight": 25,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
-                "color": "#E2E1DB",
+                "color": "#C4C2BB",
               },
+              false,
               false,
               undefined,
             ]
@@ -661,8 +701,8 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           focusable={true}
           hitSlop={
             {
-              "bottom": 13,
-              "top": 13,
+              "bottom": 14,
+              "top": 14,
             }
           }
           onBlur={[Function]}
@@ -687,12 +727,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             style={
               [
                 {
-                  "fontSize": 13,
-                  "lineHeight": 18,
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 {
                   "textDecorationLine": "underline",
@@ -748,16 +791,16 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             [
               {
                 "alignItems": "center",
-                "backgroundColor": "#4A4844",
-                "borderColor": "#A6A59F",
-                "borderRadius": 999,
+                "backgroundColor": "transparent",
+                "borderColor": "#9A9892",
+                "borderRadius": 12,
                 "borderWidth": 1,
                 "flexBasis": "auto",
                 "flexDirection": "row",
                 "flexGrow": 0,
                 "gap": 6,
                 "justifyContent": "center",
-                "minHeight": 44,
+                "minHeight": 48,
                 "opacity": 1,
                 "paddingHorizontal": 18,
               },
@@ -771,16 +814,18 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             style={
               [
                 {
-                  "fontSize": 17,
-                  "fontWeight": "600",
+                  "fontSize": 15,
+                  "fontWeight": "400",
                   "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
-                false,
                 {
                   "fontWeight": "600",
+                },
+                false,
+                {
                   "textAlign": "center",
                 },
               ]
@@ -825,15 +870,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#A6A59F",
-                "borderRadius": 999,
+                "borderColor": "#9A9892",
+                "borderRadius": 12,
                 "borderWidth": 1,
                 "flexBasis": "auto",
                 "flexDirection": "row",
                 "flexGrow": 0,
                 "gap": 6,
                 "justifyContent": "center",
-                "minHeight": 44,
+                "minHeight": 48,
                 "opacity": 1,
                 "paddingHorizontal": 18,
               },
@@ -847,16 +892,18 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             style={
               [
                 {
-                  "fontSize": 17,
-                  "fontWeight": "600",
+                  "fontSize": 15,
+                  "fontWeight": "400",
                   "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
-                false,
                 {
                   "fontWeight": "600",
+                },
+                false,
+                {
                   "textAlign": "center",
                 },
               ]
@@ -902,15 +949,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             {
               "alignItems": "center",
               "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
-              "borderRadius": 999,
+              "borderColor": "#9A9892",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": "auto",
               "flexDirection": "row",
               "flexGrow": 0,
               "gap": 6,
               "justifyContent": "center",
-              "minHeight": 44,
+              "minHeight": 48,
               "opacity": 1,
               "paddingHorizontal": 18,
             },
@@ -924,16 +971,18 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           style={
             [
               {
-                "fontSize": 17,
-                "fontWeight": "600",
+                "fontSize": 15,
+                "fontWeight": "400",
                 "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
               },
-              false,
               {
                 "fontWeight": "600",
+              },
+              false,
+              {
                 "textAlign": "center",
               },
             ]
@@ -948,11 +997,9 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
         [
           {
             "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 8,
-            "padding": 14,
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
           },
           undefined,
         ]
@@ -984,7 +1031,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               {
                 "alignItems": "center",
                 "alignSelf": "flex-start",
-                "backgroundColor": "#2C2B28",
+                "backgroundColor": "rgba(244, 243, 238, 0.1)",
                 "borderRadius": 7,
                 "flexDirection": "row",
                 "gap": 6,
@@ -997,8 +1044,8 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             <View
               style={
                 {
-                  "backgroundColor": "#E8A15F",
-                  "borderColor": "#9A9993",
+                  "backgroundColor": "#F2A35E",
+                  "borderColor": "#9A9892",
                   "borderRadius": 3,
                   "borderWidth": 0,
                   "height": 9,
@@ -1012,11 +1059,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -1053,8 +1103,8 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                   "width": 17,
                 }
               }
-              tint={4289111455}
-              tintColor="#A6A59F"
+              tint={4288321682}
+              tintColor="#9A9892"
               type="monochrome"
             />
             <Text
@@ -1062,12 +1112,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               style={
                 [
                   {
-                    "fontSize": 13,
-                    "lineHeight": 18,
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
                   },
                   {
-                    "color": "#E2E1DB",
+                    "color": "#C4C2BB",
                   },
+                  false,
                   {
                     "fontVariant": [
                       "tabular-nums",
@@ -1148,8 +1201,8 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 "width": 22,
               }
             }
-            tint={4293059035}
-            tintColor="#E2E1DB"
+            tint={4291084987}
+            tintColor="#C4C2BB"
             type="monochrome"
           />
         </View>
@@ -1179,8 +1232,8 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
         focusable={true}
         hitSlop={
           {
-            "bottom": 8,
-            "top": 8,
+            "bottom": 9,
+            "top": 9,
           }
         }
         onBlur={[Function]}
@@ -1199,13 +1252,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           style={
             [
               {
-                "fontSize": 22,
-                "fontWeight": "700",
-                "lineHeight": 28,
+                "fontSize": 20,
+                "fontWeight": "600",
+                "letterSpacing": -0.2,
+                "lineHeight": 26,
               },
               {
                 "color": "#F4F3EE",
               },
+              false,
               {
                 "fontVariant": [
                   "tabular-nums",
@@ -1223,12 +1278,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
         style={
           [
             {
-              "fontSize": 13,
-              "lineHeight": 18,
+              "fontSize": 12,
+              "fontWeight": "500",
+              "letterSpacing": 0.24,
+              "lineHeight": 16,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             {
               "fontVariant": [
                 "tabular-nums",
@@ -1266,7 +1324,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "backgroundColor": "#4A4844",
+                "backgroundColor": "#3A3936",
                 "borderRadius": 2,
                 "flex": 15,
                 "opacity": 1,
@@ -1276,7 +1334,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "backgroundColor": "#E8A15F",
+                "backgroundColor": "#F2A35E",
                 "borderRadius": 2,
                 "flex": 9,
                 "opacity": 1,
@@ -1286,7 +1344,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "backgroundColor": "#4A4844",
+                "backgroundColor": "#3A3936",
                 "borderRadius": 2,
                 "flex": 2,
                 "opacity": 0.8,
@@ -1296,7 +1354,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "backgroundColor": "#E8A15F",
+                "backgroundColor": "#F2A35E",
                 "borderRadius": 2,
                 "flex": 9,
                 "opacity": 1,
@@ -1306,7 +1364,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "backgroundColor": "#4A4844",
+                "backgroundColor": "#3A3936",
                 "borderRadius": 2,
                 "flex": 2,
                 "opacity": 0.8,
@@ -1316,7 +1374,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "backgroundColor": "#E8A15F",
+                "backgroundColor": "#F2A35E",
                 "borderRadius": 2,
                 "flex": 9,
                 "opacity": 1,
@@ -1326,7 +1384,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "backgroundColor": "#4A4844",
+                "backgroundColor": "#3A3936",
                 "borderRadius": 2,
                 "flex": 10,
                 "opacity": 1,
@@ -1352,11 +1410,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -1374,11 +1435,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -1396,11 +1460,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -1420,11 +1487,9 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
         [
           {
             "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 8,
-            "padding": 14,
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
           },
           {
             "paddingVertical": 12,
@@ -1449,12 +1514,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           style={
             [
               {
-                "fontSize": 17,
-                "fontWeight": "600",
+                "fontSize": 15,
+                "fontWeight": "400",
                 "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
+              },
+              {
+                "fontWeight": "600",
               },
               false,
               {
@@ -1471,12 +1539,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           style={
             [
               {
-                "fontSize": 13,
-                "lineHeight": 18,
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               {
                 "fontVariant": [
                   "tabular-nums",
@@ -1494,12 +1565,15 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             style={
               [
                 {
-                  "fontSize": 13,
-                  "lineHeight": 18,
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -1549,11 +1623,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1578,11 +1655,13 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 [
                   {
                     "fontSize": 15,
-                    "lineHeight": 20,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   {
                     "fontVariant": [
                       "tabular-nums",
@@ -1603,7 +1682,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#9A9993",
+                "borderColor": "#9A9892",
                 "borderRadius": 7,
                 "borderStyle": "dashed",
                 "borderWidth": 1.5,
@@ -1626,8 +1705,8 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                   "width": 17,
                 }
               }
-              tint={4288321939}
-              tintColor="#9A9993"
+              tint={4288321682}
+              tintColor="#9A9892"
               type="monochrome"
             />
           </View>
@@ -1637,11 +1716,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "textAlign": "center",
@@ -1705,11 +1787,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1734,11 +1819,13 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 [
                   {
                     "fontSize": 15,
-                    "lineHeight": 20,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   {
                     "fontVariant": [
                       "tabular-nums",
@@ -1793,11 +1880,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "textAlign": "center",
@@ -1861,11 +1951,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1890,11 +1983,13 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 [
                   {
                     "fontSize": 15,
-                    "lineHeight": 20,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   {
                     "fontVariant": [
                       "tabular-nums",
@@ -1914,8 +2009,8 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             style={
               {
                 "alignItems": "center",
-                "backgroundColor": "#E07AA8",
-                "borderColor": "#E07AA8",
+                "backgroundColor": "#F2A35E",
+                "borderColor": "#F2A35E",
                 "borderRadius": 7,
                 "borderStyle": "solid",
                 "borderWidth": 0,
@@ -1949,11 +2044,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "textAlign": "center",
@@ -2017,11 +2115,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -2046,11 +2147,13 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 [
                   {
                     "fontSize": 15,
-                    "lineHeight": 20,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   {
                     "fontVariant": [
                       "tabular-nums",
@@ -2105,11 +2208,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "textAlign": "center",
@@ -2156,7 +2262,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           style={
             {
               "alignItems": "center",
-              "backgroundColor": "#2C2B28",
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
               "borderRadius": 10,
               "flexBasis": 44,
               "flexGrow": 1,
@@ -2173,11 +2279,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -2203,11 +2312,13 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 [
                   {
                     "fontSize": 15,
-                    "lineHeight": 20,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   {
                     "fontVariant": [
                       "tabular-nums",
@@ -2228,7 +2339,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#E8A15F",
+                "borderColor": "#F2A35E",
                 "borderRadius": 7,
                 "borderStyle": "solid",
                 "borderWidth": 2,
@@ -2244,11 +2355,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "textAlign": "center",
@@ -2312,11 +2426,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -2341,11 +2458,13 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 [
                   {
                     "fontSize": 15,
-                    "lineHeight": 20,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   {
                     "fontVariant": [
                       "tabular-nums",
@@ -2366,7 +2485,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#B39DDB",
+                "borderColor": "#B6A1E0",
                 "borderRadius": 7,
                 "borderStyle": "solid",
                 "borderWidth": 2,
@@ -2382,11 +2501,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "textAlign": "center",
@@ -2450,11 +2572,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -2479,11 +2604,13 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 [
                   {
                     "fontSize": 15,
-                    "lineHeight": 20,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   {
                     "fontVariant": [
                       "tabular-nums",
@@ -2504,7 +2631,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#74A3DB",
+                "borderColor": "#7FA8E0",
                 "borderRadius": 7,
                 "borderStyle": "solid",
                 "borderWidth": 2,
@@ -2520,11 +2647,14 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "textAlign": "center",

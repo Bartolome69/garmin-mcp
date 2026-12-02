@@ -1,0 +1,12 @@
+# Progress · android
+# /progress
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Progress"
+header "Progress"
+text "Progress appears after your first synced runs."

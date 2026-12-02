@@ -47,7 +47,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           style={
             {
               "alignItems": "center",
-              "backgroundColor": "#2C2B28",
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
               "borderRadius": 10,
               "height": 40,
               "justifyContent": "center",
@@ -73,7 +73,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#E2E1DB",
+                  "color": "#C4C2BB",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -110,12 +110,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               style={
                 [
                   {
-                    "fontSize": 16,
-                    "fontWeight": "500",
-                    "lineHeight": 24,
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
+                  },
+                  {
+                    "fontWeight": "600",
                   },
                   false,
                   undefined,
@@ -154,13 +157,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
                       "color": "#8CC08F",
                     },
+                    false,
                     false,
                     {
                       "fontWeight": "700",
@@ -178,11 +183,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -251,13 +259,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -310,13 +320,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -369,13 +381,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -412,7 +426,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           style={
             {
               "alignItems": "center",
-              "backgroundColor": "#2C2B28",
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
               "borderRadius": 10,
               "height": 40,
               "justifyContent": "center",
@@ -438,7 +452,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#E2E1DB",
+                  "color": "#C4C2BB",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -475,12 +489,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               style={
                 [
                   {
-                    "fontSize": 16,
-                    "fontWeight": "500",
-                    "lineHeight": 24,
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
+                  },
+                  {
+                    "fontWeight": "600",
                   },
                   false,
                   undefined,
@@ -504,7 +521,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               <View
                 style={
                   {
-                    "backgroundColor": "#74A3DB",
+                    "backgroundColor": "#7FA8E0",
                     "bottom": 0,
                     "left": 0,
                     "opacity": 0.18,
@@ -519,13 +536,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     false,
                     {
                       "fontWeight": "700",
@@ -580,11 +599,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
                     "color": "#E8C35F",
                   },
+                  false,
                   false,
                   {
                     "flexShrink": 1,
@@ -633,8 +655,8 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#A6A59F",
-                "borderRadius": 999,
+                "borderColor": "#9A9892",
+                "borderRadius": 12,
                 "borderWidth": 1,
                 "flexBasis": "auto",
                 "flexDirection": "row",
@@ -655,15 +677,18 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
-                false,
                 {
                   "fontWeight": "600",
+                },
+                false,
+                {
                   "textAlign": "center",
                 },
               ]
@@ -727,13 +752,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -771,7 +798,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -786,13 +813,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "textDecorationLine": "line-through",
@@ -832,7 +861,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -847,13 +876,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "textDecorationLine": "line-through",
@@ -892,7 +923,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           style={
             {
               "alignItems": "center",
-              "backgroundColor": "#2C2B28",
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
               "borderRadius": 10,
               "height": 40,
               "justifyContent": "center",
@@ -918,7 +949,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#E2E1DB",
+                  "color": "#C4C2BB",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -955,12 +986,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               style={
                 [
                   {
-                    "fontSize": 16,
-                    "fontWeight": "500",
-                    "lineHeight": 24,
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
+                  },
+                  {
+                    "fontWeight": "600",
                   },
                   false,
                   undefined,
@@ -984,7 +1018,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               <View
                 style={
                   {
-                    "backgroundColor": "#74A3DB",
+                    "backgroundColor": "#7FA8E0",
                     "bottom": 0,
                     "left": 0,
                     "opacity": 0.18,
@@ -999,13 +1033,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     false,
                     {
                       "fontWeight": "700",
@@ -1023,11 +1059,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -1096,13 +1135,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1155,13 +1196,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1199,7 +1242,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -1214,13 +1257,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "textDecorationLine": "line-through",
@@ -1316,12 +1361,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 16,
-                      "lineHeight": 24,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -1335,11 +1382,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#9A9892",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -1366,7 +1416,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                 aria-hidden={true}
                 style={
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                     "fontFamily": "MaterialSymbols_400Regular",
                     "fontSize": 24,
                     "lineHeight": 24,
@@ -1415,12 +1465,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 16,
-                      "lineHeight": 24,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -1434,11 +1486,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#9A9892",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -1483,8 +1538,8 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                   {
                     "alignItems": "center",
                     "backgroundColor": "transparent",
-                    "borderColor": "#A6A59F",
-                    "borderRadius": 999,
+                    "borderColor": "#9A9892",
+                    "borderRadius": 12,
                     "borderWidth": 1,
                     "flexBasis": "auto",
                     "flexDirection": "row",
@@ -1505,15 +1560,18 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
-                    false,
                     {
                       "fontWeight": "600",
+                    },
+                    false,
+                    {
                       "textAlign": "center",
                     },
                   ]
@@ -1561,12 +1619,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 16,
-                      "lineHeight": 24,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -1611,8 +1671,8 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                   {
                     "alignItems": "center",
                     "backgroundColor": "transparent",
-                    "borderColor": "#A6A59F",
-                    "borderRadius": 999,
+                    "borderColor": "#9A9892",
+                    "borderRadius": 12,
                     "borderWidth": 1,
                     "flexBasis": "auto",
                     "flexDirection": "row",
@@ -1633,15 +1693,18 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
-                    false,
                     {
                       "fontWeight": "600",
+                    },
+                    false,
+                    {
                       "textAlign": "center",
                     },
                   ]
@@ -1709,11 +1772,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             [
               {
                 "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 0.24,
                 "lineHeight": 16,
               },
               {
                 "color": "#F4F3EE",
               },
+              false,
               false,
               {
                 "textDecorationLine": "underline",
@@ -1769,11 +1835,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             [
               {
                 "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 0.24,
                 "lineHeight": 16,
               },
               {
                 "color": "#F4F3EE",
               },
+              false,
               false,
               {
                 "textDecorationLine": "underline",
@@ -1791,11 +1860,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
         [
           {
             "fontSize": 12,
+            "fontWeight": "500",
+            "letterSpacing": 0.24,
             "lineHeight": 16,
           },
           {
-            "color": "#A6A59F",
+            "color": "#9A9892",
           },
+          false,
           false,
           undefined,
         ]
@@ -1834,11 +1906,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         [
           {
             "fontSize": 12,
+            "fontWeight": "500",
+            "letterSpacing": 0.24,
             "lineHeight": 16,
           },
           {
-            "color": "#A6A59F",
+            "color": "#9A9892",
           },
+          false,
           false,
           undefined,
         ]
@@ -1896,14 +1971,15 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#F4F3EE",
+                "color": "#9A9892",
               },
+              false,
               {
                 "fontVariant": [
                   "tabular-nums",
@@ -1931,12 +2007,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 16,
-                  "lineHeight": 24,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1950,11 +2028,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -2004,7 +2085,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -2059,14 +2140,15 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#F4F3EE",
+                "color": "#9A9892",
               },
+              false,
               {
                 "fontVariant": [
                   "tabular-nums",
@@ -2094,12 +2176,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 16,
-                  "lineHeight": 24,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -2113,11 +2197,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -2167,7 +2254,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -2218,14 +2305,15 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#F4F3EE",
+                "color": "#9A9892",
               },
+              false,
               {
                 "fontVariant": [
                   "tabular-nums",
@@ -2253,12 +2341,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 16,
-                  "lineHeight": 24,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -2272,11 +2362,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -2326,7 +2419,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -2346,14 +2439,15 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         [
           {
             "fontSize": 12,
-            "fontWeight": "600",
-            "letterSpacing": 0.6,
+            "fontWeight": "500",
+            "letterSpacing": 1,
             "lineHeight": 16,
             "textTransform": "uppercase",
           },
           {
-            "color": "#A6A59F",
+            "color": "#9A9892",
           },
+          false,
           false,
           {
             "marginTop": 6,
@@ -2368,11 +2462,9 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         [
           {
             "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 8,
-            "padding": 14,
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
           },
           {
             "gap": 8,
@@ -2397,12 +2489,15 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           style={
             [
               {
-                "fontSize": 16,
-                "fontWeight": "500",
-                "lineHeight": 24,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
+              },
+              {
+                "fontWeight": "600",
               },
               {
                 "fontVariant": [
@@ -2418,7 +2513,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#2C2B28",
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
               "borderRadius": 6,
               "justifyContent": "center",
               "minHeight": 22,
@@ -2432,13 +2527,15 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "fontWeight": "700",
@@ -2456,11 +2553,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           [
             {
               "fontSize": 12,
+              "fontWeight": "500",
+              "letterSpacing": 0.24,
               "lineHeight": 16,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             {
               "fontVariant": [
                 "tabular-nums",
@@ -2515,8 +2615,8 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#A6A59F",
-                "borderRadius": 999,
+                "borderColor": "#9A9892",
+                "borderRadius": 12,
                 "borderWidth": 1,
                 "flexBasis": "auto",
                 "flexDirection": "row",
@@ -2537,15 +2637,18 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
-                false,
                 {
                   "fontWeight": "600",
+                },
+                false,
+                {
                   "textAlign": "center",
                 },
               ]
@@ -2561,11 +2664,9 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         [
           {
             "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 8,
-            "padding": 14,
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
           },
           {
             "gap": 8,
@@ -2590,12 +2691,15 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           style={
             [
               {
-                "fontSize": 16,
-                "fontWeight": "500",
-                "lineHeight": 24,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
+              },
+              {
+                "fontWeight": "600",
               },
               {
                 "fontVariant": [
@@ -2611,7 +2715,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#2C2B28",
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
               "borderRadius": 6,
               "justifyContent": "center",
               "minHeight": 22,
@@ -2625,13 +2729,15 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "fontWeight": "700",
@@ -2649,11 +2755,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           [
             {
               "fontSize": 12,
+              "fontWeight": "500",
+              "letterSpacing": 0.24,
               "lineHeight": 16,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             {
               "fontVariant": [
                 "tabular-nums",
@@ -2708,8 +2817,8 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#A6A59F",
-                "borderRadius": 999,
+                "borderColor": "#9A9892",
+                "borderRadius": 12,
                 "borderWidth": 1,
                 "flexBasis": "auto",
                 "flexDirection": "row",
@@ -2730,15 +2839,18 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
-                false,
                 {
                   "fontWeight": "600",
+                },
+                false,
+                {
                   "textAlign": "center",
                 },
               ]
@@ -2815,7 +2927,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           aria-hidden={true}
           style={
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
               "fontFamily": "MaterialSymbols_400Regular",
               "fontSize": 24,
               "lineHeight": 24,
@@ -2837,12 +2949,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           style={
             [
               {
-                "fontSize": 16,
-                "lineHeight": 24,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
               },
+              false,
               false,
               undefined,
             ]
@@ -2856,11 +2970,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
             [
               {
                 "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 0.24,
                 "lineHeight": 16,
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               undefined,
             ]
@@ -2875,11 +2992,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           [
             {
               "fontSize": 12,
+              "fontWeight": "500",
+              "letterSpacing": 0.24,
               "lineHeight": 16,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             false,
             {
               "fontWeight": "600",

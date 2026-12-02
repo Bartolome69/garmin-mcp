@@ -90,12 +90,12 @@ describe.each(['dark'] as const)(`Today on ${os}, %s`, (scheme) => {
   });
 
   // Milestone 14: red is for destructive actions only, and a back-off day has no primary.
-  it('"Make it easier" is tonal, not red: a back-off day has no accent fill and no red at all', async () => {
+  it('"Make it easier" is a secondary button, not red: a back-off day has no accent fill and no red at all', async () => {
     const { toJSON } = await draw(PERSONA_TODAY, {});
     expect(primaryFills(toJSON(), scheme)).toBe(0);
     expect(redMarks(toJSON(), scheme)).toEqual([]);
     const easier = StyleSheet.flatten(screen.getByTestId('button-Make it easier').props.style);
-    expect(easier.backgroundColor).toBe(colors.line);
+    expect(easier.backgroundColor).toBe('transparent');
     expect(easier.borderColor).toBe(colors.muted);
     expect(StyleSheet.flatten(within(screen.getByTestId('button-Make it easier')).getByText('Make it easier').props.style).color).toBe(colors.text);
     // "Other options" beside it stays an outline.
@@ -303,7 +303,7 @@ describe(`Your plan starts later, on ${os}`, () => {
       expect(within(screen.getByTestId('plan-start')).getByTestId('button-Fill this week').props.accessibilityRole).toBe('button');
       await screen.unmount();
     }
-    // On a back-off day with a hard session the suggested action is tonal: no primary at all, and Fill this week is not one.
+    // On a back-off day with a hard session the suggested action is a secondary button: no primary at all, and Fill this week is not one.
     const { toJSON } = await draws({ ...planned, readiness: { ...LATER.readiness, recommended: { kind: 'easier', label: 'Make it easier' } } });
     expect(accentButtons(toJSON(), 'dark')).toBe(0);
   });

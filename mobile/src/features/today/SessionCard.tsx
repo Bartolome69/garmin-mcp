@@ -34,7 +34,7 @@ export function SessionCard({ session, onOpen, onShare }: { session: TodaySessio
         ) : null}
       </View>
       <Pressable testID="session-open" accessibilityRole="link" accessibilityHint="Opens the session" onPress={onOpen}
-        hitSlop={{ top: (MIN_TOUCH - 28) / 2, bottom: (MIN_TOUCH - 28) / 2 }}>
+        hitSlop={{ top: (MIN_TOUCH - 26) / 2, bottom: (MIN_TOUCH - 26) / 2 }}>
         <Text variant="t20" numeric>{session.title}</Text>
       </Pressable>
       <Text variant="t12" tone="muted" numeric style={{ marginTop: -4 }}>{session.meta}</Text>

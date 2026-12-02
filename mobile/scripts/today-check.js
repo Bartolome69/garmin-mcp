@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Today's tidy-up in a real browser, on the web build of the app with sample data (Jest does not lay text
 // out), at 360 and 390 pt wide, in the browser's own text size and at twice that (the words are zoomed by
-// text-check.js's mechanism), dark and light, on a day with a done run, today, planned days and a rest day:
+// text-check.js's mechanism), dark only, on a day with a done run, today, planned days and a rest day:
 //   - the week card's title reads "This week" whole, on one line, clear of the figures, never cut or ellipsised;
 //   - the share icon on the next-run card is at least 44 x 44, inside the card at its top right, clear of the chip,
 //     the watch status and the title, and there is no "Share" pill and no "Share tomorrow" button;
@@ -28,8 +28,8 @@ const ROOT = path.resolve(process.argv[2] || 'dist');
 const SHOTS = process.argv[3];
 const H = 844;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.json': 'application/json' };
-const ACCENT = { dark: 'rgb(255, 138, 61)', light: 'rgb(176, 79, 10)' };
-const BRAND = { dark: 'rgb(221, 44, 37)' };
+const ACCENT = { dark: 'rgb(255, 138, 61)' };
+const BRAND = { dark: 'rgb(217, 58, 53)' };
 
 // Wed 20 Jan 2027: Mon 18 done (no recorded run: opens its session), Tue 19 done (a run), Wed 20 today (easy, so "Go as planned"), Thu 21 rest, Fri 22 intervals, Sat 23 rest, Sun 24 long.
 const DAY = '2027-01-20';
@@ -115,7 +115,6 @@ const pick = (id) => `[data-testid="${id}"]`;
 
   const RUNS = [
     ...[360, 390].flatMap((w) => [1, 2].map((s) => ({ scheme: 'dark', width: w, scale: s }))),
-    { scheme: 'light', width: 360, scale: 1 }, { scheme: 'light', width: 360, scale: 2 },
   ];
   for (const run of RUNS) {
     const where = `Today at ${run.width} pt, ${run.scale * 100}% text, ${run.scheme}`;

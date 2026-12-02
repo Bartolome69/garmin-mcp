@@ -57,7 +57,7 @@ const check = (ok, words) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${words}`
   const server = await serve();
   const base = `http://localhost:${server.address().port}`;
   const browser = await chromium.launch();
-  for (const scheme of ['dark', 'light']) {
+  for (const scheme of ['dark']) {
     const page = await browser.newPage({ viewport: { width: W, height: H }, colorScheme: scheme, deviceScaleFactor: SHOTS ? 2 : 1, timezoneId: 'UTC' });
     await pinDay(page, MID_PLAN);
     const errors = [];
@@ -95,7 +95,7 @@ const check = (ok, words) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${words}`
     check(!!fab, `${scheme}: the "New workout" extended FAB is there (Android layout)`);
     // "New workout" is the accent (the design reference's orange), never the brand red: red is for destruction.
     const fabFill = await page.locator('[data-testid="fab-New workout"]').first().evaluate((el) => getComputedStyle(el).backgroundColor);
-    check(fabFill === (scheme === 'dark' ? 'rgb(255, 138, 61)' : 'rgb(176, 79, 10)'), `${scheme}: the FAB is the accent, not the brand red (${fabFill})`);
+    check(fabFill === 'rgb(255, 138, 61)', `${scheme}: the FAB is the accent, not the brand red (${fabFill})`);
     const fabTop = ROOM.Android - FAB.bottom - FAB.height;
     check(rowsEnd <= fabTop, `${scheme}: on Android the FAB starts ${fabTop} pt below the switch, after the last row (${rowsEnd})`);
     const tabNames = await page.locator('[data-testid="plan-tabs"] [role="tab"]').allTextContents();

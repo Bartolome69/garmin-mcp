@@ -67,12 +67,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
         style={
           [
             {
-              "fontSize": 14,
-              "lineHeight": 20,
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             false,
             {
               "fontWeight": "500",
@@ -129,12 +131,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
         style={
           [
             {
-              "fontSize": 14,
-              "lineHeight": 20,
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
             },
             {
               "color": "#F4F3EE",
             },
+            false,
             false,
             {
               "fontWeight": "500",
@@ -205,12 +209,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
         style={
           [
             {
-              "fontSize": 14,
-              "lineHeight": 20,
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             false,
             {
               "fontWeight": "500",
@@ -233,7 +239,7 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
       <RefreshControlMock
         onRefresh={[MockFunction]}
         refreshing={false}
-        tintColor="#A6A59F"
+        tintColor="#9A9892"
       />
     }
     scrollEnabled={true}
@@ -267,11 +273,9 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
               [
                 {
                   "backgroundColor": "#222220",
-                  "borderColor": "#3A3936",
-                  "borderRadius": 12,
-                  "borderWidth": 1,
-                  "gap": 8,
-                  "padding": 14,
+                  "borderRadius": 16,
+                  "gap": 12,
+                  "padding": 16,
                 },
                 {
                   "borderRadius": 16,
@@ -288,12 +292,15 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
               style={
                 [
                   {
-                    "fontSize": 22,
-                    "lineHeight": 28,
+                    "fontSize": 20,
+                    "fontWeight": "600",
+                    "letterSpacing": -0.2,
+                    "lineHeight": 26,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   {
                     "fontVariant": [
                       "tabular-nums",
@@ -312,11 +319,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   {
                     "fontVariant": [
                       "tabular-nums",
@@ -1575,14 +1585,15 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                     [
                       {
                         "fontSize": 12,
-                        "fontWeight": "600",
-                        "letterSpacing": 0.6,
+                        "fontWeight": "500",
+                        "letterSpacing": 1,
                         "lineHeight": 16,
                         "textTransform": "uppercase",
                       },
                       {
-                        "color": "#A6A59F",
+                        "color": "#9A9892",
                       },
+                      false,
                       false,
                       undefined,
                     ]
@@ -1595,12 +1606,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   style={
                     [
                       {
-                        "fontSize": 14,
-                        "lineHeight": 20,
+                        "fontSize": 15,
+                        "fontWeight": "400",
+                        "lineHeight": 22,
                       },
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       {
                         "fontVariant": [
                           "tabular-nums",
@@ -1634,14 +1647,15 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                     [
                       {
                         "fontSize": 12,
-                        "fontWeight": "600",
-                        "letterSpacing": 0.6,
+                        "fontWeight": "500",
+                        "letterSpacing": 1,
                         "lineHeight": 16,
                         "textTransform": "uppercase",
                       },
                       {
-                        "color": "#A6A59F",
+                        "color": "#9A9892",
                       },
+                      false,
                       false,
                       undefined,
                     ]
@@ -1654,12 +1668,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   style={
                     [
                       {
-                        "fontSize": 14,
-                        "lineHeight": 20,
+                        "fontSize": 15,
+                        "fontWeight": "400",
+                        "lineHeight": 22,
                       },
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       {
                         "fontVariant": [
                           "tabular-nums",
@@ -1693,14 +1709,15 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                     [
                       {
                         "fontSize": 12,
-                        "fontWeight": "600",
-                        "letterSpacing": 0.6,
+                        "fontWeight": "500",
+                        "letterSpacing": 1,
                         "lineHeight": 16,
                         "textTransform": "uppercase",
                       },
                       {
-                        "color": "#A6A59F",
+                        "color": "#9A9892",
                       },
+                      false,
                       false,
                       undefined,
                     ]
@@ -1713,12 +1730,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   style={
                     [
                       {
-                        "fontSize": 14,
-                        "lineHeight": 20,
+                        "fontSize": 15,
+                        "fontWeight": "400",
+                        "lineHeight": 22,
                       },
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       {
                         "fontVariant": [
                           "tabular-nums",
@@ -1740,11 +1759,9 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
               [
                 {
                   "backgroundColor": "#222220",
-                  "borderColor": "#3A3936",
-                  "borderRadius": 12,
-                  "borderWidth": 1,
-                  "gap": 8,
-                  "padding": 14,
+                  "borderRadius": 16,
+                  "gap": 12,
+                  "padding": 16,
                 },
                 {
                   "borderRadius": 16,
@@ -1762,14 +1779,15 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                 [
                   {
                     "fontSize": 12,
-                    "fontWeight": "600",
-                    "letterSpacing": 0.6,
+                    "fontWeight": "500",
+                    "letterSpacing": 1,
                     "lineHeight": 16,
                     "textTransform": "uppercase",
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   false,
                   undefined,
                 ]
@@ -1782,7 +1800,7 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
               accessible={true}
               style={
                 {
-                  "backgroundColor": "#2C2B28",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
                   "borderRadius": 8,
                   "gap": 4,
                   "padding": 12,
@@ -1829,12 +1847,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                     style={
                       [
                         {
-                          "fontSize": 14,
-                          "lineHeight": 20,
+                          "fontSize": 15,
+                          "fontWeight": "400",
+                          "lineHeight": 22,
                         },
                         {
                           "color": "#F4F3EE",
                         },
+                        false,
                         false,
                         {
                           "flexShrink": 1,
@@ -1872,11 +1892,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                       [
                         {
                           "fontSize": 12,
+                          "fontWeight": "500",
+                          "letterSpacing": 0.24,
                           "lineHeight": 16,
                         },
                         {
                           "color": "#F4F3EE",
                         },
+                        false,
                         false,
                         {
                           "fontWeight": "600",
@@ -1894,11 +1917,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#E2E1DB",
+                      "color": "#C4C2BB",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -1916,11 +1942,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#E2E1DB",
+                      "color": "#C4C2BB",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -1937,12 +1966,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -2003,12 +2034,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                     style={
                       [
                         {
-                          "fontSize": 14,
-                          "lineHeight": 20,
+                          "fontSize": 15,
+                          "fontWeight": "400",
+                          "lineHeight": 22,
                         },
                         {
                           "color": "#F4F3EE",
                         },
+                        false,
                         false,
                         {
                           "flexShrink": 1,
@@ -2027,11 +2060,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#E2E1DB",
+                      "color": "#C4C2BB",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -2049,11 +2085,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#E2E1DB",
+                      "color": "#C4C2BB",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -2070,12 +2109,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -2146,12 +2187,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                     style={
                       [
                         {
-                          "fontSize": 14,
-                          "lineHeight": 20,
+                          "fontSize": 15,
+                          "fontWeight": "400",
+                          "lineHeight": 22,
                         },
                         {
                           "color": "#F4F3EE",
                         },
+                        false,
                         false,
                         {
                           "flexShrink": 1,
@@ -2170,11 +2213,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#E2E1DB",
+                      "color": "#C4C2BB",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -2192,11 +2238,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#E2E1DB",
+                      "color": "#C4C2BB",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -2213,12 +2262,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -2289,12 +2340,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                     style={
                       [
                         {
-                          "fontSize": 14,
-                          "lineHeight": 20,
+                          "fontSize": 15,
+                          "fontWeight": "400",
+                          "lineHeight": 22,
                         },
                         {
                           "color": "#F4F3EE",
                         },
+                        false,
                         false,
                         {
                           "flexShrink": 1,
@@ -2313,11 +2366,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#E2E1DB",
+                      "color": "#C4C2BB",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -2335,11 +2391,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#E2E1DB",
+                      "color": "#C4C2BB",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -2356,12 +2415,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -2375,11 +2436,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#9A9892",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -2459,7 +2523,7 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                 aria-hidden={true}
                 style={
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                     "fontFamily": "MaterialSymbols_400Regular",
                     "fontSize": 24,
                     "lineHeight": 24,
@@ -2481,12 +2545,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 16,
-                      "lineHeight": 24,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -2500,11 +2566,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#9A9892",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -2519,11 +2588,14 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -2571,8 +2643,8 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                 {
                   "alignItems": "center",
                   "backgroundColor": "transparent",
-                  "borderColor": "#A6A59F",
-                  "borderRadius": 999,
+                  "borderColor": "#9A9892",
+                  "borderRadius": 12,
                   "borderWidth": 1,
                   "flexBasis": "auto",
                   "flexDirection": "row",
@@ -2593,16 +2665,18 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
               style={
                 [
                   {
-                    "fontSize": 16,
-                    "fontWeight": "500",
-                    "lineHeight": 24,
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
-                  false,
                   {
                     "fontWeight": "600",
+                  },
+                  false,
+                  {
                     "textAlign": "center",
                   },
                 ]
@@ -2685,12 +2759,14 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
         style={
           [
             {
-              "fontSize": 14,
-              "lineHeight": 20,
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             false,
             {
               "fontWeight": "500",
@@ -2747,12 +2823,14 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
         style={
           [
             {
-              "fontSize": 14,
-              "lineHeight": 20,
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             false,
             {
               "fontWeight": "500",
@@ -2809,12 +2887,14 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
         style={
           [
             {
-              "fontSize": 14,
-              "lineHeight": 20,
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
             },
             {
               "color": "#F4F3EE",
             },
+            false,
             false,
             {
               "fontWeight": "500",
@@ -2851,7 +2931,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
       <RefreshControlMock
         onRefresh={[MockFunction]}
         refreshing={false}
-        tintColor="#A6A59F"
+        tintColor="#9A9892"
       />
     }
     scrollEnabled={true}
@@ -2885,11 +2965,9 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
               [
                 {
                   "backgroundColor": "#222220",
-                  "borderColor": "#3A3936",
-                  "borderRadius": 12,
-                  "borderWidth": 1,
-                  "gap": 8,
-                  "padding": 14,
+                  "borderRadius": 16,
+                  "gap": 12,
+                  "padding": 16,
                 },
                 undefined,
               ]
@@ -2912,12 +2990,15 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 16,
-                      "fontWeight": "500",
-                      "lineHeight": 24,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
+                    },
+                    {
+                      "fontWeight": "600",
                     },
                     false,
                     undefined,
@@ -2932,11 +3013,14 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#9A9892",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -2986,7 +3070,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                 <RNSVGRect
                   fill={
                     {
-                      "payload": 697090191,
+                      "payload": 452260846,
                       "type": 0,
                     }
                   }
@@ -3003,7 +3087,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                 <RNSVGRect
                   fill={
                     {
-                      "payload": 697090191,
+                      "payload": 452260846,
                       "type": 0,
                     }
                   }
@@ -3020,7 +3104,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                 <RNSVGRect
                   fill={
                     {
-                      "payload": 697090191,
+                      "payload": 452260846,
                       "type": 0,
                     }
                   }
@@ -3037,7 +3121,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                 <RNSVGRect
                   fill={
                     {
-                      "payload": 697090191,
+                      "payload": 452260846,
                       "type": 0,
                     }
                   }
@@ -3054,7 +3138,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                 <RNSVGRect
                   fill={
                     {
-                      "payload": 697090191,
+                      "payload": 452260846,
                       "type": 0,
                     }
                   }
@@ -3071,7 +3155,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                 <RNSVGRect
                   fill={
                     {
-                      "payload": 697090191,
+                      "payload": 452260846,
                       "type": 0,
                     }
                   }
@@ -3088,7 +3172,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                 <RNSVGRect
                   fill={
                     {
-                      "payload": 697090191,
+                      "payload": 452260846,
                       "type": 0,
                     }
                   }
@@ -3105,7 +3189,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                 <RNSVGRect
                   fill={
                     {
-                      "payload": 697090191,
+                      "payload": 452260846,
                       "type": 0,
                     }
                   }
@@ -3122,7 +3206,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                 <RNSVGRect
                   fill={
                     {
-                      "payload": 697090191,
+                      "payload": 452260846,
                       "type": 0,
                     }
                   }
@@ -3139,7 +3223,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                 <RNSVGRect
                   fill={
                     {
-                      "payload": 697090191,
+                      "payload": 452260846,
                       "type": 0,
                     }
                   }
@@ -3426,7 +3510,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                   }
                   stroke={
                     {
-                      "payload": -5855841,
+                      "payload": -6645614,
                       "type": 0,
                     }
                   }
@@ -3447,13 +3531,13 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                   dy={[]}
                   fill={
                     {
-                      "payload": -5855841,
+                      "payload": -6645614,
                       "type": 0,
                     }
                   }
                   font={
                     {
-                      "fontSize": 10,
+                      "fontSize": 12,
                       "textAnchor": "end",
                     }
                   }
@@ -3496,13 +3580,13 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                   dy={[]}
                   fill={
                     {
-                      "payload": -5855841,
+                      "payload": -6645614,
                       "type": 0,
                     }
                   }
                   font={
                     {
-                      "fontSize": 10,
+                      "fontSize": 12,
                     }
                   }
                   propList={
@@ -3550,7 +3634,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                   }
                   font={
                     {
-                      "fontSize": 10,
+                      "fontSize": 12,
                       "textAnchor": "middle",
                     }
                   }
@@ -3592,7 +3676,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
             <View
               style={
                 {
-                  "backgroundColor": "#2A2520",
+                  "backgroundColor": "#222220",
                   "borderRadius": 12,
                   "flexDirection": "row",
                   "gap": 10,
@@ -3642,12 +3726,14 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                   style={
                     [
                       {
-                        "fontSize": 14,
-                        "lineHeight": 20,
+                        "fontSize": 15,
+                        "fontWeight": "400",
+                        "lineHeight": 22,
                       },
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       false,
                       undefined,
                     ]
@@ -3700,12 +3786,14 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                     style={
                       [
                         {
-                          "fontSize": 14,
-                          "lineHeight": 20,
+                          "fontSize": 15,
+                          "fontWeight": "400",
+                          "lineHeight": 22,
                         },
                         {
                           "color": "#F4F3EE",
                         },
+                        false,
                         false,
                         {
                           "fontWeight": "600",
@@ -3725,11 +3813,9 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
               [
                 {
                   "backgroundColor": "#222220",
-                  "borderColor": "#3A3936",
-                  "borderRadius": 12,
-                  "borderWidth": 1,
-                  "gap": 8,
-                  "padding": 14,
+                  "borderRadius": 16,
+                  "gap": 12,
+                  "padding": 16,
                 },
                 undefined,
               ]
@@ -3753,12 +3839,15 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 16,
-                      "fontWeight": "500",
-                      "lineHeight": 24,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
+                    },
+                    {
+                      "fontWeight": "600",
                     },
                     false,
                     undefined,
@@ -3773,11 +3862,14 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#9A9892",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -3805,11 +3897,14 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                     [
                       {
                         "fontSize": 28,
-                        "lineHeight": 36,
+                        "fontWeight": "700",
+                        "letterSpacing": -0.56,
+                        "lineHeight": 32,
                       },
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       {
                         "fontVariant": [
                           "tabular-nums",
@@ -3827,11 +3922,14 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                     [
                       {
                         "fontSize": 12,
+                        "fontWeight": "500",
+                        "letterSpacing": 0.24,
                         "lineHeight": 16,
                       },
                       {
-                        "color": "#A6A59F",
+                        "color": "#9A9892",
                       },
+                      false,
                       false,
                       undefined,
                     ]
@@ -3850,11 +3948,14 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                     [
                       {
                         "fontSize": 28,
-                        "lineHeight": 36,
+                        "fontWeight": "700",
+                        "letterSpacing": -0.56,
+                        "lineHeight": 32,
                       },
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       {
                         "fontVariant": [
                           "tabular-nums",
@@ -3872,11 +3973,14 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                     [
                       {
                         "fontSize": 12,
+                        "fontWeight": "500",
+                        "letterSpacing": 0.24,
                         "lineHeight": 16,
                       },
                       {
-                        "color": "#A6A59F",
+                        "color": "#9A9892",
                       },
+                      false,
                       false,
                       undefined,
                     ]
@@ -3911,11 +4015,9 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                   [
                     {
                       "backgroundColor": "#222220",
-                      "borderColor": "#3A3936",
-                      "borderRadius": 12,
-                      "borderWidth": 1,
-                      "gap": 8,
-                      "padding": 14,
+                      "borderRadius": 16,
+                      "gap": 12,
+                      "padding": 16,
                     },
                     undefined,
                   ]
@@ -3926,12 +4028,15 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                   style={
                     [
                       {
-                        "fontSize": 16,
-                        "fontWeight": "500",
-                        "lineHeight": 24,
+                        "fontSize": 15,
+                        "fontWeight": "400",
+                        "lineHeight": 22,
                       },
                       {
                         "color": "#F4F3EE",
+                      },
+                      {
+                        "fontWeight": "600",
                       },
                       false,
                       undefined,
@@ -4001,13 +4106,13 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                       dy={[]}
                       fill={
                         {
-                          "payload": -5855841,
+                          "payload": -6645614,
                           "type": 0,
                         }
                       }
                       font={
                         {
-                          "fontSize": 10,
+                          "fontSize": 12,
                         }
                       }
                       propList={
@@ -4049,13 +4154,13 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                       dy={[]}
                       fill={
                         {
-                          "payload": -5855841,
+                          "payload": -6645614,
                           "type": 0,
                         }
                       }
                       font={
                         {
-                          "fontSize": 10,
+                          "fontSize": 12,
                           "textAnchor": "end",
                         }
                       }
@@ -4146,7 +4251,7 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                 style={
                   {
                     "alignItems": "center",
-                    "backgroundColor": "#4A4844",
+                    "backgroundColor": "#3A3936",
                     "borderRadius": 999,
                     "flexDirection": "row",
                     "gap": 6,
@@ -4189,12 +4294,14 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                   style={
                     [
                       {
-                        "fontSize": 14,
-                        "lineHeight": 20,
+                        "fontSize": 15,
+                        "fontWeight": "400",
+                        "lineHeight": 22,
                       },
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       false,
                       {
                         "fontWeight": "600",
@@ -4211,11 +4318,14 @@ exports[`snapshot on android Trends: plan-Trends-android 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#E2E1DB",
+                      "color": "#C4C2BB",
                     },
+                    false,
                     false,
                     {
                       "textAlign": "center",
@@ -4301,12 +4411,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
         style={
           [
             {
-              "fontSize": 14,
-              "lineHeight": 20,
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
             },
             {
               "color": "#F4F3EE",
             },
+            false,
             false,
             {
               "fontWeight": "500",
@@ -4377,12 +4489,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
         style={
           [
             {
-              "fontSize": 14,
-              "lineHeight": 20,
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             false,
             {
               "fontWeight": "500",
@@ -4439,12 +4553,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
         style={
           [
             {
-              "fontSize": 14,
-              "lineHeight": 20,
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             false,
             {
               "fontWeight": "500",
@@ -4467,7 +4583,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
       <RefreshControlMock
         onRefresh={[MockFunction]}
         refreshing={false}
-        tintColor="#A6A59F"
+        tintColor="#9A9892"
       />
     }
     scrollEnabled={true}
@@ -4519,12 +4635,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 16,
-                      "fontWeight": "500",
-                      "lineHeight": 24,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
+                    },
+                    {
+                      "fontWeight": "600",
                     },
                     false,
                     {
@@ -4696,11 +4815,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   {
                     "fontVariant": [
                       "tabular-nums",
@@ -4737,7 +4859,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
               <View
                 style={
                   {
-                    "backgroundColor": "#A6A59F",
+                    "backgroundColor": "#9A9892",
                     "borderRadius": 4,
                     "height": 8,
                     "width": 8,
@@ -4749,12 +4871,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#9A9892",
                     },
+                    false,
                     false,
                     {
                       "fontWeight": "600",
@@ -4915,14 +5039,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -4935,12 +5060,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -4958,7 +5086,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                             style={
                               {
                                 "backgroundColor": "transparent",
-                                "borderColor": "#9A9993",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 1.5,
@@ -4982,12 +5110,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -5004,11 +5134,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -5137,14 +5270,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -5157,12 +5291,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -5180,7 +5317,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                             style={
                               {
                                 "backgroundColor": "#8CC08F",
-                                "borderColor": "#9A9993",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -5204,12 +5341,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -5226,11 +5365,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -5359,14 +5501,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -5379,12 +5522,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -5401,8 +5547,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                           <View
                             style={
                               {
-                                "backgroundColor": "#E07AA8",
-                                "borderColor": "#9A9993",
+                                "backgroundColor": "#F2A35E",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -5426,12 +5572,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -5448,11 +5596,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -5581,14 +5732,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -5601,12 +5753,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -5624,7 +5779,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                             style={
                               {
                                 "backgroundColor": "#8CC08F",
-                                "borderColor": "#9A9993",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -5648,12 +5803,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -5670,11 +5827,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -5805,7 +5965,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                           style={
                             {
                               "alignItems": "center",
-                              "backgroundColor": "#2C2B28",
+                              "backgroundColor": "rgba(244, 243, 238, 0.1)",
                               "borderRadius": 12,
                               "borderTopColor": "#3A3936",
                               "borderTopWidth": 0,
@@ -5833,14 +5993,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "700",
@@ -5855,12 +6016,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -5879,8 +6043,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                           <View
                             style={
                               {
-                                "backgroundColor": "#E8A15F",
-                                "borderColor": "#9A9993",
+                                "backgroundColor": "#F2A35E",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -5904,12 +6068,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -5926,11 +6092,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -5975,7 +6144,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 aria-hidden={true}
                                 style={
                                   {
-                                    "color": "#E2E1DB",
+                                    "color": "#C4C2BB",
                                     "fontFamily": "MaterialSymbols_400Regular",
                                     "fontSize": 24,
                                     "lineHeight": 24,
@@ -6085,14 +6254,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -6105,12 +6275,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -6127,8 +6300,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                           <View
                             style={
                               {
-                                "backgroundColor": "#B39DDB",
-                                "borderColor": "#9A9993",
+                                "backgroundColor": "#B6A1E0",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -6152,12 +6325,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -6174,11 +6349,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -6223,7 +6401,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 aria-hidden={true}
                                 style={
                                   {
-                                    "color": "#E2E1DB",
+                                    "color": "#C4C2BB",
                                     "fontFamily": "MaterialSymbols_400Regular",
                                     "fontSize": 24,
                                     "lineHeight": 24,
@@ -6333,14 +6511,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -6353,12 +6532,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -6375,8 +6557,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                           <View
                             style={
                               {
-                                "backgroundColor": "#74A3DB",
-                                "borderColor": "#9A9993",
+                                "backgroundColor": "#7FA8E0",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -6400,12 +6582,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -6422,11 +6606,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -6471,7 +6658,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 aria-hidden={true}
                                 style={
                                   {
-                                    "color": "#E2E1DB",
+                                    "color": "#C4C2BB",
                                     "fontFamily": "MaterialSymbols_400Regular",
                                     "fontSize": 24,
                                     "lineHeight": 24,
@@ -6578,14 +6765,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -6598,12 +6786,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -6621,7 +6812,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                             style={
                               {
                                 "backgroundColor": "transparent",
-                                "borderColor": "#9A9993",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 1.5,
@@ -6645,12 +6836,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -6667,11 +6860,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -6790,14 +6986,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -6810,12 +7007,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -6833,7 +7033,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                             style={
                               {
                                 "backgroundColor": "#8CC08F",
-                                "borderColor": "#9A9993",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -6857,12 +7057,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -6879,11 +7081,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -7002,14 +7207,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -7022,12 +7228,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -7044,8 +7253,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                           <View
                             style={
                               {
-                                "backgroundColor": "#E07AA8",
-                                "borderColor": "#9A9993",
+                                "backgroundColor": "#F2A35E",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -7069,12 +7278,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -7091,11 +7302,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -7214,14 +7428,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -7234,12 +7449,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -7257,7 +7475,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                             style={
                               {
                                 "backgroundColor": "#8CC08F",
-                                "borderColor": "#9A9993",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -7281,12 +7499,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -7303,11 +7523,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -7399,14 +7622,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -7419,12 +7643,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -7442,7 +7669,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                             style={
                               {
                                 "backgroundColor": "transparent",
-                                "borderColor": "#9A9993",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 1.5,
@@ -7466,12 +7693,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -7488,11 +7717,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -7611,14 +7843,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -7631,12 +7864,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -7654,7 +7890,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                             style={
                               {
                                 "backgroundColor": "#8CC08F",
-                                "borderColor": "#9A9993",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -7678,12 +7914,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -7700,11 +7938,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -7822,14 +8063,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -7842,12 +8084,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -7864,8 +8109,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                           <View
                             style={
                               {
-                                "backgroundColor": "#74A3DB",
-                                "borderColor": "#9A9993",
+                                "backgroundColor": "#7FA8E0",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -7889,12 +8134,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -7911,11 +8158,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -8031,14 +8281,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -8051,12 +8302,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -8074,7 +8328,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                             style={
                               {
                                 "backgroundColor": "transparent",
-                                "borderColor": "#9A9993",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 1.5,
@@ -8098,12 +8352,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -8120,11 +8376,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -8242,14 +8501,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -8262,12 +8522,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -8285,7 +8548,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                             style={
                               {
                                 "backgroundColor": "#8CC08F",
-                                "borderColor": "#9A9993",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -8309,12 +8572,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -8331,11 +8596,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -8453,14 +8721,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -8473,12 +8742,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -8495,8 +8767,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                           <View
                             style={
                               {
-                                "backgroundColor": "#E8A15F",
-                                "borderColor": "#9A9993",
+                                "backgroundColor": "#F2A35E",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -8520,12 +8792,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -8542,11 +8816,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -8664,14 +8941,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -8684,12 +8962,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -8707,7 +8988,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                             style={
                               {
                                 "backgroundColor": "#8CC08F",
-                                "borderColor": "#9A9993",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -8731,12 +9012,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -8753,11 +9036,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -8849,14 +9135,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -8869,12 +9156,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -8892,7 +9182,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                             style={
                               {
                                 "backgroundColor": "transparent",
-                                "borderColor": "#9A9993",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 1.5,
@@ -8916,12 +9206,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -8938,11 +9230,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -9060,14 +9355,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -9080,12 +9376,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -9103,7 +9402,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                             style={
                               {
                                 "backgroundColor": "#8CC08F",
-                                "borderColor": "#9A9993",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -9127,12 +9426,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -9149,11 +9450,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -9271,14 +9575,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
-                                    "fontWeight": "600",
-                                    "letterSpacing": 0.6,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 1,
                                     "lineHeight": 16,
                                     "textTransform": "uppercase",
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   false,
                                   undefined,
                                 ]
@@ -9291,12 +9596,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 16,
-                                    "fontWeight": "500",
-                                    "lineHeight": 24,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
+                                  },
+                                  {
+                                    "fontWeight": "600",
                                   },
                                   {
                                     "fontVariant": [
@@ -9313,8 +9621,8 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                           <View
                             style={
                               {
-                                "backgroundColor": "#74A3DB",
-                                "borderColor": "#9A9993",
+                                "backgroundColor": "#7FA8E0",
+                                "borderColor": "#9A9892",
                                 "borderRadius": 2,
                                 "borderStyle": "dashed",
                                 "borderWidth": 0,
@@ -9338,12 +9646,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                               style={
                                 [
                                   {
-                                    "fontSize": 14,
-                                    "lineHeight": 20,
+                                    "fontSize": 15,
+                                    "fontWeight": "400",
+                                    "lineHeight": 22,
                                   },
                                   {
                                     "color": "#F4F3EE",
                                   },
+                                  false,
                                   false,
                                   {
                                     "fontWeight": "600",
@@ -9360,11 +9670,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                 [
                                   {
                                     "fontSize": 12,
+                                    "fontWeight": "500",
+                                    "letterSpacing": 0.24,
                                     "lineHeight": 16,
                                   },
                                   {
-                                    "color": "#A6A59F",
+                                    "color": "#9A9892",
                                   },
+                                  false,
                                   {
                                     "fontVariant": [
                                       "tabular-nums",
@@ -9405,13 +9718,15 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
               style={
                 [
                   {
-                    "fontSize": 11,
+                    "fontSize": 12,
                     "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   false,
                   {
                     "textAlign": "center",
@@ -9465,7 +9780,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                     {
                       "alignItems": "center",
                       "backgroundColor": "transparent",
-                      "borderColor": "#A6A59F",
+                      "borderColor": "#9A9892",
                       "borderRadius": 12,
                       "borderWidth": 1,
                       "flexBasis": 0,
@@ -9487,16 +9802,18 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                   style={
                     [
                       {
-                        "fontSize": 16,
-                        "fontWeight": "500",
-                        "lineHeight": 24,
+                        "fontSize": 15,
+                        "fontWeight": "400",
+                        "lineHeight": 22,
                       },
                       {
                         "color": "#F4F3EE",
                       },
-                      false,
                       {
                         "fontWeight": "600",
+                      },
+                      false,
+                      {
                         "textAlign": "center",
                       },
                     ]
@@ -9549,7 +9866,6 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
         "backgroundColor": "#FF8A3D",
         "borderRadius": 16,
         "bottom": 16,
-        "elevation": 6,
         "flexDirection": "row",
         "gap": 10,
         "minHeight": 56,
@@ -9594,12 +9910,14 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
       style={
         [
           {
-            "fontSize": 14,
-            "lineHeight": 20,
+            "fontSize": 15,
+            "fontWeight": "400",
+            "lineHeight": 22,
           },
           {
             "color": "#161614",
           },
+          false,
           false,
           {
             "fontWeight": "600",
@@ -9657,7 +9975,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             {
               "alignItems": "center",
               "alignSelf": "flex-start",
-              "backgroundColor": "#2C2B28",
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
               "borderRadius": 7,
               "flexDirection": "row",
               "gap": 6,
@@ -9670,8 +9988,8 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           <View
             style={
               {
-                "backgroundColor": "#E07AA8",
-                "borderColor": "#9A9993",
+                "backgroundColor": "#F2A35E",
+                "borderColor": "#9A9892",
                 "borderRadius": 3,
                 "borderWidth": 0,
                 "height": 9,
@@ -9684,13 +10002,15 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 {
                   "fontWeight": "600",
@@ -9708,12 +10028,15 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         style={
           [
             {
-              "fontSize": 22,
-              "lineHeight": 28,
+              "fontSize": 20,
+              "fontWeight": "600",
+              "letterSpacing": -0.2,
+              "lineHeight": 26,
             },
             {
               "color": "#F4F3EE",
             },
+            false,
             {
               "fontVariant": [
                 "tabular-nums",
@@ -9731,11 +10054,14 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           [
             {
               "fontSize": 12,
+              "fontWeight": "500",
+              "letterSpacing": 0.24,
               "lineHeight": 16,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             {
               "fontVariant": [
                 "tabular-nums",
@@ -9772,7 +10098,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#4A4844",
+              "backgroundColor": "#3A3936",
               "borderRadius": 2,
               "flex": 15,
               "opacity": 1,
@@ -9782,7 +10108,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#E07AA8",
+              "backgroundColor": "#F2A35E",
               "borderRadius": 2,
               "flex": 1.6,
               "opacity": 1,
@@ -9792,7 +10118,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#4A4844",
+              "backgroundColor": "#3A3936",
               "borderRadius": 2,
               "flex": 1.2,
               "opacity": 0.8,
@@ -9802,7 +10128,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#E07AA8",
+              "backgroundColor": "#F2A35E",
               "borderRadius": 2,
               "flex": 1.6,
               "opacity": 1,
@@ -9812,7 +10138,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#4A4844",
+              "backgroundColor": "#3A3936",
               "borderRadius": 2,
               "flex": 1.2,
               "opacity": 0.8,
@@ -9822,7 +10148,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#E07AA8",
+              "backgroundColor": "#F2A35E",
               "borderRadius": 2,
               "flex": 1.6,
               "opacity": 1,
@@ -9832,7 +10158,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#4A4844",
+              "backgroundColor": "#3A3936",
               "borderRadius": 2,
               "flex": 1.2,
               "opacity": 0.8,
@@ -9842,7 +10168,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#E07AA8",
+              "backgroundColor": "#F2A35E",
               "borderRadius": 2,
               "flex": 1.6,
               "opacity": 1,
@@ -9852,7 +10178,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#4A4844",
+              "backgroundColor": "#3A3936",
               "borderRadius": 2,
               "flex": 1.2,
               "opacity": 0.8,
@@ -9862,7 +10188,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#E07AA8",
+              "backgroundColor": "#F2A35E",
               "borderRadius": 2,
               "flex": 1.6,
               "opacity": 1,
@@ -9872,7 +10198,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#4A4844",
+              "backgroundColor": "#3A3936",
               "borderRadius": 2,
               "flex": 1.2,
               "opacity": 0.8,
@@ -9882,7 +10208,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#E07AA8",
+              "backgroundColor": "#F2A35E",
               "borderRadius": 2,
               "flex": 1.6,
               "opacity": 1,
@@ -9892,7 +10218,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#4A4844",
+              "backgroundColor": "#3A3936",
               "borderRadius": 2,
               "flex": 1.2,
               "opacity": 0.8,
@@ -9902,7 +10228,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#E07AA8",
+              "backgroundColor": "#F2A35E",
               "borderRadius": 2,
               "flex": 1.6,
               "opacity": 1,
@@ -9912,7 +10238,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#4A4844",
+              "backgroundColor": "#3A3936",
               "borderRadius": 2,
               "flex": 1.2,
               "opacity": 0.8,
@@ -9922,7 +10248,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#E07AA8",
+              "backgroundColor": "#F2A35E",
               "borderRadius": 2,
               "flex": 1.6,
               "opacity": 1,
@@ -9932,7 +10258,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#4A4844",
+              "backgroundColor": "#3A3936",
               "borderRadius": 2,
               "flex": 1.2,
               "opacity": 0.8,
@@ -9942,7 +10268,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#E07AA8",
+              "backgroundColor": "#F2A35E",
               "borderRadius": 2,
               "flex": 1.6,
               "opacity": 1,
@@ -9952,7 +10278,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#4A4844",
+              "backgroundColor": "#3A3936",
               "borderRadius": 2,
               "flex": 1.2,
               "opacity": 0.8,
@@ -9962,7 +10288,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#E07AA8",
+              "backgroundColor": "#F2A35E",
               "borderRadius": 2,
               "flex": 1.6,
               "opacity": 1,
@@ -9972,7 +10298,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#4A4844",
+              "backgroundColor": "#3A3936",
               "borderRadius": 2,
               "flex": 10,
               "opacity": 1,
@@ -9997,13 +10323,15 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           style={
             [
               {
-                "fontSize": 11,
+                "fontSize": 12,
                 "fontWeight": "500",
+                "letterSpacing": 0.24,
                 "lineHeight": 16,
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               {
                 "fontVariant": [
                   "tabular-nums",
@@ -10020,13 +10348,15 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           style={
             [
               {
-                "fontSize": 11,
+                "fontSize": 12,
                 "fontWeight": "500",
+                "letterSpacing": 0.24,
                 "lineHeight": 16,
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               {
                 "fontVariant": [
                   "tabular-nums",
@@ -10043,13 +10373,15 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           style={
             [
               {
-                "fontSize": 11,
+                "fontSize": 12,
                 "fontWeight": "500",
+                "letterSpacing": 0.24,
                 "lineHeight": 16,
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               {
                 "fontVariant": [
                   "tabular-nums",
@@ -10068,11 +10400,9 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         [
           {
             "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 8,
-            "padding": 14,
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
           },
           {
             "gap": 2,
@@ -10098,14 +10428,15 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               undefined,
             ]
@@ -10119,14 +10450,15 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               {
                 "textTransform": "none",
@@ -10155,7 +10487,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#4A4844",
+              "backgroundColor": "#3A3936",
               "borderRadius": 3,
               "height": 26,
               "width": 6,
@@ -10175,12 +10507,14 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -10200,11 +10534,14 @@ exports[`snapshot: session detail on android: session-android 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -10218,16 +10555,14 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           style={
             [
               {
-                "fontSize": 14,
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-                "fontWeight": "500",
-                "lineHeight": 20,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
               },
+              false,
               {
                 "fontVariant": [
                   "tabular-nums",
@@ -10272,14 +10607,15 @@ exports[`snapshot: session detail on android: session-android 1`] = `
               [
                 {
                   "fontSize": 12,
-                  "fontWeight": "600",
-                  "letterSpacing": 0.6,
+                  "fontWeight": "500",
+                  "letterSpacing": 1,
                   "lineHeight": 16,
                   "textTransform": "uppercase",
                 },
                 {
-                  "color": "#F4F3EE",
+                  "color": "#9A9892",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -10312,7 +10648,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           <View
             style={
               {
-                "backgroundColor": "#E07AA8",
+                "backgroundColor": "#F2A35E",
                 "borderRadius": 3,
                 "height": 26,
                 "width": 6,
@@ -10332,12 +10668,14 @@ exports[`snapshot: session detail on android: session-android 1`] = `
               style={
                 [
                   {
-                    "fontSize": 14,
-                    "lineHeight": 20,
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   {
                     "fontVariant": [
                       "tabular-nums",
@@ -10357,11 +10695,14 @@ exports[`snapshot: session detail on android: session-android 1`] = `
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   false,
                   undefined,
                 ]
@@ -10375,16 +10716,14 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "500",
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -10415,7 +10754,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           <View
             style={
               {
-                "backgroundColor": "#4A4844",
+                "backgroundColor": "#3A3936",
                 "borderRadius": 3,
                 "height": 26,
                 "width": 6,
@@ -10435,12 +10774,14 @@ exports[`snapshot: session detail on android: session-android 1`] = `
               style={
                 [
                   {
-                    "fontSize": 14,
-                    "lineHeight": 20,
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   {
                     "fontVariant": [
                       "tabular-nums",
@@ -10460,11 +10801,14 @@ exports[`snapshot: session detail on android: session-android 1`] = `
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   false,
                   undefined,
                 ]
@@ -10478,16 +10822,14 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "500",
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -10519,7 +10861,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#4A4844",
+              "backgroundColor": "#3A3936",
               "borderRadius": 3,
               "height": 26,
               "width": 6,
@@ -10539,12 +10881,14 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -10564,11 +10908,14 @@ exports[`snapshot: session detail on android: session-android 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -10582,16 +10929,14 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           style={
             [
               {
-                "fontSize": 14,
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-                "fontWeight": "500",
-                "lineHeight": 20,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
               },
+              false,
               {
                 "fontVariant": [
                   "tabular-nums",
@@ -10609,7 +10954,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
       style={
         {
           "alignItems": "center",
-          "backgroundColor": "#2C2B28",
+          "backgroundColor": "rgba(244, 243, 238, 0.1)",
           "borderRadius": 12,
           "flexDirection": "row",
           "flexWrap": "wrap",
@@ -10626,11 +10971,14 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           [
             {
               "fontSize": 12,
+              "fontWeight": "500",
+              "letterSpacing": 0.24,
               "lineHeight": 16,
             },
             {
               "color": "#F4F3EE",
             },
+            false,
             {
               "fontVariant": [
                 "tabular-nums",
@@ -10689,8 +11037,8 @@ exports[`snapshot: session detail on android: session-android 1`] = `
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#A6A59F",
-                "borderRadius": 999,
+                "borderColor": "#9A9892",
+                "borderRadius": 12,
                 "borderWidth": 1,
                 "flexBasis": "auto",
                 "flexDirection": "row",
@@ -10711,15 +11059,18 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
-                false,
                 {
                   "fontWeight": "600",
+                },
+                false,
+                {
                   "textAlign": "center",
                 },
               ]
@@ -10764,8 +11115,8 @@ exports[`snapshot: session detail on android: session-android 1`] = `
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#A6A59F",
-                "borderRadius": 999,
+                "borderColor": "#9A9892",
+                "borderRadius": 12,
                 "borderWidth": 1,
                 "flexBasis": "auto",
                 "flexDirection": "row",
@@ -10786,15 +11137,18 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
-                false,
                 {
                   "fontWeight": "600",
+                },
+                false,
+                {
                   "textAlign": "center",
                 },
               ]
@@ -10810,11 +11164,9 @@ exports[`snapshot: session detail on android: session-android 1`] = `
         [
           {
             "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 8,
-            "padding": 14,
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
           },
           {
             "gap": 8,
@@ -10873,7 +11225,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
                 aria-hidden={true}
                 style={
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                     "fontFamily": "MaterialSymbols_400Regular",
                     "fontSize": 24,
                     "lineHeight": 24,
@@ -10889,11 +11241,14 @@ exports[`snapshot: session detail on android: session-android 1`] = `
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   {
                     "fontVariant": [
                       "tabular-nums",
@@ -10968,15 +11323,18 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#161614",
                 },
-                false,
                 {
                   "fontWeight": "600",
+                },
+                false,
+                {
                   "textAlign": "center",
                 },
               ]
@@ -11031,8 +11389,8 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             {
               "alignItems": "center",
               "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
-              "borderRadius": 999,
+              "borderColor": "#9A9892",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
@@ -11053,15 +11411,18 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           style={
             [
               {
-                "fontSize": 14,
-                "lineHeight": 20,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
               },
-              false,
               {
                 "fontWeight": "600",
+              },
+              false,
+              {
                 "textAlign": "center",
               },
             ]
@@ -11106,8 +11467,8 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             {
               "alignItems": "center",
               "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
-              "borderRadius": 999,
+              "borderColor": "#9A9892",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
@@ -11128,15 +11489,18 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           style={
             [
               {
-                "fontSize": 14,
-                "lineHeight": 20,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
               },
-              false,
               {
                 "fontWeight": "600",
+              },
+              false,
+              {
                 "textAlign": "center",
               },
             ]
@@ -11181,8 +11545,8 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             {
               "alignItems": "center",
               "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
-              "borderRadius": 999,
+              "borderColor": "#9A9892",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
@@ -11203,15 +11567,18 @@ exports[`snapshot: session detail on android: session-android 1`] = `
           style={
             [
               {
-                "fontSize": 14,
-                "lineHeight": 20,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
               },
-              false,
               {
                 "fontWeight": "600",
+              },
+              false,
+              {
                 "textAlign": "center",
               },
             ]

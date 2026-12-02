@@ -1,7 +1,7 @@
 # Today · nothing planned · ios
 # /today
 
-## light · 100% · Coach on | dark · 100% · Coach on
+## dark · 100% · Coach on
 brand fills: 0
 sample data strip: shown
 red outside the primary: none
@@ -32,7 +32,7 @@ button "Friday 22 January, Intervals, planned, today"
 summary "Saturday 23 January, rest day"
 button "Sunday 24 January, Long run, planned"
 
-## light · 100% · Coach off | dark · 100% · Coach off
+## dark · 100% · Coach off
 brand fills: 0
 sample data strip: shown
 red outside the primary: none
@@ -61,7 +61,7 @@ button "Friday 22 January, Intervals, planned, today"
 summary "Saturday 23 January, rest day"
 button "Sunday 24 January, Long run, planned"
 
-## light · 200% · Coach on | dark · 200% · Coach on
+## dark · 200% · Coach on
 brand fills: 0
 sample data strip: shown
 red outside the primary: none
@@ -92,7 +92,7 @@ button "Friday 22 January, Intervals, planned, today"
 summary "Saturday 23 January, rest day"
 button "Sunday 24 January, Long run, planned"
 
-## light · 200% · Coach off | dark · 200% · Coach off
+## dark · 200% · Coach off
 brand fills: 0
 sample data strip: shown
 red outside the primary: none

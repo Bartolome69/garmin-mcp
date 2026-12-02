@@ -1,7 +1,7 @@
 # Post-run (You) · android
 # /you/run/2027-01-19-easy
 
-## light · 100% · Coach on | light · 200% · Coach on | dark · 100% · Coach on | dark · 200% · Coach on
+## dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 0
 accent buttons: 1
 sample data strip: shown
@@ -23,7 +23,7 @@ group "Counts as done. The rest of the week stays as planned. Next: Monday, Easy
 button "Share this run"
 button "Ask the coach"
 
-## light · 100% · Coach off | light · 200% · Coach off | dark · 100% · Coach off | dark · 200% · Coach off
+## dark · 100% · Coach off | dark · 200% · Coach off
 brand fills: 0
 accent buttons: 1
 sample data strip: shown

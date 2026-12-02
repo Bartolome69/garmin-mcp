@@ -17,7 +17,7 @@ const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const EXPO_GO: (string | RegExp)[] = [
   'expo', 'expo-asset', 'expo-constants', 'expo-crypto', 'expo-font', 'expo-linking', 'expo-notifications', 'expo-router',
   'expo-secure-store', 'expo-sharing', 'expo-splash-screen', 'expo-sqlite', 'expo-status-bar', 'expo-symbols', 'expo-system-ui',
-  'expo-updates', 'expo-web-browser', '@expo/metro-runtime', /^@expo-google-fonts\//,
+  'expo-updates', 'expo-web-browser', '@expo/metro-runtime',
   'react', 'react-dom', 'react-native', 'react-native-web',
   'react-native-svg', 'react-native-reanimated', 'react-native-worklets', 'react-native-gesture-handler',
   'react-native-screens', 'react-native-safe-area-context', 'react-native-view-shot', '@react-native-segmented-control/segmented-control',

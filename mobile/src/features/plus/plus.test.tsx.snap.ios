@@ -87,8 +87,8 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
                 "width": 22,
               }
             }
-            tint={4289111455}
-            tintColor="#A6A59F"
+            tint={4288321682}
+            tintColor="#9A9892"
             type="monochrome"
           />
         </View>
@@ -99,14 +99,15 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
           [
             {
               "fontSize": 12,
-              "fontWeight": "600",
-              "letterSpacing": 0.6,
+              "fontWeight": "500",
+              "letterSpacing": 1,
               "lineHeight": 16,
               "textTransform": "uppercase",
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             false,
             undefined,
           ]
@@ -120,13 +121,15 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
         style={
           [
             {
-              "fontSize": 34,
+              "fontSize": 28,
               "fontWeight": "700",
-              "lineHeight": 41,
+              "letterSpacing": -0.56,
+              "lineHeight": 32,
             },
             {
               "color": "#F4F3EE",
             },
+            false,
             false,
             undefined,
           ]
@@ -150,11 +153,9 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
             [
               {
                 "backgroundColor": "#222220",
-                "borderColor": "#3A3936",
-                "borderRadius": 12,
-                "borderWidth": 1,
-                "gap": 8,
-                "padding": 14,
+                "borderRadius": 16,
+                "gap": 12,
+                "padding": 16,
               },
               undefined,
             ]
@@ -165,12 +166,15 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
             style={
               [
                 {
-                  "fontSize": 17,
-                  "fontWeight": "600",
+                  "fontSize": 15,
+                  "fontWeight": "400",
                   "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
+                },
+                {
+                  "fontWeight": "600",
                 },
                 false,
                 undefined,
@@ -240,13 +244,13 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
                 dy={[]}
                 fill={
                   {
-                    "payload": 4289111455,
+                    "payload": 4288321682,
                     "type": 0,
                   }
                 }
                 font={
                   {
-                    "fontSize": 10,
+                    "fontSize": 12,
                   }
                 }
                 propList={
@@ -288,13 +292,13 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
                 dy={[]}
                 fill={
                   {
-                    "payload": 4289111455,
+                    "payload": 4288321682,
                     "type": 0,
                   }
                 }
                 font={
                   {
-                    "fontSize": 10,
+                    "fontSize": 12,
                     "textAnchor": "end",
                   }
                 }
@@ -385,12 +389,14 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 17,
+                    "fontSize": 15,
+                    "fontWeight": "400",
                     "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -405,12 +411,15 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 13,
-                    "lineHeight": 18,
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   false,
                   undefined,
                 ]
@@ -462,12 +471,14 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 17,
+                    "fontSize": 15,
+                    "fontWeight": "400",
                     "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -482,12 +493,15 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 13,
-                    "lineHeight": 18,
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   false,
                   undefined,
                 ]
@@ -501,11 +515,14 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
-                    "color": "#E2E1DB",
+                    "color": "#C4C2BB",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -559,12 +576,14 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 17,
+                    "fontSize": 15,
+                    "fontWeight": "400",
                     "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -579,12 +598,15 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 13,
-                    "lineHeight": 18,
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   false,
                   undefined,
                 ]
@@ -598,11 +620,14 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
                 [
                   {
                     "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
                     "lineHeight": 16,
                   },
                   {
-                    "color": "#E2E1DB",
+                    "color": "#C4C2BB",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -656,12 +681,14 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 17,
+                    "fontSize": 15,
+                    "fontWeight": "400",
                     "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -676,12 +703,15 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 13,
-                    "lineHeight": 18,
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   false,
                   undefined,
                 ]
@@ -734,12 +764,14 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 17,
+                    "fontSize": 15,
+                    "fontWeight": "400",
                     "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -754,12 +786,15 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 13,
-                    "lineHeight": 18,
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
                   },
                   {
-                    "color": "#A6A59F",
+                    "color": "#9A9892",
                   },
+                  false,
                   false,
                   undefined,
                 ]
@@ -777,14 +812,15 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
           [
             {
               "fontSize": 12,
-              "fontWeight": "600",
-              "letterSpacing": 0.6,
+              "fontWeight": "500",
+              "letterSpacing": 1,
               "lineHeight": 16,
               "textTransform": "uppercase",
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             false,
             {
               "marginTop": 6,
@@ -844,12 +880,14 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 17,
+                    "fontSize": 15,
+                    "fontWeight": "400",
                     "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -903,12 +941,14 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 17,
+                    "fontSize": 15,
+                    "fontWeight": "400",
                     "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -962,12 +1002,14 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 17,
+                    "fontSize": 15,
+                    "fontWeight": "400",
                     "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -1021,12 +1063,14 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 17,
+                    "fontSize": 15,
+                    "fontWeight": "400",
                     "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
+                  false,
                   false,
                   {
                     "fontWeight": "600",
@@ -1111,16 +1155,18 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
         style={
           [
             {
-              "fontSize": 17,
-              "fontWeight": "600",
+              "fontSize": 15,
+              "fontWeight": "400",
               "lineHeight": 22,
             },
             {
               "color": "#161614",
             },
-            false,
             {
               "fontWeight": "600",
+            },
+            false,
+            {
               "textAlign": "center",
             },
           ]
@@ -1183,12 +1229,15 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
           style={
             [
               {
-                "fontSize": 13,
-                "lineHeight": 18,
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
               },
               {
                 "color": "#F4F3EE",
               },
+              false,
               false,
               {
                 "textDecorationLine": "underline",
@@ -1206,11 +1255,14 @@ exports[`snapshot: paywall and free week sheet on ios: paywall-ios 1`] = `
         [
           {
             "fontSize": 12,
+            "fontWeight": "500",
+            "letterSpacing": 0.24,
             "lineHeight": 16,
           },
           {
-            "color": "#A6A59F",
+            "color": "#9A9892",
           },
+          false,
           false,
           {
             "textAlign": "center",
@@ -1245,13 +1297,15 @@ exports[`snapshot: paywall and free week sheet on ios: trial-sheet-ios 1`] = `
       style={
         [
           {
-            "fontSize": 22,
-            "fontWeight": "700",
-            "lineHeight": 28,
+            "fontSize": 20,
+            "fontWeight": "600",
+            "letterSpacing": -0.2,
+            "lineHeight": 26,
           },
           {
             "color": "#F4F3EE",
           },
+          false,
           false,
           undefined,
         ]
@@ -1331,11 +1385,13 @@ exports[`snapshot: paywall and free week sheet on ios: trial-sheet-ios 1`] = `
               [
                 {
                   "fontSize": 15,
-                  "lineHeight": 20,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 {
                   "fontWeight": "700",
@@ -1350,12 +1406,15 @@ exports[`snapshot: paywall and free week sheet on ios: trial-sheet-ios 1`] = `
             style={
               [
                 {
-                  "fontSize": 13,
-                  "lineHeight": 18,
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1429,11 +1488,13 @@ exports[`snapshot: paywall and free week sheet on ios: trial-sheet-ios 1`] = `
               [
                 {
                   "fontSize": 15,
-                  "lineHeight": 20,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 {
                   "fontWeight": "700",
@@ -1448,12 +1509,15 @@ exports[`snapshot: paywall and free week sheet on ios: trial-sheet-ios 1`] = `
             style={
               [
                 {
-                  "fontSize": 13,
-                  "lineHeight": 18,
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1527,11 +1591,13 @@ exports[`snapshot: paywall and free week sheet on ios: trial-sheet-ios 1`] = `
               [
                 {
                   "fontSize": 15,
-                  "lineHeight": 20,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 {
                   "fontWeight": "700",
@@ -1546,12 +1612,15 @@ exports[`snapshot: paywall and free week sheet on ios: trial-sheet-ios 1`] = `
             style={
               [
                 {
-                  "fontSize": 13,
-                  "lineHeight": 18,
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1568,11 +1637,13 @@ exports[`snapshot: paywall and free week sheet on ios: trial-sheet-ios 1`] = `
         [
           {
             "fontSize": 15,
-            "lineHeight": 20,
+            "fontWeight": "400",
+            "lineHeight": 22,
           },
           {
             "color": "#F4F3EE",
           },
+          false,
           false,
           {
             "fontWeight": "600",
@@ -1647,16 +1718,18 @@ exports[`snapshot: paywall and free week sheet on ios: trial-sheet-ios 1`] = `
           style={
             [
               {
-                "fontSize": 17,
-                "fontWeight": "600",
+                "fontSize": 15,
+                "fontWeight": "400",
                 "lineHeight": 22,
               },
               {
                 "color": "#161614",
               },
-              false,
               {
                 "fontWeight": "600",
+              },
+              false,
+              {
                 "textAlign": "center",
               },
             ]
@@ -1701,15 +1774,15 @@ exports[`snapshot: paywall and free week sheet on ios: trial-sheet-ios 1`] = `
             {
               "alignItems": "center",
               "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
-              "borderRadius": 999,
+              "borderColor": "#9A9892",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": "auto",
               "flexDirection": "row",
               "flexGrow": 0,
               "gap": 6,
               "justifyContent": "center",
-              "minHeight": 44,
+              "minHeight": 48,
               "opacity": 1,
               "paddingHorizontal": 18,
             },
@@ -1723,16 +1796,18 @@ exports[`snapshot: paywall and free week sheet on ios: trial-sheet-ios 1`] = `
           style={
             [
               {
-                "fontSize": 17,
-                "fontWeight": "600",
+                "fontSize": 15,
+                "fontWeight": "400",
                 "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
               },
-              false,
               {
                 "fontWeight": "600",
+              },
+              false,
+              {
                 "textAlign": "center",
               },
             ]
@@ -1747,12 +1822,15 @@ exports[`snapshot: paywall and free week sheet on ios: trial-sheet-ios 1`] = `
       style={
         [
           {
-            "fontSize": 13,
-            "lineHeight": 18,
+            "fontSize": 12,
+            "fontWeight": "500",
+            "letterSpacing": 0.24,
+            "lineHeight": 16,
           },
           {
-            "color": "#A6A59F",
+            "color": "#9A9892",
           },
+          false,
           false,
           {
             "textAlign": "center",

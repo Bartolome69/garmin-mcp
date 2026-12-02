@@ -1,7 +1,7 @@
 # Plus (paywall) from the Coach’s limit · ios
 # /plus?from=coach
 
-## light · 100% · Coach on | light · 200% · Coach on | dark · 100% · Coach on | dark · 200% · Coach on
+## dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 0
 accent buttons: 1
 sample data strip: shown
@@ -26,7 +26,7 @@ button "Try Plus free for 7 days"
 button "Restore purchases"
 text "Plus renews until you cancel. Cancel anytime in the App Store."
 
-## light · 100% · Coach off | light · 200% · Coach off | dark · 100% · Coach off | dark · 200% · Coach off
+## dark · 100% · Coach off | dark · 200% · Coach off
 brand fills: 0
 accent buttons: 1
 sample data strip: shown

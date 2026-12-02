@@ -62,7 +62,7 @@ function matchFile(file: string, content: string) {
 export const MATRIX_NOW = Date.UTC(2027, 0, 22, 12, 18);
 
 /** Which suite a screen belongs to. */
-export const groupOf = (c: ScreenCase) => (/^\(tabs\)\/today|^watch/.test(c.route) ? 'today' : /^\(tabs\)\/plan/.test(c.route) ? 'plan'
+export const groupOf = (c: ScreenCase) => (/^\(tabs\)\/today|^watch/.test(c.route) ? 'today' : /^\(tabs\)\/(plan|progress)/.test(c.route) ? 'plan'
   : /^\(tabs\)\/you/.test(c.route) ? 'you' : 'more');
 
 export function coverage() {

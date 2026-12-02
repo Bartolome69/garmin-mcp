@@ -34,14 +34,15 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           [
             {
               "fontSize": 12,
-              "fontWeight": "600",
-              "letterSpacing": 0.6,
+              "fontWeight": "500",
+              "letterSpacing": 1,
               "lineHeight": 16,
               "textTransform": "uppercase",
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             false,
             undefined,
           ]
@@ -56,12 +57,15 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
         style={
           [
             {
-              "fontSize": 22,
-              "lineHeight": 28,
+              "fontSize": 20,
+              "fontWeight": "600",
+              "letterSpacing": -0.2,
+              "lineHeight": 26,
             },
             {
               "color": "#F4F3EE",
             },
+            false,
             false,
             undefined,
           ]
@@ -75,12 +79,14 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
         style={
           [
             {
-              "fontSize": 14,
-              "lineHeight": 20,
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             {
               "fontVariant": [
                 "tabular-nums",
@@ -99,11 +105,9 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
         [
           {
             "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 8,
-            "padding": 14,
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
           },
           {
             "gap": 0,
@@ -130,14 +134,15 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               {
                 "width": 52,
@@ -153,14 +158,15 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               {
                 "flex": 1,
@@ -176,14 +182,15 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               {
                 "flex": 1,
@@ -218,14 +225,15 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               {
                 "width": 52,
@@ -241,12 +249,14 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           style={
             [
               {
-                "fontSize": 14,
-                "lineHeight": 20,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               {
                 "flex": 1,
@@ -271,7 +281,7 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             style={
               {
                 "backgroundColor": "#8CC08F",
-                "borderColor": "#9A9993",
+                "borderColor": "#9A9892",
                 "borderRadius": 2,
                 "borderStyle": "dashed",
                 "borderWidth": 0,
@@ -286,12 +296,14 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 {
                   "flex": 1,
@@ -327,14 +339,15 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               {
                 "width": 52,
@@ -350,12 +363,14 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           style={
             [
               {
-                "fontSize": 14,
-                "lineHeight": 20,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               {
                 "flex": 1,
@@ -379,8 +394,8 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           <View
             style={
               {
-                "backgroundColor": "#B39DDB",
-                "borderColor": "#9A9993",
+                "backgroundColor": "#B6A1E0",
+                "borderColor": "#9A9892",
                 "borderRadius": 2,
                 "borderStyle": "dashed",
                 "borderWidth": 0,
@@ -395,12 +410,14 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 {
                   "flex": 1,
@@ -436,14 +453,15 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               {
                 "width": 52,
@@ -459,12 +477,14 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           style={
             [
               {
-                "fontSize": 14,
-                "lineHeight": 20,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               {
                 "flex": 1,
@@ -488,8 +508,8 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           <View
             style={
               {
-                "backgroundColor": "#74A3DB",
-                "borderColor": "#9A9993",
+                "backgroundColor": "#7FA8E0",
+                "borderColor": "#9A9892",
                 "borderRadius": 2,
                 "borderStyle": "dashed",
                 "borderWidth": 0,
@@ -504,12 +524,14 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 {
                   "flex": 1,
@@ -545,14 +567,15 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               {
                 "width": 52,
@@ -568,12 +591,14 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           style={
             [
               {
-                "fontSize": 14,
-                "lineHeight": 20,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               {
                 "flex": 1,
@@ -598,7 +623,7 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             style={
               {
                 "backgroundColor": "#8CC08F",
-                "borderColor": "#9A9993",
+                "borderColor": "#9A9892",
                 "borderRadius": 2,
                 "borderStyle": "dashed",
                 "borderWidth": 0,
@@ -613,12 +638,14 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 {
                   "flex": 1,
@@ -637,11 +664,9 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
         [
           {
             "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 8,
-            "padding": 14,
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
           },
           {
             "gap": 6,
@@ -656,14 +681,15 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           [
             {
               "fontSize": 12,
-              "fontWeight": "600",
-              "letterSpacing": 0.6,
+              "fontWeight": "500",
+              "letterSpacing": 1,
               "lineHeight": 16,
               "textTransform": "uppercase",
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             false,
             undefined,
           ]
@@ -712,7 +738,7 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           <RNSVGRect
             fill={
               {
-                "payload": 697090191,
+                "payload": 452260846,
                 "type": 0,
               }
             }
@@ -747,7 +773,7 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
               rx={3}
               stroke={
                 {
-                  "payload": -5855841,
+                  "payload": -6645614,
                   "type": 0,
                 }
               }
@@ -782,13 +808,13 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
               dy={[]}
               fill={
                 {
-                  "payload": -5855841,
+                  "payload": -6645614,
                   "type": 0,
                 }
               }
               font={
                 {
-                  "fontSize": 10.5,
+                  "fontSize": 12,
                   "fontWeight": "600",
                   "textAnchor": "middle",
                 }
@@ -838,7 +864,7 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
               }
               font={
                 {
-                  "fontSize": 10.5,
+                  "fontSize": 12,
                   "fontWeight": "600",
                   "textAnchor": "middle",
                 }
@@ -882,13 +908,13 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
               dy={[]}
               fill={
                 {
-                  "payload": -5855841,
+                  "payload": -6645614,
                   "type": 0,
                 }
               }
               font={
                 {
-                  "fontSize": 10,
+                  "fontSize": 12,
                   "textAnchor": "middle",
                 }
               }
@@ -947,7 +973,7 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
               rx={3}
               stroke={
                 {
-                  "payload": -5855841,
+                  "payload": -6645614,
                   "type": 0,
                 }
               }
@@ -982,13 +1008,13 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
               dy={[]}
               fill={
                 {
-                  "payload": -5855841,
+                  "payload": -6645614,
                   "type": 0,
                 }
               }
               font={
                 {
-                  "fontSize": 10,
+                  "fontSize": 12,
                   "textAnchor": "middle",
                 }
               }
@@ -1047,7 +1073,7 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
               rx={3}
               stroke={
                 {
-                  "payload": -5855841,
+                  "payload": -6645614,
                   "type": 0,
                 }
               }
@@ -1082,13 +1108,13 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
               dy={[]}
               fill={
                 {
-                  "payload": -5855841,
+                  "payload": -6645614,
                   "type": 0,
                 }
               }
               font={
                 {
-                  "fontSize": 10,
+                  "fontSize": 12,
                   "textAnchor": "middle",
                 }
               }
@@ -1153,7 +1179,7 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             style={
               {
                 "backgroundColor": "transparent",
-                "borderColor": "#A6A59F",
+                "borderColor": "#9A9892",
                 "borderRadius": 2,
                 "borderWidth": 1.5,
                 "height": 10,
@@ -1166,13 +1192,15 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1207,13 +1235,15 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 11,
+                  "fontSize": 12,
                   "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1227,13 +1257,15 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           style={
             [
               {
-                "fontSize": 11,
+                "fontSize": 12,
                 "fontWeight": "500",
+                "letterSpacing": 0.24,
                 "lineHeight": 16,
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               undefined,
             ]
@@ -1258,14 +1290,15 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           [
             {
               "fontSize": 12,
-              "fontWeight": "600",
-              "letterSpacing": 0.6,
+              "fontWeight": "500",
+              "letterSpacing": 1,
               "lineHeight": 16,
               "textTransform": "uppercase",
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             false,
             undefined,
           ]
@@ -1279,11 +1312,14 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
           [
             {
               "fontSize": 12,
+              "fontWeight": "500",
+              "letterSpacing": 0.24,
               "lineHeight": 16,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             false,
             undefined,
           ]
@@ -1298,11 +1334,14 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
         [
           {
             "fontSize": 12,
+            "fontWeight": "500",
+            "letterSpacing": 0.24,
             "lineHeight": 16,
           },
           {
-            "color": "#A6A59F",
+            "color": "#9A9892",
           },
+          false,
           false,
           undefined,
         ]
@@ -1369,16 +1408,18 @@ exports[`The shared diff on android snapshot on android: diff-android 1`] = `
         style={
           [
             {
-              "fontSize": 16,
-              "fontWeight": "500",
-              "lineHeight": 24,
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
             },
             {
               "color": "#161614",
             },
-            false,
             {
               "fontWeight": "600",
+            },
+            false,
+            {
               "textAlign": "center",
             },
           ]
@@ -1407,12 +1448,15 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
     style={
       [
         {
-          "fontSize": 22,
-          "lineHeight": 28,
+          "fontSize": 20,
+          "fontWeight": "600",
+          "letterSpacing": -0.2,
+          "lineHeight": 26,
         },
         {
           "color": "#F4F3EE",
         },
+        false,
         false,
         undefined,
       ]
@@ -1426,11 +1470,14 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
       [
         {
           "fontSize": 12,
+          "fontWeight": "500",
+          "letterSpacing": 0.24,
           "lineHeight": 16,
         },
         {
-          "color": "#A6A59F",
+          "color": "#9A9892",
         },
+        false,
         false,
         undefined,
       ]
@@ -1441,7 +1488,7 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
   <View
     style={
       {
-        "backgroundColor": "#2C2B28",
+        "backgroundColor": "rgba(244, 243, 238, 0.1)",
         "borderRadius": 12,
         "paddingHorizontal": 12,
       }
@@ -1469,12 +1516,14 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
           style={
             [
               {
-                "fontSize": 14,
-                "lineHeight": 20,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
               },
+              false,
               false,
               {
                 "flex": 1,
@@ -1488,12 +1537,14 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 {
                   "fontWeight": "600",
@@ -1509,12 +1560,14 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1546,12 +1599,14 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
           style={
             [
               {
-                "fontSize": 14,
-                "lineHeight": 20,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
               },
+              false,
               false,
               {
                 "flex": 1,
@@ -1565,12 +1620,14 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 {
                   "fontWeight": "600",
@@ -1586,12 +1643,14 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1632,7 +1691,7 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
         aria-hidden={true}
         style={
           {
-            "color": "#A6A59F",
+            "color": "#9A9892",
             "fontFamily": "MaterialSymbols_400Regular",
             "fontSize": 24,
             "lineHeight": 24,
@@ -1648,11 +1707,14 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
         [
           {
             "fontSize": 12,
+            "fontWeight": "500",
+            "letterSpacing": 0.24,
             "lineHeight": 16,
           },
           {
-            "color": "#A6A59F",
+            "color": "#9A9892",
           },
+          false,
           false,
           undefined,
         ]
@@ -1719,16 +1781,18 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
       style={
         [
           {
-            "fontSize": 16,
-            "fontWeight": "500",
-            "lineHeight": 24,
+            "fontSize": 15,
+            "fontWeight": "400",
+            "lineHeight": 22,
           },
           {
             "color": "#161614",
           },
-          false,
           {
             "fontWeight": "600",
+          },
+          false,
+          {
             "textAlign": "center",
           },
         ]
@@ -1773,8 +1837,8 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
         {
           "alignItems": "center",
           "backgroundColor": "transparent",
-          "borderColor": "#A6A59F",
-          "borderRadius": 999,
+          "borderColor": "#9A9892",
+          "borderRadius": 12,
           "borderWidth": 1,
           "flexBasis": "auto",
           "flexDirection": "row",
@@ -1795,16 +1859,18 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
       style={
         [
           {
-            "fontSize": 16,
-            "fontWeight": "500",
-            "lineHeight": 24,
+            "fontSize": 15,
+            "fontWeight": "400",
+            "lineHeight": 22,
           },
           {
             "color": "#F4F3EE",
           },
-          false,
           {
             "fontWeight": "600",
+          },
+          false,
+          {
             "textAlign": "center",
           },
         ]

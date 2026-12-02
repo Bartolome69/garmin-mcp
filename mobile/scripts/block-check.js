@@ -21,7 +21,7 @@
 //     week target at least 44 px square that returns to this week.
 //
 // At 360 and 390 pt wide, in the browser's own text size and at twice that (the words are zoomed by
-// text-check.js's mechanism), in dark and light. An approximation of a phone (the web uses the
+// text-check.js's mechanism), dark only. An approximation of a phone (the web uses the
 // browser's system font), not a replacement for checking on one: docs/native-app/WALKTHROUGHS.md.
 //
 //   npm run layout:block   (exports the web build with sample data, then runs this)
@@ -38,7 +38,7 @@ const ROOT = path.resolve(process.argv[2] || 'dist');
 const SHOTS = process.argv[3];
 const H = 844;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.json': 'application/json' };
-const ACCENT = { dark: 'rgb(255, 138, 61)', light: 'rgb(176, 79, 10)' };
+const ACCENT = { dark: 'rgb(255, 138, 61)' };
 
 // rows: the legend's rows (4 phases, or 1 for a plan that names no phase); peak: the peak marks; race: the race day's line;
 // scale2: also at twice the text size (CSS zoom on the text, a stand-in for the phone's font scale: the real one is the
@@ -160,10 +160,9 @@ const pick = (id) => `[data-testid="${id}"]`;
   let failed = 0;
   const check = (ok, words) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${words}`); if (!ok) failed++; };
 
-  // [zone, scheme, width, scale]: London at both widths and both sizes in dark; light, and Auckland, at the narrow phone.
+  // [zone, scheme, width, scale]: London at both widths and both sizes; Auckland at the narrow phone (dark only).
   const RUNS = [
     ...[360, 390].flatMap((w) => [1, 2].map((s) => ({ zone: 'Europe/London', scheme: 'dark', width: w, scale: s }))),
-    { zone: 'Europe/London', scheme: 'light', width: 360, scale: 1 },
     { zone: 'Pacific/Auckland', scheme: 'dark', width: 360, scale: 1 },
   ];
   for (const run of RUNS) {

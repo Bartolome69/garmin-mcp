@@ -1,7 +1,7 @@
 # New week from the Coach (diff) · ios
 # /coach/new-week?id=
 
-## light · 100% · Coach on | light · 200% · Coach on | dark · 100% · Coach on | dark · 200% · Coach on
+## dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 0
 accent buttons: 1
 sample data strip: shown

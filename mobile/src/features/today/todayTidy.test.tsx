@@ -88,7 +88,7 @@ describe(`The share icon on the next-run card on ${os}`, () => {
       const { toJSON } = await draw(PUSH_DAY, {});
       expect(rest().backgroundColor).toBe('transparent');
       expect(rest().borderWidth).toBeUndefined();
-      expect((await held()).backgroundColor).toBe(derived.band);
+      expect((await held()).backgroundColor).toBe(derived.pressed);
       const drawn = JSON.stringify(nodes(toJSON()).find((n) => n.props?.testID === 'share-run'));
       expect(drawn).toContain(colors.text2);
       expect(drawn).not.toContain(colors.accent);

@@ -47,7 +47,7 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
           style={
             {
               "alignItems": "center",
-              "backgroundColor": "#2C2B28",
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
               "borderRadius": 10,
               "height": 40,
               "justifyContent": "center",
@@ -68,8 +68,8 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                 "width": 17,
               }
             }
-            tint={4293059035}
-            tintColor="#E2E1DB"
+            tint={4291084987}
+            tintColor="#C4C2BB"
             type="monochrome"
           />
         </View>
@@ -99,12 +99,15 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 17,
-                    "fontWeight": "600",
+                    "fontSize": 15,
+                    "fontWeight": "400",
                     "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
+                  },
+                  {
+                    "fontWeight": "600",
                   },
                   false,
                   undefined,
@@ -144,11 +147,14 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
                       "color": "#8CC08F",
                     },
+                    false,
                     false,
                     {
                       "fontWeight": "700",
@@ -165,12 +171,15 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
             style={
               [
                 {
-                  "fontSize": 13,
-                  "lineHeight": 18,
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -229,11 +238,14 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -276,11 +288,14 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -323,11 +338,14 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -364,7 +382,7 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
           style={
             {
               "alignItems": "center",
-              "backgroundColor": "#2C2B28",
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
               "borderRadius": 10,
               "height": 40,
               "justifyContent": "center",
@@ -385,8 +403,8 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                 "width": 17,
               }
             }
-            tint={4293059035}
-            tintColor="#E2E1DB"
+            tint={4291084987}
+            tintColor="#C4C2BB"
             type="monochrome"
           />
         </View>
@@ -416,12 +434,15 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 17,
-                    "fontWeight": "600",
+                    "fontSize": 15,
+                    "fontWeight": "400",
                     "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
+                  },
+                  {
+                    "fontWeight": "600",
                   },
                   false,
                   undefined,
@@ -445,7 +466,7 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               <View
                 style={
                   {
-                    "backgroundColor": "#74A3DB",
+                    "backgroundColor": "#7FA8E0",
                     "bottom": 0,
                     "left": 0,
                     "opacity": 0.18,
@@ -461,11 +482,14 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     false,
                     {
                       "fontWeight": "700",
@@ -508,12 +532,15 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 13,
-                    "lineHeight": 18,
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
                   },
                   {
                     "color": "#E8C35F",
                   },
+                  false,
                   false,
                   {
                     "flexShrink": 1,
@@ -562,15 +589,15 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#A6A59F",
-                "borderRadius": 999,
+                "borderColor": "#9A9892",
+                "borderRadius": 12,
                 "borderWidth": 1,
                 "flexBasis": "auto",
                 "flexDirection": "row",
                 "flexGrow": 0,
                 "gap": 6,
                 "justifyContent": "center",
-                "minHeight": 44,
+                "minHeight": 48,
                 "opacity": 1,
                 "paddingHorizontal": 14,
               },
@@ -585,14 +612,17 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               [
                 {
                   "fontSize": 15,
-                  "lineHeight": 20,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
-                false,
                 {
                   "fontWeight": "600",
+                },
+                false,
+                {
                   "textAlign": "center",
                 },
               ]
@@ -646,11 +676,14 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -683,8 +716,8 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                 "width": 17,
               }
             }
-            tint={4289111455}
-            tintColor="#A6A59F"
+            tint={4288321682}
+            tintColor="#9A9892"
             type="monochrome"
           />
           <Text
@@ -693,11 +726,14 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "textDecorationLine": "line-through",
@@ -732,8 +768,8 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                 "width": 17,
               }
             }
-            tint={4289111455}
-            tintColor="#A6A59F"
+            tint={4288321682}
+            tintColor="#9A9892"
             type="monochrome"
           />
           <Text
@@ -742,11 +778,14 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "textDecorationLine": "line-through",
@@ -785,7 +824,7 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
           style={
             {
               "alignItems": "center",
-              "backgroundColor": "#2C2B28",
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
               "borderRadius": 10,
               "height": 40,
               "justifyContent": "center",
@@ -806,8 +845,8 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                 "width": 17,
               }
             }
-            tint={4293059035}
-            tintColor="#E2E1DB"
+            tint={4291084987}
+            tintColor="#C4C2BB"
             type="monochrome"
           />
         </View>
@@ -837,12 +876,15 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               style={
                 [
                   {
-                    "fontSize": 17,
-                    "fontWeight": "600",
+                    "fontSize": 15,
+                    "fontWeight": "400",
                     "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
+                  },
+                  {
+                    "fontWeight": "600",
                   },
                   false,
                   undefined,
@@ -866,7 +908,7 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               <View
                 style={
                   {
-                    "backgroundColor": "#74A3DB",
+                    "backgroundColor": "#7FA8E0",
                     "bottom": 0,
                     "left": 0,
                     "opacity": 0.18,
@@ -882,11 +924,14 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                   [
                     {
                       "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     false,
                     {
                       "fontWeight": "700",
@@ -903,12 +948,15 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
             style={
               [
                 {
-                  "fontSize": 13,
-                  "lineHeight": 18,
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -967,11 +1015,14 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1014,11 +1065,14 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1051,8 +1105,8 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                 "width": 17,
               }
             }
-            tint={4289111455}
-            tintColor="#A6A59F"
+            tint={4288321682}
+            tintColor="#9A9892"
             type="monochrome"
           />
           <Text
@@ -1061,11 +1115,14 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "textDecorationLine": "line-through",
@@ -1161,12 +1218,14 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 17,
+                      "fontSize": 15,
+                      "fontWeight": "400",
                       "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -1179,12 +1238,15 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 13,
-                      "lineHeight": 18,
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
+                      "lineHeight": 16,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#9A9892",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -1206,8 +1268,8 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                   "width": 17,
                 }
               }
-              tint={4289111455}
-              tintColor="#A6A59F"
+              tint={4288321682}
+              tintColor="#9A9892"
               type="monochrome"
             />
           </View>
@@ -1249,12 +1311,14 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 17,
+                      "fontSize": 15,
+                      "fontWeight": "400",
                       "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -1267,12 +1331,15 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 13,
-                      "lineHeight": 18,
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
+                      "lineHeight": 16,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#9A9892",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -1317,15 +1384,15 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                   {
                     "alignItems": "center",
                     "backgroundColor": "transparent",
-                    "borderColor": "#A6A59F",
-                    "borderRadius": 999,
+                    "borderColor": "#9A9892",
+                    "borderRadius": 12,
                     "borderWidth": 1,
                     "flexBasis": "auto",
                     "flexDirection": "row",
                     "flexGrow": 0,
                     "gap": 6,
                     "justifyContent": "center",
-                    "minHeight": 44,
+                    "minHeight": 48,
                     "opacity": 1,
                     "paddingHorizontal": 14,
                   },
@@ -1340,14 +1407,17 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                   [
                     {
                       "fontSize": 15,
-                      "lineHeight": 20,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
-                    false,
                     {
                       "fontWeight": "600",
+                    },
+                    false,
+                    {
                       "textAlign": "center",
                     },
                   ]
@@ -1395,12 +1465,14 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 17,
+                      "fontSize": 15,
+                      "fontWeight": "400",
                       "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     false,
                     undefined,
                   ]
@@ -1445,15 +1517,15 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                   {
                     "alignItems": "center",
                     "backgroundColor": "transparent",
-                    "borderColor": "#A6A59F",
-                    "borderRadius": 999,
+                    "borderColor": "#9A9892",
+                    "borderRadius": 12,
                     "borderWidth": 1,
                     "flexBasis": "auto",
                     "flexDirection": "row",
                     "flexGrow": 0,
                     "gap": 6,
                     "justifyContent": "center",
-                    "minHeight": 44,
+                    "minHeight": 48,
                     "opacity": 1,
                     "paddingHorizontal": 14,
                   },
@@ -1468,14 +1540,17 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
                   [
                     {
                       "fontSize": 15,
-                      "lineHeight": 20,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
-                    false,
                     {
                       "fontWeight": "600",
+                    },
+                    false,
+                    {
                       "textAlign": "center",
                     },
                   ]
@@ -1542,12 +1617,15 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
           style={
             [
               {
-                "fontSize": 13,
-                "lineHeight": 18,
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
               },
               {
                 "color": "#F4F3EE",
               },
+              false,
               false,
               {
                 "textDecorationLine": "underline",
@@ -1602,12 +1680,15 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
           style={
             [
               {
-                "fontSize": 13,
-                "lineHeight": 18,
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
               },
               {
                 "color": "#F4F3EE",
               },
+              false,
               false,
               {
                 "textDecorationLine": "underline",
@@ -1624,12 +1705,15 @@ exports[`snapshot: Connections on ios: connections-ios 1`] = `
       style={
         [
           {
-            "fontSize": 13,
-            "lineHeight": 18,
+            "fontSize": 12,
+            "fontWeight": "500",
+            "letterSpacing": 0.24,
+            "lineHeight": 16,
           },
           {
-            "color": "#A6A59F",
+            "color": "#9A9892",
           },
+          false,
           false,
           undefined,
         ]
@@ -1667,12 +1751,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
       style={
         [
           {
-            "fontSize": 13,
-            "lineHeight": 18,
+            "fontSize": 12,
+            "fontWeight": "500",
+            "letterSpacing": 0.24,
+            "lineHeight": 16,
           },
           {
-            "color": "#A6A59F",
+            "color": "#9A9892",
           },
+          false,
           false,
           undefined,
         ]
@@ -1730,14 +1817,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#F4F3EE",
+                "color": "#9A9892",
               },
+              false,
               {
                 "fontVariant": [
                   "tabular-nums",
@@ -1765,12 +1853,14 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
             style={
               [
                 {
-                  "fontSize": 17,
+                  "fontSize": 15,
+                  "fontWeight": "400",
                   "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1783,12 +1873,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
             style={
               [
                 {
-                  "fontSize": 13,
-                  "lineHeight": 18,
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1833,8 +1926,8 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
                 "width": 17,
               }
             }
-            tint={4289111455}
-            tintColor="#A6A59F"
+            tint={4288321682}
+            tintColor="#9A9892"
             type="monochrome"
           />
         </View>
@@ -1882,14 +1975,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#F4F3EE",
+                "color": "#9A9892",
               },
+              false,
               {
                 "fontVariant": [
                   "tabular-nums",
@@ -1917,12 +2011,14 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
             style={
               [
                 {
-                  "fontSize": 17,
+                  "fontSize": 15,
+                  "fontWeight": "400",
                   "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1935,12 +2031,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
             style={
               [
                 {
-                  "fontSize": 13,
-                  "lineHeight": 18,
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -1985,8 +2084,8 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
                 "width": 17,
               }
             }
-            tint={4289111455}
-            tintColor="#A6A59F"
+            tint={4288321682}
+            tintColor="#9A9892"
             type="monochrome"
           />
         </View>
@@ -2030,14 +2129,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#F4F3EE",
+                "color": "#9A9892",
               },
+              false,
               {
                 "fontVariant": [
                   "tabular-nums",
@@ -2065,12 +2165,14 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
             style={
               [
                 {
-                  "fontSize": 17,
+                  "fontSize": 15,
+                  "fontWeight": "400",
                   "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -2083,12 +2185,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
             style={
               [
                 {
-                  "fontSize": 13,
-                  "lineHeight": 18,
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -2133,8 +2238,8 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
                 "width": 17,
               }
             }
-            tint={4289111455}
-            tintColor="#A6A59F"
+            tint={4288321682}
+            tintColor="#9A9892"
             type="monochrome"
           />
         </View>
@@ -2147,14 +2252,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
         [
           {
             "fontSize": 12,
-            "fontWeight": "600",
-            "letterSpacing": 0.6,
+            "fontWeight": "500",
+            "letterSpacing": 1,
             "lineHeight": 16,
             "textTransform": "uppercase",
           },
           {
-            "color": "#A6A59F",
+            "color": "#9A9892",
           },
+          false,
           false,
           {
             "marginTop": 6,
@@ -2169,11 +2275,9 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
         [
           {
             "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 8,
-            "padding": 14,
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
           },
           {
             "gap": 8,
@@ -2198,12 +2302,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
           style={
             [
               {
-                "fontSize": 17,
-                "fontWeight": "600",
+                "fontSize": 15,
+                "fontWeight": "400",
                 "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
+              },
+              {
+                "fontWeight": "600",
               },
               {
                 "fontVariant": [
@@ -2219,7 +2326,7 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#2C2B28",
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
               "borderRadius": 6,
               "justifyContent": "center",
               "minHeight": 22,
@@ -2234,11 +2341,14 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "fontWeight": "700",
@@ -2255,12 +2365,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
         style={
           [
             {
-              "fontSize": 13,
-              "lineHeight": 18,
+              "fontSize": 12,
+              "fontWeight": "500",
+              "letterSpacing": 0.24,
+              "lineHeight": 16,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             {
               "fontVariant": [
                 "tabular-nums",
@@ -2315,15 +2428,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#A6A59F",
-                "borderRadius": 999,
+                "borderColor": "#9A9892",
+                "borderRadius": 12,
                 "borderWidth": 1,
                 "flexBasis": "auto",
                 "flexDirection": "row",
                 "flexGrow": 0,
                 "gap": 6,
                 "justifyContent": "center",
-                "minHeight": 44,
+                "minHeight": 48,
                 "opacity": 1,
                 "paddingHorizontal": 14,
               },
@@ -2338,14 +2451,17 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
               [
                 {
                   "fontSize": 15,
-                  "lineHeight": 20,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
-                false,
                 {
                   "fontWeight": "600",
+                },
+                false,
+                {
                   "textAlign": "center",
                 },
               ]
@@ -2361,11 +2477,9 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
         [
           {
             "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 8,
-            "padding": 14,
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
           },
           {
             "gap": 8,
@@ -2390,12 +2504,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
           style={
             [
               {
-                "fontSize": 17,
-                "fontWeight": "600",
+                "fontSize": 15,
+                "fontWeight": "400",
                 "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
+              },
+              {
+                "fontWeight": "600",
               },
               {
                 "fontVariant": [
@@ -2411,7 +2528,7 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
         <View
           style={
             {
-              "backgroundColor": "#2C2B28",
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
               "borderRadius": 6,
               "justifyContent": "center",
               "minHeight": 22,
@@ -2426,11 +2543,14 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 {
                   "fontWeight": "700",
@@ -2447,12 +2567,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
         style={
           [
             {
-              "fontSize": 13,
-              "lineHeight": 18,
+              "fontSize": 12,
+              "fontWeight": "500",
+              "letterSpacing": 0.24,
+              "lineHeight": 16,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             {
               "fontVariant": [
                 "tabular-nums",
@@ -2507,15 +2630,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#A6A59F",
-                "borderRadius": 999,
+                "borderColor": "#9A9892",
+                "borderRadius": 12,
                 "borderWidth": 1,
                 "flexBasis": "auto",
                 "flexDirection": "row",
                 "flexGrow": 0,
                 "gap": 6,
                 "justifyContent": "center",
-                "minHeight": 44,
+                "minHeight": 48,
                 "opacity": 1,
                 "paddingHorizontal": 14,
               },
@@ -2530,14 +2653,17 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
               [
                 {
                   "fontSize": 15,
-                  "lineHeight": 20,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
-                false,
                 {
                   "fontWeight": "600",
+                },
+                false,
+                {
                   "textAlign": "center",
                 },
               ]
@@ -2609,8 +2735,8 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
             "width": 17,
           }
         }
-        tint={4289111455}
-        tintColor="#A6A59F"
+        tint={4288321682}
+        tintColor="#9A9892"
         type="monochrome"
       />
       <View
@@ -2625,12 +2751,14 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
           style={
             [
               {
-                "fontSize": 17,
+                "fontSize": 15,
+                "fontWeight": "400",
                 "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
               },
+              false,
               false,
               undefined,
             ]
@@ -2643,12 +2771,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
           style={
             [
               {
-                "fontSize": 13,
-                "lineHeight": 18,
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               undefined,
             ]
@@ -2662,12 +2793,15 @@ exports[`snapshot: Source priority on ios: priority-ios 1`] = `
         style={
           [
             {
-              "fontSize": 13,
-              "lineHeight": 18,
+              "fontSize": 12,
+              "fontWeight": "500",
+              "letterSpacing": 0.24,
+              "lineHeight": 16,
             },
             {
-              "color": "#A6A59F",
+              "color": "#9A9892",
             },
+            false,
             false,
             {
               "fontWeight": "600",

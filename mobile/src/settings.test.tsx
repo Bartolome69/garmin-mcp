@@ -1,4 +1,4 @@
-// You's settings (milestone 12): Sign out behind a confirm, the appearance override, the four
+// You's settings (milestone 12): Sign out behind a confirm, the four
 // notification kinds and their copy (Notifications boards; no "Missed"), and the sketched rows.
 import { describe, expect, it } from '@jest/globals';
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
@@ -93,20 +93,18 @@ describe('Sign out', () => {
   });
 });
 
-describe('appearance', () => {
-  it('the phone’s setting, light or dark, one selected', async () => {
-    await open('Appearance');
-    expect(screen.getByTestId('appearance-dark').props.accessibilityState).toMatchObject({ selected: true });
-    await fireEvent.press(screen.getByTestId('appearance-light'));
-    expect(screen.getByTestId('appearance-light').props.accessibilityState).toMatchObject({ selected: true });
-    expect(screen.getByTestId('appearance-dark').props.accessibilityState).toMatchObject({ selected: false });
+describe('dark only', () => {
+  it('there is no Appearance setting: the app is always dark', async () => {
+    await open('You');
+    expect(screen.queryByTestId('row-appearance')).toBeNull();
+    expect(screen.queryByText('Appearance')).toBeNull();
   });
 });
 
 describe('You lists every setting', () => {
-  it('Activities, units and zones, notifications, appearance, privacy, help, and the independence line', async () => {
+  it('Activities, units and zones, notifications, privacy, help, and the independence line', async () => {
     await open('You');
-    for (const id of ['row-activities', 'row-training', 'row-notifications', 'row-appearance', 'row-privacy', 'row-help']) expect(screen.getByTestId(id)).toBeTruthy();
+    for (const id of ['row-activities', 'row-training', 'row-notifications', 'row-privacy', 'row-help']) expect(screen.getByTestId(id)).toBeTruthy();
     expect(screen.getAllByText('Daash is independent and not endorsed by any watch maker.').length).toBeGreaterThan(0);
   });
 

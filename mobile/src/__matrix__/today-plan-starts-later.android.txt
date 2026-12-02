@@ -1,7 +1,7 @@
 # Today · plan starts later · android
 # /today
 
-## light · 100% · Coach on | dark · 100% · Coach on
+## dark · 100% · Coach on
 brand fills: 0
 sample data strip: shown
 red outside the primary: none
@@ -34,7 +34,7 @@ summary "Friday 4 December, rest day"
 summary "Saturday 5 December, rest day"
 summary "Sunday 6 December, rest day"
 
-## light · 100% · Coach off | dark · 100% · Coach off
+## dark · 100% · Coach off
 brand fills: 0
 sample data strip: shown
 red outside the primary: none
@@ -65,7 +65,7 @@ summary "Friday 4 December, rest day"
 summary "Saturday 5 December, rest day"
 summary "Sunday 6 December, rest day"
 
-## light · 200% · Coach on | dark · 200% · Coach on
+## dark · 200% · Coach on
 brand fills: 0
 sample data strip: shown
 red outside the primary: none
@@ -98,7 +98,7 @@ summary "Friday 4 December, rest day"
 summary "Saturday 5 December, rest day"
 summary "Sunday 6 December, rest day"
 
-## light · 200% · Coach off | dark · 200% · Coach off
+## dark · 200% · Coach off
 brand fills: 0
 sample data strip: shown
 red outside the primary: none

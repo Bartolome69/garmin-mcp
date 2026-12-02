@@ -8,7 +8,7 @@
 //
 // The page's date is pinned (pin-day.js, Europe/London), so the sample is dated the same on both sides. Today is shot on a day
 // the plan has an easy session (Wed 20 Jan 2027), where "Go as planned" is offered; the persona's usual day is a back-off day with
-// no primary. Dark theme, 390 wide at device scale 2 (light mode is checked by the Jest contrast tests). These are web exports with
+// no primary. Dark theme, 390 wide at device scale 2. These are web exports with
 // sample data (the browser's system font): not an Android device or an iPhone. The web build draws the Android layout (the FAB).
 // A step that cannot be reached on a build (a "before" with a different label) is skipped and said, never faked.
 

@@ -1,7 +1,7 @@
 # Coach memory · ios
 # /you/memory
 
-## light · 100% · Coach on | light · 200% · Coach on | dark · 100% · Coach on | dark · 200% · Coach on
+## dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 0
 sample data strip: shown
 red outside the primary: none
@@ -23,7 +23,7 @@ button "Add something to remember"
 button "Clear memory. Plan, runs and conversation stay"
 text "Daash doesn't give medical advice. If you're unwell or hurt, check with a doctor or physio."
 
-## light · 100% · Coach off | light · 200% · Coach off | dark · 100% · Coach off | dark · 200% · Coach off
+## dark · 100% · Coach off | dark · 200% · Coach off
 brand fills: 0
 sample data strip: shown
 red outside the primary: none

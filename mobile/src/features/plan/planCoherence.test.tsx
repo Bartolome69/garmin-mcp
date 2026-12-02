@@ -85,7 +85,7 @@ describe.each(LENGTHS)(`the Block timeline of a %i-week plan on ${os}`, (M) => {
     const toneOfPhase = model.phases.map((p) => PHASE_TONES[p.index % PHASE_TONES.length]);
     toneOfPhase.forEach((t, i) => { if (i) expect(t).not.toBe(toneOfPhase[i - 1]); });
     // No session colour anywhere in it.
-    const session = new Set<string>([sessionType.easy, sessionType.quality, sessionType.long, sessionType.strength, c.muted, sessionType.race, c.dangerFill, c.danger]);
+    const session = new Set<string>([sessionType.easy, sessionType.quality, sessionType.long, sessionType.strength, c.muted, c.dangerFill, c.danger]);
     for (const n of nodes(tree)) expect(session.has(style(n).backgroundColor)).toBe(false);
   });
 

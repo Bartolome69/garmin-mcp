@@ -55,7 +55,7 @@ function serve() {
   const browser = await chromium.launch();
   let failed = 0;
   for (const day of DAYS) {
-    for (const scheme of ['dark', 'light']) {
+    for (const scheme of ['dark']) {
       const page = await browser.newPage({ viewport: { width: W, height: H }, colorScheme: scheme, deviceScaleFactor: SHOTS ? 2 : 1, timezoneId: 'UTC' });
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));

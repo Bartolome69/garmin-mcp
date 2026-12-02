@@ -1,7 +1,7 @@
 # Coach · menu · ios
 # /coach/menu
 
-## light · 100% · Coach on | light · 200% · Coach on | dark · 100% · Coach on | dark · 200% · Coach on
+## dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 0 (behind the sheet: 0 on 1 screen)
 sample data strip: shown
 red outside the primary: none
