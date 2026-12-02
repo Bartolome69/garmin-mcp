@@ -48,7 +48,11 @@
     "bestSession": { "paceSeconds": 238, "title": "threshold reps", "w": -1, "d": 2 },
     "recap": { "text": "Training recap: 4 weeks, 172 km, 15 runs, longest 22 km." },
     "fitness": {
-      "easy": { "hr": 142, "easyShare": 84, "paces": [352, 351, 349, 350, 347, 346, 344, 345, 342, 341, 340, 341] }
+      "easy": { "hr": 142, "easyShare": 84, "paces": [352, 351, 349, 350, 347, 346, 344, 345, 342, 341, 340, 341] },
+      "quality": { "kinds": [
+        { "key": "threshold", "label": "Threshold", "reps": [[246, 167], [245, 166], [244, 166], [243, 165], [242, 165], [241, 164], [240, 164]] },
+        { "key": "intervals", "label": "Intervals", "reps": [[232, 172], [231, 171], [229, 171], [228, 170], [227, 170]] }
+      ] }
     },
     "records": [
       { "title": "Longest run since you connected", "value": "22.1 km", "w": -1, "d": 6 },

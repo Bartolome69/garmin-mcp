@@ -144,7 +144,7 @@ export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly
     estimate: estimateOf(plan, m, extras, before),
     tiles: tilesOf(plan, m, runs, today, extras, before, startDay),
     recap: extras?.recap ?? null,
-    fitness: fitnessOf(extras?.fitness),
+    fitness: fitnessOf(extras?.fitness, ranThisWeek(runs, today)),
     volume: volumeOf(plan, m, runs, today, before),
     records: extras?.records ?? [],
     empty: false,
@@ -222,7 +222,10 @@ function tilesOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: reado
   const dated = runs.filter(hasDate);
   if (m?.state === 'during' && week) {
     const sessions = week.days.flatMap((d) => d.sessions).filter((s) => s.type !== 'rest');
-    const doneKm = sessions.filter((s) => s.done).reduce((a, s) => a + (s.distanceKm ?? 0), 0);
+    // One "this week" figure on the screen: the km actually run, from the dated runs (the same sum as the Weekly
+    // volume chart's this-week bar); the plan's done sessions' distances only when no run carries a date.
+    const ran = weeklyDoneKm(runs, [thisMonday], today);
+    const doneKm = ran ? ran[0] : sessions.filter((s) => s.done).reduce((a, s) => a + (s.distanceKm ?? 0), 0);
     const planned = m.weekList[m.currentWeek - 1]?.km ?? null;
     if (planned != null) {
       tiles.push({ key: 'week', label: 'This week', value: km1(doneKm), of: `of ${km1(planned)}`, unit: 'km', sub: 'done of planned',
@@ -267,9 +270,16 @@ export const FITNESS_TABS: { key: FitnessTab; label: string }[] = [
   { key: 'easy', label: 'Easy' }, { key: 'quality', label: 'Quality' }, { key: 'long', label: 'Long runs' },
 ];
 
-function fitnessOf(f: Fitness | null | undefined): Fitness | null {
+/** Whether a run is dated in the week of `today` so far: null when the runs carry no dates (it cannot be told). */
+function ranThisWeek(runs: readonly DatedRun[], today: string): boolean | null {
+  if (!weeklyDoneKm(runs, [mondayOf(today)], today)) return null;
+  return runs.some((r) => hasDate(r) && r.date >= mondayOf(today) && r.date <= today);
+}
+
+/** `ran`: whether this week has a run yet. With none, a share of this week's easy-day time cannot exist, so it is left out. */
+function fitnessOf(f: Fitness | null | undefined, ran: boolean | null = null): Fitness | null {
   if (!f) return null;
-  const easy = f.easy && f.easy.points.length >= 2 ? f.easy : null;
+  const easy = f.easy && f.easy.points.length >= 2 ? (ran === false ? { ...f.easy, easyShare: null } : f.easy) : null;
   const kinds = (f.quality?.kinds ?? []).filter((k) => k.points.length >= 2);
   const long = f.long && f.long.weeks.length ? f.long : null;
   if (!easy && !kinds.length && !long) return null;

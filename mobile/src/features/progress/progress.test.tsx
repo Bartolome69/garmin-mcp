@@ -150,6 +150,15 @@ describe('Progress with sample data', () => {
     }
     expect(screen.queryByTestId('progress-sync')).toBeNull();
   });
+  it('says one "this week" figure: the Snapshot tile is the km run, the same as the Weekly volume chart\'s this-week bar', () => {
+    for (const day of [PINNED_TODAY, addDays(PINNED_TODAY, 2), addDays(PINNED_TODAY, 5)]) {
+      const vm = sample(day);
+      const now = vm.volume!.weeks.find((w) => w.current)!;
+      const tile = vm.tiles.find((t) => t.key === 'week')!;
+      expect(Number(tile.value)).toBeCloseTo(now.done, 1);
+    }
+  });
+
   it('labels every chart with its numbers', async () => {
     await draw(sample());
     expect(screen.getByTestId('goal-bar').props.accessibilityLabel).toMatch(/^Estimate 3:13, likely range 3:08 to 3:20, goal 3:15\.$/);
@@ -217,7 +226,22 @@ describe('first connect (the sample before week 1, 12 weeks imported)', () => {
     expect(vm.tiles.map((t) => t.label)).toEqual(['This week', 'Runs this week', 'Longest run', 'Best session this month']);
     await draw(vm);
     expect(screen.getByTestId('progress-sync')).toBeTruthy();
-    expect(screen.queryByTestId('fitness-tabs')).toBeNull();   // only the Easy tab has data: no control for one tab
+    // The imported weeks hold easy runs and threshold/interval reps: the control shows the kinds with data. Long
+    // runs are read against the plan's long runs, none of which has happened yet, so that tab waits for week 1.
+    expect(screen.getByTestId('fitness-tabs')).toBeTruthy();
+    expect(screen.getByLabelText('Quality')).toBeTruthy();
+    expect(screen.queryByLabelText('Long runs')).toBeNull();
+  });
+
+  it('says no share of easy-day time "this week" while this week has no run, and says it once one is in', () => {
+    const vm = sample(PLAN_STARTS_LATER);
+    expect(vm.tiles.find((t) => t.key === 'week')!.value).toBe('0');
+    expect(vm.fitness!.easy!.easyShare ?? null).toBeNull();
+    const d = sampleProgress(PLAN_STARTS_LATER, true);
+    const ran = [{ id: 'r', date: PLAN_STARTS_LATER, totalKm: 8, title: 'Run' }, ...d.runs];
+    expect(buildProgress({ plan: d.plan, runs: ran, today: PLAN_STARTS_LATER }).fitness!.easy!.easyShare).toBe(84);
+    // An older server whose runs carry no date: it cannot be told, so the server's own share stands.
+    expect(buildProgress({ plan: d.plan, runs: [], today: PLAN_STARTS_LATER }).fitness!.easy!.easyShare).toBe(84);
   });
 });
 

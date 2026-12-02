@@ -23,7 +23,7 @@ group "Recent quality sessions, supports the estimate. Threshold reps 3:56 to 3:
 group "Marathon readiness, holds it back. Last 8 weeks: 44 km a week, longest run 22 km. The estimate is held back by about 3 minutes until long runs reach 29 km."
 text "A race of 10 km or longer will update this."
 text "Worked out from your best recent races (older ones count less), threshold and marathon-pace reps against heart rate, and the last 8 weeks of volume and long runs. Not a promise."
-group "This week, 40.4 of 70 kilometres done of planned"
+group "This week, 28.4 of 70 kilometres done of planned"
 group "Sessions, 4 of 6 done of planned"
 group "Longest run this block, 22.1 kilometres, 17 Jan"
 group "Best session this month, 3:41 per kilometre, Intervals 5 × 1 km, 13 Jan"
