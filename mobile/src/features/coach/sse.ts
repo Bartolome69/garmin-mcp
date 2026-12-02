@@ -71,9 +71,9 @@ export function createSseParser() {
  */
 export const ERROR_WORDS: Record<string, string> = {
   timeout: 'That took too long. Try again?',
-  provider: 'The Coach isn’t answering right now. Try again in a minute.',
-  config: 'The Coach isn’t set up yet.',
-  bad_request: 'The Coach couldn’t take that message. Try rewording it.',
+  provider: 'The coach isn’t answering right now. Try again in a minute.',
+  config: 'The coach isn’t set up yet.',
+  bad_request: 'The coach couldn’t take that message. Try rewording it.',
   internal: 'Something went wrong on our side. Try again.',
 };
 

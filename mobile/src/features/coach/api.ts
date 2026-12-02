@@ -43,7 +43,7 @@ export interface CoachApi {
 
 /** The server says this person has no Coach (the same 404 as an unknown route). */
 export class CoachUnavailable extends ApiError {
-  constructor() { super('The Coach isn’t available on this account.', 404, false); }
+  constructor() { super('The coach isn’t available on this account.', 404, false); }
 }
 
 type StreamBody = { getReader(): { read(): Promise<{ done: boolean; value?: Uint8Array | string }> } };

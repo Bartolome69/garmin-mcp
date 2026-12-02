@@ -38,11 +38,11 @@ export function MenuSheet({ memoryCount, actions }: {
   return (
     <View testID="coach-menu" style={{ padding: 20, gap: 12 }}>
       <Text variant="t20" accessibilityRole="header">One conversation</Text>
-      <Text variant="t12" tone="muted">The Coach keeps one running conversation with you. Questions from a run or a session land here too, tagged so you can find them.</Text>
+      <Text variant="t12" tone="muted">The coach keeps one running conversation with you. Questions from a run or a session land here too, tagged so you can find them.</Text>
       <List>
         <Row first testID="menu-search" icon="search" title="Search the conversation" sub="Find anything you asked" onPress={actions.search} />
         <Row first={false} testID="menu-filter" icon="link" title="Filter by run or session" sub="Questions tagged to a run or session" onPress={actions.filter} />
-        <Row first={false} testID="menu-memory" icon="info" title="Memory" sub={`${memoryCount} thing${memoryCount === 1 ? '' : 's'} the Coach keeps in mind`} onPress={actions.memory} />
+        <Row first={false} testID="menu-memory" icon="info" title="Memory" sub={`${memoryCount} thing${memoryCount === 1 ? '' : 's'} the coach keeps in mind`} onPress={actions.memory} />
         <Row first={false} testID="menu-clear" icon="close" title="Clear conversation" sub="Memory and your plan stay" onPress={actions.clear} />
       </List>
       <Button label="Close" onPress={actions.close} />
