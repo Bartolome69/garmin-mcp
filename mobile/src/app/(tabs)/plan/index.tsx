@@ -1,12 +1,12 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 
 import { freshness } from '../../../data/freshness';
 import { sampleData } from '../../../data/sample';
 import { sampleShownWeek } from '../../../features/sample/planVM';
 import { EmptyPlan } from '../../../features/plan/EmptyPlan';
-import { findSession, trimWeek } from '../../../features/plan/model';
+import { findSession } from '../../../features/plan/model';
 import { proposalWords } from '../../../features/plan/moves';
 import { usePlan } from '../../../features/plan/PlanProvider';
 import type { PlanTab } from '../../../features/plan/PlanTabs';
@@ -77,16 +77,6 @@ export default function PlanScreen() {
         // Week's primary and Block's coach line; only with the coach on.
         askCoach: flags.coach_enabled ? () => router.push({ pathname: '/coach', params: { draft: 'About my plan this week: ' } }) : undefined,
         refresh: plan.refresh,
-        trim: async () => {
-          const week = trimWeek(vm.trends.load.weeks);
-          if (!week) return;
-          try {
-            const p = await watch.propose({ kind: 'trim', week: week.starts });
-            router.push({ pathname: '/plan/new-week', params: { id: p.id } });
-          } catch (err) {
-            Alert.alert('Couldn’t work out the trim', err instanceof Error ? err.message : 'Try again in a moment.');
-          }
-        },
         change: () => router.push('/plan/life'),
       }}
     />

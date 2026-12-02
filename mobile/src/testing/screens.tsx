@@ -134,8 +134,8 @@ export type ScreenCase = {
   primaryWithCoach?: boolean;
   /** Only with the Coach on (the Coach tab's own screens). */
   coachOnly?: boolean;
-  /** A part of the screen that isn't a route of its own: Plan's Block or Trends. */
-  tab?: 'Block' | 'Trends';
+  /** A part of the screen that isn't a route of its own: Plan's Block. */
+  tab?: 'Block';
   /** How the server answers Today's and Plan's sources (state cases; src/matrix/states.test.tsx mocks them). */
   data?: DataMode;
   /** The Coach's server for this case (state cases: empty, offline, streaming). */
@@ -171,7 +171,6 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Progress · quality open', route: '(tabs)/progress/index', url: '/progress?open=quality', id: 'quality-detail' },
   { name: 'Plan · Week', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', primary: 'accent' },
   { name: 'Plan · Block', route: '(tabs)/plan/index', url: '/plan', id: 'block', tab: 'Block' },
-  { name: 'Plan · Trends', route: '(tabs)/plan/index', url: '/plan', id: 'trends', tab: 'Trends' },
   { name: 'Session detail', route: '(tabs)/plan/session/[id]', url: `/plan/session/${SAMPLE_IDS.nextTempo}`, id: 'session', primary: 'accent' },
   // Today's week strip opens a planned day by its date: the plan stack finds the session and hands over to its detail.
   { name: 'Session detail (a planned day)', route: '(tabs)/plan/day', url: `/plan/day?date=${addDays(PINNED_TODAY, 11)}`, id: 'session', primary: 'accent' },
@@ -259,8 +258,8 @@ export const STATE_SCREENS: ScreenCase[] = [
     } },
 ];
 
-/** Plan's Week / Block / Trends: the segmented control's tabs (the same on both platforms). */
-export async function selectPlanTab(t: 'Week' | 'Block' | 'Trends') {
+/** Plan's Week / Block: the segmented control's tabs (the same on both platforms). */
+export async function selectPlanTab(t: 'Week' | 'Block') {
   await screen.findByTestId('plan-tabs');
   await fireEvent.press(screen.getByTestId(`plan-tab-${t}`));
 }

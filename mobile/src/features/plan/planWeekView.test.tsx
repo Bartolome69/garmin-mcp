@@ -36,7 +36,7 @@ const MON = (n: number) => mondayOfWeek(plan, n);
 const model = planModel(plan, vm.today);
 const actions = (): PlanActions => ({
   open: jest.fn(), move: jest.fn(), moveAnyway: jest.fn(), keep: jest.fn(), undo: jest.fn(), review: jest.fn(),
-  life: jest.fn(), newWorkout: jest.fn(), refresh: jest.fn(), trim: jest.fn(), change: jest.fn(),
+  life: jest.fn(), newWorkout: jest.fn(), refresh: jest.fn(), change: jest.fn(),
 });
 const style = (el: { props: { style?: unknown } }) => (StyleSheet.flatten(el.props.style as object) ?? {}) as Record<string, any>;
 

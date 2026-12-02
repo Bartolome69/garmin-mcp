@@ -162,13 +162,9 @@ describe('a phone showing the sample signs in', () => {
     expect(screen.queryAllByTestId('sample-data')).toEqual([]);
     await selectPlanTab('Block');
     await waitFor(() => expect(tree()).toContain('Berlin Marathon · 16 weeks'));
-    for (const tab of ['Block', 'Trends', 'Week'] as const) {
+    for (const tab of ['Block', 'Week'] as const) {
       await selectPlanTab(tab);
       for (const marker of SAMPLE_MARKERS) expect(tree()).not.toContain(marker);
-      if (tab === 'Trends') {
-        await waitFor(() => expect(tree()).toContain('3:42'));
-        expect(tree()).not.toContain('3:20');
-      }
     }
 
     // The Coach and the watch are the account's: the server's Coach, the server's transport.

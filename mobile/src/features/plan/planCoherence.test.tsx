@@ -27,7 +27,7 @@ import type { PlanSummary } from './summary';
 const os = Platform.OS;
 const actions = (): PlanActions => ({
   open: jest.fn(), move: jest.fn(), moveAnyway: jest.fn(), keep: jest.fn(), undo: jest.fn(), review: jest.fn(),
-  life: jest.fn(), newWorkout: jest.fn(), refresh: jest.fn(), trim: jest.fn(), change: jest.fn(),
+  life: jest.fn(), newWorkout: jest.fn(), refresh: jest.fn(), change: jest.fn(),
 });
 
 type Node = { type: string; props: Record<string, any>; children: (Node | string)[] | null };

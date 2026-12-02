@@ -11,7 +11,6 @@ cut to lines: none
 header "Plan"
 tab "Week" [selected]
 tab "Block"
-tab "Trends"
 header "Week 7 of 20, Build"
 text "18 to 24 Jan"
 button "Previous week"
@@ -54,7 +53,6 @@ cut to lines: none
 header "Plan"
 tab "Week" [selected]
 tab "Block"
-tab "Trends"
 header "Week 7 of 20, Build"
 text "18 to 24 Jan"
 button "Previous week"

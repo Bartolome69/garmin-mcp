@@ -10,7 +10,6 @@ cut to lines: none
 header "Plan"
 tab "Week"
 tab "Block" [selected]
-tab "Trends"
 header "London Marathon · 20 weeks"
 text "This week, Week 7 of 20"
 text "Race day · Sun 25 Apr"
@@ -44,7 +43,6 @@ cut to lines: none
 header "Plan"
 tab "Week"
 tab "Block" [selected]
-tab "Trends"
 header "London Marathon · 20 weeks"
 text "This week, Week 7 of 20"
 text "Race day · Sun 25 Apr"

@@ -1,5 +1,5 @@
 // The full snapshot matrix (build prompt, section 13; milestone 12): every screen (and
-// Plan's Block and Trends, and the loading, offline, expired, empty and streaming states in
+// Plan's Block, and the loading, offline, expired, empty and streaming states in
 // STATE_SCREENS) ×
 // {dark} × {iOS, Android: this suite runs once per Jest project} × {100%, 200% text}
 // × {Coach on, Coach off}. Each cell is snapshotted as what a screen reader finds (role,

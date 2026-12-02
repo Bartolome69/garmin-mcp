@@ -8,8 +8,7 @@ import { DEFAULT_FLAGS } from '../../flags/flags';
 import { FlagsProvider } from '../../flags/FlagsProvider';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/calm';
-import { PERSONA_PLAN, PERSONA_PLAN_COACH, PERSONA_PLAN_TREND } from '../../testing/persona/plan';
-import { samplePlanVM } from '../sample/planVM';
+import { PERSONA_PLAN, PERSONA_PLAN_COACH } from '../../testing/persona/plan';
 import { findSession, numbersOf, weekIndexOf, type PlanVM } from './model';
 import { PlanProvider, usePlan } from './PlanProvider';
 import type { PlanTab } from './PlanTabs';
@@ -23,7 +22,7 @@ import { WatchProvider } from '../watch/WatchProvider';
 const os = Platform.OS;
 const actions = (): PlanActions => ({
   open: jest.fn(), move: jest.fn(), moveAnyway: jest.fn(), keep: jest.fn(), undo: jest.fn(), review: jest.fn(),
-  life: jest.fn(), newWorkout: jest.fn(), refresh: jest.fn(), trim: jest.fn(), change: jest.fn(),
+  life: jest.fn(), newWorkout: jest.fn(), refresh: jest.fn(), change: jest.fn(),
 });
 
 async function draw(vm: PlanVM, { tab = 'Week' as PlanTab, brand = true, coach = false,
@@ -127,9 +126,9 @@ describe.each(['dark'] as const)(`Plan · Week on ${os}, %s`, (scheme) => {
 });
 
 describe(`Plan on ${os}: the controls`, () => {
-  it('the design\'s segmented control for Week / Block / Trends, and "New workout" beside "Life happened"', async () => {
+  it('the design\'s segmented control for Week / Block, and "New workout" beside "Life happened"', async () => {
     const { a } = await draw(PERSONA_PLAN);
-    expect(screen.getAllByRole('tab').map((t) => within(t).getByText(/./).props.children)).toEqual(['Week', 'Block', 'Trends']);
+    expect(screen.getAllByRole('tab').map((t) => within(t).getByText(/./).props.children)).toEqual(['Week', 'Block']);
     expect(screen.getByRole('tab', { selected: true })).toBe(screen.getByTestId('plan-tab-Week'));
     expect(screen.queryByTestId('fab-New workout')).toBeNull();
     await fireEvent.press(screen.getByTestId('button-New workout'));
@@ -302,7 +301,7 @@ describe(`Moving a session on ${os}`, () => {
   });
 });
 
-describe(`Plan · Block and Trends on ${os}`, () => {
+describe(`Plan · Block on ${os}`, () => {
   it('Block: the title, the weekly km chart of every week, and the phases', async () => {
     const { toJSON } = await draw(PERSONA_PLAN, { tab: 'Block' });
     expect(screen.getByTestId('block-title').props.children).toMatch(/ · 25 weeks$/);
@@ -316,28 +315,6 @@ describe(`Plan · Block and Trends on ${os}`, () => {
     for (const c of [colors.danger, colors.dangerFill, colors.good, colors.warn]) expect(fills.has(processColor(c))).toBe(false);
   });
 
-  it('Trends: load chart with the band, the week over it in warning with "Trim week 7", and the prediction; no trend card without a trend, and nothing locked', async () => {
-    const { a } = await draw(PERSONA_PLAN, { tab: 'Trends' });
-    expect(screen.getByLabelText(/Week 7 is above the band\.$/)).toBeTruthy();
-    // react-native-svg hands the native side processed colours.
-    const paint = (c: string) => ({ type: 0, payload: processColor(c) });
-    const bar = (starts: string) => screen.getByTestId(`load-${starts}`).props;
-    expect(bar('2026-12-14').fill).toEqual(paint(colors.warn));
-    expect(bar('2026-12-07').fill).toBeFalsy(); // planned: no fill,
-    expect(bar('2026-12-07').stroke).toEqual(paint(colors.text)); // a dashed outline
-    expect(bar('2026-12-07').strokeDasharray).toBeTruthy();
-    expect(bar('2026-11-16').fill).toEqual(paint(colors.text)); // done: solid
-    expect(screen.getByText('Week 7 is 18% above your target band.')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('trim'));
-    expect(a.trim).toHaveBeenCalled();
-    // The two times are the plan object's, the same words as the reveal and Today (3:20, the seconds dropped).
-    expect(screen.getByText('3:20')).toBeTruthy();
-    expect(screen.getByText('Predicted London time')).toBeTruthy();
-    expect(screen.queryByTestId('trend')).toBeNull();
-    expect(screen.queryByTestId('trend-locked')).toBeNull();
-    expect(screen.queryByTestId('see-plus')).toBeNull();
-  });
-
   it('Block: no Plus row, no lock, no "Change the plan" button; "Open week N" is offered', async () => {
     await draw(PERSONA_PLAN, { tab: 'Block' });
     expect(screen.queryByTestId('plan-styles')).toBeNull();
@@ -346,11 +323,6 @@ describe(`Plan · Block and Trends on ${os}`, () => {
     expect(screen.getByTestId('block-open-week')).toHaveTextContent('Open week 4', { exact: false });
   });
 
-  it('Trends with a trend: the card is there for everyone, with the race-day projection', async () => {
-    await draw(PERSONA_PLAN_TREND, { tab: 'Trends' });
-    expect(screen.getByTestId('trend')).toBeTruthy();
-    expect(screen.getByLabelText('Predicted time over 12 weeks, from Sep 3:27 to 3:20:40 now. Race day · 3:14 if on plan.')).toBeTruthy();
-  });
 });
 
 describe(`Session detail on ${os}`, () => {
@@ -429,7 +401,7 @@ it('Coach on and off: every number on Plan is the same', async () => {
   expect(texts(on.toJSON())).toEqual(texts(off.toJSON()));
 });
 
-describe.each(['Week', 'Block', 'Trends'] as const)(`snapshot on ${os}`, (tab) => {
+describe.each(['Week', 'Block'] as const)(`snapshot on ${os}`, (tab) => {
   it(tab, async () => {
     const { toJSON } = await draw(PERSONA_PLAN, { tab });
     expect(toJSON()).toMatchSnapshot(`plan-${tab}-${os}`);
@@ -439,47 +411,6 @@ describe.each(['Week', 'Block', 'Trends'] as const)(`snapshot on ${os}`, (tab) =
 it(`snapshot: session detail on ${os}`, async () => {
   const { toJSON } = await drawSession('2026-12-02-intervals');
   expect(toJSON()).toMatchSnapshot(`session-${os}`);
-});
-
-describe(`"Trim week N" is for the runner's own edits, on ${os}`, () => {
-  type Week = PlanVM['trends']['load']['weeks'][number];
-  const weeks = (edit: (w: Week) => Week): PlanVM => ({
-    ...PERSONA_PLAN, trends: { ...PERSONA_PLAN.trends, load: { ...PERSONA_PLAN.trends.load, weeks: PERSONA_PLAN.trends.load.weeks.map(edit) } } });
-
-  it('a week over its band that the runner changed: the warning, its colour and Trim', async () => {
-    const vm = weeks((w) => ({ ...w, edited: w.number === 7 }));
-    const { a } = await draw(vm, { tab: 'Trends' });
-    expect(screen.getByTestId('load-warning')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('trim'));
-    expect(a.trim).toHaveBeenCalled();
-    expect(screen.getByLabelText(/Week 7 is above the band\.$/)).toBeTruthy();
-  });
-
-  it('the same week when the runner did not change it: no warning, no Trim, and not drawn as over', async () => {
-    await draw(weeks((w) => ({ ...w, edited: false })), { tab: 'Trends' });
-    expect(screen.queryByTestId('load-warning')).toBeNull();
-    expect(screen.queryByTestId('trim')).toBeNull();
-    expect(screen.queryByLabelText(/above the band/)).toBeNull();
-    const paint = (c: string) => ({ type: 0, payload: processColor(c) });
-    // A planned week is an outline in the text colour; over the band it would be filled in warning.
-    const bar = screen.getByTestId('load-2026-12-14').props;
-    expect(bar.fill).toBeFalsy();
-    expect(bar.stroke).toEqual(paint(colors.text));
-  });
-
-  it('a server that doesn\'t say which weeks were edited: its own Trim stands', async () => {
-    await draw(PERSONA_PLAN, { tab: 'Trends' });
-    expect(screen.getByTestId('trim')).toBeTruthy();
-  });
-
-  it('the sample plan, which nobody has edited, never warns about itself', async () => {
-    for (const day of ['2026-11-30', '2027-01-22', '2027-04-19']) {
-      await draw(samplePlanVM(day, false), { tab: 'Trends' });
-      expect(screen.queryByTestId('load-warning')).toBeNull();
-      expect(screen.queryByTestId('trim')).toBeNull();
-      await screen.unmount();
-    }
-  });
 });
 
 describe(`Block on ${os}`, () => {

@@ -13,6 +13,7 @@ import { PINNED_TODAY } from '../../testing/sample';
 const PLAN_STARTS_LATER = '2026-11-30';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { MIN_TOUCH } from '../../ui/Button';
+import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { samplePlanVM } from '../sample/planVM';
 import {
   buildProgress, driftLine, easyHeadline, longHeadline, qualityHeadline, type PlanWithProgress, type ProgressVM, type RaceEstimate,
@@ -217,5 +218,43 @@ describe('first connect (the sample before week 1, 12 weeks imported)', () => {
     await draw(vm);
     expect(screen.getByTestId('progress-sync')).toBeTruthy();
     expect(screen.queryByTestId('fitness-tabs')).toBeNull();   // only the Easy tab has data: no control for one tab
+  });
+});
+
+// Moved from Plan · Trends: "Trim week N" under Weekly volume is for the runner's own changes only.
+describe('"Trim week N" is for the runner\'s own changes', () => {
+  type Week = PlanWithProgress['trends']['load']['weeks'][number];
+  const runs = () => sampleHistory(PINNED_TODAY);
+  const withWeeks = (edit: (w: Week) => Week, base: PlanWithProgress = PERSONA_PLAN as PlanWithProgress): PlanWithProgress => ({
+    ...base, trends: { ...base.trends, load: { ...base.trends.load, weeks: base.trends.load.weeks.map(edit) } } });
+  const volume = (plan: PlanWithProgress) => buildProgress({ plan, runs: runs(), today: PINNED_TODAY }).volume!;
+
+  it('a week over its band that the runner changed: the warning and Trim, which calls the action', async () => {
+    const plan = withWeeks((w) => ({ ...w, edited: w.number === 7 }));
+    const v = volume(plan);
+    expect(v.warning).toBeTruthy();
+    expect(v.trim).toMatch(/^Trim week 7/);
+    const trim = jest.fn();
+    await draw(buildProgress({ plan, runs: runs(), today: PINNED_TODAY }), 'long', { trim });
+    await fireEvent.press(screen.getByTestId('trim'));
+    expect(trim).toHaveBeenCalled();
+  });
+
+  it('the same week when the runner did not change it: no warning, no Trim', () => {
+    const v = volume(withWeeks((w) => ({ ...w, edited: false })));
+    expect(v.warning).toBeNull();
+    expect(v.trim).toBeNull();
+  });
+
+  it('a server that does not say which weeks were changed: its own Trim stands', () => {
+    expect(volume(PERSONA_PLAN as PlanWithProgress).trim).toBeTruthy();
+  });
+
+  it('the sample plan, which nobody has changed, never warns about itself', () => {
+    for (const day of ['2026-11-30', '2027-01-22', '2027-04-19']) {
+      const v = buildProgress({ plan: samplePlanVM(day, false) as PlanWithProgress, runs: sampleHistory(day), today: day }).volume;
+      expect(v?.warning ?? null).toBeNull();
+      expect(v?.trim ?? null).toBeNull();
+    }
   });
 });

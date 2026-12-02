@@ -1,4 +1,4 @@
-// One plan, four surfaces. The onboarding reveal, Block, Trends and Today show the same weeks,
+// One plan, four surfaces. The onboarding reveal, Block, Progress (its estimate fallback) and Today show the same weeks,
 // phases, peak km and predicted time, in one format (3:20), because they read one object
 // (features/plan/summary.ts). Loaded here from the one sample plan, and from one stored plan the
 // server's engines made (garmin_mcp/domain/fixtures/plan_surfaces.json); and from a server that
@@ -14,8 +14,8 @@ import { BlockView } from './features/plan/BlockView';
 import type { PlanVM } from './features/plan/model';
 import { planModel } from './features/plan/planModel';
 import { hasSummary, predictedText, type PlanSummary } from './features/plan/summary';
-import { TrendsView } from './features/plan/TrendsView';
 import { RevealView } from './features/onboarding/views';
+import { buildProgress } from './features/progress/model';
 import type { Reveal } from './features/onboarding/model';
 import { sampleReveal } from './features/sample/onboarding';
 import { MIN_PLAN_WEEKS, samplePlan, setUpSamplePlan } from './features/sample/plan';
@@ -60,13 +60,9 @@ async function said(reveal: Reveal, plan: PlanVM, today: TodayVM) {
   };
   await screen.unmount();
 
-  await render(wrap(<TrendsView vm={plan.trends} plan={plan.plan} onTrim={noop} />));
-  const card = screen.queryByTestId('prediction');
-  out.trends = card ? {
-    today: within(card).getByLabelText(/^Today /).props.accessibilityLabel as string,
-    target: within(card).queryByLabelText(/^Your target /)?.props.accessibilityLabel as string | undefined,
-  } : null;
-  await screen.unmount();
+  // Progress: with no estimate from the server, the race estimate falls back to the plan's predicted time.
+  const est = buildProgress({ plan, runs: [], today: plan.today }).estimate;
+  out.trends = est && est.kind === 'predicted' ? { today: `Today ${est.today}`, target: est.target ? `Your target ${est.target}` : undefined } : null;
 
   await render(wrap(<TodayView vm={today} coach={false} brand fontScale={1} fresh={null} refreshing={false} error={null} actions={actions()} />));
   out.today = { kicker: (screen.getByTestId('kicker').props.children as string).replace(/\u00a0/g, ' '), title: screen.getAllByRole('header')[0].props.children as string };
