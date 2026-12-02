@@ -1,6 +1,5 @@
 // The Coach's lines on the other screens (garmin_mcp/coach_lines.py): Today's
-// readiness.coachLine, a session's, a proposal's and the reveal's coachNote, and a
-// run's coach.debrief. The server adds each to a payload whose numbers are already
+// readiness.coachLine, a session's, a proposal's and the reveal's coachNote. The server adds each to a payload whose numbers are already
 // final: absent with the Coach off, and with it on a string or null (timed out,
 // dropped by its guard, or the day's cap). Filled in the background, so a later load
 // or pull to refresh can bring a line the first one didn't have.

@@ -233,6 +233,53 @@ pinned by `mobile/src/api/contract.test.ts` and `mobile/src/live.flows.test.tsx`
   `"daash"`) is new on the plan object; without it the app reads `plan.id.startsWith("garmin:")`.
 - The reveal (`POST /app/api/v1/onboarding/plan`) adds `startsNote` when the plan was shortened to 26 weeks.
 
+## Native v1: Run Detail (`?detail=1`, Dec 1)
+
+`GET /app/api/v1/runs/{id}?detail=1` answers `{"id": "<activity id>", "detail": {...}}`:
+the same object the web app's run screen reads from `GET /app/api/run/{id}`, produced by
+the one analysis in `garmin_mcp/run_detail.py` (see APP.md, "The run screen's analysis").
+The app does no analysis of its own: it draws these fields and formats them. Without the
+parameter the answer is the post-run view the deployed app reads, unchanged; a server that
+has not been deployed yet ignores the parameter, so the answer has no `detail` and the app
+shows its header, distance and time and says the analysis is not available yet.
+
+- Reads: the web run screen's own (plan, laps, recording, activity, workout, device, units;
+  up to two earlier sessions for the comparison, and the easy runs of the weeks before),
+  through the same caches. No series, route or zones, and no model: a cached `detail` is the
+  same with the Coach on or off. The Coach shows only as `detail.coach` (`{text, context}`: the
+  question to start it with), present only for people who have the Coach.
+- Errors: not a run (strength, a ride) `404 {error: "Only runs open here for now."}`; not in
+  Garmin Connect `404`; the laps unreadable `502`. The legacy path's "no recording" 404 does
+  not apply: the laps are enough.
+- Units: the server decides. A person on miles is sent miles (the strings and the numbers
+  both, `unit: "mi"`, `pace_unit: "/mi"`, and an `X-Daash-Units` header). The app does not
+  convert.
+- Dates: `when` ("Tue 1 Dec · 07:10") and every date come from the run and the plan;
+  `effect.next` counts from the phone's own `X-Daash-Today`.
+
+| Field | Shape |
+| --- | --- |
+| `activity_id` `date`? `kicker` `when`? `name` `planned_line`? `type` `type_label` `colour` | strings and an int; `colour` is `easy`, `long`, `hard` or `race` |
+| `view` | `steps`, `easy` or `plain`: which sections to draw (below) |
+| `verdict` | one or two plain sentences |
+| `stats` | `[{v, l, plan?}]`: distance, time, rep (or average) pace with the planned range as `plan`, rep (or average) heart rate. Three tiles with no heart rate |
+| `chart` (`view: steps`) | `{mode: "steps", parts: [{k, s, p, hr, label, on, w, y, pace, hr_text}], band: {kind, lo, hi, text, top, bottom}, floor: 1, caption}`; `w` is a share of the session's seconds, `y` and the band's `top` and `bottom` are fractions of the chart's height down from its top; the app picks pixels, label gating and colours |
+| `planned_and_run` | rows in the order run: `{label, kind, rep?, note, amount?, miss_text?, duration?, target?, pace?, hr?, soft?, miss?, colour, compact?}`; `kind` is also `recovery` and `extra` (compact rows: duration, pace, heart rate); a step not run is `{note: "Not run"}`; `soft` marks an off-target rep (amber, with `miss_text` in words) |
+| `insights` | at most three of `{kind: opening, fade, drift or evenness, head, text, tone: note or good, value}` |
+| `compare` | `{text, day, day_text, name, activity_id, basis, this, before, pace, hr?, pace_delta_s, hr_delta?}`: one sentence, absent with no earlier session of the same type |
+| `easy_trend` (`view: easy`) | `{head, text, direction: better, worse, level or mixed, tone}` |
+| `alignment` | `{status: matched, loose or none, extra_laps, joined, note?}`: how the laps lined up with the steps |
+| `completion` | `{status: "partial", reps_done, reps_planned, not_run: [label]}`, only when planned steps were not run |
+| `partial_of` | `{date, name, planned_km, ran_km}`: the run was part of a session the plan lists as missed |
+| `effect` | `{head: "Counts as done" or "Part of the session" or "Not on the plan", sub, next?: {date, name, when}}` |
+| `splits` | `[{km, time, seconds, pace, hr?, partial?, rest?, strides?}]`, `split_cols` on rides |
+| `has_hr` `unit` `pace_unit` `share_url`? `share_text` `credit`? `easy_check`? `coach`? | `has_hr` is false when no lap had a heart rate; `share_text` is the share sheet's one line |
+
+`view` decides the sections. `steps`: the chart and the step table. `easy`: no chart, no step
+table; the stat row, `easy_trend`, the splits and `easy_check` (an easy session run harder
+than its target). `plain`: header, verdict, stat row and splits, with "Not on the plan". Every
+section whose field is absent is left out, with no heading.
+
 ## Gaps for native
 
 | Gap | Today | Native needs |

@@ -20,12 +20,12 @@ import { importRuns, makePlan, CASES as ONBOARDING } from '../features/onboardin
 import { PERSONA_PLAN } from '../testing/persona/plan';
 import { planSource, weekSource } from '../features/plan/source';
 import { fetchEntitlement } from '../features/plus/source';
-import RUNS from '../features/run/runs.fixture.json';
 import { runListSource, runSource } from '../features/run/source';
+import { analysedRuns } from '../features/sample/runs';
 import { PERSONA_TODAY } from '../testing/persona/today';
 import { todaySource } from '../features/today/source';
 import { findSession, numbersOf as planNumbers, type PlanVM } from '../features/plan/model';
-import { numbersOf as runNumbers, type RunVM } from '../features/run/model';
+import { numbersOf as runNumbers, type RunResponse } from '../features/run/model';
 import { numbersOf as todayNumbers, type TodayVM } from '../features/today/model';
 import { fixtureProposal, proposalSource, sendProposal } from '../features/watch/proposals';
 import { confirmOps, type WatchOp } from '../features/watch/queue';
@@ -95,13 +95,22 @@ describe('reads', () => {
     await expect(weekSource(false)('2027-03-01', 1)).rejects.toMatchObject({ status: 503 });
     expect(calls).toHaveLength(2);
   });
-  it('a run: GET /app/api/v1/runs/{Garmin activity id}, the RunVM as it comes', async () => {
-    const vm = (RUNS as unknown as { cases: Record<string, unknown> }).cases['2026-11-25-intervals'];
-    reply(vm);
-    await expect(runSource('12345678901', false)()).resolves.toEqual(vm);
-    expect(last().path).toBe('/app/api/v1/runs/12345678901');
-    await runSource('a/b', true)();
-    expect(last().path).toBe('/app/api/v1/runs/a%2Fb?coach=1');
+  it('a run: GET /app/api/v1/runs/{Garmin activity id}?detail=1, {id, detail} as it comes', async () => {
+    const res = { id: '5002', detail: analysedRuns().sharpener_4x1km };
+    reply(res);
+    await expect(runSource('5002')()).resolves.toEqual(res);
+    expect(last()).toMatchObject({ path: '/app/api/v1/runs/5002?detail=1', method: 'GET' });
+    await runSource('a/b')();
+    expect(last().path).toBe('/app/api/v1/runs/a%2Fb?detail=1');
+    await runSource('5002', true)();
+    expect(last().path).toBe('/app/api/v1/runs/5002?detail=1&coach=1');
+  });
+  it('a run from a server that does not know ?detail=1: the older shape as it comes, with no detail to draw', async () => {
+    const older = { id: '5002', title: '6 × 800 m', when: 'Wed 25 Nov · 06:30', typeLabel: 'Intervals', type: 'intervals', totalKm: 11.2, duration: '57:04' };
+    reply(older);
+    const got = await runSource('5002')();
+    expect(got).toEqual(older);
+    expect(got.detail).toBeUndefined();
   });
   it('Activities: GET /app/api/v1/runs, a bare array, newest first', async () => {
     const list = [{ id: '12345678901', when: 'Wed 25 Nov · 06:30', typeLabel: 'Intervals', type: 'intervals', title: '6 × 800 m', totalKm: 10.2, duration: '57:04' }];
@@ -273,15 +282,15 @@ describe('the Coach\'s lines', () => {
       expect(rest).toEqual(ONBOARDING.reveal);
     }
   });
-  it('a run ?coach=1: coach is {debrief} or null; the run the same', async () => {
-    const vm = (RUNS as unknown as { cases: Record<string, RunVM> }).cases['2026-11-25-intervals'];
-    const { coach: _c, ...plain } = vm;
-    for (const coach of [{ debrief: 'Reps averaged 4:01, and your heart rate came down between every one.' }, null]) {
-      reply({ ...plain, coach });
-      const got = await runSource('12345678901', true)();
-      expect(last().path).toBe('/app/api/v1/runs/12345678901?coach=1');
-      expect(got.coach).toEqual(coach);
-      expect(runNumbers(got)).toEqual(runNumbers(plain as RunVM));
+  it('a run with the server\'s Coach on: detail.coach is the question, asked for with ?coach=1; the run\'s numbers the same', async () => {
+    const detail = analysedRuns().sharpener_4x1km;
+    const ask = { text: 'How did my run on Tue 1 Dec (Sharpener 4 × 1 km) go against the plan?', context: { activity_id: 5002, date: '2026-12-01' } };
+    for (const coach of [ask, undefined]) {
+      reply({ id: '5002', detail: coach ? { ...detail, coach } : detail });
+      const got = await runSource('5002', !!coach)();
+      expect(last().path).toBe(`/app/api/v1/runs/5002?detail=1${coach ? '&coach=1' : ''}`);
+      expect(got.detail?.coach).toEqual(coach);
+      expect(runNumbers(got)).toEqual(runNumbers({ id: '5002', detail } as RunResponse));
     }
   });
   it('a line the server should never send is still not drawn: the phone\'s guard drops it', () => {

@@ -241,6 +241,7 @@ button.n100-ask { width: 100%; background: transparent; font: inherit; text-alig
 /* analysis */
 .verdict { font-size: 20px; font-weight: 600; line-height: 1.35; letter-spacing: -0.015em; text-wrap: pretty; }
 .stats4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 12px 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+.stats4.s3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stats4 .v { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
 .stats4 .l { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .table { overflow: hidden; }
@@ -249,6 +250,14 @@ button.n100-ask { width: 100%; background: transparent; font: inherit; text-alig
 .cmp:not(.head) { min-height: 52px; border-top: 1px solid var(--hairline); }
 .cmp .num { text-align: right; font-size: 15px; font-weight: 600; white-space: nowrap; }
 .cmp .tgt { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* No heart rate on the run: no HR column. Recoveries and extra laps are one small line. */
+.cmp.nohr { grid-template-columns: minmax(0, 1fr) 84px 46px; }
+.cmp.compact { min-height: 34px; padding-top: 5px; padding-bottom: 5px; }
+.cmp.compact .lab .bar { min-height: 14px; opacity: 0.6; }
+.cmp.compact .num, .cmp.compact .tgt { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.cmp.compact .num { text-align: right; }
+.pcmp.compact { min-height: 32px; padding-top: 5px; padding-bottom: 5px; }
+.align-note { font-size: 13px; line-height: 1.4; padding: 0 2px; }
 .cmp .lab { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cmp .lab .bar { width: 4px; align-self: stretch; min-height: 28px; border-radius: 2px; flex-shrink: 0; }
 .soft { color: var(--hard) !important; }
@@ -850,6 +859,7 @@ body.desk .b-grip { display: none; }
 .insight { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--hairline); font-size: 14px; line-height: 1.45; }
 .insight:first-child { border-top: 0; }
 .insight b { font-weight: 600; }
+.insight b.ihead { display: block; }
 .insight .ic { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--ground); }
 
 /* sessions can be held and dragged to another day (Nov 11) */

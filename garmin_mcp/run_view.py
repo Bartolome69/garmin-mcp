@@ -14,7 +14,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from . import units
-from .analysis import PACE_GRACE_S, _RESTING, _stride_steps, _weighted_hr, pace
+from .analysis import HR_DRIFT_BPM, PACE_GRACE_S, _RESTING, _stride_steps, _weighted_hr, hr_drift, pace
 from .formatting import HR_CAP_FLOOR, hr_text
 
 WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
@@ -195,7 +195,8 @@ def chart(pairs, after: Sequence[Mapping[str, Any]], laps: Sequence[Mapping[str,
         return None
     # The easy range: from the step the laps lined up with, else from the plan itself.
     target = (_main_hr_target(pairs) if pairs else None) or (aim if (aim or {}).get("kind") == "hr" else None)
-    parts = [{"k": "km", "s": round(k["s"]), "p": round(k["p"]), "hr": k["hr"], "label": k["km"]} for k in kms]
+    parts = [{"k": "km", "s": round(k["s"]), "p": round(k["p"]), "pace": pace(round(k["p"])), "hr": k["hr"], "label": k["km"]}
+             for k in kms]
     if not planned_strides and pairs:
         planned_strides = len(_stride_steps(pairs))
     shown = list(strides) if len(strides) >= (1 if planned_strides else MIN_FOUND_STRIDES) else []
@@ -232,6 +233,7 @@ def chart(pairs, after: Sequence[Mapping[str, Any]], laps: Sequence[Mapping[str,
     if target:
         out["band"] = {"kind": "hr", "lo": round(target["lo"]), "hi": round(target["hi"]),
                        "text": hr_text(target["lo"], target["hi"]).removesuffix(" bpm")}
+    km_geometry(parts, out.get("band"))
     return out
 
 
@@ -271,6 +273,95 @@ def effort_verdict(whole: Sequence[Mapping[str, Any]], target: Mapping[str, Any]
     return f"Easy effort held all the way. {span}{briefly or ', inside your easy range'}."
 
 
+# Where the "Planned and run" chart's bars sit, as fractions of its height (1 Dec: moved here
+# from the web app's script, in 150ths of its drawing, so that every client draws the same
+# chart and none of them does the arithmetic). 0 is the top. The target band runs from
+# BAND_TOP to BAND_BOTTOM; the bars all stand on the floor, at 1.
+BAND_TOP, BAND_BOTTOM = 34 / 150, 78 / 150
+_TALLEST_REP, _SHORTEST_REP = 14 / 150, 12 / 150
+
+
+def chart_geometry(parts: list[dict[str, Any]], band: Mapping[str, Any] | None) -> None:
+    """Gives each part of a steps chart its width (w, its share of the session's seconds) and
+    the height its bar's top edge sits at (y, 0 at the top of the chart, the floor at 1), and
+    the strings a bar is labelled with (pace, hr_text). Reps sit inside the target band by
+    where they landed in it, quicker higher; without a band they are scaled against the
+    quickest rep and the slowest part. The rest of the session sits below the band, quicker taller."""
+    floor = 1.0
+    total = sum(p["s"] for p in parts) or 1
+    others = [p["p"] for p in parts if p["k"] not in ("work", "stride") and p.get("p")]
+    slowest = max(others + [(band["hi"] if band else 0) + 60])
+    work = [p["p"] for p in parts if p["k"] == "work" and p.get("p")]
+    quickest = min(work + [band["lo"] if band else 9999])
+    for p in parts:
+        p["w"] = round(p["s"] / total, 4)
+        if p["k"] == "work":
+            if not p.get("p"):
+                y = floor - 10 / 150
+            elif band:
+                y = BAND_TOP + (p["p"] - band["lo"]) / max(band["hi"] - band["lo"], 1) * (BAND_BOTTOM - BAND_TOP)
+                y = max(_TALLEST_REP, min(floor - _SHORTEST_REP, y))
+            else:
+                y = 24 / 150 + (p["p"] - quickest) / max(slowest - quickest, 1) * (floor - 40 / 150)
+        elif p["k"] == "stride":
+            y = 20 / 150 + max(0, p["p"] - 170) / 120 * 80 / 150 if p.get("p") else floor - 10 / 150
+        elif not p.get("p"):
+            y = floor - 8 / 150
+        else:
+            top = BAND_BOTTOM + 8 / 150 if band else 40 / 150
+            lo = band["hi"] if band else quickest
+            y = min(floor - 8 / 150, top + max(0, p["p"] - lo) / max(slowest - lo, 1) * (floor - 8 / 150 - top))
+        p["y"] = round(y, 4)
+        if p.get("p"):
+            p["pace"] = pace(p["p"])
+        if p.get("hr"):
+            p["hr_text"] = f"{p['hr']} bpm"
+
+
+# Where the km chart's bars and heart-rate line sit (1 Dec, moved here from the web app's script, as the
+# steps chart's were): shares of the region each is drawn in, so no client does the arithmetic.
+# A bar's height runs from the slowest km (plus this many s/km under it) to the quickest (this many over).
+KM_BAR_UNDER_S, KM_BAR_OVER_S = 30, 20
+# The heart-rate line's room: this many bpm under its lowest point (or the easy range's) and over its highest.
+KM_HR_UNDER, KM_HR_OVER = 6, 4
+
+
+def km_geometry(parts: list[dict[str, Any]], band: dict[str, Any] | None) -> None:
+    """Gives each km part h (its bar's height, 0 to 1, quicker taller) and, where the run has heart
+    rate on two or more km, hy (its heart-rate point's height, 0 to 1) and the easy range's ylo and
+    yhi on band; and each stride part the bar it fell in (bar) and how far along it (frac, 0 to 1)."""
+    kms = [p for p in parts if p["k"] == "km" and p.get("p")]
+    if not kms:
+        return
+    lo, hi = min(k["p"] for k in kms) - KM_BAR_OVER_S, max(k["p"] for k in kms) + KM_BAR_UNDER_S
+    for k in kms:
+        k["h"] = round((hi - k["p"]) / (hi - lo), 4)
+    hrs = [k for k in kms if k.get("hr")]
+    if len(hrs) >= 2:
+        shown = band if band and band.get("kind") == "hr" else None
+        values = [k["hr"] for k in hrs] + ([shown["lo"], shown["hi"]] if shown else [])
+        low, high = min(values) - KM_HR_UNDER, max(values) + KM_HR_OVER
+        for k in hrs:
+            k["hy"] = round((k["hr"] - low) / (high - low), 4)
+        if shown:
+            shown["ylo"], shown["yhi"] = round((shown["lo"] - low) / (high - low), 4), round((shown["hi"] - low) / (high - low), 4)
+    lengths = []
+    for k in kms:
+        try:
+            lengths.append(min(1.0, float(k["label"])) or 1.0)
+        except (TypeError, ValueError):
+            lengths.append(1.0)
+    for s in parts:
+        if s["k"] != "stride" or s.get("at") is None or not s.get("p"):
+            continue
+        done = 0.0
+        for i, length in enumerate(lengths):
+            if s["at"] <= done + length or i == len(lengths) - 1:
+                s["bar"], s["frac"] = i, round(min(1.0, max(0.0, (s["at"] - done) / length)), 4)
+                break
+            done += length
+
+
 def _steps_chart(pairs, after, work) -> dict[str, Any]:
     per = units.per()  # a person on miles has these paces per mile; whether a rep was on target was judged per km
     strides = _stride_steps(pairs)
@@ -291,7 +382,7 @@ def _steps_chart(pairs, after, work) -> dict[str, Any]:
         label = None
         if k == "work":
             label = f"Rep {step['rep']}"
-        elif k == "easy" and lap["seconds"] >= 240:
+        elif k == "easy" and lap["seconds"] >= 240 and step["kind"] != "extra":
             label = {"warmup": "Warm-up", "cooldown": "Cool-down"}.get(step["kind"], "Run")
         parts.append({"k": k, "s": round(lap["seconds"]), "p": (round(p * per) if p else None),
                       "hr": round(lap["hr"]) if lap.get("hr") else None, "label": label,
@@ -309,22 +400,101 @@ def _steps_chart(pairs, after, work) -> dict[str, Any]:
         n = len(work)
         lead = (f"All {_word(n)} reps inside the target" if inside == n else
                 f"{_word(inside).capitalize()} of {_word(n)} reps inside the target")
+        # A rep within the watch's own 2 s/km (PACE_GRACE_S) of the range counts as inside it, though its
+        # shown pace can sit a second outside the shown band: when one does, the caption says so.
+        lo, hi = out["band"]["lo"], out["band"]["hi"]
+        if any(_on(target, _secs(l)) and not lo <= int(round(_secs(l) * per)) <= hi for _, l in work):
+            lead += f", give or take {max(1, round(PACE_GRACE_S * per))} s/{units.unit()}"
         out["caption"] = f"{lead}: {_list(paces)}."
+    chart_geometry(parts, out.get("band"))
+    if out.get("band"):
+        out["band"].update(top=round(BAND_TOP, 4), bottom=round(BAND_BOTTOM, 4))
+    out["floor"] = 1.0
     return out
 
 
 # -- C: what it shows -------------------------------------------------------------
 
 # Nov 14: the lines that said what the table already showed ("Pace varied",
-# "Even pacing", heart rate rep by rep) are gone. What it shows now is how this
-# run compares: with the last session like it, and its easy running with a
-# month ago. A line is only written when there's something real to compare.
+# "Even pacing", heart rate rep by rep) were taken out. 1 Dec: four of them are
+# back, each as one plain sentence with the number that supports it, and only
+# when it applies: how the reps moved against each other (fade, an opening rep
+# that was too quick, even pacing) and how heart rate moved across them. The
+# comparisons with earlier runs are their own lines (last_time, easy_trend).
+#
+# Paces are compared as whole seconds per km, as they are shown, so a sentence
+# never contradicts its own numbers. Every threshold is a constant here and
+# tested at its edges (tests/run_detail_test.py).
+
+# The last rep this many s/km slower than the first: a fade.
+FADE_S = 5
+# Rep 1 this many s/km quicker than the mean of the others, and the quickest rep: it went out too fast.
+OPENING_FAST_S = 6
+# Quickest and slowest rep within this many s/km: even pacing. Set below FADE_S so even pacing never contradicts a fade.
+EVEN_REPS_S = 5
+# Heart-rate drift (HR_DRIFT_BPM, in analysis.py, 4 bpm): the last rep against the mean of the reps
+# before it. The verdict says it too, from the same rule (analysis.hr_drift).
+# At most this many rep insights on a screen.
+MAX_REP_INSIGHTS = 3
+# Opening-rep and evenness lines need at least this many reps; a fade needs two.
+MIN_REPS_PATTERN = 3
+MIN_REPS_FADE = 2
+
+
+def _shown(p: float) -> int:
+    """A km pace as the screens show it: whole seconds in the person's unit, rounded as pace() rounds."""
+    return int(round(p * units.per()))
+
+
+def rep_insights(reps: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The rep insights that apply, from the reps that were run, in order: [{n: rep number, p: s/km, hr?}].
+
+    Each is {kind, head, text, tone, value}; value is signed: seconds per km
+    for fade (last minus first), opening (first minus the others' mean) and
+    evenness (slowest minus quickest), bpm for drift (the last rep minus the mean of the
+    earlier ones, analysis.hr_drift). Whether one applies is judged on whole s/km, in km;
+    what a sentence says is worked out from the paces as the table shows them, in the person's
+    unit, so a sentence never contradicts its own numbers.
+    """
+    if len(reps) < MIN_REPS_FADE:
+        return []
+    raw = [float(r["p"]) for r in reps]
+    ps = [int(round(p)) for p in raw]
+    first, n = reps[0], len(reps)
+    unit = units.unit()
+    out: list[dict[str, Any]] = []
+    rest = ps[1:]
+    rest_mean = sum(rest) / len(rest)
+    opening = n >= MIN_REPS_PATTERN and ps[0] <= min(rest) and rest_mean - ps[0] >= OPENING_FAST_S
+    fade = ps[-1] - ps[0] >= FADE_S and not opening
+    if opening:
+        quick, slow = _shown(raw[0]), _shown(sum(raw[1:]) / len(raw[1:]))
+        out.append({"kind": "opening", "head": "Opening rep", "tone": "note", "value": round(ps[0] - rest_mean, 1),
+                    "text": f"Rep {first['n']} was the quickest: {slow - quick} s/{unit} faster than the rest on average "
+                            f"({pace(quick)} against {pace(slow)})."})
+    if fade:
+        a, b = _shown(raw[0]), _shown(raw[-1])
+        out.append({"kind": "fade", "head": "Fade", "tone": "note", "value": ps[-1] - ps[0],
+                    "text": f"The last rep was {b - a} s/{unit} slower than the first ({pace(b)} against {pace(a)})."})
+    with_hr = [r for r in reps if r.get("hr")]
+    drift = hr_drift([r["hr"] for r in with_hr])
+    if drift:
+        out.append({"kind": "drift", "head": "Heart rate", "tone": "note", "value": drift,
+                    "text": f"Heart rate on rep {with_hr[-1]['n']} was {with_hr[-1]['hr']}, "
+                            f"{drift} bpm above the average of the reps before it."})
+    if n >= MIN_REPS_PATTERN and max(ps) - min(ps) <= EVEN_REPS_S and not opening and not fade:
+        lo, hi = _shown(min(raw)), _shown(max(raw))
+        out.append({"kind": "evenness", "head": "Even pacing", "tone": "good", "value": max(ps) - min(ps),
+                    "text": (f"Every rep ran at {pace(lo)}." if lo == hi else
+                             f"Rep paces within {hi - lo} s/{unit} of each other ({pace(lo)} to {pace(hi)}).")})
+    return out[:MAX_REP_INSIGHTS]
 
 
 def insights(pairs, laps: Sequence[Mapping[str, Any]], split_rows: Sequence[Mapping[str, Any]],
              kind: str | None = None) -> list[dict[str, Any]]:
-    """Nothing from the run on its own: the comparisons are added where the earlier runs are read."""
-    return []
+    """The rep insights for a run whose laps lined up with its steps; none otherwise (no steps, no reps, strides)."""
+    reps = [{"n": s["rep"], "p": _secs(l), "hr": round(l["hr"]) if l.get("hr") else None} for s, l in _work(pairs or [])]
+    return rep_insights(reps)
 
 
 # -- C: against the last one --------------------------------------------------------
@@ -363,38 +533,83 @@ def figures(pairs, laps: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
     return {**whole, "steady": whole} if whole["km"] >= 4 else whole
 
 
-def last_time(this: Mapping[str, Any] | None, before: Mapping[str, Any] | None, what: str, name: str | None,
-              day: str) -> dict[str, Any] | None:
+# 1 Dec: "compared with last time" is one sentence. Two runs differ on pace when
+# their displayed paces (whole s/km) are at least this far apart, and on heart rate
+# when their rounded averages are at least this many bpm apart. (Until 30 Nov the
+# pace rule was a strict "more than 2 s" on unrounded values, which read 3:50
+# against 3:52 as "the same pace".)
+COMPARE_PACE_S = 2
+COMPARE_HR_BPM = 2
+
+# What the comparison says, by how pace moved (rows) and how heart rate did (columns; None = no heart rate on one side).
+_PHRASES = {
+    ("quicker", "lower"): "quicker for a lower heart rate",
+    ("quicker", "same"): "quicker at the same heart rate",
+    ("quicker", "higher"): "quicker, with a higher heart rate",
+    ("quicker", None): "quicker",
+    ("same", "lower"): "the same pace for a lower heart rate",
+    ("same", "same"): "much the same",
+    ("same", "higher"): "the same pace with a higher heart rate",
+    ("same", None): "the same pace",
+    ("slower", "lower"): "slower, with a lower heart rate",
+    ("slower", "same"): "slower at the same heart rate",
+    ("slower", "higher"): "slower for a higher heart rate",
+    ("slower", None): "slower",
+}
+
+
+def delta_phrase(pace_dir: str, hr_dir: str | None) -> str:
+    """"quicker for a lower heart rate": how one run reads against another, from pace and heart rate directions."""
+    return _PHRASES[(pace_dir, hr_dir)]
+
+
+def _direction(delta: float, edge: float, words: tuple[str, str]) -> str:
+    return words[0] if delta <= -edge else words[1] if delta >= edge else "same"
+
+
+def last_time(this: Mapping[str, Any] | None, before: Mapping[str, Any] | None, day: str) -> dict[str, Any] | None:
     """This session against the last one like it, on what they were built round:
     the reps, or a long run's quicker stretch. Whole runs aren't compared: a
-    route, a hill or a warm day moves a whole run's pace more than fitness does."""
+    route, a hill or a warm day moves a whole run's pace more than fitness does.
+
+    One sentence, "3:50 at 160 bpm vs 3:52 at 166 on 25 Nov: quicker for a lower
+    heart rate", with the figures it rests on. Heart rate is left out of both
+    the sentence and the verdict unless both runs have it. day is "25 Nov"."""
     if not this or not before:
         return None
     if this.get("reps") and before.get("reps"):
-        on = " of reps"
+        basis = "reps"
     elif this.get("part") and before.get("part"):
-        on = " at the quicker pace"
+        basis = "quicker stretch"
     else:
         return None
+    per = units.per()
+    # Judged on the paces as shown, whole seconds per km.
+    pace_dir = _direction(round(this["p"]) - round(before["p"]), COMPARE_PACE_S, ("quicker", "slower"))
+    both_hr = bool(this.get("hr") and before.get("hr"))
+    hr_dir = _direction(this["hr"] - before["hr"], COMPARE_HR_BPM, ("lower", "higher")) if both_hr else None
 
-    def said(f: Mapping[str, Any]) -> str:
-        hr = f" at {f['hr']} bpm" if f.get("hr") else ""
-        per = units.per()
-        return f"{pace(f['p'] * per)}{hr} over {round(f['km'] / per, 1):g} {units.unit()}{on}"
+    def figure(f: Mapping[str, Any]) -> dict[str, Any]:
+        return {"pace": pace(f["p"] * per), "hr": f["hr"] if both_hr else None, "km": round(f["km"] / per, 1),
+                **({"reps": f["reps"]} if f.get("reps") else {})}
 
-    quicker, slower = this["p"] < before["p"] - 2, this["p"] > before["p"] + 2
-    lower = bool(this.get("hr") and before.get("hr") and this["hr"] < before["hr"] - 1)
-    higher = bool(this.get("hr") and before.get("hr") and this["hr"] > before["hr"] + 1)
-    tail = (": quicker, for a lower heart rate" if quicker and lower else ": quicker, at the same heart rate" if quicker and not higher
-            else ": the same pace, for a lower heart rate" if lower and not slower else ": quicker" if quicker else "")
-    detail = f" ({name}, {day})" if name else f" ({day})"
-    return {"icon": "↺", "tone": "muted", "head": f"Against your last {what}{detail}.",
-            "text": f"Then {said(before)}. Today {said(this)}{tail}."}
+    now, then = figure(this), figure(before)
+    # The paces in the person's unit say the first words of the sentence: heart rate only when both runs had it.
+    left = now["pace"] + (" at %d bpm" % now["hr"] if both_hr else "")
+    right = then["pace"] + (" at %d" % then["hr"] if both_hr else "")
+    delta = round(this["p"] * per) - round(before["p"] * per)
+    return {"text": f"{left} vs {right} on {day}: {delta_phrase(pace_dir, hr_dir)}", "basis": basis,
+            "this": now, "before": then, "pace": pace_dir, "hr": hr_dir, "pace_delta_s": delta,
+            "hr_delta": (this["hr"] - before["hr"]) if both_hr else None}
 
 
 # -- C: easy running, against a month ago -----------------------------------------
 
-# The weeks easy running is compared with: 3 to 7 weeks before this run.
+# The weeks easy running is compared with: 3 to 7 weeks before this run, a four-week stretch that
+# leaves out the last three, so a run is never measured against its own build-up (the web app's
+# window since Nov 14, kept). Today's pace comes from the run's laps, which Garmin times in
+# elapsed seconds; the runs then are read in elapsed seconds too (duration), so both sides
+# of the line are on one basis.
 TREND_FROM_DAYS, TREND_TO_DAYS = 49, 21
 # At least this many easy runs then, each at least this long, to say anything.
 TREND_MIN_RUNS, TREND_MIN_KM = 3, 4
@@ -402,6 +617,18 @@ TREND_MIN_RUNS, TREND_MIN_KM = 3, 4
 EASY_LABELS = ("RECOVERY", "AEROBIC_BASE", "BASE")
 # Without a label: easy when under this share of the run was in zone 3 or above.
 EASY_ZONE_SHARE = 0.1
+# Easy running is level on pace when within this many s/km of the easy runs then.
+TREND_PACE_S = 5
+
+
+def garmin_reads_easy(activity: Mapping[str, Any]) -> bool:
+    """Whether Garmin itself read a run as easy: its training label (base or recovery) when it
+    gives one, else time in heart-rate zones, under EASY_ZONE_SHARE of it in zone 3 or above.
+    False when it says neither: an unplanned run is never taken for easy by default."""
+    label = str(activity.get("trainingEffectLabel") or "").upper()
+    zones = [activity.get(f"hrTimeInZone_{n}") for n in range(1, 6)]
+    timed = all(isinstance(z, (int, float)) for z in zones) and sum(zones) > 0
+    return label in EASY_LABELS if label else bool(timed and sum(zones[2:]) / sum(zones) < EASY_ZONE_SHARE)
 
 
 def easy_then(activities: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
@@ -411,13 +638,8 @@ def easy_then(activities: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
     runs = []
     for a in activities or []:
         key = str(((a.get("activityType") or {}).get("typeKey")) or "").lower()
-        label = str(a.get("trainingEffectLabel") or "").upper()
-        metres, secs, hr = float(a.get("distance") or 0), float(a.get("movingDuration") or a.get("duration") or 0), a.get("averageHR")
-        zones = [a.get(f"hrTimeInZone_{n}") for n in range(1, 6)]
-        timed = all(isinstance(z, (int, float)) for z in zones) and sum(zones) > 0
-        # Garmin's label when it gives one; else time in heart-rate zones, mostly under zone 3.
-        easy = label in EASY_LABELS if label else (timed and sum(zones[2:]) / sum(zones) < EASY_ZONE_SHARE)
-        if "run" not in key or "trail" in key or "treadmill" in key or not easy:
+        metres, secs, hr = float(a.get("distance") or 0), float(a.get("duration") or a.get("movingDuration") or 0), a.get("averageHR")
+        if "run" not in key or "trail" in key or "treadmill" in key or not garmin_reads_easy(a):
             continue
         if metres < TREND_MIN_KM * 1000 or not secs or not hr:
             continue
@@ -431,17 +653,28 @@ def easy_then(activities: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
 
 
 def easy_trend(steady: Mapping[str, Any] | None, then: Mapping[str, Any] | None, long_run: bool = False) -> dict[str, Any] | None:
-    """Today's easy running against the easy runs of 3 to 7 weeks ago, in one line,
-    only when it moved clearly one way: quicker for the same heart rate or less,
-    or the same pace for a lower one (or the reverse). Mixed or level says nothing."""
+    """Today's easy running against the easy runs of 3 to 7 weeks ago, in one line:
+    pace at heart rate. direction is better (quicker for the same heart rate or
+    less, or the same pace for a lower one), worse (the reverse), mixed (one went
+    the good way and the other the bad) or level. Since 1 Dec the last two are said
+    too, so the screen always shows how easy running compares when there are
+    enough easy runs then."""
     if not steady or not then or not steady.get("hr") or steady.get("km", 0) < TREND_MIN_KM:
         return None
     dp, dh = steady["p"] - then["p"], steady["hr"] - then["hr"]
     better = (dp <= -5 and dh <= 1) or (dh <= -3 and dp <= 3)
     worse = (dp >= 5 and dh >= -1) or (dh >= 3 and dp >= -3)
-    if better == worse:
-        return None
     per, unit = units.per(), units.unit()  # only what is said is in the person's unit; better/worse were judged per km
+    if better == worse:
+        pace_dir = _direction(dp, TREND_PACE_S, ("quicker", "slower"))
+        hr_dir = _direction(dh, COMPARE_HR_BPM, ("lower", "higher"))
+        level = pace_dir == "same" and hr_dir == "same"
+        shown_km = round(steady["km"] / per, 1)
+        what = f"Your steady {shown_km:g} {unit}" if long_run else f"Today's {shown_km:g} {unit}"
+        return {"head": "Easy running is steady." if level else "Easy running, against a month ago.",
+                "direction": "level" if level else "mixed", "tone": "muted",
+                "text": f"{what}: {pace(steady['p'] * per)} at {steady['hr']} bpm. Your {then['runs']} easy runs 3 to 7 weeks ago "
+                        f"averaged {pace(then['p'] * per)} at {then['hr']} bpm: {delta_phrase(pace_dir, hr_dir)}."}
     if better:
         tail = (f"{abs(round(dp * per))} s/{unit} quicker, for a lower heart rate" if dp <= -5 and dh <= -2
                 else f"{abs(round(dp * per))} s/{unit} quicker, at the same heart rate" if dp <= -5
@@ -454,6 +687,6 @@ def easy_trend(steady: Mapping[str, Any] | None, then: Mapping[str, Any] | None,
         head = "Easy running is costing more than a month ago."
     shown_km = round(steady["km"] / per, 1)
     what = f"Your steady {shown_km:g} {unit}" if long_run else f"Today's {shown_km:g} {unit}"
-    return {"icon": "↗" if better else "↘", "tone": "easy" if better else "muted", "head": head,
+    return {"direction": "better" if better else "worse", "tone": "easy" if better else "muted", "head": head,
             "text": f"{what}: {pace(steady['p'] * per)} at {steady['hr']} bpm. Your {then['runs']} easy runs 3 to 7 weeks ago "
                     f"averaged {pace(then['p'] * per)} at {then['hr']} bpm: {tail}."}

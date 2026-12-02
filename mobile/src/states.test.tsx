@@ -34,7 +34,7 @@ jest.mock('./features/plan/source', () => ({
 }));
 jest.mock('./features/run/source', () => {
   const real = jest.requireActual('./features/run/source') as typeof import('./features/run/source');
-  return { ...real, runSource: (id: string, coach: boolean) => mockAnswer(() => real.fixtureRun(id, coach)!) };
+  return { ...real, runSource: (id: string) => mockAnswer(() => real.fixtureRun(id)!) };
 });
 jest.mock('./features/connections/source', () => {
   const real = jest.requireActual('./features/connections/source') as typeof import('./features/connections/source');

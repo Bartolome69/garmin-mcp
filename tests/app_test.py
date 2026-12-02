@@ -484,8 +484,15 @@ def analysis_checks() -> None:
     rep = dict(pressed[1])
     halves = [dict(rep, distance=rep["distance"] / 2, duration=rep["duration"] / 2, movingDuration=rep["duration"] / 2)] * 2
     shifted = {"lapDTOs": pressed[:1] + halves + pressed[2:]}
-    check("laps that don't line up put nothing against a target",
-          not analysis.analyse(DEMO.get_workout_by_id(wid), shifted, "threshold").get("planned_and_run"))
+    # 1 Dec: the strict pairing still refuses it, but the looser pass joins the two halves back into
+    # their rep (and says so), so the table lines up instead of going blank.
+    check("a lap pressed mid-rep is not guessed at by the strict pairing",
+          analysis._paired(analysis.planned_steps(DEMO.get_workout_by_id(wid)), analysis._laps(shifted)) is None)
+    joined = analysis.analyse(DEMO.get_workout_by_id(wid), shifted, "threshold")
+    check("but the looser pass joins the two halves into the rep, with a note",
+          joined["alignment"]["status"] == "loose" and joined["alignment"]["joined"] == 1
+          and "joined" in joined["alignment"]["note"]
+          and sum(1 for r in joined["planned_and_run"] if r.get("rep") and r.get("pace")) == 3, str(joined.get("alignment")))
 
     # Running on after the last step adds a lap; the steps still pair, and the
     # extra shows as its own row with no target against it.
@@ -526,7 +533,9 @@ def real_run_checks() -> None:
     rest = [(float(d), float(t), float(h), float(h)) for _, d, t, h in laps[1:]]
     result = analysis.analyse(workout, raw, "threshold", _stream(warm + rest, step=1.0))
     rows = result.get("planned_and_run") or []
-    check("a run that went on after the last step is still compared", len(rows) == 7, str([r["label"] for r in rows]))
+    check("a run that went on after the last step is still compared (the four recoveries are compact rows since 1 Dec)",
+          len([r for r in rows if not r.get("compact")]) == 7 and len([r for r in rows if r.get("kind") == "recovery"]) == 4,
+          str([r["label"] for r in rows]))
     ran_on = rows[-1] if rows else {}
     check("the run on is its own row after the cool-down",
           ran_on.get("label") == "Ran on" and rows[-2]["label"] == "Cool down" and "0.5 km" in ran_on.get("note", ""),
@@ -871,8 +880,13 @@ def api_checks() -> None:
           and sum(1 for p in run["chart"]["parts"] if p["k"] == "work") == 3, str(run.get("chart"))[:160])
     # Nov 14: no lines that restate the table; with no earlier session like it,
     # there's nothing to compare, so nothing is said.
-    check("and says nothing the table already shows", not run.get("insights")
-          and "figures" not in run, str(run.get("insights"))[:160])
+    # 1 Dec: the rep insights are back (fade, heart-rate drift, even pacing, an opening rep that was
+    # too quick): only those that apply, at most three, each one sentence with its number. The
+    # comparisons with earlier runs are their own keys, never in this list.
+    check("it has rep insights only, each a sentence with its number, and not the comparisons",
+          0 < len(run.get("insights") or []) <= 3 and "figures" not in run
+          and all(i["kind"] in ("opening", "fade", "drift", "evenness") and re.search(r"\d", i["text"])
+                  for i in run["insights"]), str(run.get("insights"))[:200])
 
     # Nov 22: a run that went on past its plan leads with what was run. A session of
     # reps keeps its name ("3 x 3 km" says more), with the plan line under it.

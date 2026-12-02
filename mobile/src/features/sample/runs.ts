@@ -1,16 +1,49 @@
-// The sample runner's recorded runs: the post-run engine's output for the persona
-// (runs.fixture.json, written by scripts/domain_fixtures.py), moved into the device's own
-// week so "Wed 25 Nov" is this week's Wednesday and a run's id carries its real date.
-import type { RunVM } from '../run/model';
+// The sample runner's recorded runs, in two parts.
+//
+// The week's runs (what Today's strip and Plan's done rows list, and Activities): the post-run
+// engine's output for the persona (runs.fixture.json, written by scripts/domain_fixtures.py),
+// moved into the device's own week so "Wed 25 Nov" is this week's Wednesday and a run's id carries
+// its real date.
+//
+// Run Detail's analysis for them: the five synthetic runs the server's run analysis wrote
+// (runDetail.fixture.json, scripts/run_detail_fixtures.py: a Sharpener 4 × 1 km, a threshold
+// 3 × 3 km, an easy run, a run that stopped short, a run with no heart rate). A sample week's
+// intervals run opens as the Sharpener and its easy runs as the easy run, on the day and at the
+// time the list says; `fixture-<name>` opens one of the five exactly as the server wrote it.
+//
+// Known gap, sample data only: the persona's week (Plan, Today, the list rows, the sample Coach's
+// scripted reply about a run) is built on a 6 × 800 m session, which the engine fixture owns and
+// the app must not edit. So a sample intervals run lists as 6 × 800 m, opens as the 4 × 1 km
+// Sharpener, and the sample Coach's reply to "Ask the coach" there still reads the persona's six
+// reps. A live server has one analysis for all of them.
+import type { RunDetail } from '../run/model';
+import DETAILS from '../run/runDetail.fixture.json';
 import FIXTURE from '../run/runs.fixture.json';
+import type { SessionType } from '../today/model';
 import { rebase } from './rebase';
 
-const RAW = FIXTURE as unknown as { _anchor: string; cases: Record<string, RunVM> };
+/** A run as the post-run engine's fixture lists it: what the week strip, Plan, Activities and the sample Coach read. */
+export type RawRun = {
+  id: string;
+  sessionId: string | null;
+  date: string;
+  when: string;
+  type: SessionType;
+  typeLabel: string;
+  title: string;
+  totalKm: number;
+  duration: string;
+  series: { km: number[]; hr: (number | null)[] };
+  laps: { kind: string; label: string; fromKm: number; toKm: number }[];
+};
 
-const memo = new Map<string, Record<string, RunVM>>();
+const RAW = FIXTURE as unknown as { _anchor: string; cases: Record<string, RawRun> };
+const ANALYSES = DETAILS as unknown as { _anchor: string; cases: Record<string, RunDetail> };
+
+const memo = new Map<string, Record<string, RawRun>>();
 
 /** The sample's runs by id, dated for the week of `today`. */
-export function sampleRuns(today: string): Record<string, RunVM> {
+export function sampleRuns(today: string): Record<string, RawRun> {
   let cases = memo.get(today);
   if (!cases) {
     cases = rebase(RAW.cases, RAW._anchor, today);
@@ -20,14 +53,56 @@ export function sampleRuns(today: string): Record<string, RunVM> {
 }
 
 /** The runs with their dates as the engine wrote them (anchored), for the charts and series, which hold none. */
-export const rawRuns = (): Record<string, RunVM> => RAW.cases;
+export const rawRuns = (): Record<string, RawRun> => RAW.cases;
 
 /** The sample run of a type in `today`'s week (the one Wednesday's intervals, say), or null. */
-export function sampleRunOf(today: string, type: RunVM['type']): RunVM | null {
+export function sampleRunOf(today: string, type: RawRun['type']): RawRun | null {
   return Object.values(sampleRuns(today)).find((r) => r.type === type) ?? null;
 }
 
-/** The post-run view model for a run id, or null when the sample has none. */
-export function sampleRun(today: string, id: string): RunVM | null {
-  return sampleRuns(today)[id] ?? null;
+/** The five runs the server's analysis wrote, as it wrote them (their own dates), by name. */
+export const analysedRuns = (): Record<string, RunDetail> => ANALYSES.cases;
+
+// Which analysed run each of the week's run types opens as.
+const OPENS_AS: Partial<Record<SessionType, string>> = { intervals: 'sharpener_4x1km', easy: 'easy_run' };
+
+const swap = (v: unknown, from: string, to: string): unknown => {
+  if (typeof v === 'string') return v.split(from).join(to);
+  if (Array.isArray(v)) return v.map((x) => swap(x, from, to));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, swap(x, from, to)]));
+  return v;
+};
+
+/** "Tue 1 Dec" from "Tue 1 Dec · 07:10". */
+const dayOf = (when?: string): string => (when ?? '').split(' · ')[0];
+
+const details = new Map<string, RunDetail | null>();
+
+/**
+ * Run Detail's analysis for a sample run id, or null when the sample has none. The sample server
+ * has the Coach on, so the run carries the question Ask the coach starts; the screen still shows
+ * that button only with the Coach switch on.
+ */
+export function sampleRunDetail(today: string, id: string): RunDetail | null {
+  const memoKey = `${today}|${id}`;
+  if (details.has(memoKey)) return details.get(memoKey)!;
+  const named = /^fixture-(.+)$/.exec(id)?.[1];
+  let detail: RunDetail | null = null;
+  if (named && ANALYSES.cases[named]) {
+    detail = ANALYSES.cases[named];
+  } else {
+    const row = sampleRuns(today)[id];
+    const key = row ? OPENS_AS[row.type] : undefined;
+    if (row && key) {
+      const moved = rebase(ANALYSES.cases[key], ANALYSES._anchor, today);
+      // The day and time the list says, wherever the analysed run was.
+      detail = { ...(swap(moved, dayOf(moved.when), dayOf(row.when)) as RunDetail), when: row.when, date: row.date };
+    }
+  }
+  if (detail) {
+    detail = { ...detail, coach: { text: `How did my run on ${dayOf(detail.when)} (${detail.name}) go against the plan?`, context: { activity_id: detail.activity_id, date: detail.date } } };
+  }
+  details.set(memoKey, detail);
+  return detail;
 }
+

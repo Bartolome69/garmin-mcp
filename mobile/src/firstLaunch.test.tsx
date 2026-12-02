@@ -90,7 +90,7 @@ describe('a fresh preview build, first launch', () => {
     global.fetch = fetchSpy as unknown as typeof fetch;
     try {
       const signedOut = [
-        todaySource(false)(), planSource(false, false)(), runSource('2026-11-25-intervals', false)(), runListSource()(),
+        todaySource(false)(), planSource(false, false)(), runSource('2026-11-25-intervals')(), runListSource()(),
         fetchConnections(), importRuns(), makePlan(ONBOARDING.import, { kind: 'fit' }, false), proposalSource(false)({ kind: 'easier' }),
       ];
       for (const p of signedOut) await expect(p).rejects.toBeInstanceOf(NotSignedIn);
