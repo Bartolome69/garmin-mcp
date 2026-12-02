@@ -162,9 +162,15 @@ def fitness_of(basis: dict[str, Any]) -> plan_builder.Fitness:
 
 
 def build(answers: dict[str, Any], basis: dict[str, Any], today: date, goal: dict[str, Any] | None = None,
-          level: str = "regular") -> plan_builder.Built:
-    """The plan itself: the same answers on the same day always give the same plan."""
-    return plan_builder.build(plan_builder.Answers.from_json(raw_answers(answers, goal, level)), fitness_of(basis), today)
+          level: str = "regular", starts: date | None = None) -> plan_builder.Built:
+    """The plan itself: the same answers on the same day always give the same plan.
+
+    `starts` is a plan's own first Monday, when it was made (a stored plan has it). Without it the
+    plan starts on the first Monday after `today`, and a race more than MAX_WEEKS out starts
+    MAX_WEEKS before it, so a plan stored under an earlier cap must say where it began.
+    """
+    return plan_builder.build(plan_builder.Answers.from_json(raw_answers(answers, goal, level)), fitness_of(basis), today,
+                              starts)
 
 
 def easy_range(basis: dict[str, Any]) -> tuple[int, int]:
@@ -381,9 +387,9 @@ def lead_in(built: plan_builder.Built, today: date, easy: tuple[int, int]) -> li
 
 
 def reveal(answers: dict[str, Any], basis: dict[str, Any], today: date, goal: dict[str, Any] | None = None,
-           level: str = "regular") -> dict[str, Any]:
+           level: str = "regular", starts: date | None = None) -> dict[str, Any]:
     """The plan reveal: phases, predicted against target, week 1, and week 1's workouts for the watch."""
-    b = build(answers, basis, today, goal, level)
+    b = build(answers, basis, today, goal, level, starts)
     s = b.shape
     easy = easy_range(basis)
     # A 10K assumed for want of a race (none in 12 weeks, or none answered) makes no prediction.
@@ -404,7 +410,7 @@ def reveal(answers: dict[str, Any], basis: dict[str, Any], today: date, goal: di
     if goal:
         because += (f" No prediction without a recent race; paces use a {race_name} of {mmss(basis['raceSeconds'])} for now."
                     if assumed else f" Prediction uses your {race_name} of {mmss(basis['raceSeconds'])}.")
-    return {
+    out = {
         "kicker": f"Your plan · {s.weeks} weeks",
         # The race's weekday is printed from the race's own date (summary), never worked out.
         "title": f"{goal['name']}, {plan['raceDay']}" if goal and plan["raceDay"] else "Your fitness plan",
@@ -419,3 +425,7 @@ def reveal(answers: dict[str, Any], basis: dict[str, Any], today: date, goal: di
         # The one plan object, the same on Block, Trends and Today (native.py adds its id).
         "plan": plan,
     }
+    if s.capped:
+        # A race further off than the longest plan: said, not left for the runner to wonder about.
+        out["startsNote"] = f"Your plan starts {plan['startLabel']}, {s.weeks} weeks before the race."
+    return out

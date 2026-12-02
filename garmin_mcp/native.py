@@ -222,6 +222,30 @@ def _monday(d: date) -> date:
     return d - timedelta(days=d.weekday())
 
 
+_ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _iso_day(value: Any) -> date:
+    """A calendar day written YYYY-MM-DD and nothing else. ValueError otherwise.
+
+    date.fromisoformat also takes "20270424" and "2027-W16-6" (3.11+), and a timestamp is refused
+    by it only by luck of its length. A race date is the one the person typed, so it has one
+    spelling: a timestamp is never cut to its date, which is the day before east of UTC.
+    """
+    text = value if isinstance(value, str) else ""
+    if not _ISO_DAY.fullmatch(text):
+        raise ValueError("not a YYYY-MM-DD date")
+    return date.fromisoformat(text)
+
+
+def _stored_day(value: Any) -> date | None:
+    """A day read back from a stored record: None when it is missing or not a date."""
+    try:
+        return _iso_day(value)
+    except ValueError:
+        return None
+
+
 def _hm(minutes: float) -> str:
     m = int(round(minutes))
     return f"{m // 60}:{m % 60:02d}"
@@ -342,8 +366,11 @@ def _built(person: str, stored: Mapping[str, Any]) -> Any:
     key = (person, int(stored.get("made_at") or 0))
     if key not in _BUILT:
         answers = dict(stored["answers"])
+        # The stored start is the plan's own first Monday: a plan made when plans ran at most 20 weeks
+        # and the race was 21 to 26 weeks out keeps its 20 weeks, not the longer one the cap now allows.
+        starts = _stored_day(stored.get("starts"))
         _BUILT[key] = onboarding.build(answers, stored["basis"], date.fromisoformat(stored["made_on"]), stored.get("goal"),
-                                       level=answers.get("level", stored.get("level", "regular")))
+                                       level=answers.get("level", stored.get("level", "regular")), starts=starts)
     return _BUILT[key]
 
 
@@ -1522,11 +1549,11 @@ async def propose(body: Mapping[str, Any], today: date, coach: bool = False) -> 
             # The app's sheet sends no date yet: without one the engine shows that nothing
             # needs to change, as the app's own copy of the engine does.
             try:
-                new_race = date.fromisoformat(str(body["new_race"]))
+                new_race = _iso_day(body["new_race"])
             except ValueError:
                 raise Refused("That race date isn't a date.") from None
             if new_race <= today or new_race > today + timedelta(days=MAX_GOAL_DAYS):
-                raise Refused("Choose a race date after today and within a year.")
+                raise Refused(f"Choose a race date after today and in the next {training_plan.MAX_WEEKS_AHEAD} weeks.")
         a = adjust.adjust(sessions, reason, since, new_race=new_race, today=today)
     elif kind == "trim":
         try:
@@ -2001,7 +2028,8 @@ def _plan_inputs(body: Mapping[str, Any], today: date) -> tuple[dict, dict, dict
     race_date = basis.get("raceDate")
     if race_date is not None:
         try:
-            date.fromisoformat(str(race_date))
+            # Stored as its calendar day, whatever it was sent as (a missing or odd spelling is refused).
+            race_date = _iso_day(race_date).isoformat()
         except ValueError:
             raise Refused("The race date isn't a date.") from None
     clean_basis = {"raceKm": _number(basis.get("raceKm"), 1, 100, "The race distance should be between 1 and 100 km."),
@@ -2014,7 +2042,7 @@ def _plan_inputs(body: Mapping[str, Any], today: date) -> tuple[dict, dict, dict
         try:
             # A calendar date only. A timestamp ("2027-04-24T23:00:00.000Z": a British Summer Time midnight
             # in UTC) is refused here, never cut to its date, which would be the day before.
-            when = date.fromisoformat(str(goal.get("date") or ""))
+            when = _iso_day(goal.get("date"))
         except ValueError:
             raise Refused("Choose the race's date.") from None
         if when <= today:

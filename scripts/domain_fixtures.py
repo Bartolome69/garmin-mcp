@@ -47,6 +47,9 @@ ANCHOR = date(2026, 11, 23)
 TODAY = ANCHOR + timedelta(days=4)
 # The sample goal: a real race on its real date. The London Marathon is on Sunday 25 April 2027.
 SAMPLE_RACE = {"name": "London Marathon", "date": "2027-04-25", "km": 42.195, "target": "3:15"}
+# The sample plan is the 20-week one, starting Mon 7 Dec 2026. From the persona's own day (Fri 27 Nov)
+# the engine would now make 21 weeks (plans run to 26), so the sample says where it starts.
+SAMPLE_STARTS = date(2026, 12, 7)
 
 
 def day(offset: int) -> date:
@@ -309,7 +312,7 @@ def onboarding_cases() -> dict:
     empty = onboarding.import_summary([], TODAY)
     answered = onboarding.questions("exp", 5, "50to70")
     goal = dict(SAMPLE_RACE)
-    built = onboarding.build(imported["answers"], imported["basis"], TODAY, goal, level="exp")
+    built = onboarding.build(imported["answers"], imported["basis"], TODAY, goal, level="exp", starts=SAMPLE_STARTS)
     easy = onboarding.easy_range(imported["basis"])
     # The week before the plan starts, day by day, and the persona's own today (two weeks before).
     before = [built.shape.start - timedelta(days=n) for n in range(7, 0, -1)]
@@ -319,11 +322,11 @@ def onboarding_cases() -> dict:
         "import_empty": empty,
         "questions": answered,
         "questions_race": onboarding.questions("regular", 4, "30to50", 21.0975, 6300),
-        "reveal": onboarding.reveal(imported["answers"], imported["basis"], TODAY, goal, level="exp"),
+        "reveal": onboarding.reveal(imported["answers"], imported["basis"], TODAY, goal, level="exp", starts=SAMPLE_STARTS),
         "reveal_fit": onboarding.reveal(imported["answers"], imported["basis"], TODAY, None, level="exp"),
         # No race to go on (nothing imported, or none answered): no prediction, and the line says so.
-        "reveal_empty": onboarding.reveal(empty["answers"], empty["basis"], TODAY, goal),
-        "reveal_questions": onboarding.reveal(answered["answers"], answered["basis"], TODAY, goal, level="exp"),
+        "reveal_empty": onboarding.reveal(empty["answers"], empty["basis"], TODAY, goal, starts=SAMPLE_STARTS),
+        "reveal_questions": onboarding.reveal(answered["answers"], answered["basis"], TODAY, goal, level="exp", starts=SAMPLE_STARTS),
         # A plan that starts in a later week: what Today offers to fill this week with, by the day it's asked.
         "lead_in": {d.isoformat(): onboarding.lead_in(built, d, easy) for d in (TODAY, *before, built.shape.start)},
     }
@@ -597,7 +600,7 @@ def workout_cases() -> dict:
 def _sample_built():
     imported = onboarding.import_summary(_persona_history(), TODAY)
     goal = dict(SAMPLE_RACE)
-    built = onboarding.build(imported["answers"], imported["basis"], TODAY, goal, level="exp")
+    built = onboarding.build(imported["answers"], imported["basis"], TODAY, goal, level="exp", starts=SAMPLE_STARTS)
     return imported, goal, built
 
 
@@ -645,7 +648,7 @@ def plan_surfaces_case() -> dict:
     """One plan, and the plan object each surface gives for it: the reveal on the day it's made,
     then Plan (Block and Trends) and Today on later days. Apart from the week they're asked in, all equal."""
     imported, goal, built = _sample_built()
-    made = onboarding.reveal(imported["answers"], imported["basis"], TODAY, goal, level="exp")
+    made = onboarding.reveal(imported["answers"], imported["basis"], TODAY, goal, level="exp", starts=SAMPLE_STARTS)
     start = built.shape.start
     days = (TODAY, start - timedelta(days=5), start + timedelta(days=2), start + timedelta(weeks=9, days=4),
             date.fromisoformat(goal["date"]), date.fromisoformat(goal["date"]) + timedelta(days=1))
@@ -698,9 +701,10 @@ def plan_frames_case() -> dict:
     imported = onboarding.import_summary(_persona_history(), TODAY)
     goal = dict(SAMPLE_RACE)
     cases = []
-    # 12 and 20 weeks: made by plan_builder (a race 25 weeks off is capped at 20, so 20 starts 7 Dec 2026).
-    for key, made_on, today in (("w12", date(2027, 1, 29), date(2027, 3, 5)), ("w20", TODAY, date(2027, 1, 22))):
-        built = onboarding.build(imported["answers"], imported["basis"], made_on, goal, level="exp")
+    # 12 and 20 weeks: made by plan_builder (the 20-week sample starts 7 Dec 2026, pinned; see SAMPLE_STARTS).
+    for key, made_on, today, starts in (("w12", date(2027, 1, 29), date(2027, 3, 5), None),
+                                        ("w20", TODAY, date(2027, 1, 22), SAMPLE_STARTS)):
+        built = onboarding.build(imported["answers"], imported["basis"], made_on, goal, level="exp", starts=starts)
         frame = plan_frame.from_built(built, goal)
         plan = onboarding.summary(built, imported["basis"], goal, today)
         cases.append(_frame_case(key, plan, frame, today))

@@ -77,7 +77,9 @@ def stored_plan(weeks: int) -> tuple[dict, plan_frame.PlanFrame]:
     imported = onboarding.import_summary(FX._persona_history(), FX.TODAY)
     goal = dict(FX.SAMPLE_RACE)
     made_on = {12: date(2027, 1, 29), 20: FX.TODAY}[weeks]
-    built = onboarding.build(imported["answers"], imported["basis"], made_on, goal, level="exp")
+    # The 20-week sample starts Mon 7 Dec 2026; from 27 Nov the engine alone would now make 21 weeks.
+    built = onboarding.build(imported["answers"], imported["basis"], made_on, goal, level="exp",
+                             starts=FX.SAMPLE_STARTS if weeks == 20 else None)
     stored = {"answers": {**imported["answers"], "level": "exp"}, "basis": imported["basis"], "goal": goal, "level": "exp",
               "made_on": made_on.isoformat(), "made_at": 1_700_000_000_000 + weeks, "label": "LM",
               "starts": built.shape.start.isoformat(), "weeks": built.shape.weeks, "removed": []}
@@ -612,10 +614,63 @@ def coach_checks() -> None:
           str(len(blocks["bars"])) if blocks else "none")
 
 
+# -- the cap: plans run to 26 weeks, and a plan already made keeps its length -------------------------
+
+def cap_checks() -> None:
+    imported = onboarding.import_summary(FX._persona_history(), FX.TODAY)
+    goal = {"kind": "race", "name": "Spring marathon", "date": "2027-05-16", "km": 42.195, "target": None}
+    # Made on Fri 27 Nov 2026 for a race 24 weeks away, when plans ran at most 20 weeks: it began Mon 28 Dec.
+    began = date(2026, 12, 28)
+    stored = {"answers": {**imported["answers"], "level": "exp"}, "basis": imported["basis"], "goal": goal, "level": "exp",
+              "made_on": FX.TODAY.isoformat(), "made_at": 1_700_000_000_777, "label": "SM", "starts": began.isoformat(),
+              "weeks": 20, "removed": []}
+    kept = native._built(PERSON, stored)
+    check("a stored plan made when plans ran at most 20 weeks keeps its 20 weeks and its start",
+          kept.shape.weeks == 20 and kept.shape.start == began and kept.weeks[-1]["a_race"] is not None, f"{kept.shape.weeks} {kept.shape.start}")
+    fresh = onboarding.build(imported["answers"], imported["basis"], FX.TODAY, goal, level="exp")
+    check("the same answers made today are 24 weeks, from the Monday after today",
+          fresh.shape.weeks == 24 and fresh.shape.start == date(2026, 11, 30) and not fresh.shape.capped)
+    ids = [x["id"] for x in native._stored_sessions(PERSON, stored)]
+    check("its sessions keep the ids (their days) they had: week 1 from 28 Dec, the race on 16 May",
+          ids[0].startswith("ob-2026-12-") and ids[-1] == "pSM-2027-05-16" and len(ids) == len(set(ids)),
+          f"{ids[:2]} {ids[-1:]}")
+    plan = native.Plan({}, stored, PERSON, date(2027, 1, 22))
+    check("and its frame is 20 weeks, the race week the last", plan.frame.total == 20 and plan.frame.race_week == 20
+          and plan.frame.start == began)
+    # Made with a start that is a no-op (a race 20 weeks out or nearer): the rebuild is the plan it always was.
+    plain = {**stored, "made_at": stored["made_at"] + 1, "starts": date(2026, 11, 30).isoformat(),
+             "goal": {**goal, "date": "2027-04-18"}}
+    check("a stored start equal to the first Monday changes nothing", native._built(PERSON, plain).shape.start == date(2026, 11, 30)
+          and native._built(PERSON, plain).shape.weeks == 20)
+    gone = {**stored, "made_at": stored["made_at"] + 2}
+    del gone["starts"]
+    check("a stored plan with no start (older than the field) is rebuilt as before, from its made day",
+          native._built(PERSON, gone).shape.weeks == 24)
+    # A race 27 to 30 weeks off is accepted; the plan starts 26 weeks before it, and the reveal says so.
+    far = {**goal, "date": "2027-06-13"}
+    shown = onboarding.reveal(imported["answers"], imported["basis"], FX.TODAY, far, level="exp")
+    check("a race 28 weeks off gives a 26-week plan from 26 weeks before it, and a line that says so",
+          shown["plan"]["weeks"] == 26 and shown["plan"]["start"] == "2026-12-14"
+          and shown["startsNote"] == "Your plan starts Mon 14 Dec, 26 weeks before the race.", shown.get("startsNote"))
+    near = onboarding.reveal(imported["answers"], imported["basis"], FX.TODAY, goal, level="exp")
+    check("a plan that fits has no such line", "startsNote" not in near and near["plan"]["weeks"] == 24)
+    for weeks in (25, 26):
+        there = {**goal, "date": (date(2026, 11, 9) + timedelta(weeks=weeks - 1, days=6)).isoformat()}
+        built = onboarding.build(imported["answers"], imported["basis"], date(2026, 11, 6), there, level="exp")
+        plan_obj = onboarding.summary(built, imported["basis"], there, date(2027, 1, 22))
+        frame = plan_frame.from_built(built, {"date": plan_obj["raceDate"]})
+        invariants(f"{weeks} weeks made by the engine", frame)
+        check(f"{weeks} weeks: the plan object, the frame and the block's peak line are one number",
+              plan_obj["weeks"] == frame.total == weeks and plan_obj["peakWeek"] == frame.peak_week
+              and frame.week(frame.peak_week).phase == "Peak" and plan_obj["peakKm"] == frame.peak_km
+              and [(x["name"], x["from"], x["to"]) for x in plan_obj["phases"]] == [(x.name, x.from_week, x.to_week) for x in frame.phases])
+
+
 def main() -> int:
     frame_checks()
     garmin_checks()
     source_checks()
+    cap_checks()
     coach_checks()
     race_day_checks()
     words_checks()

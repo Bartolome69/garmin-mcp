@@ -11,6 +11,7 @@ the watch.
 
 from __future__ import annotations
 
+import itertools
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -20,6 +21,7 @@ sys.path.insert(0, str(ROOT))
 
 from garmin_mcp import plan_builder as pb  # noqa: E402
 from garmin_mcp import training_plan  # noqa: E402
+from garmin_mcp.domain import plan_frame  # noqa: E402
 
 FAILED: list[str] = []
 TODAY = date(2026, 11, 6)  # a Friday: the plan starts on Monday 9 November
@@ -55,8 +57,10 @@ def shape_checks() -> None:
           s.phases == sorted(s.phases, key=["Base", "Build", "Peak", "Taper"].index) and s.phases[-1] == "Taper", str(s.phases))
     check("a half tapers for two weeks", s.phases.count("Taper") == 2, str(s.phases))
     far = pb.shape(answers(races=[{"name": "Autumn Marathon", "date": "2027-09-26", "km": 42.2, "tier": "A"}]), TODAY)
-    check("a race more than 20 weeks off starts the plan 20 weeks out",
-          far.weeks == 20 and far.start == date(2027, 5, 10), f"{far.weeks} {far.start}")
+    check("a race more than 26 weeks off starts the plan 26 weeks out",
+          far.weeks == 26 and far.start == date(2027, 3, 29) and far.capped, f"{far.weeks} {far.start}")
+    check("the longest plan is 26 weeks and the shortest 3", (pb.MAX_WEEKS, pb.MIN_WEEKS) == (26, 3))
+    check("a plan under the cap is not capped", not s.capped and not pb.shape(answers(races=[]), TODAY).capped)
     try:
         pb.shape(answers(races=[{"name": "Soon 10K", "date": "2026-11-22", "km": 10, "tier": "A"}]), TODAY)
         check("a race under three weeks off has no plan", False, "built one")
@@ -67,6 +71,102 @@ def shape_checks() -> None:
           "Base" not in short and short[-2:] == ["Taper", "Taper"], str(short))
     open_goal = pb.shape(answers(races=[]), TODAY)
     check("no race is a 12-week plan", open_goal.weeks == 12 and open_goal.race is None, str(open_goal.weeks))
+
+
+def _long_plan(dist: str, weeks: int, **over) -> pb.Answers:
+    """A plan to a Sunday race `weeks` weeks after the first Monday (9 Nov 2026) of TODAY."""
+    race = date(2026, 11, 9) + timedelta(weeks=weeks - 1, days=6)
+    km = {"marathon": 42.2, "half": 21.1, "10k": 10, "5k": 5}[dist]
+    return answers(avg_km=40 if dist == "marathon" else 26, goal_time=None, out=[],
+                   races=[{"name": "Target race", "date": race.isoformat(), "km": km, "tier": "A"}], **over)
+
+
+def _baseline_20(a: pb.Answers) -> list[float]:
+    """What the progression gives for the same runner in a 20-week plan (what the longer ones are held to)."""
+    s = pb.shape(answers(avg_km=a.avg_km, goal_time=None, out=[],
+                         races=[{"name": "x", "date": "2027-03-28", "km": a.races[0].km, "tier": "A"}]), TODAY)
+    return pb.volumes(pb.start_km(a), pb.peak_for(a, s), s.phases, pb.cycle(a), a.gentle, s.dist, False)[0]
+
+
+def length_checks() -> None:
+    """Plans of 12, 20, 21, 24, 25, 26 and 27 weeks (27 is the cap, started a week later)."""
+    for dist in ("marathon", "half", "10k"):
+        for asked in (12, 20, 21, 24, 25, 26, 27):
+            a = _long_plan(dist, asked)
+            built = pb.build(a, FIT, TODAY)
+            s, m = built.shape, min(asked, 26)
+            tag = f"{dist} in {asked} weeks"
+            race_monday = date(2026, 11, 9) + timedelta(weeks=asked - 1)
+            check(f"{tag}: {m} weeks, the first Monday {m - 1} weeks before the race week",
+                  s.weeks == m == len(built.weeks) and s.start == race_monday - timedelta(weeks=m - 1)
+                  and s.capped == (asked > 26), f"{s.weeks} {s.start}")
+            check(f"{tag}: week numbers run 1 to {m}, one Monday after another",
+                  [w["n"] for w in built.weeks] == list(range(1, m + 1))
+                  and all(w["starts"] == s.start + timedelta(weeks=i) for i, w in enumerate(built.weeks)))
+            runs = [(k, len(list(g))) for k, g in itertools.groupby(s.phases)]
+            order = [k for k, _ in runs]
+            check(f"{tag}: the phases tile weeks 1 to {m} in order, Taper last",
+                  order == sorted(order, key=["Base", "Build", "Peak", "Taper"].index) and order[-1] == "Taper"
+                  and sum(n for _, n in runs) == m and len(set(order)) == len(order) and "Base" in order, str(runs))
+            check(f"{tag}: the last week is the race week, in Taper, and the race is the last session",
+                  built.weeks[-1]["a_race"] is not None and s.phases[-1] == "Taper"
+                  and built.sessions[-1]["name"] == "Race: Target race" and not any(w["a_race"] for w in built.weeks[:-1]))
+            frame = plan_frame.from_built(built, {"date": s.race.day.isoformat()})
+            peak = frame.peak_week
+            check(f"{tag}: the peak week is in Peak, never the race week, and is the Block header's own number",
+                  frame.week(peak).phase == "Peak" and peak != m and frame.race_week == m
+                  and peak == plan_frame.choose_peak(list(s.phases), [round(w["km"]) for w in built.weeks], m), str(peak))
+            check(f"{tag}: the frame says the same weeks and phases",
+                  frame.total == m and [p.name for p in frame.phases] == order
+                  and [(p.to_week - p.from_week + 1) for p in frame.phases] == [n for _, n in runs])
+            vols, _ = pb.volumes(pb.start_km(a), pb.peak_for(a, s), s.phases, pb.cycle(a), a.gentle, s.dist, False)
+            top, first = max(vols), next(i for i, x in enumerate(vols) if x == max(vols))
+            check(f"{tag}: the top distance is not in the race week", first != m - 1)
+            if asked > 20:
+                start = pb.start_km(a)
+                check(f"{tag}: the top distance is first reached in Build or Peak, never in Base",
+                      s.phases[first] in ("Build", "Peak"), f"{first + 1} {s.phases[first]} {vols[:12]}")
+                if asked >= 24:
+                    check(f"{tag}: Base stays near the starting distance (within a quarter)",
+                          all(v <= start * 1.25 for v, p in zip(vols, s.phases) if p == "Base"), str(vols[:12]))
+                check(f"{tag}: the first {pb.hold_weeks(m)} weeks hold the starting distance",
+                      all(v <= start for v in vols[:pb.hold_weeks(m)]), str(vols[:8]))
+                base = _baseline_20(a)
+                check(f"{tag}: the plateau at the top is no longer than a 20-week plan's",
+                      vols.count(top) <= base.count(max(base)) + 1, f"{vols} vs {base}")
+    # A plan of 20 weeks or fewer is exactly what it was.
+    a20 = _long_plan("half", 20)
+    s20 = pb.shape(a20, TODAY)
+    v20, _ = pb.volumes(pb.start_km(a20), pb.peak_for(a20, s20), s20.phases, pb.cycle(a20), a20.gentle, "half", False)
+    check("a 20-week plan's weekly distances are unchanged",
+          v20 == [26, 29, 32, 24, 32, 35, 39, 29, 39, 42, 42, 32, 42, 42, 42, 32, 42, 42, 29, 21], str(v20))
+    s26 = pb.shape(_long_plan("half", 26), TODAY)
+    v26, _ = pb.volumes(26, 42, s26.phases, 4, False, "half", False)
+    check("a 26-week half holds 26 km for the first six weeks (easier weeks every fourth), then builds",
+          v26 == [26, 26, 26, 20, 26, 26, 26, 20, 26, 29, 32, 24, 32, 35, 39, 29, 39, 42, 42, 32, 42, 42, 42, 32, 29, 21], str(v26))
+    b27, b26 = pb.build(_long_plan("marathon", 27), FIT, TODAY), pb.build(_long_plan("marathon", 26), FIT, TODAY)
+    check("27 weeks is 26 a week later: the same weeks and distances",
+          [(w["phase"], w["km"]) for w in b27.weeks] == [(w["phase"], w["km"]) for w in b26.weeks]
+          and b27.shape.start == b26.shape.start + timedelta(weeks=1))
+    for days in (4, 6):
+        made = pb.create_args(_long_plan("marathon", 26, days=days, style="steady"), FIT, TODAY)
+        try:
+            training_plan.prepare(made["goal"], made["sessions"], None, TODAY, name=made["name"], method=made["method"],
+                                  milestones=made["milestones"])
+            check(f"create_plan takes a 26-week plan at {days} days a week ({len(made['sessions'])} sessions)", True)
+        except Exception as exc:  # noqa: BLE001
+            check(f"create_plan takes a 26-week plan at {days} days a week", False, f"{type(exc).__name__}: {exc}")
+    six = pb.create_args(_long_plan("marathon", 26, days=6), FIT, TODAY)["sessions"]
+    check("26 weeks at six days is more than the old 150 sessions and inside the limit",
+          150 < len(six) <= training_plan.MAX_SESSIONS, str(len(six)))
+    over = [{"date": "2026-11-20", "name": "x", "steps": []}] * (training_plan.MAX_SESSIONS + 1)
+    try:
+        training_plan.prepare("Goal, 3:30, 1 May", over, None, TODAY)
+        check("one session over the limit is refused", False)
+    except training_plan.PlanError as exc:
+        check("one session over the limit is refused in the same words",
+              f"{training_plan.MAX_SESSIONS + 1} sessions is more than one plan should hold ({training_plan.MAX_SESSIONS})" in str(exc),
+              str(exc))
 
 
 def plan_checks() -> None:
@@ -193,6 +293,7 @@ def output_checks() -> None:
 
 def main() -> int:
     shape_checks()
+    length_checks()
     plan_checks()
     style_checks()
     goal_checks()
