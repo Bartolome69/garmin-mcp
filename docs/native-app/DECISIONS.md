@@ -1954,8 +1954,9 @@ the strings it sends and the honest fallback, never a sample number.
   - **The sample race is London on its real date and weekday**: Sunday 25 Apr 2027 from a
     small table, else the last Sunday of April; the day after it has passed it is next year's
     (30 Apr 2028). Countdown days are the difference between dates, never a number.
-  - *Consequence the lead asked to accept:* the generator caps a plan at 20 weeks, so for most
-    of a year the sample's plan is "starts later" (this week: Mon 7 Dec). Today then shows that
+  - *Consequence the lead asked to accept:* the generator capped a plan at 20 weeks (it is 26 now, and
+    the sample plan is pinned to its 20-week start, Mon 7 Dec 2026, `SAMPLE_STARTS` in
+    `scripts/domain_fixtures.py`), so for most of a year the sample's plan is "starts later" (this week: Mon 7 Dec). Today then shows that
     state, which is the point of section 1's fifth bullet; screenshots of a mid-plan Today and
     Plan are taken by moving the clock (the tests' own day is Fri 22 Jan 2027, week 7).
   - **Change proposals in the sample.** The engine's proposals (`proposals.fixture.json`) are
@@ -1998,8 +1999,8 @@ the strings it sends and the honest fallback, never a sample number.
   the goal step's example and read-back, the memory item and the widgets' countdown. The
   widget snapshot takes the race date from `plan.raceDate` (days counted from today's date);
   with no date it counts the days in the title and says no day or date (the native widgets
-  drop the empty line). No source file says "Sat 24 Apr" (`src/dates.test.ts`), and none holds
-  a calendar date of its own.
+  drop the empty line). No source file holds a calendar date of its own (`src/dates.test.ts`); the
+  owner confirmed London 2027 is the two-day edition, Sat 24 and Sun 25 Apr, and the default sample stays on the Sunday.
 - **The tests.**
   - The tests' own day is Fri 22 Jan 2027 (`testing/sample.ts`, set in `testing/setup.ts`):
     week 7 of the sample plan, Intervals 5 × 1 km today, this week's Tuesday to Thursday runs
@@ -2224,7 +2225,7 @@ what Garmin receives; round-trip tests over 15+ real sessions. Server half: `gar
   first seven in the page, which are last week's) no longer depend on the day they run. In a worktree the web
   export needs a real `node_modules` copy (a symlink makes Metro lose the routes).
 - **The Maestro flows and the walkthroughs hold no date.** Ids and words are matched by their shape (Maestro
-  reads them as regular expressions), the weekday is the race's own Sunday, and `src/dates.test.ts` scans
+  reads them as regular expressions), the weekday is the race's own, and `src/dates.test.ts` scans
   `e2e/` and `WALKTHROUGHS.md` as well as `src/`. Flow 1 needs a day with a hard session, flow 4 a day with a
   session planned.
 - **The server twin of `validate()` takes names** (`names`: "the faster finish"), from the re-taken engine files;
@@ -2362,7 +2363,7 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   workouts name no phase has none.
 - **Race day.** `race_day()` reads the first ten characters of a date; no time zone is ever applied. A timestamp
   with a zone is refused by the plan inputs, never shifted. The wrong-weekday bug was not reproduced anywhere in
-  the server; it is held by tests under UTC, Europe/London (BST and GMT Sundays), Los Angeles and Auckland.
+  the server; it is held by tests under UTC, Europe/London (BST and GMT, Saturdays and Sundays), Los Angeles and Auckland.
 - **Wire shape (additive).** `plan.frame`, `plan.raceWeek`, `plan.calendar [{n, start, phase, km}]`, and per phase
   `ends`, `kmLow`, `kmHigh`, `purpose`; `block.phases[].purpose`. Corrected in place: `peakWeek`/`peakKm`, a Garmin
   plan's phases, `block.phases[].focus` (now the one line of purpose, not the phase name), the week `title`
@@ -2503,3 +2504,112 @@ server are untouched.
   draws no SF Symbols or Material icons (`SymbolView` has no web renderer, as for the ticks in the done days), so the
   share icon is an empty 44 pt target in them: `today-check.js` measures it, and Jest asserts its label, size and place.
   `mobile/scripts/today-shots.js` re-makes them (`node scripts/today-shots.js <web export> docs/native-app/screenshots/today-tidy before|after`).
+
+## Plan tab, round 2: server (the owner's answers to PR 54)
+
+- **Plans run to 26 weeks** (`plan_builder.MAX_WEEKS`, was 20). Phase lengths scale by share as they did, so 21 to 26
+  weeks tile 1..M with Taper last and the race week last (a 26-week marathon is Base 1-8, Build 9-17, Peak 18-23,
+  Taper 24-26). Nothing else read the old number; `MAX_WEEKS_AHEAD` (30 weeks, the Garmin calendar's horizon and the
+  goal's limit) is a different limit and is unchanged. `MAX_SESSIONS` is 170 (26 weeks at six days is 156). A race 27 to
+  30 weeks away is still accepted and the plan starts 26 weeks before it; the reveal says so in `startsNote`
+  ("Your plan starts Mon 4 Jan, 26 weeks before the race.", only when the cap shortened it).
+- **Weekly distance for a plan of more than 20 weeks** (a decision beyond the answer, easy to revert in
+  `plan_builder.volumes`): the build is the 20-week one, started late. The first `weeks - 20` weeks hold the starting
+  distance (the easier week still every fourth), then the progression runs as it does for 20 weeks. Without it a
+  26-week half or 10K reached its top distance in week 10, inside Base, and held it for eleven weeks. With it the top is
+  first reached in Build or Peak (week 18 of 26) and the plateau is no longer than a 20-week plan's. A plan of 20 weeks
+  or fewer is unchanged (pinned by test and by the fixtures).
+- **A plan already made keeps its length.** `native._built` rebuilds a stored plan from its answers, and now from its
+  stored `starts` too (`onboarding.build(..., starts=)`). A plan made when the cap was 20 and the race 21 to 26 weeks
+  away began 20 weeks before it; rebuilt with the new cap it would have grown and moved, shifting every session id and
+  date already sent to Garmin.
+- **The race date is the date typed.** The goal step is typed text, there is no picker; the string goes to the server
+  as `YYYY-MM-DD`, is stored as that and printed from that with calendar arithmetic only. The server reads a race date
+  with one strict reader (`native._iso_day`: four digits, two, two): a timestamp, `20270424` and `2027-W16-6` are
+  refused ("Choose the race's date."), and the confirmed race's date in `basis` is stored normalised. Tests hold Sat 24
+  Apr 2027 and Sun 25 Apr 2027 (both BST), the clock changes and the days around them in UTC, Europe/London,
+  America/Los_Angeles and Pacific/Auckland: the date entered is the date stored, on the reveal and the plan object, with
+  the weekday its calendar day has, and Today's kicker counts to it (`tests/plan_model_test.py`).
+- **One week at a time, on demand.** `GET /app/api/v1/plan/week?start=YYYY-MM-DD[&count=1..4][&coach=1]` is a
+  sub-route, not a parameter on `/plan`: an old server answers it 404 (detectable), where an unknown parameter on
+  `/plan` would answer 200 with the wrong weeks. `/plan` is unchanged (five weeks, -1 to +3), bar `status: "ok"` on each
+  week. The week is built by the same function as a window week (`native._week_view`), so it is the same bytes. Status:
+  `ok`; `outside_plan` (before week 1 or after the race week: no days, no rest rows, no km); `not_read` (a week the
+  Garmin calendar read never reached, before today minus 16 weeks or after today plus 31, and the stored plan holds
+  nothing for: no days, no km). A stored plan's future weeks are built in full, so they read nothing from Garmin. A week
+  that is in the scan with workouts not yet read stays `ok`, with the distances it has (as the window shows it). The
+  Garmin answer the weeks read is remembered 60 seconds in the person's own session memory, so a swipe through several
+  weeks costs one `get_plan`; a write to Garmin or a pull to refresh forgets it with the rest of the session.
+- **A Garmin-led plan with no phase** frames as `phases = []`, every week's phase None, `race_week = M`, no peak, and a
+  distance only for the weeks read. `plan.source` (`garmin` | `daash`) says whose plan it is, for the words. What "Garmin-led"
+  means today is a Daash-labelled block read from the Garmin calendar: a genuine untagged Garmin Coach calendar makes no
+  plan at all (`frame` None, Block "No plan yet"), and detecting one is a new feature, not built.
+- **A Garmin plan's week numbers count from its real first week.** The calendar is scanned back as far as the longest plan
+  Daash makes (`server.PLAN_SCAN_BACK` = `plan_builder.MAX_WEEKS`, 26 weeks; it was 16), so the plan's first session is
+  always inside the read, with or without the plan's own phase line, and "week 20 of 25" is never "week 12 of 17" late in
+  a long plan. The scan only finds the plan and its start (calendar months, kept in the session's memory): the weeks'
+  sessions are still those of `get_plan`'s window, and a week's `status` is still judged from today minus 16 weeks
+  (`native.SCAN_WEEKS_BACK`). The limit: a plan made elsewhere that began more than 26 weeks before today is counted from
+  the first week read (its phase line, when it has one, still gives its start). Daash makes none that long.
+- **Weeks fetched on demand belong to one plan.** A held week (in memory and on the phone) is keyed by the plan's identity
+  (`planKey`: id, start, weeks, race date). When the plan is replaced every held week is dropped (not kept as stale), and a
+  copy on the phone from another plan is never read back. The same plan fetched again keeps its weeks drawn (stale) and asks
+  again. A refresh of the plan also forgets that the server lacked the route, so an upgraded server (or one 404 from a proxy)
+  is picked up without restarting the app. The calls nearest the week shown go first; a queued call for a week the person has
+  swiped past is dropped (it is asked for again if they come back). `/plan/week` is not counted as a Plan screen opened.
+- **The week shown settling is said out loud, once.** Loaded, failed, offline and "not on this server yet" are announced
+  (with the header when a swipe caused them) on both platforms; the state text carries no live region. A week gone by that
+  was not read says "Sessions from this week aren't shown.", a week to come "This week's sessions aren't available yet."
+- **Phase lengths are not monotone at every length.** Phases are rounded shares of the weeks (Taper first, then Peak and Build
+  rounded, Base the rest), so one more week can give one week less Base (marathon 24 to 25 weeks: Base 8 to 7, Build 8 to 9,
+  Peak 5 to 6). Every length tiles weeks 1 to M with Taper last, the peak inside Peak, and the Block header equal to the plan
+  object; the step in Base is cosmetic and left as it is (changing it would move the phases of plans up to 20 weeks).
+- **A very low weekly distance and a big-jump note.** A runner at 14 to 18 km a week gets "a big jump" from Daash's own plan
+  check in a plan of any length (12 and 20 weeks too), because every run has a least length (`week_target`'s "minimum" rule)
+  and the first growth week lands 5 km above the held one; 20 km a week crosses the same line at 22 weeks and more. Not a
+  new fault of the longer plans, and not changed here: smoothing it needs the builder to plan from the realised distance
+  of its weeks, which moves every low-mileage plan.
+- **km only.** `TODO(miles)` marks the server's km text (`app._km`, `native._km_words`); a miles setting is later
+  (`docs/native-app/OPEN_QUESTIONS.md`).
+
+## Plan tab, round 2: app (the owner's answers to PR 54)
+
+- **The Week tab is one week at a time across the whole block.** The pager is one page per Monday from week 1 (or the
+  window's first week) to the race week (or the window's last), 26 weeks and more. The window's own five weeks come
+  with `/plan`; every other week is fetched on demand, with the week shown and both its neighbours (the previous one
+  too: the back-to-back check across a Sunday and a Monday reads it), in runs of up to four weeks, at most two calls on
+  their way, an 8 second timeout and two tries (`features/plan/useWeeks.ts`). A week the plan already holds is never asked
+  for. The state is a pure reducer (`weekStore.ts`): one slot per Monday, so a late reply can only land in its own Monday;
+  a reply is kept only when it carries the slot's latest request number and the epoch it was asked in (a refresh, a plan
+  change or another variant of the plan bumps the epoch: held weeks stay drawn, stale, and are asked for again when near).
+  A reply that does not echo the Monday asked for is an error, never another week's sessions under this header.
+- **The header never waits for the sessions.** Its title and number are the plan model's for the Monday shown (the number
+  Block says), its second line is the range and, when the plan knows it, the week's planned distance ("1 to 7 Mar · 77 km
+  planned"), never a count done. The week's own summary replaces it when the week has loaded. "Next week", "Last week" and
+  "Back to this week" are worked out from the Monday, so they are right for any week.
+- **A week that cannot be had says so.** Loading is seven skeleton rows (never a blank); an error and an offline week
+  have a Retry; an older server (a 404 from the sub-route) says "This week isn't available from this server yet." for
+  every week not held and is asked no more; a week outside the plan or one Garmin's read never reached says that
+  ("Nothing is planned this week.", "This week's sessions aren't available yet."). A copy kept on the phone draws at once,
+  stale, and is asked for again; offline, a week held stays and one not held says so.
+- **What is held is part of the plan.** The provider merges the fetched weeks into the plan before the watch queue's
+  changes are applied, so a session on week 19 opens, moves (checked against its neighbours) and sends like any other.
+  Weeks outside the plan or not read have no sessions and are never merged.
+- **A Garmin-led plan with no phase** draws the same timeline (one neutral tone, the accent on this week, no peak mark)
+  and one legend row in place of the phases: "Plan from Garmin Coach" (or "Your plan" when the plan is not a Garmin one),
+  its weeks and days, its weekly distance only when every training week's distance is known, and the race week. The words
+  follow the server's `plan.source` (an older server: the plan id's `garmin:` prefix). They say what the plan is, not that
+  it was made by Garmin Coach: today a Garmin-led plan is a Daash-labelled block read from the calendar.
+- **Fixture switches (browser checks only).** `?weeks=26`, `?plan=garmin` and `?plan=garmin-unread` (the frame cases `gnp`
+  and `gnpu`), `?week=19` (open on a week outside the window), and for the on-demand route `?weekdelay=ms`, `?weekfail=1`,
+  `?weekold=1` (a 404) and `?weekoffline=1`. Real data never reads them.
+- **Dates.** No picker exists and none was added; `src/dates.test.ts` now also refuses `toISOString`, `getTimezoneOffset`,
+  `Date.parse` and local-field reads of a date outside the sites that read the phone's own clock, so a picker's local
+  midnight cannot be turned into a race date by accident. `src/domain/dates.tz.test.ts` (run in UTC, Europe/London, Los
+  Angeles and Auckland) holds Sat 24 and Sun 25 Apr 2027, the days around both clock changes and the other zones' changes.
+- **Light-mode accent.** `#B04F0A` on `#FFFFFF` is 5.29:1 (text 4.5), and the fill against the page, the card, the sunken
+  card and the warning tint is 4.40 to 5.29 (non-text 3): AA, so no change. Dark `#FF8A3D` and `#161614` are 7.73:1. The
+  numbers are asserted in `theme/tokens.source.test.ts` and `ui/Button.test.tsx`.
+- **km only.** `TODO(miles)` marks the app's km formatters; a miles setting is later (`OPEN_QUESTIONS.md`).
+- **Needs a device.** VoiceOver and TalkBack on the Week tab's header, the skeleton and the unavailable states; and the
+  widgets' reading of the race date in the phone's own zone (the Swift and Kotlin sources were not changed or run here).

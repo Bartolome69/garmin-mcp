@@ -10,6 +10,7 @@ export type Units = 'km' | 'mi';
 
 export const KM_PER_MI = 1.609344;
 
+// TODO(miles): a miles setting is later; today every distance is km.
 /**
  * The runner's units for the image. TODO(server): read the profile's distance unit
  * (Units and zones is still a sketch); until then every runner gets km. When the profile

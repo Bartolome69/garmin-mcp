@@ -6,7 +6,8 @@
 import { addDays, DAYS, finishTime, parseDate } from '../../domain/format';
 import { mondayOf } from '../../data/today';
 import type { BlockVM, LoadWeek, Phase, PlanDay, PlanSession, PlanVM, PlanWeek } from '../plan/model';
-import { peakText, planModel, weekRangeWords, weekTitle } from '../plan/planModel';
+import type { WeekReply } from '../plan/weekStore';
+import { peakText, planModel, weekNumberOf, weekRangeWords, weekTitle } from '../plan/planModel';
 import type { SessionType } from '../today/model';
 import { rowAt, samplePlan, weekAt, type SamplePlan, type SampleWeek } from './plan';
 import { sampleRuns } from './runs';
@@ -122,3 +123,31 @@ export function samplePlanVM(today: string, coach: boolean, plus: boolean): Plan
   };
 }
 
+
+/**
+ * GET /plan/week for the sample runner: `count` consecutive weeks from the Monday of `start`, each worked out by the same
+ * function as a week of the window (weekView), so a week fetched on demand is the week the window would have drawn. A
+ * week before week 1 or after the race week has no days, as the server answers.
+ */
+export function sampleWeekReply(today: string, coach: boolean, start: string, count: number): WeekReply {
+  const plan = samplePlan(today);
+  const model = planModel(plan.summary, today);
+  const first = mondayOf(start);
+  const requested = Array.from({ length: Math.max(1, Math.min(4, count)) }, (_, i) => addDays(first, 7 * i));
+  const weeks = requested.map((monday) => {
+    const week = weekView(plan, monday, today, coach);
+    return weekNumberOf(model, monday) === 0 ? { ...week, days: [], summary: '', status: 'outside_plan' as const } : { ...week, status: 'ok' as const };
+  });
+  return { today, currentWeek: mondayOf(today), requested, weeks };
+}
+
+/**
+ * The week the sample's Plan tab opens on, for the browser checks (fixture mode only): `?week=19` is week 19 of the sample plan,
+ * a week outside the window, so the check opens on a week fetched on demand. Null when not asked, or not sample data.
+ */
+export function sampleShownWeek(vm: PlanVM): string | null {
+  const query = (globalThis as { location?: { search?: string } }).location?.search ?? '';
+  const n = Number(new URLSearchParams(query).get('week'));
+  if (!(n >= 1) || !vm.plan) return null;
+  return n <= vm.plan.weeks ? addDays(vm.plan.start, 7 * (n - 1)) : null;
+}

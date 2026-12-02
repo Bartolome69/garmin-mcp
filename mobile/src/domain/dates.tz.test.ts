@@ -7,12 +7,13 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { daysBetween, localToday, mondayOf } from '../data/today';
+import { goalValid, parseRaceDate } from '../features/onboarding/model';
 import FRAMES from '../features/plan/planFrames.fixture.json';
-import { planModel, raceNote, rangeWords, weekRangeWords } from '../features/plan/planModel';
+import { buildFrame, planModel, raceNote, rangeWords, weekRangeWords } from '../features/plan/planModel';
 import { PERSONA_TODAY } from '../testing/persona/today';
 import { FRAME_PLANS } from '../testing/plans';
 import { buildSnapshot } from '../features/widgets/snapshot';
-import { addDays, dayDate, shortDate, weekday } from './format';
+import { addDays, dayDate, DAYS, shortDate, weekday } from './format';
 
 /** What a process in each zone must report: the offset (minutes west of UTC) in January and in July. */
 const OFFSETS: Record<string, [number, number]> = {
@@ -40,7 +41,8 @@ describe('a race date is printed from the date and nothing else', () => {
     expect(dayDate('2026-10-25')).toBe('Sun 25 Oct');
     expect(dayDate('2027-10-31')).toBe('Sun 31 Oct');
     for (const d of days) expect(dayDate(d.date)).toBe(d.words);
-    for (const d of days) expect(weekday(d.date)).toBe(6);
+    // Sundays, bar the one-off Saturday of the London weekend (Sat 24 Apr 2027): Monday first, so 6 and 5.
+    for (const d of days) expect(weekday(d.date)).toBe(d.date === '2027-04-24' ? 5 : 6);
   });
 
   it('a week and a month are counted in calendar days across the clock changes', () => {
@@ -78,7 +80,7 @@ describe('a race date is printed from the date and nothing else', () => {
   });
 
   it('the plan model, the race week and the widget say the same Sunday', () => {
-    for (const M of [12, 20, 25] as const) {
+    for (const M of [12, 20, 25, 26] as const) {
       const m = planModel(FRAME_PLANS[M], '2027-01-22');
       expect(m.raceDay).toBe('Sun 25 Apr');
       expect(raceNote(m)).toBe(`Race week is week ${M}, Sun 25 Apr.`);
@@ -105,5 +107,103 @@ describe('the patterns that give the wrong day (a negative control, so this file
     // What the app does instead is right in all of them.
     expect(dayDate('2027-04-25')).toBe('Sun 25 Apr');
     expect(addDays('2027-04-24', 1)).toBe('2027-04-25');
+  });
+});
+
+// London 2027 is the one-off two-day edition: Saturday 24 and Sunday 25 April, both in British Summer Time. Whichever the runner
+// enters is the date they see everywhere, in every zone, on either side of every clock change.
+const SAT = '2027-04-24', SUN = '2027-04-25';
+const RACES = [[SAT, 'Sat 24 Apr', 5], [SUN, 'Sun 25 Apr', 6]] as const;
+const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** The weekday of a date, worked out on its own (UTC midnight read with UTC fields), Monday first. */
+const refWeekday = (iso: string): number => { const [, y, m, d] = ISO.exec(iso)!.map(Number); return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; };
+
+describe.each(RACES)('the race on %s', (date, words, day) => {
+  it('is that weekday, printed from the date as written, in every form a screen prints it', () => {
+    expect(weekday(date)).toBe(day);
+    expect(dayDate(date)).toBe(words);
+    expect(shortDate(date)).toBe(words.slice(4));
+    expect(DAYS[day]).toBe(words.slice(0, 3));
+  });
+
+  it('typed in any of the forms the goal step reads, is the same date and is valid until the day itself', () => {
+    const [y, m, d] = date.split('-').map(Number);
+    const typed = [date, `${d}/${m}/${y}`, `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`, `${d}.${m}.${y}`, `${d} ${MONTHS[m - 1]} ${y}`, `${words} ${y}`, `${words.slice(0, 3)}, ${d} ${MONTHS[m - 1].toLowerCase()} ${y}`];
+    for (const t of typed) expect(parseRaceDate(t)).toBe(date);
+    const goal = { kind: 'race', name: 'London Marathon', km: 42.195, date, target: null } as const;
+    expect(goalValid(goal, addDays(date, -1))).toBe(true);
+    expect(goalValid(goal, date)).toBe(false);
+  });
+
+  it('is the day the plan model, the race week, the last phase, the countdown and the widget all print', () => {
+    const start = addDays(mondayOf(date), -7 * 19);
+    const calendar = FRAME_PLANS[20].calendar!;
+    const frame = buildFrame({ start, phases: calendar.map((w) => w.phase), km: calendar.map((w) => w.km), raceDate: date });
+    const plan = { ...FRAME_PLANS[20], ...frame, start, raceDate: date, raceDay: dayDate(date), currentWeek: 7 };
+    const m = planModel(plan, addDays(start, 42));
+    expect(m.raceDay).toBe(words);
+    expect(m.raceWeek).toBe(20);
+    expect(raceNote(m)).toBe(`Race week is week 20, ${words}.`);
+    expect(m.phases[m.phases.length - 1].ends).toBe(date);
+    // The race week holds the race day whichever day of that week it is (Saturday or Sunday).
+    expect(mondayOf(date)).toBe('2027-04-19');
+    const [y, mo, d] = addDays(date, -10).split('-').map(Number);
+    const snap = buildSnapshot({ today: { data: { ...PERSONA_TODAY, plan }, fetchedAt: 0 }, plus: true, now: new Date(y, mo - 1, d, 12, 0).getTime() });
+    expect(snap.countdown).toMatchObject({ days: 10, date: words, raceDay: date });
+  });
+});
+
+// Every date around the two race days and around every clock change (Europe/London, America/Los_Angeles and Pacific/Auckland all
+// change in March, April, September, October or November), 20 days either side: what is entered is what is kept and what is shown.
+const ANCHORS = [SAT, SUN, '2027-03-28', '2027-10-31', '2027-03-14', '2027-11-07', '2027-04-04', '2027-09-26'];
+const AROUND = ANCHORS.flatMap((a) => Array.from({ length: 41 }, (_, i) => addDays(a, i - 20)));
+
+describe('for every date around both races and every clock change, in this zone', () => {
+  it('the date entered round-trips through every form, and every surface prints the same weekday and date', () => {
+    const wrong: string[] = [];
+    for (const date of AROUND) {
+      const [y, m, d] = date.split('-').map(Number);
+      const name = DAYS[refWeekday(date)];
+      const expected = `${name} ${d} ${MONTHS[m - 1]}`;
+      for (const typed of [date, `${d}/${m}/${y}`, `${d} ${MONTHS[m - 1]} ${y}`, `${expected} ${y}`]) {
+        if (parseRaceDate(typed) !== date) wrong.push(`${typed} read as ${parseRaceDate(typed)}`);
+      }
+      if (dayDate(date) !== expected) wrong.push(`${date} printed ${dayDate(date)}, expected ${expected}`);
+      if (weekday(date) !== refWeekday(date)) wrong.push(`${date} weekday ${weekday(date)}`);
+      for (let n = 0; n <= 7; n++) if (daysBetween(addDays(date, -n), date) !== n) wrong.push(`${date} minus ${n} days`);
+      if (addDays(addDays(date, 1), -1) !== date) wrong.push(`${date} plus one minus one`);
+      if (mondayOf(date) !== addDays(date, -refWeekday(date))) wrong.push(`${date} Monday`);
+      // The phone's own day, read late and early on that calendar day (a clock change is at night, never at these times).
+      if (localToday(new Date(y, m - 1, d, 23, 27)) !== date) wrong.push(`${date} at 23:27 reads as ${localToday(new Date(y, m - 1, d, 23, 27))}`);
+      if (localToday(new Date(y, m - 1, d, 0, 3)) !== date) wrong.push(`${date} at 00:03 reads as ${localToday(new Date(y, m - 1, d, 0, 3))}`);
+      // The plan model for a race on that date.
+      const start = addDays(mondayOf(date), -7 * 19);
+      const calendar = FRAME_PLANS[20].calendar!;
+      const frame = buildFrame({ start, phases: calendar.map((w) => w.phase), km: calendar.map((w) => w.km), raceDate: date });
+      const plan = { ...FRAME_PLANS[20], ...frame, start, raceDate: date, raceDay: dayDate(date), currentWeek: 0 };
+      const model = planModel(plan, addDays(start, -1));
+      if (model.raceDay !== expected || model.raceWeek !== 20 || model.phases[3].ends !== date) wrong.push(`${date} plan model ${model.raceDay} week ${model.raceWeek} ends ${model.phases[3].ends}`);
+      // The widget's countdown, from a clock at noon ten days before.
+      const [ty, tm, td] = addDays(date, -10).split('-').map(Number);
+      const snap = buildSnapshot({ today: { data: { ...PERSONA_TODAY, plan }, fetchedAt: 0 }, plus: true, now: new Date(ty, tm - 1, td, 12, 0).getTime() });
+      if (snap.countdown?.days !== 10 || snap.countdown?.date !== expected || snap.countdown?.raceDay !== date) wrong.push(`${date} widget ${JSON.stringify(snap.countdown)}`);
+    }
+    expect(AROUND.length).toBe(328);
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe('negative controls for both race dates: what would be a day out, in the zone where it is', () => {
+  it.each(RACES)('%s as a local midnight written as UTC, and as a date string read as UTC and printed locally', (date, words, _day) => {
+    const [y, m, d] = date.split('-').map(Number);
+    const localThenUtc = new Date(y, m - 1, d).toISOString().slice(0, 10);
+    const asUtcThenLocal = new Date(date).getDate();
+    if (ZONE === 'Europe/London' || ZONE === 'Pacific/Auckland') expect(localThenUtc).toBe(addDays(date, -1));
+    if (ZONE === 'America/Los_Angeles') expect(asUtcThenLocal).toBe(d - 1);
+    if (ZONE === 'UTC') { expect(localThenUtc).toBe(date); expect(asUtcThenLocal).toBe(d); }
+    // What the app does instead is the date as typed, in all four.
+    expect(addDays(date, 0)).toBe(date);
+    expect(dayDate(date)).toBe(words);
   });
 });

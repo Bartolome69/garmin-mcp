@@ -1132,6 +1132,2141 @@
       "label": "After your plan"
      }
     ]
+   },
+   {
+    "key": "w26",
+    "today": "2027-01-22",
+    "plan": {
+     "id": null,
+     "name": "London Marathon",
+     "raceDate": "2027-04-25",
+     "raceDay": "Sun 25 Apr",
+     "start": "2026-10-26",
+     "startLabel": "Mon 26 Oct",
+     "weeks": 26,
+     "currentWeek": 13,
+     "phases": [
+      {
+       "name": "Base",
+       "from": 1,
+       "to": 8,
+       "starts": "2026-10-26",
+       "ends": "2026-12-20",
+       "kmLow": 36,
+       "kmHigh": 48,
+       "purpose": "Easy volume, one quality session a week"
+      },
+      {
+       "name": "Build",
+       "from": 9,
+       "to": 17,
+       "starts": "2026-12-21",
+       "ends": "2027-02-21",
+       "kmLow": 44,
+       "kmHigh": 70,
+       "purpose": "Threshold and longer long runs"
+      },
+      {
+       "name": "Peak",
+       "from": 18,
+       "to": 23,
+       "starts": "2027-02-22",
+       "ends": "2027-04-04",
+       "kmLow": 58,
+       "kmHigh": 77,
+       "purpose": "The two longest runs, race-pace work"
+      },
+      {
+       "name": "Taper",
+       "from": 24,
+       "to": 26,
+       "starts": "2027-04-05",
+       "ends": "2027-04-25",
+       "kmLow": 46,
+       "kmHigh": 58,
+       "purpose": "Volume down, sharpness kept"
+      }
+     ],
+     "frame": 1,
+     "raceWeek": 26,
+     "calendar": [
+      {
+       "n": 1,
+       "start": "2026-10-26",
+       "phase": "Base",
+       "km": 48
+      },
+      {
+       "n": 2,
+       "start": "2026-11-02",
+       "phase": "Base",
+       "km": 48
+      },
+      {
+       "n": 3,
+       "start": "2026-11-09",
+       "phase": "Base",
+       "km": 48
+      },
+      {
+       "n": 4,
+       "start": "2026-11-16",
+       "phase": "Base",
+       "km": 36
+      },
+      {
+       "n": 5,
+       "start": "2026-11-23",
+       "phase": "Base",
+       "km": 48
+      },
+      {
+       "n": 6,
+       "start": "2026-11-30",
+       "phase": "Base",
+       "km": 48
+      },
+      {
+       "n": 7,
+       "start": "2026-12-07",
+       "phase": "Base",
+       "km": 48
+      },
+      {
+       "n": 8,
+       "start": "2026-12-14",
+       "phase": "Base",
+       "km": 36
+      },
+      {
+       "n": 9,
+       "start": "2026-12-21",
+       "phase": "Build",
+       "km": 48
+      },
+      {
+       "n": 10,
+       "start": "2026-12-28",
+       "phase": "Build",
+       "km": 52
+      },
+      {
+       "n": 11,
+       "start": "2027-01-04",
+       "phase": "Build",
+       "km": 58
+      },
+      {
+       "n": 12,
+       "start": "2027-01-11",
+       "phase": "Build",
+       "km": 44
+      },
+      {
+       "n": 13,
+       "start": "2027-01-18",
+       "phase": "Build",
+       "km": 58
+      },
+      {
+       "n": 14,
+       "start": "2027-01-25",
+       "phase": "Build",
+       "km": 64
+      },
+      {
+       "n": 15,
+       "start": "2027-02-01",
+       "phase": "Build",
+       "km": 70
+      },
+      {
+       "n": 16,
+       "start": "2027-02-08",
+       "phase": "Build",
+       "km": 53
+      },
+      {
+       "n": 17,
+       "start": "2027-02-15",
+       "phase": "Build",
+       "km": 70
+      },
+      {
+       "n": 18,
+       "start": "2027-02-22",
+       "phase": "Peak",
+       "km": 77
+      },
+      {
+       "n": 19,
+       "start": "2027-03-01",
+       "phase": "Peak",
+       "km": 77
+      },
+      {
+       "n": 20,
+       "start": "2027-03-08",
+       "phase": "Peak",
+       "km": 58
+      },
+      {
+       "n": 21,
+       "start": "2027-03-15",
+       "phase": "Peak",
+       "km": 77
+      },
+      {
+       "n": 22,
+       "start": "2027-03-22",
+       "phase": "Peak",
+       "km": 77
+      },
+      {
+       "n": 23,
+       "start": "2027-03-29",
+       "phase": "Peak",
+       "km": 77
+      },
+      {
+       "n": 24,
+       "start": "2027-04-05",
+       "phase": "Taper",
+       "km": 58
+      },
+      {
+       "n": 25,
+       "start": "2027-04-12",
+       "phase": "Taper",
+       "km": 46
+      },
+      {
+       "n": 26,
+       "start": "2027-04-19",
+       "phase": "Taper",
+       "km": 63
+      }
+     ],
+     "startKm": 48,
+     "peakKm": 77,
+     "peakWeek": 23,
+     "predicted": "3:20",
+     "predictedSeconds": 12007,
+     "target": "3:15",
+     "targetSeconds": 11700,
+     "basis": "From your 10K of 43:30"
+    },
+    "checks": [
+     {
+      "monday": "2026-10-19",
+      "n": 0,
+      "phase": null
+     },
+     {
+      "monday": "2026-10-26",
+      "n": 1,
+      "phase": "Base"
+     },
+     {
+      "monday": "2026-11-02",
+      "n": 2,
+      "phase": "Base"
+     },
+     {
+      "monday": "2026-11-09",
+      "n": 3,
+      "phase": "Base"
+     },
+     {
+      "monday": "2026-11-16",
+      "n": 4,
+      "phase": "Base"
+     },
+     {
+      "monday": "2026-11-23",
+      "n": 5,
+      "phase": "Base"
+     },
+     {
+      "monday": "2026-11-30",
+      "n": 6,
+      "phase": "Base"
+     },
+     {
+      "monday": "2026-12-07",
+      "n": 7,
+      "phase": "Base"
+     },
+     {
+      "monday": "2026-12-14",
+      "n": 8,
+      "phase": "Base"
+     },
+     {
+      "monday": "2026-12-21",
+      "n": 9,
+      "phase": "Build"
+     },
+     {
+      "monday": "2026-12-28",
+      "n": 10,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-01-04",
+      "n": 11,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-01-11",
+      "n": 12,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-01-18",
+      "n": 13,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-01-25",
+      "n": 14,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-02-01",
+      "n": 15,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-02-08",
+      "n": 16,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-02-15",
+      "n": 17,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-02-22",
+      "n": 18,
+      "phase": "Peak"
+     },
+     {
+      "monday": "2027-03-01",
+      "n": 19,
+      "phase": "Peak"
+     },
+     {
+      "monday": "2027-03-08",
+      "n": 20,
+      "phase": "Peak"
+     },
+     {
+      "monday": "2027-03-15",
+      "n": 21,
+      "phase": "Peak"
+     },
+     {
+      "monday": "2027-03-22",
+      "n": 22,
+      "phase": "Peak"
+     },
+     {
+      "monday": "2027-03-29",
+      "n": 23,
+      "phase": "Peak"
+     },
+     {
+      "monday": "2027-04-05",
+      "n": 24,
+      "phase": "Taper"
+     },
+     {
+      "monday": "2027-04-12",
+      "n": 25,
+      "phase": "Taper"
+     },
+     {
+      "monday": "2027-04-19",
+      "n": 26,
+      "phase": "Taper"
+     },
+     {
+      "monday": "2027-04-26",
+      "n": 0,
+      "phase": null
+     }
+    ],
+    "labels": [
+     {
+      "n": 1,
+      "label": "Week 1 of 26 \u00b7 Base"
+     },
+     {
+      "n": 2,
+      "label": "Week 2 of 26 \u00b7 Base"
+     },
+     {
+      "n": 3,
+      "label": "Week 3 of 26 \u00b7 Base"
+     },
+     {
+      "n": 4,
+      "label": "Week 4 of 26 \u00b7 Base"
+     },
+     {
+      "n": 5,
+      "label": "Week 5 of 26 \u00b7 Base"
+     },
+     {
+      "n": 6,
+      "label": "Week 6 of 26 \u00b7 Base"
+     },
+     {
+      "n": 7,
+      "label": "Week 7 of 26 \u00b7 Base"
+     },
+     {
+      "n": 8,
+      "label": "Week 8 of 26 \u00b7 Base"
+     },
+     {
+      "n": 9,
+      "label": "Week 9 of 26 \u00b7 Build"
+     },
+     {
+      "n": 10,
+      "label": "Week 10 of 26 \u00b7 Build"
+     },
+     {
+      "n": 11,
+      "label": "Week 11 of 26 \u00b7 Build"
+     },
+     {
+      "n": 12,
+      "label": "Week 12 of 26 \u00b7 Build"
+     },
+     {
+      "n": 13,
+      "label": "Week 13 of 26 \u00b7 Build"
+     },
+     {
+      "n": 14,
+      "label": "Week 14 of 26 \u00b7 Build"
+     },
+     {
+      "n": 15,
+      "label": "Week 15 of 26 \u00b7 Build"
+     },
+     {
+      "n": 16,
+      "label": "Week 16 of 26 \u00b7 Build"
+     },
+     {
+      "n": 17,
+      "label": "Week 17 of 26 \u00b7 Build"
+     },
+     {
+      "n": 18,
+      "label": "Week 18 of 26 \u00b7 Peak"
+     },
+     {
+      "n": 19,
+      "label": "Week 19 of 26 \u00b7 Peak"
+     },
+     {
+      "n": 20,
+      "label": "Week 20 of 26 \u00b7 Peak"
+     },
+     {
+      "n": 21,
+      "label": "Week 21 of 26 \u00b7 Peak"
+     },
+     {
+      "n": 22,
+      "label": "Week 22 of 26 \u00b7 Peak"
+     },
+     {
+      "n": 23,
+      "label": "Week 23 of 26 \u00b7 Peak"
+     },
+     {
+      "n": 24,
+      "label": "Week 24 of 26 \u00b7 Taper"
+     },
+     {
+      "n": 25,
+      "label": "Week 25 of 26 \u00b7 Taper"
+     },
+     {
+      "n": 26,
+      "label": "Week 26 of 26 \u00b7 Race week"
+     }
+    ],
+    "outside": [
+     {
+      "monday": "2026-10-19",
+      "label": "Before your plan"
+     },
+     {
+      "monday": "2027-04-26",
+      "label": "After your plan"
+     }
+    ]
+   },
+   {
+    "key": "w21",
+    "today": "2027-01-22",
+    "plan": {
+     "id": null,
+     "name": "London Marathon",
+     "raceDate": "2027-04-25",
+     "raceDay": "Sun 25 Apr",
+     "start": "2026-11-30",
+     "startLabel": "Mon 30 Nov",
+     "weeks": 21,
+     "currentWeek": 8,
+     "phases": [
+      {
+       "name": "Base",
+       "from": 1,
+       "to": 7,
+       "starts": "2026-11-30",
+       "ends": "2027-01-17",
+       "kmLow": 40,
+       "kmHigh": 64,
+       "purpose": "Easy volume, one quality session a week"
+      },
+      {
+       "name": "Build",
+       "from": 8,
+       "to": 14,
+       "starts": "2027-01-18",
+       "ends": "2027-03-07",
+       "kmLow": 48,
+       "kmHigh": 77,
+       "purpose": "Threshold and longer long runs"
+      },
+      {
+       "name": "Peak",
+       "from": 15,
+       "to": 18,
+       "starts": "2027-03-08",
+       "ends": "2027-04-04",
+       "kmLow": 58,
+       "kmHigh": 77,
+       "purpose": "The two longest runs, race-pace work"
+      },
+      {
+       "name": "Taper",
+       "from": 19,
+       "to": 21,
+       "starts": "2027-04-05",
+       "ends": "2027-04-25",
+       "kmLow": 46,
+       "kmHigh": 58,
+       "purpose": "Volume down, sharpness kept"
+      }
+     ],
+     "frame": 1,
+     "raceWeek": 21,
+     "calendar": [
+      {
+       "n": 1,
+       "start": "2026-11-30",
+       "phase": "Base",
+       "km": 48
+      },
+      {
+       "n": 2,
+       "start": "2026-12-07",
+       "phase": "Base",
+       "km": 48
+      },
+      {
+       "n": 3,
+       "start": "2026-12-14",
+       "phase": "Base",
+       "km": 53
+      },
+      {
+       "n": 4,
+       "start": "2026-12-21",
+       "phase": "Base",
+       "km": 40
+      },
+      {
+       "n": 5,
+       "start": "2026-12-28",
+       "phase": "Base",
+       "km": 53
+      },
+      {
+       "n": 6,
+       "start": "2027-01-04",
+       "phase": "Base",
+       "km": 58
+      },
+      {
+       "n": 7,
+       "start": "2027-01-11",
+       "phase": "Base",
+       "km": 64
+      },
+      {
+       "n": 8,
+       "start": "2027-01-18",
+       "phase": "Build",
+       "km": 48
+      },
+      {
+       "n": 9,
+       "start": "2027-01-25",
+       "phase": "Build",
+       "km": 64
+      },
+      {
+       "n": 10,
+       "start": "2027-02-01",
+       "phase": "Build",
+       "km": 70
+      },
+      {
+       "n": 11,
+       "start": "2027-02-08",
+       "phase": "Build",
+       "km": 77
+      },
+      {
+       "n": 12,
+       "start": "2027-02-15",
+       "phase": "Build",
+       "km": 58
+      },
+      {
+       "n": 13,
+       "start": "2027-02-22",
+       "phase": "Build",
+       "km": 77
+      },
+      {
+       "n": 14,
+       "start": "2027-03-01",
+       "phase": "Build",
+       "km": 77
+      },
+      {
+       "n": 15,
+       "start": "2027-03-08",
+       "phase": "Peak",
+       "km": 77
+      },
+      {
+       "n": 16,
+       "start": "2027-03-15",
+       "phase": "Peak",
+       "km": 58
+      },
+      {
+       "n": 17,
+       "start": "2027-03-22",
+       "phase": "Peak",
+       "km": 77
+      },
+      {
+       "n": 18,
+       "start": "2027-03-29",
+       "phase": "Peak",
+       "km": 77
+      },
+      {
+       "n": 19,
+       "start": "2027-04-05",
+       "phase": "Taper",
+       "km": 58
+      },
+      {
+       "n": 20,
+       "start": "2027-04-12",
+       "phase": "Taper",
+       "km": 46
+      },
+      {
+       "n": 21,
+       "start": "2027-04-19",
+       "phase": "Taper",
+       "km": 63
+      }
+     ],
+     "startKm": 48,
+     "peakKm": 77,
+     "peakWeek": 18,
+     "predicted": "3:20",
+     "predictedSeconds": 12007,
+     "target": "3:15",
+     "targetSeconds": 11700,
+     "basis": "From your 10K of 43:30"
+    },
+    "checks": [
+     {
+      "monday": "2026-11-23",
+      "n": 0,
+      "phase": null
+     },
+     {
+      "monday": "2026-11-30",
+      "n": 1,
+      "phase": "Base"
+     },
+     {
+      "monday": "2026-12-07",
+      "n": 2,
+      "phase": "Base"
+     },
+     {
+      "monday": "2026-12-14",
+      "n": 3,
+      "phase": "Base"
+     },
+     {
+      "monday": "2026-12-21",
+      "n": 4,
+      "phase": "Base"
+     },
+     {
+      "monday": "2026-12-28",
+      "n": 5,
+      "phase": "Base"
+     },
+     {
+      "monday": "2027-01-04",
+      "n": 6,
+      "phase": "Base"
+     },
+     {
+      "monday": "2027-01-11",
+      "n": 7,
+      "phase": "Base"
+     },
+     {
+      "monday": "2027-01-18",
+      "n": 8,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-01-25",
+      "n": 9,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-02-01",
+      "n": 10,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-02-08",
+      "n": 11,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-02-15",
+      "n": 12,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-02-22",
+      "n": 13,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-03-01",
+      "n": 14,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-03-08",
+      "n": 15,
+      "phase": "Peak"
+     },
+     {
+      "monday": "2027-03-15",
+      "n": 16,
+      "phase": "Peak"
+     },
+     {
+      "monday": "2027-03-22",
+      "n": 17,
+      "phase": "Peak"
+     },
+     {
+      "monday": "2027-03-29",
+      "n": 18,
+      "phase": "Peak"
+     },
+     {
+      "monday": "2027-04-05",
+      "n": 19,
+      "phase": "Taper"
+     },
+     {
+      "monday": "2027-04-12",
+      "n": 20,
+      "phase": "Taper"
+     },
+     {
+      "monday": "2027-04-19",
+      "n": 21,
+      "phase": "Taper"
+     },
+     {
+      "monday": "2027-04-26",
+      "n": 0,
+      "phase": null
+     }
+    ],
+    "labels": [
+     {
+      "n": 1,
+      "label": "Week 1 of 21 \u00b7 Base"
+     },
+     {
+      "n": 2,
+      "label": "Week 2 of 21 \u00b7 Base"
+     },
+     {
+      "n": 3,
+      "label": "Week 3 of 21 \u00b7 Base"
+     },
+     {
+      "n": 4,
+      "label": "Week 4 of 21 \u00b7 Base"
+     },
+     {
+      "n": 5,
+      "label": "Week 5 of 21 \u00b7 Base"
+     },
+     {
+      "n": 6,
+      "label": "Week 6 of 21 \u00b7 Base"
+     },
+     {
+      "n": 7,
+      "label": "Week 7 of 21 \u00b7 Base"
+     },
+     {
+      "n": 8,
+      "label": "Week 8 of 21 \u00b7 Build"
+     },
+     {
+      "n": 9,
+      "label": "Week 9 of 21 \u00b7 Build"
+     },
+     {
+      "n": 10,
+      "label": "Week 10 of 21 \u00b7 Build"
+     },
+     {
+      "n": 11,
+      "label": "Week 11 of 21 \u00b7 Build"
+     },
+     {
+      "n": 12,
+      "label": "Week 12 of 21 \u00b7 Build"
+     },
+     {
+      "n": 13,
+      "label": "Week 13 of 21 \u00b7 Build"
+     },
+     {
+      "n": 14,
+      "label": "Week 14 of 21 \u00b7 Build"
+     },
+     {
+      "n": 15,
+      "label": "Week 15 of 21 \u00b7 Peak"
+     },
+     {
+      "n": 16,
+      "label": "Week 16 of 21 \u00b7 Peak"
+     },
+     {
+      "n": 17,
+      "label": "Week 17 of 21 \u00b7 Peak"
+     },
+     {
+      "n": 18,
+      "label": "Week 18 of 21 \u00b7 Peak"
+     },
+     {
+      "n": 19,
+      "label": "Week 19 of 21 \u00b7 Taper"
+     },
+     {
+      "n": 20,
+      "label": "Week 20 of 21 \u00b7 Taper"
+     },
+     {
+      "n": 21,
+      "label": "Week 21 of 21 \u00b7 Race week"
+     }
+    ],
+    "outside": [
+     {
+      "monday": "2026-11-23",
+      "label": "Before your plan"
+     },
+     {
+      "monday": "2027-04-26",
+      "label": "After your plan"
+     }
+    ]
+   },
+   {
+    "key": "sat24",
+    "today": "2027-01-22",
+    "plan": {
+     "id": null,
+     "name": "London Marathon",
+     "raceDate": "2027-04-24",
+     "raceDay": "Sat 24 Apr",
+     "start": "2026-12-07",
+     "startLabel": "Mon 7 Dec",
+     "weeks": 20,
+     "currentWeek": 7,
+     "phases": [
+      {
+       "name": "Base",
+       "from": 1,
+       "to": 6,
+       "starts": "2026-12-07",
+       "ends": "2027-01-17",
+       "kmLow": 44,
+       "kmHigh": 64,
+       "purpose": "Easy volume, one quality session a week"
+      },
+      {
+       "name": "Build",
+       "from": 7,
+       "to": 13,
+       "starts": "2027-01-18",
+       "ends": "2027-03-07",
+       "kmLow": 53,
+       "kmHigh": 77,
+       "purpose": "Threshold and longer long runs"
+      },
+      {
+       "name": "Peak",
+       "from": 14,
+       "to": 17,
+       "starts": "2027-03-08",
+       "ends": "2027-04-04",
+       "kmLow": 58,
+       "kmHigh": 77,
+       "purpose": "The two longest runs, race-pace work"
+      },
+      {
+       "name": "Taper",
+       "from": 18,
+       "to": 20,
+       "starts": "2027-04-05",
+       "ends": "2027-04-24",
+       "kmLow": 46,
+       "kmHigh": 58,
+       "purpose": "Volume down, sharpness kept"
+      }
+     ],
+     "frame": 1,
+     "raceWeek": 20,
+     "calendar": [
+      {
+       "n": 1,
+       "start": "2026-12-07",
+       "phase": "Base",
+       "km": 48
+      },
+      {
+       "n": 2,
+       "start": "2026-12-14",
+       "phase": "Base",
+       "km": 53
+      },
+      {
+       "n": 3,
+       "start": "2026-12-21",
+       "phase": "Base",
+       "km": 58
+      },
+      {
+       "n": 4,
+       "start": "2026-12-28",
+       "phase": "Base",
+       "km": 44
+      },
+      {
+       "n": 5,
+       "start": "2027-01-04",
+       "phase": "Base",
+       "km": 58
+      },
+      {
+       "n": 6,
+       "start": "2027-01-11",
+       "phase": "Base",
+       "km": 64
+      },
+      {
+       "n": 7,
+       "start": "2027-01-18",
+       "phase": "Build",
+       "km": 70
+      },
+      {
+       "n": 8,
+       "start": "2027-01-25",
+       "phase": "Build",
+       "km": 53
+      },
+      {
+       "n": 9,
+       "start": "2027-02-01",
+       "phase": "Build",
+       "km": 70
+      },
+      {
+       "n": 10,
+       "start": "2027-02-08",
+       "phase": "Build",
+       "km": 77
+      },
+      {
+       "n": 11,
+       "start": "2027-02-15",
+       "phase": "Build",
+       "km": 77
+      },
+      {
+       "n": 12,
+       "start": "2027-02-22",
+       "phase": "Build",
+       "km": 58
+      },
+      {
+       "n": 13,
+       "start": "2027-03-01",
+       "phase": "Build",
+       "km": 77
+      },
+      {
+       "n": 14,
+       "start": "2027-03-08",
+       "phase": "Peak",
+       "km": 77
+      },
+      {
+       "n": 15,
+       "start": "2027-03-15",
+       "phase": "Peak",
+       "km": 77
+      },
+      {
+       "n": 16,
+       "start": "2027-03-22",
+       "phase": "Peak",
+       "km": 58
+      },
+      {
+       "n": 17,
+       "start": "2027-03-29",
+       "phase": "Peak",
+       "km": 77
+      },
+      {
+       "n": 18,
+       "start": "2027-04-05",
+       "phase": "Taper",
+       "km": 58
+      },
+      {
+       "n": 19,
+       "start": "2027-04-12",
+       "phase": "Taper",
+       "km": 46
+      },
+      {
+       "n": 20,
+       "start": "2027-04-19",
+       "phase": "Taper",
+       "km": 51
+      }
+     ],
+     "startKm": 48,
+     "peakKm": 77,
+     "peakWeek": 17,
+     "predicted": "3:20",
+     "predictedSeconds": 12007,
+     "target": "3:15",
+     "targetSeconds": 11700,
+     "basis": "From your 10K of 43:30"
+    },
+    "checks": [
+     {
+      "monday": "2026-11-30",
+      "n": 0,
+      "phase": null
+     },
+     {
+      "monday": "2026-12-07",
+      "n": 1,
+      "phase": "Base"
+     },
+     {
+      "monday": "2026-12-14",
+      "n": 2,
+      "phase": "Base"
+     },
+     {
+      "monday": "2026-12-21",
+      "n": 3,
+      "phase": "Base"
+     },
+     {
+      "monday": "2026-12-28",
+      "n": 4,
+      "phase": "Base"
+     },
+     {
+      "monday": "2027-01-04",
+      "n": 5,
+      "phase": "Base"
+     },
+     {
+      "monday": "2027-01-11",
+      "n": 6,
+      "phase": "Base"
+     },
+     {
+      "monday": "2027-01-18",
+      "n": 7,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-01-25",
+      "n": 8,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-02-01",
+      "n": 9,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-02-08",
+      "n": 10,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-02-15",
+      "n": 11,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-02-22",
+      "n": 12,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-03-01",
+      "n": 13,
+      "phase": "Build"
+     },
+     {
+      "monday": "2027-03-08",
+      "n": 14,
+      "phase": "Peak"
+     },
+     {
+      "monday": "2027-03-15",
+      "n": 15,
+      "phase": "Peak"
+     },
+     {
+      "monday": "2027-03-22",
+      "n": 16,
+      "phase": "Peak"
+     },
+     {
+      "monday": "2027-03-29",
+      "n": 17,
+      "phase": "Peak"
+     },
+     {
+      "monday": "2027-04-05",
+      "n": 18,
+      "phase": "Taper"
+     },
+     {
+      "monday": "2027-04-12",
+      "n": 19,
+      "phase": "Taper"
+     },
+     {
+      "monday": "2027-04-19",
+      "n": 20,
+      "phase": "Taper"
+     },
+     {
+      "monday": "2027-04-26",
+      "n": 0,
+      "phase": null
+     }
+    ],
+    "labels": [
+     {
+      "n": 1,
+      "label": "Week 1 of 20 \u00b7 Base"
+     },
+     {
+      "n": 2,
+      "label": "Week 2 of 20 \u00b7 Base"
+     },
+     {
+      "n": 3,
+      "label": "Week 3 of 20 \u00b7 Base"
+     },
+     {
+      "n": 4,
+      "label": "Week 4 of 20 \u00b7 Base"
+     },
+     {
+      "n": 5,
+      "label": "Week 5 of 20 \u00b7 Base"
+     },
+     {
+      "n": 6,
+      "label": "Week 6 of 20 \u00b7 Base"
+     },
+     {
+      "n": 7,
+      "label": "Week 7 of 20 \u00b7 Build"
+     },
+     {
+      "n": 8,
+      "label": "Week 8 of 20 \u00b7 Build"
+     },
+     {
+      "n": 9,
+      "label": "Week 9 of 20 \u00b7 Build"
+     },
+     {
+      "n": 10,
+      "label": "Week 10 of 20 \u00b7 Build"
+     },
+     {
+      "n": 11,
+      "label": "Week 11 of 20 \u00b7 Build"
+     },
+     {
+      "n": 12,
+      "label": "Week 12 of 20 \u00b7 Build"
+     },
+     {
+      "n": 13,
+      "label": "Week 13 of 20 \u00b7 Build"
+     },
+     {
+      "n": 14,
+      "label": "Week 14 of 20 \u00b7 Peak"
+     },
+     {
+      "n": 15,
+      "label": "Week 15 of 20 \u00b7 Peak"
+     },
+     {
+      "n": 16,
+      "label": "Week 16 of 20 \u00b7 Peak"
+     },
+     {
+      "n": 17,
+      "label": "Week 17 of 20 \u00b7 Peak"
+     },
+     {
+      "n": 18,
+      "label": "Week 18 of 20 \u00b7 Taper"
+     },
+     {
+      "n": 19,
+      "label": "Week 19 of 20 \u00b7 Taper"
+     },
+     {
+      "n": 20,
+      "label": "Week 20 of 20 \u00b7 Race week"
+     }
+    ],
+    "outside": [
+     {
+      "monday": "2026-11-30",
+      "label": "Before your plan"
+     },
+     {
+      "monday": "2027-04-26",
+      "label": "After your plan"
+     }
+    ]
+   },
+   {
+    "key": "gnp",
+    "today": "2027-01-22",
+    "plan": {
+     "id": "garmin:LM",
+     "source": "garmin",
+     "name": "London Marathon",
+     "raceDate": "2027-04-25",
+     "raceDay": "Sun 25 Apr",
+     "start": "2026-11-02",
+     "startLabel": "Mon 2 Nov",
+     "weeks": 25,
+     "currentWeek": 12,
+     "phases": [],
+     "frame": 1,
+     "raceWeek": 25,
+     "calendar": [
+      {
+       "n": 1,
+       "start": "2026-11-02",
+       "phase": null,
+       "km": 40
+      },
+      {
+       "n": 2,
+       "start": "2026-11-09",
+       "phase": null,
+       "km": 43
+      },
+      {
+       "n": 3,
+       "start": "2026-11-16",
+       "phase": null,
+       "km": 46
+      },
+      {
+       "n": 4,
+       "start": "2026-11-23",
+       "phase": null,
+       "km": 34
+      },
+      {
+       "n": 5,
+       "start": "2026-11-30",
+       "phase": null,
+       "km": 51
+      },
+      {
+       "n": 6,
+       "start": "2026-12-07",
+       "phase": null,
+       "km": 54
+      },
+      {
+       "n": 7,
+       "start": "2026-12-14",
+       "phase": null,
+       "km": 57
+      },
+      {
+       "n": 8,
+       "start": "2026-12-21",
+       "phase": null,
+       "km": 41
+      },
+      {
+       "n": 9,
+       "start": "2026-12-28",
+       "phase": null,
+       "km": 62
+      },
+      {
+       "n": 10,
+       "start": "2027-01-04",
+       "phase": null,
+       "km": 65
+      },
+      {
+       "n": 11,
+       "start": "2027-01-11",
+       "phase": null,
+       "km": 68
+      },
+      {
+       "n": 12,
+       "start": "2027-01-18",
+       "phase": null,
+       "km": 49
+      },
+      {
+       "n": 13,
+       "start": "2027-01-25",
+       "phase": null,
+       "km": 73
+      },
+      {
+       "n": 14,
+       "start": "2027-02-01",
+       "phase": null,
+       "km": 76
+      },
+      {
+       "n": 15,
+       "start": "2027-02-08",
+       "phase": null,
+       "km": 79
+      },
+      {
+       "n": 16,
+       "start": "2027-02-15",
+       "phase": null,
+       "km": 57
+      },
+      {
+       "n": 17,
+       "start": "2027-02-22",
+       "phase": null,
+       "km": 84
+      },
+      {
+       "n": 18,
+       "start": "2027-03-01",
+       "phase": null,
+       "km": 87
+      },
+      {
+       "n": 19,
+       "start": "2027-03-08",
+       "phase": null,
+       "km": 90
+      },
+      {
+       "n": 20,
+       "start": "2027-03-15",
+       "phase": null,
+       "km": 92
+      },
+      {
+       "n": 21,
+       "start": "2027-03-22",
+       "phase": null,
+       "km": 95
+      },
+      {
+       "n": 22,
+       "start": "2027-03-29",
+       "phase": null,
+       "km": 98
+      },
+      {
+       "n": 23,
+       "start": "2027-04-05",
+       "phase": null,
+       "km": 74
+      },
+      {
+       "n": 24,
+       "start": "2027-04-12",
+       "phase": null,
+       "km": 59
+      },
+      {
+       "n": 25,
+       "start": "2027-04-19",
+       "phase": null,
+       "km": 50
+      }
+     ],
+     "startKm": 40,
+     "peakKm": null,
+     "peakWeek": null,
+     "predicted": null,
+     "predictedSeconds": null,
+     "target": null,
+     "targetSeconds": null,
+     "basis": null
+    },
+    "checks": [
+     {
+      "monday": "2026-10-26",
+      "n": 0,
+      "phase": null
+     },
+     {
+      "monday": "2026-11-02",
+      "n": 1,
+      "phase": null
+     },
+     {
+      "monday": "2026-11-09",
+      "n": 2,
+      "phase": null
+     },
+     {
+      "monday": "2026-11-16",
+      "n": 3,
+      "phase": null
+     },
+     {
+      "monday": "2026-11-23",
+      "n": 4,
+      "phase": null
+     },
+     {
+      "monday": "2026-11-30",
+      "n": 5,
+      "phase": null
+     },
+     {
+      "monday": "2026-12-07",
+      "n": 6,
+      "phase": null
+     },
+     {
+      "monday": "2026-12-14",
+      "n": 7,
+      "phase": null
+     },
+     {
+      "monday": "2026-12-21",
+      "n": 8,
+      "phase": null
+     },
+     {
+      "monday": "2026-12-28",
+      "n": 9,
+      "phase": null
+     },
+     {
+      "monday": "2027-01-04",
+      "n": 10,
+      "phase": null
+     },
+     {
+      "monday": "2027-01-11",
+      "n": 11,
+      "phase": null
+     },
+     {
+      "monday": "2027-01-18",
+      "n": 12,
+      "phase": null
+     },
+     {
+      "monday": "2027-01-25",
+      "n": 13,
+      "phase": null
+     },
+     {
+      "monday": "2027-02-01",
+      "n": 14,
+      "phase": null
+     },
+     {
+      "monday": "2027-02-08",
+      "n": 15,
+      "phase": null
+     },
+     {
+      "monday": "2027-02-15",
+      "n": 16,
+      "phase": null
+     },
+     {
+      "monday": "2027-02-22",
+      "n": 17,
+      "phase": null
+     },
+     {
+      "monday": "2027-03-01",
+      "n": 18,
+      "phase": null
+     },
+     {
+      "monday": "2027-03-08",
+      "n": 19,
+      "phase": null
+     },
+     {
+      "monday": "2027-03-15",
+      "n": 20,
+      "phase": null
+     },
+     {
+      "monday": "2027-03-22",
+      "n": 21,
+      "phase": null
+     },
+     {
+      "monday": "2027-03-29",
+      "n": 22,
+      "phase": null
+     },
+     {
+      "monday": "2027-04-05",
+      "n": 23,
+      "phase": null
+     },
+     {
+      "monday": "2027-04-12",
+      "n": 24,
+      "phase": null
+     },
+     {
+      "monday": "2027-04-19",
+      "n": 25,
+      "phase": null
+     },
+     {
+      "monday": "2027-04-26",
+      "n": 0,
+      "phase": null
+     }
+    ],
+    "labels": [
+     {
+      "n": 1,
+      "label": "Week 1 of 25"
+     },
+     {
+      "n": 2,
+      "label": "Week 2 of 25"
+     },
+     {
+      "n": 3,
+      "label": "Week 3 of 25"
+     },
+     {
+      "n": 4,
+      "label": "Week 4 of 25"
+     },
+     {
+      "n": 5,
+      "label": "Week 5 of 25"
+     },
+     {
+      "n": 6,
+      "label": "Week 6 of 25"
+     },
+     {
+      "n": 7,
+      "label": "Week 7 of 25"
+     },
+     {
+      "n": 8,
+      "label": "Week 8 of 25"
+     },
+     {
+      "n": 9,
+      "label": "Week 9 of 25"
+     },
+     {
+      "n": 10,
+      "label": "Week 10 of 25"
+     },
+     {
+      "n": 11,
+      "label": "Week 11 of 25"
+     },
+     {
+      "n": 12,
+      "label": "Week 12 of 25"
+     },
+     {
+      "n": 13,
+      "label": "Week 13 of 25"
+     },
+     {
+      "n": 14,
+      "label": "Week 14 of 25"
+     },
+     {
+      "n": 15,
+      "label": "Week 15 of 25"
+     },
+     {
+      "n": 16,
+      "label": "Week 16 of 25"
+     },
+     {
+      "n": 17,
+      "label": "Week 17 of 25"
+     },
+     {
+      "n": 18,
+      "label": "Week 18 of 25"
+     },
+     {
+      "n": 19,
+      "label": "Week 19 of 25"
+     },
+     {
+      "n": 20,
+      "label": "Week 20 of 25"
+     },
+     {
+      "n": 21,
+      "label": "Week 21 of 25"
+     },
+     {
+      "n": 22,
+      "label": "Week 22 of 25"
+     },
+     {
+      "n": 23,
+      "label": "Week 23 of 25"
+     },
+     {
+      "n": 24,
+      "label": "Week 24 of 25"
+     },
+     {
+      "n": 25,
+      "label": "Week 25 of 25 \u00b7 Race week"
+     }
+    ],
+    "outside": [
+     {
+      "monday": "2026-10-26",
+      "label": "Before your plan"
+     },
+     {
+      "monday": "2027-04-26",
+      "label": "After your plan"
+     }
+    ]
+   },
+   {
+    "key": "gnpu",
+    "today": "2027-01-22",
+    "plan": {
+     "id": "garmin:LM",
+     "source": "garmin",
+     "name": "London Marathon",
+     "raceDate": "2027-04-25",
+     "raceDay": "Sun 25 Apr",
+     "start": "2026-11-02",
+     "startLabel": "Mon 2 Nov",
+     "weeks": 25,
+     "currentWeek": 12,
+     "phases": [],
+     "frame": 1,
+     "raceWeek": 25,
+     "calendar": [
+      {
+       "n": 1,
+       "start": "2026-11-02",
+       "phase": null,
+       "km": 40
+      },
+      {
+       "n": 2,
+       "start": "2026-11-09",
+       "phase": null,
+       "km": 43
+      },
+      {
+       "n": 3,
+       "start": "2026-11-16",
+       "phase": null,
+       "km": 46
+      },
+      {
+       "n": 4,
+       "start": "2026-11-23",
+       "phase": null,
+       "km": 34
+      },
+      {
+       "n": 5,
+       "start": "2026-11-30",
+       "phase": null,
+       "km": 51
+      },
+      {
+       "n": 6,
+       "start": "2026-12-07",
+       "phase": null,
+       "km": 54
+      },
+      {
+       "n": 7,
+       "start": "2026-12-14",
+       "phase": null,
+       "km": 57
+      },
+      {
+       "n": 8,
+       "start": "2026-12-21",
+       "phase": null,
+       "km": 41
+      },
+      {
+       "n": 9,
+       "start": "2026-12-28",
+       "phase": null,
+       "km": 62
+      },
+      {
+       "n": 10,
+       "start": "2027-01-04",
+       "phase": null,
+       "km": 65
+      },
+      {
+       "n": 11,
+       "start": "2027-01-11",
+       "phase": null,
+       "km": 68
+      },
+      {
+       "n": 12,
+       "start": "2027-01-18",
+       "phase": null,
+       "km": 49
+      },
+      {
+       "n": 13,
+       "start": "2027-01-25",
+       "phase": null,
+       "km": 73
+      },
+      {
+       "n": 14,
+       "start": "2027-02-01",
+       "phase": null,
+       "km": 76
+      },
+      {
+       "n": 15,
+       "start": "2027-02-08",
+       "phase": null,
+       "km": 79
+      },
+      {
+       "n": 16,
+       "start": "2027-02-15",
+       "phase": null,
+       "km": 57
+      },
+      {
+       "n": 17,
+       "start": "2027-02-22",
+       "phase": null,
+       "km": 84
+      },
+      {
+       "n": 18,
+       "start": "2027-03-01",
+       "phase": null,
+       "km": 87
+      },
+      {
+       "n": 19,
+       "start": "2027-03-08",
+       "phase": null,
+       "km": 90
+      },
+      {
+       "n": 20,
+       "start": "2027-03-15",
+       "phase": null,
+       "km": null
+      },
+      {
+       "n": 21,
+       "start": "2027-03-22",
+       "phase": null,
+       "km": null
+      },
+      {
+       "n": 22,
+       "start": "2027-03-29",
+       "phase": null,
+       "km": null
+      },
+      {
+       "n": 23,
+       "start": "2027-04-05",
+       "phase": null,
+       "km": null
+      },
+      {
+       "n": 24,
+       "start": "2027-04-12",
+       "phase": null,
+       "km": null
+      },
+      {
+       "n": 25,
+       "start": "2027-04-19",
+       "phase": null,
+       "km": null
+      }
+     ],
+     "startKm": 40,
+     "peakKm": null,
+     "peakWeek": null,
+     "predicted": null,
+     "predictedSeconds": null,
+     "target": null,
+     "targetSeconds": null,
+     "basis": null
+    },
+    "checks": [
+     {
+      "monday": "2026-10-26",
+      "n": 0,
+      "phase": null
+     },
+     {
+      "monday": "2026-11-02",
+      "n": 1,
+      "phase": null
+     },
+     {
+      "monday": "2026-11-09",
+      "n": 2,
+      "phase": null
+     },
+     {
+      "monday": "2026-11-16",
+      "n": 3,
+      "phase": null
+     },
+     {
+      "monday": "2026-11-23",
+      "n": 4,
+      "phase": null
+     },
+     {
+      "monday": "2026-11-30",
+      "n": 5,
+      "phase": null
+     },
+     {
+      "monday": "2026-12-07",
+      "n": 6,
+      "phase": null
+     },
+     {
+      "monday": "2026-12-14",
+      "n": 7,
+      "phase": null
+     },
+     {
+      "monday": "2026-12-21",
+      "n": 8,
+      "phase": null
+     },
+     {
+      "monday": "2026-12-28",
+      "n": 9,
+      "phase": null
+     },
+     {
+      "monday": "2027-01-04",
+      "n": 10,
+      "phase": null
+     },
+     {
+      "monday": "2027-01-11",
+      "n": 11,
+      "phase": null
+     },
+     {
+      "monday": "2027-01-18",
+      "n": 12,
+      "phase": null
+     },
+     {
+      "monday": "2027-01-25",
+      "n": 13,
+      "phase": null
+     },
+     {
+      "monday": "2027-02-01",
+      "n": 14,
+      "phase": null
+     },
+     {
+      "monday": "2027-02-08",
+      "n": 15,
+      "phase": null
+     },
+     {
+      "monday": "2027-02-15",
+      "n": 16,
+      "phase": null
+     },
+     {
+      "monday": "2027-02-22",
+      "n": 17,
+      "phase": null
+     },
+     {
+      "monday": "2027-03-01",
+      "n": 18,
+      "phase": null
+     },
+     {
+      "monday": "2027-03-08",
+      "n": 19,
+      "phase": null
+     },
+     {
+      "monday": "2027-03-15",
+      "n": 20,
+      "phase": null
+     },
+     {
+      "monday": "2027-03-22",
+      "n": 21,
+      "phase": null
+     },
+     {
+      "monday": "2027-03-29",
+      "n": 22,
+      "phase": null
+     },
+     {
+      "monday": "2027-04-05",
+      "n": 23,
+      "phase": null
+     },
+     {
+      "monday": "2027-04-12",
+      "n": 24,
+      "phase": null
+     },
+     {
+      "monday": "2027-04-19",
+      "n": 25,
+      "phase": null
+     },
+     {
+      "monday": "2027-04-26",
+      "n": 0,
+      "phase": null
+     }
+    ],
+    "labels": [
+     {
+      "n": 1,
+      "label": "Week 1 of 25"
+     },
+     {
+      "n": 2,
+      "label": "Week 2 of 25"
+     },
+     {
+      "n": 3,
+      "label": "Week 3 of 25"
+     },
+     {
+      "n": 4,
+      "label": "Week 4 of 25"
+     },
+     {
+      "n": 5,
+      "label": "Week 5 of 25"
+     },
+     {
+      "n": 6,
+      "label": "Week 6 of 25"
+     },
+     {
+      "n": 7,
+      "label": "Week 7 of 25"
+     },
+     {
+      "n": 8,
+      "label": "Week 8 of 25"
+     },
+     {
+      "n": 9,
+      "label": "Week 9 of 25"
+     },
+     {
+      "n": 10,
+      "label": "Week 10 of 25"
+     },
+     {
+      "n": 11,
+      "label": "Week 11 of 25"
+     },
+     {
+      "n": 12,
+      "label": "Week 12 of 25"
+     },
+     {
+      "n": 13,
+      "label": "Week 13 of 25"
+     },
+     {
+      "n": 14,
+      "label": "Week 14 of 25"
+     },
+     {
+      "n": 15,
+      "label": "Week 15 of 25"
+     },
+     {
+      "n": 16,
+      "label": "Week 16 of 25"
+     },
+     {
+      "n": 17,
+      "label": "Week 17 of 25"
+     },
+     {
+      "n": 18,
+      "label": "Week 18 of 25"
+     },
+     {
+      "n": 19,
+      "label": "Week 19 of 25"
+     },
+     {
+      "n": 20,
+      "label": "Week 20 of 25"
+     },
+     {
+      "n": 21,
+      "label": "Week 21 of 25"
+     },
+     {
+      "n": 22,
+      "label": "Week 22 of 25"
+     },
+     {
+      "n": 23,
+      "label": "Week 23 of 25"
+     },
+     {
+      "n": 24,
+      "label": "Week 24 of 25"
+     },
+     {
+      "n": 25,
+      "label": "Week 25 of 25 \u00b7 Race week"
+     }
+    ],
+    "outside": [
+     {
+      "monday": "2026-10-26",
+      "label": "Before your plan"
+     },
+     {
+      "monday": "2027-04-26",
+      "label": "After your plan"
+     }
+    ]
    }
   ],
   "purpose": {
@@ -1188,6 +3323,10 @@
    {
     "date": "2027-10-31",
     "words": "Sun 31 Oct"
+   },
+   {
+    "date": "2027-04-24",
+    "words": "Sat 24 Apr"
    }
   ]
  }

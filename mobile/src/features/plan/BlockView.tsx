@@ -2,7 +2,8 @@
 // weekday and date, one timeline with a segment for every week, and three facts: this week, the
 // week's distance, the peak week) and a card of the phases, one row each: its name, its weeks and
 // days, its weekly kilometres and the one line of what it is for, the one you are in marked
-// "Now". Everything it says about a week, a phase, the peak or the race comes from the plan model
+// "Now". A plan that names no phase has one row, "Plan from Garmin Coach", in place of them.
+// Everything it says about a week, a phase, the peak or the race comes from the plan model
 // (planModel.ts), the one place those are worked out, so it agrees with the Week tab, Today and
 // the Coach. A server with no plan object gets the same screen from the block's own strings, with
 // no dates or distances it was not given.
@@ -17,7 +18,7 @@ import { COMING_NOTE } from '../plus/coming';
 import { Text } from '../../ui/Text';
 import type { BlockVM } from './model';
 import { PlanTimeline, toneOf } from './PlanTimeline';
-import { nowValue, peakValue, phaseLine, planFromBlock, planModel, planTitle, type PlanModel } from './planModel';
+import { nowValue, peakValue, phaseLine, planFromBlock, planModel, planTitle, singlePhase, type PlanModel } from './planModel';
 import type { PlanSummary } from './summary';
 
 /** The reference's card: radius 16, padding 16, gap 12, no border. */
@@ -56,6 +57,42 @@ function Header({ model, title, km }: { model: PlanModel; title: string; km: str
       <PlanTimeline model={model} />
       <View testID="block-stats" style={fontScale >= STACK_FROM ? { gap: 12 } : { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 12 }}>
         {stats.map((s) => <Stat key={s.id} testID={s.id} label={s.label} value={s.value} stacked={fontScale >= STACK_FROM} />)}
+      </View>
+    </Card>
+  );
+}
+
+/**
+ * A plan that names no phase (a Garmin-led plan whose workouts carry none) has one row, in the timeline's own tone, instead of
+ * nothing: what the plan is (its source), its weeks and days, its weekly kilometres when every one is known, the race week.
+ * No purpose line and no peak: nothing here is made up.
+ */
+function WholePlan({ model }: { model: PlanModel }) {
+  const { colors } = useTheme();
+  const row = singlePhase(model);
+  if (!row) return null;
+  return (
+    <Card style={{ ...CARD, gap: 4 }}>
+      <Text variant="kicker" tone="muted" accessibilityRole="header">Phases</Text>
+      <View testID="phase-0" accessible accessibilityLabel={row.spoken}
+        style={{ gap: 4, padding: 12, borderRadius: 8, backgroundColor: row.current ? colors.sunken : 'transparent' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+            {/* The timeline's own tone for a week with no phase: the key from every segment to this row. */}
+            <View testID="phase-0-swatch" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
+              style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: colors.muted }} />
+            <Text variant="subhead" style={{ fontWeight: '600', flexShrink: 1 }}>{row.title}</Text>
+          </View>
+          {row.current ? (
+            <View testID="phase-0-now" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.text }} />
+              <Text variant="footnote" style={{ fontWeight: '600' }}>Now</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text variant="footnote" tone="text2" numeric>{row.dates}</Text>
+        {row.km ? <Text variant="footnote" tone="text2" numeric>{glue(row.km)}</Text> : null}
+        {row.raceNote ? <Text variant="footnote" tone="muted" numeric>{row.raceNote}</Text> : null}
       </View>
     </Card>
   );
@@ -123,7 +160,7 @@ export function BlockView({ block = null, plan = null, today, onChange, plus = f
   return (
     <View testID="block" style={{ padding: 16, gap: 16 }}>
       <Header model={model} title={title} km={model.currentWeek > 0 ? km : null} />
-      {model.phases.length ? <Phases model={model} /> : null}
+      {model.phases.length ? <Phases model={model} /> : <WholePlan model={model} />}
       {onPlanStyles ? (
         <PlusRow testID="plan-styles" title="Advanced plan styles" plus={plus} onPress={onPlanStyles}
           sub={plus ? `More shapes for your block. ${COMING_NOTE}.` : `More shapes for your block, beyond the standard one. ${COMING_NOTE}.`} />

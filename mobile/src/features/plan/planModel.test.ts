@@ -6,14 +6,14 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { PERSONA_TODAY } from '../../testing/persona/today';
-import { FRAME_PLANS, LENGTHS, mondayOfWeek, oldBlock, planAt, planVM, withoutFrame, withoutPhases } from '../../testing/plans';
+import { FRAME_PLANS, GARMIN_PLANS, LENGTHS, mondayOfWeek, oldBlock, planAt, planVM, withoutFrame, withoutPhases } from '../../testing/plans';
 import { addDays } from '../../domain/format';
 import { buildSnapshot } from '../widgets/snapshot';
 import { kickerFor, kickerText } from '../today/model';
 import FRAMES from './planFrames.fixture.json';
 import {
   buildFrame, choosePeak, kmWords, nowValue, peakText, peakValue, phaseLine, phaseOfWeek, planFromBlock, planModel, planTitle, PURPOSE, purposeOf,
-  rangeWords, raceNote, spoken, summaryLine, timelineSpoken, weekAt, weekHeading, weekLabel, weekNumberOf, weekOf, weekRangeWords, weekTitle,
+  pendingSummary, planSourceOf, rangeWords, raceNote, singlePhase, spoken, summaryLine, timelineSpoken, weekAt, weekHeading, weekLabel, weekNumberOf, weekOf, weekRangeWords, weekTitle,
 } from './planModel';
 import type { PlanSummary } from './summary';
 
@@ -316,5 +316,80 @@ describe('the plan view model for a week of a plan (testing/plans.ts)', () => {
   it('has the weeks around the current one, with the old server\'s titles', () => {
     const vm = planVM(planAt(20, 7));
     expect(vm.weeks.map((w) => w.title)).toEqual(['Week 6 · Base', 'Week 7 · Build', 'Week 8 · Build', 'Week 9 · Build', 'Week 10 · Build']);
+  });
+});
+
+describe.each([['every week read', GARMIN_PLANS.read, 'gnp'], ['the last six weeks not read', GARMIN_PLANS.unread, 'gnpu']] as const)('a Garmin plan that names no phase, %s', (_name, plan, key) => {
+  const c = RAW.cases.find((x) => x.key === key)!;
+  const m = planModel(plan, c.today);
+
+  it('has every week 1 to M, on its Monday, and claims no phase, no peak and no distance it was not given', () => {
+    expect(m.weeks).toBe(25);
+    expect(m.weekList.map((w) => w.n)).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
+    expect(m.phases).toEqual([]);
+    expect(m.covered).toBe(false);
+    expect(m.weekList.every((w) => w.phase === null && w.phaseIndex === -1 && !w.peak)).toBe(true);
+    expect(m.peakWeek).toBeNull();
+    expect(peakText(m)).toBeNull();
+    expect(peakValue(m)).toBeNull();
+    expect(m.raceWeek).toBe(25);
+    // A distance only where the server read the week.
+    const known = key === 'gnp' ? 25 : 19;
+    expect(m.weekList.filter((w) => w.km != null)).toHaveLength(known);
+    expect(m.planSource).toBe('garmin');
+  });
+
+  it('titles every week "Week N of 25" with no phase, the race week and the weeks outside as the server does', () => {
+    expect(weekLabel(m, 12)).toBe('Week 12 of 25');
+    expect(weekTitle(m, mondayOfWeek(plan, 12))).toBe('Week 12 of 25');
+    expect(weekTitle(m, mondayOfWeek(plan, 25))).toBe('Week 25 of 25 · Race week');
+    expect(weekTitle(m, mondayOfWeek(plan, 0))).toBe('Before your plan');
+    expect(weekTitle(m, mondayOfWeek(plan, 26))).toBe('After your plan');
+    for (const l of c.labels) expect(weekLabel(m, l.n)).toBe(l.label);
+    for (const o of c.outside) expect(weekTitle(m, o.monday)).toBe(o.label);
+    // And the Week header says the same, for a far week too, with no phase after it.
+    expect(weekHeading(m, mondayOfWeek(plan, 19), mondayOfWeek(plan, 12), '').title).toBe('Week 19 of 25');
+  });
+
+  it('has one legend row: the source, the weeks and days, the weekly distance only when every training week is known, and the race week', () => {
+    const row = singlePhase(m)!;
+    expect(row.title).toBe('Plan from Garmin Coach');
+    expect(row.dates).toBe('Weeks 1 to 25 · 2 Nov to 25 Apr');
+    expect(row.km).toBe(key === 'gnp' ? '34 to 98 km/week' : null);
+    expect(row.raceNote).toBe('Race week is week 25, Sun 25 Apr.');
+    expect(row.current).toBe(true);
+    expect(row.spoken).toBe(`Plan from Garmin Coach. Weeks 1 to 25, 2 Nov to 25 Apr. ${key === 'gnp' ? '34 to 98 kilometres a week. ' : ''}Race week is week 25, Sun 25 Apr. You are in week 12.`);
+    expect(timelineSpoken(m)).toBe('Plan timeline, 25 weeks. You are in week 12. Race week is week 25.');
+    expect(nowValue(m)).toBe('Week 12 of 25');
+  });
+
+  it('has no single row for a plan that has phases', () => {
+    expect(singlePhase(planModel(planAt(20, 7), '2027-01-22'))).toBeNull();
+  });
+});
+
+describe('where a plan comes from', () => {
+  it('is the server\'s source, else the id of a Garmin-led plan, else not known', () => {
+    expect(planSourceOf({ id: 'garmin:LM', source: 'garmin' })).toBe('garmin');
+    expect(planSourceOf({ id: 'abc', source: 'daash' })).toBe('daash');
+    expect(planSourceOf({ id: 'garmin:LM' })).toBe('garmin');
+    expect(planSourceOf({ id: 'sample-2027-04-25' })).toBe('daash');
+    expect(planSourceOf({ id: null })).toBeNull();
+    expect(planModel(withoutFrame(GARMIN_PLANS.read), '2027-01-22').planSource).toBe('garmin');
+  });
+  it('names the single row "Your plan" when it is not a Garmin one', () => {
+    const own = planModel({ ...withoutPhases(planAt(25, 12)), id: 'x', source: 'daash' }, '2027-01-22');
+    expect(singlePhase(own)!.title).toBe('Your plan');
+    expect(singlePhase(own)!.km).toBeNull();
+  });
+});
+
+describe('the second line of a week whose sessions are not here yet', () => {
+  it('is its days and, when the plan knows it, its planned distance; never a count done', () => {
+    const m = planModel(planAt(26, 13), '2027-01-22');
+    expect(pendingSummary(m, mondayOfWeek(planAt(26, 13), 19))).toBe(`${weekRangeWords(mondayOfWeek(planAt(26, 13), 19))} · ${m.weekList[18].km} km planned`);
+    expect(pendingSummary(m, addDays(planAt(26, 13).start, -7))).toBe(weekRangeWords(addDays(planAt(26, 13).start, -7)));
+    expect(pendingSummary(planModel(GARMIN_PLANS.unread, '2027-01-22'), mondayOfWeek(GARMIN_PLANS.unread, 22))).toBe(weekRangeWords(mondayOfWeek(GARMIN_PLANS.unread, 22)));
+    expect(pendingSummary(null, '2027-02-01')).toBe('1 to 7 Feb');
   });
 });

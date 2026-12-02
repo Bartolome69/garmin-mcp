@@ -1,4 +1,4 @@
-// TESTS ONLY. Plans of 12, 20 and 25 weeks, and what a screen is handed for them, for the tests
+// TESTS ONLY. Plans of 12, 20, 25 and 26 weeks, and what a screen is handed for them, for the tests
 // that hold Week, Block, Today and the Coach to one plan model: the plan objects are the plan
 // frame fixture's (garmin_mcp/domain/fixtures/plan_frames.json, invented plans to a Sunday race in
 // London), a Plan view model with a week for any Monday of them, and the older servers' shapes
@@ -8,13 +8,13 @@ import { addDays, DAYS, parseDate } from '../domain/format';
 import type { BlockVM, PlanDay, PlanVM, PlanWeek } from '../features/plan/model';
 import { planModel, weekRangeWords } from '../features/plan/planModel';
 import type { PlanSummary } from '../features/plan/summary';
-import { blockOf, FRAME_PLANS } from './persona/planObject';
+import { blockOf, FRAME_PLANS, GARMIN_PLANS } from './persona/planObject';
 
-export { FRAME_PLANS };
-export const LENGTHS = [12, 20, 25] as const;
+export { FRAME_PLANS, GARMIN_PLANS };
+export const LENGTHS = [12, 20, 25, 26] as const;
 
 /** The plan object as the fixture has it, with this week set to week `n` (0 outside the plan). */
-export const planAt = (weeks: 12 | 20 | 25, n: number): PlanSummary => ({ ...FRAME_PLANS[weeks], currentWeek: n });
+export const planAt = (weeks: 12 | 20 | 25 | 26, n: number): PlanSummary => ({ ...FRAME_PLANS[weeks], currentWeek: n });
 
 /** The Monday of week `n` of a plan (week 0 is the Monday before week 1; week M + 1 the Monday after the last). */
 export const mondayOfWeek = (plan: PlanSummary, n: number): string => addDays(plan.start, 7 * (n - 1));
@@ -25,7 +25,7 @@ export function withoutFrame(plan: PlanSummary): PlanSummary {
   return { ...rest, phases: plan.phases.map((p) => ({ name: p.name, from: p.from, to: p.to, starts: p.starts })) };
 }
 
-/** A Garmin plan read part way through whose workouts name no phase: no phases, no week with one, no distances for weeks not read. */
+/** A Garmin plan read part way through whose workouts name no phase, with NO distance for any week (the strictest case). `GARMIN_PLANS` are the two the server really sends: distances where read, none where not. */
 export function withoutPhases(plan: PlanSummary): PlanSummary {
   return {
     ...plan, phases: [], peakWeek: null, peakKm: null, startKm: null,

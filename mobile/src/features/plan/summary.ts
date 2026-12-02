@@ -28,6 +28,8 @@ export type PlanCalendarWeek = { n: number; start: string; phase: string | null;
 
 export type PlanSummary = {
   id: string | null;
+  /** Where the plan's weeks come from: a Garmin-led plan read from the calendar, or one Daash made. Absent from an older server (planSourceOf falls back to the id). */
+  source?: 'garmin' | 'daash';
   /** The goal race ("London Marathon"); null for a fitness plan. */
   name: string | null;
   /** The race's own date and the day printed from it. Null with no dated race. */

@@ -20,10 +20,21 @@ export function lastSundayOfApril(year: number): string {
 
 const londonIn = (year: number): string => LONDON_DATES[year] ?? lastSundayOfApril(year);
 
+/**
+ * London 2027 is a two-day event: Saturday 24 April as well as Sunday 25. The sample keeps the Sunday; `?race=sat` on the
+ * page's address (fixture mode, for the screenshots and the checks of a Saturday race date) runs it on the Saturday. Sample data only.
+ */
+export const LONDON_2027_SATURDAY = '2027-04-24';
+function saturdayAsked(): boolean {
+  const query = (globalThis as { location?: { search?: string } }).location?.search ?? '';
+  return new URLSearchParams(query).get('race') === 'sat';
+}
+
 /** The race the sample is training for on `today`: this year's London if it hasn't passed, else next year's. */
 export function sampleRace(today: string): SampleRace {
   const year = Number(today.slice(0, 4));
   let date = londonIn(year);
   if (date < today) date = londonIn(year + 1);
+  if (date === LONDON_DATES[2027] && saturdayAsked()) date = LONDON_2027_SATURDAY;
   return { name: 'London Marathon', date, km: 42.195, target: '3:15' };
 }

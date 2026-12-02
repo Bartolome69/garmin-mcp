@@ -84,6 +84,16 @@ are left out below unless they matter.
    other weeks. Hold and drag a session to move it."*, then *"Life happened"* and *"New
    workout"* last. The weeks either side are drawn for swiping but not read; *"Next week"*
    brings the next one's days, under its own heading.
+   **Across the whole block (device check, round 2):** *"Next week"* from week 1 to the race week, 26 weeks
+   at most, and *"Next week"* is disabled on the last; *"Back to this week"* from any of them. A week
+   outside the five the plan sends is fetched as you reach it: the heading and the week line (*"<range> · <N>
+   km planned"*) come first and are right, *"Loading this week"* is read once while the days load, then the
+   days; a week that cannot be had says *"Couldn't load this week."* with *"Retry"*, *"You're offline. This week
+   isn't saved on your phone yet."* with *"Try again"*, or *"This week isn't available from this server
+   yet."* with no button. Check that the heading is announced once per week, that nothing is read from the
+   weeks off screen, and that no other week's days are ever read under the heading.
+   **Block for a plan that names no phase** (a Garmin-led plan): one row, *"Plan from Garmin Coach. Weeks 1
+   to N, <range>. ... This is your current phase."*, and no peak week.
 2. Double-tap *"Life happened"*. The sheet: *"What changed?"* (heading), the reasons as
    radio buttons, one *"selected"*: *"Not feeling 100%. Cold, tired, run down"*, *"Niggle or
    injury. Something hurts when you run"*, …; *"Since"*, *"Today"* (selected), *"Yesterday"*,
@@ -121,7 +131,7 @@ preview build there is no Debug row: You → *"Sign out"* ends on the welcome.)
 2. Goal (*"Step 1 of 3"*), paces (*"Step 2 of 3"*), result, then the reveal: *"Step 3 of 3 ·
    Your plan · N weeks"* (from next Monday to the race's week; 20 when the whole plan is still
    ahead), *"London Marathon, Sun <day> Apr"* (heading; the weekday is printed from the race's
-   own date, and London is a Sunday), *"Phases: Base N weeks, Build N weeks, Peak N weeks,
+   own date, a Saturday or a Sunday in London 2027), *"Phases: Base N weeks, Build N weeks, Peak N weeks,
    Taper N weeks"*, *"Predicted now, 3:20"*, *"Target, 3:15"*,
    *"Week 1"* (heading), each day as one element, then *"Send week 1 to my watch"*.
 3. Confirm sheet: *"5 changes on your watch"*, one line per session, *"Confirm and send 5

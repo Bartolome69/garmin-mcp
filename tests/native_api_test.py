@@ -93,7 +93,7 @@ TODAY = date.today()
 MONDAY = TODAY - timedelta(days=TODAY.weekday())
 EMAIL = "phone@example.test"
 NATIVE = oauth.NATIVE_CALLBACK
-ROUTES_GET = ("today", "plan", "runs", "runs/880001", "connections", "entitlements")
+ROUTES_GET = ("today", "plan", "plan/week?start=2027-01-04", "runs", "runs/880001", "connections", "entitlements")
 ROUTES_POST = ("plan/propose", "watch/ops", "watch/synced", "onboarding/import", "onboarding/plan",
                "connections/priority", "connections/keep-apart", "connections/request")
 
@@ -423,6 +423,49 @@ def onboarding_checks(client: TestClient, auth: dict) -> None:
                      ({"answers": found["answers"]}, "no basis")):
         r = client.post("/app/api/v1/onboarding/plan", headers=auth, json=bad)
         check(f"{why} is refused in words", r.status_code == 400 and r.json().get("error"), r.text[:120])
+    # Plans run to 26 weeks; a race is accepted up to 30 weeks out, and a plan for one past 26 starts 26 weeks before it.
+    far = {**goal, "date": (TODAY + timedelta(weeks=25)).isoformat(), "km": 42.195, "target": None}
+    r = client.post("/app/api/v1/onboarding/plan", headers=auth, json={"answers": found["answers"], "basis": found["basis"], "goal": far})
+    long = r.json()
+    check("a race 25 weeks off is a 26-week plan from this week, with nothing to explain",
+          r.status_code == 200 and long["plan"]["weeks"] == 26 and long["plan"]["start"] == MONDAY.isoformat()
+          and long["plan"]["raceWeek"] == 26 and long["phases"][-1]["label"] == "Taper" and sum(p["weeks"] for p in long["phases"]) == 26
+          and "startsNote" not in long, r.text[:200])
+    for weeks in (27, 30):
+        far = {**goal, "date": (TODAY + timedelta(weeks=weeks)).isoformat(), "km": 42.195, "target": None}
+        r = client.post("/app/api/v1/onboarding/plan", headers=auth, json={"answers": found["answers"], "basis": found["basis"], "goal": far})
+        long = r.json()
+        starts = MONDAY + timedelta(weeks=weeks - 25)
+        check(f"a race {weeks} weeks off is accepted: the plan starts 26 weeks before it, and the reveal says so",
+              r.status_code == 200 and long["plan"]["weeks"] == 26 and long["plan"]["start"] == starts.isoformat()
+              and long["plan"]["raceWeek"] == 26
+              and long["startsNote"] == f"Your plan starts Mon {starts.day} {native.MONTHS[starts.month - 1]}, 26 weeks before the race.",
+              r.text[:300])
+    r = client.post("/app/api/v1/onboarding/plan", headers=auth, json={
+        "answers": found["answers"], "basis": found["basis"], "goal": {**far, "date": (TODAY + timedelta(weeks=31)).isoformat()}})
+    check("a race 31 weeks off is refused, in the same words as before",
+          r.status_code == 400 and r.json()["error"] == "Choose a race in the next 30 weeks.", r.text[:120])
+    saturday = (TODAY + timedelta(weeks=12, days=5)).isoformat()
+    for text, why in (("20270424", "compact"), ("2027-W16-6", "week-number"), ("2027-04-24T23:00:00.000Z", "UTC timestamp"),
+                      ("2027-04-23T23:00:00.000Z", "a BST midnight in UTC"), ("2027-04-23T12:00:00.000Z", "an Auckland midnight in UTC"),
+                      ("2027-04-24 ", "padded"), ("24/04/2027", "day first"), (20270424, "a number")):
+        r = client.post("/app/api/v1/onboarding/plan", headers=auth, json={
+            "answers": found["answers"], "basis": found["basis"], "goal": {**goal, "date": text}})
+        check(f"a race date written {why} ({text!r}) is refused, never read as a day",
+              r.status_code == 400 and r.json()["error"] == "Choose the race's date.", r.text[:120])
+    r = client.post("/app/api/v1/onboarding/plan", headers=auth, json={
+        "answers": found["answers"], "basis": {**found["basis"], "raceDate": "20270424"}, "goal": {**goal, "date": saturday}})
+    check("the confirmed race's date is read the same strict way", r.status_code == 400
+          and r.json()["error"] == "The race date isn't a date.", r.text[:120])
+    r = client.post("/app/api/v1/onboarding/plan", headers=auth, json={
+        "answers": found["answers"], "basis": {**found["basis"], "raceDate": "2027-04-24"}, "goal": {**goal, "date": saturday}})
+    check("and kept as the calendar day it is",
+          r.status_code == 200 and (store.native_plan(native_person()) or {}).get("basis", {}).get("raceDate") == "2027-04-24"
+          and (store.native_plan(native_person()) or {}).get("goal", {}).get("date") == saturday, r.text[:120])
+    r = client.post("/app/api/v1/plan/propose", headers=auth, json={"kind": "life", "reason": "race_moved", "since": TODAY.isoformat(),
+                                                                   "new_race": "20270424"})
+    check("a race that moved to a date written any other way than YYYY-MM-DD is refused too",
+          r.status_code == 400 and r.json()["error"] == "That race date isn't a date.", r.text[:120])
     uploads = len(DEMO.uploaded)
     r = client.post("/app/api/v1/onboarding/plan", headers=auth,
                     json={"answers": found["answers"], "basis": found["basis"], "goal": goal, "coach": False})
@@ -496,6 +539,79 @@ def onboarding_checks(client: TestClient, auth: dict) -> None:
                                                                  "date": w3["date"], "workout": {**w3["workout"], "steps": bare["steps"]}})
     check("an edited plan session with no target is refused too, not only a new workout",
           r.status_code == 200 and r.json() == {"refused": "Set a pace for the run."} and len(DEMO.uploaded) == uploads, r.text[:120])
+
+
+def week_route_checks(client: TestClient, auth: dict) -> None:
+    """GET /plan/week, against the plan the onboarding checks just made (a 20-week plan from today)."""
+    plan = client.get("/app/api/v1/plan", headers=auth).json()
+    one = plan["plan"]
+    cal = {c["start"]: c for c in one["calendar"]}
+    check("the plan object says whose plan it is, and the window's weeks say they are 'ok'",
+          one["source"] == "daash" and [w["status"] for w in plan["weeks"]] == ["ok"] * 5 and len(plan["weeks"]) == 5)
+    far = (MONDAY + timedelta(weeks=12)).isoformat()
+    opened = len(posted("app_viewed"))
+    r = client.get(f"/app/api/v1/plan/week?start={far}&count=2", headers=auth)
+    got = r.json()
+    check("a week swiped to is not a Plan screen opened: no app_viewed for it (the load-time metric stays the screen's own)",
+          r.status_code == 200 and len(posted("app_viewed")) == opened)
+    check("a week outside the window is asked for by its Monday: two weeks, each as the Plan tab draws a week",
+          r.status_code == 200 and got["requested"] == [far, (MONDAY + timedelta(weeks=13)).isoformat()]
+          and [w["start"] for w in got["weeks"]] == got["requested"] and got["currentWeek"] == MONDAY.isoformat()
+          and all(len(w["days"]) == 7 and w["status"] == "ok" for w in got["weeks"]), r.text[:300])
+    check("its number and title are the plan object's, for the same Monday as Block's",
+          [w["number"] for w in got["weeks"]] == [13, 14] and got["weeks"][0]["title"].startswith(f"Week 13 of {one['weeks']}")
+          and all(cal[w["start"]]["n"] == w["number"] for w in got["weeks"]), str([(w["number"], w["title"]) for w in got["weeks"]]))
+    sessions = [x for w in got["weeks"] for d in w["days"] for x in d["sessions"] if x["type"] != "rest"]
+    stored_ones = [x for x in sessions if x["id"].startswith("p")]
+    check("its sessions are the stored plan's, ready to move and send (ids, workouts, not on the watch yet)",
+          stored_ones and all((x["watch"] or {}).get("state") == "not_sent" and x["detail"] for x in stored_ones),
+          str([x["id"] for x in sessions][:3]))
+    window = [w for w in plan["weeks"] if w["number"]]
+    inside = client.get(f"/app/api/v1/plan/week?start={window[1]['start']}", headers=auth).json()["weeks"][0]
+    check("a week the window holds is the same week from either", inside == window[1])
+    r = client.get(f"/app/api/v1/plan/week?start={(MONDAY - timedelta(weeks=30)).isoformat()}", headers=auth)
+    before = r.json()["weeks"][0]
+    check("a week before the plan: outside it, no days, nothing invented",
+          r.status_code == 200 and before["status"] in ("outside_plan", "not_read") and before["days"] == [], r.text[:200])
+    end = date.fromisoformat(one["raceDate"])
+    r = client.get(f"/app/api/v1/plan/week?start={(end + timedelta(days=14)).isoformat()}", headers=auth)
+    after = r.json()["weeks"][0]
+    check("a week after the race: outside the plan, no days", after["status"] == "outside_plan" and after["days"] == []
+          and after["title"] == "After your plan" and after["summary"] == "", r.text[:200])
+    for bad in ("", "?start=", "?start=2027-4-24", "?start=20270424", "?start=2027-04-24T00:00:00Z", "?start=soon",
+                "?start=2099-01-01"):
+        r = client.get(f"/app/api/v1/plan/week{bad}", headers=auth)
+        check(f"a week asked for as {bad or 'nothing'} is a 400 in words", r.status_code == 400 and r.json()["error"] == "Choose a week.",
+              f"{r.status_code} {r.text[:100]}")
+    r = client.get(f"/app/api/v1/plan/week?start={far}&count=9", headers=auth)
+    check("four weeks at most in one call", r.status_code == 200 and len(r.json()["weeks"]) == 4)
+    twice = client.get(f"/app/api/v1/plan/week?start={far}", headers={**auth, native.TODAY_HEADER: (TODAY + timedelta(days=1)).isoformat()})
+    check("it counts from the phone's own date, like every route", twice.json()["today"] == (TODAY + timedelta(days=1)).isoformat())
+    check("the Plan route is as it was: five weeks, a block, trends and the plan object, no extra weeks",
+          set(plan) >= {"today", "currentWeek", "weeks", "block", "trends", "basis", "plan"}
+          and [w["start"] for w in plan["weeks"]] == [(MONDAY + timedelta(weeks=i)).isoformat() for i in range(-1, 4)])
+    asked = []
+    real = server_mod.get_plan
+
+    async def counted(*a, **k):
+        asked.append(1)
+        return await real(*a, **k)
+
+    server_mod.get_plan = counted
+
+    def forget_all() -> None:
+        for held in list(hosted._SESSIONS.values()):
+            held.forget()
+
+    try:
+        forget_all()
+        for i in range(3):
+            client.get(f"/app/api/v1/plan/week?start={(MONDAY + timedelta(weeks=8 + i)).isoformat()}", headers=auth)
+        check("a swipe through three weeks reads Garmin's plan once", len(asked) == 1, str(asked))
+        client.get(f"/app/api/v1/plan/week?start={far}", headers={**auth, "X-Daash-Fresh": "1"})
+        check("a pull to refresh reads it again", len(asked) == 2, str(asked))
+    finally:
+        server_mod.get_plan = real
 
 
 def _plan_sessions(client: TestClient, auth: dict) -> tuple[dict, list[dict]]:
@@ -905,6 +1021,16 @@ def coach_checks(auth: dict) -> None:
                   set(plan_input) == {"session", "week", "block", "goal"} and "steps" in plan_input["session"]
                   and "weeks" not in plan_input, str(list(plan_input)))
 
+            # A week asked for on demand: its notes come from the cache, and none is started for a week far ahead.
+            calls = model["calls"]
+            far_week = get(f"/app/api/v1/plan/week?start={(MONDAY + timedelta(weeks=3)).isoformat()}&coach=1")
+            far_notes = [s["detail"].get("coachNote", "absent") for w in far_week["weeks"] for d in w["days"] for s in d["sessions"]
+                         if s.get("detail")]
+            time.sleep(0.4)
+            check("a week asked for on demand carries each session's coachNote (null when not made) and starts no model call far ahead",
+                  "absent" not in far_notes and all(n is None for n in far_notes) and model["calls"] == calls,
+                  f"{far_notes[:4]} {model['calls'] - calls}")
+
             # A proposal: the rule and disclaimer stay, one observation beside them.
             off = cc.post("/app/api/v1/plan/propose", headers=auth, json={"kind": "easier"}).json()
             on = cc.post("/app/api/v1/plan/propose?coach=1", headers=auth, json={"kind": "easier"}).json()
@@ -1224,8 +1350,13 @@ def plan_truth_checks(client: TestClient, auth: dict) -> None:
               f"{one.get('raceDay')} {reveal.get('title')}")
         plan = client.get("/app/api/v1/plan", headers=tue).json()
         today = client.get("/app/api/v1/today", headers=tue).json()
-        check("Plan and Today give the same plan object as the reveal, field for field",
-              plan.get("plan") == one and today.get("plan") == one,
+        def bare(x: dict) -> dict:
+            """The plan object without `source`, which Plan and Today add (the reveal is the plan's own words)."""
+            return {k: v for k, v in (x or {}).items() if k != "source"}
+
+        check("Plan and Today give the same plan object as the reveal, field for field (and say whose plan it is)",
+              bare(plan.get("plan")) == one and bare(today.get("plan")) == one
+              and plan["plan"]["source"] == today["plan"]["source"] == "daash",
               str({k: (one.get(k), (plan.get("plan") or {}).get(k), (today.get("plan") or {}).get(k)) for k in one
                    if not (plan.get("plan") or {}).get(k) == (today.get("plan") or {}).get(k) == one[k]}))
         block = plan["block"]
@@ -1243,7 +1374,7 @@ def plan_truth_checks(client: TestClient, auth: dict) -> None:
               and said["basis"] == "From your 10K of 45:00" and said["race"] == "City Marathon", json.dumps(said))
         later = client.get("/app/api/v1/plan", headers=auth).json()["plan"]
         check("asked on another day, the same plan: only the day asked on can differ",
-              {**later, "currentWeek": 0} == {**one, "currentWeek": 0})
+              {**bare(later), "currentWeek": 0} == {**one, "currentWeek": 0})
 
         # -- the plan starts in a later week: Today says so and offers this week -----------------
         starts = today.get("planStart") or {}
@@ -1362,7 +1493,7 @@ def plan_truth_checks(client: TestClient, auth: dict) -> None:
         check("a fitness plan has no race day anywhere: none is worked out from its last week",
               fit["plan"]["raceDate"] is None and fit["plan"]["raceDay"] is None and fplan["block"]["raceDate"] == ""
               and fplan["block"]["title"] == f"{fit['plan']['weeks']} weeks of training" and fplan["trends"]["prediction"] is None
-              and fplan["plan"] == fit["plan"], json.dumps(fplan["block"])[:200])
+              and bare(fplan["plan"]) == fit["plan"], json.dumps(fplan["block"])[:200])
         check("a new plan starts with no week marked as changed", not store.native_prefs(native_person()).get("edited"))
         ftoday = client.get("/app/api/v1/today", headers=auth).json()
         check("and a plan that starts this week has no start to announce",
@@ -1406,6 +1537,7 @@ def main() -> int:
     proposals = propose_checks(client, auth)
     watch_checks(client, auth, proposals["rest"])
     onboarding_checks(client, auth)
+    week_route_checks(client, auth)
     adjust_checks(client, auth)
     coach_checks(auth)
     runs_checks(client, auth)

@@ -15,17 +15,17 @@ import type { WorkoutV1 } from '../../domain/workout';
 import FIXTURE from './plan.fixture.json';
 import { sampleRace, type SampleRace } from './race';
 
-/** How many weeks the sample plan runs: the engine's own 20, or a 12- or 25-week plan (fixture mode, for tests and screenshots). */
-export type SampleLength = 12 | 20 | 25;
-const LENGTHS: SampleLength[] = [12, 20, 25];
+/** How many weeks the sample plan runs: the engine's own 20, or a 12-, 25- or 26-week plan (fixture mode, for tests and screenshots). 26 is the longest plan Daash makes. */
+export type SampleLength = 12 | 20 | 25 | 26;
+const LENGTHS: SampleLength[] = [12, 20, 25, 26];
 let lengthForTests: SampleLength | null = null;
 /** Tests only: the sample plan's length; null goes back to the switch. */
 export function setSampleLengthForTests(n: SampleLength | null): void { lengthForTests = n; }
 
 /**
  * The sample plan's length. Switches, for the fixture build only: `EXPO_PUBLIC_DAASH_SAMPLE_WEEKS` (read when the
- * app is exported) and, in a browser, `?weeks=25` on the page's address (read each time). Anything but 12, 20 or
- * 25 is the default 20. Sample data only: real data never reads this.
+ * app is exported) and, in a browser, `?weeks=25` on the page's address (read each time). Anything but 12, 20, 25 or
+ * 26 is the default 20. Sample data only: real data never reads this.
  */
 export function sampleLength(): SampleLength {
   if (lengthForTests) return lengthForTests;
@@ -33,6 +33,24 @@ export function sampleLength(): SampleLength {
   const asked = Number(new URLSearchParams(query).get('weeks') ?? process.env.EXPO_PUBLIC_DAASH_SAMPLE_WEEKS);
   return LENGTHS.find((n) => n === asked) ?? 20;
 }
+
+/**
+ * Whose plan the sample is: Daash's own (the default), or a Garmin-led plan whose workouts name no phase: `?plan=garmin` (every
+ * week's distance read) or `?plan=garmin-unread` (the last six weeks not read: no distance for them). Fixture mode only, for
+ * the Block and Week checks of a plan with no phase (the frame cases `gnp` and `gnpu`); real data never reads this.
+ */
+export type SampleFlavour = 'daash' | 'garmin' | 'garmin-unread';
+let flavourForTests: SampleFlavour | null = null;
+/** Tests only: the sample plan's flavour; null goes back to the switch. */
+export function setSampleFlavourForTests(f: SampleFlavour | null): void { flavourForTests = f; }
+export function sampleFlavour(): SampleFlavour {
+  if (flavourForTests) return flavourForTests;
+  const query = (globalThis as { location?: { search?: string } }).location?.search ?? '';
+  const asked = new URLSearchParams(query).get('plan') ?? process.env.EXPO_PUBLIC_DAASH_SAMPLE_PLAN;
+  return asked === 'garmin' || asked === 'garmin-unread' ? asked : 'daash';
+}
+/** How many weeks a Garmin-led sample leaves unread (no distance) in `garmin-unread`. */
+export const UNREAD_WEEKS = 6;
 
 type FrameCase = { key: string; plan: { calendar: { n: number; phase: string | null }[] } };
 const FRAME_CASES = (FRAMES as unknown as { cases: { cases: FrameCase[] } }).cases.cases;
@@ -117,11 +135,16 @@ export function samplePlan(today: string, opts: Partial<SetUp> = {}): SamplePlan
     return { ...source, n: i + 1, phase: frameCase.plan.calendar[at].phase ?? source.phase, start: monday, rows: source.rows.map((r) => ({ ...r, date: addDays(monday, r.dow) })) };
   });
   const k = Math.floor(daysBetween(start, mondayOf(today)) / 7) + 1;
-  const frame = buildFrame({ start, phases: weeks.map((w) => w.phase), km: weeks.map((w) => Math.round(w.km)), raceDate: race.date });
+  const flavour = sampleFlavour();
+  // A Garmin-led plan names no phase: its weeks carry none, and a week not read has no distance (the plan frame's own rule).
+  const phases = flavour === 'daash' ? weeks.map((w) => w.phase) : weeks.map(() => null);
+  const km = weeks.map((w, i) => (flavour === 'garmin-unread' && i >= weeks.length - UNREAD_WEEKS ? null : Math.round(w.km)));
+  const frame = buildFrame({ start, phases, km, raceDate: race.date });
   const summary: PlanSummary = {
     ...CASES.summary,
+    ...(flavour === 'daash' ? {} : { predicted: null, predictedSeconds: null, target: null, targetSeconds: null, basis: null, source: 'garmin' as const }),
     ...frame,
-    id: `sample-${race.date}`,
+    id: flavour === 'daash' ? `sample-${race.date}` : 'garmin:LM',
     name: race.name,
     raceDate: race.date,
     raceDay: dayDate(race.date),

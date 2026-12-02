@@ -47,6 +47,9 @@ ANCHOR = date(2026, 11, 23)
 TODAY = ANCHOR + timedelta(days=4)
 # The sample goal: a real race on its real date. The London Marathon is on Sunday 25 April 2027.
 SAMPLE_RACE = {"name": "London Marathon", "date": "2027-04-25", "km": 42.195, "target": "3:15"}
+# The sample plan is the 20-week one, starting Mon 7 Dec 2026. From the persona's own day (Fri 27 Nov)
+# the engine would now make 21 weeks (plans run to 26), so the sample says where it starts.
+SAMPLE_STARTS = date(2026, 12, 7)
 
 
 def day(offset: int) -> date:
@@ -309,7 +312,7 @@ def onboarding_cases() -> dict:
     empty = onboarding.import_summary([], TODAY)
     answered = onboarding.questions("exp", 5, "50to70")
     goal = dict(SAMPLE_RACE)
-    built = onboarding.build(imported["answers"], imported["basis"], TODAY, goal, level="exp")
+    built = onboarding.build(imported["answers"], imported["basis"], TODAY, goal, level="exp", starts=SAMPLE_STARTS)
     easy = onboarding.easy_range(imported["basis"])
     # The week before the plan starts, day by day, and the persona's own today (two weeks before).
     before = [built.shape.start - timedelta(days=n) for n in range(7, 0, -1)]
@@ -319,11 +322,11 @@ def onboarding_cases() -> dict:
         "import_empty": empty,
         "questions": answered,
         "questions_race": onboarding.questions("regular", 4, "30to50", 21.0975, 6300),
-        "reveal": onboarding.reveal(imported["answers"], imported["basis"], TODAY, goal, level="exp"),
+        "reveal": onboarding.reveal(imported["answers"], imported["basis"], TODAY, goal, level="exp", starts=SAMPLE_STARTS),
         "reveal_fit": onboarding.reveal(imported["answers"], imported["basis"], TODAY, None, level="exp"),
         # No race to go on (nothing imported, or none answered): no prediction, and the line says so.
-        "reveal_empty": onboarding.reveal(empty["answers"], empty["basis"], TODAY, goal),
-        "reveal_questions": onboarding.reveal(answered["answers"], answered["basis"], TODAY, goal, level="exp"),
+        "reveal_empty": onboarding.reveal(empty["answers"], empty["basis"], TODAY, goal, starts=SAMPLE_STARTS),
+        "reveal_questions": onboarding.reveal(answered["answers"], answered["basis"], TODAY, goal, level="exp", starts=SAMPLE_STARTS),
         # A plan that starts in a later week: what Today offers to fill this week with, by the day it's asked.
         "lead_in": {d.isoformat(): onboarding.lead_in(built, d, easy) for d in (TODAY, *before, built.shape.start)},
     }
@@ -597,7 +600,7 @@ def workout_cases() -> dict:
 def _sample_built():
     imported = onboarding.import_summary(_persona_history(), TODAY)
     goal = dict(SAMPLE_RACE)
-    built = onboarding.build(imported["answers"], imported["basis"], TODAY, goal, level="exp")
+    built = onboarding.build(imported["answers"], imported["basis"], TODAY, goal, level="exp", starts=SAMPLE_STARTS)
     return imported, goal, built
 
 
@@ -645,7 +648,7 @@ def plan_surfaces_case() -> dict:
     """One plan, and the plan object each surface gives for it: the reveal on the day it's made,
     then Plan (Block and Trends) and Today on later days. Apart from the week they're asked in, all equal."""
     imported, goal, built = _sample_built()
-    made = onboarding.reveal(imported["answers"], imported["basis"], TODAY, goal, level="exp")
+    made = onboarding.reveal(imported["answers"], imported["basis"], TODAY, goal, level="exp", starts=SAMPLE_STARTS)
     start = built.shape.start
     days = (TODAY, start - timedelta(days=5), start + timedelta(days=2), start + timedelta(weeks=9, days=4),
             date.fromisoformat(goal["date"]), date.fromisoformat(goal["date"]) + timedelta(days=1))
@@ -692,20 +695,68 @@ def _synthetic_25() -> tuple[dict, "plan_frame.PlanFrame", date]:
     return plan, frame, today
 
 
+def _garmin_no_phase(unread_after: int | None) -> tuple[dict, "plan_frame.PlanFrame", date]:
+    """A plan read from the Garmin calendar that names no phase anywhere (no phase line, no bands, no phase on
+    any workout): the 25-week London plan of _synthetic_25, as get_plan answers it with today in week 12.
+    `unread_after`: from that week on, the workouts were not read, so those weeks have no distance."""
+    truth = _synthetic_25()[1]
+    today = date(2027, 1, 22)
+    weeks = []
+    for fw in truth.weeks:
+        week = {"week": fw.n, "starts": fw.monday.isoformat(), "planned_km": float(fw.km),
+                "sessions": [{"date": (fw.monday + timedelta(days=d)).isoformat(), "name": f"Run {fw.n} · LM", "type": "easy",
+                              "planned_km": round(fw.km * share, 1)} for d, share in ((1, 0.3), (3, 0.3), (6, 0.4))]}
+        if unread_after and fw.n >= unread_after:
+            week.pop("planned_km")
+            week["unread"] = 3
+        weeks.append(week)
+    days = [x["date"] for w in weeks for x in w["sessions"]]
+    race = truth.race_date
+    raw = {"weeks": weeks, "starts": min(days), "ends": max(days), "source": "calendar",
+           "current_plan": {"label": "LM", "name": "London Marathon build", "starts": min(days), "ends": max(days)},
+           "races": [{"name": "London Marathon", "date": race.isoformat(), "tier": "goal", "distance_km": 42.195}]}
+    frame = plan_frame.from_garmin(raw, plan_frame.season_of(raw))
+    plan = {
+        "id": "garmin:LM", "source": "garmin", "name": "London Marathon", "raceDate": race.isoformat(),
+        "raceDay": plan_frame.race_day_words(race), "start": frame.start.isoformat(),
+        "startLabel": plan_frame.race_day_words(frame.start), "weeks": frame.total, "currentWeek": frame.current(today),
+        "phases": onboarding.frame_phases(frame), "frame": onboarding.FRAME_VERSION, "raceWeek": frame.race_week,
+        "calendar": onboarding.frame_calendar(frame),
+        "startKm": round(frame.weeks[0].km) if frame.weeks[0].km is not None else None, "peakKm": frame.peak_km,
+        "peakWeek": frame.peak_week, "predicted": None, "predictedSeconds": None, "target": None, "targetSeconds": None,
+        "basis": None,
+    }
+    return plan, frame, today
+
+
 def plan_frames_case() -> dict:
-    """The plan frame for a 12-, 20- and 25-week plan to the sample race, and the words the app's twin
+    """The plan frame for a 12-, 20-, 21-, 25- and 26-week plan to the sample race, a 20-week plan to the
+    Saturday of that weekend, and two Garmin-led plans that name no phase; and the words the app's twin
     must write the same: week labels, date ranges, the one line of purpose per phase."""
     imported = onboarding.import_summary(_persona_history(), TODAY)
     goal = dict(SAMPLE_RACE)
     cases = []
-    # 12 and 20 weeks: made by plan_builder (a race 25 weeks off is capped at 20, so 20 starts 7 Dec 2026).
-    for key, made_on, today in (("w12", date(2027, 1, 29), date(2027, 3, 5)), ("w20", TODAY, date(2027, 1, 22))):
-        built = onboarding.build(imported["answers"], imported["basis"], made_on, goal, level="exp")
+    # 12 and 20 weeks: made by plan_builder (the 20-week sample starts 7 Dec 2026, pinned; see SAMPLE_STARTS).
+    for key, made_on, today, starts in (("w12", date(2027, 1, 29), date(2027, 3, 5), None),
+                                        ("w20", TODAY, date(2027, 1, 22), SAMPLE_STARTS)):
+        built = onboarding.build(imported["answers"], imported["basis"], made_on, goal, level="exp", starts=starts)
         frame = plan_frame.from_built(built, goal)
         plan = onboarding.summary(built, imported["basis"], goal, today)
         cases.append(_frame_case(key, plan, frame, today))
     plan, frame, today = _synthetic_25()
     cases.append(_frame_case("w25", plan, frame, today))
+    # Added after the first three: 26 and 21 weeks made by plan_builder (the race is 26 weeks from Mon 26 Oct 2026,
+    # and 21 from the persona's own day), the same 20-week plan to the Saturday, and the Garmin plans with no phase.
+    saturday = {**goal, "date": "2027-04-24"}
+    for key, made_on, today, race, starts in (("w26", date(2026, 10, 23), date(2027, 1, 22), goal, None),
+                                              ("w21", TODAY, date(2027, 1, 22), goal, None),
+                                              ("sat24", TODAY, date(2027, 1, 22), saturday, SAMPLE_STARTS)):
+        built = onboarding.build(imported["answers"], imported["basis"], made_on, race, level="exp", starts=starts)
+        frame = plan_frame.from_built(built, race)
+        cases.append(_frame_case(key, onboarding.summary(built, imported["basis"], race, today), frame, today))
+    for key, unread in (("gnp", None), ("gnpu", 20)):
+        plan, frame, today = _garmin_no_phase(unread)
+        cases.append(_frame_case(key, plan, frame, today))
     return {
         "cases": cases,
         "purpose": plan_frame.PURPOSE,
@@ -715,7 +766,7 @@ def plan_frames_case() -> dict:
                                 (date(2027, 1, 4), date(2027, 1, 10)), (date(2027, 3, 29), date(2027, 4, 4)),
                                 (date(2027, 4, 5), date(2027, 4, 25)))],
         "raceDays": [{"date": d, "words": plan_frame.race_day_words(date.fromisoformat(d))}
-                     for d in ("2027-04-25", "2027-03-28", "2027-02-21", "2026-10-25", "2027-10-31")],
+                     for d in ("2027-04-25", "2027-03-28", "2027-02-21", "2026-10-25", "2027-10-31", "2027-04-24")],
     }
 
 

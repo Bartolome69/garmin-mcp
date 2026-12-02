@@ -85,7 +85,8 @@ const TEXT: [keyof typeof colors.dark, keyof typeof colors.dark][] = [
 const UI: [keyof typeof colors.dark, keyof typeof colors.dark][] = [
   ['muted', 'bg'], ['muted', 'surface'], ['text', 'surface'], ['brand', 'bg'],
   // The accent: the Block timeline's current week on its card, and the New workout button's edge.
-  ['accent', 'surface'], ['accent', 'bg'],
+  // And every surface it sits on: the sunken card (the "Now" row's tint) and the warning banner it replaces while a move waits.
+  ['accent', 'surface'], ['accent', 'bg'], ['accent', 'sunken'], ['accent', 'warningTint'],
   ['cEasy', 'surface'], ['cTempo', 'surface'], ['cInt', 'surface'], ['cLong', 'surface'], ['cStr', 'surface'],
   ['warning', 'surface'], ['success', 'surface'],
   // A switch (ui/NativeSwitch switchColors). Off, both platforms: the track on its row, the thumb on the track.
@@ -100,5 +101,32 @@ describe.each(['dark', 'light'] as const)('contrast, %s', (mode) => {
   });
   it.each(UI)('%s marks on %s are at least 3:1', (fg, bg) => {
     expect(contrast(mode, fg, bg)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+// The accent, with its real numbers (WCAG 2.x). Light is #B04F0A with a #FFFFFF label, dark is #FF8A3D with a #161614 label. The
+// label is text (4.5:1); the fill is a non-text mark (3:1) on every surface it sits on. The accent is never used as text itself
+// (scripts/check-colours.js keeps it to the button, the FAB and the timeline), so its own 4.5:1 against a surface is not asked,
+// and the one surface it would not reach it on, the light sunken card (4.40), is a mark and not text.
+describe('the accent in light and dark, with the numbers', () => {
+  it('is #B04F0A on white-labelled fill in light and #FF8A3D with a #161614 label in dark', () => {
+    expect([colors.light.accent, colors.light.onAccent, colors.dark.accent, colors.dark.onAccent]).toEqual(['#B04F0A', '#FFFFFF', '#FF8A3D', '#161614']);
+  });
+  it.each([
+    ['light', 'onAccent', 'accent', 5.29, 4.5],
+    ['light', 'accent', 'bg', 4.81, 3],
+    ['light', 'accent', 'surface', 5.29, 3],
+    ['light', 'accent', 'sunken', 4.4, 3],
+    ['light', 'accent', 'warningTint', 4.88, 3],
+    ['dark', 'onAccent', 'accent', 7.73, 4.5],
+    ['dark', 'accent', 'bg', 7.73, 3],
+    ['dark', 'accent', 'surface', 6.8, 3],
+    ['dark', 'accent', 'sunken', 6.04, 3],
+    ['dark', 'accent', 'warningTint', 6.47, 3],
+  ] as const)('%s: %s on %s is %f:1 (needs %f)', (mode, fg, bg, expected, need) => {
+    const got = contrast(mode, fg, bg);
+    expect(got).toBeGreaterThanOrEqual(need);
+    expect(got).toBeCloseTo(expected, 1);
+    expect(Math.abs(got - expected)).toBeLessThan(0.01);
   });
 });
