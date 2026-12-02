@@ -9,7 +9,8 @@
 // rewrite them after a deliberate change.
 //
 // Every cell must hold:
-//   - one brand fill on a screen with a primary action, at most one otherwise, none behind a sheet;
+//   - one brand fill on a screen with a primary action, at most one otherwise, none behind a sheet; and a screen's primary
+//     is either the brand fill or the accent button (Plan · Week's "New workout"), never both, and no accent behind a sheet;
 //   - the "Sample data" strip above the screen while sample data is on, and not otherwise;
 //   - no red anywhere else: no red words, icons or rings (milestone 14; a11y.ts redMarks);
 //   - no scalable text in a box of fixed height (it clips at 200%);
@@ -30,7 +31,7 @@ import path from 'path';
 import { screen } from 'expo-router/testing-library';
 import { Platform } from 'react-native';
 
-import { a11yElements, brandFills, clipped, coachSurfaces, headerTitle, line, locate, plainNumbers, redMarks, sharedNames, smallTargets, truncated, unnamed } from './a11y';
+import { a11yElements, accentButtons, brandFills, clipped, coachSurfaces, headerTitle, line, locate, plainNumbers, redMarks, sharedNames, smallTargets, truncated, unnamed } from './a11y';
 import { openScreen, SCREENS, screenRoutes, setWindow, STATE_SCREENS, type ScreenCase } from './screens';
 import { sampleData } from '../data/sample';
 import { MIN_TOUCH } from '../ui/Button';
@@ -97,7 +98,8 @@ function cases(group: string) {
       const { front, behind } = locate(tree, c.id);
       const where = cellName(cell);
       const fills = brandFills(front, cell.scheme);
-      const behindFills = behind.reduce((n, b) => n + brandFills(b, cell.scheme), 0);
+      const accents = accentButtons(front, cell.scheme);
+      const behindFills = behind.reduce((n, b) => n + brandFills(b, cell.scheme) + accentButtons(b, cell.scheme), 0);
       const reds = redMarks(front, cell.scheme);
       const clip = clipped(front);
       const small = smallTargets(front);
@@ -106,6 +108,9 @@ function cases(group: string) {
       if (behindFills) problems.push(`${where}: ${behindFills} brand fill(s) behind the screen`);
       const wantsOne = c.primary === true || c.primary === os;
       if (fills > 1 || (wantsOne && fills !== 1)) problems.push(`${where}: ${fills} brand fills${wantsOne ? ', expected 1' : ''}`);
+      // One primary a screen: the accent button (a screen that has one says so) counts with the brand fills.
+      if (fills + accents > 1) problems.push(`${where}: ${fills} brand fill(s) and ${accents} accent button(s): one primary a screen`);
+      if (accents !== (c.accent ? 1 : 0)) problems.push(`${where}: ${accents} accent buttons${c.accent ? ', expected 1' : ', expected none'}`);
       if (reds.length) problems.push(`${where}: red outside the primary action: ${reds.join('; ')}`);
       if (clip.length) problems.push(`${where}: clipped ${clip.join('; ')}`);
       if (small.length) problems.push(`${where}: under ${MIN_TOUCH}: ${small.join('; ')}`);
@@ -121,6 +126,7 @@ function cases(group: string) {
       const title = headerTitle(front);
       const body = [
         `brand fills: ${fills}${c.sheet ? ` (behind the sheet: ${behindFills} on ${behind.length} screen${behind.length === 1 ? '' : 's'})` : ''}`,
+        ...(accents || c.accent ? [`accent buttons: ${accents}`] : []),
         `sample data strip: ${strip ? 'shown' : 'none'}`,
         `red outside the primary: ${reds.length ? reds.join('; ') : 'none'}`,
         `clipped: ${clip.length ? clip.join('; ') : 'none'}`,

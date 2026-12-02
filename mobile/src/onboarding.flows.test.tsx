@@ -67,6 +67,7 @@ jest.mock('./features/today/source', () => ({
   },
 }));
 jest.mock('./features/plan/source', () => ({
+  ...(jest.requireActual('./features/plan/source') as object),
   planSource: () => async () => {
     const vm = (require('./testing/persona/plan') as typeof import('./testing/persona/plan')).PERSONA_PLAN;
     return mockEmptyPlan ? { ...vm, weeks: [], block: null } : vm;

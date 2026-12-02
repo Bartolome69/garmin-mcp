@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any, Mapping, Sequence
 
+from .domain import plan_frame
 from .domain.config import DEFAULT as DOMAIN
 from .domain.model import finish_time
 
@@ -33,7 +34,11 @@ DISTANCES = {"5k": 5.0, "10k": 10.0, "half": 21.0975, "marathon": 42.195}
 DISTANCE_NAMES = {"5k": "5K", "10k": "10K", "half": "half", "marathon": "marathon"}
 PREDICTION_KEYS = {"5k": "5k", "10k": "10k", "half": "half_marathon", "marathon": "marathon"}
 
-MIN_WEEKS, MAX_WEEKS, OPEN_WEEKS = 3, 20, 12
+MIN_WEEKS, MAX_WEEKS, OPEN_WEEKS = 3, 26, 12
+# The progression (volumes) is built for this many weeks. A longer plan holds its starting
+# distance for the extra weeks first (a foundation), so the peak distance is reached in Build or
+# Peak, never in Base, and the plateau is no longer than it is at this length.
+RAMP_WEEKS = 20
 # Past a marathon is an ultra. For now it's planned as a marathon build, and the
 # preview says so: back-to-back long runs and time on feet aren't in v1.
 ULTRA_KM = 43
@@ -336,6 +341,8 @@ class Shape:
     weeks: int
     race: Race | None
     phases: list[str]
+    # True when the race is further off than MAX_WEEKS, so the plan starts MAX_WEEKS before it.
+    capped: bool = False
 
 
 def shape(a: Answers, today: date, starts: date | None = None) -> Shape:
@@ -348,15 +355,16 @@ def shape(a: Answers, today: date, starts: date | None = None) -> Shape:
         weeks = (last_monday - start).days // 7 + 1
         if weeks < MIN_WEEKS:
             raise BuildError(f"{race.name} is too close for a plan. Run easy and enjoy it.")
-        if weeks > MAX_WEEKS:
+        capped = weeks > MAX_WEEKS
+        if capped:
             start = last_monday - timedelta(weeks=MAX_WEEKS - 1)
             weeks = MAX_WEEKS
         dist, km, kind = race.dist, race.km, "race"
     else:
-        weeks, kind = OPEN_WEEKS, a.open_goal
+        weeks, kind, capped = OPEN_WEEKS, a.open_goal, False
         dist = a.open_distance if kind == "faster" else "10k"
         km = DISTANCES[dist]
-    return Shape(kind, dist, km, start, weeks, race, phases(kind, dist, weeks))
+    return Shape(kind, dist, km, start, weeks, race, phases(kind, dist, weeks), capped)
 
 
 def phases(kind: str, dist: str, weeks: int) -> list[str]:
@@ -389,15 +397,23 @@ def _step(full: float, gentle: bool) -> float:
     return max(full * rate, floor)
 
 
+def hold_weeks(total: int) -> int:
+    """Weeks held at the starting distance before the build: only a plan longer than RAMP_WEEKS has any."""
+    return max(0, total - RAMP_WEEKS)
+
+
 def volumes(start_km: float, peak_km: float, weeks: Sequence[str], cycle: int, gentle: bool,
             dist: str, first_easy: bool) -> tuple[list[float], list[bool]]:
     """Each week's distance: small steps up to the peak, an easier week every `cycle`th, then the taper.
 
-    The week after an easier one goes back to the last full week, not above it.
+    The week after an easier one goes back to the last full week, not above it. A plan of more
+    than RAMP_WEEKS weeks holds its first `hold_weeks` at the starting distance (still with the
+    easier weeks), then builds exactly as a RAMP_WEEKS plan does.
     """
     out, recovery = [], []
     full = start_km
     after_easy = False
+    hold = hold_weeks(len(weeks))
     building = [p for p in weeks if p != "Taper"]
     for i, _ in enumerate(building):
         if i == 0:
@@ -411,7 +427,7 @@ def volumes(start_km: float, peak_km: float, weeks: Sequence[str], cycle: int, g
             recovery.append(True)
             after_easy = True
             continue
-        if not after_easy:
+        if not after_easy and i > hold:
             full = min(peak_km, full + _step(full, gentle))
         after_easy = False
         out.append(round(full))
@@ -425,15 +441,15 @@ def volumes(start_km: float, peak_km: float, weeks: Sequence[str], cycle: int, g
     return out, recovery
 
 
-def reach(start_km: float, weeks: int, cycle: int, gentle: bool) -> float:
-    """The most the progression rules reach in the weeks there are."""
+def reach(start_km: float, weeks: int, cycle: int, gentle: bool, hold: int = 0) -> float:
+    """The most the progression rules reach in the weeks there are (the first `hold` are held, not built)."""
     full = start_km
     after_easy = False
     for i in range(1, weeks):
         if (i + 1) % cycle == 0:
             after_easy = True
             continue
-        if not after_easy:
+        if not after_easy and i > hold:
             full += _step(full, gentle)
         after_easy = False
     return round(full)
@@ -447,7 +463,7 @@ def amounts(a: Answers, s: Shape, fitness: Fitness | None = None) -> list[dict[s
     """
     start = start_km(a)
     building = sum(1 for p in s.phases if p != "Taper")
-    most = reach(start, building, cycle(a), a.gentle)
+    most = reach(start, building, cycle(a), a.gentle, hold_weeks(len(s.phases)))
     keep = max(start, round(a.avg_km))
     grow = 1.3 if a.level == "new" or a.gentle else 1.6
     build = max(keep, min(most, max(keep + 4, round(a.avg_km * grow))))
@@ -950,7 +966,10 @@ def preview(a: Answers, fitness: Fitness, today: date, starts: date | None = Non
             "race": "A" if w["a_race"] else "B" if w["b_race"] else None,
             "recovery": w["recovery"] or None, "sessions": cards,
         })
-    peak_i = max(range(len(weeks)), key=lambda i: (weeks[i]["km"], -i))
+    # The peak is chosen by the plan frame, the one rule every surface shares.
+    race_i = next((i + 1 for i, w in enumerate(weeks) if w["race"] == "A"), None)
+    peak_n = plan_frame.choose_peak(list(s.phases), [w["km"] for w in weeks], race_i)
+    peak_i = (peak_n or max(range(len(weeks)), key=lambda i: (weeks[i]["km"], i)) + 1) - 1
     end = s.race.day if s.race else s.start + timedelta(weeks=s.weeks) - timedelta(days=1)
     title = ("Your ultra plan" if s.km > ULTRA_KM else
              {"5k": "Your 5K plan", "10k": "Your 10K plan", "half": "Your half plan", "marathon": "Your marathon plan"}[s.dist]

@@ -4,6 +4,7 @@
 // counts down to the race's own date; the week strip holds the runs the sample has done.
 import { addDays, dayDate, DAYS, parseDate } from '../../domain/format';
 import { daysBetween, mondayOf } from '../../data/today';
+import { planModel, weekOf } from '../plan/planModel';
 import type { SessionType, TodayOption, TodayVM, WatchState, WeekDay } from '../today/model';
 import { rowAt, samplePlan, sampleFill, weekAt, type SamplePlan } from './plan';
 import { SAMPLE_COACH_LINE, SAMPLE_READINESS } from './readiness';
@@ -23,7 +24,8 @@ export function watchFor(plan: SamplePlan, date: string): { state: WatchState; a
 
 /** The sample's week strip for the week `today` is in. */
 export function sampleWeek(plan: SamplePlan, today: string): TodayVM['week'] {
-  const runs = Object.values(sampleRuns(today));
+  // Keyed as the run screen finds them (the key, not the run's own id): a done day opens its run.
+  const runs = Object.entries(sampleRuns(today)).map(([key, r]) => ({ ...r, key }));
   const monday = mondayOf(today);
   let doneKm = 0;
   const days: WeekDay[] = Array.from({ length: 7 }, (_, i) => {
@@ -32,7 +34,7 @@ export function sampleWeek(plan: SamplePlan, today: string): TodayVM['week'] {
     const row = rowAt(plan, date);
     if (date < today) {
       const run = runs.find((r) => r.date === date);
-      if (run) { doneKm += run.totalKm; return { ...base, type: run.type, label: SHORT[run.type], status: 'done' as const, runId: run.id }; }
+      if (run) { doneKm += run.totalKm; return { ...base, type: run.type, label: SHORT[run.type], status: 'done' as const, runId: run.key }; }
       if (row) { doneKm += row.km; return { ...base, type: row.type, label: SHORT[row.type], status: 'done' as const }; }
       return { ...base, type: 'rest' as const, label: 'Rest', status: 'rest_done' as const };
     }
@@ -63,7 +65,8 @@ export function sampleToday(today: string, coach: boolean): TodayVM {
     { kind: 'swap', title: 'Swap a day', sub: `Move the ${row.typeLabel.toLowerCase()}, see the new week first` },
     { kind: 'rest', title: 'Rest and recover', sub: 'Counts toward your active week' },
   ] : [{ kind: 'rest', title: 'Rest and recover', sub: 'Counts toward your active week' }];
-  const kicker = [dayDate(today), ...(s.currentWeek ? [`Week ${s.currentWeek} of ${s.weeks}`] : [])];
+  // The server's phrases: the day and "Week n of M" (Today draws the week from the plan model, kickerFor).
+  const kicker = [dayDate(today), ...[weekOf(planModel(s, today))].filter((w): w is string => !!w)];
   const vm: TodayVM = {
     date: today,
     kicker,

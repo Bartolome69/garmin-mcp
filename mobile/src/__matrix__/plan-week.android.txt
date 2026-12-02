@@ -2,20 +2,21 @@
 # /plan
 
 ## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
-brand fills: 1
+brand fills: 0
+accent buttons: 1
 sample data strip: shown
 red outside the primary: none
 clipped: none
-cut to lines: Easy 12 km (2 lines); Easy · 12 km · 5:10–5:20 /km (2 lines); 8 km easy + strides (2 lines); Easy · 8 km (2 lines); 6 × 800 m (2 lines); Intervals · 11.2 km (2 lines); 9 km run club (2 lines); Easy · 9.2 km (2 lines); Intervals 5 × 1 km (2 lines); Intervals · 11 km (2 lines); Rest day (2 lines); Rest · Recovery (2 lines); Long run 23 km (2 lines); Long · 23 km · 5:10–5:20 /km (2 lines); Easy 8 km (2 lines); Easy · 8 km · 5:10–5:20 /km (2 lines); Tempo 4 × 8 min (2 lines); Tempo · 12.8 km (2 lines); Easy 7 km (2 lines); Easy · 7 km · 5:10–5:20 /km (2 lines); Long run 17 km (2 lines); Long · 17 km · 5:10–5:20 /km (2 lines); Easy 11 km (2 lines); Easy · 11 km · 5:10–5:20 /km (2 lines); Tempo 3 × 10 min (2 lines); Tempo · 12.1 km (2 lines); Easy 10 km + strides (2 lines); Easy · 11.4 km · 5:10–5:20 /km (2 lines); Intervals 6 × 1 km (2 lines); Intervals · 12.3 km (2 lines); Easy 14 km (2 lines); Easy · 14 km · 5:10–5:20 /km (2 lines); Tempo 2 × 15 min (2 lines); Tempo · 11.7 km (2 lines); Easy 13 km + strides (2 lines); Easy · 14.4 km · 5:10–5:20 /km (2 lines); Intervals 5 × 1.2 km (2 lines); Intervals · 12 km (2 lines); Long run 25 km (2 lines); Long · 25 km · 5:10–5:20 /km (2 lines)
+cut to lines: Easy 12 km (2 lines); Easy · 12 km · 5:10–5:20 /km (2 lines); 8 km easy + strides (2 lines); Easy · 8 km (2 lines); 6 × 800 m (2 lines); Intervals · 11.2 km (2 lines); 9 km run club (2 lines); Easy · 9.2 km (2 lines); Intervals 5 × 1 km (2 lines); Intervals · 11 km (2 lines); Rest day (2 lines); Rest · Recovery (2 lines); Long run 23 km (2 lines); Long · 23 km · 5:10–5:20 /km (2 lines); Easy 8 km (2 lines); Easy · 8 km · 5:10–5:20 /km (2 lines); Tempo 4 × 8 min (2 lines); Tempo · 12.8 km (2 lines); Easy 7 km (2 lines); Easy · 7 km · 5:10–5:20 /km (2 lines); Long run 17 km (2 lines); Long · 17 km · 5:10–5:20 /km (2 lines); Easy 11 km (2 lines); Easy · 11 km · 5:10–5:20 /km (2 lines); Tempo 3 × 10 min (2 lines); Tempo · 12.1 km (2 lines); Easy 10 km + strides (2 lines); Easy · 11.4 km · 5:10–5:20 /km (2 lines); Intervals 6 × 1 km (2 lines); Intervals · 12.3 km (2 lines)
 header "Plan"
 tab "Week" [selected]
 tab "Block"
 tab "Trends"
-header "Week 7 · Build"
+header "Week 7 of 20, Build"
 button "Previous week"
-button "This week"
 button "Next week"
 text "18 to 24 Jan · 40 of 70 km · 4 of 6 done"
+button "This week" [disabled]
 button "Mon 18, Easy 12 km, Easy · 12 km · 5:10–5:20 per km, Done"
 button "Tue 19, 8 km easy + strides, Easy · 8 km, Done"
 button "Wed 20, 6 × 800 m, Intervals · 11.2 km, Done"

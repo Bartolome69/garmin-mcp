@@ -4,10 +4,11 @@
 // the watch. The app itself never reads this file: its sample data is dated from the device
 // (features/sample/).
 import type { TodayVM } from '../../features/today/model';
+import { PERSONA_PLAN_OBJECT } from './planObject';
 
 export const PERSONA_TODAY: TodayVM = {
   date: '2026-11-27',
-  kicker: ['Fri 27 Nov', 'Week 4 of 21'],
+  kicker: ['Fri 27 Nov', 'Week 4 of 25'],
   title: 'London in 149 days',
   readiness: {
     decision: 'back_off',
@@ -50,13 +51,8 @@ export const PERSONA_TODAY: TodayVM = {
       { date: '2026-11-29', letter: 'S', day: 29, type: 'long', label: 'Long', status: 'planned', today: false },
     ],
   },
-  // The persona's plan in one object (week 4 of 21, London on Sun 25 Apr), as the server sends it with the day.
-  plan: {
-    id: 'persona', name: 'London', raceDate: '2027-04-25', raceDay: 'Sun 25 Apr', start: '2026-11-02', startLabel: 'Mon 2 Nov', weeks: 21, currentWeek: 4,
-    phases: [{ name: 'Base', from: 1, to: 7, starts: '2026-11-02' }, { name: 'Build', from: 8, to: 14, starts: '2026-12-21' },
-      { name: 'Peak', from: 15, to: 18, starts: '2027-02-08' }, { name: 'Taper', from: 19, to: 21, starts: '2027-03-08' }],
-    startKm: 50, peakKm: 98, peakWeek: 17, predicted: '3:20', predictedSeconds: 12040, target: '3:15', targetSeconds: 11700, basis: 'From your 10K of 43:30',
-  },
+  // The persona's plan in one object (week 4 of 25, London on Sun 25 Apr), as the server sends it with the day.
+  plan: PERSONA_PLAN_OBJECT,
   options: [
     { kind: 'as_planned', title: 'Go as planned', sub: '3 × 2 km at 4:23–4:28 /km, as it is' },
     { kind: 'swap', title: 'Swap a day', sub: 'Move the tempo, see the new week first' },

@@ -60,15 +60,21 @@ export type PlanDay = {
   sessions: PlanSession[];       // usually one; a rest day is a session of type rest
 };
 
+/** How a week stands to the plan, from GET /plan/week (additive; every window week is "ok"). */
+export type WeekStatus = 'ok' | 'outside_plan' | 'not_read';
+
 export type PlanWeek = {
   start: string;                 // the Monday
+  /** "ok", "outside_plan" (before week 1 or after the race week: no days) or "not_read" (a Garmin week that was not read: no days). Absent from an older server. */
+  status?: WeekStatus;
   number: number;
-  title: string;                 // "Week 4 · Base"
+  title: string;                 // "Week 4 of 25 · Base" ("Week 4 · Base" from an older server)
   summary: string;               // "23 to 29 Nov · 28 of 54 km · 3 of 6 done"
   days: PlanDay[];
 };
 
-export type Phase = { name: string; from: number; to: number; starts: string; focus: string };
+/** A phase of the block as the server writes it. `focus` is its one line of purpose (an older server wrote the phase name there); `purpose` is the same line, additive. */
+export type Phase = { name: string; from: number; to: number; starts: string; focus: string; purpose?: string | null; ends?: string; kmLow?: number | null; kmHigh?: number | null };
 
 export type BlockVM = {
   title: string;                 // "21 weeks to London"

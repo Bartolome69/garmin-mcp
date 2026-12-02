@@ -38,7 +38,7 @@ describe('widget snapshot (the P1-Widgets boards)', () => {
   it('countdown, week strip and lock screen read as on the board', () => {
     const s = buildSnapshot({ today, block: PERSONA_PLAN.block, plus: true, now: READ + 5 * MIN });
     expect(s.countdown).toEqual({ race: 'London', days: 149, date: 'Sun 25 Apr', raceDay: '2027-04-25' });
-    expect(s.week?.title).toBe('Week 4 of 21 · Base');
+    expect(s.week?.title).toBe('Week 4 of 25 · Base');
     expect(s.week?.summary).toBe('This week · 28 of 54 km');
     expect(s.week?.days.map((d) => `${d.letter}${d.day} ${d.label}`)).toEqual(
       ['M23 Rest', 'T24 Easy', 'W25 Int', 'T26 Easy', 'F27 Tempo', 'S28 Str', 'S29 Long']);
@@ -49,8 +49,15 @@ describe('widget snapshot (the P1-Widgets boards)', () => {
     });
   });
 
-  it('without the plan cached, the week title is the week alone', () => {
-    expect(buildSnapshot({ today, plus: true, now: READ }).week?.title).toBe('Week 4 of 21');
+  it('with the plan in Today\'s payload, the title is the plan model\'s, with no cached block needed', () => {
+    expect(buildSnapshot({ today, plus: true, now: READ }).week?.title).toBe('Week 4 of 25 · Base');
+  });
+
+  it('an older server\'s Today (no plan object): the kicker\'s week alone, and the cached block\'s phase when there is one', () => {
+    const { plan: _plan, ...older } = PERSONA_TODAY;
+    const old = { data: older as TodayVM, fetchedAt: READ };
+    expect(buildSnapshot({ today: old, plus: true, now: READ }).week?.title).toBe('Week 4 of 25');
+    expect(buildSnapshot({ today: old, block: PERSONA_PLAN.block, plus: true, now: READ }).week?.title).toBe('Week 4 of 25 · Base');
   });
 
   it('old data says when it’s from, never a blank', () => {

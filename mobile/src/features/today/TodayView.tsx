@@ -8,10 +8,8 @@ import type { FailureKind } from '../../data/resource';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useRenderCount } from '../../ui/hooks';
 import { FailureBanner, LoadState } from '../../ui/StateViews';
-import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Text } from '../../ui/Text';
-import { noun, tomorrowOf } from '../share/model';
 import { kickerFor, kickerText, type SignalKey, type TodayVM } from './model';
 import { PlanStartCard } from './PlanStartCard';
 import { ReadinessStrip } from './ReadinessStrip';
@@ -29,14 +27,14 @@ export type TodayActions = {
   how: () => void;
   askWhy: () => void;
   openSession: () => void;
-  /** Share today's session as an image. */
+  /** Share the next run as an image (the ghost icon on its card). */
   share?: () => void;
-  /** Share tomorrow's session as an image (the shortcut, when tomorrow has one). */
-  shareTomorrow?: () => void;
   /** "Fill this week", when the plan starts later: stages the offered sessions for the confirm. */
   fillWeek?: () => void;
   /** A done day in the week strip: its run. */
   openRun?: (id: string) => void;
+  /** A planned day in the week strip (today or later): that day's planned session. */
+  openPlanned?: (date: string) => void;
   refresh: () => void;
 };
 
@@ -62,7 +60,6 @@ export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, 
   useRenderCount('TodayView');
   const xl = fontScale >= XL_FONT_SCALE;
   const ios = os === 'ios';
-  const tomorrow = actions.shareTomorrow ? tomorrowOf(vm) : null;
   return (
     <ScrollView
       testID="today"
@@ -94,11 +91,7 @@ export const TodayView = memo(function TodayView({ vm, coach, brand, fontScale, 
         : vm.session ? null
           : <Card testID="session-card"><Text variant="headline">Rest day</Text>
             <Text variant="footnote" tone="muted">Nothing planned today. Rest counts toward your active week.</Text></Card>}
-      {tomorrow ? (
-        <Button label={`Share tomorrow’s ${noun(tomorrow.type)}`} small icon="share" testID="share-tomorrow" onPress={actions.shareTomorrow}
-          style={{ alignSelf: 'flex-start' }} />
-      ) : null}
-      <WeekStrip week={vm.week} onRun={actions.openRun} />
+      <WeekStrip week={vm.week} today={vm.date} onRun={actions.openRun} onPlanned={actions.openPlanned} />
     </ScrollView>
   );
 });

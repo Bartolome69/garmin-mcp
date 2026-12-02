@@ -1,5 +1,5 @@
 // The Plan tab: Week (default), Block and Trends under the platform's switch, the
-// freshness label when the copy is old, and on Android the "New workout" FAB on
+// freshness label when the copy is old, and on Android the "New workout" FAB (the accent) on
 // Week. Offline first: the cached plan draws at once; pull to refresh.
 import { useState } from 'react';
 import { Platform, RefreshControl, ScrollView, View } from 'react-native';
@@ -14,22 +14,26 @@ import type { Pending } from './PlanProvider';
 import { PlanTabs, type PlanTab } from './PlanTabs';
 import { hasSummary } from './summary';
 import { TrendsView } from './TrendsView';
+import type { WeekSlots } from './useWeeks';
 import { WeekView, type WeekActions } from './WeekView';
 
 export type PlanActions = WeekActions & { refresh: () => void; trim: () => void;
   /** Opens the paywall; `from` names the locked feature tapped. */
   plus: (from: string) => void; change: () => void };
 
-export function PlanView({ vm, tab, onTab, index, onIndex, pending, proposalText, plus, brand, fresh, refreshing, width, os = Platform.OS, actions }: {
+export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, proposalText, plus, brand, fresh, refreshing, width, os = Platform.OS, actions }: {
   vm: PlanVM;
   tab: PlanTab;
   onTab: (t: PlanTab) => void;
-  index: number;
-  onIndex: (i: number) => void;
+  /** The Monday of the week shown on Week. */
+  shown: string;
+  onShown: (monday: string) => void;
+  /** The weeks outside the window, fetched on demand (PlanProvider). */
+  slots?: WeekSlots;
   pending: Pending | null;
   proposalText: string | null;
   plus: boolean;
-  /** false while a sheet is open over Plan: the FAB loses its brand fill. */
+  /** false while a sheet is open over Plan: the FAB (and iOS's New workout) lose their fill, and the banner's button its brand fill. */
   brand: boolean;
   fresh: Freshness | null;
   refreshing: boolean;
@@ -60,16 +64,16 @@ export function PlanView({ vm, tab, onTab, index, onIndex, pending, proposalText
         ) : null}
         <View style={{ paddingTop: 8 }}>
           {tab === 'Week' ? (
-            <WeekView vm={vm} index={index} onIndex={onIndex} pending={pending} proposalText={proposalText} width={width} os={os} brand={brand}
-              actions={actions} onDragging={setDragging} />
+            <WeekView vm={vm} plan={plan} shown={shown} onShown={onShown} slots={slots} pending={pending} proposalText={proposalText} width={width} os={os} brand={brand}
+              accent={brand && !deciding} actions={actions} onDragging={setDragging} />
           ) : tab === 'Block' ? (
-            <BlockView block={vm.block} plan={plan} onChange={actions.change} plus={plus} onPlanStyles={() => actions.plus('plan_styles')} />
+            <BlockView block={vm.block} plan={plan} today={vm.today} onChange={actions.change} plus={plus} onPlanStyles={() => actions.plus('plan_styles')} />
           ) : (
             <TrendsView vm={vm.trends} plan={plan} plus={plus} onTrim={actions.trim} onPlus={() => actions.plus('trend')} />
           )}
         </View>
       </ScrollView>
-      {/* One brand fill: while a move waits for a decision, its banner has it and the FAB steps aside. */}
+      {/* New workout is the screen's one accent fill (Android's FAB, iOS's button in the week). While a move waits for a decision its banner's button has the brand fill and the FAB steps aside, so a screen never has two filled primaries. */}
       {os !== 'ios' && tab === 'Week' && !deciding ? <Fab label="New workout" icon="add" brand={brand} onPress={actions.newWorkout} /> : null}
     </View>
   );

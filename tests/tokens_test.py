@@ -29,6 +29,9 @@ APPROVED = {
     "brand": ("#DD2C25", "#C8251E"),
     "brandText": ("#FF6A61", "#C21F18"),
     "onBrand": ("#FFFFFF", "#FFFFFF"),
+    # The design reference's orange accent: the one primary button and the current value in a chart.
+    "accent": ("#FF8A3D", "#B04F0A"),
+    "onAccent": ("#161614", "#FFFFFF"),
     "success": ("#8CC08F", "#2A7030"),
     "warning": ("#E8C35F", "#7F5A00"),
     "warningTint": ("#2A2520", "#FFF5DD"),

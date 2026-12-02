@@ -4,7 +4,8 @@ name: Mobile app
 # with the PWA's app.css and match the approved table, no colour literal sits
 # outside them, the app typechecks, the tests pass on iOS and on Android, and
 # Metro can bundle the app for both, and the web build passes the layout checks
-# at 390x844 (npm run layout). No store builds (those run on EAS), and it
+# at 390x844 and the Week header and Block at 360 and 390 (npm run layout, which
+# includes scripts/block-check.js; Playwright's Chromium is installed in this job). No store builds (those run on EAS), and it
 # never deploys; the hosted server's workflows don't watch mobile/.
 
 on:
@@ -34,7 +35,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -60,13 +61,16 @@ jobs:
           npm run lint:colours
           npm run typecheck
           npx jest --ci
+      - name: The race date in four time zones (UTC, London, Los Angeles, Auckland)
+        working-directory: mobile
+        run: npm run test:tz
       - name: Bundle for iOS and Android
         working-directory: mobile
         env:
           EXPO_OFFLINE: "1"
           CI: "1"
         run: npx expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/expo-export"
-      - name: Layout at 390x844 (Today above the fold, the week and a 10-rep session fit)
+      - name: Layout at 390x844 (Today above the fold, the week and a 10-rep session fit) and at 360 (the Week header and Block for a 12-, 20-, 25- and 26-week plan, a Garmin plan with no phase, and a far week loading, failed, offline and from an older server)
         working-directory: mobile
         env:
           EXPO_OFFLINE: "1"

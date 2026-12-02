@@ -1,0 +1,146 @@
+# Today · go as planned · ios
+# /today
+
+## light · 100% · Coach on | dark · 100% · Coach on
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Wed 20 Jan · Week 7 of 20 · Build"
+text "12:18"
+header "London Marathon in 95 days"
+group "Garmin readiness 26"
+text "Back off"
+text "Garmin readiness 26 · 2 of 3 below usual"
+link "How it works"
+button "Sleep 4:45, 2h under. Opens details"
+button "HRV 49 ms, below range. Opens details"
+button "Load 1.12, in range. Opens details"
+text "Sleep was 2h under your usual and HRV is below your range."
+link "Ask why"
+button "Go as planned"
+button "Other options"
+text "Easy"
+group "On your watch · 07:02"
+button "Share run"
+link "Easy 12 km + strides"
+text "Today · 13.4 km · about 1 h 11 min · 5:10–5:20 /km"
+image "Session structure: Run 12 km, 6 × 20 s · 1 min recover"
+text "This week"
+text "20 of 70 km · 11 active weeks"
+button "Monday 18 January, Easy, done"
+button "Tuesday 19 January, Easy, done"
+button "Wednesday 20 January, Easy, planned, today"
+summary "Thursday 21 January, rest day"
+button "Friday 22 January, Intervals, planned"
+summary "Saturday 23 January, rest day"
+button "Sunday 24 January, Long run, planned"
+
+## light · 100% · Coach off | dark · 100% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Wed 20 Jan · Week 7 of 20 · Build"
+text "12:18"
+header "London Marathon in 95 days"
+group "Garmin readiness 26"
+text "Back off"
+text "Garmin readiness 26 · 2 of 3 below usual"
+link "How it works"
+button "Sleep 4:45, 2h under. Opens details"
+button "HRV 49 ms, below range. Opens details"
+button "Load 1.12, in range. Opens details"
+button "Go as planned"
+button "Other options"
+text "Easy"
+group "On your watch · 07:02"
+button "Share run"
+link "Easy 12 km + strides"
+text "Today · 13.4 km · about 1 h 11 min · 5:10–5:20 /km"
+image "Session structure: Run 12 km, 6 × 20 s · 1 min recover"
+text "This week"
+text "20 of 70 km · 11 active weeks"
+button "Monday 18 January, Easy, done"
+button "Tuesday 19 January, Easy, done"
+button "Wednesday 20 January, Easy, planned, today"
+summary "Thursday 21 January, rest day"
+button "Friday 22 January, Intervals, planned"
+summary "Saturday 23 January, rest day"
+button "Sunday 24 January, Long run, planned"
+
+## light · 200% · Coach on | dark · 200% · Coach on
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Wed 20 Jan · Week 7 of 20 · Build"
+text "12:18"
+header "London Marathon in 95 days"
+group "Garmin readiness 26"
+text "Back off"
+text "Garmin readiness 26 · 2 of 3 below usual"
+button "Sleep 4:45, 2h under. Opens details"
+button "HRV 49 ms, below range. Opens details"
+button "Load 1.12, in range. Opens details"
+text "Sleep was 2h under your usual and HRV is below your range."
+link "Ask why"
+button "Go as planned"
+button "Other options"
+button "How it works"
+text "Easy"
+group "On your watch · 07:02"
+button "Share run"
+link "Easy 12 km + strides"
+text "Today · 13.4 km · about 1 h 11 min · 5:10–5:20 /km"
+image "Session structure: Run 12 km, 6 × 20 s · 1 min recover"
+text "This week"
+text "20 of 70 km · 11 active weeks"
+button "Monday 18 January, Easy, done"
+button "Tuesday 19 January, Easy, done"
+button "Wednesday 20 January, Easy, planned, today"
+summary "Thursday 21 January, rest day"
+button "Friday 22 January, Intervals, planned"
+summary "Saturday 23 January, rest day"
+button "Sunday 24 January, Long run, planned"
+
+## light · 200% · Coach off | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Wed 20 Jan · Week 7 of 20 · Build"
+text "12:18"
+header "London Marathon in 95 days"
+group "Garmin readiness 26"
+text "Back off"
+text "Garmin readiness 26 · 2 of 3 below usual"
+button "Sleep 4:45, 2h under. Opens details"
+button "HRV 49 ms, below range. Opens details"
+button "Load 1.12, in range. Opens details"
+button "Go as planned"
+button "Other options"
+button "How it works"
+text "Easy"
+group "On your watch · 07:02"
+button "Share run"
+link "Easy 12 km + strides"
+text "Today · 13.4 km · about 1 h 11 min · 5:10–5:20 /km"
+image "Session structure: Run 12 km, 6 × 20 s · 1 min recover"
+text "This week"
+text "20 of 70 km · 11 active weeks"
+button "Monday 18 January, Easy, done"
+button "Tuesday 19 January, Easy, done"
+button "Wednesday 20 January, Easy, planned, today"
+summary "Thursday 21 January, rest day"
+button "Friday 22 January, Intervals, planned"
+summary "Saturday 23 January, rest day"
+button "Sunday 24 January, Long run, planned"

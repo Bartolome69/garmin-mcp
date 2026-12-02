@@ -50,6 +50,7 @@ from .formatting import (
 )
 from . import analytics, conditions, crews, easy_check, strength, cycling, official, official_data, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
 from . import garmin_cache
+from . import plan_builder
 from . import matching
 from . import clock, day_ranges, tools_v2
 from . import gate as gate_mod
@@ -712,7 +713,7 @@ OFFICIAL_DESCRIPTIONS = {
         "Garmin. The result is the new block drawn as an interactive plan card.\n\n"
         "Args:\n"
         "  goal: What the block is for, e.g. \"Half marathon, 1:40, 15 November\".\n"
-        "  sessions: One per session, any order, at most 150: \"date\" (YYYY-MM-DD, today to 30 "
+        "  sessions: One per session, any order, at most 170: \"date\" (YYYY-MM-DD, today to 30 "
         "weeks out), \"name\" (short, as on the watch: \"Long run 18k\"), \"steps\" (as for a "
         "single workout), and optional \"sport\" (running by default; \"cycling\", \"swimming\" "
         "or \"strength\" too, for a triathlon block or a runner's gym days), \"description\", "
@@ -3736,7 +3737,11 @@ async def get_profile() -> dict[str, Any]:
 
 # How far the calendar is read to find a plan. Plans are capped at 30 weeks
 # ahead when created, so this always covers one that is still running.
-PLAN_SCAN_BACK = timedelta(weeks=16)
+# Back, it reaches as far as the longest plan Daash makes (plan_builder.MAX_WEEKS, 26), so a plan's
+# first session is always inside the read and "week 20 of 25" counts from the plan's real week 1,
+# whatever week it is now. A plan longer than that (one made elsewhere) is counted from the first
+# week read. The read is the calendar's months only: they are kept, and nothing else grows with it.
+PLAN_SCAN_BACK = timedelta(weeks=plan_builder.MAX_WEEKS)
 PLAN_SCAN_AHEAD = timedelta(weeks=training_plan.MAX_WEEKS_AHEAD + 1)
 # Past sessions whose planned length is looked up for matching; beyond this a
 # session counts on existence alone, which is the matcher's fallback anyway.
@@ -3974,7 +3979,7 @@ async def create_plan(
             card bands the weeks by it. A strength session has "exercises"
             (as for create_strength_workout), not "steps"; "optional": true
             if skipping it isn't missing it. Rest days are days with no
-            session. At most 150.
+            session. At most 170.
         label: 2 or 3 letters or digits for the plan code, short because it
             ends every workout name: "HM", "10K", "MAR", "B1" for a base
             block. From the goal when omitted.
@@ -4476,6 +4481,12 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
             result[key] = drop_empty({**context, "goal": goal, **meta})
             if following:
                 result["upcoming_plan"] = drop_empty({**following, **following_meta})
+        # The plan's own phase line, already read from its workouts above (no new read): its phases
+        # by week counted from the plan's own start. The plan frame lays it on the season's weeks.
+        shown = next((c for c in (goal_code, (following or {}).get("label")) if c in phase_maps), None)
+        if shown:
+            found_map, found_start = phase_maps[shown]
+            result["phase_map"] = {"starts": found_start.isoformat(), "phases": found_map}
         if week_mode:
             result["history"] = training_plan.weekly_run_km(
                 activities, training_plan.monday_of(today), HISTORY_WEEKS
@@ -4489,6 +4500,9 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     )), metres, seconds)
     await _after_matching(matched, result, items, today)
     result.update(meta)
+    if code in phase_maps:
+        found_map, found_start = phase_maps[code]
+        result["phase_map"] = {"starts": found_start.isoformat(), "phases": found_map}
     if others:
         result["other_plans"] = others
     return training_plan.card_extras(result, meta.get("milestones"), events)
@@ -5562,7 +5576,10 @@ async def _weekly_email_test(user_token: str) -> dict[str, Any]:
         return {"error": "Email isn't set up on this server."}
     today = date_cls.fromisoformat(parse_date("today"))
     monday = today + timedelta(days=(7 - today.weekday()) % 7)
-    said = weekly.summary(await get_plan(), monday)
+    from . import native
+
+    answer = await get_plan()
+    said = weekly.summary(answer, monday, native.leading_frame(answer, user.email_hash, monday))
     if not said:
         return {"error": f"Nothing to say for the week of {monday}: nothing done last week and nothing planned."}
     base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")

@@ -12,6 +12,7 @@ import { addDays, DAYS, parseDate, shortDate, weekday } from '../../domain/forma
 import { defaultEfforts, type Efforts } from '../../domain/paces';
 import { received, type WorkoutV1 } from '../../domain/workout';
 import { setLength, setReps, template, toWorkout } from '../builder/editor';
+import { planModel, spoken, weekLabel } from '../plan/planModel';
 import { SAMPLE_READINESS } from '../sample/readiness';
 import { sampleProposal } from '../sample/proposals';
 import { rawRuns, sampleRunOf } from '../sample/runs';
@@ -114,8 +115,11 @@ export function scriptFor(body: SendBody, found: Efforts = defaultEfforts()): Sc
       text: `HRV has been under your range of ${band[0]}–${band[1]} ms for two nights: ${last7.slice(-2).join(' and ')} ms. Sleep was 4:45, 2h under your usual. ${readinessChoice()}` };
   }
   const day = sampleToday(localToday(), false);
+  // Where in the plan this is, said from the plan model (the same words as the Week tab, Block and Today).
+  const model = day.plan ? planModel(day.plan) : null;
+  const where = model && model.currentWeek > 0 ? `${spoken(weekLabel(model, model.currentWeek))}. ` : '';
   return { tools: [['get_plan', 'Reading your plan']],
-    text: `This week you’ve run ${day.week.doneKm} of ${day.week.plannedKm} km planned. ${day.session ? `Today is ${day.session.title}.` : 'Today is a rest day.'}` };
+    text: `${where}This week you’ve run ${day.week.doneKm} of ${day.week.plannedKm} km planned. ${day.session ? `Today is ${day.session.title}.` : 'Today is a rest day.'}` };
 }
 
 export type FakeCoachOptions = {

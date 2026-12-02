@@ -18,7 +18,7 @@ import CONNECTIONS from '../features/connections/connections.fixture.json';
 import { fetchConnections, sendChanges } from '../features/connections/source';
 import { importRuns, makePlan, CASES as ONBOARDING } from '../features/onboarding/source';
 import { PERSONA_PLAN } from '../testing/persona/plan';
-import { planSource } from '../features/plan/source';
+import { planSource, weekSource } from '../features/plan/source';
 import { fetchEntitlement } from '../features/plus/source';
 import RUNS from '../features/run/runs.fixture.json';
 import { runListSource, runSource } from '../features/run/source';
@@ -74,6 +74,26 @@ describe('reads', () => {
     expect(last().path).toBe('/app/api/v1/plan?coach=1&plus=1');
     await planSource(false, true)();
     expect(last().path).toBe('/app/api/v1/plan?plus=1');
+  });
+  it('Plan weeks on demand: GET /app/api/v1/plan/week?start=&count= (&coach=1), the reply as it comes, with the same headers', async () => {
+    const week = { today: '2027-01-22', currentWeek: '2027-01-18', requested: ['2027-03-01'], weeks: [{ start: '2027-03-01', number: 19, title: 'Week 19 of 26 · Peak', summary: '', days: [], status: 'ok' }] };
+    reply(week);
+    await expect(weekSource(false)('2027-03-01', 1)).resolves.toEqual(week);
+    expect(last()).toMatchObject({ path: '/app/api/v1/plan/week?start=2027-03-01&count=1', method: 'GET', headers: { Authorization: 'Bearer tok', 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday() } });
+    await weekSource(true)('2027-03-01', 3);
+    expect(last().path).toBe('/app/api/v1/plan/week?start=2027-03-01&count=3&coach=1');
+    // The window's own route is unchanged.
+    await planSource(false, false)();
+    expect(last().path).toBe('/app/api/v1/plan');
+  });
+  it('Plan weeks on demand: an older server answers 404, which is a failed week and not a retry; a server error is tried twice at most', async () => {
+    reply({ error: 'Not found' }, 404);
+    await expect(weekSource(false)('2027-03-01', 1)).rejects.toMatchObject({ status: 404, retryable: false });
+    expect(calls).toHaveLength(1);
+    calls = [];
+    reply({}, 503);
+    await expect(weekSource(false)('2027-03-01', 1)).rejects.toMatchObject({ status: 503 });
+    expect(calls).toHaveLength(2);
   });
   it('a run: GET /app/api/v1/runs/{Garmin activity id}, the RunVM as it comes', async () => {
     const vm = (RUNS as unknown as { cases: Record<string, unknown> }).cases['2026-11-25-intervals'];

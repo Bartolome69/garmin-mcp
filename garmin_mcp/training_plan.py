@@ -35,7 +35,7 @@ LABEL_RE = re.compile(r"^[A-Z0-9]{2,8}$")
 NEW_LABEL_RE = re.compile(r"^[A-Z0-9]{2,3}$")
 TITLE_RE = re.compile(r" · ([A-Z0-9]{2,8})$")
 
-MAX_SESSIONS = 150
+MAX_SESSIONS = 170
 MAX_WEEKS_AHEAD = 30
 # A label only counts as a plan once it tags at least this many sessions, so a
 # one-off workout someone happened to name "Easy · Z2" is not mistaken for one.

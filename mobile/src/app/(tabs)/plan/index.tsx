@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react';
 import { Alert, useWindowDimensions } from 'react-native';
 
 import { freshness } from '../../../data/freshness';
+import { sampleData } from '../../../data/sample';
+import { sampleShownWeek } from '../../../features/sample/planVM';
 import { EmptyPlan } from '../../../features/plan/EmptyPlan';
-import { findSession, trimWeek, weekIndexOf } from '../../../features/plan/model';
+import { findSession, trimWeek } from '../../../features/plan/model';
 import { proposalWords } from '../../../features/plan/moves';
 import { usePlan } from '../../../features/plan/PlanProvider';
 import type { PlanTab } from '../../../features/plan/PlanTabs';
@@ -32,7 +34,7 @@ export default function PlanScreen() {
   const { width } = useWindowDimensions();
   const fresh = freshness(plan.fetchedAt, useNow());
   const [tab, setTab] = useState<PlanTab>('Week');
-  const [index, setIndex] = useState<number | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
   const vm = plan.shown;
 
   if (!vm) return <TodayEmpty error={plan.error} failure={plan.failure} provider={plan.provider} what="your plan" testID="plan" onRetry={plan.refresh} />;
@@ -40,7 +42,6 @@ export default function PlanScreen() {
   if (!vm.weeks.length) {
     return <EmptyPlan brand={focused} onCreate={() => router.push('/onboarding/goal?from=plan')} onWeekByWeek={() => router.push('/plan/builder')} />;
   }
-  const shownIndex = index ?? weekIndexOf(vm, vm.currentWeek);
   const next = (kind: string, extra: Record<string, string> = {}) => router.push({ pathname: '/plan/next', params: { kind, ...extra } });
   return (
     <>
@@ -49,8 +50,9 @@ export default function PlanScreen() {
       vm={vm}
       tab={tab}
       onTab={setTab}
-      index={shownIndex}
-      onIndex={setIndex}
+      shown={shown ?? (sampleData() ? sampleShownWeek(vm) : null) ?? vm.currentWeek}
+      onShown={setShown}
+      slots={plan.weekSlots}
       pending={plan.pending}
       proposalText={plan.proposal ? proposalWords(vm, plan.proposal) : null}
       plus={plus}

@@ -2,7 +2,6 @@ import { Stack, useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Platform, useWindowDimensions, View } from 'react-native';
 
-import { addDays } from '../../../domain/format';
 import { freshness } from '../../../data/freshness';
 import { useToday } from '../../../features/today/TodayProvider';
 import { TodayEmpty, TodayView, type TodayActions } from '../../../features/today/TodayView';
@@ -56,7 +55,6 @@ export default function TodayScreen() {
     options: () => router.push('/today/options'),
     askWhy: () => router.push({ pathname: '/coach', params: { about: 'readiness', date: data!.date, label: data!.readiness.word ?? '' } }),
     share: () => data?.session && router.push({ pathname: '/plan/share', params: { id: data.session.id, where: 'today' } }),
-    shareTomorrow: () => data && router.push({ pathname: '/plan/share', params: { date: addDays(data.date, 1), where: 'tomorrow' } }),
     openSession: () => data?.session && router.push({ pathname: '/plan/session/[id]', params: { id: data!.session.id } }),
     // Offers this week's sessions until the plan starts: staged for the confirm, never sent from here.
     fillWeek: () => {
@@ -66,6 +64,10 @@ export default function TodayScreen() {
       router.push({ pathname: '/today/new-week', params: { id: p.id } });
     },
     openRun: (id) => router.push({ pathname: '/today/run/[id]', params: { id } }),
+    // The same screen the Plan tab opens. The next session's id is known here; any other day is found by its date in the plan stack.
+    openPlanned: (date) => data?.session?.date === date
+      ? router.push({ pathname: '/plan/session/[id]', params: { id: data.session.id } })
+      : router.push({ pathname: '/plan/day', params: { date } }),
     refresh,
   });
 

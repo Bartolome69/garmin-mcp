@@ -104,3 +104,5 @@ should cover.
 20. **Merge order with the chat pilot (#22).** The features endpoint grows from
     #22's `/app/api/features`. Merging #22 first keeps that one endpoint;
     otherwise the app work adds it and #22 rebases onto it.
+21. **Miles.** A units setting (km or miles) is later; km only for the MVP. See `TODO(miles)` in the km formatters
+    (`garmin_mcp/app.py` `_km`, `garmin_mcp/native.py` `_km_words`, and the app's own).

@@ -33,6 +33,7 @@ import { FlagsProvider } from '../flags/FlagsProvider';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { AppFrame, SessionGate } from '../ui/SessionGate';
 import { dataMode, type DataMode } from './dataMode';
+import { addDays } from '../domain/format';
 import { PINNED_TODAY, SAMPLE_IDS } from './sample';
 
 let queue: WatchContext | null = null;
@@ -132,8 +133,10 @@ export type ScreenCase = {
   sheet?: boolean;
   /** Opened from this screen (pushed over it) rather than straight from its link. */
   from?: string;
-  /** Has a primary action (the one brand fill), on both platforms or only Android (Plan's FAB); screens without one have none. */
+  /** Has a primary action (the one brand fill), on both platforms or only Android; screens without one have none. */
   primary?: boolean | 'android';
+  /** Its primary is the accent button (Plan · Week's "New workout": the Android FAB, iOS's button), and so it has no brand fill at rest. */
+  accent?: boolean;
   /** Only with the Coach on (the Coach tab's own screens). */
   coachOnly?: boolean;
   /** On Plus (Plus features unlocked). */
@@ -159,15 +162,19 @@ async function sendWeekOne() {
 export const SCREENS: ScreenCase[] = [
   // The persona's day is a back-off day: "Make it easier" is tonal, so Today has no brand fill (milestone 14).
   { name: 'Today', route: '(tabs)/today/index', url: '/today', id: 'today' },
+  // A day to go (an easy run today, nothing below usual): "Go as planned" is the accent, Today's one primary; the share icon, the quiet one, is not.
+  { name: 'Today · go as planned', route: '(tabs)/today/index', url: '/today', id: 'today', day: '2027-01-20', accent: true },
   // Week 1 of the plan is next week: Today says so and offers this week's sessions (the sample on Mon 30 Nov 2026).
   { name: 'Today · plan starts later', route: '(tabs)/today/index', url: '/today', id: 'plan-start', day: '2026-11-30' },   // nothing is planned that Monday: no "Go as planned", so no brand fill
   { name: 'Readiness sheet', route: '(tabs)/today/readiness', url: '/today/readiness?signal=sleep', id: 'readiness-sheet', sheet: true },
   { name: 'Other options', route: '(tabs)/today/options', url: '/today/options', id: 'options-sheet', sheet: true },
-  { name: 'Plan · Week', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', primary: 'android' },
+  { name: 'Plan · Week', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', accent: true },
   { name: 'Plan · Block', route: '(tabs)/plan/index', url: '/plan', id: 'block', tab: 'Block' },
   { name: 'Plan · Trends', route: '(tabs)/plan/index', url: '/plan', id: 'trends', tab: 'Trends' },
   { name: 'Plan · Trends (Plus)', route: '(tabs)/plan/index', url: '/plan', id: 'trends', tab: 'Trends', plus: true },
   { name: 'Session detail', route: '(tabs)/plan/session/[id]', url: `/plan/session/${SAMPLE_IDS.nextTempo}`, id: 'session', primary: true },
+  // Today's week strip opens a planned day by its date: the plan stack finds the session and hands over to its detail.
+  { name: 'Session detail (a planned day)', route: '(tabs)/plan/day', url: `/plan/day?date=${addDays(PINNED_TODAY, 11)}`, id: 'session', primary: true },
   // Share a session as an image (milestone 15): the card, Include paces, Look, Share (tonal) and Close, so no brand fill.
   { name: 'Share session', route: '(tabs)/plan/share', url: `/plan/share?id=${SAMPLE_IDS.nextTempo}`, id: 'share-sheet' },
   { name: 'Move sheet', route: '(tabs)/plan/move', url: `/plan/move?id=${SAMPLE_IDS.nextTempo}`, id: 'move-sheet', sheet: true },

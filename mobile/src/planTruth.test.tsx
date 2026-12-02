@@ -12,6 +12,7 @@ import { daysBetween, mondayOf } from './data/today';
 import { addDays, finishTime } from './domain/format';
 import { BlockView } from './features/plan/BlockView';
 import type { PlanVM } from './features/plan/model';
+import { planModel } from './features/plan/planModel';
 import { hasSummary, predictedText, type PlanSummary } from './features/plan/summary';
 import { TrendsView } from './features/plan/TrendsView';
 import { RevealView } from './features/onboarding/views';
@@ -49,12 +50,12 @@ async function said(reveal: Reveal, plan: PlanVM, today: TodayVM) {
   } as Record<string, any>;
   await screen.unmount();
 
-  await render(wrap(<BlockView block={plan.block} plan={plan.plan} onChange={noop} />));
+  await render(wrap(<BlockView block={plan.block} plan={plan.plan} today={plan.today} onChange={noop} />));
   out.block = {
-    bar: screen.getByTestId('phase-bar').props.accessibilityLabel as string,
-    title: screen.getByText(/ weeks (to|of) /).props.children as string,
-    now: screen.getByText(/^(Week \d+ of \d+|Starts )/).props.children as string,
-    peak: screen.queryByText(/^Peak week/)?.props.children as string | undefined,
+    bar: screen.getByTestId('block-timeline').props.accessibilityLabel as string,
+    title: screen.getByTestId('block-title').props.children as string,
+    now: screen.getByTestId('block-now').props.accessibilityLabel as string,
+    peak: screen.queryByTestId('block-peak')?.props.accessibilityLabel as string | undefined,
   };
   await screen.unmount();
 
@@ -72,13 +73,24 @@ async function said(reveal: Reveal, plan: PlanVM, today: TodayVM) {
   return out;
 }
 
+/** ", Build" (and ", race week") after "You are in week 12": the phase whose weeks hold this week, from the plan object's own fields. */
+function held(s: PlanSummary): string {
+  const phase = s.phases.find((p) => s.currentWeek >= p.from && s.currentWeek <= p.to)?.name;
+  const race = s.raceWeek === s.currentWeek;
+  return phase ? `, ${phase}${race ? ', race week' : ''}` : race ? ', race week' : '';
+}
+
 /** The numbers every surface must agree on, written the way a runner reads them. */
-function expected(s: PlanSummary) {
+function expected(s: PlanSummary, today: string) {
   const phases = s.phases.map((p) => ({ name: p.name, weeks: p.to - p.from + 1, from: p.from, to: p.to }));
   return {
     revealPhases: phases.map((p) => `${p.name} ${p.weeks} weeks`).join(', '),
-    blockBar: `${s.weeks} weeks: ${phases.map((p) => `${p.name}, weeks ${p.from} to ${p.to}`).join('; ')}. You're in week ${s.currentWeek}.`,
-    peak: `Peak week ${s.peakWeek} · ${s.peakKm} km`,
+    // The timeline's whole spoken summary, written out here from the plan object's own fields.
+    blockBar: [`Plan timeline, ${s.weeks} weeks.`, `${phases.map((p) => `${p.name} weeks ${p.from} to ${p.to}`).join(', ')}.`,
+      s.currentWeek ? `You are in week ${s.currentWeek}${held(s)}.` : today < s.start ? `The plan starts ${s.startLabel}.` : 'The plan has finished.',
+      s.peakWeek ? `Peak week is week ${s.peakWeek}.` : null, s.raceWeek ? `Race week is week ${s.raceWeek}.` : null].filter(Boolean).join(' '),
+    now: s.currentWeek ? `This week, Week ${s.currentWeek} of ${s.weeks}` : today < s.start ? `This week, Starts ${s.startLabel}` : 'This week, Plan finished',
+    peak: `Peak week, Week ${s.peakWeek} · ${s.peakKm} km`,
     volume: `km in week 1 · peak ${s.peakKm}`,
     predicted: finishTime(s.predictedSeconds!),
     target: finishTime(s.targetSeconds!),
@@ -87,12 +99,13 @@ function expected(s: PlanSummary) {
 
 const FORMAT = /^\d{1,2}:\d{2}$/;
 
-function agree(out: Awaited<ReturnType<typeof said>>, s: PlanSummary) {
-  const e = expected(s);
+function agree(out: Awaited<ReturnType<typeof said>>, s: PlanSummary, today: string) {
+  const e = expected(s, today);
   // Weeks and phases: the reveal and Block draw the same ones.
   expect(out.reveal.phases).toBe(e.revealPhases);
   expect(out.reveal.kicker).toBe(`Step 3 of 3 · Your plan · ${s.weeks} weeks`);
   expect(out.block.bar).toBe(e.blockBar);
+  expect(out.block.now).toBe(e.now);
   expect(out.block.title).toContain(`${s.weeks} weeks`);
   // Peak km: the reveal, Block.
   expect(out.reveal.volume).toBe(`${e.volume}, ${s.startKm}`);
@@ -103,8 +116,11 @@ function agree(out: Awaited<ReturnType<typeof said>>, s: PlanSummary) {
   expect(out.trends.today).toBe(`Today ${e.predicted}`);
   expect(out.trends.target).toBe(`Your target ${e.target}`);
   for (const t of [e.predicted, e.target]) expect(t).toMatch(FORMAT);
-  // Today: the week it is.
-  if (s.currentWeek) expect(out.today.kicker).toContain(`Week ${s.currentWeek} of ${s.weeks}`);
+  // Today: the week it is, the same week and phase as Block's timeline says is now.
+  if (s.currentWeek) {
+    const phase = s.phases.find((p) => s.currentWeek >= p.from && s.currentWeek <= p.to)!.name;
+    expect(out.today.kicker).toContain(`Week ${s.currentWeek} of ${s.weeks} · ${s.currentWeek === s.raceWeek ? 'Race week' : phase}`);
+  }
 }
 
 const DAYS = ['2026-11-30', '2026-12-07', '2026-12-31', '2027-01-22', '2027-03-15', '2027-04-19', '2027-04-25'];
@@ -121,7 +137,7 @@ describe('the sample: one plan on all four surfaces', () => {
     // One object: the three payloads hold equal plans.
     expect(plan.plan).toEqual(today.plan);
     expect(reveal.plan).toEqual(plan.plan);
-    agree(await said(reveal, plan, today), plan.plan!);
+    agree(await said(reveal, plan, today), plan.plan!, day);
   });
 });
 
@@ -144,6 +160,10 @@ describe('the sample\'s onboarding is dated from the device, on any day', () => 
     expect(reveal.because).toContain(`your ${plan.weeks} weeks`);
     expect(plan.currentWeek).toBe(0);
     expect(plan.peakKm).toBe(77);
+    // The peak lies in Peak, the last of the weeks that build, and the race week is the last.
+    const model = planModel(plan, day);
+    expect(model.phases.find((p) => p.hasPeak)?.name).toBe('Peak');
+    expect(model.raceWeek).toBe(plan.weeks);
     expect(reveal.predicted).toBe('3:20');
   });
   it('a plan that has begun is not what a new runner gets: its remaining weeks, with the first week\'s own distance', () => {
@@ -176,11 +196,11 @@ describe('one stored plan the server\'s engines made (plan_surfaces.json)', () =
       // The strings an older client would show are deliberately different: the plan object is what is drawn.
       const reveal: Reveal = { ...onboarding.reveal, plan: surfaces.reveal, kicker: 'Your plan · 99 weeks', predicted: '9:99', startKm: 1, peakKm: 2 };
       const base = samplePlanVM('2026-12-14', false, false);
-      const plan: PlanVM = { ...base, plan: later.plan, block: { ...base.block!, title: 'x weeks to y', peak: 'Peak week 1 · 1 km', totalWeeks: 3 },
+      const plan: PlanVM = { ...base, today: later.today, plan: later.plan, block: { ...base.block!, title: 'x weeks to y', peak: 'Peak week 1 · 1 km', totalWeeks: 3 },
         trends: { ...base.trends, prediction: { race: 'London', today: '9:99', target: '9:98', basis: '' } } };
       const today: TodayVM = { ...sampleToday('2026-12-14', false), plan: later.plan };
       const out = await said(reveal, plan, today);
-      agree(out, later.plan);
+      agree(out, later.plan, later.today);
       // A plan that hasn't started has no week to say.
       expect(/Week \d+ of/.test(out.today.kicker)).toBe(later.plan.currentWeek > 0);
     }
@@ -200,7 +220,8 @@ describe('a server that predates the plan object', () => {
     expect(out.reveal.phases).toBe('Base 12 weeks');
     expect(out.reveal.predicted).toBe('Predicted now, 4:05');
     expect(out.block.title).toBe('12 weeks to Berlin');
-    expect(out.block.peak).toBe('Peak week 8 · 55 km');
+    // An older server: the block's own strings (its peak lies in its one phase, so it is drawn), with no dates.
+    expect(out.block.peak).toBe('Peak week, Week 8 · 55 km');
     expect(out.trends.today).toBe('Today 4:05');
     expect(out.today.kicker).toBe('Fri 22 Jan · Week 3 of 12');
     expect(JSON.stringify(out)).not.toContain('London');

@@ -49,6 +49,7 @@ from . import clock
 from . import coach_review, crews, reply_guard
 from . import server as server_mod
 from . import store
+from .domain import plan_frame
 from .domain import workout as workout_rules
 from .formatting import parse_date
 from .server import mcp
@@ -1096,13 +1097,13 @@ What Daash can see right now (tools have the latest):
 {context}"""
 
 
-def _plan_lines(plan: Any, today: date) -> list[str]:
+def _plan_lines(plan: Any, today: date, frame: Any = None) -> list[str]:
     if not isinstance(plan, Mapping) or plan.get("error"):
         return ["Plan: couldn't be read just now."]
     if plan.get("source") in ("log", "none", "waiting") or not plan.get("weeks"):
         return ["Plan: nothing planned on the Garmin calendar."]
     monday = today - timedelta(days=today.weekday())
-    lines = _plan_head(plan, monday)
+    lines = _plan_head(plan, monday, frame)
     for label, start in (("This week", monday), ("Next week", monday + timedelta(days=7))):
         week = next((w for w in plan["weeks"] if w.get("starts") == start.isoformat()), None)
         if not week:
@@ -1129,20 +1130,32 @@ def _short_date(value: Any) -> str:
     return f"{app_routes.DAY_NAMES[d.weekday()][:3]} {d.day} {datetime(2000, d.month, 1).strftime('%b')} {d.year}"
 
 
-def _plan_head(plan: Mapping[str, Any], monday: date) -> list[str]:
+def _plan_head(plan: Mapping[str, Any], monday: date, frame: Any = None) -> list[str]:
     """What the plan is for and where the runner is in it (Nov 28): the goal, the method, the
     week and its phase, and the sessions done so far. Without these the model guessed."""
     out = []
     cur = plan.get("current_plan") if isinstance(plan.get("current_plan"), Mapping) else {}
-    week_no = next((w.get("week") for w in plan.get("weeks") or [] if w.get("starts") == monday.isoformat()), None)
-    phase = next((p.get("label") for p in plan.get("phases") or [] if isinstance(p, Mapping) and week_no
-                  and (p.get("from_week") or 0) <= week_no <= (p.get("to_week") or 0)), None)
+    # The week, the plan's length and the phase are the plan frame's, the same the app's Plan, Block
+    # and Today print: a week's number in the whole plan, not in the calendar window that was read. A plan
+    # made in the app is counted from its own weeks (the frame passed in); the Garmin calendar holds
+    # only the weeks sent so far.
+    frame = frame or plan_frame.from_garmin(plan, plan_frame.season_of(plan))
+    if frame:
+        week_no, total = frame.number(monday), frame.total
+        phase = frame.phase_of(monday)
+    else:
+        week_no = next((w.get("week") for w in plan.get("weeks") or [] if w.get("starts") == monday.isoformat()), None)
+        total = cur.get("weeks_total")
+        phase = next((p.get("label") for p in plan.get("phases") or [] if isinstance(p, Mapping) and week_no
+                      and (p.get("from_week") or 0) <= week_no <= (p.get("to_week") or 0)), None)
     if cur:
         named = cur.get("name") or cur.get("label")
         head = f"Plan: {app_routes._display(named) if named else 'the current plan'}"
         if cur.get("starts") and cur.get("ends"):
             head += f", {_short_date(cur['starts'])} to {_short_date(cur['ends'])}"
-        if cur.get("week") and cur.get("weeks_total"):
+        if frame and week_no:
+            head += f", week {week_no} of {total}"
+        elif not frame and cur.get("week") and cur.get("weeks_total"):
             head += f", week {cur['week']} of {cur['weeks_total']}"
         head += f", {phase} phase" if phase else ""
         out.append(head + ".")
@@ -1157,7 +1170,11 @@ def _plan_head(plan: Mapping[str, Any], monday: date) -> list[str]:
         if phase:
             bits.append(f"{phase} phase")
         out.append(", ".join(bits) + ".")
-    if plan.get("phases"):
+    if frame and frame.phases:
+        # The words stay as the coach-review digests were written with them; the weeks are the plan's.
+        out.append("Phases (calendar weeks): " + ", ".join(f"{p.name} {p.from_week} to {p.to_week}" for p in frame.phases)
+                   + (f"; this is calendar week {week_no}." if week_no else "."))
+    elif plan.get("phases"):
         out.append("Phases (calendar weeks): " + ", ".join(
             f"{p.get('label')} {p.get('from_week')} to {p.get('to_week')}" for p in plan["phases"] if isinstance(p, Mapping))
             + (f"; this is calendar week {week_no}." if week_no else "."))
@@ -1309,6 +1326,20 @@ def _lines(fn: Any, *args: Any) -> list[str]:
         return []
 
 
+async def _frame_for(user_token: str | None, plan: Any) -> Any:
+    """The frame the app's Plan, Block and Today read, from the plan already read: the same week
+    number, total and phases here. No Garmin read; None leaves the Garmin calendar's own frame."""
+    if not user_token or not isinstance(plan, Mapping) or plan.get("error"):
+        return None
+    from . import native
+
+    try:
+        return await asyncio.to_thread(native.leading_frame, plan, _person(user_token), _today())
+    except Exception as exc:  # noqa: BLE001 - the context reads its own frame without it
+        log.info("chat context frame not read: %s", type(exc).__name__)
+        return None
+
+
 async def read_context(cfg: Mapping[str, Any], person: str | None = None) -> coach_review.Held:
     """What the system prompt is made of, read once: the plan, recent runs, readiness and fitness."""
     seconds = min(10, cfg["tool_timeout"])
@@ -1316,12 +1347,12 @@ async def read_context(cfg: Mapping[str, Any], person: str | None = None) -> coa
         _quietly(server_mod.get_plan(), seconds), _quietly(server_mod.get_activities(limit=6), seconds),
         _quietly(server_mod.get_readiness(), seconds))
     fitness = await _fitness_for(person, min(6, seconds))
-    return coach_review.Held(plan, activities, readiness, fitness)
+    return coach_review.Held(plan, activities, readiness, fitness, await _frame_for(person, plan))
 
 
 def compose(held: coach_review.Held, today: date) -> str:
     """The system prompt from what was read."""
-    context = "\n".join(_lines(_plan_lines, held.plan, today) + _lines(_activity_lines, held.activities)
+    context = "\n".join(_lines(_plan_lines, held.plan, today, held.frame) + _lines(_activity_lines, held.activities)
                         + _lines(_readiness_line, held.readiness) + _lines(_fitness_lines, held.fitness))
     when = f"{app_routes.DAY_NAMES[today.weekday()]} {today.day} {datetime(2000, today.month, 1).strftime('%B')} {today.year}"
     name = clock.zone_name()

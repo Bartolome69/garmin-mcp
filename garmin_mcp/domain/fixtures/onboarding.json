@@ -363,30 +363,170 @@
       "name": "Base",
       "from": 1,
       "to": 6,
-      "starts": "2026-12-07"
+      "starts": "2026-12-07",
+      "ends": "2027-01-17",
+      "kmLow": 44,
+      "kmHigh": 64,
+      "purpose": "Easy volume, one quality session a week"
      },
      {
       "name": "Build",
       "from": 7,
       "to": 13,
-      "starts": "2027-01-18"
+      "starts": "2027-01-18",
+      "ends": "2027-03-07",
+      "kmLow": 53,
+      "kmHigh": 77,
+      "purpose": "Threshold and longer long runs"
      },
      {
       "name": "Peak",
       "from": 14,
       "to": 17,
-      "starts": "2027-03-08"
+      "starts": "2027-03-08",
+      "ends": "2027-04-04",
+      "kmLow": 58,
+      "kmHigh": 77,
+      "purpose": "The two longest runs, race-pace work"
      },
      {
       "name": "Taper",
       "from": 18,
       "to": 20,
-      "starts": "2027-04-05"
+      "starts": "2027-04-05",
+      "ends": "2027-04-25",
+      "kmLow": 46,
+      "kmHigh": 58,
+      "purpose": "Volume down, sharpness kept"
+     }
+    ],
+    "frame": 1,
+    "raceWeek": 20,
+    "calendar": [
+     {
+      "n": 1,
+      "start": "2026-12-07",
+      "phase": "Base",
+      "km": 48
+     },
+     {
+      "n": 2,
+      "start": "2026-12-14",
+      "phase": "Base",
+      "km": 53
+     },
+     {
+      "n": 3,
+      "start": "2026-12-21",
+      "phase": "Base",
+      "km": 58
+     },
+     {
+      "n": 4,
+      "start": "2026-12-28",
+      "phase": "Base",
+      "km": 44
+     },
+     {
+      "n": 5,
+      "start": "2027-01-04",
+      "phase": "Base",
+      "km": 58
+     },
+     {
+      "n": 6,
+      "start": "2027-01-11",
+      "phase": "Base",
+      "km": 64
+     },
+     {
+      "n": 7,
+      "start": "2027-01-18",
+      "phase": "Build",
+      "km": 70
+     },
+     {
+      "n": 8,
+      "start": "2027-01-25",
+      "phase": "Build",
+      "km": 53
+     },
+     {
+      "n": 9,
+      "start": "2027-02-01",
+      "phase": "Build",
+      "km": 70
+     },
+     {
+      "n": 10,
+      "start": "2027-02-08",
+      "phase": "Build",
+      "km": 77
+     },
+     {
+      "n": 11,
+      "start": "2027-02-15",
+      "phase": "Build",
+      "km": 77
+     },
+     {
+      "n": 12,
+      "start": "2027-02-22",
+      "phase": "Build",
+      "km": 58
+     },
+     {
+      "n": 13,
+      "start": "2027-03-01",
+      "phase": "Build",
+      "km": 77
+     },
+     {
+      "n": 14,
+      "start": "2027-03-08",
+      "phase": "Peak",
+      "km": 77
+     },
+     {
+      "n": 15,
+      "start": "2027-03-15",
+      "phase": "Peak",
+      "km": 77
+     },
+     {
+      "n": 16,
+      "start": "2027-03-22",
+      "phase": "Peak",
+      "km": 58
+     },
+     {
+      "n": 17,
+      "start": "2027-03-29",
+      "phase": "Peak",
+      "km": 77
+     },
+     {
+      "n": 18,
+      "start": "2027-04-05",
+      "phase": "Taper",
+      "km": 58
+     },
+     {
+      "n": 19,
+      "start": "2027-04-12",
+      "phase": "Taper",
+      "km": 46
+     },
+     {
+      "n": 20,
+      "start": "2027-04-19",
+      "phase": "Taper",
+      "km": 63
      }
     ],
     "startKm": 48,
     "peakKm": 77,
-    "peakWeek": 10,
+    "peakWeek": 17,
     "predicted": "3:20",
     "predictedSeconds": 12007,
     "target": "3:15",
@@ -575,18 +715,102 @@
       "name": "Base",
       "from": 1,
       "to": 6,
-      "starts": "2026-11-30"
+      "starts": "2026-11-30",
+      "ends": "2027-01-10",
+      "kmLow": 44,
+      "kmHigh": 64,
+      "purpose": "Easy volume, one quality session a week"
      },
      {
       "name": "Build",
       "from": 7,
       "to": 12,
-      "starts": "2027-01-11"
+      "starts": "2027-01-11",
+      "ends": "2027-02-21",
+      "kmLow": 53,
+      "kmHigh": 77,
+      "purpose": "Threshold and longer long runs"
+     }
+    ],
+    "frame": 1,
+    "raceWeek": null,
+    "calendar": [
+     {
+      "n": 1,
+      "start": "2026-11-30",
+      "phase": "Base",
+      "km": 48
+     },
+     {
+      "n": 2,
+      "start": "2026-12-07",
+      "phase": "Base",
+      "km": 53
+     },
+     {
+      "n": 3,
+      "start": "2026-12-14",
+      "phase": "Base",
+      "km": 58
+     },
+     {
+      "n": 4,
+      "start": "2026-12-21",
+      "phase": "Base",
+      "km": 44
+     },
+     {
+      "n": 5,
+      "start": "2026-12-28",
+      "phase": "Base",
+      "km": 58
+     },
+     {
+      "n": 6,
+      "start": "2027-01-04",
+      "phase": "Base",
+      "km": 64
+     },
+     {
+      "n": 7,
+      "start": "2027-01-11",
+      "phase": "Build",
+      "km": 70
+     },
+     {
+      "n": 8,
+      "start": "2027-01-18",
+      "phase": "Build",
+      "km": 53
+     },
+     {
+      "n": 9,
+      "start": "2027-01-25",
+      "phase": "Build",
+      "km": 70
+     },
+     {
+      "n": 10,
+      "start": "2027-02-01",
+      "phase": "Build",
+      "km": 77
+     },
+     {
+      "n": 11,
+      "start": "2027-02-08",
+      "phase": "Build",
+      "km": 77
+     },
+     {
+      "n": 12,
+      "start": "2027-02-15",
+      "phase": "Build",
+      "km": 58
      }
     ],
     "startKm": 48,
     "peakKm": 77,
-    "peakWeek": 10,
+    "peakWeek": 11,
     "predicted": null,
     "predictedSeconds": null,
     "target": null,
@@ -618,7 +842,7 @@
    "predicted": null,
    "target": "3:15",
    "startKm": 13,
-   "peakKm": 13,
+   "peakKm": 12,
    "starts": "2026-12-07",
    "because": "Phases follow from your 20 weeks. Some weeks, from week 1, run longer than a gradual build, because every run has a least length. No prediction without a recent race; paces use a 10K of 45:00 for now.",
    "week1": [
@@ -717,30 +941,170 @@
       "name": "Base",
       "from": 1,
       "to": 6,
-      "starts": "2026-12-07"
+      "starts": "2026-12-07",
+      "ends": "2027-01-17",
+      "kmLow": 12,
+      "kmHigh": 13,
+      "purpose": "Easy volume, one quality session a week"
      },
      {
       "name": "Build",
       "from": 7,
       "to": 13,
-      "starts": "2027-01-18"
+      "starts": "2027-01-18",
+      "ends": "2027-03-07",
+      "kmLow": 12,
+      "kmHigh": 13,
+      "purpose": "Threshold and longer long runs"
      },
      {
       "name": "Peak",
       "from": 14,
       "to": 17,
-      "starts": "2027-03-08"
+      "starts": "2027-03-08",
+      "ends": "2027-04-04",
+      "kmLow": 12,
+      "kmHigh": 12,
+      "purpose": "The two longest runs, race-pace work"
      },
      {
       "name": "Taper",
       "from": 18,
       "to": 20,
-      "starts": "2027-04-05"
+      "starts": "2027-04-05",
+      "ends": "2027-04-25",
+      "kmLow": 12,
+      "kmHigh": 12,
+      "purpose": "Volume down, sharpness kept"
+     }
+    ],
+    "frame": 1,
+    "raceWeek": 20,
+    "calendar": [
+     {
+      "n": 1,
+      "start": "2026-12-07",
+      "phase": "Base",
+      "km": 13
+     },
+     {
+      "n": 2,
+      "start": "2026-12-14",
+      "phase": "Base",
+      "km": 13
+     },
+     {
+      "n": 3,
+      "start": "2026-12-21",
+      "phase": "Base",
+      "km": 13
+     },
+     {
+      "n": 4,
+      "start": "2026-12-28",
+      "phase": "Base",
+      "km": 12
+     },
+     {
+      "n": 5,
+      "start": "2027-01-04",
+      "phase": "Base",
+      "km": 13
+     },
+     {
+      "n": 6,
+      "start": "2027-01-11",
+      "phase": "Base",
+      "km": 13
+     },
+     {
+      "n": 7,
+      "start": "2027-01-18",
+      "phase": "Build",
+      "km": 13
+     },
+     {
+      "n": 8,
+      "start": "2027-01-25",
+      "phase": "Build",
+      "km": 12
+     },
+     {
+      "n": 9,
+      "start": "2027-02-01",
+      "phase": "Build",
+      "km": 13
+     },
+     {
+      "n": 10,
+      "start": "2027-02-08",
+      "phase": "Build",
+      "km": 13
+     },
+     {
+      "n": 11,
+      "start": "2027-02-15",
+      "phase": "Build",
+      "km": 13
+     },
+     {
+      "n": 12,
+      "start": "2027-02-22",
+      "phase": "Build",
+      "km": 12
+     },
+     {
+      "n": 13,
+      "start": "2027-03-01",
+      "phase": "Build",
+      "km": 13
+     },
+     {
+      "n": 14,
+      "start": "2027-03-08",
+      "phase": "Peak",
+      "km": 12
+     },
+     {
+      "n": 15,
+      "start": "2027-03-15",
+      "phase": "Peak",
+      "km": 12
+     },
+     {
+      "n": 16,
+      "start": "2027-03-22",
+      "phase": "Peak",
+      "km": 12
+     },
+     {
+      "n": 17,
+      "start": "2027-03-29",
+      "phase": "Peak",
+      "km": 12
+     },
+     {
+      "n": 18,
+      "start": "2027-04-05",
+      "phase": "Taper",
+      "km": 12
+     },
+     {
+      "n": 19,
+      "start": "2027-04-12",
+      "phase": "Taper",
+      "km": 12
+     },
+     {
+      "n": 20,
+      "start": "2027-04-19",
+      "phase": "Taper",
+      "km": 48
      }
     ],
     "startKm": 13,
-    "peakKm": 13,
-    "peakWeek": 1,
+    "peakKm": 12,
+    "peakWeek": 17,
     "predicted": null,
     "predictedSeconds": null,
     "target": "3:15",
@@ -937,30 +1301,170 @@
       "name": "Base",
       "from": 1,
       "to": 6,
-      "starts": "2026-12-07"
+      "starts": "2026-12-07",
+      "ends": "2027-01-17",
+      "kmLow": 54,
+      "kmHigh": 80,
+      "purpose": "Easy volume, one quality session a week"
      },
      {
       "name": "Build",
       "from": 7,
       "to": 13,
-      "starts": "2027-01-18"
+      "starts": "2027-01-18",
+      "ends": "2027-03-07",
+      "kmLow": 66,
+      "kmHigh": 96,
+      "purpose": "Threshold and longer long runs"
      },
      {
       "name": "Peak",
       "from": 14,
       "to": 17,
-      "starts": "2027-03-08"
+      "starts": "2027-03-08",
+      "ends": "2027-04-04",
+      "kmLow": 72,
+      "kmHigh": 96,
+      "purpose": "The two longest runs, race-pace work"
      },
      {
       "name": "Taper",
       "from": 18,
       "to": 20,
-      "starts": "2027-04-05"
+      "starts": "2027-04-05",
+      "ends": "2027-04-25",
+      "kmLow": 58,
+      "kmHigh": 72,
+      "purpose": "Volume down, sharpness kept"
+     }
+    ],
+    "frame": 1,
+    "raceWeek": 20,
+    "calendar": [
+     {
+      "n": 1,
+      "start": "2026-12-07",
+      "phase": "Base",
+      "km": 60
+     },
+     {
+      "n": 2,
+      "start": "2026-12-14",
+      "phase": "Base",
+      "km": 66
+     },
+     {
+      "n": 3,
+      "start": "2026-12-21",
+      "phase": "Base",
+      "km": 74
+     },
+     {
+      "n": 4,
+      "start": "2026-12-28",
+      "phase": "Base",
+      "km": 54
+     },
+     {
+      "n": 5,
+      "start": "2027-01-04",
+      "phase": "Base",
+      "km": 74
+     },
+     {
+      "n": 6,
+      "start": "2027-01-11",
+      "phase": "Base",
+      "km": 80
+     },
+     {
+      "n": 7,
+      "start": "2027-01-18",
+      "phase": "Build",
+      "km": 88
+     },
+     {
+      "n": 8,
+      "start": "2027-01-25",
+      "phase": "Build",
+      "km": 66
+     },
+     {
+      "n": 9,
+      "start": "2027-02-01",
+      "phase": "Build",
+      "km": 88
+     },
+     {
+      "n": 10,
+      "start": "2027-02-08",
+      "phase": "Build",
+      "km": 96
+     },
+     {
+      "n": 11,
+      "start": "2027-02-15",
+      "phase": "Build",
+      "km": 96
+     },
+     {
+      "n": 12,
+      "start": "2027-02-22",
+      "phase": "Build",
+      "km": 72
+     },
+     {
+      "n": 13,
+      "start": "2027-03-01",
+      "phase": "Build",
+      "km": 96
+     },
+     {
+      "n": 14,
+      "start": "2027-03-08",
+      "phase": "Peak",
+      "km": 96
+     },
+     {
+      "n": 15,
+      "start": "2027-03-15",
+      "phase": "Peak",
+      "km": 96
+     },
+     {
+      "n": 16,
+      "start": "2027-03-22",
+      "phase": "Peak",
+      "km": 72
+     },
+     {
+      "n": 17,
+      "start": "2027-03-29",
+      "phase": "Peak",
+      "km": 96
+     },
+     {
+      "n": 18,
+      "start": "2027-04-05",
+      "phase": "Taper",
+      "km": 72
+     },
+     {
+      "n": 19,
+      "start": "2027-04-12",
+      "phase": "Taper",
+      "km": 58
+     },
+     {
+      "n": 20,
+      "start": "2027-04-19",
+      "phase": "Taper",
+      "km": 63
      }
     ],
     "startKm": 60,
     "peakKm": 96,
-    "peakWeek": 10,
+    "peakWeek": 17,
     "predicted": null,
     "predictedSeconds": null,
     "target": "3:15",

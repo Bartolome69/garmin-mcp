@@ -2,7 +2,8 @@
 // worked out by the engines (garmin_mcp/domain/), with the words to show. The app
 // draws it and never recomputes a number, so Coach on and off read the same numbers.
 import type { RevealSession } from '../onboarding/model';
-import { weekOf, type PlanSummary } from '../plan/summary';
+import { planModel, weekLabel } from '../plan/planModel';
+import type { PlanSummary } from '../plan/summary';
 
 export type Decision = 'push' | 'hold' | 'back_off';
 export type SignalKey = 'sleep' | 'hrv' | 'load';
@@ -84,13 +85,16 @@ export type TodayVM = {
 
 /**
  * The kicker's phrases. When the payload carries the plan in one object, the week phrase is
- * said from it (the same words as Block and the reveal); otherwise the server's phrases stand.
+ * said from the plan model ("Week 7 of 20 \u00b7 Build": the same words as the Week tab and Block
+ * use for this week); otherwise the server's phrases stand.
  */
 export function kickerFor(vm: TodayVM): string[] {
   if (!vm.plan) return vm.kicker;
-  const week = weekOf(vm.plan);
-  const rest = vm.kicker.filter((k) => !/^Week\s\d+\sof\s\d+$/.test(k.replace(/\u00a0/g, ' ')));
-  return week ? [...rest, week] : rest;
+  const model = planModel(vm.plan);
+  const week = model.currentWeek > 0 ? weekLabel(model, model.currentWeek) : null;
+  const rest = vm.kicker.filter((k) => !/^Week\s\d+\sof\s\d+/.test(k.replace(/\u00a0/g, ' ')));
+  // "Week 7 of 20" and "Build" are phrases of their own: the line may break between them, never inside one.
+  return week ? [...rest, ...week.split(' · ')] : rest;
 }
 
 /** Join phrases so a line breaks only between them, never inside one. */

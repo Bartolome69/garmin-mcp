@@ -1,5 +1,6 @@
 // Plan's data for the screen, the session detail and the Move sheet: one fetch,
-// cached on the device (offline first), and the one move waiting for a confirm.
+// cached on the device (offline first), the weeks outside its window fetched as the Week tab
+// swipes to them (useWeeks.ts), and the one move waiting for a confirm.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { kv } from '../../db/kv';
@@ -12,7 +13,8 @@ import { applyToPlan } from '../watch/apply';
 import { useWatch } from '../watch/WatchProvider';
 import type { PlanVM } from './model';
 import { drop, withProposal, type DropResult, type Proposal } from './moves';
-import { planSource } from './source';
+import { planSource, weekSource } from './source';
+import { mergeWeeks, planKey, useWeekSlots, type WeekFetcher, type WeekSlots, type WeekStore } from './useWeeks';
 
 /** A drop that needs a decision: the back-to-back warning, or a refusal to say. */
 export type Pending = Extract<DropResult, { kind: 'warn' } | { kind: 'refused' }>;
@@ -32,11 +34,13 @@ export type PlanState = Resource<PlanVM> & {
   clearPending: () => void;
   /** Undo the proposed move. */
   clearProposal: () => void;
+  /** The weeks outside the plan's window, fetched as the Week tab swipes to them (GET /plan/week). */
+  weekSlots: WeekSlots;
 };
 
 const PlanContext = createContext<PlanState | null>(null);
 
-export function PlanProvider({ children, fetcher }: { children: ReactNode; fetcher?: () => Promise<PlanVM> }) {
+export function PlanProvider({ children, fetcher, weekFetcher }: { children: ReactNode; fetcher?: () => Promise<PlanVM>; weekFetcher?: WeekFetcher }) {
   const db = useDb();
   const { flags } = useFlags();
   const coach = flags.coach_enabled;
@@ -53,6 +57,17 @@ export function PlanProvider({ children, fetcher }: { children: ReactNode; fetch
   // draws and the server is asked again at once (data/resource.ts).
   const resource = useResource(source, store, undefined, { enabled: ready, key, foreground: true });
   const { refresh } = resource;
+  // Weeks outside the window, asked for on demand: held on the phone under the plan's own key and the plan's identity (a
+  // week of a plan that was replaced is never read back under the new one), and asked for again whenever the plan was.
+  const planId = planKey(resource.data?.plan);
+  const weekStore = useMemo<WeekStore | undefined>(() => db && planId ? {
+    load: (monday) => kv(db).get(`${key}:${planId}:week:${monday}`),
+    save: (monday, value) => kv(db).set(`${key}:${planId}:week:${monday}`, value),
+  } : undefined, [db, key, planId]);
+  const weekFetch = useMemo(() => weekFetcher ?? weekSource(coach), [weekFetcher, coach]);
+  const windowStarts = useMemo(() => new Set((resource.data?.weeks ?? []).map((w) => w.start)), [resource.data]);
+  const inWindow = useCallback((monday: string) => windowStarts.has(monday), [windowStarts]);
+  const weekSlots = useWeekSlots({ enabled: ready && !!resource.data, fetcher: weekFetch, store: weekStore, key, resetOn: resource.fetchedAt, inWindow, planId });
   // A plan made elsewhere (onboarding from "Create a plan"): fetch it rather than keep the empty one.
   useEffect(() => onPlanChanged(() => { refresh(); }), [refresh]);
   const watch = useWatch();
@@ -76,8 +91,10 @@ export function PlanProvider({ children, fetcher }: { children: ReactNode; fetch
   const [warned, setWarned] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   // The plan with confirmed changes: what a new drop is checked against.
-  const base = useMemo(() => (resource.data ? applyToPlan(resource.data, watch.applied, watch.ops) : null),
-    [resource.data, watch.applied, watch.ops]);
+  // The weeks asked for are part of it, so a session on any of them opens, moves and sends like one in the window.
+  const merged = useMemo(() => (resource.data ? mergeWeeks(resource.data, weekSlots.held) : null), [resource.data, weekSlots.held]);
+  const base = useMemo(() => (merged ? applyToPlan(merged, watch.applied, watch.ops) : null),
+    [merged, watch.applied, watch.ops]);
 
   // Once the move is confirmed, the queue draws it; the local proposal goes.
   useEffect(() => {
@@ -103,7 +120,8 @@ export function PlanProvider({ children, fetcher }: { children: ReactNode; fetch
     confirmPending: () => { if (pending?.kind === 'warn') { setProposal(pending.proposal); setWarned(true); } setPending(null); },
     clearPending: () => setPending(null),
     clearProposal: () => { setProposal(null); setWarned(false); },
-  }), [resource, base, proposal, warned, pending, move]);
+    weekSlots,
+  }), [resource, base, proposal, warned, pending, move, weekSlots]);
 
   return <PlanContext.Provider value={value}>{children}</PlanContext.Provider>;
 }

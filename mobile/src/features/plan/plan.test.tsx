@@ -30,7 +30,7 @@ async function draw(vm: PlanVM, { scheme = 'dark' as 'dark' | 'light', tab = 'We
   pending = null as Pending | null, proposalText = null as string | null, a = actions(), index = weekIndexOf(vm, vm.currentWeek) } = {}) {
   const utils = await render(
     <ThemeProvider initial={scheme}>
-      <PlanView vm={vm} tab={tab} onTab={jest.fn()} index={index} onIndex={jest.fn()} pending={pending} proposalText={proposalText}
+      <PlanView vm={vm} tab={tab} onTab={jest.fn()} shown={vm.weeks[index].start} onShown={jest.fn()} pending={pending} proposalText={proposalText}
         plus={plus} brand={brand} fresh={{ stale: false, label: '07:02' }} refreshing={false} width={390} actions={a} />
     </ThemeProvider>,
   );
@@ -63,15 +63,17 @@ const nodes = (tree: unknown): Node[] => {
 };
 const brandFills = (tree: unknown, scheme: 'dark' | 'light') =>
   nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].brand).length;
+const accentFills = (tree: unknown, scheme: 'dark' | 'light') =>
+  nodes(tree).filter((n) => n.props.accessibilityRole === 'button' && StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].accent).length;
 const texts = (tree: unknown) => nodes(tree).filter((n) => n.type === 'Text')
   .flatMap((n) => (n.children ?? []).filter((c): c is string => typeof c === 'string' && c.trim() !== ''));
 
 const WEEK4 = PERSONA_PLAN.weeks[1];
 
 describe.each(['dark', 'light'] as const)(`Plan · Week on ${os}, %s`, (scheme) => {
-  it('draws "Week 4 · Base", its summary and seven rows', async () => {
+  it('draws "Week 4 of 25 · Base", its summary and seven rows', async () => {
     await draw(PERSONA_PLAN, { scheme });
-    expect(screen.getByTestId('week-title')).toHaveTextContent('Week 4 · Base');
+    expect(screen.getByTestId('week-title')).toHaveTextContent('Week 4 of 25 · Base');
     expect(screen.getByTestId('week-summary')).toHaveTextContent('23 to 29 Nov · 28 of 54 km · 3 of 6 done');
     const page = within(screen.getByTestId('week-2026-11-23'));
     for (const d of WEEK4.days) expect(page.getByTestId(`row-${d.sessions[0].id}`)).toBeTruthy();
@@ -96,7 +98,9 @@ describe.each(['dark', 'light'] as const)(`Plan · Week on ${os}, %s`, (scheme) 
     expect(StyleSheet.flatten(within(row).getByText('FRI').props.style)).toMatchObject({ color: colors[scheme].text, fontWeight: '700' });
     const other = within(screen.getByTestId('row-2026-11-28-strength')).getByText('28');
     expect(StyleSheet.flatten(other.props.style).fontWeight).not.toBe('700');
-    expect(brandFills(toJSON(), scheme)).toBe(os === 'android' ? 1 : 0);
+    // Red is for destruction: the one primary here is the accent (the FAB on Android, the button on iOS), and no brand fill at rest.
+    expect(brandFills(toJSON(), scheme)).toBe(0);
+    expect(accentFills(toJSON(), scheme)).toBe(1);
   });
 
   it('rows read as one sentence for screen readers', async () => {
@@ -122,19 +126,44 @@ describe(`Plan on ${os}: the platform's controls`, () => {
       await fireEvent.press(screen.getByTestId('button-New workout'));
       expect(a.newWorkout).toHaveBeenCalled();
     });
+
+    it('"New workout" is the accent, not the brand red, in dark and light, with the accent\'s label on it; behind a sheet or a waiting move it has no fill', async () => {
+      for (const scheme of ['dark', 'light'] as const) {
+        await draw(PERSONA_PLAN, { scheme });
+        const button = StyleSheet.flatten(screen.getByTestId('button-New workout').props.style as object) as Record<string, unknown>;
+        expect(button).toMatchObject({ backgroundColor: colors[scheme].accent, borderColor: colors[scheme].accent, minHeight: 48, borderRadius: 12 });
+        expect(button.backgroundColor).not.toBe(colors[scheme].brand);
+        expect(StyleSheet.flatten(within(screen.getByTestId('button-New workout')).getByText('New workout').props.style)).toMatchObject({ color: colors[scheme].onAccent });
+        expect(screen.getByTestId('button-Life happened')).toBeTruthy();
+        await screen.unmount();
+      }
+      const behind = await draw(PERSONA_PLAN, { brand: false });
+      expect(accentFills(behind.toJSON(), 'dark')).toBe(0);
+      await screen.unmount();
+      const waiting = await draw(PERSONA_PLAN, { proposalText: 'Moving tempo from Fri to Thu.' });
+      expect(accentFills(waiting.toJSON(), 'dark')).toBe(0);
+      expect(brandFills(waiting.toJSON(), 'dark')).toBe(1);
+    });
   } else {
-    it('Material 3 tabs and the extended FAB, which is the one brand fill and loses it behind a sheet', async () => {
+    it('Material 3 tabs and the extended FAB, which is the one accent fill and loses it behind a sheet', async () => {
       const { toJSON, a } = await draw(PERSONA_PLAN);
       expect(screen.getAllByRole('tab').map((t) => within(t).getByText(/./).props.children)).toEqual(['Week', 'Block', 'Trends']);
       expect(screen.getByRole('tab', { selected: true })).toBe(screen.getByTestId('plan-tab-Week'));
       expect(screen.queryByTestId('button-New workout')).toBeNull();
       const fab = screen.getByTestId('fab-New workout');
-      expect(StyleSheet.flatten(fab.props.style).backgroundColor).toBe(colors.dark.brand);
-      expect(brandFills(toJSON(), 'dark')).toBe(1);
+      expect(StyleSheet.flatten(fab.props.style).backgroundColor).toBe(colors.dark.accent);
+      expect(StyleSheet.flatten(fab.props.style).backgroundColor).not.toBe(colors.dark.brand);
+      expect(brandFills(toJSON(), 'dark')).toBe(0);
+      expect(accentFills(toJSON(), 'dark')).toBe(1);
+      expect(StyleSheet.flatten(within(fab).getByText('New workout').props.style)).toMatchObject({ color: colors.dark.onAccent });
       await fireEvent.press(fab);
       expect(a.newWorkout).toHaveBeenCalled();
+      const light = await draw(PERSONA_PLAN, { scheme: 'light' });
+      expect(StyleSheet.flatten(screen.getByTestId('fab-New workout').props.style).backgroundColor).toBe(colors.light.accent);
+      expect(accentFills(light.toJSON(), 'light')).toBe(1);
       const behind = await draw(PERSONA_PLAN, { brand: false });
-      expect(brandFills(behind.toJSON(), 'dark')).toBe(0);
+      expect(accentFills(behind.toJSON(), 'dark')).toBe(0);
+      expect(StyleSheet.flatten(screen.getByTestId('fab-New workout').props.style).backgroundColor).toBe(colors.dark.sunken);
     });
 
     it('no FAB on Block or Trends', async () => {
@@ -143,20 +172,24 @@ describe(`Plan on ${os}: the platform's controls`, () => {
     });
   }
 
-  it('"Life happened", "This week" and the chevrons', async () => {
+  it('the chevrons, and "Back to this week" from another week', async () => {
     const onIndex = jest.fn();
     await render(
       <ThemeProvider initial="dark">
-        <PlanView vm={PERSONA_PLAN} tab="Week" onTab={jest.fn()} index={1} onIndex={onIndex} pending={null} proposalText={null}
+        <PlanView vm={PERSONA_PLAN} tab="Week" onTab={jest.fn()} shown={PERSONA_PLAN.weeks[2].start} onShown={onIndex} pending={null} proposalText={null}
           plus={false} brand fresh={null} refreshing={false} width={390} actions={actions()} />
       </ThemeProvider>,
     );
     await fireEvent.press(screen.getByTestId('week-next'));
-    expect(onIndex).toHaveBeenLastCalledWith(2);
+    expect(onIndex).toHaveBeenLastCalledWith(PERSONA_PLAN.weeks[3].start);
     await fireEvent.press(screen.getByTestId('week-prev'));
-    expect(onIndex).toHaveBeenLastCalledWith(0);
+    expect(onIndex).toHaveBeenLastCalledWith(PERSONA_PLAN.weeks[1].start);
+    // Next week is shown: its title is the plan's, and this week is one press back.
+    expect(screen.getByTestId('week-title')).toHaveTextContent('Week 5 of 25 · Base');
+    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^Next week · 30 Nov to 6 Dec/);
+    expect(screen.getByTestId('week-this')).toHaveTextContent(/Back to this week$/);
     await fireEvent.press(screen.getByTestId('week-this'));
-    expect(onIndex).toHaveBeenLastCalledWith(1);
+    expect(onIndex).toHaveBeenLastCalledWith(PERSONA_PLAN.weeks[1].start);
   });
 
   it('opens a planned session, and a done one to its run', async () => {
@@ -266,18 +299,16 @@ describe(`Moving a session on ${os}`, () => {
 });
 
 describe(`Plan · Block and Trends on ${os}`, () => {
-  it('Block: weeks to race day, the neutral phase bar and the phases', async () => {
+  it('Block: weeks to race day, the timeline of every week, and the phases', async () => {
     const { toJSON } = await draw(PERSONA_PLAN, { tab: 'Block' });
-    expect(screen.getByText('21 weeks to London')).toBeTruthy();
-    expect(screen.getByLabelText(/^21 weeks: Base, weeks 1 to 7; Build, weeks 8 to 14; Peak, weeks 15 to 18; Taper, weeks 19 to 21\. You're in week 4\.$/)).toBeTruthy();
-    expect(screen.getByLabelText(/^Base, weeks 1 to 7, now\./)).toBeTruthy();
-    expect(screen.getByLabelText(/^Build, weeks 8 to 14, from 4 Jan\./)).toBeTruthy();
-    // Neutral: the bar is the text colour, never a session colour.
-    const bar = nodes(toJSON()).find((n) => n.props.testID === 'phase-bar')!;
-    const segments = (bar.children ?? []) as Node[];
-    expect(segments).toHaveLength(21);
-    const fills = new Set(segments.map((n) => StyleSheet.flatten(n.props.style).backgroundColor));
-    expect([...fills]).toEqual([colors.dark.text]);
+    expect(screen.getByText('25 weeks to London')).toBeTruthy();
+    expect(screen.getByTestId('block-race')).toHaveTextContent('Race day · Sun 25 Apr');
+    expect(screen.getByLabelText(/^Plan timeline, 25 weeks\. Base weeks 1 to 8, Build weeks 9 to 17, Peak weeks 18 to 22, Taper weeks 23 to 25\. You are in week 4, Base\. Peak week is week 22\. Race week is week 25\.$/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Base, weeks 1 to 8, 2 Nov to 27 Dec, 34 to 57 km a week\. Easy volume, one quality session a week\. Now\.$/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Build, weeks 9 to 17, 28 Dec to 28 Feb, /)).toBeTruthy();
+    // Neutral: the timeline is the text colour in steps, with the one accent on this week, never a session colour.
+    const fills = new Set(nodes(toJSON()).filter((n) => /^timeline-week-/.test(n.props.testID ?? '')).map((n) => StyleSheet.flatten(n.props.style).backgroundColor));
+    expect([...fills].sort()).toEqual([colors.dark.accent, colors.dark.text].sort());
   });
 
   it('Trends (Free): load chart with the band, the week over it in warning with "Trim week 7", the prediction, and a locked trend', async () => {
@@ -294,7 +325,8 @@ describe(`Plan · Block and Trends on ${os}`, () => {
     expect(screen.getByText('Week 7 is 18% above your target band.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('trim'));
     expect(a.trim).toHaveBeenCalled();
-    expect(screen.getByText('3:20:40')).toBeTruthy();
+    // The two times are the plan object's, the same words as the reveal and Today (3:20, the seconds dropped).
+    expect(screen.getByText('3:20')).toBeTruthy();
     expect(screen.getByText('Predicted London time')).toBeTruthy();
     expect(screen.getByTestId('trend-locked')).toBeTruthy();
     expect(screen.queryByLabelText(/Race day/)).toBeNull(); // no Plus numbers behind the lock
@@ -452,13 +484,12 @@ describe(`"Trim week N" is for the runner's own edits, on ${os}`, () => {
 });
 
 describe(`Block on ${os}`, () => {
-  it('has no race day when the plan has no dated race, and says a phase\'s start as a date', async () => {
-    const base = PERSONA_PLAN.block!;
-    await draw({ ...PERSONA_PLAN, block: { ...base, raceDate: '', title: '12 weeks of training',
-      phases: base.phases.map((p, i) => ({ ...p, starts: i ? `2027-01-${10 + i}` : 'now' })) } }, { tab: 'Block' });
-    expect(screen.queryByText('Sun 25 Apr')).toBeNull();
-    expect(screen.queryByText('Sat 24 Apr')).toBeNull();
-    expect(screen.getByText('11 Jan')).toBeTruthy();
-    expect(screen.queryByText('2027-01-11')).toBeNull();
+  it('has no race day when the plan has no dated race', async () => {
+    const plan = { ...PERSONA_PLAN.plan!, name: null, raceDate: null, raceDay: null, raceWeek: null };
+    await draw({ ...PERSONA_PLAN, plan, block: { ...PERSONA_PLAN.block!, raceDate: '', title: '25 weeks of training' } }, { tab: 'Block' });
+    expect(screen.getByText('25 weeks of training')).toBeTruthy();
+    expect(screen.queryByTestId('block-race')).toBeNull();
+    expect(screen.queryByText(/Sun 25 Apr/)).toBeNull();
+    expect(screen.queryByText(/Race week is/)).toBeNull();
   });
 });

@@ -4,12 +4,32 @@
 // onboarding.py summary()); a server from before it sends nothing, and each screen then
 // shows the strings it is given. Sample data builds the same object from one generated
 // plan (features/sample/), so the four surfaces cannot disagree.
-import { dayDate, finishTime, shortDate } from '../../domain/format';
+//
+// Everything a screen says about a week number, a phase, the peak or the race week is worked out
+// from this object by ONE module, planModel.ts; nothing else computes them.
+import { dayDate, finishTime } from '../../domain/format';
 
-export type PlanPhase = { name: string; from: number; to: number; starts: string };
+/**
+ * A phase of the plan. name, from, to and starts are what every server sends; ends, kmLow, kmHigh and
+ * purpose come with the plan frame (garmin_mcp/domain/plan_frame.py) and are absent from an older server.
+ */
+export type PlanPhase = {
+  name: string; from: number; to: number; starts: string;
+  /** The last day of the phase: its Sunday, or the race day itself when the race week is inside. */
+  ends?: string;
+  /** The least and most planned kilometres in a week of the phase (the race week left out); null when not all are known. */
+  kmLow?: number | null; kmHigh?: number | null;
+  /** The one line of what the phase is for; null for a label with no wording. */
+  purpose?: string | null;
+};
+
+/** One row per week 1..weeks, from the server's plan frame. */
+export type PlanCalendarWeek = { n: number; start: string; phase: string | null; km: number | null };
 
 export type PlanSummary = {
   id: string | null;
+  /** Where the plan's weeks come from: a Garmin-led plan read from the calendar, or one Daash made. Absent from an older server (planSourceOf falls back to the id). */
+  source?: 'garmin' | 'daash';
   /** The goal race ("London Marathon"); null for a fitness plan. */
   name: string | null;
   /** The race's own date and the day printed from it. Null with no dated race. */
@@ -22,9 +42,15 @@ export type PlanSummary = {
   /** 0 before week 1, else 1..weeks. */
   currentWeek: number;
   phases: PlanPhase[];
-  startKm: number;
-  peakKm: number;
-  peakWeek: number;
+  /** Null when the plan's first week or its weeks' distances are not known (a Garmin plan read part way through). */
+  startKm: number | null;
+  peakKm: number | null;
+  peakWeek: number | null;
+  /** 1 when the server sends the plan frame (raceWeek, calendar and the phases' additive fields). Absent from an older server. */
+  frame?: number;
+  /** The week holding the race day; null with no dated race. */
+  raceWeek?: number | null;
+  calendar?: PlanCalendarWeek[];
   predicted: string | null;
   predictedSeconds: number | null;
   target: string | null;
@@ -43,9 +69,6 @@ export const raceDayText = (p: PlanSummary): string | null => (p.raceDate ? dayD
 export const startText = (p: PlanSummary): string => dayDate(p.start);
 
 export const weeksLine = (p: PlanSummary): string => `Your plan · ${p.weeks} weeks`;
-export const peakLine = (p: PlanSummary): string => (p.peakWeek ? `Peak week ${p.peakWeek} · ${p.peakKm} km` : '');
-/** "Week 7 of 20", or null before week 1. */
-export const weekOf = (p: PlanSummary): string | null => (p.currentWeek > 0 ? `Week ${p.currentWeek} of ${p.weeks}` : null);
 
 /** The phases as the reveal's bar draws them: a name and a number of weeks. */
 export const phaseList = (p: PlanSummary): { label: string; weeks: number }[] => p.phases.map((ph) => ({ label: ph.name, weeks: ph.to - ph.from + 1 }));
@@ -67,6 +90,3 @@ export function predictionWords(
   const target = (plan && targetText(plan)) ?? (p.targetSeconds != null ? finishTime(p.targetSeconds) : p.target);
   return { today, target };
 }
-
-/** A phase's start as a runner reads it: "18 Jan" from an ISO date, and any other words (an older server's "now", "4 Jan") as they are. */
-export const startsWords = (starts: string): string => (/^\d{4}-\d{2}-\d{2}$/.test(starts) ? shortDate(starts) : starts);

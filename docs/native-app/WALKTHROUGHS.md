@@ -54,8 +54,11 @@ are left out below unless they matter.
    structure once, as one image (*"Session structure:
    Warm-up 15 min, 3 × 2 km · 2 min jog, Cool 10"*; the words drawn under the bar aren't read
    again), *"This week"*, *"N of N km · 11 active weeks"*, and the week strip, Monday to Sunday
-   (*"Easy, <day>, done"* … *"<type>, <day>, planned, today"* … *"Long run, <day>,
-   planned"*).
+   (*"Tuesday 1 December, Easy, done"* … *"<weekday D month>, <type>, planned, today"* …
+   *"<weekday D month>, rest day"*). Each day is one element: a done day and a planned day are
+   buttons (a run's detail, or the planned session), a rest day is read but is not a button.
+   Between the session's type and its title there is one *"Share run"* button (the share icon),
+   quiet and not the primary.
 2. Double-tap *"Make it easier"*. The new week opens: *"New week"* (heading), what changes
    (each day as one element: *"FRI 27: 3 × 2 km at threshold, becomes Easy …"*), *"Rule used"*
    (heading) and the rule, then *"Review watch changes"*.
@@ -73,12 +76,24 @@ are left out below unless they matter.
 ## 2. Life happened → new week → confirm
 
 1. Plan: *"Plan"* (heading), *"Plan view, Week"* (the Week / Block / Trends control),
-   *"Week N · <phase>"* (heading; *"This week"* before week 1), *"Previous week"*, *"This
-   week"*, *"Next week"*, the week line, this week's seven days only (*"Mon <day>, Rest day,
+   *"Week N of M · <phase>"* (heading; *"Before your plan"* before week 1, *"Week M of M ·
+   Race week"* in the last), *"Previous week"*, *"Next week"*, the week line (*"Next week ·
+   <range> · ..."* on the next week, the range on any other), *"This week"* (disabled,
+   on this week) or *"Back to this week"* (a button, on any other), this week's seven days only (*"Mon <day>, Rest day,
    Rest · Recovery, Done"* … *"Sun <day>, Long <N> km easy, …"*), *"Swipe for
    other weeks. Hold and drag a session to move it."*, then *"Life happened"* and *"New
    workout"* last. The weeks either side are drawn for swiping but not read; *"Next week"*
    brings the next one's days, under its own heading.
+   **Across the whole block (device check, round 2):** *"Next week"* from week 1 to the race week, 26 weeks
+   at most, and *"Next week"* is disabled on the last; *"Back to this week"* from any of them. A week
+   outside the five the plan sends is fetched as you reach it: the heading and the week line (*"<range> · <N>
+   km planned"*) come first and are right, *"Loading this week"* is read once while the days load, then the
+   days; a week that cannot be had says *"Couldn't load this week."* with *"Retry"*, *"You're offline. This week
+   isn't saved on your phone yet."* with *"Try again"*, or *"This week isn't available from this server
+   yet."* with no button. Check that the heading is announced once per week, that nothing is read from the
+   weeks off screen, and that no other week's days are ever read under the heading.
+   **Block for a plan that names no phase** (a Garmin-led plan): one row, *"Plan from Garmin Coach. Weeks 1
+   to N, <range>. ... This is your current phase."*, and no peak week.
 2. Double-tap *"Life happened"*. The sheet: *"What changed?"* (heading), the reasons as
    radio buttons, one *"selected"*: *"Not feeling 100%. Cold, tired, run down"*, *"Niggle or
    injury. Something hurts when you run"*, …; *"Since"*, *"Today"* (selected), *"Yesterday"*,
@@ -116,7 +131,7 @@ preview build there is no Debug row: You → *"Sign out"* ends on the welcome.)
 2. Goal (*"Step 1 of 3"*), paces (*"Step 2 of 3"*), result, then the reveal: *"Step 3 of 3 ·
    Your plan · N weeks"* (from next Monday to the race's week; 20 when the whole plan is still
    ahead), *"London Marathon, Sun <day> Apr"* (heading; the weekday is printed from the race's
-   own date, and London is a Sunday), *"Phases: Base N weeks, Build N weeks, Peak N weeks,
+   own date, a Saturday or a Sunday in London 2027), *"Phases: Base N weeks, Build N weeks, Peak N weeks,
    Taper N weeks"*, *"Predicted now, 3:20"*, *"Target, 3:15"*,
    *"Week 1"* (heading), each day as one element, then *"Send week 1 to my watch"*.
 3. Confirm sheet: *"5 changes on your watch"*, one line per session, *"Confirm and send 5
@@ -181,8 +196,9 @@ These can't be shown in Jest or on the web build (its tab bar and switch are oth
    chip, the chips keep to three rows over a conversation and scroll for the rest, and they
    step aside while the keyboard is up.
 4. **Red.** On a back-off day Today has no red at all (*"Make it easier"* is grey-filled);
-   on any other day *"Go as planned"* is the one red button. Today's date in the week strip
-   and in Plan has no red ring or red text.
+   on any other day *"Go as planned"* is the one primary, in the orange accent (red is for
+   destructive actions only). Today's date in the week strip and in Plan has no red ring or red
+   text.
 
 ## After the run
 

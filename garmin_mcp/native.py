@@ -36,6 +36,7 @@ code "reconnect_needed" when Garmin needs signing in again, a readable
 from __future__ import annotations
 
 import asyncio
+import copy
 import functools
 import json
 import logging
@@ -52,7 +53,7 @@ from . import app as app_mod
 from . import clock, plan_builder, recovery, store, stream, training_plan
 from . import server as server_mod
 from .bounded import BoundedDict
-from .domain import adjust, connections, load as load_engine, onboarding, paces as pace_engine, postrun, proposal, readiness
+from .domain import adjust, connections, load as load_engine, onboarding, paces as pace_engine, plan_frame, postrun, proposal, readiness
 from .domain import workout as workout_rules
 from .domain.model import DAYS, Activity, Session, finish_time, mmss, short_date
 from .server import mcp
@@ -215,14 +216,35 @@ def _day(d: date) -> str:
 
 
 def _range_words(monday: date) -> str:
-    sunday = monday + timedelta(days=6)
-    if monday.month == sunday.month:
-        return f"{monday.day} to {sunday.day} {MONTHS[sunday.month - 1]}"
-    return f"{monday.day} {MONTHS[monday.month - 1]} to {sunday.day} {MONTHS[sunday.month - 1]}"
+    return plan_frame.week_range_words(monday)
 
 
 def _monday(d: date) -> date:
     return d - timedelta(days=d.weekday())
+
+
+_ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _iso_day(value: Any) -> date:
+    """A calendar day written YYYY-MM-DD and nothing else. ValueError otherwise.
+
+    date.fromisoformat also takes "20270424" and "2027-W16-6" (3.11+), and a timestamp is refused
+    by it only by luck of its length. A race date is the one the person typed, so it has one
+    spelling: a timestamp is never cut to its date, which is the day before east of UTC.
+    """
+    text = value if isinstance(value, str) else ""
+    if not _ISO_DAY.fullmatch(text):
+        raise ValueError("not a YYYY-MM-DD date")
+    return date.fromisoformat(text)
+
+
+def _stored_day(value: Any) -> date | None:
+    """A day read back from a stored record: None when it is missing or not a date."""
+    try:
+        return _iso_day(value)
+    except ValueError:
+        return None
 
 
 def _hm(minutes: float) -> str:
@@ -345,8 +367,11 @@ def _built(person: str, stored: Mapping[str, Any]) -> Any:
     key = (person, int(stored.get("made_at") or 0))
     if key not in _BUILT:
         answers = dict(stored["answers"])
+        # The stored start is the plan's own first Monday: a plan made when plans ran at most 20 weeks
+        # and the race was 21 to 26 weeks out keeps its 20 weeks, not the longer one the cap now allows.
+        starts = _stored_day(stored.get("starts"))
         _BUILT[key] = onboarding.build(answers, stored["basis"], date.fromisoformat(stored["made_on"]), stored.get("goal"),
-                                       level=answers.get("level", stored.get("level", "regular")))
+                                       level=answers.get("level", stored.get("level", "regular")), starts=starts)
     return _BUILT[key]
 
 
@@ -425,6 +450,13 @@ class Plan:
         else:
             self.leading = "garmin" if self.season else None
         self.lead = stored if self.leading == "stored" else None
+        # The one frame of the leading plan: every week number, phase, the peak, the race week and
+        # day any screen or the Coach states is read from it (domain/plan_frame.py), nowhere else.
+        self.frame: plan_frame.PlanFrame | None = None
+        if self.leading == "stored":
+            self.frame = plan_frame.from_built(_built(person, self.lead), self.lead.get("goal"))
+        elif self.leading == "garmin":
+            self.frame = plan_frame.from_garmin(self.garmin, self.season)
 
     def by_id(self, sid: str) -> dict[str, Any] | None:
         return next((s for s in self.sessions if s["id"] == sid), None)
@@ -437,53 +469,62 @@ class Plan:
                         minutes=s.get("minutes"), id=s["id"]) for s in self.sessions if s["type"] != "rest"]
 
     def week_number(self, monday: date) -> int | None:
-        if self.leading == "garmin":
-            return app_mod._season_week(self.season, monday)
-        if self.lead:
-            starts = date.fromisoformat(self.lead["starts"])
-            k = (monday - _monday(starts)).days // 7 + 1
-            if 1 <= k <= int(self.lead.get("weeks") or 0):
-                return k
-        return None
+        return self.frame.number(monday) if self.frame else None
 
     def total_weeks(self) -> int | None:
-        if self.leading == "garmin":
-            return self.season["total"]
-        return int(self.lead["weeks"]) if self.lead else None
+        return self.frame.total if self.frame else None
 
     def phase_of(self, monday: date) -> str | None:
-        found = [s.get("phase") for s in self.sessions if _monday(s["date"]) == monday and s.get("phase")]
-        if found:
-            return max(set(found), key=found.count)
-        if self.lead:
-            # A week already sent to Garmin: its phase is the stored plan's.
-            n = self.week_number(monday)
-            weeks = _built(self.person, self.lead).weeks
-            if n and n <= len(weeks):
-                return weeks[n - 1].get("phase")
-        return None
+        return self.frame.phase_of(monday) if self.frame else None
 
     def numbers(self) -> dict[date, int]:
-        out = {}
-        for s in self.sessions:
-            m = _monday(s["date"])
-            n = self.week_number(m)
-            if n:
-                out[m] = n
-        return out
+        """Every Monday of the plan with its number, not only those holding a session."""
+        return self.frame.numbers() if self.frame else {}
 
 
-async def _plan(today: date) -> Plan:
-    person = _person()
-    garmin = await server_mod.get_plan()
+def _without_calendar(garmin: Any) -> Any:
+    """Nothing scheduled and nothing recently run (a new runner, a runner back from a break) is an
+    answer, not Garmin failing: the stored plan is all there is to draw."""
     if isinstance(garmin, dict) and garmin.get("source") in ("log", "none", "waiting"):
-        # Nothing scheduled and nothing recently run (a new runner, a runner back from a break) is
-        # an answer, not Garmin failing: the stored plan is all there is to draw.
         garmin = {k: v for k, v in garmin.items() if k != "error"}
         garmin["weeks"] = []
-    else:
-        garmin = _checked(garmin)
+        return garmin
+    return _checked(garmin)
+
+
+# A swipe through the weeks asks for several in a row: the Garmin answer they read is kept this long, in
+# the person's own session memory, so a burst costs one get_plan. Anything that writes to Garmin, and a
+# pull to refresh, drops the session's memory (session.forget), and with it this.
+WEEK_PLAN_MEMORY = 60
+
+
+async def _garmin_plan_answer(today: date, remember: bool) -> Any:
+    if not remember:
+        return await server_mod.get_plan()
+    key = ("native-plan-answer", today.isoformat())
+    if server_mod.session.knows(key, WEEK_PLAN_MEMORY):
+        return copy.deepcopy(server_mod.session.peek(key))
+    answer = await server_mod.get_plan()
+    if isinstance(answer, dict) and not answer.get("error"):
+        server_mod.session.remember(key, copy.deepcopy(answer))
+    return answer
+
+
+async def _plan(today: date, remember: bool = False) -> Plan:
+    person = _person()
+    garmin = _without_calendar(await _garmin_plan_answer(today, remember))
     return Plan(garmin, store.native_plan(person), person, today)
+
+
+def leading_frame(garmin: Any, person: str, today: date) -> plan_frame.PlanFrame | None:
+    """The frame the Plan, Block and Today read, for a caller that already holds get_plan's answer
+    (the Coach's context): the same Plan, so the same week, total and phases. No Garmin read; None
+    when the answer is an error or no plan leads."""
+    try:
+        return Plan(_without_calendar(garmin), store.native_plan(person), person, today).frame
+    except Exception as exc:  # noqa: BLE001 - the Coach reads its own frame when this one can't be had
+        log.info("plan frame for the coach not read: %s", type(exc).__name__)
+        return None
 
 
 # -- workouts: steps, structure, words -------------------------------------------------------
@@ -630,6 +671,7 @@ def _pace_words(s: Mapping[str, Any], parts: Mapping[str, Any] | None) -> str | 
 
 
 def _km_words(km: Any) -> str | None:
+    # TODO(miles): a miles setting is later; today every distance is km (see docs/native-app/OPEN_QUESTIONS.md).
     return f"{float(km):g} km" if km else None
 
 
@@ -863,13 +905,25 @@ def _today_coach_inputs(payload: Mapping[str, Any], plan: Plan, today: date) -> 
     }
 
 
+def _note_week_title(week: Mapping[str, Any], block: Mapping[str, Any] | None, today: date | None) -> str:
+    """The week's title in the form a cached note was keyed on ("Week 7 · Build"), kept so a plan whose
+    weeks have not changed keeps its notes; the title the screens show is the frame's."""
+    n = week["number"]
+    if n:
+        phase = next((p["name"] for p in (block or {}).get("phases") or [] if p["from"] <= n <= p["to"]), None)
+        return f"Week {n}" + (f" · {phase}" if phase else "")
+    start = date.fromisoformat(week["start"])
+    delta = (start - _monday(today)).days // 7 if today else None
+    return "This week" if delta == 0 else "Last week" if delta == -1 else f"Week of {_range_words(start)}"
+
+
 def _plan_note_inputs(view: Mapping[str, Any], week: Mapping[str, Any], block: Mapping[str, Any] | None,
-                      goal: str | None) -> dict[str, Any]:
+                      goal: str | None, today: date | None = None) -> dict[str, Any]:
     d = view["detail"]
     return {
         "session": {"type": view["type"], "typeLabel": view["typeLabel"], "title": view["title"], "sub": view["sub"],
                     "meta": d["meta"], "legend": d["legend"], "steps": _step_words(d["steps"])},
-        "week": {"title": week["title"], "number": week["number"]},
+        "week": {"title": _note_week_title(week, block, today), "number": week["number"]},
         "block": {"title": block.get("title"), "phases": [p.get("name") for p in block.get("phases") or []],
                   "position": f"Week {week['number']} of {block['totalWeeks']}" if week["number"] and block.get("totalWeeks") else None}
         if block else None,
@@ -1238,25 +1292,19 @@ async def _summary(plan: Plan, today: date) -> dict[str, Any] | None:
     """
     if plan.leading == "stored":
         stored = plan.lead
-        return onboarding.summary(_built(plan.person, stored), stored["basis"], stored.get("goal"), today,
-                                  plan_id=f"{stored['label']}-{int(stored.get('made_at') or 0)}")
+        # "source": whose plan it is, for the words ("Plan from Garmin Coach" is for a plan read from Garmin).
+        return {**onboarding.summary(_built(plan.person, stored), stored["basis"], stored.get("goal"), today,
+                                     plan_id=f"{stored['label']}-{int(stored.get('made_at') or 0)}"), "source": "daash"}
     if plan.leading != "garmin":
         return None
     season = plan.season
     goal = season.get("goal") or {}
-    race_day = app_mod._day_of(goal.get("date"))
-    start = season["first_monday"]
-    phases = [{"name": p.get("label"), "from": p.get("from_week"), "to": p.get("to_week"),
-               "starts": (start + timedelta(weeks=int(p.get("from_week") or 1) - 1)).isoformat()}
-              for p in plan.garmin.get("phases") or []]
-    planned: dict[date, float] = {}
-    for x in plan.sessions:
-        planned[_monday(x["date"])] = planned.get(_monday(x["date"]), 0) + (x["km"] or 0)
-    numbered = {plan.week_number(m): km for m, km in planned.items() if plan.week_number(m)}
-    # Garmin's plan is read a few workouts at a time: until every week's distance is known, the
-    # peak isn't, and a number that would change on the next load isn't shown.
-    unread = any(w.get("unread") for w in plan.garmin.get("weeks") or [])
-    peak = max(numbered.items(), key=lambda kv: (kv[1], -kv[0])) if numbered and not unread else None
+    frame = plan.frame
+    race_day = frame.race_date
+    start = frame.start
+    # Garmin's plan is read a few workouts at a time: a week whose distance is not read has none,
+    # and until every candidate week's is known there is no peak (a number that would change on
+    # the next load isn't shown). The frame holds both.
     found = _goal_km(plan)
     predicted = target = target_secs = None
     if found:
@@ -1265,14 +1313,15 @@ async def _summary(plan: Plan, today: date) -> dict[str, Any] | None:
         target_secs = plan_builder.goal_secs(target, plan_builder.distance_of(km)) if target else None
     label = next((b.get("label") for b in season["blocks"] if b.get("label")), None)
     return {
-        "id": f"garmin:{label or start.isoformat()}",
+        "id": f"garmin:{label or start.isoformat()}", "source": "garmin",
         "name": goal.get("name") or None,
         "raceDate": race_day.isoformat() if race_day else None,
-        "raceDay": f"{DAYS[race_day.weekday()]} {short_date(race_day)}" if race_day else None,
+        "raceDay": plan_frame.race_day_words(race_day) if race_day else None,
         "start": start.isoformat(), "startLabel": _day(start),
-        "weeks": season["total"], "currentWeek": plan.week_number(_monday(today)) or 0, "phases": phases,
-        "startKm": round(numbered[1]) if 1 in numbered else None,
-        "peakKm": round(peak[1]) if peak else None, "peakWeek": peak[0] if peak else None,
+        "weeks": frame.total, "currentWeek": frame.current(today), "phases": onboarding.frame_phases(frame),
+        "frame": onboarding.FRAME_VERSION, "raceWeek": frame.race_week, "calendar": onboarding.frame_calendar(frame),
+        "startKm": round(frame.weeks[0].km) if frame.weeks[0].km is not None else None,
+        "peakKm": frame.peak_km, "peakWeek": frame.peak_week,
         "predicted": finish_time(predicted) if predicted else None, "predictedSeconds": predicted,
         # One format for a target too; one Garmin holds in words Daash can't read stays as written.
         "target": finish_time(target_secs) if target_secs else target, "targetSeconds": target_secs,
@@ -1297,7 +1346,9 @@ def _block(plan: Plan, today: date, summary: Mapping[str, Any] | None) -> dict[s
             # The race's own day, from its own date. A plan with no dated race has none: nothing is worked out.
             "raceDate": summary["raceDay"] or "",
             "totalWeeks": total, "currentWeek": n,
-            "phases": [{**ph, "focus": ph["name"]} for ph in summary["phases"]],
+            # `focus` is the phase's one line of purpose ("" for a label with none, never the name
+            # echoed back); `purpose` says the same for apps that read it by that name.
+            "phases": [{**ph, "focus": ph.get("purpose") or "", "purpose": ph.get("purpose")} for ph in summary["phases"]],
             "now": now,
             "peak": f"Peak week {summary['peakWeek']} · {summary['peakKm']} km" if summary["peakWeek"] else ""}
 
@@ -1391,6 +1442,40 @@ def _note_edit(person: str, plan: Plan, pid: str, day: str, today: date) -> None
     store.save_native_prefs(person, {**prefs, "edited": edited})
 
 
+async def _week_view(plan: Plan, monday: date, today: date, zones: Any, synced: datetime | None) -> dict[str, Any]:
+    """One week of the Plan tab, as the window of five and an on-demand week both draw it.
+
+    "status" says how to read it: "ok" is a week as the plan has it (a normal rest week too); the other two
+    are left to week_payload, which knows what lies outside the plan and what was never read.
+    """
+    n = plan.week_number(monday)
+    days, done_km, done_n, planned_n = [], 0.0, 0, 0
+    planned_km = _week_km(plan, monday, today)
+    for k in range(7):
+        d = monday + timedelta(days=k)
+        here = [s for s in plan.on(d) if s["type"] != "rest"]
+        views = await asyncio.gather(*(_session_view(plan, s, zones, synced, today) for s in here))
+        for s in here:
+            planned_n += 1
+            if s["done"]:
+                done_n += 1
+                done_km += s["km"] or 0
+        days.append({"date": d.isoformat(), "dow": DAYS[d.weekday()].upper(), "day": d.day, "today": d == today,
+                     "sessions": list(views) or [_rest(d, today)]})
+    return {"start": monday.isoformat(), "number": n or 0, "title": _week_title(plan, monday, today),
+            "summary": f"{_range_words(monday)} · {round(done_km)} of {round(planned_km)} km · {done_n} of {planned_n} done",
+            "days": days, "status": "ok"}
+
+
+def _week_title(plan: Plan, monday: date, today: date) -> str:
+    """The week's title from the frame: "Week 7 of 20 · Build", "Week 20 of 20 · Race week", or "Before your
+    plan" / "After your plan". With no plan at all, the week's place in time."""
+    if plan.frame:
+        return plan.frame.title_of(monday)
+    delta = (monday - _monday(today)).days // 7
+    return "This week" if delta == 0 else "Last week" if delta == -1 else f"Week of {_range_words(monday)}"
+
+
 async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
     plan, device, runs = await asyncio.gather(_plan(today), _device(), _runs_since(today - timedelta(weeks=5), today),
                                               return_exceptions=True)
@@ -1400,29 +1485,7 @@ async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
     synced = _synced_at(device if isinstance(device, dict) else {})
     zones, basis = _zones(plan)
     this = _monday(today)
-    weeks = []
-    for i in range(-1, 4):
-        monday = this + timedelta(weeks=i)
-        n = plan.week_number(monday)
-        phase = plan.phase_of(monday)
-        days, done_km, done_n, planned_n = [], 0.0, 0, 0
-        planned_km = _week_km(plan, monday, today)
-        for k in range(7):
-            d = monday + timedelta(days=k)
-            here = [s for s in plan.on(d) if s["type"] != "rest"]
-            views = await asyncio.gather(*(_session_view(plan, s, zones, synced, today) for s in here))
-            for s in here:
-                planned_n += 1
-                if s["done"]:
-                    done_n += 1
-                    done_km += s["km"] or 0
-            days.append({"date": d.isoformat(), "dow": DAYS[d.weekday()].upper(), "day": d.day, "today": d == today,
-                         "sessions": list(views) or [_rest(d, today)]})
-        title = (f"Week {n}" + (f" · {phase}" if phase else "")) if n else ("This week" if i == 0 else
-                                                                            "Last week" if i == -1 else f"Week of {_range_words(monday)}")
-        weeks.append({"start": monday.isoformat(), "number": n or 0, "title": title,
-                      "summary": f"{_range_words(monday)} · {round(done_km)} of {round(planned_km)} km · {done_n} of {planned_n} done",
-                      "days": days})
+    weeks = [await _week_view(plan, this + timedelta(weeks=i), today, zones, synced) for i in range(-1, 4)]
     # Load: done from the runs, planned from the plan, against the band of the plan of record.
     # A week is "over" (and offered a trim) only when the runner changed it and it now sits above that band.
     rows = _load_rows(plan, today, runs, plan.person)
@@ -1445,6 +1508,88 @@ async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
             "trends": trends, "basis": basis, "plan": summary}
 
 
+# -- one week at a time, asked for when it is swiped to --------------------------------------
+
+# How far back a week is "read" for its status. The server's calendar scan reaches further back (to find a plan's
+# first session, server.PLAN_SCAN_BACK), but a week's status was always judged from here, so it stays 16.
+SCAN_WEEKS_BACK = timedelta(weeks=16)
+WEEKS_PER_CALL = 4          # the most weeks one call returns
+WEEK_REACH = 200            # weeks either side of this one a week may be asked for
+
+
+def _scan(today: date) -> tuple[date, date]:
+    """The first Monday and the last day of the Garmin calendar the plan read covers (server.PLAN_SCAN_*)."""
+    return _monday(today - SCAN_WEEKS_BACK), today + server_mod.PLAN_SCAN_AHEAD
+
+
+def _week_status(plan: Plan, monday: date, today: date) -> str:
+    """"outside_plan": a plan exists and the week is before its week 1 or after its race week. "not_read": the
+    week lies outside what Daash reads of the calendar and the stored plan holds nothing for it. Otherwise "ok"."""
+    if plan.frame and plan.frame.number(monday) is None:
+        return "outside_plan"
+    sunday = monday + timedelta(days=6)
+    if any(monday <= s["date"] <= sunday and s["type"] != "rest" for s in plan.sessions):
+        return "ok"
+    if plan.leading == "stored" and monday >= _monday(today):
+        return "ok"     # every future week of the stored plan is built in full: a rest week is a rest week
+    first, last = _scan(today)
+    return "ok" if first <= monday <= last else "not_read"
+
+
+def _note_block(plan: Plan) -> dict[str, Any] | None:
+    """What a session's Coach note is keyed on from the plan (title, phases, total), the same as Block's, from
+    the frame alone: no prediction is read for it."""
+    frame = plan.frame
+    if not frame:
+        return None
+    name = ((plan.lead or {}).get("goal") or {}).get("name") if plan.leading == "stored" else (
+        (plan.season or {}).get("goal") or {}).get("name")
+    title = (f"{frame.total} weeks to {name}" if name else f"{frame.total} weeks to race day" if frame.race_date
+             else f"{frame.total} weeks of training")
+    return {"title": title, "totalWeeks": frame.total,
+            "phases": [{"name": p.name, "from": p.from_week, "to": p.to_week} for p in frame.phases]}
+
+
+async def week_payload(start: Any, count: Any, today: date, coach: bool = False) -> dict[str, Any]:
+    """GET /plan/week: `count` weeks from the Monday of `start`, each as the Plan tab draws a week.
+
+    The Plan answer holds five weeks. A week outside them is read here, when the person swipes to it:
+    nothing but the weeks asked for is built, no trends, prediction or block. A week the plan has no part
+    in comes back as outside_plan with no days, and one never read as not_read: an honest empty week,
+    never a rest day that isn't one.
+    """
+    try:
+        first = _monday(_iso_day(start))
+    except ValueError:
+        raise Refused("Choose a week.") from None
+    if abs((first - _monday(today)).days) > WEEK_REACH * 7:
+        raise Refused("Choose a week.")
+    try:
+        n = int(count) if count not in (None, "") else 1
+    except (TypeError, ValueError):
+        n = 1
+    requested = [first + timedelta(weeks=i) for i in range(max(1, min(WEEKS_PER_CALL, n)))]
+    plan = await _plan(today, remember=True)
+    states = {m: _week_status(plan, m, today) for m in requested}
+    zones, _ = _zones(plan)
+    synced = None
+    if "ok" in states.values():
+        device = await asyncio.gather(_device(), return_exceptions=True)
+        synced = _synced_at(device[0] if isinstance(device[0], dict) else {})
+    weeks = []
+    for m in requested:
+        status = states[m]
+        if status == "ok":
+            weeks.append(await _week_view(plan, m, today, zones, synced))
+            continue
+        weeks.append({"start": m.isoformat(), "number": plan.week_number(m) or 0, "title": _week_title(plan, m, today),
+                      "summary": "" if status == "outside_plan" else _range_words(m), "days": [], "status": status})
+    if coach:
+        _plan_notes(weeks, _note_block(plan), (_goal_km(plan) or (None, None, None))[1], today)
+    return {"today": today.isoformat(), "currentWeek": _monday(today).isoformat(),
+            "requested": [m.isoformat() for m in requested], "weeks": weeks}
+
+
 def _plan_notes(weeks: list[dict[str, Any]], block: Mapping[str, Any] | None, goal: str | None, today: date) -> None:
     """Each upcoming session's coachNote, from the cache or null: Plan never waits on a model.
 
@@ -1460,7 +1605,7 @@ def _plan_notes(weeks: list[dict[str, Any]], block: Mapping[str, Any] | None, go
             for view in day["sessions"]:
                 if not view.get("detail"):
                     continue
-                inputs = _plan_note_inputs(view, week, block, goal)
+                inputs = _plan_note_inputs(view, week, block, goal, today)
                 found, text = coach_lines.cached("plan_session", person, inputs, view["id"])
                 view["detail"]["coachNote"] = text
                 if not found and started < coach_lines.PLAN_FILLS and view["date"] <= soon:
@@ -1518,11 +1663,11 @@ async def propose(body: Mapping[str, Any], today: date, coach: bool = False) -> 
             # The app's sheet sends no date yet: without one the engine shows that nothing
             # needs to change, as the app's own copy of the engine does.
             try:
-                new_race = date.fromisoformat(str(body["new_race"]))
+                new_race = _iso_day(body["new_race"])
             except ValueError:
                 raise Refused("That race date isn't a date.") from None
             if new_race <= today or new_race > today + timedelta(days=MAX_GOAL_DAYS):
-                raise Refused("Choose a race date after today and within a year.")
+                raise Refused(f"Choose a race date after today and in the next {training_plan.MAX_WEEKS_AHEAD} weeks.")
         a = adjust.adjust(sessions, reason, since, new_race=new_race, today=today)
     elif kind == "trim":
         try:
@@ -1997,7 +2142,8 @@ def _plan_inputs(body: Mapping[str, Any], today: date) -> tuple[dict, dict, dict
     race_date = basis.get("raceDate")
     if race_date is not None:
         try:
-            date.fromisoformat(str(race_date))
+            # Stored as its calendar day, whatever it was sent as (a missing or odd spelling is refused).
+            race_date = _iso_day(race_date).isoformat()
         except ValueError:
             raise Refused("The race date isn't a date.") from None
     clean_basis = {"raceKm": _number(basis.get("raceKm"), 1, 100, "The race distance should be between 1 and 100 km."),
@@ -2008,7 +2154,9 @@ def _plan_inputs(body: Mapping[str, Any], today: date) -> tuple[dict, dict, dict
         if not isinstance(goal, dict):
             raise Refused("The goal isn't readable.")
         try:
-            when = date.fromisoformat(str(goal.get("date") or ""))
+            # A calendar date only. A timestamp ("2027-04-24T23:00:00.000Z": a British Summer Time midnight
+            # in UTC) is refused here, never cut to its date, which would be the day before.
+            when = _iso_day(goal.get("date"))
         except ValueError:
             raise Refused("Choose the race's date.") from None
         if when <= today:
@@ -2266,6 +2414,14 @@ async def api_today(request: Request) -> Response:
 @_typed
 async def api_plan(request: Request) -> Response:
     return _json(await plan_payload(_today(request), _coach_on(request)))
+
+
+@mcp.custom_route(V1 + "plan/week", methods=["GET"])
+@app_mod._safe
+@_typed
+async def api_plan_week(request: Request) -> Response:
+    q = request.query_params
+    return _json(await week_payload(q.get("start"), q.get("count"), _today(request), _coach_on(request)))
 
 
 @mcp.custom_route(V1 + "plan/propose", methods=["POST"])
