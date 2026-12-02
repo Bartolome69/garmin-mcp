@@ -33,8 +33,8 @@ button "Fitness" [expanded]
 tab "Easy"
 tab "Quality"
 tab "Long runs" [selected]
-header "Long runs are on plan: 22.1 km so far, building to 19 to 26 km in weeks 16 to 18."
-image "Longest run each week against the plan: week 1 18.5 run, 16 planned; week 2 19.4 run, 18 planned; week 3 15.3 run, 19 planned; week 4 20.3 run, 15 planned; week 5 20.7 run, 19 planned; week 6 22.1 run, 21 planned; week 7 23 planned; week 8 18 planned; week 9 23 planned; week 10 26 planned; week 11 26 planned; week 12 19 planned; week 13 26 planned; week 14 26 planned; week 15 26 planned; week 16 19 planned; week 17 26 planned; week 18 19 planned; week 19 15 planned; week 20 21 planned. Peak 19 to 26 kilometres in weeks 16 to 18."
+header "Long runs are on plan: 22.1 km so far, building to 26 km in week 17."
+image "Longest run each week against the plan: week 1 18.5 run, 16 planned; week 2 19.4 run, 18 planned; week 3 15.3 run, 19 planned; week 4 20.3 run, 15 planned; week 5 20.7 run, 19 planned; week 6 22.1 run, 21 planned; week 7 23 planned; week 8 18 planned; week 9 23 planned; week 10 26 planned; week 11 26 planned; week 12 19 planned; week 13 26 planned; week 14 26 planned; week 15 26 planned; week 16 19 planned; week 17 26 planned; week 18 19 planned; week 19 15 planned; week 20 21 planned. Peak 26 kilometres in week 17."
 text "Cardiac drift: +3 bpm on the last long run, falling from +6."
 group "17 Jan, 22.1 kilometres, drift 3 beats per minute"
 group "10 Jan, 20.7 kilometres, drift 4 beats per minute"

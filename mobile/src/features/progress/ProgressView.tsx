@@ -26,7 +26,7 @@ import { TextLink } from '../../ui/TextLink';
 import { ChartKey, EasyChart, LongChart, QualityChart } from './FitnessCharts';
 import { GoalBar } from './GoalBar';
 import {
-  driftLine, easyHeadline, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, longHeadline, qualityHeadline,
+  driftLine, easyHeadline, peakKmWords, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, longHeadline, qualityHeadline,
   type EstimateVM, type Fitness, type FitnessTab, type PredictedVM, type ProgressVM, type RecordRow, type Tile, type VolumeVM,
 } from './model';
 import { VolumeChart, VolumeLegend } from './VolumeChart';
@@ -247,7 +247,7 @@ function FitnessCard({ f, first, open }: { f: Fitness; first: boolean; open: Pro
           <Text variant="t20" accessibilityRole="header" numeric>{longHeadline(f.long)}</Text>
           <LongChart l={f.long} />
           {drift ? <Text testID="drift" variant="t15" numeric>{drift}</Text> : null}
-          <ChartKey items={[{ shape: 'done', word: 'Longest run' }, { shape: 'planned', word: 'Planned' }, ...(f.long.peak ? [{ shape: 'band' as const, word: `Peak ${f.long.peak.low} to ${f.long.peak.high} km` }] : [])]} />
+          <ChartKey items={[{ shape: 'done', word: 'Longest run' }, { shape: 'planned', word: 'Planned' }, ...(f.long.peak ? [{ shape: 'band' as const, word: `Peak ${peakKmWords(f.long.peak)}` }] : [])]} />
         </>
       ) : null}
     </Card>

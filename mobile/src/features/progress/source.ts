@@ -88,7 +88,9 @@ export function sampleProgress(today: string, coach: boolean): ProgressData {
     }));
     // The peak: the plan's peak week and the weeks either side of it (the plan model's peak, never another).
     const pw = model.peakWeek;
-    const peakWeeks = pw ? weeks.filter((w) => Math.abs(w.n - pw) <= 1 && w.plannedKm != null).map((w) => w.n) : [];
+    const near = pw ? weeks.filter((w) => Math.abs(w.n - pw) <= 1 && w.plannedKm != null) : [];
+    const most = Math.max(0, ...near.map((w) => w.plannedKm!));
+    const peakWeeks = near.filter((w) => w.plannedKm! >= most - 3).map((w) => w.n);
     const peakKm = weeks.filter((w) => peakWeeks.includes(w.n)).map((w) => w.plannedKm!);
     const done = runs.filter((r) => r.title === 'Long run').slice(0, f.long.drift.length);
     long = {

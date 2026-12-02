@@ -307,6 +307,8 @@ export function qualitySpoken(k: QualityKind): string {
 }
 
 const range = (a: number, b: number, unit = '') => (a === b ? `${a}${unit}` : `${a} to ${b}${unit}`);
+/** The peak long run's distance in words: "30 to 33 km", or "33 km". */
+export const peakKmWords = (p: { low: number; high: number }): string => range(p.low, p.high, ' km');
 
 /** "Long runs are on plan: 18.4 km so far, building to 30 to 33 km in weeks 17 to 19." */
 export function longHeadline(l: LongFitness): string {
@@ -315,13 +317,13 @@ export function longHeadline(l: LongFitness): string {
   const longest = done.reduce((a, w) => Math.max(a, w.km ?? 0), 0);
   const onPlan = last && last.plannedKm != null ? (last.km ?? 0) >= last.plannedKm * 0.9 : null;
   const head = onPlan ? 'Long runs are on plan: ' : 'Long runs: ';
-  const peak = l.peak ? `, building to ${range(l.peak.low, l.peak.high, ' km')} in weeks ${range(l.peak.from, l.peak.to)}` : '';
+  const peak = l.peak ? `, building to ${range(l.peak.low, l.peak.high, ' km')} in ${l.peak.from === l.peak.to ? 'week' : 'weeks'} ${range(l.peak.from, l.peak.to)}` : '';
   return `${head}${km1(longest)} km so far${peak}.`;
 }
 
 export function longSpoken(l: LongFitness): string {
   const rows = l.weeks.map((w) => `week ${w.n} ${w.km != null ? `${km1(w.km)} run` : ''}${w.plannedKm != null ? `${w.km != null ? ', ' : ''}${km1(w.plannedKm)} planned` : ''}`.trim());
-  return `Longest run each week against the plan: ${rows.join('; ')}.` + (l.peak ? ` Peak ${range(l.peak.low, l.peak.high)} kilometres in weeks ${range(l.peak.from, l.peak.to)}.` : '');
+  return `Longest run each week against the plan: ${rows.join('; ')}.` + (l.peak ? ` Peak ${range(l.peak.low, l.peak.high)} kilometres in ${l.peak.from === l.peak.to ? 'week' : 'weeks'} ${range(l.peak.from, l.peak.to)}.` : '');
 }
 
 /** "Cardiac drift: +4 bpm on the last long run, falling from +7." (rows newest first) */

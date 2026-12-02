@@ -10,7 +10,7 @@ import { mmss } from '../../domain/format';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AxisText, Bar, ChartFrame, chartTop, Dot, Gridlines, gridSteps } from '../../ui/chart';
 import { Text } from '../../ui/Text';
-import { easySpoken, longSpoken, qualitySpoken, type EasyFitness, type LongFitness, type QualityKind } from './model';
+import { easySpoken, longSpoken, peakKmWords, qualitySpoken, type EasyFitness, type LongFitness, type QualityKind } from './model';
 import { shortDate } from '../../domain/format';
 
 const LEFT = 40;
@@ -100,7 +100,7 @@ export function LongChart({ l }: { l: LongFitness }) {
             {l.peak ? (
               <>
                 <Bar x={cx(l.peak.from) - slot / 2} y={y(l.peak.high)} width={(l.peak.to - l.peak.from + 1) * slot} height={y(l.peak.low) - y(l.peak.high)} kind="band" />
-                <AxisText x={w} y={10} anchor="end">{`peak ${l.peak.low} to ${l.peak.high} km`}</AxisText>
+                <AxisText x={w} y={10} anchor="end">{`peak ${peakKmWords(l.peak)}`}</AxisText>
               </>
             ) : null}
             <Gridlines ys={gridSteps(max).map(y)} x0={24} x1={w} />
