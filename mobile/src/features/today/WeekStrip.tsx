@@ -97,7 +97,7 @@ function Day({ d, today, next, onRun, onPlanned, perRow }: {
       <Text variant="t12" tone="muted" maxFontSizeMultiplier={1.5}>{d.letter}</Text>
       {/* Today: the date underlined 2 pt in the accent (design brief), never red and never a fill. */}
       <View testID={d.today ? 'today-date' : undefined}
-        style={d.today ? { borderBottomWidth: 2, borderBottomColor: colors.accent, paddingBottom: 1 } : { paddingBottom: 3 }}>
+        style={d.today ? { borderBottomWidth: 2, borderBottomColor: colors.accent, paddingBottom: 0 } : { paddingBottom: 2 }}>
         <Text variant="t15" tone="text" numeric maxFontSizeMultiplier={1.5}
           style={{ fontWeight: '600', textAlign: 'center' }}>{String(d.day)}</Text>
       </View>

@@ -1644,7 +1644,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "paddingBottom": 3,
+                "paddingBottom": 2,
               }
             }
           >
@@ -1794,7 +1794,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "paddingBottom": 3,
+                "paddingBottom": 2,
               }
             }
           >
@@ -1964,7 +1964,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "paddingBottom": 3,
+                "paddingBottom": 2,
               }
             }
           >
@@ -2134,7 +2134,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "paddingBottom": 3,
+                "paddingBottom": 2,
               }
             }
           >
@@ -2306,7 +2306,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               {
                 "borderBottomColor": "#FF8A3D",
                 "borderBottomWidth": 2,
-                "paddingBottom": 1,
+                "paddingBottom": 0,
               }
             }
             testID="today-date"
@@ -2458,7 +2458,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "paddingBottom": 3,
+                "paddingBottom": 2,
               }
             }
           >
@@ -2608,7 +2608,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "paddingBottom": 3,
+                "paddingBottom": 2,
               }
             }
           >

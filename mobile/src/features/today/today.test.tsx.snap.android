@@ -1666,7 +1666,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
           <View
             style={
               {
-                "paddingBottom": 3,
+                "paddingBottom": 2,
               }
             }
           >
@@ -1816,7 +1816,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
           <View
             style={
               {
-                "paddingBottom": 3,
+                "paddingBottom": 2,
               }
             }
           >
@@ -1997,7 +1997,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
           <View
             style={
               {
-                "paddingBottom": 3,
+                "paddingBottom": 2,
               }
             }
           >
@@ -2178,7 +2178,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
           <View
             style={
               {
-                "paddingBottom": 3,
+                "paddingBottom": 2,
               }
             }
           >
@@ -2361,7 +2361,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
               {
                 "borderBottomColor": "#FF8A3D",
                 "borderBottomWidth": 2,
-                "paddingBottom": 1,
+                "paddingBottom": 0,
               }
             }
             testID="today-date"
@@ -2513,7 +2513,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
           <View
             style={
               {
-                "paddingBottom": 3,
+                "paddingBottom": 2,
               }
             }
           >
@@ -2663,7 +2663,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
           <View
             style={
               {
-                "paddingBottom": 3,
+                "paddingBottom": 2,
               }
             }
           >
