@@ -7,6 +7,7 @@
 //   - no word in Block is clipped, cut with an ellipsis, broken mid-word or off the screen;
 //   - every button in Block (phase rows, Open week N, the chart's whole-area target) is at least 44 pt tall;
 //   - no two stat tiles overlap;
+//   - no race flag's name touches another flag's pole or pennant, or another name;
 //   - one phase row (or the one plan row) per phase of the plan model; the current one is open.
 // The sample's length is the page's `?weeks=`, its owner `?plan=garmin` (features/sample/plan.ts); the date is pinned.
 //
@@ -83,6 +84,19 @@ function measure() {
   tiles.forEach((a, i) => tiles.slice(i + 1).forEach((b) => {
     if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) problems.push('two stat tiles overlap');
   }));
+  // The chart's flags: no flag name may touch another flag's glyph (its pole and pennant, an SVG path) or another name.
+  const svg = root.querySelector('[data-testid="block-timeline"] svg');
+  if (svg) {
+    const top = svg.getBoundingClientRect().top;
+    const inFlags = (b) => b.width > 0 && b.top < top + 26;
+    const names = Array.from(svg.querySelectorAll('text')).map((el) => ({ el, b: el.getBoundingClientRect() })).filter((t) => inFlags(t.b));
+    const glyphs = Array.from(svg.querySelectorAll('path')).map((el) => el.getBoundingClientRect()).filter((b) => inFlags(b) && b.height > 12 && b.width < 14);
+    const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+    for (const t of names) {
+      if (glyphs.some((g) => hit(t.b, g))) problems.push(`flag name "${t.el.textContent.trim()}" touches a flag`);
+      if (names.some((o) => o !== t && hit(t.b, o.b))) problems.push(`flag name "${t.el.textContent.trim()}" overlaps another`);
+    }
+  }
   const rows = root.querySelectorAll('[data-testid^="phase-"][data-testid$="-toggle"]');
   const open = Array.from(rows).filter((r) => r.getAttribute('aria-expanded') === 'true').length;
   return { missing: false, problems: Array.from(new Set(problems)), rows: rows.length, open };

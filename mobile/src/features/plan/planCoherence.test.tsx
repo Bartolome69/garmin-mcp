@@ -19,7 +19,7 @@ import { FRAME_PLANS, GARMIN_PLANS, LENGTHS, mondayOfWeek, oldBlock, planAt, pla
 import { PINNED_TODAY } from '../../testing/sample';
 import { BlockView, glue } from './BlockView';
 import { blockStats, blockWeeks, chartSpoken, CHART, coachNote, labelWidth, raceFlags, weekPanel, xLabels } from './blockModel';
-import { flagLabels, kmChartLayout } from './WeeklyKmChart';
+import { flagGlyph, flagLabels, kmChartLayout } from './WeeklyKmChart';
 import { phaseLine, planModel, timelineSpoken, PURPOSE, weekRangeWords } from './planModel';
 import { PlanView, type PlanActions } from './PlanView';
 import type { PlanSummary } from './summary';
@@ -463,9 +463,34 @@ describe('Block\'s numbers (blockModel)', () => {
     const [a, b] = labels.map(span);
     expect(a[0] >= b[1] || b[0] >= a[1]).toBe(true);
     for (const [from, to] of [a, b]) { expect(from).toBeGreaterThanOrEqual(0); expect(to).toBeLessThanOrEqual(288); }
-    // A race whose name would sit on the goal race's: its flag stays, its name is left out (never cut).
+    // A race close to the goal race: the goal's name would run across the Half's flag, so it is left out (never
+    // cut, never drawn over a glyph); its flag stays, and the Half's name sits clear on the other side of its pole.
     const near = raceFlags(model, { ...plan, races: [{ name: 'Half', date: addDays(mondayOfWeek(plan, 15), 5) }] });
-    expect(flagLabels(near, L).map((l) => l.label)).toEqual(['London Marathon']);
+    expect(flagLabels(near, L).map((l) => l.label)).toEqual(['Half']);
+  });
+
+  it.each([26, 25, 20, 12] as const)('never draws a flag name over another flag (pole or pennant) or another name, %i weeks, at 360 and 390 pt', (M) => {
+    const p = planAt(M, Math.round(M / 2));
+    const m = planModel(p, PINNED_TODAY);
+    for (const width of [296, 326]) {
+      const L = kmChartLayout(m, blockWeeks(m), width);
+      for (let tune = 1; tune < m.weeks; tune += 1) {
+        const flags = raceFlags(m, { ...p, races: [{ name: 'Half', date: addDays(mondayOfWeek(p, tune), 5) }] });
+        const labels = flagLabels(flags, L);
+        const spans = labels.map((l) => ({ week: l.week, s: l.anchor === 'end' ? [l.x - labelWidth(l.label), l.x] : [l.x, l.x + labelWidth(l.label)] }));
+        for (const a of spans) {
+          expect(a.s[0]).toBeGreaterThanOrEqual(0);
+          expect(a.s[1]).toBeLessThanOrEqual(width);
+          for (const f of flags) {
+            if (f.week === a.week) continue;
+            const b = L.bars[f.week - 1];
+            const [g0, g1] = flagGlyph(b.x + b.w / 2);
+            expect(a.s[0] >= g1 || a.s[1] <= g0).toBe(true);
+          }
+          for (const b of spans) if (b !== a) expect(a.s[0] >= b.s[1] || b.s[0] >= a.s[1]).toBe(true);
+        }
+      }
+    }
   });
 
   it('writes the panel for a week to come as planned only, and spaces the week numbers', () => {

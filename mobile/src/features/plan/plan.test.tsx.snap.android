@@ -2211,7 +2211,7 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                 importantForAccessibility="no-hide-descendants"
                 style={
                   {
-                    "columnGap": 16,
+                    "columnGap": 12,
                     "flexDirection": "row",
                     "flexWrap": "wrap",
                     "rowGap": 8,

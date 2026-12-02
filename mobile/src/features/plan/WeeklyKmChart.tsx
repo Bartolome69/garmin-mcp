@@ -52,20 +52,32 @@ export function kmChartLayout(model: PlanModel, weeks: BlockWeek[], width: numbe
 
 const flagPath = (x: number, top: number) => `M ${x} ${top} L ${x} ${top + 18} M ${x} ${top} L ${x + 8} ${top} L ${x + 6} ${top + 3} L ${x + 8} ${top + 6} L ${x} ${top + 6}`;
 
-/** Where each flag's name goes: beside its pole, towards the middle, and only when it fits on the chart and clear of another. */
+/** The x span a flag's glyph (pole and pennant, stroke included) takes up, with `cx` its pole. */
+export const flagGlyph = (cx: number): [number, number] => [cx - 1, cx + 9];
+
+/** Where each flag's name goes: beside its pole, towards the middle (or else the other side), and only where the
+ *  whole name fits on the chart clear of every other name and every other flag's glyph (pole and pennant). A name
+ *  that fits nowhere is left out, never cut: its flag stays, and the chart's label says the race in words. */
 export function flagLabels(flags: RaceFlag[], layout: Pick<KmChartLayout, 'bars' | 'width'>): { week: number; x: number; anchor: 'start' | 'end'; label: string }[] {
+  const GAP = 6;
+  const poles = flags.map((f) => layout.bars[f.week - 1]).map((b) => (b ? b.x + b.w / 2 : null));
   const out: { week: number; x: number; anchor: 'start' | 'end'; label: string; from: number; to: number }[] = [];
-  for (const f of [...flags].sort((a, b) => Number(b.goal) - Number(a.goal))) {
-    const bar = layout.bars[f.week - 1];
-    if (!bar) continue;
-    const cx = bar.x + bar.w / 2;
-    const right = cx > layout.width / 2;
+  const order = flags.map((f, i) => ({ f, i })).sort((a, b) => Number(b.f.goal) - Number(a.f.goal));
+  for (const { f, i } of order) {
+    const cx = poles[i];
+    if (cx == null) continue;
     const tw = labelWidth(f.label);
-    const x = right ? cx - 3 : cx + 10;
-    const from = right ? x - tw : x, to = right ? x : x + tw;
-    if (from < 0 || to > layout.width) continue;
-    if (out.some((o) => from < o.to + 6 && to > o.from - 6)) continue;
-    out.push({ week: f.week, x, anchor: right ? 'end' : 'start', label: f.label, from, to });
+    const glyphs = poles.filter((p, j): p is number => j !== i && p != null).map(flagGlyph);
+    const sides: ('end' | 'start')[] = cx > layout.width / 2 ? ['end', 'start'] : ['start', 'end'];
+    for (const anchor of sides) {
+      const x = anchor === 'end' ? cx - 3 : cx + 10;
+      const from = anchor === 'end' ? x - tw : x, to = anchor === 'end' ? x : x + tw;
+      if (from < 0 || to > layout.width) continue;
+      if (out.some((o) => from < o.to + GAP && to > o.from - GAP)) continue;
+      if (glyphs.some(([g0, g1]) => from < g1 + GAP / 2 && to > g0 - GAP / 2)) continue;
+      out.push({ week: f.week, x, anchor, label: f.label, from, to });
+      break;
+    }
   }
   return out.map(({ week, x, anchor, label }) => ({ week, x, anchor, label }));
 }
@@ -144,7 +156,7 @@ export function WeeklyKmChart({ model, weeks, flags, selected, onSelect, label, 
         </Svg>
       </Pressable>
       <View testID="block-legend" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
-        style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 8 }}>
+        style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 8 }}>
         {anyRun ? <Key label="Run"><View style={{ width: 10, height: 8, borderRadius: 2, backgroundColor: colors.text }} /></Key> : null}
         {anyPlanned ? <Key label="Planned"><View style={{ width: 10, height: 8, borderRadius: 2, borderWidth: 1.5, borderColor: colors.muted }} /></Key> : null}
         {anyWas ? <Key label="Was planned"><View style={{ width: 12, height: 2, backgroundColor: colors.text }} /></Key> : null}
