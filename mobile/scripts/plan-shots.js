@@ -6,7 +6,7 @@
 //
 // The page's date is pinned (pin-day.js: Fri 22 Jan 2027, Europe/London), so the same weeks are shown on
 // any day. Dark theme, device scale 2. Week at 390x844. Block at 390 and at 360 wide (the narrow phone,
-// written as `<prefix>-block-20-360.png`), in a 1160 px tall window so the whole tab is on one image.
+// written as `<prefix>-block-20-360.png`), in a 1280 px tall window so the whole tab is on one image.
 // These are web exports with sample data (the browser's system font): not an Android device or an iPhone.
 // The web build draws the Android layout (the FAB); the iOS button is covered by the Jest tests.
 //
@@ -78,8 +78,8 @@ const click = (page, id) => page.locator(`[data-testid="${id}"]`).first().dispat
   if (!process.env.NO_ROUND2) blocks.push(['block-26', '/plan?weeks=26', '2027-01-22'], ['block-garmin-no-phase', '/plan?plan=garmin&weeks=25', '2027-01-22']);
   for (const [name, url, day] of blocks) {
     // The page scrolls inside its own container, so a full-page capture does not reach past the screen: Block is
-    // shot in a tall window (the whole tab on one image), 390 wide and 360 wide.
-    for (const [width, height, suffix] of [[390, 1160, ''], [360, 1160, '-360']]) {
+    // shot in a tall window (the whole tab on one image, down to Change the plan), 390 wide and 360 wide.
+    for (const [width, height, suffix] of [[390, 1280, ''], [360, 1280, '-360']]) {
       page = await open(url, day, width, height);
       await click(page, 'plan-tab-Block');
       await page.waitForSelector('[data-testid="block"]', { timeout: 20000 });
