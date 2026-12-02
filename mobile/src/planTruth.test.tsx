@@ -32,7 +32,7 @@ const FIXTURES = join(__dirname, '..', '..', 'garmin_mcp', 'domain', 'fixtures')
 const fixture = <T,>(name: string) => (JSON.parse(readFileSync(join(FIXTURES, name), 'utf8')) as { cases: T }).cases;
 
 const noop = jest.fn();
-const actions = (): TodayActions => ({ signal: noop, recommended: noop, options: noop, how: noop, askWhy: noop, openSession: noop, refresh: noop });
+const actions = (): TodayActions => ({ signal: noop, options: noop, how: noop, openSession: noop, refresh: noop });
 const wrap = (children: React.ReactNode) => <ThemeProvider><FlagsProvider initial={DEFAULT_FLAGS}>{children}</FlagsProvider></ThemeProvider>;
 
 /** What each surface says about the plan, read from what it draws. */

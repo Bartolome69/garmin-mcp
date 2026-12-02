@@ -1,6 +1,6 @@
 // Today's tidy-up, on iOS and on Android (this suite runs once per platform): one ghost share icon on the
 // next-run card, a week strip whose every day is a whole column (a button, or plain when there is nothing to
-// open), "This week" in full. "Go as planned" in the accent is in today.test.tsx and the snapshot matrix.
+// open), "This week" in full. "See the session" in the accent is in today.test.tsx and the snapshot matrix.
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Platform, StyleSheet } from 'react-native';
@@ -19,7 +19,7 @@ const derived = makeDerived();
 
 const os = Platform.OS;
 const actions = (): TodayActions => ({
-  signal: jest.fn(), recommended: jest.fn(), options: jest.fn(), how: jest.fn(), askWhy: jest.fn(), openSession: jest.fn(), refresh: jest.fn(),
+  signal: jest.fn(), options: jest.fn(), how: jest.fn(), openSession: jest.fn(), refresh: jest.fn(),
   share: jest.fn(), openRun: jest.fn(), openPlanned: jest.fn(),
 });
 
@@ -48,7 +48,7 @@ const nodes = (tree: unknown): Node[] => {
   return out;
 };
 
-// A day with nothing below usual: "Go as planned" is Today's one primary. Today is Fri 27 Nov.
+// A day with nothing below usual. Today is Fri 27 Nov.
 const PUSH_DAY: TodayVM = { ...PERSONA_TODAY, readiness: { ...PERSONA_TODAY.readiness, decision: 'push', word: 'Push',
   recommended: { kind: 'as_planned', label: 'Go as planned' } } };
 
@@ -83,27 +83,29 @@ describe(`The share icon on the next-run card on ${os}`, () => {
     expect(screen.getAllByLabelText(/share/i)).toHaveLength(1);
   });
 
-  it('is ghost: no fill and no border at rest, in the quiet text colour (never accent, never red)', async () => {
+  it('is quiet: no fill and no border at rest, in the quiet text colour (never accent, never red)', async () => {
     for (const scheme of ['dark'] as const) {
       const { toJSON } = await draw(PUSH_DAY, {});
       expect(rest().backgroundColor).toBe('transparent');
       expect(rest().borderWidth).toBeUndefined();
       expect((await held()).backgroundColor).toBe(derived.pressed);
       const drawn = JSON.stringify(nodes(toJSON()).find((n) => n.props?.testID === 'share-run'));
-      expect(drawn).toContain(colors.text2);
+      expect(drawn).toContain(colors.text);
       expect(drawn).not.toContain(colors.accent);
       expect(drawn).not.toContain(colors.dangerFill);
       expect(redMarks(toJSON(), scheme)).toEqual([]);
-      // It doesn't compete: the one primary is still "Go as planned".
+      // It doesn't compete: the one primary is still "See the session".
       expect(accentButtons(toJSON(), scheme)).toBe(1);
       await screen.unmount();
     }
   });
 
-  it('is at least 44 (48 on Android) square, and sits last in the card\'s first row, above the title', async () => {
+  it('is the small icon button (36 drawn) with a 44 (48 on Android) target, last in the card\'s first row, above the title', async () => {
     const { toJSON } = await draw(PUSH_DAY);
-    expect(rest().minWidth).toBeGreaterThanOrEqual(44);
-    expect(rest().minHeight).toBeGreaterThanOrEqual(44);
+    expect(rest().width).toBe(36);
+    const slop = icon().props.hitSlop;
+    expect(rest().width + 2 * slop).toBeGreaterThanOrEqual(44);
+    expect(rest().height + 2 * slop).toBeGreaterThanOrEqual(44);
     expect(smallTargets(toJSON()).filter((s) => s.startsWith('share-run'))).toEqual([]);
     const row = nodes(toJSON()).find((n) => (n.children ?? []).some((c) => typeof c === 'object' && c.props?.testID === 'share-run')) as Node;
     expect(StyleSheet.flatten(row.props.style).flexDirection).toBe('row');
@@ -112,10 +114,9 @@ describe(`The share icon on the next-run card on ${os}`, () => {
     expect(ids.indexOf('share-run')).toBeLessThan(ids.indexOf('session-open'));
   });
 
-  it('is drawn above the title\'s hit slop, so the part of its 44 that hangs below the row is the icon\'s, not the session link\'s', async () => {
+  it('is drawn above the title, so the part of its target that hangs below the row is the icon\'s, not the session link\'s', async () => {
     await draw(PUSH_DAY);
     const title = screen.getByTestId('session-open');
-    expect(title.props.hitSlop?.top ?? 0).toBeGreaterThan(0);
     expect(rest().zIndex ?? 0).toBeGreaterThan(StyleSheet.flatten(title.props.style)?.zIndex ?? 0);
   });
 
@@ -234,8 +235,8 @@ describe(`The week strip on ${os}`, () => {
     expect(smallTargets(toJSON()).filter((s) => s.startsWith('day-'))).toEqual([]);
     const strip = nodes(toJSON()).find((n) => (n.children ?? []).some((c) => typeof c === 'object' && c.props?.testID === 'day-2026-11-23')) as Node;
     const bleed = -(StyleSheet.flatten(strip.props.style).marginHorizontal as number);
-    // 360 - 2 × 16 gutter - 2 × 1 border - 2 × 14 padding = 298 inside the card.
-    expect(298 + 2 * bleed).toBeGreaterThanOrEqual(7 * 44);
+    // 360 - 2 × 20 margin - 2 × 16 card padding = 288 inside the card.
+    expect(288 + 2 * bleed).toBeGreaterThanOrEqual(7 * 44);
   });
 });
 
@@ -250,7 +251,7 @@ describe(`The week card's header on ${os}`, () => {
       expect(StyleSheet.flatten(title.props.style).flexShrink).toBe(0);
       const figures = screen.getByTestId('week-km');
       expect(figures.props.numberOfLines).toBeUndefined();
-      expect(figures).toHaveTextContent('28 of 54 km · 11 active weeks');
+      expect(figures).toHaveTextContent('28 of 54 km');
       const row = nodes(screen.toJSON()).find((n) => (n.children ?? []).some((c) => typeof c === 'object' && c.props?.testID === 'week-heading')) as Node;
       expect(StyleSheet.flatten(row.props.style).flexWrap).toBe('wrap');
       expect(StyleSheet.flatten(row.props.style).alignItems).not.toBe('baseline');

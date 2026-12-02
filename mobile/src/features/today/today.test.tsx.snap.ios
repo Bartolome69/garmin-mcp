@@ -1,14 +1,14 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
-exports[`Today at 200% text on ios stacks the signals, never clamps the Coach line, and has no primary on a back-off day: today-200-ios 1`] = `
+exports[`Today at 200% text on ios stacks the readiness columns and the session's secondary buttons, keeps one primary: today-200-ios 1`] = `
 <RCTScrollView
   contentContainerStyle={
     {
       "alignSelf": "center",
-      "gap": 10,
+      "gap": 16,
       "maxWidth": 680,
       "paddingBottom": 24,
-      "paddingHorizontal": 16,
+      "paddingHorizontal": 20,
       "paddingTop": 8,
       "width": "100%",
     }
@@ -48,8 +48,9 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
         style={
           {
             "alignItems": "baseline",
+            "columnGap": 8,
             "flexDirection": "row",
-            "gap": 8,
+            "flexWrap": "wrap",
             "justifyContent": "space-between",
           }
         }
@@ -69,15 +70,19 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 "color": "#9A9892",
               },
               false,
-              false,
               {
-                "flex": 1,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+              },
+              {
+                "flexShrink": 1,
               },
             ]
           }
           testID="kicker"
         >
-          Fri 27 Nov · Week 4 of 25 · Base
+          Sat 28 Nov · Week 4 of 25 · Base
         </Text>
         <Text
           maxFontSizeMultiplier={2}
@@ -130,8 +135,194 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           ]
         }
       >
-        London in 149 days
+        London in 148 days
       </Text>
+      <Text
+        maxFontSizeMultiplier={2}
+        style={
+          [
+            {
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
+            },
+            {
+              "color": "#C4C2BB",
+            },
+            false,
+            false,
+            undefined,
+          ]
+        }
+        testID="watch-name"
+      >
+        Garmin Forerunner 955
+      </Text>
+    </View>
+    <View
+      accessibilityHint="Opens the run"
+      accessibilityLabel="Done today, 07:15. Easy 6 km, 6.1 km at 5:31 /km. on target"
+      accessibilityRole="button"
+      accessibilityState={
+        {
+          "busy": undefined,
+          "checked": undefined,
+          "disabled": undefined,
+          "expanded": undefined,
+          "selected": undefined,
+        }
+      }
+      accessibilityValue={
+        {
+          "max": undefined,
+          "min": undefined,
+          "now": undefined,
+          "text": undefined,
+        }
+      }
+      accessible={true}
+      collapsable={false}
+      focusable={true}
+      onBlur={[Function]}
+      onClick={[Function]}
+      onFocus={[Function]}
+      onResponderGrant={[Function]}
+      onResponderMove={[Function]}
+      onResponderRelease={[Function]}
+      onResponderTerminate={[Function]}
+      onResponderTerminationRequest={[Function]}
+      onStartShouldSetResponder={[Function]}
+      style={
+        [
+          {
+            "backgroundColor": "#222220",
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
+          },
+          {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "minHeight": 44,
+          },
+          undefined,
+        ]
+      }
+      testID="done-today"
+    >
+      <View
+        accessibilityElementsHidden={true}
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+        style={
+          {
+            "alignItems": "center",
+            "backgroundColor": "#8CC08F",
+            "borderRadius": 14,
+            "height": 28,
+            "justifyContent": "center",
+            "width": 28,
+          }
+        }
+        testID="done-mark-on"
+      >
+        <ViewManagerAdapter_SymbolModule
+          accessible={false}
+          animated={false}
+          colors={[]}
+          importantForAccessibility="no-hide-descendants"
+          name="checkmark"
+          size={18}
+          style={
+            {
+              "height": 18,
+              "width": 18,
+            }
+          }
+          tint={4279637524}
+          tintColor="#161614"
+          type="monochrome"
+        />
+      </View>
+      <View
+        style={
+          {
+            "flex": 1,
+            "gap": 2,
+            "minWidth": 0,
+          }
+        }
+      >
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 1,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              },
+              {
+                "color": "#9A9892",
+              },
+              false,
+              {
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+              },
+              undefined,
+            ]
+          }
+        >
+          Done today · 07:15
+        </Text>
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
+              },
+              {
+                "color": "#F4F3EE",
+              },
+              {
+                "fontWeight": "600",
+              },
+              {
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+              },
+              undefined,
+            ]
+          }
+        >
+          Easy 6 km · 6.1 km at 5:31 /km
+        </Text>
+      </View>
+      <ViewManagerAdapter_SymbolModule
+        accessible={false}
+        animated={false}
+        colors={[]}
+        importantForAccessibility="no-hide-descendants"
+        name="chevron.right"
+        size={16}
+        style={
+          {
+            "height": 16,
+            "width": 16,
+          }
+        }
+        tint={4288321682}
+        tintColor="#9A9892"
+        type="monochrome"
+      />
     </View>
     <View
       style={
@@ -142,12 +333,10 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             "gap": 12,
             "padding": 16,
           },
-          {
-            "gap": 6,
-          },
+          undefined,
         ]
       }
-      testID="readiness"
+      testID="session-card"
     >
       <View
         style={
@@ -156,34 +345,290 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             "columnGap": 12,
             "flexDirection": "row",
             "flexWrap": "wrap",
+            "justifyContent": "space-between",
+            "minHeight": 24,
+            "rowGap": 4,
+          }
+        }
+      >
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 1,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              },
+              {
+                "color": "#9A9892",
+              },
+              false,
+              false,
+              undefined,
+            ]
+          }
+          testID="next-label"
+        >
+          Next · Tomorrow
+        </Text>
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "flexDirection": "row",
+              "flexShrink": 1,
+              "gap": 4,
+            }
+          }
+        >
+          <View
+            style={
+              {
+                "flexShrink": 1,
+              }
+            }
+          >
+            <View
+              accessibilityLabel="On your watch · 20:14"
+              accessible={true}
+              style={
+                {
+                  "alignItems": "center",
+                  "flexDirection": "row",
+                  "gap": 6,
+                  "maxWidth": "100%",
+                }
+              }
+              testID="watch-on_watch"
+            >
+              <ViewManagerAdapter_SymbolModule
+                accessible={false}
+                animated={false}
+                colors={[]}
+                importantForAccessibility="no-hide-descendants"
+                name="watch.analog"
+                size={17}
+                style={
+                  {
+                    "height": 17,
+                    "width": 17,
+                  }
+                }
+                tint={4288321682}
+                tintColor="#9A9892"
+                type="monochrome"
+              />
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
+                      "lineHeight": 16,
+                    },
+                    {
+                      "color": "#C4C2BB",
+                    },
+                    false,
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "flexShrink": 1,
+                      "fontWeight": "500",
+                    },
+                  ]
+                }
+              >
+                On your watch · 20:14
+              </Text>
+            </View>
+          </View>
+          <View
+            accessibilityLabel="Share run"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            hitSlop={4}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              [
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "transparent",
+                  "borderRadius": 18,
+                  "justifyContent": "center",
+                  "minHeight": 36,
+                  "minWidth": 36,
+                },
+                {
+                  "height": 36,
+                  "width": 36,
+                },
+                false,
+                false,
+                {
+                  "marginRight": -8,
+                  "marginVertical": -6,
+                  "zIndex": 1,
+                },
+              ]
+            }
+            testID="share-run"
+          >
+            <ViewManagerAdapter_SymbolModule
+              accessible={false}
+              animated={false}
+              colors={[]}
+              importantForAccessibility="no-hide-descendants"
+              name="square.and.arrow.up"
+              size={18}
+              style={
+                {
+                  "height": 18,
+                  "width": 18,
+                }
+              }
+              tint={4294243310}
+              tintColor="#F4F3EE"
+              type="monochrome"
+            />
+          </View>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "gap": 2,
           }
         }
       >
         <View
-          accessibilityLabel="Garmin readiness 26"
+          accessibilityLabel="Long run"
+          accessibilityRole="text"
           accessible={true}
           style={
             {
               "alignItems": "center",
-              "borderColor": "#9A9892",
-              "borderRadius": 30,
-              "borderWidth": 3.5,
-              "height": 60,
-              "justifyContent": "center",
-              "width": 60,
+              "alignSelf": "flex-start",
+              "flexDirection": "row",
+              "gap": 4,
+              "maxWidth": "100%",
             }
           }
-          testID="readiness-ring"
+          testID="type-long"
         >
           <Text
-            maxFontSizeMultiplier={1.4}
+            maxFontSizeMultiplier={2}
             style={
               [
                 {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
+                },
+                {
+                  "color": "#7FA8E0",
+                },
+                {
+                  "fontWeight": "600",
+                },
+                false,
+                {
+                  "flexShrink": 1,
+                  "fontWeight": "600",
+                },
+              ]
+            }
+          >
+            Long run
+          </Text>
+        </View>
+        <View
+          accessibilityHint="Opens the session"
+          accessibilityLabel="Long run 24 km"
+          accessibilityRole="link"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            {
+              "alignItems": "center",
+              "flexDirection": "row",
+              "gap": 8,
+              "minHeight": 44,
+            }
+          }
+          testID="session-open"
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 28,
+                  "fontWeight": "700",
+                  "letterSpacing": -0.56,
+                  "lineHeight": 32,
                 },
                 {
                   "color": "#F4F3EE",
@@ -195,44 +640,105 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                   ],
                 },
                 {
-                  "fontWeight": "700",
+                  "flex": 1,
                 },
               ]
             }
           >
-            26
+            Long run 24 km
           </Text>
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="chevron.right"
+            size={20}
+            style={
+              {
+                "height": 20,
+                "width": 20,
+              }
+            }
+            tint={4288321682}
+            tintColor="#9A9892"
+            type="monochrome"
+          />
         </View>
+      </View>
+      <View
+        style={
+          {
+            "columnGap": 16,
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "rowGap": 8,
+          }
+        }
+        testID="session-stats"
+      >
         <View
+          accessibilityLabel="Total 24 kilometres"
+          accessible={true}
           style={
             {
-              "flexBasis": 150,
+              "flexBasis": 0,
               "flexGrow": 1,
-              "flexShrink": 1,
+              "minWidth": 96,
             }
           }
+          testID="session-km"
         >
           <Text
             maxFontSizeMultiplier={2}
             style={
               [
                 {
-                  "fontSize": 20,
-                  "fontWeight": "600",
-                  "letterSpacing": -0.2,
-                  "lineHeight": 26,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
-                  "color": "#E8C35F",
+                  "color": "#C4C2BB",
                 },
                 false,
-                false,
+                {
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                },
                 undefined,
               ]
             }
-            testID="readiness-word"
           >
-            Back off
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 20,
+                    "fontWeight": "600",
+                    "letterSpacing": -0.2,
+                    "lineHeight": 26,
+                  },
+                  {
+                    "color": "#F4F3EE",
+                  },
+                  false,
+                  {
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                  },
+                  {
+                    "fontWeight": "700",
+                  },
+                ]
+              }
+            >
+              24
+            </Text>
+             km
           </Text>
           <Text
             maxFontSizeMultiplier={2}
@@ -248,6 +754,39 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                   "color": "#9A9892",
                 },
                 false,
+                false,
+                undefined,
+              ]
+            }
+          >
+            Total
+          </Text>
+        </View>
+        <View
+          accessibilityLabel="Time about 126 minutes"
+          accessible={true}
+          style={
+            {
+              "flexBasis": 0,
+              "flexGrow": 1,
+              "minWidth": 96,
+            }
+          }
+          testID="session-minutes"
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
+                },
+                {
+                  "color": "#C4C2BB",
+                },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -257,31 +796,454 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               ]
             }
           >
-            Garmin readiness 26 · 2 of 3 below usual
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 20,
+                    "fontWeight": "600",
+                    "letterSpacing": -0.2,
+                    "lineHeight": 26,
+                  },
+                  {
+                    "color": "#F4F3EE",
+                  },
+                  false,
+                  {
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                  },
+                  {
+                    "fontWeight": "700",
+                  },
+                ]
+              }
+            >
+              ~126
+            </Text>
+             min
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#9A9892",
+                },
+                false,
+                false,
+                undefined,
+              ]
+            }
+          >
+            Time
           </Text>
         </View>
       </View>
       <View
+        accessibilityLabel="24 km easy"
+        accessibilityRole="image"
+        accessible={true}
         style={
           {
-            "flexDirection": "column",
-            "gap": 8,
+            "gap": 6,
           }
         }
-        testID="signals"
+        testID="workout-bar"
       >
         <View
           style={
             {
-              "backgroundColor": "#222220",
-              "borderRadius": 12,
-              "paddingHorizontal": 14,
-              "paddingVertical": 6,
+              "flexDirection": "row",
+              "gap": 3,
+              "height": 8,
             }
           }
         >
           <View
-            accessibilityLabel="Sleep 4:45, 2h under. Opens details"
+            style={
+              {
+                "backgroundColor": "#8CC08F",
+                "borderRadius": 4,
+                "flexBasis": 0,
+                "flexGrow": 1,
+              }
+            }
+            testID="workout-bar-0"
+          />
+        </View>
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              },
+              {
+                "color": "#9A9892",
+              },
+              false,
+              {
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+              },
+              {
+                "textAlign": "center",
+              },
+            ]
+          }
+        >
+          24 km
+        </Text>
+      </View>
+      <View
+        style={
+          {
+            "gap": 8,
+          }
+        }
+      >
+        <View
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            [
+              {
+                "alignItems": "center",
+                "backgroundColor": "#FF8A3D",
+                "borderColor": "#FF8A3D",
+                "borderRadius": 12,
+                "borderWidth": 1,
+                "flexBasis": "auto",
+                "flexDirection": "row",
+                "flexGrow": 0,
+                "gap": 6,
+                "justifyContent": "center",
+                "minHeight": 48,
+                "opacity": 1,
+                "paddingHorizontal": 18,
+              },
+              undefined,
+            ]
+          }
+          testID="button-See the session"
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
+                },
+                {
+                  "color": "#161614",
+                },
+                {
+                  "fontWeight": "600",
+                },
+                false,
+                {
+                  "textAlign": "center",
+                },
+              ]
+            }
+          >
+            See the session
+          </Text>
+        </View>
+        <View
+          style={
+            {
+              "flexDirection": "column",
+              "gap": 8,
+            }
+          }
+        >
+          <View
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              [
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "transparent",
+                  "borderColor": "#9A9892",
+                  "borderRadius": 12,
+                  "borderWidth": 1,
+                  "flexBasis": "auto",
+                  "flexDirection": "row",
+                  "flexGrow": 0,
+                  "gap": 6,
+                  "justifyContent": "center",
+                  "minHeight": 48,
+                  "opacity": 1,
+                  "paddingHorizontal": 14,
+                },
+                undefined,
+              ]
+            }
+            testID="button-Not feeling 100%"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#F4F3EE",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  {
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Not feeling 100%
+            </Text>
+          </View>
+          <View
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              [
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "transparent",
+                  "borderColor": "#9A9892",
+                  "borderRadius": 12,
+                  "borderWidth": 1,
+                  "flexBasis": "auto",
+                  "flexDirection": "row",
+                  "flexGrow": 0,
+                  "gap": 6,
+                  "justifyContent": "center",
+                  "minHeight": 48,
+                  "opacity": 1,
+                  "paddingHorizontal": 14,
+                },
+                undefined,
+              ]
+            }
+            testID="button-Move"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#F4F3EE",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  {
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Move
+            </Text>
+          </View>
+        </View>
+      </View>
+    </View>
+    <View
+      style={
+        {
+          "gap": 8,
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "alignItems": "baseline",
+            "columnGap": 12,
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "justifyContent": "space-between",
+          }
+        }
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 20,
+                "fontWeight": "600",
+                "letterSpacing": -0.2,
+                "lineHeight": 26,
+              },
+              {
+                "color": "#F4F3EE",
+              },
+              false,
+              false,
+              undefined,
+            ]
+          }
+          testID="readiness-heading"
+        >
+          Readiness
+        </Text>
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              },
+              {
+                "color": "#9A9892",
+              },
+              false,
+              false,
+              undefined,
+            ]
+          }
+        >
+          from Garmin
+        </Text>
+      </View>
+      <View
+        style={
+          {
+            "backgroundColor": "#222220",
+            "borderRadius": 16,
+            "overflow": "hidden",
+          }
+        }
+        testID="readiness"
+      >
+        <View
+          style={
+            {
+              "flexDirection": "column",
+            }
+          }
+          testID="signals"
+        >
+          <View
+            accessibilityHint="Opens details"
+            accessibilityLabel="Garmin readiness 26, Back off. 2 of 3 below usual"
             accessibilityRole="button"
             accessibilityState={
               {
@@ -314,10 +1276,157 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             onStartShouldSetResponder={[Function]}
             style={
               {
-                "flex": undefined,
-                "justifyContent": "center",
+                "backgroundColor": "transparent",
+                "flexBasis": "auto",
+                "flexGrow": 1,
+                "gap": 4,
                 "minHeight": 44,
-                "paddingHorizontal": 2,
+                "minWidth": 44,
+                "paddingHorizontal": 12,
+                "paddingVertical": 14,
+              }
+            }
+            testID="signal-readiness"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#9A9892",
+                  },
+                  false,
+                  false,
+                  undefined,
+                ]
+              }
+            >
+              Readiness
+            </Text>
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#C4C2BB",
+                  },
+                  false,
+                  {
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                  },
+                  undefined,
+                ]
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 28,
+                      "fontWeight": "700",
+                      "letterSpacing": -0.56,
+                      "lineHeight": 32,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                26
+              </Text>
+            </Text>
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#E8C35F",
+                  },
+                  false,
+                  {
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                  },
+                  undefined,
+                ]
+              }
+            >
+              Back off
+            </Text>
+          </View>
+          <View
+            accessibilityHint="Opens details"
+            accessibilityLabel="Sleep 4:45, Score 58"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "backgroundColor": "transparent",
+                "borderTopColor": "#3A3936",
+                "borderTopWidth": 1,
+                "flexBasis": "auto",
+                "flexGrow": 1,
+                "gap": 4,
+                "minHeight": 44,
+                "minWidth": 44,
+                "paddingHorizontal": 12,
+                "paddingVertical": 14,
               }
             }
             testID="signal-sleep"
@@ -353,11 +1462,9 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                     "lineHeight": 22,
                   },
                   {
-                    "color": "#F4F3EE",
+                    "color": "#C4C2BB",
                   },
-                  {
-                    "fontWeight": "600",
-                  },
+                  false,
                   {
                     "fontVariant": [
                       "tabular-nums",
@@ -367,47 +1474,60 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 ]
               }
             >
-              4:45
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 28,
+                      "fontWeight": "700",
+                      "letterSpacing": -0.56,
+                      "lineHeight": 32,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                4:45
+              </Text>
             </Text>
             <Text
               maxFontSizeMultiplier={2}
               style={
                 [
                   {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#E8C35F",
                   },
                   false,
-                  false,
                   {
-                    "fontWeight": "600",
-                    "textDecorationLine": "underline",
-                    "textDecorationStyle": "dotted",
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
                   },
+                  undefined,
                 ]
               }
             >
-              2h under
+              Score 58
             </Text>
           </View>
-        </View>
-        <View
-          style={
-            {
-              "backgroundColor": "#222220",
-              "borderRadius": 12,
-              "paddingHorizontal": 14,
-              "paddingVertical": 6,
-            }
-          }
-        >
           <View
-            accessibilityLabel="HRV 49 ms, below range. Opens details"
+            accessibilityHint="Opens details"
+            accessibilityLabel="Resting HR 44, No HRV status yet"
             accessibilityRole="button"
             accessibilityState={
               {
@@ -440,13 +1560,19 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             onStartShouldSetResponder={[Function]}
             style={
               {
-                "flex": undefined,
-                "justifyContent": "center",
+                "backgroundColor": "transparent",
+                "borderTopColor": "#3A3936",
+                "borderTopWidth": 1,
+                "flexBasis": "auto",
+                "flexGrow": 1,
+                "gap": 4,
                 "minHeight": 44,
-                "paddingHorizontal": 2,
+                "minWidth": 44,
+                "paddingHorizontal": 12,
+                "paddingVertical": 14,
               }
             }
-            testID="signal-hrv"
+            testID="signal-rhr"
           >
             <Text
               maxFontSizeMultiplier={2}
@@ -467,7 +1593,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 ]
               }
             >
-              HRV
+              Resting HR
             </Text>
             <Text
               maxFontSizeMultiplier={2}
@@ -477,645 +1603,6 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                     "fontSize": 15,
                     "fontWeight": "400",
                     "lineHeight": 22,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  {
-                    "fontWeight": "600",
-                  },
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
-                  undefined,
-                ]
-              }
-            >
-              49 ms
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#E8C35F",
-                  },
-                  false,
-                  false,
-                  {
-                    "fontWeight": "600",
-                    "textDecorationLine": "underline",
-                    "textDecorationStyle": "dotted",
-                  },
-                ]
-              }
-            >
-              below range
-            </Text>
-          </View>
-        </View>
-        <View
-          style={
-            {
-              "backgroundColor": "#222220",
-              "borderRadius": 12,
-              "paddingHorizontal": 14,
-              "paddingVertical": 6,
-            }
-          }
-        >
-          <View
-            accessibilityLabel="Load 1.12, in range. Opens details"
-            accessibilityRole="button"
-            accessibilityState={
-              {
-                "busy": undefined,
-                "checked": undefined,
-                "disabled": undefined,
-                "expanded": undefined,
-                "selected": undefined,
-              }
-            }
-            accessibilityValue={
-              {
-                "max": undefined,
-                "min": undefined,
-                "now": undefined,
-                "text": undefined,
-              }
-            }
-            accessible={true}
-            collapsable={false}
-            focusable={true}
-            onBlur={[Function]}
-            onClick={[Function]}
-            onFocus={[Function]}
-            onResponderGrant={[Function]}
-            onResponderMove={[Function]}
-            onResponderRelease={[Function]}
-            onResponderTerminate={[Function]}
-            onResponderTerminationRequest={[Function]}
-            onStartShouldSetResponder={[Function]}
-            style={
-              {
-                "flex": undefined,
-                "justifyContent": "center",
-                "minHeight": 44,
-                "paddingHorizontal": 2,
-              }
-            }
-            testID="signal-load"
-          >
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#9A9892",
-                  },
-                  false,
-                  false,
-                  undefined,
-                ]
-              }
-            >
-              Load
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                [
-                  {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  {
-                    "fontWeight": "600",
-                  },
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
-                  undefined,
-                ]
-              }
-            >
-              1.12
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#8CC08F",
-                  },
-                  false,
-                  false,
-                  {
-                    "fontWeight": "600",
-                    "textDecorationLine": "underline",
-                    "textDecorationStyle": "dotted",
-                  },
-                ]
-              }
-            >
-              in range
-            </Text>
-          </View>
-        </View>
-      </View>
-      <View
-        style={
-          {
-            "gap": 2,
-          }
-        }
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontSize": 15,
-                "fontWeight": "400",
-                "lineHeight": 22,
-              },
-              {
-                "color": "#C4C2BB",
-              },
-              false,
-              false,
-              undefined,
-            ]
-          }
-          testID="coach-line"
-        >
-          Sleep was 2h under your usual and HRV is below your range. The tempo is your only hard day left this week.
-        </Text>
-        <View
-          accessibilityRole="link"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": undefined,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          hitSlop={
-            {
-              "bottom": 14,
-              "top": 14,
-            }
-          }
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
-          style={
-            {
-              "alignSelf": "flex-start",
-              "minWidth": 44,
-            }
-          }
-          testID="ask-why"
-        >
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                false,
-                false,
-                {
-                  "textDecorationLine": "underline",
-                },
-              ]
-            }
-          >
-            Ask why
-          </Text>
-        </View>
-      </View>
-      <View
-        style={
-          {
-            "flexDirection": "column",
-            "gap": 8,
-            "marginTop": 2,
-          }
-        }
-      >
-        <View
-          accessibilityRole="button"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": undefined,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
-          style={
-            [
-              {
-                "alignItems": "center",
-                "backgroundColor": "transparent",
-                "borderColor": "#9A9892",
-                "borderRadius": 12,
-                "borderWidth": 1,
-                "flexBasis": "auto",
-                "flexDirection": "row",
-                "flexGrow": 0,
-                "gap": 6,
-                "justifyContent": "center",
-                "minHeight": 48,
-                "opacity": 1,
-                "paddingHorizontal": 18,
-              },
-              undefined,
-            ]
-          }
-          testID="button-Make it easier"
-        >
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 15,
-                  "fontWeight": "400",
-                  "lineHeight": 22,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                {
-                  "fontWeight": "600",
-                },
-                false,
-                {
-                  "textAlign": "center",
-                },
-              ]
-            }
-          >
-            Make it easier
-          </Text>
-        </View>
-        <View
-          accessibilityRole="button"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": undefined,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
-          style={
-            [
-              {
-                "alignItems": "center",
-                "backgroundColor": "transparent",
-                "borderColor": "#9A9892",
-                "borderRadius": 12,
-                "borderWidth": 1,
-                "flexBasis": "auto",
-                "flexDirection": "row",
-                "flexGrow": 0,
-                "gap": 6,
-                "justifyContent": "center",
-                "minHeight": 48,
-                "opacity": 1,
-                "paddingHorizontal": 18,
-              },
-              undefined,
-            ]
-          }
-          testID="button-Other options"
-        >
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 15,
-                  "fontWeight": "400",
-                  "lineHeight": 22,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                {
-                  "fontWeight": "600",
-                },
-                false,
-                {
-                  "textAlign": "center",
-                },
-              ]
-            }
-          >
-            Other options
-          </Text>
-        </View>
-      </View>
-      <View
-        accessibilityRole="button"
-        accessibilityState={
-          {
-            "busy": undefined,
-            "checked": undefined,
-            "disabled": undefined,
-            "expanded": undefined,
-            "selected": undefined,
-          }
-        }
-        accessibilityValue={
-          {
-            "max": undefined,
-            "min": undefined,
-            "now": undefined,
-            "text": undefined,
-          }
-        }
-        accessible={true}
-        collapsable={false}
-        focusable={true}
-        onBlur={[Function]}
-        onClick={[Function]}
-        onFocus={[Function]}
-        onResponderGrant={[Function]}
-        onResponderMove={[Function]}
-        onResponderRelease={[Function]}
-        onResponderTerminate={[Function]}
-        onResponderTerminationRequest={[Function]}
-        onStartShouldSetResponder={[Function]}
-        style={
-          [
-            {
-              "alignItems": "center",
-              "backgroundColor": "transparent",
-              "borderColor": "#9A9892",
-              "borderRadius": 12,
-              "borderWidth": 1,
-              "flexBasis": "auto",
-              "flexDirection": "row",
-              "flexGrow": 0,
-              "gap": 6,
-              "justifyContent": "center",
-              "minHeight": 48,
-              "opacity": 1,
-              "paddingHorizontal": 18,
-            },
-            undefined,
-          ]
-        }
-        testID="button-How it works"
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontSize": 15,
-                "fontWeight": "400",
-                "lineHeight": 22,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              {
-                "fontWeight": "600",
-              },
-              false,
-              {
-                "textAlign": "center",
-              },
-            ]
-          }
-        >
-          How it works
-        </Text>
-      </View>
-    </View>
-    <View
-      style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderRadius": 16,
-            "gap": 12,
-            "padding": 16,
-          },
-          undefined,
-        ]
-      }
-      testID="session-card"
-    >
-      <View
-        style={
-          {
-            "alignItems": "flex-start",
-            "flexDirection": "row",
-            "gap": 8,
-          }
-        }
-      >
-        <View
-          style={
-            {
-              "alignItems": "center",
-              "flex": 1,
-              "flexDirection": "row",
-              "flexWrap": "wrap",
-              "gap": 8,
-            }
-          }
-        >
-          <View
-            style={
-              {
-                "alignItems": "center",
-                "alignSelf": "flex-start",
-                "backgroundColor": "rgba(244, 243, 238, 0.1)",
-                "borderRadius": 7,
-                "flexDirection": "row",
-                "gap": 6,
-                "minHeight": 24,
-                "paddingLeft": 7,
-                "paddingRight": 9,
-              }
-            }
-          >
-            <View
-              style={
-                {
-                  "backgroundColor": "#F2A35E",
-                  "borderColor": "#9A9892",
-                  "borderRadius": 3,
-                  "borderWidth": 0,
-                  "height": 9,
-                  "width": 9,
-                }
-              }
-            />
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  false,
-                  false,
-                  {
-                    "fontWeight": "600",
-                  },
-                ]
-              }
-            >
-              Tempo
-            </Text>
-          </View>
-          <View
-            accessibilityLabel="On your watch · 20:14"
-            accessible={true}
-            style={
-              {
-                "alignItems": "center",
-                "flexDirection": "row",
-                "gap": 6,
-                "maxWidth": "100%",
-              }
-            }
-            testID="watch-on_watch"
-          >
-            <ViewManagerAdapter_SymbolModule
-              accessible={false}
-              animated={false}
-              colors={[]}
-              importantForAccessibility="no-hide-descendants"
-              name="watch.analog"
-              size={17}
-              style={
-                {
-                  "height": 17,
-                  "width": 17,
-                }
-              }
-              tint={4288321682}
-              tintColor="#9A9892"
-              type="monochrome"
-            />
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
                   },
                   {
                     "color": "#C4C2BB",
@@ -1126,131 +1613,85 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                       "tabular-nums",
                     ],
                   },
-                  {
-                    "flexShrink": 1,
-                    "fontWeight": "500",
-                  },
+                  undefined,
                 ]
               }
             >
-              On your watch · 20:14
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 28,
+                      "fontWeight": "700",
+                      "letterSpacing": -0.56,
+                      "lineHeight": 32,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                44
+              </Text>
+            </Text>
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#9A9892",
+                  },
+                  false,
+                  {
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                  },
+                  undefined,
+                ]
+              }
+            >
+              No HRV status yet
             </Text>
           </View>
         </View>
-        <View
-          accessibilityLabel="Share run"
-          accessibilityRole="button"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": undefined,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
-          style={
-            [
-              {
-                "alignItems": "center",
-                "backgroundColor": "transparent",
-                "borderRadius": 22,
-                "justifyContent": "center",
-                "minHeight": 44,
-                "minWidth": 44,
-              },
-              false,
-              false,
-              false,
-              {
-                "marginRight": -10,
-                "marginVertical": -12,
-                "zIndex": 1,
-              },
-            ]
-          }
-          testID="share-run"
-        >
-          <ViewManagerAdapter_SymbolModule
-            accessible={false}
-            animated={false}
-            colors={[]}
-            importantForAccessibility="no-hide-descendants"
-            name="square.and.arrow.up"
-            size={22}
-            style={
-              {
-                "height": 22,
-                "width": 22,
-              }
-            }
-            tint={4291084987}
-            tintColor="#C4C2BB"
-            type="monochrome"
-          />
-        </View>
       </View>
+    </View>
+    <View
+      style={
+        {
+          "gap": 8,
+        }
+      }
+      testID="week"
+    >
       <View
-        accessibilityHint="Opens the session"
-        accessibilityRole="link"
-        accessibilityState={
+        style={
           {
-            "busy": undefined,
-            "checked": undefined,
-            "disabled": undefined,
-            "expanded": undefined,
-            "selected": undefined,
+            "alignItems": "center",
+            "columnGap": 12,
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "justifyContent": "space-between",
           }
         }
-        accessibilityValue={
-          {
-            "max": undefined,
-            "min": undefined,
-            "now": undefined,
-            "text": undefined,
-          }
-        }
-        accessible={true}
-        collapsable={false}
-        focusable={true}
-        hitSlop={
-          {
-            "bottom": 9,
-            "top": 9,
-          }
-        }
-        onBlur={[Function]}
-        onClick={[Function]}
-        onFocus={[Function]}
-        onResponderGrant={[Function]}
-        onResponderMove={[Function]}
-        onResponderRelease={[Function]}
-        onResponderTerminate={[Function]}
-        onResponderTerminationRequest={[Function]}
-        onStartShouldSetResponder={[Function]}
-        testID="session-open"
       >
         <Text
+          accessibilityRole="header"
           maxFontSizeMultiplier={2}
           style={
             [
@@ -1264,267 +1705,6 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 "color": "#F4F3EE",
               },
               false,
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              undefined,
-            ]
-          }
-        >
-          3 × 2 km at threshold
-        </Text>
-      </View>
-      <Text
-        maxFontSizeMultiplier={2}
-        style={
-          [
-            {
-              "fontSize": 12,
-              "fontWeight": "500",
-              "letterSpacing": 0.24,
-              "lineHeight": 16,
-            },
-            {
-              "color": "#9A9892",
-            },
-            false,
-            {
-              "fontVariant": [
-                "tabular-nums",
-              ],
-            },
-            {
-              "marginTop": -4,
-            },
-          ]
-        }
-      >
-        Today · 10 km · about 52 min · 4:23–4:28 /km
-      </Text>
-      <View
-        style={
-          {
-            "gap": 6,
-          }
-        }
-      >
-        <View
-          accessibilityLabel="Session structure: Warm-up 15 min, 3 × 2 km · 2 min jog, Cool 10"
-          accessibilityRole="image"
-          accessible={true}
-          style={
-            {
-              "borderRadius": 5,
-              "flexDirection": "row",
-              "gap": 3,
-              "height": 10,
-              "overflow": "hidden",
-            }
-          }
-        >
-          <View
-            style={
-              {
-                "backgroundColor": "#3A3936",
-                "borderRadius": 2,
-                "flex": 15,
-                "opacity": 1,
-              }
-            }
-          />
-          <View
-            style={
-              {
-                "backgroundColor": "#F2A35E",
-                "borderRadius": 2,
-                "flex": 9,
-                "opacity": 1,
-              }
-            }
-          />
-          <View
-            style={
-              {
-                "backgroundColor": "#3A3936",
-                "borderRadius": 2,
-                "flex": 2,
-                "opacity": 0.8,
-              }
-            }
-          />
-          <View
-            style={
-              {
-                "backgroundColor": "#F2A35E",
-                "borderRadius": 2,
-                "flex": 9,
-                "opacity": 1,
-              }
-            }
-          />
-          <View
-            style={
-              {
-                "backgroundColor": "#3A3936",
-                "borderRadius": 2,
-                "flex": 2,
-                "opacity": 0.8,
-              }
-            }
-          />
-          <View
-            style={
-              {
-                "backgroundColor": "#F2A35E",
-                "borderRadius": 2,
-                "flex": 9,
-                "opacity": 1,
-              }
-            }
-          />
-          <View
-            style={
-              {
-                "backgroundColor": "#3A3936",
-                "borderRadius": 2,
-                "flex": 10,
-                "opacity": 1,
-              }
-            }
-          />
-        </View>
-        <View
-          accessibilityElementsHidden={true}
-          importantForAccessibility="no-hide-descendants"
-          style={
-            {
-              "flexDirection": "row",
-              "flexWrap": "wrap",
-              "gap": 8,
-              "justifyContent": "space-between",
-            }
-          }
-        >
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                undefined,
-              ]
-            }
-          >
-            Warm-up 15 min
-          </Text>
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                undefined,
-              ]
-            }
-          >
-            3 × 2 km · 2 min jog
-          </Text>
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                undefined,
-              ]
-            }
-          >
-            Cool 10
-          </Text>
-        </View>
-      </View>
-    </View>
-    <View
-      style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderRadius": 16,
-            "gap": 12,
-            "padding": 16,
-          },
-          undefined,
-        ]
-      }
-      testID="week"
-    >
-      <View
-        style={
-          {
-            "alignItems": "center",
-            "columnGap": 8,
-            "flexDirection": "row",
-            "flexWrap": "wrap",
-            "justifyContent": "space-between",
-          }
-        }
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontSize": 15,
-                "fontWeight": "400",
-                "lineHeight": 22,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              {
-                "fontWeight": "600",
-              },
               false,
               {
                 "flexShrink": 0,
@@ -1540,13 +1720,12 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           style={
             [
               {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
-                "color": "#9A9892",
+                "color": "#C4C2BB",
               },
               false,
               {
@@ -1566,426 +1745,166 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             style={
               [
                 {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
-                false,
+                {
+                  "fontWeight": "600",
+                },
                 {
                   "fontVariant": [
                     "tabular-nums",
                   ],
                 },
-                {
-                  "fontWeight": "700",
-                },
+                undefined,
               ]
             }
           >
-            28
+            34
           </Text>
-           of 54 km · 11 active weeks
+           of 54 km
         </Text>
       </View>
       <View
         style={
-          {
-            "flexDirection": "row",
-            "flexWrap": "wrap",
-            "marginHorizontal": -10,
-            "rowGap": 8,
-          }
+          [
+            {
+              "backgroundColor": "#222220",
+              "borderRadius": 16,
+              "gap": 12,
+              "padding": 16,
+            },
+            undefined,
+          ]
         }
-        testID="week-days"
+        testID="week-card"
       >
         <View
-          accessibilityLabel="Monday 23 November, rest day"
-          accessibilityRole="summary"
-          accessible={true}
           style={
             {
-              "alignItems": "center",
-              "backgroundColor": "transparent",
-              "borderRadius": 10,
-              "flexBasis": 44,
-              "flexGrow": 1,
-              "gap": 6,
-              "minHeight": 44,
-              "paddingVertical": 2,
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+              "marginHorizontal": -10,
+              "rowGap": 8,
             }
           }
-          testID="day-2026-11-23"
+          testID="week-days"
         >
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
-            }
-          >
-            M
-          </Text>
           <View
+            accessibilityLabel="Monday 23 November, rest day"
+            accessibilityRole="summary"
+            accessible={true}
             style={
               {
-                "paddingBottom": 2,
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderRadius": 10,
+                "flexBasis": 44,
+                "flexGrow": 1,
+                "gap": 6,
+                "minHeight": 44,
+                "paddingVertical": 2,
               }
             }
+            testID="day-2026-11-23"
           >
             <Text
               maxFontSizeMultiplier={1.5}
               style={
                 [
                   {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
                   },
                   {
-                    "color": "#F4F3EE",
+                    "color": "#9A9892",
                   },
                   false,
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
-                  {
-                    "fontWeight": "600",
-                    "textAlign": "center",
-                  },
+                  false,
+                  undefined,
                 ]
               }
             >
-              23
+              M
             </Text>
-          </View>
-          <View
-            style={
-              {
-                "alignItems": "center",
-                "height": 22,
-                "justifyContent": "center",
-                "width": 22,
-              }
-            }
-            testID="marker-rest"
-          >
             <View
               style={
                 {
-                  "backgroundColor": "#9A9892",
-                  "borderRadius": 2,
-                  "height": 3,
-                  "width": 14,
+                  "paddingBottom": 2,
                 }
               }
-            />
-          </View>
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                {
-                  "fontWeight": "600",
-                  "textAlign": "center",
-                },
-              ]
-            }
-          >
-            Rest
-          </Text>
-        </View>
-        <View
-          accessibilityHint="Opens the run"
-          accessibilityLabel="Tuesday 24 November, Easy, done"
-          accessibilityRole="button"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": undefined,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
-          style={
-            {
-              "alignItems": "center",
-              "backgroundColor": "transparent",
-              "borderRadius": 10,
-              "flexBasis": 44,
-              "flexGrow": 1,
-              "gap": 6,
-              "minHeight": 44,
-              "paddingVertical": 2,
-            }
-          }
-          testID="day-2026-11-24"
-        >
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
-            }
-          >
-            T
-          </Text>
-          <View
-            style={
-              {
-                "paddingBottom": 2,
-              }
-            }
-          >
-            <Text
-              maxFontSizeMultiplier={1.5}
-              style={
-                [
-                  {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  false,
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
-                  {
-                    "fontWeight": "600",
-                    "textAlign": "center",
-                  },
-                ]
-              }
             >
-              24
-            </Text>
-          </View>
-          <View
-            style={
-              {
-                "alignItems": "center",
-                "height": 22,
-                "justifyContent": "center",
-                "width": 22,
-              }
-            }
-            testID="marker-done"
-          >
+              <Text
+                maxFontSizeMultiplier={1.5}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                      "textAlign": "center",
+                    },
+                  ]
+                }
+              >
+                23
+              </Text>
+            </View>
             <View
               style={
                 {
                   "alignItems": "center",
-                  "backgroundColor": "#8CC08F",
-                  "borderRadius": 11,
                   "height": 22,
                   "justifyContent": "center",
                   "width": 22,
                 }
               }
+              testID="marker-rest"
             >
-              <ViewManagerAdapter_SymbolModule
-                accessible={false}
-                animated={false}
-                colors={[]}
-                importantForAccessibility="no-hide-descendants"
-                name="checkmark"
-                size={13}
+              <View
                 style={
                   {
-                    "height": 13,
-                    "width": 13,
+                    "backgroundColor": "#9A9892",
+                    "borderRadius": 2,
+                    "height": 3,
+                    "width": 14,
                   }
                 }
-                tint={4279637524}
-                tintColor="#161614"
-                type="monochrome"
               />
             </View>
-          </View>
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#8CC08F",
-                },
-                false,
-                false,
-                {
-                  "fontWeight": "600",
-                  "textAlign": "center",
-                },
-              ]
-            }
-          >
-            Easy
-          </Text>
-        </View>
-        <View
-          accessibilityHint="Opens the run"
-          accessibilityLabel="Wednesday 25 November, Intervals, done"
-          accessibilityRole="button"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": undefined,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
-          style={
-            {
-              "alignItems": "center",
-              "backgroundColor": "transparent",
-              "borderRadius": 10,
-              "flexBasis": 44,
-              "flexGrow": 1,
-              "gap": 6,
-              "minHeight": 44,
-              "paddingVertical": 2,
-            }
-          }
-          testID="day-2026-11-25"
-        >
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
-            }
-          >
-            W
-          </Text>
-          <View
-            style={
-              {
-                "paddingBottom": 2,
-              }
-            }
-          >
             <Text
               maxFontSizeMultiplier={1.5}
               style={
                 [
                   {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
                   },
                   {
-                    "color": "#F4F3EE",
+                    "color": "#9A9892",
                   },
                   false,
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
+                  false,
                   {
                     "fontWeight": "600",
                     "textAlign": "center",
@@ -1993,169 +1912,169 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 ]
               }
             >
-              25
+              Rest
             </Text>
           </View>
           <View
+            accessibilityHint="Opens the run"
+            accessibilityLabel="Tuesday 24 November, Easy, done"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
             style={
               {
                 "alignItems": "center",
-                "height": 22,
-                "justifyContent": "center",
-                "width": 22,
+                "backgroundColor": "transparent",
+                "borderRadius": 10,
+                "flexBasis": 44,
+                "flexGrow": 1,
+                "gap": 6,
+                "minHeight": 44,
+                "paddingVertical": 2,
               }
             }
-            testID="marker-done"
+            testID="day-2026-11-24"
           >
+            <Text
+              maxFontSizeMultiplier={1.5}
+              style={
+                [
+                  {
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#9A9892",
+                  },
+                  false,
+                  false,
+                  undefined,
+                ]
+              }
+            >
+              T
+            </Text>
+            <View
+              style={
+                {
+                  "paddingBottom": 2,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={1.5}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                      "textAlign": "center",
+                    },
+                  ]
+                }
+              >
+                24
+              </Text>
+            </View>
             <View
               style={
                 {
                   "alignItems": "center",
-                  "backgroundColor": "#F2A35E",
-                  "borderRadius": 11,
                   "height": 22,
                   "justifyContent": "center",
                   "width": 22,
                 }
               }
+              testID="marker-done"
             >
-              <ViewManagerAdapter_SymbolModule
-                accessible={false}
-                animated={false}
-                colors={[]}
-                importantForAccessibility="no-hide-descendants"
-                name="checkmark"
-                size={13}
+              <View
                 style={
                   {
-                    "height": 13,
-                    "width": 13,
+                    "alignItems": "center",
+                    "backgroundColor": "#8CC08F",
+                    "borderRadius": 11,
+                    "height": 22,
+                    "justifyContent": "center",
+                    "width": 22,
                   }
                 }
-                tint={4279637524}
-                tintColor="#161614"
-                type="monochrome"
-              />
+              >
+                <ViewManagerAdapter_SymbolModule
+                  accessible={false}
+                  animated={false}
+                  colors={[]}
+                  importantForAccessibility="no-hide-descendants"
+                  name="checkmark"
+                  size={13}
+                  style={
+                    {
+                      "height": 13,
+                      "width": 13,
+                    }
+                  }
+                  tint={4279637524}
+                  tintColor="#161614"
+                  type="monochrome"
+                />
+              </View>
             </View>
-          </View>
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#F2A35E",
-                },
-                false,
-                false,
-                {
-                  "fontWeight": "600",
-                  "textAlign": "center",
-                },
-              ]
-            }
-          >
-            Qual.
-          </Text>
-        </View>
-        <View
-          accessibilityHint="Opens the run"
-          accessibilityLabel="Thursday 26 November, Easy, done"
-          accessibilityRole="button"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": undefined,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
-          style={
-            {
-              "alignItems": "center",
-              "backgroundColor": "transparent",
-              "borderRadius": 10,
-              "flexBasis": 44,
-              "flexGrow": 1,
-              "gap": 6,
-              "minHeight": 44,
-              "paddingVertical": 2,
-            }
-          }
-          testID="day-2026-11-26"
-        >
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
-            }
-          >
-            T
-          </Text>
-          <View
-            style={
-              {
-                "paddingBottom": 2,
-              }
-            }
-          >
             <Text
               maxFontSizeMultiplier={1.5}
               style={
                 [
                   {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
                   },
                   {
-                    "color": "#F4F3EE",
+                    "color": "#8CC08F",
                   },
                   false,
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
+                  false,
                   {
                     "fontWeight": "600",
                     "textAlign": "center",
@@ -2163,172 +2082,169 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 ]
               }
             >
-              26
+              Easy
             </Text>
           </View>
           <View
+            accessibilityHint="Opens the run"
+            accessibilityLabel="Wednesday 25 November, Intervals, done"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
             style={
               {
                 "alignItems": "center",
-                "height": 22,
-                "justifyContent": "center",
-                "width": 22,
+                "backgroundColor": "transparent",
+                "borderRadius": 10,
+                "flexBasis": 44,
+                "flexGrow": 1,
+                "gap": 6,
+                "minHeight": 44,
+                "paddingVertical": 2,
               }
             }
-            testID="marker-done"
+            testID="day-2026-11-25"
           >
+            <Text
+              maxFontSizeMultiplier={1.5}
+              style={
+                [
+                  {
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#9A9892",
+                  },
+                  false,
+                  false,
+                  undefined,
+                ]
+              }
+            >
+              W
+            </Text>
+            <View
+              style={
+                {
+                  "paddingBottom": 2,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={1.5}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                      "textAlign": "center",
+                    },
+                  ]
+                }
+              >
+                25
+              </Text>
+            </View>
             <View
               style={
                 {
                   "alignItems": "center",
-                  "backgroundColor": "#8CC08F",
-                  "borderRadius": 11,
                   "height": 22,
                   "justifyContent": "center",
                   "width": 22,
                 }
               }
+              testID="marker-done"
             >
-              <ViewManagerAdapter_SymbolModule
-                accessible={false}
-                animated={false}
-                colors={[]}
-                importantForAccessibility="no-hide-descendants"
-                name="checkmark"
-                size={13}
+              <View
                 style={
                   {
-                    "height": 13,
-                    "width": 13,
+                    "alignItems": "center",
+                    "backgroundColor": "#F2A35E",
+                    "borderRadius": 11,
+                    "height": 22,
+                    "justifyContent": "center",
+                    "width": 22,
                   }
                 }
-                tint={4279637524}
-                tintColor="#161614"
-                type="monochrome"
-              />
+              >
+                <ViewManagerAdapter_SymbolModule
+                  accessible={false}
+                  animated={false}
+                  colors={[]}
+                  importantForAccessibility="no-hide-descendants"
+                  name="checkmark"
+                  size={13}
+                  style={
+                    {
+                      "height": 13,
+                      "width": 13,
+                    }
+                  }
+                  tint={4279637524}
+                  tintColor="#161614"
+                  type="monochrome"
+                />
+              </View>
             </View>
-          </View>
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#8CC08F",
-                },
-                false,
-                false,
-                {
-                  "fontWeight": "600",
-                  "textAlign": "center",
-                },
-              ]
-            }
-          >
-            Easy
-          </Text>
-        </View>
-        <View
-          accessibilityHint="Opens the session"
-          accessibilityLabel="Friday 27 November, Tempo, planned, today"
-          accessibilityRole="button"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": undefined,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
-          style={
-            {
-              "alignItems": "center",
-              "backgroundColor": "transparent",
-              "borderRadius": 10,
-              "flexBasis": 44,
-              "flexGrow": 1,
-              "gap": 6,
-              "minHeight": 44,
-              "paddingVertical": 2,
-            }
-          }
-          testID="day-2026-11-27"
-        >
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
-            }
-          >
-            F
-          </Text>
-          <View
-            style={
-              {
-                "borderBottomColor": "#FF8A3D",
-                "borderBottomWidth": 2,
-                "paddingBottom": 0,
-              }
-            }
-            testID="today-date"
-          >
             <Text
               maxFontSizeMultiplier={1.5}
               style={
                 [
                   {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
                   },
                   {
-                    "color": "#F4F3EE",
+                    "color": "#F2A35E",
                   },
                   false,
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
+                  false,
                   {
                     "fontWeight": "600",
                     "textAlign": "center",
@@ -2336,150 +2252,169 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 ]
               }
             >
-              27
+              Qual.
             </Text>
           </View>
           <View
+            accessibilityHint="Opens the run"
+            accessibilityLabel="Thursday 26 November, Easy, done"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
             style={
               {
                 "alignItems": "center",
-                "height": 22,
-                "justifyContent": "center",
-                "width": 22,
+                "backgroundColor": "transparent",
+                "borderRadius": 10,
+                "flexBasis": 44,
+                "flexGrow": 1,
+                "gap": 6,
+                "minHeight": 44,
+                "paddingVertical": 2,
               }
             }
-            testID="marker-next"
+            testID="day-2026-11-26"
           >
+            <Text
+              maxFontSizeMultiplier={1.5}
+              style={
+                [
+                  {
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#9A9892",
+                  },
+                  false,
+                  false,
+                  undefined,
+                ]
+              }
+            >
+              T
+            </Text>
             <View
               style={
                 {
-                  "borderColor": "#F4F3EE",
-                  "borderRadius": 11,
-                  "borderWidth": 2,
+                  "paddingBottom": 2,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={1.5}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                      "textAlign": "center",
+                    },
+                  ]
+                }
+              >
+                26
+              </Text>
+            </View>
+            <View
+              style={
+                {
+                  "alignItems": "center",
                   "height": 22,
+                  "justifyContent": "center",
                   "width": 22,
                 }
               }
-            />
-          </View>
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#F2A35E",
-                },
-                false,
-                false,
-                {
-                  "fontWeight": "600",
-                  "textAlign": "center",
-                },
-              ]
-            }
-          >
-            Qual.
-          </Text>
-        </View>
-        <View
-          accessibilityHint="Opens the session"
-          accessibilityLabel="Saturday 28 November, Strength, planned"
-          accessibilityRole="button"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": undefined,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
-          style={
-            {
-              "alignItems": "center",
-              "backgroundColor": "transparent",
-              "borderRadius": 10,
-              "flexBasis": 44,
-              "flexGrow": 1,
-              "gap": 6,
-              "minHeight": 44,
-              "paddingVertical": 2,
-            }
-          }
-          testID="day-2026-11-28"
-        >
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
-            }
-          >
-            S
-          </Text>
-          <View
-            style={
-              {
-                "paddingBottom": 2,
-              }
-            }
-          >
+              testID="marker-done"
+            >
+              <View
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "#8CC08F",
+                    "borderRadius": 11,
+                    "height": 22,
+                    "justifyContent": "center",
+                    "width": 22,
+                  }
+                }
+              >
+                <ViewManagerAdapter_SymbolModule
+                  accessible={false}
+                  animated={false}
+                  colors={[]}
+                  importantForAccessibility="no-hide-descendants"
+                  name="checkmark"
+                  size={13}
+                  style={
+                    {
+                      "height": 13,
+                      "width": 13,
+                    }
+                  }
+                  tint={4279637524}
+                  tintColor="#161614"
+                  type="monochrome"
+                />
+              </View>
+            </View>
             <Text
               maxFontSizeMultiplier={1.5}
               style={
                 [
                   {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
                   },
                   {
-                    "color": "#F4F3EE",
+                    "color": "#8CC08F",
                   },
                   false,
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
+                  false,
                   {
                     "fontWeight": "600",
                     "textAlign": "center",
@@ -2487,149 +2422,169 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 ]
               }
             >
-              28
+              Easy
             </Text>
           </View>
           <View
+            accessibilityHint="Opens the run"
+            accessibilityLabel="Friday 27 November, Tempo, done"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
             style={
               {
                 "alignItems": "center",
-                "height": 22,
-                "justifyContent": "center",
-                "width": 22,
+                "backgroundColor": "transparent",
+                "borderRadius": 10,
+                "flexBasis": 44,
+                "flexGrow": 1,
+                "gap": 6,
+                "minHeight": 44,
+                "paddingVertical": 2,
               }
             }
-            testID="marker-planned"
-          >
-            <View
-              style={
-                {
-                  "backgroundColor": "#B6A1E0",
-                  "borderRadius": 6,
-                  "height": 12,
-                  "width": 12,
-                }
-              }
-            />
-          </View>
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#B6A1E0",
-                },
-                false,
-                false,
-                {
-                  "fontWeight": "600",
-                  "textAlign": "center",
-                },
-              ]
-            }
-          >
-            Str.
-          </Text>
-        </View>
-        <View
-          accessibilityHint="Opens the session"
-          accessibilityLabel="Sunday 29 November, Long run, planned"
-          accessibilityRole="button"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": undefined,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
-          style={
-            {
-              "alignItems": "center",
-              "backgroundColor": "transparent",
-              "borderRadius": 10,
-              "flexBasis": 44,
-              "flexGrow": 1,
-              "gap": 6,
-              "minHeight": 44,
-              "paddingVertical": 2,
-            }
-          }
-          testID="day-2026-11-29"
-        >
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
-            }
-          >
-            S
-          </Text>
-          <View
-            style={
-              {
-                "paddingBottom": 2,
-              }
-            }
+            testID="day-2026-11-27"
           >
             <Text
               maxFontSizeMultiplier={1.5}
               style={
                 [
                   {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
                   },
                   {
-                    "color": "#F4F3EE",
+                    "color": "#9A9892",
                   },
                   false,
+                  false,
+                  undefined,
+                ]
+              }
+            >
+              F
+            </Text>
+            <View
+              style={
+                {
+                  "paddingBottom": 2,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={1.5}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                      "textAlign": "center",
+                    },
+                  ]
+                }
+              >
+                27
+              </Text>
+            </View>
+            <View
+              style={
+                {
+                  "alignItems": "center",
+                  "height": 22,
+                  "justifyContent": "center",
+                  "width": 22,
+                }
+              }
+              testID="marker-done"
+            >
+              <View
+                style={
                   {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
+                    "alignItems": "center",
+                    "backgroundColor": "#F2A35E",
+                    "borderRadius": 11,
+                    "height": 22,
+                    "justifyContent": "center",
+                    "width": 22,
+                  }
+                }
+              >
+                <ViewManagerAdapter_SymbolModule
+                  accessible={false}
+                  animated={false}
+                  colors={[]}
+                  importantForAccessibility="no-hide-descendants"
+                  name="checkmark"
+                  size={13}
+                  style={
+                    {
+                      "height": 13,
+                      "width": 13,
+                    }
+                  }
+                  tint={4279637524}
+                  tintColor="#161614"
+                  type="monochrome"
+                />
+              </View>
+            </View>
+            <Text
+              maxFontSizeMultiplier={1.5}
+              style={
+                [
+                  {
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
                   },
+                  {
+                    "color": "#F2A35E",
+                  },
+                  false,
+                  false,
                   {
                     "fontWeight": "600",
                     "textAlign": "center",
@@ -2637,56 +2592,355 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 ]
               }
             >
-              29
+              Qual.
             </Text>
           </View>
           <View
+            accessibilityHint="Opens the run"
+            accessibilityLabel="Saturday 28 November, Easy, done, today"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
             style={
               {
                 "alignItems": "center",
-                "height": 22,
-                "justifyContent": "center",
-                "width": 22,
+                "backgroundColor": "transparent",
+                "borderRadius": 10,
+                "flexBasis": 44,
+                "flexGrow": 1,
+                "gap": 6,
+                "minHeight": 44,
+                "paddingVertical": 2,
               }
             }
-            testID="marker-planned"
+            testID="day-2026-11-28"
           >
+            <Text
+              maxFontSizeMultiplier={1.5}
+              style={
+                [
+                  {
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#9A9892",
+                  },
+                  false,
+                  false,
+                  undefined,
+                ]
+              }
+            >
+              S
+            </Text>
             <View
               style={
                 {
-                  "backgroundColor": "#7FA8E0",
-                  "borderRadius": 6,
-                  "height": 12,
-                  "width": 12,
+                  "borderBottomColor": "#FF8A3D",
+                  "borderBottomWidth": 2,
+                  "paddingBottom": 0,
                 }
               }
-            />
+              testID="today-date"
+            >
+              <Text
+                maxFontSizeMultiplier={1.5}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                      "textAlign": "center",
+                    },
+                  ]
+                }
+              >
+                28
+              </Text>
+            </View>
+            <View
+              style={
+                {
+                  "alignItems": "center",
+                  "height": 22,
+                  "justifyContent": "center",
+                  "width": 22,
+                }
+              }
+              testID="marker-done"
+            >
+              <View
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "#8CC08F",
+                    "borderRadius": 11,
+                    "height": 22,
+                    "justifyContent": "center",
+                    "width": 22,
+                  }
+                }
+              >
+                <ViewManagerAdapter_SymbolModule
+                  accessible={false}
+                  animated={false}
+                  colors={[]}
+                  importantForAccessibility="no-hide-descendants"
+                  name="checkmark"
+                  size={13}
+                  style={
+                    {
+                      "height": 13,
+                      "width": 13,
+                    }
+                  }
+                  tint={4279637524}
+                  tintColor="#161614"
+                  type="monochrome"
+                />
+              </View>
+            </View>
+            <Text
+              maxFontSizeMultiplier={1.5}
+              style={
+                [
+                  {
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#8CC08F",
+                  },
+                  false,
+                  false,
+                  {
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Easy
+            </Text>
           </View>
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#7FA8E0",
-                },
-                false,
-                false,
-                {
-                  "fontWeight": "600",
-                  "textAlign": "center",
-                },
-              ]
+          <View
+            accessibilityHint="Opens the session"
+            accessibilityLabel="Sunday 29 November, Long run, planned"
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
             }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderRadius": 10,
+                "flexBasis": 44,
+                "flexGrow": 1,
+                "gap": 6,
+                "minHeight": 44,
+                "paddingVertical": 2,
+              }
+            }
+            testID="day-2026-11-29"
           >
-            Long
-          </Text>
+            <Text
+              maxFontSizeMultiplier={1.5}
+              style={
+                [
+                  {
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#9A9892",
+                  },
+                  false,
+                  false,
+                  undefined,
+                ]
+              }
+            >
+              S
+            </Text>
+            <View
+              style={
+                {
+                  "paddingBottom": 2,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={1.5}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "fontWeight": "600",
+                      "textAlign": "center",
+                    },
+                  ]
+                }
+              >
+                29
+              </Text>
+            </View>
+            <View
+              style={
+                {
+                  "alignItems": "center",
+                  "height": 22,
+                  "justifyContent": "center",
+                  "width": 22,
+                }
+              }
+              testID="marker-next"
+            >
+              <View
+                style={
+                  {
+                    "borderColor": "#F4F3EE",
+                    "borderRadius": 11,
+                    "borderWidth": 2,
+                    "height": 22,
+                    "width": 22,
+                  }
+                }
+              />
+            </View>
+            <Text
+              maxFontSizeMultiplier={1.5}
+              style={
+                [
+                  {
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#7FA8E0",
+                  },
+                  false,
+                  false,
+                  {
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Long
+            </Text>
+          </View>
         </View>
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
+              },
+              {
+                "color": "#F4F3EE",
+              },
+              false,
+              false,
+              undefined,
+            ]
+          }
+          testID="week-summary"
+        >
+          Two hard days and a long run on Sunday. Rest on Monday.
+        </Text>
       </View>
     </View>
   </View>

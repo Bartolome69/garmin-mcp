@@ -10,7 +10,7 @@ export const SAMPLE_READINESS: Readiness = {
   summary: '2 of 3 below usual',
   recommended: { kind: 'easier', label: 'Make it easier' },
   signals: [
-    { key: 'sleep', label: 'Sleep', value: '4:45', note: '2h under', status: 'low',
+    { key: 'sleep', label: 'Sleep', value: '4:45', note: '2h under', status: 'low', score: 61,
       sheet: { headline: 'Sleep · 4:45', badge: '2h under your usual', series: [7.3, 7.6, 7.1, 7.8, 6.9, 7.4, 7.5, 7.2, 6.8, 7.6, 7.0, 6.1, 5.4, 4.75],
         band: null, line: 7.25, rangeLabel: 'Your usual 7:15', lastLabel: 'Last night 4:45 · 2h under',
         explanation: 'From your watch overnight. Daash compares last night with your own last 28 nights, not a population average.' } },

@@ -96,6 +96,8 @@ describe('1. Today "Make it easier" → confirm → on your watch', () => {
   it('proposes the easier day, lists exactly what changes, sends it, and follows it to the watch', async () => {
     const g = garmin();
     await renderRouter(app(g), { initialUrl: '/today' });
+    // Not feeling 100% opens the other ways to spend the day; on a back-off day Make it easier is its primary.
+    await press('button-Not feeling 100%');
     await press('button-Make it easier');
 
     expect(await screen.findByTestId('diff-kicker')).toHaveTextContent('Make it easier · today');
@@ -270,6 +272,7 @@ describe('5. Each change of a send is said once', () => {
     await renderRouter(app(g), { initialUrl: '/today' });
     const a = said();
     try {
+      await press('button-Not feeling 100%');
       await press('button-Make it easier');
       await press('button-Review watch changes');
       await press('button-Confirm and send 1 change');

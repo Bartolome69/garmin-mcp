@@ -66,3 +66,38 @@ export const PERSONA_TODAY_COACH: TodayVM = {
   readiness: { ...PERSONA_TODAY.readiness,
     coachLine: 'Sleep was 2h under your usual and HRV is below your range. The tempo is your only hard day left this week.' },
 };
+
+// The design's typed placeholders, filled with invented values (today's server sends none of them): the watch's
+// name, the session's distance and time, Garmin's sleep score, a resting heart rate column, the week's line, and a
+// run done this morning, on target or slightly off. Sat 28 Nov: the morning's easy run is done, the long run is next.
+const RHR = {
+  key: 'rhr' as const, label: 'Resting HR', value: '44', note: 'No HRV status yet', status: 'usual' as const,
+  sheet: { headline: 'Resting HR · 44', badge: 'In range', series: [45, 44, 46, 45, 44, 45, 44, 46, 45, 44, 45, 44, 45, 44],
+    band: [42, 48] as [number, number], line: null, rangeLabel: 'Your range 42–48', lastLabel: 'Last night 44 · in range',
+    explanation: 'Your lowest heart rate overnight, against your own last 60 days.' },
+};
+
+export const PERSONA_TODAY_FULL: TodayVM = {
+  ...PERSONA_TODAY,
+  date: '2026-11-28',
+  kicker: ['Sat 28 Nov', 'Week 4 of 25'],
+  title: 'London in 148 days',
+  watch: { name: 'Garmin Forerunner 955' },
+  readiness: { ...PERSONA_TODAY.readiness,
+    signals: [{ ...PERSONA_TODAY.readiness.signals[0], score: 58 }, PERSONA_TODAY.readiness.signals[1], PERSONA_TODAY.readiness.signals[2], RHR] },
+  session: {
+    id: '2026-11-29-long', date: '2026-11-29', type: 'long', typeLabel: 'Long run', title: 'Long run 24 km',
+    meta: 'Sun · 24 km · about 2 h 6 min', structure: [{ part: 'easy', weight: 1 }], legend: ['24 km easy'],
+    watch: { state: 'on_watch', at: '20:14' }, km: 24, minutes: 126,
+  },
+  week: { ...PERSONA_TODAY.week, doneKm: 34, summary: 'Two hard days and a long run on Sunday. Rest on Monday.',
+    days: PERSONA_TODAY.week.days.map((d) => (d.date === '2026-11-27' ? { ...d, status: 'done' as const, runId: '2026-11-27-tempo', today: false }
+      : d.date === '2026-11-28' ? { ...d, type: 'easy' as const, label: 'Easy', status: 'done' as const, runId: '2026-11-28-easy', today: true } : d)) },
+  done: { runId: '2026-11-28-easy', time: '07:15', title: 'Easy 6 km', summary: '6.1 km at 5:31 /km', status: 'on_target' },
+};
+
+/** The same morning, the easy run a little off. */
+export const PERSONA_TODAY_OFF: TodayVM = {
+  ...PERSONA_TODAY_FULL,
+  done: { ...PERSONA_TODAY_FULL.done!, summary: '6.1 km at 5:02 /km', status: 'slightly_off', note: 'quicker than easy, HR above 145' },
+};

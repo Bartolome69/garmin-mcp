@@ -31,7 +31,7 @@ export default function TodayLayout() {
         headerTitleStyle: { color: colors.text },
         contentStyle: { backgroundColor: colors.bg },
       }}>
-        <Stack.Screen name="index" options={{ title: 'Today', headerShown: Platform.OS === 'android' }} />
+        <Stack.Screen name="index" options={{ title: 'Today', headerShown: false }} />
         <Stack.Screen name="readiness" options={sheet} />
         <Stack.Screen name="options" options={sheet} />
         <Stack.Screen name="new-week" options={{ title: 'New week', headerShown: true, headerBackTitle: 'Today' }} />

@@ -151,14 +151,15 @@ async function sendWeekOne() {
 }
 
 export const SCREENS: ScreenCase[] = [
-  // The persona's day is a back-off day: "Make it easier" is tonal, so Today has no primary (milestone 14).
-  { name: 'Today', route: '(tabs)/today/index', url: '/today', id: 'today' },
-  // A day to go (an easy run today, nothing below usual): "Go as planned" is the accent, Today's one primary; the share icon, the quiet one, is not.
-  { name: 'Today · go as planned', route: '(tabs)/today/index', url: '/today', id: 'today', day: '2027-01-20', primary: 'accent' },
+  // The sample's day (an intervals day): the next session's "See the session" is Today's one primary (the share icon, the quiet one, is not).
+  { name: 'Today', route: '(tabs)/today/index', url: '/today', id: 'today', primary: 'accent' },
+  // An easy day of the sample plan: the easy run is done this morning (Done today, on target), Friday's session is next.
+  { name: 'Today · done this morning', route: '(tabs)/today/index', url: '/today', id: 'done-today', day: '2027-01-20', primary: 'accent' },
   // Week 1 of the plan is next week: Today says so and offers this week's sessions (the sample on Mon 30 Nov 2026).
-  { name: 'Today · plan starts later', route: '(tabs)/today/index', url: '/today', id: 'plan-start', day: '2026-11-30' },   // nothing is planned that Monday: no "Go as planned", so no primary
+  { name: 'Today · plan starts later', route: '(tabs)/today/index', url: '/today', id: 'plan-start', day: '2026-11-30' },   // nothing is planned that Monday: no session, so no primary
   { name: 'Readiness sheet', route: '(tabs)/today/readiness', url: '/today/readiness?signal=sleep', id: 'readiness-sheet', sheet: true },
-  { name: 'Other options', route: '(tabs)/today/options', url: '/today/options', id: 'options-sheet', sheet: true },
+  // Not feeling 100%: on the sample's back-off day "Make it easier" is the sheet's one primary.
+  { name: 'Other options', route: '(tabs)/today/options', url: '/today/options', id: 'options-sheet', sheet: true, primary: 'accent' },
   // Progress: the tab's shell (the race estimate, fitness and volume come with their screens).
   { name: 'Progress', route: '(tabs)/progress/index', url: '/progress', id: 'progress-screen' },
   { name: 'Plan · Week', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', primary: 'accent' },

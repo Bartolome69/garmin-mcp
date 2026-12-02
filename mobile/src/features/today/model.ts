@@ -1,12 +1,13 @@
 // Today's view model (build prompt, section 5.1): what the server sends, already
 // worked out by the engines (garmin_mcp/domain/), with the words to show. The app
 // draws it and never recomputes a number, so Coach on and off read the same numbers.
+import { addDays, DAYS, weekday } from '../../domain/format';
 import type { RevealSession } from '../onboarding/model';
 import { planModel, weekLabel } from '../plan/planModel';
 import type { PlanSummary } from '../plan/summary';
 
 export type Decision = 'push' | 'hold' | 'back_off';
-export type SignalKey = 'sleep' | 'hrv' | 'load';
+export type SignalKey = 'sleep' | 'hrv' | 'load' | 'rhr';
 export type SessionType = 'easy' | 'recovery' | 'tempo' | 'intervals' | 'long' | 'race' | 'strength' | 'rest' | 'other';
 export type WatchState = 'not_sent' | 'confirming' | 'sending' | 'on_watch' | 'changed_pending_sync' | 'failed';
 
@@ -16,6 +17,8 @@ export type Signal = {
   value: string | null;          // "4:45", "49 ms", "1.12"; null when missing
   note: string;                  // "2h under", "below range", "in range", "missing"
   status: 'low' | 'usual' | 'missing';
+  /** Typed placeholder: Garmin's own score for the signal (sleep score), shown as "Score 61" in place of the note. Absent from today's server. */
+  score?: number | null;
   sheet: {
     headline: string;            // "HRV · 49 ms"
     badge: string;               // "Below your range"
@@ -50,6 +53,23 @@ export type TodaySession = {
   structure: StructurePart[];
   legend: string[];              // ["Warm-up 15 min", "3 × 2 km · 2 min jog", "Cool 10"]
   watch: { state: WatchState; at: string | null };
+  /** Typed placeholders: the session's distance and time, for the card's two numbers (hidden when absent; meta is never parsed). */
+  km?: number | null;
+  minutes?: number | null;
+};
+
+/**
+ * Typed placeholder: a run recorded today, for the Done today card (hidden when absent; today's server
+ * doesn't send it). The words are the server's; the status picks the mark (check, or an up arrow) and its word.
+ */
+export type DoneToday = {
+  runId: string;
+  time: string;                  // "06:40"
+  title: string;                 // "Easy run 8 km"
+  summary: string;               // "8.0 km at 5:20 /km"
+  status: 'on_target' | 'slightly_off';
+  /** With slightly_off: what was off ("quicker than easy, HR above 140"). */
+  note?: string | null;
 };
 
 export type WeekDay = {
@@ -64,7 +84,7 @@ export type WeekDay = {
   runId?: string | null;
 };
 
-export type TodayOption = { kind: 'as_planned' | 'swap' | 'rest'; title: string; sub: string };
+export type TodayOption = { kind: 'as_planned' | 'easier' | 'swap' | 'rest'; title: string; sub: string };
 
 export type TodayVM = {
   date: string;
@@ -72,8 +92,14 @@ export type TodayVM = {
   title: string;                 // "London in 149 days"
   readiness: Readiness;
   session: TodaySession | null;
-  week: { doneKm: number; plannedKm: number; activeWeeks: number; days: WeekDay[] };
+  week: { doneKm: number; plannedKm: number; activeWeeks: number; days: WeekDay[];
+    /** Typed placeholder: one line about the week's shape, under the strip (hidden when absent). */
+    summary?: string | null };
   options: TodayOption[];
+  /** Typed placeholder: a run recorded today (the Done today card). */
+  done?: DoneToday | null;
+  /** Typed placeholder: the watch's name, under the title (hidden when unknown, never invented). */
+  watch?: { name: string } | null;
   /** The plan in one object, the same as on Plan and the reveal. Absent from an older server. */
   plan?: PlanSummary | null;
   /**
@@ -107,8 +133,22 @@ export function numbersOf(vm: TodayVM): unknown[] {
   const r = vm.readiness;
   return [
     vm.title, vm.kicker, r.decision, r.garminScore, r.summary,
-    r.signals.map((s) => [s.key, s.value, s.note, s.status, s.sheet.series, s.sheet.band, s.sheet.line]),
-    vm.session && [vm.session.title, vm.session.meta, vm.session.structure, vm.session.watch],
+    r.signals.map((s) => [s.key, s.value, s.note, s.status, s.score, s.sheet.series, s.sheet.band, s.sheet.line]),
+    vm.session && [vm.session.title, vm.session.meta, vm.session.structure, vm.session.watch, vm.session.km, vm.session.minutes],
+    vm.done && [vm.done.time, vm.done.summary, vm.done.status],
     vm.week.doneKm, vm.week.plannedKm, vm.week.activeWeeks, vm.week.days.map((d) => [d.date, d.type, d.status]),
   ];
+}
+
+/** The three readiness columns' signals: Sleep, then Resting HR when the server sends it, else HRV, else Load. */
+export function columnSignals(r: Readiness): { sleep: Signal | null; third: Signal | null } {
+  const by = (k: SignalKey) => r.signals.find((s) => s.key === k) ?? null;
+  return { sleep: by('sleep'), third: by('rhr') ?? by('hrv') ?? by('load') };
+}
+
+/** The next session's caps label: "Next · Today", "Next · Tomorrow", or its weekday ("Next · Fri"). */
+export function nextLabel(session: { date: string }, today: string): string {
+  if (session.date === today) return 'Next · Today';
+  if (session.date === addDays(today, 1)) return 'Next · Tomorrow';
+  return `Next · ${DAYS[weekday(session.date)]}`;
 }
