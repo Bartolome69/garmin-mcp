@@ -1,7 +1,7 @@
 // The Coach end to end (build prompt, sections 5.10 and 5.11, milestone 11), over the
 // real routes, the real watch queue and a scripted Coach with the pilot's API shape:
 //
-//   1. Ask, watch the reply stream in, with its source chips (words only, no chart)
+//   1. Ask, watch the reply stream in, as words only (no source chips, no chart)
 //   2. From a run: the question carries the run's tag, and the reply its rep numbers
 //   3. A proposal goes through the shared diff and the watch confirm, and nothing before
 //   4. "Not now" declines it on the server; nothing reaches the watch
@@ -131,7 +131,7 @@ const lastReply = () => screen.getAllByTestId(/^coach-reply-/).at(-1)!;
 const nowS = () => Math.floor(Date.now() / 1000);
 
 describe('1. Ask', () => {
-  it('the reply streams in, then shows its words and source chips, and no chart', async () => {
+  it('the reply streams in, then shows its words: no source chips, no chart', async () => {
     const fake = new FakeCoach({ hold: true });
     await openCoach(fake);
     expect(await screen.findByTestId('coach-empty')).toBeTruthy();
@@ -149,7 +149,7 @@ describe('1. Ask', () => {
     // The reason first (what the data shows), the choice last; no "Your call." opener.
     expect(reply.getByText('HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Sleep was 4:45, 2h under your usual. ' + readinessChoice())).toBeTruthy();
     expect(reply.queryByLabelText(/^HRV, last 7 nights/)).toBeNull();
-    expect(reply.getByLabelText('Sources: Readiness · Garmin, Sleep · Garmin')).toBeTruthy();
+    expect(reply.queryByLabelText(/^Sources:/)).toBeNull();
     expect(fake.sent).toEqual([{ text: 'Should I still do the tempo?', starter: false, context: null }]);
   });
   it('Stop ends a reply that is streaming: what was written stays, marked stopped, and Send is back', async () => {
@@ -406,7 +406,7 @@ describe('7. A reply that fails part way', () => {
     await openCoach(fake);
     await ask('How’s my week?');
     const reply = within(lastReply());
-    expect(reply.getByTestId(/^reply-error-/)).toHaveTextContent('The Coach isn’t answering right now. Try again in a minute.');
+    expect(reply.getByTestId(/^reply-error-/)).toHaveTextContent('The coach isn’t answering right now. Try again in a minute.');
     // The words so far: the first sentence, where in the plan this is (the plan model's words).
     expect(reply.getByText('Week 4 of 25, Base.')).toBeTruthy();
     await fireEvent.press(reply.getByTestId('button-Try again'));
@@ -474,7 +474,7 @@ describe('9. The ⋯ menu', () => {
     const fake = new FakeCoach({ messages: thread });
     await openCoach(fake);
     await fireEvent.press(await screen.findByTestId('coach-more'));
-    expect(await screen.findByTestId('coach-menu')).toHaveTextContent(/5 things the Coach keeps in mind/);
+    expect(await screen.findByTestId('coach-menu')).toHaveTextContent(/5 things the coach keeps in mind/);
     await fireEvent.press(screen.getByTestId('menu-search'));
     await fireEvent.changeText(await screen.findByTestId('coach-search-input'), 'tempo');
     expect(screen.getByTestId('question-3')).toBeTruthy();

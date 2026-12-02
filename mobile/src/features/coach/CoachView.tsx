@@ -1,42 +1,43 @@
-// The Coach tab (build prompt, sections 2 and 5.10; boards P3-Coach-conv, -menu,
-// -fromrun, P1-Coach-confirm, CoachEmpty/Error/Offline/Streaming): one
-// conversation. Older days collapse; a question asked from Today, a run or a session
-// carries its tag; replies are prose with source chips (words only, no charts); a proposed change is a
-// card that opens the shared diff and the watch confirm. Prompt chips sit docked above
-// the composer, never over the thread: they wrap onto as many lines as they need (a long
-// one wraps inside its chip), so none is cut off at the screen's edge. Over a conversation
-// they keep to three rows and scroll for the rest; they step aside while the keyboard is
-// up or there are words in the composer. The Coach has no hue: a muted label, serif
-// prose and a neutral send button. The screen's one accent fill is the newest
-// proposal's "Review" button, and it loses it behind a sheet.
+// The Coach tab (design N08): one conversation under an in-content header (the caps label
+// "Pilot · only you can see this", the 28 title "Coach", a secondary "New conversation" pill and a
+// small More button for search, filter, memory and clear). Messages are words only: the coach's
+// replies are plain 15 pt text on the background (no card, no border, no chart, no source chips),
+// the runner's own words a bordered bubble on the right. When a reply is about a run or a session,
+// a plain link under it opens Run detail or Session detail. Thumbs are plain 44 pt icons. A proposed
+// change keeps its behaviour (the shared diff, the watch confirm) but is drawn as words and text
+// links: Send is the screen's one primary, so Review is never a fill. Starter chips (secondary
+// pills) show only on an empty conversation, docked above the composer; they wrap, never cut off.
 //
 // The keyboard (milestone 12): the screen never moves. The header stays, the thread
 // (a virtualised list) shrinks and stays on the newest message, the composer sits on
 // the keyboard, and the tab bar hides while it's up. Each message row is memoised, so a
 // streamed token redraws only the reply it belongs to.
-import { memo, useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { memo, useCallback, useContext, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import type { FailureKind } from '../../data/resource';
 import type { GuardKind } from '../../domain/replyGuard';
+import { layout, tones } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
+import { IconButton } from '../../ui/IconButton';
 import { keyboardOverlap, useKeyboard } from '../../ui/keyboard';
 import { useRenderCount, useStableActions } from '../../ui/hooks';
 import { useAnnounce } from '../../ui/motion';
+import { READABLE } from '../../ui/Screen';
 import { FailureBanner } from '../../ui/StateViews';
 import { WatchStatus } from '../../ui/session/WatchStatus';
 import { TYPE_TOKEN } from '../../ui/session/types';
 import { Text } from '../../ui/Text';
+import { TextLink } from '../../ui/TextLink';
 import type { WatchState } from '../today/model';
 import type { DiffSession, Proposal } from '../watch/model';
 import { MEDICAL } from '../watch/proposals';
-import { inPlanFor, type CoachMessage, type ContextTag, type ThreadRow } from './model';
-import { READABLE } from '../../ui/Screen';
-import { tones } from '../../theme/calm';
+import { inPlanFor, type CoachLink, type CoachMessage, type ContextTag, type ThreadRow } from './model';
 
-/** Where a proposal card stands: still to review, or following its watch operations. */
+/** Where a proposal stands: still to review, or following its watch operations. */
 export type CardState = {
   proposal: Proposal | null;          // staged on the phone, when it could be worked out
   canReview: boolean;                 // it can open the shared diff (the server said how)
@@ -61,6 +62,12 @@ export type CoachActions = {
   retryLoad: () => void;
   endSearch: () => void;
   clearFilter: () => void;
+  /** A link under a reply: Run detail or Session detail. */
+  openLink: (link: CoachLink) => void;
+  /** The header's "New conversation" pill (the clear confirm, which asks first). */
+  newConversation: () => void;
+  /** The header's More button: search, filter, memory, clear. */
+  more: () => void;
 };
 
 export function flagWords(flags: GuardKind[]): string | null {
@@ -70,39 +77,26 @@ export function flagWords(flags: GuardKind[]): string | null {
 }
 
 function Tag({ tag }: { tag: ContextTag }) {
-  const { derived } = useTheme();
+  const { colors } = useTheme();
   return (
     <View testID="context-tag" accessible accessibilityLabel={tag.label}
       style={{ alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28, paddingHorizontal: 10, paddingVertical: 4,
-        borderRadius: 999, backgroundColor: derived.band }}>
+        borderRadius: 999, borderWidth: 1, borderColor: colors.line }}>
       <Icon name="link" tone="muted" />
       <Text variant="t12" tone="muted" numeric style={{ flexShrink: 1 }}>{tag.label}</Text>
     </View>
   );
 }
 
-function Sources({ list }: { list: string[] }) {
-  const { colors } = useTheme();
-  if (!list.length) return null;
-  return (
-    <View testID="sources" accessible accessibilityLabel={`Sources: ${list.join(', ')}`} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-      {list.map((s) => (
-        <View key={s} style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 }}>
-          <Text variant="t12" tone="muted">{s}</Text>
-        </View>
-      ))}
-    </View>
-  );
-}
-
+/** Thumbs: plain 44 pt icons, no ring; the chosen one is drawn in the text colour on a quiet tile. */
 function Thumb({ up, on, onPress }: { up: boolean; on: boolean; onPress: () => void }) {
-  const { colors, derived } = useTheme();
+  const { derived } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={up ? 'Helpful' : 'Not helpful'} accessibilityState={{ selected: on }}
-      testID={up ? 'thumb-up' : 'thumb-down'} onPress={onPress} hitSlop={(MIN_TOUCH - 34) / 2}
-      style={{ width: 34, height: 34, borderRadius: 999, borderWidth: 1, borderColor: on ? colors.text : colors.line,
-        backgroundColor: on ? derived.band : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={up ? 'thumbUp' : 'thumbDown'} tone={on ? 'text' : 'muted'} />
+      testID={up ? 'thumb-up' : 'thumb-down'} onPress={onPress}
+      style={{ width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: MIN_TOUCH / 2, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: on ? derived.band : 'transparent' }}>
+      <Icon name={up ? 'thumbUp' : 'thumbDown'} tone={on ? 'text' : 'text2'} />
     </Pressable>
   );
 }
@@ -111,29 +105,35 @@ const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: Co
   const { colors } = useTheme();
   const streaming = m.status === 'streaming';
   const note = flagWords(m.flags ?? []);
+  const links = streaming ? [] : m.links ?? [];
   useRenderCount(`coach-row:${m.id}`);
   // Said once it's finished, not token by token (a live region on the text would read every word as it lands).
-  useAnnounce(!streaming && m.text ? `The Coach: ${m.text}` : null);
+  useAnnounce(!streaming && m.text ? `The coach: ${m.text}` : null);
   return (
-    <View testID={`coach-reply-${m.id}`}
-      style={{ alignSelf: 'flex-start', maxWidth: '92%', padding: 14, paddingVertical: 12, borderRadius: 18, borderBottomLeftRadius: 6,
-        backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
-      {m.text ? <Text variant="t15" testID={`reply-text-${m.id}`}>{m.text}</Text> : null}
+    <View testID={`coach-reply-${m.id}`} style={{ alignSelf: 'stretch', gap: 8 }}>
+      {m.text ? <Text variant="t15" testID={`reply-text-${m.id}`} style={{ lineHeight: 22 }}>{m.text}</Text> : null}
       {streaming ? (
-        <View testID="streaming" accessible accessibilityLabel={m.working ?? 'Writing'} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: m.text ? 6 : 0 }}>
+        <View testID="streaming" accessible accessibilityLabel={m.working ?? 'Writing'} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <ActivityIndicator size="small" color={colors.muted} />
           <Text variant="t12" tone="muted">{m.working ?? 'Writing'}</Text>
         </View>
       ) : null}
-      {!streaming ? <Sources list={m.sources ?? []} /> : null}
       {note ? (
-        <View testID={`flag-${m.id}`} accessible accessibilityLabel={note} style={{ flexDirection: 'row', gap: 6, marginTop: 8, alignItems: 'flex-start' }}>
+        <View testID={`flag-${m.id}`} accessible accessibilityLabel={note} style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
           <Icon name="info" tone="muted" />
           <Text variant="t12" tone="muted" style={{ flex: 1 }}>{note}</Text>
         </View>
       ) : null}
+      {links.length ? (
+        <View testID={`reply-links-${m.id}`}>
+          {links.map((l) => (
+            <TextLink key={`${l.kind}:${l.id}`} label={l.label} testID={`coach-link-${l.kind}-${l.id}`}
+              hint={l.kind === 'run' ? 'Opens the run' : 'Opens the session'} onPress={() => actions.openLink(l)} />
+          ))}
+        </View>
+      ) : null}
       {m.error ? (
-        <View style={{ gap: 6, marginTop: 8 }}>
+        <View style={{ gap: 6 }}>
           <View accessible accessibilityLabel={m.error} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
             <Icon name="error" tone="warn" />
             <Text variant="t12" tone="warn" style={{ flex: 1 }} testID={`reply-error-${m.id}`}>{m.error}</Text>
@@ -142,7 +142,7 @@ const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: Co
         </View>
       ) : null}
       {(m.status === 'done' || m.status === 'partial') && !/^local:/.test(m.id) ? (
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+        <View style={{ flexDirection: 'row', gap: 8, marginLeft: -10 }}>
           <Thumb up on={m.feedback === 'up'} onPress={() => actions.feedback(m.id, 'up')} />
           <Thumb up={false} on={m.feedback === 'down'} onPress={() => actions.feedback(m.id, 'down')} />
         </View>
@@ -158,8 +158,8 @@ const Question = memo(function Question({ m, actions, blocked }: { m: CoachMessa
     <View style={{ gap: 6, alignSelf: 'stretch' }}>
       {m.context ? <Tag tag={m.context} /> : null}
       <View testID={`question-${m.id}`} style={{ alignSelf: 'flex-end', maxWidth: '85%', paddingHorizontal: 14, paddingVertical: 12,
-        borderRadius: 18, borderBottomRightRadius: 6, backgroundColor: colors.line, opacity: m.status === 'sending' ? 0.7 : 1 }}>
-        <Text variant="t15">{m.text}</Text>
+        borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, opacity: m.status === 'sending' ? 0.7 : 1 }}>
+        <Text variant="t15" style={{ lineHeight: 22 }}>{m.text}</Text>
       </View>
       {m.status === 'not_sent' ? (
         <View style={{ alignSelf: 'flex-end', alignItems: 'flex-end', gap: 4 }}>
@@ -181,40 +181,46 @@ const NO_CARD: CardState = { proposal: null, canReview: false, batch: null };
 
 const rowKey = (r: ThreadRow, i: number) => (r.kind === 'message' ? r.m.id : r.kind === 'earlier' ? 'earlier' : `day-${r.label}-${i}`);
 
-const Card = memo(function Card({ m, card, actions, brand }: { m: CoachMessage; card: CardState; actions: CoachActions; brand: boolean }) {
+/** A proposal's action as a text link; the test id keeps the button's name the flows already press. */
+const Act = ({ label, onPress }: { label: string; onPress: () => void }) => <TextLink label={label} testID={`button-${label}`} onPress={onPress} />;
+
+/**
+ * A proposed change, as words in the thread (no card): the changed days, then text links. Its behaviour is the
+ * old card's: Review opens the shared diff and the watch confirm; a failed send offers Resend and Do it in Plan.
+ */
+const ProposalNote = memo(function ProposalNote({ m, card, actions }: { m: CoachMessage; card: CardState; actions: CoachActions }) {
   const { colors } = useTheme();
   const p = card.proposal;
   const n = p?.ops.length ?? 0;
   const pending = m.status === 'pending' && !card.batch;
   const inPlan = inPlanFor(m.tool);
   return (
-    <View testID={`proposal-${m.id}`} style={{ alignSelf: 'stretch', gap: 10, padding: 16, borderRadius: 16, backgroundColor: colors.surface,
-      borderWidth: 1, borderColor: colors.line }}>
-      <Text variant="label" accessibilityRole="header" tone="muted">Proposed change</Text>
+    <View testID={`proposal-${m.id}`} style={{ alignSelf: 'stretch', gap: 8 }}>
+      <Text variant="label" accessibilityRole="header">Proposed change</Text>
       {p && p.days.some((d) => d.changed) ? (
         <View testID={`proposal-days-${m.id}`} style={{ gap: 4 }}>
           {p.days.filter((d) => d.changed).map((d) => (
             <View key={d.date} accessible accessibilityLabel={`${d.label}: ${sessionWords(d.before)}, becomes ${sessionWords(d.after)}`}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 }}>
-              <Text variant="label" tone="muted" style={{ width: 52 }} maxFontSizeMultiplier={1.5}>{d.label}</Text>
-              <Text variant="t15" tone="muted" numberOfLines={2} style={{ flex: 1, textDecorationLine: 'line-through' }}>{sessionWords(d.before)}</Text>
+              <Text variant="label" style={{ width: 52 }} maxFontSizeMultiplier={1.5}>{d.label}</Text>
+              <Text variant="t15" tone="muted" style={{ flex: 1, textDecorationLine: 'line-through' }}>{sessionWords(d.before)}</Text>
               <View style={{ width: 4, height: 16, borderRadius: 2, backgroundColor: d.after ? tones[TYPE_TOKEN[d.after.type]] : 'transparent',
                 borderWidth: d.after ? 0 : 1.5, borderStyle: 'dashed', borderColor: colors.muted }} />
-              <Text variant="t15" numberOfLines={2} style={{ flex: 1, fontWeight: '600' }}>{sessionWords(d.after)}</Text>
+              <Text variant="t15" weight="semibold" style={{ flex: 1 }}>{sessionWords(d.after)}</Text>
             </View>
           ))}
         </View>
-      ) : <Text variant="t15" testID={`proposal-text-${m.id}`}>{m.text}</Text>}
+      ) : <Text variant="t15" testID={`proposal-text-${m.id}`} style={{ lineHeight: 22 }}>{m.text}</Text>}
 
       {card.batch ? (
-        <View testID={`proposal-sent-${m.id}`} style={{ gap: 8 }}>
+        <View testID={`proposal-sent-${m.id}`} style={{ gap: 4 }}>
           <WatchStatus state={card.batch.state} at={card.batch.at} />
           {card.batch.state === 'failed' ? (
             <>
               {card.batch.error ? <Text variant="t12" tone="warn">{card.batch.error}</Text> : null}
-              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                <Button label="Resend" kind="primary" brand={brand} small onPress={() => card.batch?.opId && actions.resend(card.batch.opId)} />
-                <Button label="Do it in Plan" small onPress={() => actions.inPlan(m)} />
+              <View style={{ flexDirection: 'row', columnGap: 20, flexWrap: 'wrap' }}>
+                <Act label="Resend" onPress={() => card.batch?.opId && actions.resend(card.batch.opId)} />
+                <Act label="Do it in Plan" onPress={() => actions.inPlan(m)} />
               </View>
               <Text variant="t12" tone="muted">Nothing changed on your watch.</Text>
             </>
@@ -223,11 +229,11 @@ const Card = memo(function Card({ m, card, actions, brand }: { m: CoachMessage; 
       ) : pending ? (
         <>
           {!card.canReview ? <Text variant="t12" tone="muted" testID={`proposal-hint-${m.id}`}>{inPlan.hint}</Text> : null}
-          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', columnGap: 20, flexWrap: 'wrap' }}>
             {card.canReview
-              ? <Button label={n ? `Review ${n} watch change${n === 1 ? '' : 's'}` : m.workout ? 'Review the workout' : 'Review the change'} kind="primary" brand={brand} small onPress={() => actions.review(m)} />
-              : <Button label={inPlan.label} small onPress={() => actions.inPlan(m)} />}
-            <Button label="Not now" small onPress={() => actions.decline(m.id)} />
+              ? <Act label={n ? `Review ${n} watch change${n === 1 ? '' : 's'}` : m.workout ? 'Review the workout' : 'Review the change'} onPress={() => actions.review(m)} />
+              : <Act label={inPlan.label} onPress={() => actions.inPlan(m)} />}
+            <Act label="Not now" onPress={() => actions.decline(m.id)} />
           </View>
         </>
       ) : (
@@ -238,7 +244,7 @@ const Card = memo(function Card({ m, card, actions, brand }: { m: CoachMessage; 
       )}
     </View>
   );
-}, (a, b) => a.m === b.m && a.brand === b.brand && a.actions === b.actions && sameCard(a.card, b.card));
+}, (a, b) => a.m === b.m && a.actions === b.actions && sameCard(a.card, b.card));
 
 const MemoryNote = memo(function MemoryNote({ m, actions }: { m: CoachMessage; actions: CoachActions }) {
   const onEdit = () => m.memoryId && actions.editMemory(m.memoryId);
@@ -248,24 +254,22 @@ const MemoryNote = memo(function MemoryNote({ m, actions }: { m: CoachMessage; a
       <Text variant="t12" tone="muted" style={{ flexShrink: 1 }}>{`Saved to memory: ${m.text}`}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={`Edit memory: ${m.text}`} onPress={onEdit}
         style={{ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
-        <Text variant="t12" tone="text" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>Edit</Text>
+        <Text variant="t12" weight="semibold" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>Edit</Text>
       </Pressable>
     </View>
   );
 });
 
-/** Rows of chips shown over a conversation before the rest scroll; an empty conversation shows them all. */
-export const CHIP_ROWS = 3;
 const CHIP_GAP = 8;
 
-// A chip is as wide as its words, and never wider than the row: longer words wrap inside it (no line limit, no ellipsis).
+// A chip (a secondary pill) is as wide as its words, and never wider than the row: longer words wrap inside it (no line limit, no ellipsis).
 function Chip({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) {
   const { colors } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} testID={`chip-${label}`}
       style={{ minHeight: MIN_TOUCH, maxWidth: '100%', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
-      <View style={{ minHeight: 34, paddingHorizontal: 14, paddingVertical: 6, justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: colors.muted }}>
-        <Text variant="t15" style={{ fontWeight: '500', flexShrink: 1 }}>{label}</Text>
+      <View style={{ minHeight: 36, paddingHorizontal: 14, paddingVertical: 6, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: colors.muted }}>
+        <Text variant="t15" style={{ flexShrink: 1 }}>{label}</Text>
       </View>
     </Pressable>
   );
@@ -274,7 +278,7 @@ function Chip({ label, onPress, disabled }: { label: string; onPress: () => void
 function Banner({ testID, children, onPress, label }: { testID: string; children: React.ReactNode; onPress?: () => void; label: string }) {
   const { colors } = useTheme();
   const body = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.surface, minHeight: MIN_TOUCH }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: colors.surface, minHeight: MIN_TOUCH }}>
       <Icon name="warning" tone="warn" />
       <View style={{ flex: 1 }}>{children}</View>
     </View>
@@ -284,7 +288,26 @@ function Banner({ testID, children, onPress, label }: { testID: string; children
     : <View testID={testID} accessibilityLiveRegion="polite">{body}</View>;
 }
 
-export function CoachView({ rows, empty, starters, offline, streaming, context, searching, query, onQuery, filter, cards, latestPending,
+/** The in-content header: caps label, 28 title, the "New conversation" pill and More. Each part wraps; nothing is cut. */
+function Header({ actions, top }: { actions: CoachActions; top: number }) {
+  const { colors } = useTheme();
+  return (
+    <View testID="coach-header" style={{ paddingTop: top + 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+      <View style={{ ...READABLE, paddingHorizontal: layout.screenMargin, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="label" testID="coach-pilot">Pilot · only you can see this</Text>
+          <Text variant="t28" accessibilityRole="header">Coach</Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <Button label="New conversation" testID="coach-new" small onPress={actions.newConversation} style={{ borderRadius: 999, flexShrink: 1 }} />
+          <IconButton icon="more" label="Conversation options" testID="coach-more" onPress={actions.more} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export function CoachView({ rows, empty, starters, offline, streaming, context, searching, query, onQuery, filter, cards,
   brand, actions: given, loadFailed, authFailure = null, authProvider = null, draft = null }: {
   rows: ThreadRow[];
   /** No conversation yet (not a search with no results). */
@@ -298,8 +321,7 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
   onQuery: (q: string) => void;
   filter: ContextTag | null;
   cards: Record<string, CardState>;
-  /** The newest proposal still to review: the screen's one accent fill. */
-  latestPending: string | null;
+  /** false while a sheet is open over the Coach: Send loses its fill. */
   brand: boolean;
   actions: CoachActions;
   /** The thread couldn't load and nothing is cached. */
@@ -308,10 +330,11 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
   authFailure?: Extract<FailureKind, 'signedOut' | 'reconnect'> | null;
   /** With authFailure 'reconnect': the provider the server named. */
   authProvider?: string | null;
-  /** Opened from "Ask the Coach" in the workout editor: words put in the composer, not sent until the runner sends them. */
+  /** Opened from "Ask the coach" in the workout editor: words put in the composer, not sent until the runner sends them. */
   draft?: string | null;
 }) {
-  const { colors, derived } = useTheme();
+  const { colors } = useTheme();
+  const insets = useContext(SafeAreaInsetsContext);
   const [text, setText] = useState(draft ?? '');
   useEffect(() => { if (draft) setText(draft); }, [draft]);
   const list = useRef<ComponentRef<typeof FlatList<ThreadRow>>>(null);
@@ -346,19 +369,19 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
     if (r.kind === 'earlier') {
       return (
         <Pressable testID="coach-earlier" accessibilityRole="button" accessibilityLabel={`${r.label}. Show`} onPress={actions.showEarlier}
-          style={{ minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12,
+          style={{ minHeight: MIN_TOUCH, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 8, paddingHorizontal: 12,
             borderRadius: 999, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line }}>
           <Text variant="t12" tone="muted">{r.label}</Text>
-          <Text variant="t12" style={{ fontWeight: '600' }}>Show</Text>
+          <Text variant="t12" weight="semibold" style={{ fontWeight: '600' }}>Show</Text>
         </Pressable>
       );
     }
-    if (r.kind === 'day') return <Text testID="coach-day" variant="label" tone="muted" accessibilityRole="header" style={{ alignSelf: 'center', paddingVertical: 4 }} numeric>{r.label}</Text>;
+    if (r.kind === 'day') return <Text testID="coach-day" variant="label" accessibilityRole="header" style={{ alignSelf: 'center', paddingVertical: 4 }} numeric>{r.label}</Text>;
     const m = r.m;
     if (m.role === 'user') return <Question m={m} actions={actions} blocked={blocked} />;
     if (m.role === 'assistant') return <Reply m={m} actions={actions} />;
     if (m.role === 'memory') return <MemoryNote m={m} actions={actions} />;
-    return <Card m={m} card={cards[m.id] ?? NO_CARD} actions={actions} brand={brand && latestPending === m.id} />;
+    return <ProposalNote m={m} card={cards[m.id] ?? NO_CARD} actions={actions} />;
   };
 
   const top = loadFailed && empty ? (
@@ -369,29 +392,34 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
     </View>
   ) : empty ? (
     <View testID="coach-empty" style={{ gap: 8, paddingTop: 8 }}>
-      <Text variant="label" tone="muted">Coach</Text>
-      {/* The app's words about the Coach, not the Coach's own: the system sans. */}
-      <Text variant="t15" testID="coach-intro">Ask about your plan, your runs or how today looks. The Coach reads the same numbers as the rest of Daash and proposes changes you can review.</Text>
+      {/* The app's words about the coach, not the coach's own. */}
+      <Text variant="t15" testID="coach-intro" style={{ lineHeight: 22 }}>Ask about your plan, your runs or how today looks. The coach reads the same numbers as the rest of Daash and proposes changes you can review.</Text>
       <Text variant="t12" tone="muted">{MEDICAL}</Text>
     </View>
   ) : (searching || filter) && !rows.length ? (
     <Text variant="t15" tone="muted" testID="coach-no-results">{searching ? (query.trim() ? 'Nothing in the conversation matches.' : 'Type to search the conversation.') : 'Nothing here yet.'}</Text>
   ) : null;
 
+  const pad = { paddingHorizontal: layout.screenMargin };
+  // Starters are for an empty conversation only (design N08), and step aside while the keyboard is up or words are typed.
+  const chips = empty && starters.length > 0 && !searching && !keyboard.visible && !text.trim();
+
   return (
     <View ref={root} testID="coach" onLayout={measure} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Header actions={actions} top={insets?.top ?? 0} />
       {offline ? (
-        <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
+        <View style={{ ...pad, paddingTop: 8 }}>
           <Banner testID="coach-offline" label="Offline">
-            <Text variant="t15">Offline · the Coach needs a connection. Your plan and runs still work.</Text>
+            <Text variant="t15">Offline · the coach needs a connection. Your plan and runs still work.</Text>
             <Button label="Try again" small onPress={actions.retryLoad} style={{ alignSelf: 'flex-start', marginTop: 6 }} />
           </Banner>
         </View>
       ) : null}
       <FailureBanner failure={authFailure} provider={authProvider} onSignedIn={actions.retryLoad} />
       {searching ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8 }}>
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: derived.band, minHeight: MIN_TOUCH }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, ...pad, paddingTop: 8 }}>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.surface,
+            borderWidth: 1, borderColor: colors.line, minHeight: MIN_TOUCH }}>
             <Icon name="search" tone="muted" />
             <TextInput testID="coach-search-input" value={query} onChangeText={onQuery} placeholder="Search the conversation" placeholderTextColor={colors.muted}
               autoFocus accessibilityLabel="Search the conversation" style={{ flex: 1, color: colors.text, fontSize: 15, minHeight: MIN_TOUCH }} />
@@ -400,7 +428,7 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
         </View>
       ) : null}
       {filter ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, ...pad, paddingTop: 8 }}>
           <Text variant="t15" tone="muted" style={{ flex: 1 }} testID="coach-filter">{filter.label}</Text>
           <Button label="Show all" small onPress={actions.clearFilter} />
         </View>
@@ -408,8 +436,8 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
 
       <FlatList ref={list} testID="coach-thread" data={rows} keyExtractor={rowKey} renderItem={renderRow}
         ListHeaderComponent={top ?? undefined} style={{ flex: 1 }}
-        contentContainerStyle={{ ...READABLE, padding: 16, gap: 10 }}
-        keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ ...READABLE, ...pad, paddingVertical: 16, gap: 16 }}
+        keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled"
         initialNumToRender={20} windowSize={11} removeClippedSubviews={false}
         onContentSizeChange={toEnd} onLayout={toEnd}
         onScroll={(e) => {
@@ -418,17 +446,16 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
         }}
         scrollEventThrottle={64} />
 
-      <View testID="coach-dock" style={{ backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8,
-        paddingBottom: inset ? inset + 8 : 10, gap: 6 }}>
-        {starters.length && !searching && !keyboard.visible && !text.trim() ? (
-          <ScrollView testID="coach-chips" keyboardShouldPersistTaps="handled"
-            style={{ flexGrow: 0, maxHeight: empty ? undefined : CHIP_ROWS * MIN_TOUCH + (CHIP_ROWS - 1) * CHIP_GAP }}
-            contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: CHIP_GAP, paddingHorizontal: 16 }}>
-            {starters.map((s) => <Chip key={s} label={s} disabled={streaming || offline || !!authFailure} onPress={() => submit(s, true)} />)}
+      <View testID="coach-dock" style={{ backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10,
+        paddingBottom: inset ? inset + 8 : 10, gap: 8 }}>
+        {chips ? (
+          <ScrollView testID="coach-chips" keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}
+            contentContainerStyle={{ ...READABLE, flexDirection: 'row', flexWrap: 'wrap', gap: CHIP_GAP, ...pad }}>
+            {starters.map((s) => <Chip key={s} label={s} disabled={streaming || blocked} onPress={() => submit(s, true)} />)}
           </ScrollView>
         ) : null}
         {context ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 16 }}>
+          <View style={{ ...READABLE, flexDirection: 'row', alignItems: 'center', gap: 4, ...pad }}>
             <View style={{ flexShrink: 1 }}><Tag tag={context} /></View>
             <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${context.label}`} testID="context-remove" onPress={actions.removeContext}
               style={{ width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' }}>
@@ -436,22 +463,20 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
             </Pressable>
           </View>
         ) : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, paddingLeft: 16, paddingRight: 4, borderRadius: 24,
-          backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, minHeight: MIN_TOUCH + 8 }}>
+        <View style={{ ...READABLE, flexDirection: 'row', alignItems: 'center', gap: 8, ...pad }}>
           <TextInput testID="composer" value={text} onChangeText={setText} multiline autoFocus={draft ? true : undefined}
-            placeholder={offline ? 'The Coach needs a connection' : 'Ask the Coach'} placeholderTextColor={colors.muted}
-            accessibilityLabel="Message the Coach" style={{ flex: 1, color: colors.text, fontSize: 15, paddingVertical: 10, minHeight: MIN_TOUCH, maxHeight: 120 }} />
+            placeholder={offline ? 'The coach needs a connection' : 'Ask about your training'} placeholderTextColor={colors.muted}
+            accessibilityLabel="Message the coach"
+            style={{ flex: 1, color: colors.text, fontSize: 15, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: MIN_TOUCH + 4, maxHeight: 120,
+              borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }} />
+          {/* Send is the screen's one primary (the accent pill), filled at rest; with nothing to send it says so and does nothing.
+              Stop takes its place while a reply streams. Offline or signed out, nothing can be sent: no fill. */}
           {streaming ? (
-            <Pressable testID="coach-stop" accessibilityRole="button" accessibilityLabel="Stop" onPress={actions.stop}
-              style={{ width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="stop" context="toolbar" />
-            </Pressable>
+            <Button label="Stop" testID="coach-stop" accessibilityLabel="Stop" kind="primary" brand={brand} small onPress={actions.stop}
+              style={{ borderRadius: 999 }} />
           ) : (
-            <Pressable testID="coach-send" accessibilityRole="button" accessibilityLabel="Send" accessibilityState={{ disabled: !canSend }}
-              disabled={!canSend} onPress={() => submit(text)}
-              style={{ width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', opacity: canSend ? 1 : 0.4 }}>
-              <Icon name="send" context="toolbar" tone={canSend ? 'text' : 'muted'} />
-            </Pressable>
+            <Button label="Send" testID="coach-send" accessibilityLabel="Send" kind="primary" brand={brand} small disabled={blocked || undefined}
+              accessibilityState={{ disabled: !canSend }} onPress={() => submit(text)} style={{ borderRadius: 999 }} />
           )}
         </View>
       </View>

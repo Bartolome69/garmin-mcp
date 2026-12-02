@@ -1,6 +1,6 @@
-// The Coach's stack: the one conversation (a large title on iOS, the Material 3 app
-// bar on Android), its sheets (menu, filter, clear) and the shared diff
-// a proposal opens. Navigation uses the text colour, never brand.
+// The Coach's stack: the one conversation (its own in-content header, design N08: no
+// native title bar), its sheets (menu, filter, clear) and the shared diff a proposal
+// opens. Navigation uses the text colour, never the accent.
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 
@@ -20,7 +20,7 @@ export default function CoachLayout() {
       headerShadowVisible: false, headerStyle: { backgroundColor: colors.bg }, headerTintColor: colors.text,
       headerTitleStyle: { color: colors.text }, contentStyle: { backgroundColor: colors.bg },
     }}>
-      <Stack.Screen name="index" options={{ title: 'Coach', headerLargeTitle: Platform.OS === 'ios', headerLargeTitleShadowVisible: false }} />
+      <Stack.Screen name="index" options={{ title: 'Coach', headerShown: false }} />
       <Stack.Screen name="menu" options={sheet} />
       <Stack.Screen name="filter" options={sheet} />
       <Stack.Screen name="clear" options={sheet} />

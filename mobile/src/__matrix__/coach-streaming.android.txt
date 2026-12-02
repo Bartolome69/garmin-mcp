@@ -7,13 +7,16 @@ accent buttons: 1
 sample data strip: shown
 red outside the primary: none
 clipped: none
-cut to lines: Intervals 5 × 1 km (2 lines); Easy 7 km (2 lines)
+cut to lines: none
+text "Pilot · only you can see this"
 header "Coach"
+button "New conversation"
+button "Conversation options"
 header "Today · 12:18"
 group "About · Wed 20 · 6 × 800 m"
 text "Why did rep 6 feel harder?"
 text "Rep pace averaged 4:01. Your peak heart rate on rep 6 was 172, 4 bpm above rep 5."
-group "Sources: Run · Garmin"
+button "See the run"
 button "Helpful"
 button "Not helpful"
 text "I’m away 1 to 3 Dec. Make it easier then"
@@ -26,11 +29,5 @@ button "Not now"
 text "How was my week?"
 text "Week 7 of 20, Build. This week you’ve run 40"
 group "Writing" (live polite)
-button "Why back off?" [disabled]
-button "How’s my week?" [disabled]
-button "Should I still do the intervals?" [disabled]
-button "Make it easier" [disabled]
-textfield "Message the Coach"
+textfield "Message the coach"
 button "Stop"
-button "Search the conversation"
-button "Conversation options"

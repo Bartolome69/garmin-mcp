@@ -18,6 +18,8 @@ export type MessageStatus =
 export type ContextKind = 'today' | 'readiness' | 'run' | 'session' | 'proposal';
 /** Where a question was asked from: "About · Wed 25 · 6 × 800 m", "From Today · Back off". */
 export type ContextTag = { kind: ContextKind; id: string | null; label: string };
+/** A plain link under a reply ("See the run on Tue 1 Dec"): opens Run detail or Session detail. Never a card. */
+export type CoachLink = { kind: 'run' | 'session'; id: string; label: string };
 
 export type CoachMessage = {
   id: string;
@@ -33,6 +35,8 @@ export type CoachMessage = {
   at: number | null;
   context?: ContextTag | null;
   sources?: string[];
+  /** Links under a reply: what the server sent, else (withLinks) the run or session its question was asked about. */
+  links?: CoachLink[];
   feedback?: 'up' | 'down' | null;
   /** A proposed change: the tool the server stored, and how to open the shared diff. */
   tool?: string | null;
@@ -65,6 +69,8 @@ export type ServerMessage = {
   at?: number;                   // seconds
   context?: ContextTag | null;
   sources?: string[];
+  /** TODO(server): typed optional; the run or session a reply talks about, with the words of its link. */
+  links?: CoachLink[];
   proposal?: Proposal | null;
   request?: ProposalRequest | null;
   workout?: WorkoutV1 | null;
@@ -90,6 +96,7 @@ export function mergeThread(local: CoachMessage[], server: ServerMessage[]): Coa
       tool: s.tool ?? mine?.tool ?? null,
       context: s.context ?? mine?.context ?? null,
       sources: s.sources ?? mine?.sources ?? [],
+      links: s.links ?? mine?.links,
       proposal: s.proposal ?? mine?.proposal ?? null,
       request: s.request ?? mine?.request ?? null,
       workout: s.workout ?? mine?.workout ?? null,
@@ -172,6 +179,29 @@ export function threadRows(messages: CoachMessage[], now: number, showEarlier: b
     rows.push({ kind: 'message', m });
   }
   return rows;
+}
+
+// -- links under a reply -------------------------------------------------------------------
+
+/** The link a question's tag stands for: a run or a session it was asked about, else none. */
+export function linkFor(tag: ContextTag | null | undefined): CoachLink | null {
+  if (!tag?.id || (tag.kind !== 'run' && tag.kind !== 'session')) return null;
+  return { kind: tag.kind, id: tag.id, label: tag.kind === 'run' ? 'See the run' : 'See the session' };
+}
+
+/**
+ * Each finished reply with its links: the server's own (CoachMessage.links) when it sent any, else one
+ * derived from the question it answers (that question's run or session tag). A streaming reply has none yet.
+ */
+export function withLinks(messages: CoachMessage[]): CoachMessage[] {
+  let asked: ContextTag | null = null;
+  return messages.map((m) => {
+    if (m.role === 'user') { asked = m.context ?? null; return m; }
+    if (m.role !== 'assistant' || m.status === 'streaming') return m;
+    if (m.links?.length) return m;
+    const link = linkFor(asked);
+    return link ? { ...m, links: [link] } : m;
+  });
 }
 
 // -- search and filter ----------------------------------------------------------------------

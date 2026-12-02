@@ -237,7 +237,8 @@ export const STATE_SCREENS: ScreenCase[] = [
   { name: 'Plan · loading', route: '(tabs)/plan/index', url: '/plan', id: 'plan-loading', data: 'loading' },
   { name: 'Plan · offline', route: '(tabs)/plan/index', url: '/plan', id: 'plan-error', data: 'offline' },
   { name: 'Plan · no plan yet', route: '(tabs)/plan/index', url: '/plan', id: 'plan-empty', data: 'empty', primary: 'accent' },
-  { name: 'Coach · empty', route: '(tabs)/coach/index', url: '/coach', id: 'coach', coachOnly: true,
+  // Send is the Coach's one primary (the accent pill), filled at rest; offline nothing can be sent, so no fill.
+  { name: 'Coach · empty', route: '(tabs)/coach/index', url: '/coach', id: 'coach', coachOnly: true, primary: 'accent',
     coachApi: () => new FakeCoach({ messages: [] }) },
   { name: 'Coach · offline', route: '(tabs)/coach/index', url: '/coach', id: 'coach', coachOnly: true,
     coachApi: () => new FakeCoach({ messages: COACH_MESSAGES(), offlineThread: true }) },

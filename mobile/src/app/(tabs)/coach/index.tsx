@@ -1,17 +1,14 @@
-import { Redirect, Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
 import { validate } from '../../../domain/workout';
-import { Pressable, View } from 'react-native';
 
 import { useCoach } from '../../../features/coach/CoachProvider';
 import { CoachView, type CardState } from '../../../features/coach/CoachView';
-import { contextFrom, filterByTag, hhmm, inPlanFor, searchThread, tagKey, threadRows, type CoachMessage } from '../../../features/coach/model';
+import { contextFrom, filterByTag, hhmm, inPlanFor, searchThread, tagKey, threadRows, withLinks, type CoachMessage } from '../../../features/coach/model';
 import type { WatchOp } from '../../../features/watch/queue';
 import { useWatch } from '../../../features/watch/WatchProvider';
 import { useFlags } from '../../../flags/FlagsProvider';
-import { MIN_TOUCH } from '../../../ui/Button';
-import { Icon } from '../../../ui/Icon';
 
 /** One state for a proposal's watch operations: a failure first, then sending, then on the watch once every one is. */
 function batchState(ops: WatchOp[]): CardState['batch'] {
@@ -60,18 +57,16 @@ export default function CoachScreen() {
   if (!flags.coach_enabled) return <Redirect href="/today" />;
 
   const cards: Record<string, CardState> = {};
-  let latestPending: string | null = null;
   for (const m of coach.messages) {
     if (m.role !== 'action') continue;
     const batch = m.proposalId ? batchState(watch.ops.filter((o) => o.batch.startsWith(`${m.proposalId}@`))) : null;
     // A workout the Coach made opens in the workout editor (when it is a valid daash.workout.v1); the app never reads its words.
     const canReview = !!(m.proposal || m.request || (m.workout && validate(m.workout).length === 0));
     cards[m.id] = { proposal: (m.proposalId ? watch.draft(m.proposalId) : null) ?? m.proposal ?? null, canReview, batch };
-    // The card that takes the screen's one fill: the newest proposal waiting for a review, or a send that failed (its Resend).
-    if ((m.status === 'pending' && !batch && canReview) || batch?.state === 'failed') latestPending = m.id;
   }
 
-  let shown: CoachMessage[] = coach.messages;
+  // Each reply with its plain links (the server's, else the run or session its question was about).
+  let shown: CoachMessage[] = withLinks(coach.messages);
   if (coach.filter) shown = filterByTag(shown, tagKey(coach.filter));
   const searching = coach.searching;
   if (searching) shown = searchThread(shown, coach.query);
@@ -90,21 +85,8 @@ export default function CoachScreen() {
     router.push({ pathname: '/coach/new-week', params: { id: p.id } });
   };
 
-  const iconButton = (name: 'search' | 'more', label: string, onPress: () => void) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} testID={`coach-${name}`} onPress={onPress}
-      style={{ width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={name} context="toolbar" />
-    </Pressable>
-  );
-
   return (
     <>
-      <Stack.Screen options={{ headerRight: () => (
-        <View style={{ flexDirection: 'row', gap: 2 }}>
-          {iconButton('search', 'Search the conversation', () => coach.setSearching(true))}
-          {iconButton('more', 'Conversation options', () => router.push('/coach/menu'))}
-        </View>
-      ) }} />
       <CoachView
         rows={rows}
         empty={!coach.messages.length}
@@ -117,7 +99,6 @@ export default function CoachScreen() {
         onQuery={coach.setQuery}
         filter={coach.filter}
         cards={cards}
-        latestPending={latestPending}
         brand={focused}
         draft={params.draft ?? null}
         loadFailed={coach.loaded && coach.failure === 'server' ? coach.error ?? 'Daash didn’t answer. Try again in a moment.' : null}
@@ -143,6 +124,10 @@ export default function CoachScreen() {
           retryLoad: () => { coach.refresh(); },
           endSearch: () => { coach.setSearching(false); coach.setQuery(''); },
           clearFilter: () => coach.setFilter(null),
+          // Run detail and Session detail live in the Plan stack: the link pushes across tabs.
+          openLink: (l) => router.push(l.kind === 'run' ? { pathname: '/plan/run/[id]', params: { id: l.id } } : { pathname: '/plan/session/[id]', params: { id: l.id } }),
+          newConversation: () => router.push('/coach/clear'),
+          more: () => router.push('/coach/menu'),
         }}
       />
     </>

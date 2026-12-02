@@ -22,7 +22,7 @@ import { opensWithVerdict } from './lines';
 import { COACH_MESSAGES } from '../../testing/screens';
 import { PERSONA_PLAN_COACH } from '../../testing/persona/plan';
 import { PERSONA_TODAY_COACH } from '../../testing/persona/today';
-import { contextFrom, dayOf, filterByTag, mergeThread, retain, searchThread, tagKey, tagsOf, threadRows,
+import { contextFrom, dayOf, filterByTag, linkFor, mergeThread, retain, searchThread, tagKey, tagsOf, threadRows, withLinks,
   type CoachMessage, type ServerMessage } from './model';
 import { applyEvent, createSseParser, toEvent, type CoachEvent, type Turn } from './sse';
 import { itemWords, kindLabel, kindsFor, visibleItems, personaMemory } from './memory';
@@ -145,7 +145,7 @@ describe('the stream', () => {
     expect(toEvent({ event: 'mystery', data: '{}' })).toBeNull();
     // The pilot's own error words say "AI service"; the app uses its own, by code.
     expect(toEvent({ event: 'error', data: '{"code":"provider","message":"The AI service isn\u2019t answering right now."}' }))
-      .toEqual({ type: 'error', code: 'provider', message: 'The Coach isn’t answering right now. Try again in a minute.' });
+      .toEqual({ type: 'error', code: 'provider', message: 'The coach isn’t answering right now. Try again in a minute.' });
     expect(toEvent({ event: 'error', data: '{"code":"new_thing","message":"x"}' })).toMatchObject({ message: 'Something went wrong on our side. Try again.' });
   });
 
@@ -364,5 +364,33 @@ describe('which Coach the app talks to', () => {
       setSampleDataForTests(null);
       mockStore.delete(ACCESS_KEY);
     }
+  });
+});
+
+describe('links under a reply (design N08: plain links to Run detail or Session detail)', () => {
+  const q = (id: string, context: CoachMessage['context'] = null): CoachMessage => ({ id, role: 'user', text: 'q', status: 'sent', at: null, context });
+  const a = (id: string, extra: Partial<CoachMessage> = {}): CoachMessage => ({ id, role: 'assistant', text: 'a', status: 'done', at: null, ...extra });
+
+  it('a run or session tag stands for a link; other tags do not', () => {
+    expect(linkFor({ kind: 'run', id: 'r1', label: 'About · x' })).toEqual({ kind: 'run', id: 'r1', label: 'See the run' });
+    expect(linkFor({ kind: 'session', id: 's1', label: 'About · y' })).toEqual({ kind: 'session', id: 's1', label: 'See the session' });
+    expect(linkFor({ kind: 'readiness', id: null, label: 'From Today' })).toBeNull();
+    expect(linkFor({ kind: 'run', id: null, label: 'About · this run' })).toBeNull();
+    expect(linkFor(null)).toBeNull();
+  });
+  it('each reply takes the link of the question it answers; the server’s own links win; a streaming reply has none', () => {
+    const out = withLinks([
+      q('1', { kind: 'run', id: 'r1', label: 'About · Wed' }), a('2'),
+      q('3'), a('4'),
+      q('5', { kind: 'session', id: 's1', label: 'About · Thu' }), a('6', { links: [{ kind: 'run', id: 'r9', label: 'See the run on Tue 1 Dec' }] }),
+      q('7', { kind: 'run', id: 'r2', label: 'About · Fri' }), a('8', { status: 'streaming' }),
+    ]);
+    expect(out.map((m) => m.links ?? null)).toEqual([
+      null, [{ kind: 'run', id: 'r1', label: 'See the run' }], null, null, null, [{ kind: 'run', id: 'r9', label: 'See the run on Tue 1 Dec' }], null, null,
+    ]);
+  });
+  it('the server’s links come through the merge', () => {
+    const links = [{ kind: 'session' as const, id: 's2', label: 'See tomorrow’s session' }];
+    expect(mergeThread([], [{ id: 1, role: 'assistant', text: 'x', status: 'done', links }])[0].links).toEqual(links);
   });
 });
