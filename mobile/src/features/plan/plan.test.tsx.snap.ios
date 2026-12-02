@@ -9430,9 +9430,11 @@ exports[`snapshot: session detail on ios: session-ios 1`] = `
   contentContainerStyle={
     {
       "alignSelf": "center",
-      "gap": 12,
+      "gap": 16,
       "maxWidth": 680,
-      "padding": 16,
+      "paddingBottom": 24,
+      "paddingHorizontal": 20,
+      "paddingTop": 4,
       "width": "100%",
     }
   }
@@ -9449,7 +9451,7 @@ exports[`snapshot: session detail on ios: session-ios 1`] = `
     <View
       style={
         {
-          "gap": 6,
+          "gap": 4,
         }
       }
     >
@@ -9458,57 +9460,50 @@ exports[`snapshot: session detail on ios: session-ios 1`] = `
           {
             "alignItems": "center",
             "flexDirection": "row",
-            "flexWrap": "wrap",
             "gap": 8,
             "justifyContent": "space-between",
+            "minHeight": 36,
           }
         }
       >
         <View
+          accessibilityLabel="Intervals"
+          accessibilityRole="text"
+          accessible={true}
           style={
             {
               "alignItems": "center",
               "alignSelf": "flex-start",
-              "backgroundColor": "rgba(244, 243, 238, 0.1)",
-              "borderRadius": 7,
               "flexDirection": "row",
-              "gap": 6,
-              "minHeight": 24,
-              "paddingLeft": 7,
-              "paddingRight": 9,
+              "gap": 4,
+              "maxWidth": "100%",
             }
           }
+          testID="type-intervals"
         >
-          <View
-            style={
-              {
-                "backgroundColor": "#F2A35E",
-                "borderColor": "#9A9892",
-                "borderRadius": 3,
-                "borderWidth": 0,
-                "height": 9,
-                "width": 9,
-              }
-            }
-          />
           <Text
             maxFontSizeMultiplier={2}
             style={
               [
                 {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
-                  "color": "#F4F3EE",
+                  "color": "#F2A35E",
                 },
-                false,
-                false,
                 {
                   "fontWeight": "600",
                 },
+                false,
+                [
+                  {
+                    "flexShrink": 1,
+                    "fontWeight": "600",
+                  },
+                  false,
+                ],
               ]
             }
           >
@@ -9522,10 +9517,10 @@ exports[`snapshot: session detail on ios: session-ios 1`] = `
         style={
           [
             {
-              "fontSize": 20,
-              "fontWeight": "600",
-              "letterSpacing": -0.2,
-              "lineHeight": 26,
+              "fontSize": 28,
+              "fontWeight": "700",
+              "letterSpacing": -0.56,
+              "lineHeight": 32,
             },
             {
               "color": "#F4F3EE",
@@ -9569,324 +9564,256 @@ exports[`snapshot: session detail on ios: session-ios 1`] = `
       </Text>
     </View>
     <View
+      accessibilityLabel="Session structure: Warm-up 15 min, 10 × 400 m · 200 m jog, Cool 10"
+      accessibilityRole="image"
+      accessible={true}
       style={
         {
           "gap": 6,
         }
       }
+      testID="workout-bar"
     >
       <View
-        accessibilityLabel="Session structure: Warm-up 15 min, 10 × 400 m · 200 m jog, Cool 10"
-        accessibilityRole="image"
-        accessible={true}
         style={
           {
-            "borderRadius": 5,
             "flexDirection": "row",
             "gap": 3,
-            "height": 10,
-            "overflow": "hidden",
+            "height": 8,
           }
         }
       >
         <View
           style={
             {
-              "backgroundColor": "#3A3936",
-              "borderRadius": 2,
-              "flex": 15,
-              "opacity": 1,
+              "backgroundColor": "#8CC08F",
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.2895752895752895,
             }
           }
+          testID="workout-bar-0"
         />
         <View
           style={
             {
               "backgroundColor": "#F2A35E",
-              "borderRadius": 2,
-              "flex": 1.6,
-              "opacity": 1,
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.03088803088803088,
             }
           }
+          testID="workout-bar-1"
         />
         <View
           style={
             {
-              "backgroundColor": "#3A3936",
-              "borderRadius": 2,
-              "flex": 1.2,
-              "opacity": 0.8,
+              "backgroundColor": "#8CC08F",
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.023166023166023158,
             }
           }
-        />
-        <View
-          style={
-            {
-              "backgroundColor": "#F2A35E",
-              "borderRadius": 2,
-              "flex": 1.6,
-              "opacity": 1,
-            }
-          }
-        />
-        <View
-          style={
-            {
-              "backgroundColor": "#3A3936",
-              "borderRadius": 2,
-              "flex": 1.2,
-              "opacity": 0.8,
-            }
-          }
+          testID="workout-bar-2"
         />
         <View
           style={
             {
               "backgroundColor": "#F2A35E",
-              "borderRadius": 2,
-              "flex": 1.6,
-              "opacity": 1,
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.03088803088803088,
             }
           }
+          testID="workout-bar-3"
         />
         <View
           style={
             {
-              "backgroundColor": "#3A3936",
-              "borderRadius": 2,
-              "flex": 1.2,
-              "opacity": 0.8,
+              "backgroundColor": "#8CC08F",
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.023166023166023158,
             }
           }
-        />
-        <View
-          style={
-            {
-              "backgroundColor": "#F2A35E",
-              "borderRadius": 2,
-              "flex": 1.6,
-              "opacity": 1,
-            }
-          }
-        />
-        <View
-          style={
-            {
-              "backgroundColor": "#3A3936",
-              "borderRadius": 2,
-              "flex": 1.2,
-              "opacity": 0.8,
-            }
-          }
+          testID="workout-bar-4"
         />
         <View
           style={
             {
               "backgroundColor": "#F2A35E",
-              "borderRadius": 2,
-              "flex": 1.6,
-              "opacity": 1,
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.03088803088803088,
             }
           }
+          testID="workout-bar-5"
         />
         <View
           style={
             {
-              "backgroundColor": "#3A3936",
-              "borderRadius": 2,
-              "flex": 1.2,
-              "opacity": 0.8,
+              "backgroundColor": "#8CC08F",
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.023166023166023158,
             }
           }
-        />
-        <View
-          style={
-            {
-              "backgroundColor": "#F2A35E",
-              "borderRadius": 2,
-              "flex": 1.6,
-              "opacity": 1,
-            }
-          }
-        />
-        <View
-          style={
-            {
-              "backgroundColor": "#3A3936",
-              "borderRadius": 2,
-              "flex": 1.2,
-              "opacity": 0.8,
-            }
-          }
+          testID="workout-bar-6"
         />
         <View
           style={
             {
               "backgroundColor": "#F2A35E",
-              "borderRadius": 2,
-              "flex": 1.6,
-              "opacity": 1,
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.03088803088803088,
             }
           }
+          testID="workout-bar-7"
         />
         <View
           style={
             {
-              "backgroundColor": "#3A3936",
-              "borderRadius": 2,
-              "flex": 1.2,
-              "opacity": 0.8,
+              "backgroundColor": "#8CC08F",
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.023166023166023158,
             }
           }
-        />
-        <View
-          style={
-            {
-              "backgroundColor": "#F2A35E",
-              "borderRadius": 2,
-              "flex": 1.6,
-              "opacity": 1,
-            }
-          }
-        />
-        <View
-          style={
-            {
-              "backgroundColor": "#3A3936",
-              "borderRadius": 2,
-              "flex": 1.2,
-              "opacity": 0.8,
-            }
-          }
+          testID="workout-bar-8"
         />
         <View
           style={
             {
               "backgroundColor": "#F2A35E",
-              "borderRadius": 2,
-              "flex": 1.6,
-              "opacity": 1,
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.03088803088803088,
             }
           }
+          testID="workout-bar-9"
         />
         <View
           style={
             {
-              "backgroundColor": "#3A3936",
-              "borderRadius": 2,
-              "flex": 1.2,
-              "opacity": 0.8,
+              "backgroundColor": "#8CC08F",
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.023166023166023158,
             }
           }
+          testID="workout-bar-10"
         />
         <View
           style={
             {
               "backgroundColor": "#F2A35E",
-              "borderRadius": 2,
-              "flex": 1.6,
-              "opacity": 1,
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.03088803088803088,
             }
           }
+          testID="workout-bar-11"
         />
         <View
           style={
             {
-              "backgroundColor": "#3A3936",
-              "borderRadius": 2,
-              "flex": 10,
-              "opacity": 1,
+              "backgroundColor": "#8CC08F",
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.023166023166023158,
             }
           }
+          testID="workout-bar-12"
         />
-      </View>
-      <View
-        accessibilityElementsHidden={true}
-        importantForAccessibility="no-hide-descendants"
-        style={
-          {
-            "flexDirection": "row",
-            "flexWrap": "wrap",
-            "gap": 8,
-            "justifyContent": "space-between",
-          }
-        }
-      >
-        <Text
-          maxFontSizeMultiplier={2}
+        <View
           style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
-              },
-              {
-                "color": "#9A9892",
-              },
-              false,
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              undefined,
-            ]
+            {
+              "backgroundColor": "#F2A35E",
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.03088803088803088,
+            }
           }
-        >
-          Warm-up 15 min
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
+          testID="workout-bar-13"
+        />
+        <View
           style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
-              },
-              {
-                "color": "#9A9892",
-              },
-              false,
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              undefined,
-            ]
+            {
+              "backgroundColor": "#8CC08F",
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.023166023166023158,
+            }
           }
-        >
-          10 × 400 m · 200 m jog
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
+          testID="workout-bar-14"
+        />
+        <View
           style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
-              },
-              {
-                "color": "#9A9892",
-              },
-              false,
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              undefined,
-            ]
+            {
+              "backgroundColor": "#F2A35E",
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.03088803088803088,
+            }
           }
-        >
-          Cool 10
-        </Text>
+          testID="workout-bar-15"
+        />
+        <View
+          style={
+            {
+              "backgroundColor": "#8CC08F",
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.023166023166023158,
+            }
+          }
+          testID="workout-bar-16"
+        />
+        <View
+          style={
+            {
+              "backgroundColor": "#F2A35E",
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.03088803088803088,
+            }
+          }
+          testID="workout-bar-17"
+        />
+        <View
+          style={
+            {
+              "backgroundColor": "#8CC08F",
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.023166023166023158,
+            }
+          }
+          testID="workout-bar-18"
+        />
+        <View
+          style={
+            {
+              "backgroundColor": "#F2A35E",
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.03088803088803088,
+            }
+          }
+          testID="workout-bar-19"
+        />
+        <View
+          style={
+            {
+              "backgroundColor": "#8CC08F",
+              "borderRadius": 4,
+              "flexBasis": 0,
+              "flexGrow": 0.19305019305019297,
+            }
+          }
+          testID="workout-bar-20"
+        />
       </View>
     </View>
     <View
@@ -10077,53 +10004,41 @@ exports[`snapshot: session detail on ios: session-ios 1`] = `
             "borderRadius": 12,
             "borderWidth": 1,
             "marginVertical": 6,
-            "paddingHorizontal": 10,
-            "paddingTop": 6,
+            "paddingHorizontal": 12,
+            "paddingTop": 8,
           }
         }
         testID="repeat"
       >
-        <View
+        <Text
+          accessibilityLabel="Repeat 10 times"
+          maxFontSizeMultiplier={2}
           style={
-            {
-              "backgroundColor": "#222220",
-              "left": 10,
-              "paddingHorizontal": 6,
-              "position": "absolute",
-              "top": -10,
-            }
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 1,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              },
+              {
+                "color": "#9A9892",
+              },
+              false,
+              {
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+              },
+              {
+                "fontWeight": "700",
+              },
+            ]
           }
         >
-          <Text
-            accessibilityLabel="Repeat 10 times"
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 1,
-                  "lineHeight": 16,
-                  "textTransform": "uppercase",
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                {
-                  "fontWeight": "700",
-                },
-              ]
-            }
-          >
-            10 ×
-          </Text>
-        </View>
+          10 ×
+        </Text>
         <View
           accessibilityLabel="400 m, Hard, controlled, 4:03 to 4:10 per km"
           accessible={true}
@@ -10446,16 +10361,19 @@ exports[`snapshot: session detail on ios: session-ios 1`] = `
     </View>
     <View
       style={
-        {
-          "alignItems": "center",
-          "backgroundColor": "rgba(244, 243, 238, 0.1)",
-          "borderRadius": 12,
-          "flexDirection": "row",
-          "flexWrap": "wrap",
-          "gap": 10,
-          "padding": 8,
-          "paddingLeft": 12,
-        }
+        [
+          {
+            "backgroundColor": "#222220",
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
+          },
+          {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+          },
+        ]
       }
       testID="adjust"
     >
@@ -10470,7 +10388,7 @@ exports[`snapshot: session detail on ios: session-ios 1`] = `
               "lineHeight": 16,
             },
             {
-              "color": "#F4F3EE",
+              "color": "#C4C2BB",
             },
             false,
             {
@@ -10491,7 +10409,7 @@ exports[`snapshot: session detail on ios: session-ios 1`] = `
         style={
           {
             "flexDirection": "row",
-            "gap": 6,
+            "gap": 8,
           }
         }
       >

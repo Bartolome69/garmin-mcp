@@ -8,11 +8,13 @@ import { Icon } from '../Icon';
 import { Text } from '../Text';
 import { TYPE_TOKEN, TYPE_WORDS } from './types';
 
-export function TypeTag({ type, label, size = 15, testID }: {
+export function TypeTag({ type, label, size = 15, caps = false, testID }: {
   type: SessionType;
   /** The word, when the server names the session more exactly ("Threshold", "Intervals"); else the type's own word. */
   label?: string;
   size?: 15 | 12;
+  /** Drawn in capitals, letter-spaced, to sit at the end of a caps label line ("TUE 1 DEC · 07:10 · QUALITY"); still read as the word. */
+  caps?: boolean;
   testID?: string;
 }) {
   const word = label ?? TYPE_WORDS[type];
@@ -20,7 +22,7 @@ export function TypeTag({ type, label, size = 15, testID }: {
     <View testID={testID ?? `type-${type}`} accessible accessibilityRole="text" accessibilityLabel={word}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', maxWidth: '100%' }}>
       {type === 'race' ? <Icon name="race" size={16} tone="race" /> : null}
-      <Text variant={size === 15 ? 't15' : 't12'} weight="semibold" tone={TYPE_TOKEN[type]} style={{ fontWeight: '600', flexShrink: 1 }}>
+      <Text variant={size === 15 ? 't15' : 't12'} weight="semibold" tone={TYPE_TOKEN[type]} style={[{ fontWeight: '600', flexShrink: 1 }, caps && { textTransform: 'uppercase', letterSpacing: 1 }]}>
         {word}
       </Text>
     </View>

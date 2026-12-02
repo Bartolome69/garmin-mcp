@@ -108,7 +108,8 @@ function cases(group: string) {
       if (c.sheet && !behind.length) problems.push(`${where}: nothing drawn behind the sheet`);
       if (behindFills) problems.push(`${where}: ${behindFills} brand fill(s) behind the screen`);
       // One primary a screen: the accent button (every primary action) or the red fill (a destructive confirm), as the case says.
-      const wantFills = c.primary === 'danger' ? 1 : 0, wantAccents = c.primary === 'accent' ? 1 : 0;
+      // primaryWithCoach: the primary is a Coach action (Run Detail's Ask the coach), so with the Coach off there is none.
+      const wantFills = c.primary === 'danger' ? 1 : 0, wantAccents = c.primary === 'accent' && (!c.primaryWithCoach || cell.coach) ? 1 : 0;
       if (fills !== wantFills) problems.push(`${where}: ${fills} brand fills, expected ${wantFills} (red is for a destructive action only)`);
       if (accents !== wantAccents) problems.push(`${where}: ${accents} accent buttons, expected ${wantAccents}`);
       if (reds.length) problems.push(`${where}: red outside a destructive action: ${reds.join('; ')}`);

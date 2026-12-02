@@ -27,7 +27,7 @@ button "Swap"
 button "Skip"
 header "Coach · why this session"
 text "Threshold reps at the pace you can hold for about an hour, with short jogs between."
-button "Ask about this session"
+button "Ask the coach"
 
 ## dark · 100% · Coach off | dark · 200% · Coach off
 brand fills: 0
