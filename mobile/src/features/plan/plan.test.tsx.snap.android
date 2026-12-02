@@ -9679,7 +9679,7 @@ exports[`snapshot: session detail on android: session-android 1`] = `
       </Text>
     </View>
     <View
-      accessibilityLabel="Warm-up 15 min, 10 × 400 m · 200 m jog, Cool 10"
+      accessibilityLabel="Session structure: Warm-up 15 min, 10 × 400 m · 200 m jog, Cool 10"
       accessibilityRole="image"
       accessible={true}
       style={
@@ -10119,53 +10119,41 @@ exports[`snapshot: session detail on android: session-android 1`] = `
             "borderRadius": 12,
             "borderWidth": 1,
             "marginVertical": 6,
-            "paddingHorizontal": 10,
-            "paddingTop": 6,
+            "paddingHorizontal": 12,
+            "paddingTop": 8,
           }
         }
         testID="repeat"
       >
-        <View
+        <Text
+          accessibilityLabel="Repeat 10 times"
+          maxFontSizeMultiplier={2}
           style={
-            {
-              "backgroundColor": "#222220",
-              "left": 10,
-              "paddingHorizontal": 6,
-              "position": "absolute",
-              "top": -10,
-            }
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 1,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              },
+              {
+                "color": "#9A9892",
+              },
+              false,
+              {
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+              },
+              {
+                "fontWeight": "700",
+              },
+            ]
           }
         >
-          <Text
-            accessibilityLabel="Repeat 10 times"
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 1,
-                  "lineHeight": 16,
-                  "textTransform": "uppercase",
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                {
-                  "fontWeight": "700",
-                },
-              ]
-            }
-          >
-            10 ×
-          </Text>
-        </View>
+          10 ×
+        </Text>
         <View
           accessibilityLabel="400 m, Hard, controlled, 4:03 to 4:10 per km"
           accessible={true}

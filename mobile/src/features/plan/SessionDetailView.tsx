@@ -86,7 +86,7 @@ export function SessionDetailView({ session, basis, coach, step, onStep, adjust 
         <Text variant="t28" accessibilityRole="header" numeric>{session.title}</Text>
         <Text variant="t12" tone="muted" numeric>{d?.meta ?? session.sub}</Text>
       </View>
-      {d ? <WorkoutBar segments={structureSegments(d.structure, session.type)} label={d.legend.join(', ') || session.title} /> : null}
+      {d ? <WorkoutBar segments={structureSegments(d.structure, session.type)} label={`Session structure: ${d.legend.join(', ') || session.title}`} /> : null}
       {d ? <StepsCard steps={d.steps} type={session.type} basis={basis} step={step} /> : null}
       {adjust && d?.adjustable && basis && !adjusting ? (
         <Card testID="adjust" style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>

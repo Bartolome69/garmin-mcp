@@ -61,10 +61,9 @@ export function StepsCard({ steps, type, basis, step, header, testID = 'steps' }
       </View>
       {steps.map((s, i) => (s.kind === 'repeat' ? (
         <View key={i} testID="repeat" accessible={false}
-          style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 12, paddingHorizontal: 10, paddingTop: 6, marginVertical: 6 }}>
-          <View style={{ position: 'absolute', top: -10, left: 10, paddingHorizontal: 6, backgroundColor: colors.surface }}>
-            <Text variant="label" accessibilityLabel={`Repeat ${s.times} times`} numeric style={{ fontWeight: '700' }}>{`${s.times} ×`}</Text>
-          </View>
+          style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 12, paddingHorizontal: 12, paddingTop: 8, marginVertical: 6 }}>
+          {/* In the flow, not over the border: at large text a label laid over the box would sit on the first step. */}
+          <Text variant="label" accessibilityLabel={`Repeat ${s.times} times`} numeric style={{ fontWeight: '700' }}>{`${s.times} ×`}</Text>
           {s.steps.map((r, j) => <Step key={j} row={r} type={type} basis={basis} step={step} first={j === 0} />)}
         </View>
       ) : <Step key={i} row={s} type={type} basis={basis} step={step} first={i === 0} />))}

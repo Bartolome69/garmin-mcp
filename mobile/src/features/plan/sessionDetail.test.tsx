@@ -39,7 +39,7 @@ describe('Session detail, restyled', () => {
   it('the structure is the shared workout bar, named by the session\'s parts', async () => {
     const s = findSession(PERSONA_PLAN, '2026-12-02-intervals')!;
     await draw('2026-12-02-intervals');
-    expect(screen.getByTestId('workout-bar').props.accessibilityLabel).toBe(s.detail!.legend.join(', '));
+    expect(screen.getByTestId('workout-bar').props.accessibilityLabel).toBe(`Session structure: ${s.detail!.legend.join(', ')}`);
   });
 
   it('share is the small icon button, named for what it shares, a 44 pt target; not a filled button', async () => {
