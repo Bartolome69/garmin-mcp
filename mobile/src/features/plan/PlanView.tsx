@@ -14,18 +14,22 @@ import type { Pending } from './PlanProvider';
 import { PlanTabs, type PlanTab } from './PlanTabs';
 import { hasSummary } from './summary';
 import { TrendsView } from './TrendsView';
+import type { WeekSlots } from './useWeeks';
 import { WeekView, type WeekActions } from './WeekView';
 
 export type PlanActions = WeekActions & { refresh: () => void; trim: () => void;
   /** Opens the paywall; `from` names the locked feature tapped. */
   plus: (from: string) => void; change: () => void };
 
-export function PlanView({ vm, tab, onTab, index, onIndex, pending, proposalText, plus, brand, fresh, refreshing, width, os = Platform.OS, actions }: {
+export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, proposalText, plus, brand, fresh, refreshing, width, os = Platform.OS, actions }: {
   vm: PlanVM;
   tab: PlanTab;
   onTab: (t: PlanTab) => void;
-  index: number;
-  onIndex: (i: number) => void;
+  /** The Monday of the week shown on Week. */
+  shown: string;
+  onShown: (monday: string) => void;
+  /** The weeks outside the window, fetched on demand (PlanProvider). */
+  slots?: WeekSlots;
   pending: Pending | null;
   proposalText: string | null;
   plus: boolean;
@@ -60,7 +64,7 @@ export function PlanView({ vm, tab, onTab, index, onIndex, pending, proposalText
         ) : null}
         <View style={{ paddingTop: 8 }}>
           {tab === 'Week' ? (
-            <WeekView vm={vm} plan={plan} index={index} onIndex={onIndex} pending={pending} proposalText={proposalText} width={width} os={os} brand={brand}
+            <WeekView vm={vm} plan={plan} shown={shown} onShown={onShown} slots={slots} pending={pending} proposalText={proposalText} width={width} os={os} brand={brand}
               accent={brand && !deciding} actions={actions} onDragging={setDragging} />
           ) : tab === 'Block' ? (
             <BlockView block={vm.block} plan={plan} today={vm.today} onChange={actions.change} plus={plus} onPlanStyles={() => actions.plus('plan_styles')} />

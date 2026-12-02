@@ -15,8 +15,10 @@ import { Text } from '../../ui/Text';
 import { DayRow } from './DayRow';
 import type { PlanSession, PlanVM, PlanWeek } from './model';
 import { canMove } from './moves';
-import { BACK_TO_THIS_WEEK, planModel, spoken, summaryLine, THIS_WEEK, weekHeading } from './planModel';
+import { BACK_TO_THIS_WEEK, pendingSummary, planModel, spoken, summaryLine, THIS_WEEK, weekHeading, type PlanModel } from './planModel';
 import type { Pending } from './PlanProvider';
+import type { WeekSlots } from './useWeeks';
+import type { SlotView } from './weekStore';
 import type { PlanSummary } from './summary';
 import { useAnnounce, useReduceMotion } from '../../ui/motion';
 
@@ -108,12 +110,65 @@ function WeekPage({ week, today, width, actions, onDragging, offscreen }: {
   );
 }
 
-export function WeekView({ vm, plan = null, index, onIndex, pending, proposalText, width, os = Platform.OS, brand = true, accent = true, actions, onDragging }: {
+/** One page per Monday of the plan, from the first of the window or week 1 to the last of the window or the race week: the whole block, at one week a page. */
+export function pagerMondays(weeks: PlanWeek[], model: PlanModel | null, wide: boolean): string[] {
+  const held = weeks.map((w) => w.start);
+  if (!wide || !model || !model.start || model.source === 'block' || !held.length) return held;
+  const last = addDays(model.start, 7 * (model.weeks - 1));
+  const from = held[0] < model.start ? held[0] : model.start;
+  const to = held[held.length - 1] > last ? held[held.length - 1] : last;
+  const out: string[] = [];
+  for (let m = from; m <= to; m = addDays(m, 7)) out.push(m);
+  return out;
+}
+
+const ROW = 56;
+const PAGE_MIN = 7 * ROW;
+
+/**
+ * The page of a week that is not in the window and has no sessions to draw: seven skeleton rows while it loads (never a blank),
+ * and, when it cannot be had, what is true and the one thing to do. Never another week's sessions and never invented ones.
+ */
+function StatePage({ view, width, onRetry, offscreen }: { view: Exclude<SlotView, { kind: 'week' }>; width: number; onRetry: () => void; offscreen: boolean }) {
+  const { colors } = useTheme();
+  const hide = { importantForAccessibility: offscreen ? 'no-hide-descendants' : 'auto', accessibilityElementsHidden: offscreen } as const;
+  if (view.kind === 'loading') {
+    return (
+      <View testID="week-loading" accessible accessibilityLabel="Loading this week" {...hide} style={{ width, paddingHorizontal: 16, minHeight: PAGE_MIN }}>
+        {Array.from({ length: 7 }, (_, i) => (
+          <View key={i} style={{ height: ROW, justifyContent: 'center' }}>
+            <View style={{ height: ROW - 16, borderRadius: 8, backgroundColor: colors.surface }} />
+          </View>
+        ))}
+      </View>
+    );
+  }
+  const words = {
+    error: { id: 'week-error', text: 'Couldn’t load this week.', retry: 'Retry' },
+    offline: { id: 'week-offline', text: 'You’re offline. This week isn’t saved on your phone yet.', retry: 'Try again' },
+    unsupported: { id: 'week-unavailable', text: 'This week isn’t available from this server yet.', retry: null },
+    outside: { id: 'week-outside', text: 'Nothing is planned this week.', retry: null },
+    not_read: { id: 'week-not-read', text: 'This week’s sessions aren’t available yet.', retry: null },
+  }[view.kind];
+  return (
+    <View testID={words.id} {...hide} style={{ width, paddingHorizontal: 16, minHeight: PAGE_MIN, justifyContent: 'center', gap: 12 }}>
+      <View style={{ padding: 16, gap: 12, borderRadius: 12, backgroundColor: colors.surface }}>
+        <Text variant="body" accessibilityLiveRegion="polite">{words.text}</Text>
+        {words.retry ? <Button testID="week-retry" label={words.retry} onPress={onRetry} /> : null}
+      </View>
+    </View>
+  );
+}
+
+export function WeekView({ vm, plan = null, shown, onShown, slots, pending, proposalText, width, os = Platform.OS, brand = true, accent = true, actions, onDragging }: {
   vm: PlanVM;
   /** The plan in one object, when the payload has it: the header's title comes from it (the server's per-week title is the fallback for an older server). */
   plan?: PlanSummary | null;
-  index: number;
-  onIndex: (i: number) => void;
+  /** The Monday of the week shown. */
+  shown: string;
+  onShown: (monday: string) => void;
+  /** The weeks outside the window, fetched as they are swiped to (PlanProvider). Without it the pages are the window's. */
+  slots?: WeekSlots;
   pending: Pending | null;
   /** "Moving tempo from Fri to Thu.", while a move waits for its confirm. */
   proposalText: string | null;
@@ -127,36 +182,56 @@ export function WeekView({ vm, plan = null, index, onIndex, pending, proposalTex
   onDragging: (on: boolean) => void;
 }) {
   const { colors } = useTheme();
-  const list = useRef<FlatList<PlanWeek>>(null);
+  const list = useRef<FlatList<string>>(null);
   const [dragging, setDragging] = useState(false);
-  const current = useMemo(() => vm.weeks.findIndex((w) => w.start === vm.currentWeek), [vm]);
-  const week = vm.weeks[index] ?? vm.weeks[0];
   const model = useMemo(() => (plan ? planModel(plan, vm.today) : null), [plan, vm.today]);
+  const mondays = useMemo(() => pagerMondays(vm.weeks, model, !!slots), [vm.weeks, model, slots]);
+  const byStart = useMemo(() => new Map(vm.weeks.map((w) => [w.start, w])), [vm.weeks]);
+  const found = mondays.indexOf(shown);
+  const index = found < 0 ? Math.max(0, mondays.indexOf(vm.currentWeek)) : found;
+  const monday = mondays[index] ?? shown;
+  const current = mondays.indexOf(vm.currentWeek);
+  const week = byStart.get(monday) ?? null;
+  const last = mondays.length - 1;
 
   // Reduce Motion: the week changes in place instead of sliding.
   const reduceMotion = useReduceMotion();
-  const go = useCallback((i: number) => {
-    const to = Math.max(0, Math.min(vm.weeks.length - 1, i));
-    onIndex(to);
-    list.current?.scrollToIndex({ index: to, animated: !reduceMotion });
-  }, [vm.weeks.length, onIndex, reduceMotion]);
+  const go = useCallback((to: string) => {
+    const i = mondays.indexOf(to);
+    if (i < 0) return;
+    onShown(to);
+    list.current?.scrollToIndex({ index: i, animated: !reduceMotion });
+  }, [mondays, onShown, reduceMotion]);
 
-  useEffect(() => { list.current?.scrollToIndex({ index, animated: false }); }, [width]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The pages move when the list does (the window rolled on, or the weeks of the whole block arrived): keep the one shown on screen.
+  const firstMonday = mondays[0];
+  useEffect(() => { list.current?.scrollToIndex({ index, animated: false }); }, [width, firstMonday]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const mondaysRef = useRef(mondays);
+  mondaysRef.current = mondays;
+  const onShownRef = useRef(onShown);
+  onShownRef.current = onShown;
   const onViewable = useRef(({ viewableItems }: { viewableItems: { index?: number | null; isViewable: boolean }[] }) => {
     const first = viewableItems.find((v) => v.isViewable);
-    if (first?.index != null) onIndexRef.current(first.index);
+    const m = first?.index != null ? mondaysRef.current[first.index] : undefined;
+    if (m) onShownRef.current(m);
   }).current;
-  const onIndexRef = useRef(onIndex);
-  onIndexRef.current = onIndex;
+
+  // The week shown and the ones beside it are asked for as soon as they are shown, and a week that failed is looked at again.
+  useEffect(() => { slots?.want(monday, true); }, [monday, slots?.want]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setDrag = (on: boolean) => { setDragging(on); onDragging(on); };
+  // The pages redraw when a week's sessions or a slot's state changed, not only when the week shown did.
+  const drawn = useRef({ n: 0, weeks: vm.weeks, slots });
+  if (drawn.current.weeks !== vm.weeks || drawn.current.slots !== slots) drawn.current = { n: drawn.current.n + 1, weeks: vm.weeks, slots };
 
-  const head = week ? weekHeading(model, week.start, vm.currentWeek, week.title) : null;
+  // The header never waits for the week's sessions: its title and number are the plan model's, the same as Block's.
+  const head = weekHeading(model, monday, vm.currentWeek, week?.title ?? '');
+  const summary = week ? week.summary : pendingSummary(model, monday);
   // A swipe changes what the header means (the week, "Next week", the way back), so it is said when it
   // changes, once, on both platforms: the title carries no live region of its own (TalkBack would say it twice).
-  useAnnounce(head ? `${spoken(head.title)}${head.relativeWord ? `. ${head.relativeWord}` : ''}` : null);
-  if (!week || !head) return null;
+  useAnnounce(head.title ? `${spoken(head.title)}${head.relativeWord ? `. ${head.relativeWord}` : ''}` : null);
+  if (!head.title && !week) return null;
   return (
     <View testID="week" style={{ gap: 8 }}>
       <View style={{ paddingHorizontal: 16 }}>
@@ -165,16 +240,16 @@ export function WeekView({ vm, plan = null, index, onIndex, pending, proposalTex
           <Text variant="headline" accessibilityRole="header" testID="week-title" accessibilityLabel={spoken(head.title)} style={{ flexShrink: 1 }}>{head.title}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Pressable testID="week-prev" accessibilityRole="button" accessibilityLabel="Previous week" disabled={index === 0}
-              onPress={() => go(index - 1)} style={{ width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', opacity: index === 0 ? 0.35 : 1 }}>
+              onPress={() => go(mondays[index - 1])} style={{ width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', opacity: index === 0 ? 0.35 : 1 }}>
               <Icon name="chevronLeft" context="toolbar" />
             </Pressable>
-            <Pressable testID="week-next" accessibilityRole="button" accessibilityLabel="Next week" disabled={index === vm.weeks.length - 1}
-              onPress={() => go(index + 1)} style={{ width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', opacity: index === vm.weeks.length - 1 ? 0.35 : 1 }}>
+            <Pressable testID="week-next" accessibilityRole="button" accessibilityLabel="Next week" disabled={index === last}
+              onPress={() => go(mondays[index + 1])} style={{ width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', opacity: index === last ? 0.35 : 1 }}>
               <Icon name="chevronRight" context="toolbar" />
             </Pressable>
           </View>
         </View>
-        <Text variant="footnote" tone="muted" numeric testID="week-summary">{summaryLine(week.summary, head)}</Text>
+        <Text variant="footnote" tone="muted" numeric testID="week-summary">{summaryLine(summary, head)}</Text>
         {current < 0 ? null : head.isCurrent ? (
           // This week: nothing to go back to. Shown (so the header does not jump as weeks swipe), inert, and said as disabled.
           <View testID="week-this" accessible accessibilityRole="button" accessibilityLabel={THIS_WEEK} accessibilityState={{ disabled: true }} aria-disabled
@@ -183,7 +258,7 @@ export function WeekView({ vm, plan = null, index, onIndex, pending, proposalTex
             <Text variant="subhead" tone="muted" style={{ fontWeight: '600' }}>{THIS_WEEK}</Text>
           </View>
         ) : (
-          <Pressable testID="week-this" accessibilityRole="button" accessibilityLabel={BACK_TO_THIS_WEEK} onPress={() => go(current)}
+          <Pressable testID="week-this" accessibilityRole="button" accessibilityLabel={BACK_TO_THIS_WEEK} onPress={() => go(vm.currentWeek)}
             style={{ minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
             <Icon name={head.delta > 0 ? 'chevronLeft' : 'chevronRight'} />
             <Text variant="subhead" style={{ fontWeight: '600' }}>{BACK_TO_THIS_WEEK}</Text>
@@ -193,18 +268,28 @@ export function WeekView({ vm, plan = null, index, onIndex, pending, proposalTex
 
       <FlatList
         ref={list}
-        data={vm.weeks}
+        data={mondays}
         horizontal
         pagingEnabled
         scrollEnabled={!dragging}
         showsHorizontalScrollIndicator={false}
-        keyExtractor={(w) => w.start}
+        keyExtractor={(m) => m}
         initialScrollIndex={index}
+        initialNumToRender={3}
+        windowSize={5}
+        maxToRenderPerBatch={2}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         onViewableItemsChanged={onViewable}
         viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
-        extraData={week.start}
-        renderItem={({ item }) => <WeekPage week={item} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={item.start !== week.start} />}
+        extraData={`${monday}:${drawn.current.n}`}
+        renderItem={({ item }) => {
+          const w = byStart.get(item);
+          const offscreen = item !== monday;
+          if (w) return <WeekPage week={w} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} />;
+          const v = slots ? slots.view(item) : ({ kind: 'loading' } as const);
+          if (v.kind === 'week') return <WeekPage week={v.week} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} />;
+          return <StatePage view={v} width={width} offscreen={offscreen} onRetry={() => slots?.retry(item)} />;
+        }}
         accessibilityLabel="Weeks"
       />
 

@@ -93,6 +93,8 @@ export type PlanModel = {
   /** The phases tile weeks 1 to M with no gap and no overlap. */
   covered: boolean;
   source: 'frame' | 'phases' | 'block';
+  /** Where the weeks come from: a Garmin-led plan or one Daash made; null when the payload does not say (no plan object). */
+  planSource: 'garmin' | 'daash' | null;
 };
 
 // -- words ----------------------------------------------------------------------------------------
@@ -112,6 +114,7 @@ export function purposeOf(name: string, given?: string | null): string | null {
   return PURPOSE[name] ?? null;
 }
 
+// TODO(miles): a miles setting is later; today every distance is km.
 /** "55 to 80 km/week", "60 km/week", or null when the range is not known. */
 export function kmWords(low: number | null | undefined, high: number | null | undefined): string | null {
   if (low == null || high == null) return null;
@@ -186,7 +189,7 @@ type RawWeek = { n: number; start: string; phase: string | null; km: number | nu
 
 function assemble(i: {
   weeks: number; currentWeek: number; state: PlanModel['state']; start: string | null; raceDate: string | null; raceDay: string | null; raceWeek: number | null;
-  raw: RawWeek[]; phases: RawPhase[]; peakWeek: number | null; peakKm: number | null; source: PlanModel['source'];
+  raw: RawWeek[]; phases: RawPhase[]; peakWeek: number | null; peakKm: number | null; source: PlanModel['source']; planSource?: PlanModel['planSource'];
 }): PlanModel {
   const M = i.weeks;
   const phaseAt = (n: number) => i.phases.findIndex((p) => n >= p.from && n <= p.to);
@@ -222,7 +225,7 @@ function assemble(i: {
   const covered = sorted.length > 0 && sorted[0].from === 1 && sorted[sorted.length - 1].to === M && sorted.every((p, k) => k === 0 || p.from === sorted[k - 1].to + 1);
   return {
     weeks: M, currentWeek: i.currentWeek, state: i.state, start: i.start, raceDate: i.raceDate, raceDay: i.raceDay, raceWeek: i.raceWeek,
-    peakWeek, peakKm, phases, weekList, covered, source: i.source,
+    peakWeek, peakKm, phases, weekList, covered, source: i.source, planSource: i.planSource ?? null,
   };
 }
 
@@ -259,8 +262,15 @@ function buildModel(plan: PlanSummary, today: string): PlanModel {
   return assemble({
     weeks: M, currentWeek: plan.currentWeek, state: stateOf(plan.currentWeek, plan.start, today), start: plan.start, raceDate,
     raceDay: raceDate ? dayDate(raceDate) : plan.raceDay, raceWeek, raw, phases: plan.phases, peakWeek: plan.peakWeek, peakKm: plan.peakKm,
-    source: framed ? 'frame' : 'phases',
+    source: framed ? 'frame' : 'phases', planSource: planSourceOf(plan),
   });
+}
+
+/** Where the plan's weeks come from: the server's `source`, else (an older server) a Garmin-led plan's id, "garmin:LM"; null with no id. */
+export function planSourceOf(plan: Pick<PlanSummary, 'id' | 'source'>): 'garmin' | 'daash' | null {
+  if (plan.source === 'garmin' || plan.source === 'daash') return plan.source;
+  if (!plan.id) return null;
+  return plan.id.startsWith('garmin:') ? 'garmin' : 'daash';
 }
 
 /**
@@ -345,6 +355,17 @@ export function weekHeading(m: PlanModel | null, monday: string, currentMonday: 
 /** The second line of the header: "Next week · 30 Nov to 6 Dec · 0 of 54 km", or the server's own line as it is. */
 export const summaryLine = (summary: string, h: Pick<WeekHeading, 'relativeWord'>): string => (h.relativeWord ? `${h.relativeWord} · ${summary}` : summary);
 
+/**
+ * The second line of the header for a week whose sessions are not here (yet): its days and, when the plan knows it, its planned
+ * distance: "14 to 20 Dec · 54 km planned". Never a count of sessions done, and never a number the plan does not know.
+ */
+export function pendingSummary(m: PlanModel | null, monday: string): string {
+  const range = weekRangeWords(monday);
+  const n = m ? weekNumberOf(m, monday) : 0;
+  const km = m && n ? weekAt(m, n)?.km ?? null : null;
+  return km != null ? `${range} · ${km} km planned` : range;
+}
+
 /** The race week, said once: "Race week is week 20, Sun 25 Apr." */
 export const raceNote = (m: PlanModel): string | null => (m.raceWeek ? `Race week is week ${m.raceWeek}${m.raceDay ? `, ${m.raceDay}` : ''}.` : null);
 
@@ -398,6 +419,30 @@ export function timelineSpoken(m: PlanModel): string {
   if (m.peakWeek != null) parts.push(`Peak week is week ${m.peakWeek}.`);
   if (m.raceWeek != null) parts.push(`Race week is week ${m.raceWeek}.`);
   return parts.join(' ');
+}
+
+export type SinglePhase = { title: string; dates: string; km: string | null; raceNote: string | null; spoken: string; current: boolean };
+
+/**
+ * The one legend row of a plan that names no phase (a Garmin-led plan whose workouts carry none): never a made-up
+ * phase, only what is known: the plan's weeks and days, its weekly kilometres when every training week's distance is
+ * known, and the race week. Null when the plan has phases (their rows say it) or no weeks.
+ */
+export function singlePhase(m: PlanModel): SinglePhase | null {
+  if (m.phases.length || m.weeks < 1) return null;
+  const title = m.planSource === 'garmin' ? 'Plan from Garmin Coach' : 'Your plan';
+  const weeksWords = m.weeks === 1 ? 'Week 1' : `Weeks 1 to ${m.weeks}`;
+  const first = m.weekList[0]?.start || m.start || '';
+  const last = m.weekList[m.weeks - 1]?.end || '';
+  const end = m.raceDate && m.raceWeek ? m.raceDate : last;
+  const days = first && end ? rangeWords(first, end) : null;
+  const body = m.weekList.filter((w) => !w.race);
+  const known = body.length > 0 && body.every((w) => w.km != null);
+  const km = known ? kmWords(Math.min(...body.map((w) => w.km as number)), Math.max(...body.map((w) => w.km as number))) : null;
+  const note = raceNote(m);
+  const current = m.currentWeek > 0;
+  const spoken = [`${title}.`, `${[weeksWords, days].filter(Boolean).join(', ')}.`, km ? `${km.replace('km/week', 'kilometres a week')}.` : null, note, current ? 'This is your current phase.' : null].filter(Boolean).join(' ');
+  return { title, dates: [weeksWords, days].filter(Boolean).join(' · '), km, raceNote: note, spoken, current };
 }
 
 /** "20 weeks to London Marathon", the one way every surface titles the block. */

@@ -34,9 +34,9 @@ export async function accessToken(): Promise<string | null> {
   try { return (await readTokens())?.access ?? null; } catch { return null; }
 }
 
-export async function getJson<T>(path: string, init?: { timeoutMs?: number; fresh?: boolean }): Promise<T> {
-  // fresh: a pull to refresh, which asks the server not to answer from its cache.
-  return request<T>(path, { timeoutMs: init?.timeoutMs, headers: init?.fresh ? { 'X-Daash-Fresh': '1' } : undefined });
+export async function getJson<T>(path: string, init?: { timeoutMs?: number; fresh?: boolean; tries?: number }): Promise<T> {
+  // fresh: a pull to refresh, which asks the server not to answer from its cache. tries: fewer tries than the default, for a read a screen waits on.
+  return request<T>(path, { timeoutMs: init?.timeoutMs, tries: init?.tries, headers: init?.fresh ? { 'X-Daash-Fresh': '1' } : undefined });
 }
 
 export async function postJson<T>(path: string, body: unknown, init?: { timeoutMs?: number }): Promise<T> {
@@ -46,7 +46,7 @@ export async function postJson<T>(path: string, body: unknown, init?: { timeoutM
 export const mayRetry = (err: unknown) => err instanceof Offline || err instanceof TimedOut || (err instanceof ApiError && err.retryable);
 
 async function request<T>(path: string, opts: Opts): Promise<T> {
-  const tries = (opts.method ?? 'GET') === 'GET' ? clientConfig.retryDelaysMs.length + 1 : 1;
+  const tries = (opts.method ?? 'GET') === 'GET' ? Math.min(opts.tries ?? Infinity, clientConfig.retryDelaysMs.length + 1) : 1;
   for (let i = 0; ; i++) {
     try {
       return await once<T>(path, opts);
@@ -57,7 +57,7 @@ async function request<T>(path: string, opts: Opts): Promise<T> {
   }
 }
 
-type Opts = { method?: string; body?: unknown; timeoutMs?: number; headers?: Record<string, string> };
+type Opts = { method?: string; body?: unknown; timeoutMs?: number; tries?: number; headers?: Record<string, string> };
 
 async function once<T>(path: string, opts: Opts, retried = false): Promise<T> {
   const { method = 'GET', body, timeoutMs = 15000, headers } = opts;

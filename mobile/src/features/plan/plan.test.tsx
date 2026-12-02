@@ -30,7 +30,7 @@ async function draw(vm: PlanVM, { scheme = 'dark' as 'dark' | 'light', tab = 'We
   pending = null as Pending | null, proposalText = null as string | null, a = actions(), index = weekIndexOf(vm, vm.currentWeek) } = {}) {
   const utils = await render(
     <ThemeProvider initial={scheme}>
-      <PlanView vm={vm} tab={tab} onTab={jest.fn()} index={index} onIndex={jest.fn()} pending={pending} proposalText={proposalText}
+      <PlanView vm={vm} tab={tab} onTab={jest.fn()} shown={vm.weeks[index].start} onShown={jest.fn()} pending={pending} proposalText={proposalText}
         plus={plus} brand={brand} fresh={{ stale: false, label: '07:02' }} refreshing={false} width={390} actions={a} />
     </ThemeProvider>,
   );
@@ -176,20 +176,20 @@ describe(`Plan on ${os}: the platform's controls`, () => {
     const onIndex = jest.fn();
     await render(
       <ThemeProvider initial="dark">
-        <PlanView vm={PERSONA_PLAN} tab="Week" onTab={jest.fn()} index={2} onIndex={onIndex} pending={null} proposalText={null}
+        <PlanView vm={PERSONA_PLAN} tab="Week" onTab={jest.fn()} shown={PERSONA_PLAN.weeks[2].start} onShown={onIndex} pending={null} proposalText={null}
           plus={false} brand fresh={null} refreshing={false} width={390} actions={actions()} />
       </ThemeProvider>,
     );
     await fireEvent.press(screen.getByTestId('week-next'));
-    expect(onIndex).toHaveBeenLastCalledWith(3);
+    expect(onIndex).toHaveBeenLastCalledWith(PERSONA_PLAN.weeks[3].start);
     await fireEvent.press(screen.getByTestId('week-prev'));
-    expect(onIndex).toHaveBeenLastCalledWith(1);
+    expect(onIndex).toHaveBeenLastCalledWith(PERSONA_PLAN.weeks[1].start);
     // Next week is shown: its title is the plan's, and this week is one press back.
     expect(screen.getByTestId('week-title')).toHaveTextContent('Week 5 of 25 · Base');
     expect(screen.getByTestId('week-summary')).toHaveTextContent(/^Next week · 30 Nov to 6 Dec/);
     expect(screen.getByTestId('week-this')).toHaveTextContent(/Back to this week$/);
     await fireEvent.press(screen.getByTestId('week-this'));
-    expect(onIndex).toHaveBeenLastCalledWith(1);
+    expect(onIndex).toHaveBeenLastCalledWith(PERSONA_PLAN.weeks[1].start);
   });
 
   it('opens a planned session, and a done one to its run', async () => {

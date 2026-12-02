@@ -36,6 +36,7 @@ afterEach(() => { setSampleDataForTests(null); });
 const mockCalls: boolean[] = [];
 let mockRelease: Array<() => void> = [];
 jest.mock('../plan/source', () => ({
+  ...(jest.requireActual('../plan/source') as object),
   planSource: (_coach: boolean, plus: boolean) => () => {
     mockCalls.push(plus);
     return new Promise<PlanVM>((resolve) => {
