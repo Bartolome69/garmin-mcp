@@ -3,7 +3,7 @@
 // ignores a reply that is no longer wanted (a late week 8 never lands on week 9, a reply from before a refresh
 // is dropped), says honestly when an older server has no such route, and merges what it holds into the plan the
 // session detail, the move sheet and the watch queue all read.
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { act, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { Text as RNText } from 'react-native';
@@ -59,7 +59,7 @@ function controlled() {
 let state: PlanState | null = null;
 function Probe() { state = usePlan(); return <RNText>{state.data ? 'ready' : 'waiting'}</RNText>; }
 
-function Harness({ children, db = null, fetcher = async () => vm }: { children: ReactNode; db?: Db | null; fetcher?: () => Promise<PlanVM> }) {
+function Harness({ children, db = null }: { children: ReactNode; db?: Db | null }) {
   return (
     <DbContext.Provider value={db}>
       <FlagsProvider initial={{ ...DEFAULT_FLAGS, coach_enabled: false }}>
@@ -71,7 +71,7 @@ function Harness({ children, db = null, fetcher = async () => vm }: { children: 
 const KEY = 'plan:plain:free';
 
 async function mount(weekFetcher: WeekFetcher, opts: { db?: Db | null; fetcher?: () => Promise<PlanVM> } = {}) {
-  const utils = await render(<Harness db={opts.db} fetcher={opts.fetcher}><PlanProvider fetcher={opts.fetcher ?? (async () => vm)} weekFetcher={weekFetcher}><Probe /></PlanProvider></Harness>);
+  const utils = await render(<Harness db={opts.db}><PlanProvider fetcher={opts.fetcher ?? (async () => vm)} weekFetcher={weekFetcher}><Probe /></PlanProvider></Harness>);
   await screen.findByText('ready');
   return utils;
 }

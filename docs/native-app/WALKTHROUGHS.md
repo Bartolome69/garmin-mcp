@@ -118,7 +118,7 @@ preview build there is no Debug row: You → *"Sign out"* ends on the welcome.)
 2. Goal (*"Step 1 of 3"*), paces (*"Step 2 of 3"*), result, then the reveal: *"Step 3 of 3 ·
    Your plan · N weeks"* (from next Monday to the race's week; 20 when the whole plan is still
    ahead), *"London Marathon, Sun <day> Apr"* (heading; the weekday is printed from the race's
-   own date, and London is a Sunday), *"Phases: Base N weeks, Build N weeks, Peak N weeks,
+   own date, a Saturday or a Sunday in London 2027), *"Phases: Base N weeks, Build N weeks, Peak N weeks,
    Taper N weeks"*, *"Predicted now, 3:20"*, *"Target, 3:15"*,
    *"Week 1"* (heading), each day as one element, then *"Send week 1 to my watch"*.
 3. Confirm sheet: *"5 changes on your watch"*, one line per session, *"Confirm and send 5

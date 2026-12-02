@@ -14,7 +14,9 @@ const week = (start: string, days = 7): PlanWeek => ({
   days: Array.from({ length: days }, (_, i) => ({ date: `${start}#${i}`, dow: 'MON', day: 1, today: false, sessions: [] })),
 });
 const run = (...actions: WeekAction[]): WeekState => actions.reduce(weekReducer, initialWeeks());
-const ok = (start: string, seq: number, epoch = 0, at = 1000): WeekAction => ({ type: 'success', start, seq, epoch, week: week(start), apiStatus: 'ok', fetchedAt: at });
+const ok = (start: string, seq: number, epoch = 0, at = 1000, title?: string): WeekAction => ({
+  type: 'success', start, seq, epoch, week: title ? { ...week(start), title } : week(start), apiStatus: 'ok', fetchedAt: at,
+});
 
 describe('a week is asked for, held, and drawn', () => {
   it('goes idle, loading, then ready with its week and when it was fetched', () => {
@@ -62,12 +64,12 @@ describe('replies that are no longer wanted are dropped', () => {
       { type: 'retry', start: W8 },
       { type: 'request', start: W8, seq: 3, epoch: 0 },
     );
-    const lateOld = weekReducer(s, { ...ok(W8, 1), week: { ...week(W8), title: 'old' } });
+    const lateOld = weekReducer(s, ok(W8, 1, 0, 1000, 'old'));
     expect(lateOld).toBe(s);
-    const newer = weekReducer(lateOld, { ...ok(W8, 3), week: { ...week(W8), title: 'new' } });
+    const newer = weekReducer(lateOld, ok(W8, 3, 0, 1000, 'new'));
     expect(newer.slots[W8].week!.title).toBe('new');
     // And once the newer one has landed, the older one cannot take its place.
-    expect(weekReducer(newer, { ...ok(W8, 1), week: { ...week(W8), title: 'old' } })).toBe(newer);
+    expect(weekReducer(newer, ok(W8, 1, 0, 1000, 'old'))).toBe(newer);
   });
 
   it('a reply for a request nobody made, or from before a reset (a refresh), is ignored and keeps what is held', () => {

@@ -46,8 +46,11 @@ describe.each(['dark', 'light'] as const)('Button kind="accent", %s', (scheme) =
     expect(pressed.opacity).toBe(1);
     expect(pressed.transform).toEqual([{ scale: PRESSED_SCALE }]);
     expect(rest.transform).toBeUndefined();
-    expect(ratio(hex(c.onAccent), hex(c.accent))).toBeGreaterThanOrEqual(4.5);
-    for (const back of [c.bg, c.surface]) {
+    // The real numbers: 5.29 in light (#FFFFFF on #B04F0A) and 7.73 in dark (#161614 on #FF8A3D).
+    const label = ratio(hex(c.onAccent), hex(c.accent));
+    expect(label).toBeGreaterThanOrEqual(4.5);
+    expect(Math.abs(label - (scheme === 'light' ? 5.29 : 7.73))).toBeLessThan(0.01);
+    for (const back of [c.bg, c.surface, c.sunken, c.warningTint]) {
       // Drawn at the opacity it is pressed at, over what is behind it.
       const fill = over(hex(c.accent), hex(back), pressed.opacity), label = over(hex(c.onAccent), hex(back), pressed.opacity);
       expect(ratio(label, fill)).toBeGreaterThanOrEqual(4.5);

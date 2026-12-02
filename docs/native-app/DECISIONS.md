@@ -1999,8 +1999,8 @@ the strings it sends and the honest fallback, never a sample number.
   the goal step's example and read-back, the memory item and the widgets' countdown. The
   widget snapshot takes the race date from `plan.raceDate` (days counted from today's date);
   with no date it counts the days in the title and says no day or date (the native widgets
-  drop the empty line). No source file says "Sat 24 Apr" (`src/dates.test.ts`), and none holds
-  a calendar date of its own.
+  drop the empty line). No source file holds a calendar date of its own (`src/dates.test.ts`); the
+  owner confirmed London 2027 is the two-day edition, Sat 24 and Sun 25 Apr, and the default sample stays on the Sunday.
 - **The tests.**
   - The tests' own day is Fri 22 Jan 2027 (`testing/sample.ts`, set in `testing/setup.ts`):
     week 7 of the sample plan, Intervals 5 × 1 km today, this week's Tuesday to Thursday runs
@@ -2225,7 +2225,7 @@ what Garmin receives; round-trip tests over 15+ real sessions. Server half: `gar
   first seven in the page, which are last week's) no longer depend on the day they run. In a worktree the web
   export needs a real `node_modules` copy (a symlink makes Metro lose the routes).
 - **The Maestro flows and the walkthroughs hold no date.** Ids and words are matched by their shape (Maestro
-  reads them as regular expressions), the weekday is the race's own Sunday, and `src/dates.test.ts` scans
+  reads them as regular expressions), the weekday is the race's own, and `src/dates.test.ts` scans
   `e2e/` and `WALKTHROUGHS.md` as well as `src/`. Flow 1 needs a day with a hard session, flow 4 a day with a
   session planned.
 - **The server twin of `validate()` takes names** (`names`: "the faster finish"), from the re-taken engine files;
@@ -2367,7 +2367,7 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   workouts name no phase has none.
 - **Race day.** `race_day()` reads the first ten characters of a date; no time zone is ever applied. A timestamp
   with a zone is refused by the plan inputs, never shifted. The wrong-weekday bug was not reproduced anywhere in
-  the server; it is held by tests under UTC, Europe/London (BST and GMT Sundays), Los Angeles and Auckland.
+  the server; it is held by tests under UTC, Europe/London (BST and GMT, Saturdays and Sundays), Los Angeles and Auckland.
 - **Wire shape (additive).** `plan.frame`, `plan.raceWeek`, `plan.calendar [{n, start, phase, km}]`, and per phase
   `ends`, `kmLow`, `kmHigh`, `purpose`; `block.phases[].purpose`. Corrected in place: `peakWeek`/`peakKm`, a Garmin
   plan's phases, `block.phases[].focus` (now the one line of purpose, not the phase name), the week `title`
@@ -2476,3 +2476,45 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   plan at all (`frame` None, Block "No plan yet"), and detecting one is a new feature, not built.
 - **km only.** `TODO(miles)` marks the server's km text (`app._km`, `native._km_words`); a miles setting is later
   (`docs/native-app/OPEN_QUESTIONS.md`).
+
+## Plan tab, round 2: app (the owner's answers to PR 54)
+
+- **The Week tab is one week at a time across the whole block.** The pager is one page per Monday from week 1 (or the
+  window's first week) to the race week (or the window's last), 26 weeks and more. The window's own five weeks come
+  with `/plan`; every other week is fetched on demand, with the week shown and both its neighbours (the previous one
+  too: the back-to-back check across a Sunday and a Monday reads it), in runs of up to four weeks, at most two calls on
+  their way, an 8 second timeout and two tries (`features/plan/useWeeks.ts`). A week the plan already holds is never asked
+  for. The state is a pure reducer (`weekStore.ts`): one slot per Monday, so a late reply can only land in its own Monday;
+  a reply is kept only when it carries the slot's latest request number and the epoch it was asked in (a refresh, a plan
+  change or another variant of the plan bumps the epoch: held weeks stay drawn, stale, and are asked for again when near).
+  A reply that does not echo the Monday asked for is an error, never another week's sessions under this header.
+- **The header never waits for the sessions.** Its title and number are the plan model's for the Monday shown (the number
+  Block says), its second line is the range and, when the plan knows it, the week's planned distance ("1 to 7 Mar · 77 km
+  planned"), never a count done. The week's own summary replaces it when the week has loaded. "Next week", "Last week" and
+  "Back to this week" are worked out from the Monday, so they are right for any week.
+- **A week that cannot be had says so.** Loading is seven skeleton rows (never a blank); an error and an offline week
+  have a Retry; an older server (a 404 from the sub-route) says "This week isn't available from this server yet." for
+  every week not held and is asked no more; a week outside the plan or one Garmin's read never reached says that
+  ("Nothing is planned this week.", "This week's sessions aren't available yet."). A copy kept on the phone draws at once,
+  stale, and is asked for again; offline, a week held stays and one not held says so.
+- **What is held is part of the plan.** The provider merges the fetched weeks into the plan before the watch queue's
+  changes are applied, so a session on week 19 opens, moves (checked against its neighbours) and sends like any other.
+  Weeks outside the plan or not read have no sessions and are never merged.
+- **A Garmin-led plan with no phase** draws the same timeline (one neutral tone, the accent on this week, no peak mark)
+  and one legend row in place of the phases: "Plan from Garmin Coach" (or "Your plan" when the plan is not a Garmin one),
+  its weeks and days, its weekly distance only when every training week's distance is known, and the race week. The words
+  follow the server's `plan.source` (an older server: the plan id's `garmin:` prefix). They say what the plan is, not that
+  it was made by Garmin Coach: today a Garmin-led plan is a Daash-labelled block read from the calendar.
+- **Fixture switches (browser checks only).** `?weeks=26`, `?plan=garmin` and `?plan=garmin-unread` (the frame cases `gnp`
+  and `gnpu`), `?week=19` (open on a week outside the window), and for the on-demand route `?weekdelay=ms`, `?weekfail=1`,
+  `?weekold=1` (a 404) and `?weekoffline=1`. Real data never reads them.
+- **Dates.** No picker exists and none was added; `src/dates.test.ts` now also refuses `toISOString`, `getTimezoneOffset`,
+  `Date.parse` and local-field reads of a date outside the sites that read the phone's own clock, so a picker's local
+  midnight cannot be turned into a race date by accident. `src/domain/dates.tz.test.ts` (run in UTC, Europe/London, Los
+  Angeles and Auckland) holds Sat 24 and Sun 25 Apr 2027, the days around both clock changes and the other zones' changes.
+- **Light-mode accent.** `#B04F0A` on `#FFFFFF` is 5.29:1 (text 4.5), and the fill against the page, the card, the sunken
+  card and the warning tint is 4.40 to 5.29 (non-text 3): AA, so no change. Dark `#FF8A3D` and `#161614` are 7.73:1. The
+  numbers are asserted in `theme/tokens.source.test.ts` and `ui/Button.test.tsx`.
+- **km only.** `TODO(miles)` marks the app's km formatters; a miles setting is later (`OPEN_QUESTIONS.md`).
+- **Needs a device.** VoiceOver and TalkBack on the Week tab's header, the skeleton and the unavailable states; and the
+  widgets' reading of the race date in the phone's own zone (the Swift and Kotlin sources were not changed or run here).

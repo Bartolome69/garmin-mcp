@@ -12,8 +12,8 @@ import { CASES } from '../onboarding/source';
 import { fixtureConnections } from '../connections/source';
 import { sampleImport, sampleReveal } from './onboarding';
 import { planModel, weekLabel, weekNumberOf } from '../plan/planModel';
-import { clearSamplePlan, onboardingPlan, sampleLength, samplePlan, sampleFill, setSampleLengthForTests, setUpSamplePlan, type SampleLength } from './plan';
-import { samplePlanVM } from './planVM';
+import { clearSamplePlan, onboardingPlan, sampleFlavour, sampleLength, samplePlan, sampleFill, setSampleFlavourForTests, setSampleLengthForTests, setUpSamplePlan, UNREAD_WEEKS, type SampleLength } from './plan';
+import { samplePlanVM, sampleShownWeek, sampleWeekReply } from './planVM';
 import { lastSundayOfApril, LONDON_DATES, sampleRace } from './race';
 import { rebase, weeksFrom } from './rebase';
 import { sampleRuns } from './runs';
@@ -218,7 +218,7 @@ describe('the sample matches what the server\'s engines wrote (sample_plan.json,
   });
 });
 
-describe.each([12, 20, 25] as SampleLength[])('the sample as a %i-week plan (the fixture-mode switch)', (M) => {
+describe.each([12, 20, 25, 26] as SampleLength[])('the sample as a %i-week plan (the fixture-mode switch)', (M) => {
   const days = ['2026-11-30', '2027-01-22', '2027-04-22', '2027-04-26'];
   const withLength = <T,>(f: () => T): T => { setSampleLengthForTests(M); try { return f(); } finally { setSampleLengthForTests(null); } };
 
@@ -275,5 +275,89 @@ describe.each([12, 20, 25] as SampleLength[])('the sample as a %i-week plan (the
   it('is read from the switch: the page\'s address or the build\'s variable, defaulting to 20', () => {
     expect(sampleLength()).toBe(20);
     withLength(() => expect(sampleLength()).toBe(M));
+  });
+});
+
+describe('the sample as a Garmin-led plan that names no phase (the fixture-mode switch ?plan=garmin)', () => {
+  const day = '2027-01-22';
+  const as = <T,>(f: 'garmin' | 'garmin-unread', weeks: SampleLength, run: () => T): T => {
+    setSampleFlavourForTests(f); setSampleLengthForTests(weeks);
+    try { return run(); } finally { setSampleFlavourForTests(null); setSampleLengthForTests(null); }
+  };
+
+  it('is the default plan unless asked', () => {
+    expect(sampleFlavour()).toBe('daash');
+    expect(samplePlan(day).summary.phases.length).toBeGreaterThan(0);
+    expect(samplePlan(day).summary.source).toBeUndefined();
+  });
+
+  it('has every week 1 to M, no phase, no peak, no prediction, a Garmin source, and every distance read', () => {
+    as('garmin', 25, () => {
+      const s = samplePlan(day).summary;
+      expect(s).toMatchObject({ id: 'garmin:LM', source: 'garmin', weeks: 25, phases: [], peakWeek: null, peakKm: null, predicted: null, target: null, raceWeek: 25 });
+      expect(s.calendar).toHaveLength(25);
+      expect(s.calendar!.every((w) => w.phase === null && w.km != null)).toBe(true);
+      const m = planModel(s, day);
+      expect(m.planSource).toBe('garmin');
+      expect(m.phases).toEqual([]);
+      expect(m.peakWeek).toBeNull();
+      const vm = samplePlanVM(day, false, false);
+      expect(vm.block!.phases).toEqual([]);
+      expect(vm.block!.peak).toBe('');
+      expect(vm.weeks.map((w) => w.title)).toEqual(['Week 11 of 25', 'Week 12 of 25', 'Week 13 of 25', 'Week 14 of 25', 'Week 15 of 25']);
+    });
+  });
+
+  it('with the last six weeks unread has no distance for them, and none claimed for the rest', () => {
+    as('garmin-unread', 25, () => {
+      const s = samplePlan(day).summary;
+      const km = s.calendar!.map((w) => w.km);
+      expect(km.slice(0, 25 - UNREAD_WEEKS).every((v) => v != null)).toBe(true);
+      expect(km.slice(25 - UNREAD_WEEKS)).toEqual(Array(UNREAD_WEEKS).fill(null));
+      expect(planModel(s, day).weekList.slice(-UNREAD_WEEKS).every((w) => w.km === null)).toBe(true);
+    });
+  });
+});
+
+describe('weeks fetched on demand for the sample (GET /plan/week)', () => {
+  const day = '2027-01-22';
+  const first = (n: number) => addDays(samplePlan(day).start, 7 * (n - 1));
+
+  it('is the same week the window draws, for a week inside the window', () => {
+    const vm = samplePlanVM(day, false, false);
+    const reply = sampleWeekReply(day, false, vm.weeks[2].start, 1);
+    expect(reply.requested).toEqual([vm.weeks[2].start]);
+    expect(reply.weeks[0]).toEqual({ ...vm.weeks[2], status: 'ok' });
+    expect(reply.currentWeek).toBe(vm.currentWeek);
+  });
+
+  it('gives up to four consecutive weeks from the Monday of any day, week 19 with its own sessions', () => {
+    const reply = sampleWeekReply(day, false, addDays(first(19), 3), 9);
+    expect(reply.requested).toEqual([0, 1, 2, 3].map((i) => addDays(first(19), 7 * i)));
+    expect(reply.weeks.map((w) => w.status)).toEqual(['ok', 'ok', 'outside_plan', 'outside_plan']);
+    expect(reply.weeks[0].number).toBe(19);
+    expect(reply.weeks[0].days).toHaveLength(7);
+    expect(reply.weeks[0].title).toBe('Week 19 of 20 · Taper');
+    expect(reply.weeks[0].days.flatMap((d) => d.sessions).some((s) => s.type !== 'rest')).toBe(true);
+  });
+
+  it('a week before the plan and after the race are honest empty weeks with no days', () => {
+    const before = sampleWeekReply(day, false, addDays(first(1), -7), 1).weeks[0];
+    expect(before).toMatchObject({ status: 'outside_plan', days: [], summary: '', title: 'Before your plan', number: 0 });
+    const after = sampleWeekReply(day, false, addDays(first(20), 7), 1).weeks[0];
+    expect(after).toMatchObject({ status: 'outside_plan', days: [], title: 'After your plan' });
+  });
+
+  it('opens on a week asked for in the page\'s address (fixture mode), inside the plan only', () => {
+    const vm = samplePlanVM(day, false, false);
+    expect(sampleShownWeek(vm)).toBeNull();
+    const loc = globalThis as { location?: { search?: string } };
+    const was = loc.location;
+    try {
+      loc.location = { search: '?week=19' };
+      expect(sampleShownWeek(vm)).toBe(first(19));
+      loc.location = { search: '?week=99' };
+      expect(sampleShownWeek(vm)).toBeNull();
+    } finally { loc.location = was; }
   });
 });
