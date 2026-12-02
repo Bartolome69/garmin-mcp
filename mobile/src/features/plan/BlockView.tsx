@@ -1,163 +1,182 @@
-// Plan · Block: the whole plan to race day. A header card (the title, the race day with its own
-// weekday and date, one timeline with a segment for every week, and three facts: this week, the
-// week's distance, the peak week) and a card of the phases, one row each: its name, its weeks and
-// days, its weekly kilometres and the one line of what it is for, the one you are in marked
-// "Now". A plan that names no phase has one row, "Plan from Garmin Coach", in place of them.
-// Everything it says about a week, a phase, the peak or the race comes from the plan model
-// (planModel.ts), the one place those are worked out, so it agrees with the Week tab, Today and
-// the Coach. A server with no plan object gets the same screen from the block's own strings, with
-// no dates or distances it was not given.
-import { Fragment, useMemo } from 'react';
+// Plan · Block (calm design, N06): the whole plan to race day. The title and this week's line, the
+// coach line (composed here from the plan model's peak), then one card: the weekly km chart (a bar
+// for every week, run against planned, this week shaded, race flags, the phase strip, the legend),
+// the phases as an accordion (the one you are in open) and the tap-a-week panel. Under it the stats.
+// A plan that names no phase (a Garmin-led plan) has one strip segment and one row, "Plan from
+// Garmin Coach". Every week number, phase, peak and race week comes from planModel.ts, so Block
+// agrees with the Week tab, Today and the Coach; what was run comes from the weeks the app holds or
+// the server's typed optional per-week km (blockModel.ts). A server with no plan object gets the same
+// screen from the block's own strings, with no dates or distances it was not given.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
+import { localToday } from '../../data/today';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Button } from '../../ui/Button';
+import { AccordionRow } from '../../ui/AccordionRow';
 import { Card } from '../../ui/Card';
+import { Icon } from '../../ui/Icon';
+import { SectionLabel } from '../../ui/SectionLabel';
 import { Text } from '../../ui/Text';
-import type { BlockVM } from './model';
-import { PlanTimeline, toneOf } from './PlanTimeline';
-import { nowValue, peakValue, phaseLine, planFromBlock, planModel, planTitle, singlePhase, type PlanModel } from './planModel';
+import { TextLink } from '../../ui/TextLink';
+import { blockStats, blockTitle, blockWeeks, chartSpoken, coachNote, defaultWeek, raceFlags, weekPanel, type BlockWeek } from './blockModel';
+import type { BlockVM, PlanWeek } from './model';
+import { nowValue, phaseLine, planFromBlock, planModel, singlePhase, weekLabel, type PlanModel } from './planModel';
 import type { PlanSummary } from './summary';
-
-/** The reference's card: radius 16, padding 16, gap 12, no border. */
-const CARD = { borderRadius: 16, padding: 16, gap: 12, borderWidth: 0 } as const;
-/** From this text size the three facts stack: a column is about 90 pt wide at 360. */
-const STACK_FROM = 1.3;
+import type { WeekSlots } from './useWeeks';
+import { WeeklyKmChart } from './WeeklyKmChart';
 
 /** A number stays with its unit and the total with its "of", so a line never breaks between "77" and "km" or "12 of" and "25". Drawn only: the words that are spoken and tested keep their plain spaces. */
-export const glue = (words: string): string => words.replace(/ (?=km\b)/g, '\u00A0').replace(/\bof (?=\d)/g, 'of\u00A0');
+export const glue = (words: string): string => words.replace(/ (?=km\b)/g, ' ').replace(/\bof (?=\d)/g, 'of ');
 
-/** A fact's room: two across at 360 pt, the third on a line of its own, so none of them breaks mid-phrase. */
-const FACT_BASIS = 120;
+/** From this text size the stat tiles stack: two across leave a tile about 120 pt for its words at 360. */
+const STACK_FROM = 1.3;
 
-function Stat({ label, value, testID, stacked }: { label: string; value: string; testID: string; stacked: boolean }) {
+/** "Weeks 1 to 8", "Week 25": the value at the right of a phase row. */
+const weeksWords = (from: number, to: number) => (from === to ? `Week ${from}` : `Weeks ${from} to ${to}`);
+
+function Rule() {
+  const { colors } = useTheme();
+  return <View style={{ height: 1, backgroundColor: colors.line }} />;
+}
+
+function Detail({ lines, testID }: { lines: (string | null)[]; testID?: string }) {
   return (
-    <View testID={testID} accessible accessibilityLabel={`${label}, ${value}`}
-      style={stacked ? { minWidth: 0, gap: 2 } : { flexGrow: 1, flexBasis: FACT_BASIS, minWidth: 0, gap: 2 }}>
-      <Text variant="label" tone="muted">{label}</Text>
-      <Text variant="t15" numeric style={{ fontWeight: '600' }}>{glue(value)}</Text>
+    <View testID={testID} style={{ gap: 4, paddingBottom: 12 }}>
+      {lines.filter((l): l is string => !!l).map((l, i) => <Text key={i} variant="t12" tone="text2" numeric>{glue(l)}</Text>)}
     </View>
   );
 }
 
-function Header({ model, title, km }: { model: PlanModel; title: string; km: string | null }) {
-  const { fontScale } = useWindowDimensions();
-  const peak = peakValue(model);
-  const stats = [
-    { id: 'block-now', label: 'This week', value: nowValue(model) },
-    ...(km ? [{ id: 'block-km', label: 'Planned', value: km }] : []),
-    ...(peak ? [{ id: 'block-peak', label: 'Peak week', value: peak }] : []),
-  ];
-  return (
-    <Card style={CARD}>
-      <Text variant="t20" numeric accessibilityRole="header" testID="block-title">{title}</Text>
-      {model.raceDay ? <Text variant="t12" tone="muted" numeric testID="block-race">{`Race day · ${model.raceDay}`}</Text> : null}
-      <PlanTimeline model={model} />
-      <View testID="block-stats" style={fontScale >= STACK_FROM ? { gap: 12 } : { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 12 }}>
-        {stats.map((s) => <Stat key={s.id} testID={s.id} label={s.label} value={s.value} stacked={fontScale >= STACK_FROM} />)}
-      </View>
-    </Card>
-  );
-}
-
-/**
- * A plan that names no phase (a Garmin-led plan whose workouts carry none) has one row, in the timeline's own tone, instead of
- * nothing: what the plan is (its source), its weeks and days, its weekly kilometres when every one is known, the race week.
- * No purpose line and no peak: nothing here is made up.
- */
-function WholePlan({ model }: { model: PlanModel }) {
-  const { colors, derived } = useTheme();
-  const row = singlePhase(model);
-  if (!row) return null;
-  return (
-    <Card style={{ ...CARD, gap: 4 }}>
-      <Text variant="label" tone="muted" accessibilityRole="header">Phases</Text>
-      <View testID="phase-0" accessible accessibilityLabel={row.spoken}
-        style={{ gap: 4, padding: 12, borderRadius: 8, backgroundColor: row.current ? derived.band : 'transparent' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
-            {/* The timeline's own tone for a week with no phase: the key from every segment to this row. */}
-            <View testID="phase-0-swatch" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
-              style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: colors.muted }} />
-            <Text variant="t15" style={{ fontWeight: '600', flexShrink: 1 }}>{row.title}</Text>
-          </View>
-          {row.current ? (
-            <View testID="phase-0-now" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.text }} />
-              <Text variant="t12" style={{ fontWeight: '600' }}>Now</Text>
-            </View>
-          ) : null}
-        </View>
-        <Text variant="t12" tone="text2" numeric>{row.dates}</Text>
-        {row.km ? <Text variant="t12" tone="text2" numeric>{glue(row.km)}</Text> : null}
-        {row.raceNote ? <Text variant="t12" tone="muted" numeric>{row.raceNote}</Text> : null}
-      </View>
-    </Card>
-  );
-}
-
 function Phases({ model }: { model: PlanModel }) {
-  const { colors, derived } = useTheme();
+  const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries(model.phases.map((p) => [p.name, p.current])));
+  const one = singlePhase(model);
+  const [oneOpen, setOneOpen] = useState(!!one?.current);
   return (
-    <Card style={{ ...CARD, gap: 4 }}>
-      <Text variant="label" tone="muted" accessibilityRole="header">Phases</Text>
-      {model.phases.map((p, i) => {
+    <View testID="block-phases">
+      <SectionLabel>Phases</SectionLabel>
+      {model.phases.length ? model.phases.map((p, i) => {
         const line = phaseLine(p, model);
+        const days = line.dates.split(' · ')[1] ?? null;
         return (
-          <Fragment key={p.name}>
-            {/* A hairline of its own between two rows (a border on a rounded row draws as an arc); none beside the current row's tint. */}
-            {i && !p.current && !model.phases[i - 1].current ? <View testID={`phase-rule-${i}`} style={{ height: 1, marginHorizontal: 12, backgroundColor: colors.line }} /> : null}
-            <View testID={`phase-${p.name}`} accessible accessibilityLabel={line.spoken}
-              style={{ gap: 4, padding: 12, borderRadius: 8, backgroundColor: p.current ? derived.band : 'transparent' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
-                  {/* The phase's own tone on the timeline: the key from a segment to its row. Not spoken: the row says it in words. */}
-                  <View testID={`phase-${p.name}-swatch`} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
-                    style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: colors.text, opacity: toneOf(p.index) }} />
-                  <Text variant="t15" style={{ fontWeight: '600', flexShrink: 1 }}>{line.title}</Text>
-                </View>
-                {p.current ? (
-                  <View testID={`phase-${p.name}-now`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.text }} />
-                    <Text variant="t12" style={{ fontWeight: '600' }}>Now</Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text variant="t12" tone="text2" numeric>{line.dates}</Text>
-              {line.km ? <Text variant="t12" tone="text2" numeric>{glue(line.km)}</Text> : null}
-              {line.purpose ? <Text variant="t15">{line.purpose}</Text> : null}
-              {line.raceNote ? <Text variant="t12" tone="muted" numeric>{line.raceNote}</Text> : null}
-            </View>
-          </Fragment>
+          <View key={p.name}>
+            {i ? <Rule /> : null}
+            <AccordionRow testID={`phase-${p.name}`} label={p.current ? `${p.name} · now` : p.name} value={weeksWords(p.from, p.to)}
+              spoken={line.spoken} expanded={!!open[p.name]} onToggle={() => setOpen((o) => ({ ...o, [p.name]: !o[p.name] }))}>
+              <Detail testID={`phase-${p.name}-detail`} lines={[line.purpose, days, line.km, line.raceNote]} />
+            </AccordionRow>
+          </View>
         );
-      })}
-    </Card>
+      }) : one ? (
+        <AccordionRow testID="phase-0" label={one.current ? `${one.title} · now` : one.title}
+          spoken={one.spoken} expanded={oneOpen} onToggle={() => setOneOpen((o) => !o)}>
+          <Detail testID="phase-0-detail" lines={[one.dates, one.km, one.raceNote]} />
+        </AccordionRow>
+      ) : null}
+    </View>
   );
 }
 
-export function BlockView({ block = null, plan = null, today, onChange }: {
-  block: BlockVM | null; onChange: () => void;
+function WeekPanel({ week, onOpen }: { week: BlockWeek; onOpen?: (monday: string) => void }) {
+  const p = weekPanel(week);
+  return (
+    <View testID="block-week" accessible={false} style={{ gap: 4 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 12, rowGap: 2 }}>
+        <Text testID="block-week-title" variant="t15" weight="semibold" numeric accessibilityRole="header">{glue(p.title)}</Text>
+        {p.km ? <Text testID="block-week-km" variant="t12" tone="text2" numeric>{glue(p.km)}</Text> : null}
+      </View>
+      {p.sessions ? <Text testID="block-week-sessions" variant="t12" tone="text2" numeric>{glue(p.sessions)}</Text> : null}
+      {onOpen && week.start ? <TextLink testID="block-open-week" label={`Open week ${week.n}`} onPress={() => onOpen(week.start)} /> : null}
+    </View>
+  );
+}
+
+export function BlockView({ block = null, plan = null, today, weeks: given = [], slots, onOpenWeek, onAsk }: {
+  block: BlockVM | null;
   /** The day the payload was made for (the server's own, from the phone): whether a plan with no current week is before it or after it. The device's date when absent. */
   today?: string;
   /** The plan in one object, when the payload has it. */
   plan?: PlanSummary | null;
+  /** The weeks the app holds (the plan's window): their recorded sessions are the km run. */
+  weeks?: PlanWeek[];
+  /** The weeks fetched on demand: more held weeks, and a way to ask for the one tapped. */
+  slots?: WeekSlots;
+  /** "Open week N": show that week on the Week tab. */
+  onOpenWeek?: (monday: string) => void;
+  /** The coach line opens the Coach (absent with the coach off: the line is plain text). */
+  onAsk?: () => void;
+  /** No longer drawn: "Change or remove this plan" moved to the Week tab. Accepted so older callers still type-check. */
+  onChange?: () => void;
 }) {
+  const { fontScale } = useWindowDimensions();
   const model = useMemo(() => (plan ? planModel(plan, today) : block ? planFromBlock(block) : null), [plan, block, today]);
-  if (!model) {
+  const held = useMemo(() => {
+    const byStart = new Map<string, PlanWeek>();
+    for (const w of [...(slots?.held ?? []), ...given]) byStart.set(w.start, w);
+    return [...byStart.values()];
+  }, [given, slots?.held]);
+  const weeks = useMemo(() => (model ? blockWeeks(model, held) : []), [model, held]);
+  const [selected, setSelected] = useState(() => (model ? defaultWeek(model) : 1));
+  const week = weeks[selected - 1] ?? weeks[0];
+  const want = slots?.want;
+  // A week tapped whose sessions are not here is asked for (the provider fetches on demand, as the Week tab does).
+  const asked = useRef<string | null>(null);
+  useEffect(() => {
+    if (!week?.start || week.held || !want || asked.current === week.start) return;
+    asked.current = week.start;
+    want(week.start);
+  }, [week?.start, week?.held, want]);
+
+  if (!model || !week) {
     return (
-      <View testID="block" style={{ padding: 16 }}>
+      <View testID="block" style={{ paddingHorizontal: 20, paddingVertical: 16 }}>
         <Card><Text variant="t15" tone="muted">No plan yet. A plan shows its weeks to race day here.</Text></Card>
       </View>
     );
   }
-  const title = plan ? planTitle(plan) : block?.title ?? `${model.weeks} weeks`;
-  // This week's distance includes what the runner moved, so it is the server's own (block.now: "Week 7 of 20 · 54 km"), not the plan as made.
-  const km = block?.now.split(' · ').find((p) => /\bkm$/.test(p)) ?? null;
+  const title = blockTitle(model, plan, block?.title);
+  const nowLine = model.currentWeek > 0 ? weekLabel(model, model.currentWeek) : nowValue(model);
+  const note = coachNote(model, plan);
+  const stats = blockStats(model, plan, weeks, today ?? localToday());
+  const panel = weekPanel(week);
   return (
-    <View testID="block" style={{ padding: 16, gap: 16 }}>
-      <Header model={model} title={title} km={model.currentWeek > 0 ? km : null} />
-      {model.phases.length ? <Phases model={model} /> : <WholePlan model={model} />}
-      <Button label="Change the plan" onPress={onChange} />
+    <View testID="block" style={{ paddingHorizontal: 20, paddingVertical: 8, gap: 16 }}>
+      <View style={{ gap: 2 }}>
+        <Text testID="block-title" variant="t20" numeric accessibilityRole="header">{title}</Text>
+        <Text testID="block-now" variant="t15" tone="text2" numeric accessibilityLabel={`This week, ${nowValue(model)}`}>{nowLine}</Text>
+        {model.raceDay ? <Text testID="block-race" variant="t12" tone="muted" numeric>{`Race day · ${model.raceDay}`}</Text> : null}
+      </View>
+      {note ? (onAsk
+        ? <Card variant="row" testID="block-note" label={note} hint="Opens the coach" onPress={onAsk} icon={<Icon name="coach" size={20} tone="text2" />}>
+            <Text variant="t15" numeric>{glue(note)}</Text>
+          </Card>
+        : <Card testID="block-note">
+            {/* The same words as the row the coach opens from, said once, so the screen says one thing with the Coach on or off. */}
+            <View accessible accessibilityLabel={note} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Icon name="coach" size={20} tone="text2" />
+              <Text variant="t15" numeric style={{ flex: 1 }}>{glue(note)}</Text>
+            </View>
+          </Card>) : null}
+      <Card testID="block-card" style={{ gap: 16 }}>
+        <SectionLabel right={<Text variant="t12" tone="muted">Tap a week</Text>}>Weekly km</SectionLabel>
+        <WeeklyKmChart model={model} weeks={weeks} flags={raceFlags(model, plan)} selected={week.n} onSelect={setSelected}
+          label={chartSpoken(model, weeks)} value={panel.spoken} />
+        <Rule />
+        <Phases model={model} />
+        <Rule />
+        <WeekPanel week={week} onOpen={onOpenWeek} />
+      </Card>
+      {stats.length ? (
+        <View testID="block-stats" style={{ flexDirection: fontScale >= STACK_FROM ? 'column' : 'row', flexWrap: 'wrap', gap: 16 }}>
+          {stats.map((s) => (
+            <Card key={s.id} testID={s.id} style={{ flexGrow: 1, flexBasis: 140, minWidth: 0, gap: 4 }}>
+              <View accessible accessibilityLabel={`${s.label}, ${s.value}`} style={{ gap: 4 }}>
+                <Text variant="t12" tone="muted">{s.label}</Text>
+                <Text variant="t20" numeric>{glue(s.value)}</Text>
+              </View>
+            </Card>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
