@@ -86,12 +86,14 @@ export function sampleProgress(today: string, coach: boolean): ProgressData {
     const weeks: LongWeek[] = model.weekList.map((w) => ({
       n: w.n, plannedKm: w.km != null ? Math.round(w.km / 3) : null, km: w.start < monday ? sundays.get(w.start) ?? null : null,
     }));
-    const top = Math.max(...weeks.map((w) => w.plannedKm ?? 0));
-    const peakWeeks = weeks.filter((w) => (w.plannedKm ?? 0) >= top - 3).map((w) => w.n);
+    // The peak: the plan's peak week and the weeks either side of it (the plan model's peak, never another).
+    const pw = model.peakWeek;
+    const peakWeeks = pw ? weeks.filter((w) => Math.abs(w.n - pw) <= 1 && w.plannedKm != null).map((w) => w.n) : [];
+    const peakKm = weeks.filter((w) => peakWeeks.includes(w.n)).map((w) => w.plannedKm!);
     const done = runs.filter((r) => r.title === 'Long run').slice(0, f.long.drift.length);
     long = {
       weeks,
-      peak: peakWeeks.length ? { low: top - 3, high: top, from: peakWeeks[0], to: peakWeeks[peakWeeks.length - 1] } : null,
+      peak: peakWeeks.length ? { low: Math.min(...peakKm), high: Math.max(...peakKm), from: peakWeeks[0], to: peakWeeks[peakWeeks.length - 1] } : null,
       // Newest first, as the fixture lists the drift.
       drift: done.map((r, i) => ({ date: r.date!, km: r.totalKm, bpm: f.long!.drift[i] })),
     };
