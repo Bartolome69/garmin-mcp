@@ -2496,3 +2496,4 @@ server are untouched.
   date pinned to Wed 20 Jan 2027, sample data). They are the web export of the native app, not a phone. The web build
   draws no SF Symbols or Material icons (`SymbolView` has no web renderer, as for the ticks in the done days), so the
   share icon is an empty 44 pt target in them: `today-check.js` measures it, and Jest asserts its label, size and place.
+  `mobile/scripts/today-shots.js` re-makes them (`node scripts/today-shots.js <web export> docs/native-app/screenshots/today-tidy before|after`).
