@@ -1129,6 +1129,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               {
                 "marginRight": -10,
                 "marginVertical": -12,
+                "zIndex": 1,
               },
             ]
           }

@@ -1146,6 +1146,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
               {
                 "marginRight": -10,
                 "marginVertical": -12,
+                "zIndex": 1,
               },
             ]
           }

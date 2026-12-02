@@ -31,11 +31,11 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const ACCENT = { dark: 'rgb(255, 138, 61)', light: 'rgb(176, 79, 10)' };
 const BRAND = { dark: 'rgb(221, 44, 37)' };
 
-// Wed 20 Jan 2027: Mon 18 done (no run), Tue 19 done (a run), Wed 20 today (easy, so "Go as planned"), Thu 21 rest, Fri 22 intervals, Sat 23 rest, Sun 24 long.
+// Wed 20 Jan 2027: Mon 18 done (no recorded run: opens its session), Tue 19 done (a run), Wed 20 today (easy, so "Go as planned"), Thu 21 rest, Fri 22 intervals, Sat 23 rest, Sun 24 long.
 const DAY = '2027-01-20';
 const DAYS = ['2027-01-18', '2027-01-19', '2027-01-20', '2027-01-21', '2027-01-22', '2027-01-23', '2027-01-24'];
-const BUTTONS = ['2027-01-19', '2027-01-20', '2027-01-22', '2027-01-24'];
-const PLAIN = ['2027-01-18', '2027-01-21', '2027-01-23'];
+const BUTTONS = ['2027-01-18', '2027-01-19', '2027-01-20', '2027-01-22', '2027-01-24'];
+const PLAIN = ['2027-01-21', '2027-01-23'];
 
 function serve() {
   return new Promise((ok) => {
