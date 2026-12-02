@@ -110,6 +110,29 @@ describe('asking for a week outside the window', () => {
     expect(result!.kind).toBe('propose');
   });
 
+  it('checks a move against the neighbour across a week boundary: intervals on Monday of week 19 after a tempo on the Sunday of week 18', async () => {
+    const hard = (date: string, type: 'tempo' | 'intervals'): PlanSession => ({ ...session(date, `${date}-${type}`), type, typeLabel: type, title: type });
+    const sunday = addDays(MON(19), -1), wednesday = addDays(MON(19), 2), monday = MON(19);
+    const fetcher: WeekFetcher = async (start, count) => {
+      const requested = Array.from({ length: count }, (_, i) => addDays(start, 7 * i));
+      const weeks = requested.map((m) => {
+        const w = weekOf(m);
+        return { ...w, days: w.days.map((d) => ({ ...d, sessions: d.date === sunday ? [hard(sunday, 'tempo')] : d.date === wednesday ? [hard(wednesday, 'intervals')] : [] })) };
+      });
+      return { requested, weeks: weeks as WeekReply['weeks'] };
+    };
+    await mount(fetcher);
+    await want(MON(19));
+    await flush();
+    expect(findSession(state!.shown!, `${sunday}-tempo`)).not.toBeNull();
+    let result: ReturnType<PlanState['move']> | null = null;
+    await act(async () => { result = state!.move(`${wednesday}-intervals`, monday); });
+    expect(result!.kind).toBe('warn');
+    // And a day that leaves an easy day between is proposed as it is.
+    await act(async () => { state!.clearPending(); result = state!.move(`${wednesday}-intervals`, addDays(MON(19), 3)); });
+    expect(result!.kind).toBe('propose');
+  });
+
   it('does not merge a week outside the plan or one not read: they have no sessions, and none are made up', async () => {
     const { calls, fetcher } = controlled();
     await mount(fetcher);
