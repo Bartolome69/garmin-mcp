@@ -4,8 +4,7 @@
 //     TodayView; a change to today's session does.
 //   - The Coach: each streamed token redraws the reply it belongs to, never the messages
 //     before it (the screen and list shell around them still redraw; not pinned).
-//   - Post-run: scrubbing moves the marker without redrawing the map or the chart lines.
-//   - The Coach thread is a virtualised list (post-run laps are not: PERFORMANCE.md says why).
+//   - The Coach thread is a virtualised list.
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { Platform } from 'react-native';
@@ -67,20 +66,6 @@ class TokenCoach implements CoachApi {
   token(text: string) { this.emit?.({ type: 'delta', text }); }
   done() { this.emit?.({ type: 'done', id: '901', status: 'done' }); this.finish?.(); }
 }
-
-describe(`post-run charts on ${Platform.OS}`, () => {
-  it('scrubbing moves the marker without redrawing the map or working out the lines again', async () => {
-    await openScreen(SCREENS.find((c) => c.name === 'Post-run (Plan)')!);
-    const maps = count('RouteMap');
-    const lines = count('linePoints');
-    const area = screen.getByTestId('scrub-area');
-    for (const dir of ['increment', 'increment', 'decrement']) {
-      await act(async () => { area.props.onAccessibilityAction({ nativeEvent: { actionName: dir } }); });
-    }
-    expect(count('RouteMap')).toBe(maps);
-    expect(count('linePoints')).toBe(lines);
-  });
-});
 
 describe(`the Coach streaming on ${Platform.OS}`, () => {
   it('each token redraws only the reply it belongs to', async () => {

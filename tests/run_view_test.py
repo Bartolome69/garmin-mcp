@@ -66,14 +66,16 @@ print("A threshold session: its reps against their target")
 t = analysis.analyse(THRESHOLD, THRESHOLD_LAPS, "threshold", story=True)
 c = t.get("chart") or {}
 check("drawn step by step, with the reps' shared target", c.get("mode") == "steps"
-      and c.get("band") == {"kind": "pace", "lo": 238, "hi": 248, "text": "3:58–4:08"}, str(c.get("band")))
+      and {k: c["band"][k] for k in ("kind", "lo", "hi", "text")} == {"kind": "pace", "lo": 238, "hi": 248, "text": "3:58–4:08"}
+      and (c["band"]["top"], c["band"]["bottom"], c.get("floor")) == (0.2267, 0.52, 1.0), str(c.get("band")))
 check("warm-up, three reps, the jogs and the cool-down, in order",
       [p["k"] for p in c.get("parts", [])] == ["easy", "work", "rec", "work", "rec", "work", "rec", "easy"],
       str([p["k"] for p in c.get("parts", [])]))
 check("each rep marked on target", [p.get("on") for p in c["parts"] if p["k"] == "work"] == [True, True, True])
 check("the caption says so, with each rep's pace", c.get("caption") == "All three reps inside the target: 4:03, 4:03 and 4:04.",
       c.get("caption"))
-check("no lines that restate the table (Nov 14)", not t.get("insights"), str(t.get("insights")))
+check("only rep insights that apply (1 Dec): heart rate 157, 163, 163 is 3 above the earlier reps (no drift), 4:03 to 4:04 is even",
+      [i["kind"] for i in t.get("insights") or []] == ["evenness"], str(t.get("insights")))
 check("compared on its reps", t.get("figures", {}).get("reps") == 3 and t["figures"]["km"] == 9.0 and t["figures"]["hr"] == 161,
       str(t.get("figures")))
 
@@ -98,7 +100,7 @@ check("the heart-rate target is the band", c.get("band", {}).get("text") == "120
 check("the verdict is the effort across the whole run; under the range is fine on an easy day",
       e["verdict"] == "Stayed easy all the way. HR 111\u2060\u2013\u2060137, never above your 120\u2060\u2013\u2060145 easy range." and not c.get("caption"),
       e["verdict"])
-check("no lines that restate the table", not e.get("insights"), str(e.get("insights")))
+check("no rep insights for strides: they are an add-on, not reps", not e.get("insights"), str(e.get("insights")))
 check("compared on the run, strides left out", e.get("figures", {}).get("km") == 8.9 and e["figures"].get("hr") == 126
       and not e["figures"].get("reps") and e["figures"].get("steady", {}).get("km") == 8.9, str(e.get("figures")))
 
@@ -144,15 +146,14 @@ check("its planned half-marathon-pace finish is never called effort above easy",
       not lr["verdict"].startswith(("Effort", "Stayed", "Easy effort")), lr["verdict"])
 
 print("Against the last one")
-line = run_view.last_time({"part": True, "km": 3.0, "p": 231, "hr": 173}, {"part": True, "km": 3.0, "p": 235, "hr": 175},
-                          "long run", "Long 18 km w 3 km HM", "31 Oct")
-check("a long run's quicker stretch against the last one's",
-      line and line["text"] == "Then 3:55 at 175 bpm over 3 km at the quicker pace. Today 3:51 at 173 bpm over 3 km "
-      "at the quicker pace: quicker, for a lower heart rate.", str(line))
+line = run_view.last_time({"part": True, "km": 3.0, "p": 231, "hr": 173}, {"part": True, "km": 3.0, "p": 235, "hr": 175}, "31 Oct")
+check("a long run's quicker stretch against the last one's, in one sentence",
+      line and line["text"] == "3:51 at 173 bpm vs 3:55 at 175 on 31 Oct: quicker for a lower heart rate"
+      and line["basis"] == "quicker stretch", str(line))
 check("a whole run isn't compared: route and weather move it more than fitness",
-      run_view.last_time({"km": 8.9, "p": 298, "hr": 126}, {"km": 11.4, "p": 305, "hr": 131}, "easy run", None, "7 Nov") is None)
+      run_view.last_time({"km": 8.9, "p": 298, "hr": 126}, {"km": 11.4, "p": 305, "hr": 131}, "7 Nov") is None)
 check("nor a quicker stretch with a whole run",
-      run_view.last_time({"part": True, "km": 3, "p": 231, "hr": 173}, {"km": 18, "p": 290, "hr": 140}, "long run", None, "1 Nov") is None)
+      run_view.last_time({"part": True, "km": 3, "p": 231, "hr": 173}, {"km": 18, "p": 290, "hr": 140}, "1 Nov") is None)
 
 print("Easy running against a month ago")
 def act(km, pace_s, hr, label="AEROBIC_BASE", key="running", day="2026-10-10"):
@@ -166,22 +167,27 @@ check("quicker for a lower heart rate says so, with both sets of numbers",
       line and line["head"] == "Easy running is getting quicker."
       and line["text"] == "Your steady 16 km: 4:55 at 138 bpm. Your 3 easy runs 3 to 7 weeks ago averaged 5:04 at 140 bpm: "
       "9 s/km quicker, for a lower heart rate.", str(line))
-check("level, or quicker for a higher heart rate, says nothing",
-      run_view.easy_trend({"km": 10, "p": then["p"] - 2, "hr": then["hr"]}, then) is None
-      and run_view.easy_trend({"km": 10, "p": then["p"] - 10, "hr": then["hr"] + 6}, then) is None)
+level = run_view.easy_trend({"km": 10, "p": then["p"] - 2, "hr": then["hr"]}, then)
+mixed = run_view.easy_trend({"km": 10, "p": then["p"] - 10, "hr": then["hr"] + 6}, then)
+check("level says so too since 1 Dec, as one line (pace at heart rate against then)",
+      level and level["direction"] == "level" and level["head"] == "Easy running is steady." and level["text"].endswith(": much the same."),
+      str(level))
+check("quicker for a higher heart rate is mixed, and says both",
+      mixed and mixed["direction"] == "mixed" and mixed["head"] == "Easy running, against a month ago."
+      and mixed["text"].endswith(": quicker, with a higher heart rate."), str(mixed))
 check("slower at the same heart rate is said too",
       (run_view.easy_trend({"km": 10, "p": then["p"] + 8, "hr": then["hr"]}, then) or {}).get("head")
       == "Easy running is costing more than a month ago.")
 check("fewer than three easy runs then says nothing", run_view.easy_then([act(8, 305, 140), act(8, 300, 139)]) is None)
 check("a short easy run today says nothing", run_view.easy_trend({"km": 3, "p": 280, "hr": 130}, then) is None)
 
-line = run_view.last_time({"reps": 3, "km": 9.0, "p": 243.2, "hr": 161}, {"reps": 8, "km": 8.0, "p": 244, "hr": 159},
-                          "threshold session", "Sub-T 8 × 1 km", "22 Oct")
-check("reps against reps, both figures said",
-      line and line["head"] == "Against your last threshold session (Sub-T 8 × 1 km, 22 Oct)."
-      and line["text"] == "Then 4:04 at 159 bpm over 8 km of reps. Today 4:03 at 161 bpm over 9 km of reps.", str(line))
+line = run_view.last_time({"reps": 3, "km": 9.0, "p": 243.2, "hr": 161}, {"reps": 8, "km": 8.0, "p": 244, "hr": 159}, "22 Oct")
+check("reps against reps, both figures said: 4:03 against 4:04 is a second, so much the same pace; heart rate 2 up reads higher",
+      line and line["text"] == "4:03 at 161 bpm vs 4:04 at 159 on 22 Oct: the same pace with a higher heart rate"
+      and line["this"] == {"pace": "4:03", "hr": 161, "km": 9.0, "reps": 3}
+      and line["before"] == {"pace": "4:04", "hr": 159, "km": 8.0, "reps": 8} and line["basis"] == "reps", str(line))
 check("reps aren't compared with a whole run", run_view.last_time({"reps": 3, "km": 9, "p": 243, "hr": 161},
-                                                                  {"km": 10, "p": 300, "hr": 130}, "x", None, "1 Nov") is None)
+                                                                  {"km": 10, "p": 300, "hr": 130}, "1 Nov") is None)
 
 # -- Nov 22: a 12 km easy run taken on to 14.2 km, Bart's of that day, 15 km laps --------------
 print("a run longer than its plan")

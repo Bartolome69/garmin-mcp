@@ -102,7 +102,6 @@ describe('type', () => {
     'features/plan/SessionDetailView.tsx': ['coachNote'],     // a session's note
     'features/watch/DiffView.tsx': ['coachNote'],             // a proposal's note
     'features/onboarding/views.tsx': ['coachNote'],           // the reveal's note
-    'features/run/RunView.tsx': ['debrief-text'],             // a run's debrief
   };
   it('the serif is only where the Coach’s own words are drawn', () => {
     const used: Record<string, string[]> = {};

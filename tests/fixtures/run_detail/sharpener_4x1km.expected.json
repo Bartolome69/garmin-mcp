@@ -1,0 +1,414 @@
+{
+ "activity_id": 5002,
+ "date": "2026-12-01",
+ "kicker": "TUE 1 DEC · 07:10 · QUALITY",
+ "when": "Tue 1 Dec · 07:10",
+ "name": "Sharpener 4 × 1 km",
+ "type": "threshold",
+ "type_label": "Quality",
+ "colour": "hard",
+ "view": "steps",
+ "verdict": "Hit all four reps on target. The last one drifted 7 bpm higher.",
+ "stats": [
+  {
+   "v": "8.8",
+   "l": "km"
+  },
+  {
+   "v": "42:49",
+   "l": "time"
+  },
+  {
+   "v": "3:50",
+   "l": "/km reps",
+   "plan": "3:45–3:55 planned"
+  },
+  {
+   "v": "160",
+   "l": "bpm reps"
+  }
+ ],
+ "planned_and_run": [
+  {
+   "label": "Warm up",
+   "kind": "warmup",
+   "note": "2 km",
+   "amount": "2 km",
+   "duration": "10:40",
+   "target": "120–145 bpm",
+   "pace": "5:20",
+   "hr": 126,
+   "colour": "easy"
+  },
+  {
+   "label": "Rep 1",
+   "kind": "interval",
+   "rep": 1,
+   "note": "1 km",
+   "amount": "1 km",
+   "duration": "3:52",
+   "target": "3:45–3:55",
+   "pace": "3:52",
+   "hr": 156,
+   "colour": "hard"
+  },
+  {
+   "label": "Recovery",
+   "kind": "recovery",
+   "compact": true,
+   "amount": "90 s",
+   "duration": "1:30",
+   "pace": "7:54",
+   "hr": 148,
+   "colour": "easy"
+  },
+  {
+   "label": "Rep 2",
+   "kind": "interval",
+   "rep": 2,
+   "note": "1 km",
+   "amount": "1 km",
+   "duration": "3:50",
+   "target": "3:45–3:55",
+   "pace": "3:50",
+   "hr": 158,
+   "colour": "hard"
+  },
+  {
+   "label": "Recovery",
+   "kind": "recovery",
+   "compact": true,
+   "amount": "90 s",
+   "duration": "1:30",
+   "pace": "7:54",
+   "hr": 150,
+   "colour": "easy"
+  },
+  {
+   "label": "Rep 3",
+   "kind": "interval",
+   "rep": 3,
+   "note": "1 km",
+   "amount": "1 km",
+   "duration": "3:49",
+   "target": "3:45–3:55",
+   "pace": "3:49",
+   "hr": 161,
+   "colour": "hard"
+  },
+  {
+   "label": "Recovery",
+   "kind": "recovery",
+   "compact": true,
+   "amount": "90 s",
+   "duration": "1:30",
+   "pace": "7:54",
+   "hr": 152,
+   "colour": "easy"
+  },
+  {
+   "label": "Rep 4",
+   "kind": "interval",
+   "rep": 4,
+   "note": "1 km",
+   "amount": "1 km",
+   "duration": "3:48",
+   "target": "3:45–3:55",
+   "pace": "3:48",
+   "hr": 165,
+   "colour": "hard"
+  },
+  {
+   "label": "Recovery",
+   "kind": "recovery",
+   "compact": true,
+   "amount": "90 s",
+   "duration": "1:30",
+   "pace": "7:54",
+   "hr": 150,
+   "colour": "easy"
+  },
+  {
+   "label": "Cool down",
+   "kind": "cooldown",
+   "note": "2 km",
+   "amount": "2 km",
+   "duration": "10:50",
+   "target": "120–145 bpm",
+   "pace": "5:25",
+   "hr": 138,
+   "colour": "easy"
+  }
+ ],
+ "matched": true,
+ "has_hr": true,
+ "alignment": {
+  "status": "matched",
+  "extra_laps": 0,
+  "joined": 0
+ },
+ "splits": [
+  {
+   "km": "1",
+   "time": "5:21",
+   "seconds": 321,
+   "pace": "5:21",
+   "hr": 125
+  },
+  {
+   "km": "2",
+   "time": "5:22",
+   "seconds": 322,
+   "pace": "5:22",
+   "hr": 127
+  },
+  {
+   "km": "3",
+   "time": "3:51",
+   "seconds": 231,
+   "pace": "3:51",
+   "hr": 156
+  },
+  {
+   "km": "4",
+   "time": "3:51",
+   "seconds": 231,
+   "pace": "3:51",
+   "hr": 158
+  },
+  {
+   "km": "5",
+   "time": "3:45",
+   "seconds": 225,
+   "pace": "3:45",
+   "hr": 161
+  },
+  {
+   "km": "6",
+   "time": "3:46",
+   "seconds": 226,
+   "pace": "3:46",
+   "hr": 165
+  },
+  {
+   "km": "7",
+   "time": "5:27",
+   "seconds": 327,
+   "pace": "5:27",
+   "hr": 137
+  },
+  {
+   "km": "8",
+   "time": "5:26",
+   "seconds": 326,
+   "pace": "5:26",
+   "hr": 139
+  },
+  {
+   "km": "Recoveries",
+   "time": "6:00",
+   "seconds": 360,
+   "pace": "6:00 for 0.8 km",
+   "hr": 150,
+   "rest": true
+  }
+ ],
+ "km": 8.8,
+ "seconds": 2569,
+ "chart": {
+  "mode": "steps",
+  "parts": [
+   {
+    "k": "easy",
+    "s": 640,
+    "p": 320,
+    "hr": 126,
+    "label": "Warm-up",
+    "on": null,
+    "w": 0.2491,
+    "y": 0.7061,
+    "pace": "5:20",
+    "hr_text": "126 bpm"
+   },
+   {
+    "k": "work",
+    "s": 232,
+    "p": 232,
+    "hr": 156,
+    "label": "Rep 1",
+    "on": true,
+    "w": 0.0903,
+    "y": 0.432,
+    "pace": "3:52",
+    "hr_text": "156 bpm"
+   },
+   {
+    "k": "rec",
+    "s": 90,
+    "p": 474,
+    "hr": 148,
+    "label": null,
+    "on": null,
+    "w": 0.035,
+    "y": 0.9467,
+    "pace": "7:54",
+    "hr_text": "148 bpm"
+   },
+   {
+    "k": "work",
+    "s": 230,
+    "p": 230,
+    "hr": 158,
+    "label": "Rep 2",
+    "on": true,
+    "w": 0.0895,
+    "y": 0.3733,
+    "pace": "3:50",
+    "hr_text": "158 bpm"
+   },
+   {
+    "k": "rec",
+    "s": 90,
+    "p": 474,
+    "hr": 150,
+    "label": null,
+    "on": null,
+    "w": 0.035,
+    "y": 0.9467,
+    "pace": "7:54",
+    "hr_text": "150 bpm"
+   },
+   {
+    "k": "work",
+    "s": 229,
+    "p": 229,
+    "hr": 161,
+    "label": "Rep 3",
+    "on": true,
+    "w": 0.0891,
+    "y": 0.344,
+    "pace": "3:49",
+    "hr_text": "161 bpm"
+   },
+   {
+    "k": "rec",
+    "s": 90,
+    "p": 474,
+    "hr": 152,
+    "label": null,
+    "on": null,
+    "w": 0.035,
+    "y": 0.9467,
+    "pace": "7:54",
+    "hr_text": "152 bpm"
+   },
+   {
+    "k": "work",
+    "s": 228,
+    "p": 228,
+    "hr": 165,
+    "label": "Rep 4",
+    "on": true,
+    "w": 0.0888,
+    "y": 0.3147,
+    "pace": "3:48",
+    "hr_text": "165 bpm"
+   },
+   {
+    "k": "rec",
+    "s": 90,
+    "p": 474,
+    "hr": 150,
+    "label": null,
+    "on": null,
+    "w": 0.035,
+    "y": 0.9467,
+    "pace": "7:54",
+    "hr_text": "150 bpm"
+   },
+   {
+    "k": "easy",
+    "s": 650,
+    "p": 325,
+    "hr": 138,
+    "label": "Cool-down",
+    "on": null,
+    "w": 0.253,
+    "y": 0.7139,
+    "pace": "5:25",
+    "hr_text": "138 bpm"
+   }
+  ],
+  "band": {
+   "kind": "pace",
+   "lo": 225,
+   "hi": 235,
+   "text": "3:45–3:55",
+   "top": 0.2267,
+   "bottom": 0.52
+  },
+  "caption": "All four reps inside the target: 3:52, 3:50, 3:49 and 3:48.",
+  "floor": 1.0
+ },
+ "insights": [
+  {
+   "kind": "drift",
+   "head": "Heart rate",
+   "tone": "note",
+   "value": 7,
+   "text": "Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it."
+  },
+  {
+   "kind": "evenness",
+   "head": "Even pacing",
+   "tone": "good",
+   "value": 4,
+   "text": "Rep paces within 4 s/km of each other (3:48 to 3:52)."
+  }
+ ],
+ "unit": "km",
+ "pace_unit": "/km",
+ "compare": {
+  "text": "3:50 at 160 bpm vs 3:52 at 166 on 25 Nov: quicker for a lower heart rate",
+  "day": "2026-11-25",
+  "day_text": "25 Nov",
+  "name": "Threshold 3 × 3 km",
+  "activity_id": 5001,
+  "note": "Threshold 3 × 3 km had longer reps, so the two are not like for like.",
+  "basis": "reps",
+  "this": {
+   "pace": "3:50",
+   "hr": 160,
+   "km": 4.0,
+   "reps": 4
+  },
+  "before": {
+   "pace": "3:52",
+   "hr": 166,
+   "km": 9.0,
+   "reps": 3
+  },
+  "pace": "quicker",
+  "hr": "lower",
+  "pace_delta_s": -2,
+  "hr_delta": -6
+ },
+ "effect": {
+  "head": "Counts as done",
+  "sub": "The rest of the week stays as planned. Next: Thursday, Easy run 8 km.",
+  "next": {
+   "date": "2026-12-03",
+   "name": "Easy run 8 km",
+   "when": "Thursday"
+  }
+ },
+ "share_url": "https://garmin.daash.run/share/#eyJ2IjoxLCJydW4iOjEsInQiOiJTaGFycGVuZXIgNMKgw5fCoDHCoGttIiwicyI6IlR1ZXNkYXkgMSBEZWMiLCJrIjoiUnVuIHJlY2FwIiwiYyI6ImVhc3kiLCJmIjpbWyI4LjgiLCJrbSJdLFsiNDI6NDkiLCJ0aW1lIl0sWyI0OjUyIiwiL2ttIGF2ZXJhZ2UiXSxbIjE0OCIsImJwbSBhdmVyYWdlIl1dLCJsIjpbWzY0MCwzMjAsMCwyLjAsMTI2XSxbMjMyLDIzMiwxLDEuMCwxNTZdLFs5MCw0NzQsMCwwLjE5LDE0OF0sWzIzMCwyMzAsMSwxLjAsMTU4XSxbOTAsNDc0LDAsMC4xOSwxNTBdLFsyMjksMjI5LDEsMS4wLDE2MV0sWzkwLDQ3NCwwLDAuMTksMTUyXSxbMjI4LDIyOCwxLDEuMCwxNjVdLFs5MCw0NzQsMCwwLjE5LDE1MF0sWzY1MCwzMjUsMCwyLjAsMTM4XV0sImEiOjI5MiwibiI6W1siYyIsIlJlcHMgYXQgMzo1MiwgMzo1MCwgMzo0OSwgMzo0OCAva20gwrcgaGVhcnQgcmF0ZSAxNTYsIDE1OCwgMTYxLCAxNjUiXV0sImciOiJHYXJtaW4gRm9yZXJ1bm5lciAyNjUiLCJwbCI6eyJuIjoiU2hhcnBlbmVyIDQgw5cgMSBrbSIsInR5IjoidGhyZXNob2xkIiwiayI6OS4yLCJ0ZyI6IjM6NDXigJMzOjU1L2ttIn19",
+ "share_text": "Sharpener 4 × 1 km, Tue 1 Dec: Hit all four reps on target. The last one drifted 7 bpm higher.",
+ "credit": "Garmin Forerunner 265",
+ "assistant": "Claude",
+ "ask": {
+  "claude": "https://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205002%20%28Sharpener%204%20%C3%97%201%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
+  "chatgpt": "https://chatgpt.com/?q=Use%20Daash%20to%20look%20at%20my%20run%205002%20%28Sharpener%204%20%C3%97%201%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
+  "claude_app": "claude://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205002%20%28Sharpener%204%20%C3%97%201%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F"
+ }
+}

@@ -10,7 +10,7 @@ type Tone = keyof (typeof colors)['dark'];
  * The one text component: a type role, a token colour, tabular numbers on request.
  * Every variant is the system sans except 'coach', the serif, which is only for words the
  * Coach wrote: a reply in the thread, or one of its lines on another screen (Today's
- * coach line, a session's or a proposal's note, a run's debrief). App copy about the Coach
+ * coach line, a session's or a proposal's note). App copy about the Coach
  * is 'body'. A test keeps it to those places (theme/theme.test.ts).
  */
 export function Text({ variant = 'body', tone = 'text', numeric = false, style, ...rest }: TextProps & {

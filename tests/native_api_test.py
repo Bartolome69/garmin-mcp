@@ -1016,6 +1016,22 @@ def runs_checks(client: TestClient, auth: dict) -> None:
                     if "strength" in str((a.get("activityType") or a.get("activityTypeDTO") or {}).get("typeKey")))
     r = client.get(f"/app/api/v1/runs/{strength['activityId']}", headers=auth)
     check("anything but a run says so", r.status_code == 404 and r.json().get("error") == native.NOT_RUN, r.text[:120])
+    # 1 Dec: ?detail=1 is the run screen's analysis, the same object the web app reads (run_detail.py).
+    # Without it the answer above is exactly what the deployed app gets, with the keys it reads.
+    legacy_keys = {"id", "series", "charts", "sessionId"}
+    check("without ?detail=1 the keys the deployed app reads are all still there", legacy_keys <= set(run), str(sorted(run))[:200])
+    r = client.get(f"/app/api/v1/runs/{first}?detail=1", headers=auth)
+    shown = r.json()
+    check("?detail=1 answers {id, detail}: the analysis, with no series, route or zones",
+          r.status_code == 200 and set(shown) == {"id", "detail"} and shown["id"] == first
+          and shown["detail"].get("verdict") and shown["detail"].get("stats") and shown["detail"].get("view") in ("steps", "easy", "plain")
+          and not {"series", "route", "zones", "charts", "laps"} & set(shown["detail"]), r.text[:200])
+    check("the units come with it, and no Coach debrief is made for it", r.headers.get("x-daash-units") == "km"
+          and shown["detail"].get("unit") == "km" and "debrief" not in r.text)
+    check("asking twice answers the same",
+          client.get(f"/app/api/v1/runs/{first}?detail=1", headers=auth).json() == shown)
+    r = client.get(f"/app/api/v1/runs/{strength['activityId']}?detail=1", headers=auth)
+    check("a strength session still isn't a run with ?detail=1", r.status_code == 404 and r.json().get("error") == native.NOT_RUN, r.text[:120])
     r = client.get("/app/api/v1/runs/not-a-number", headers=auth)
     check("a made-up id is a 404", r.status_code == 404)
 
