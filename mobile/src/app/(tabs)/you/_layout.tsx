@@ -1,6 +1,6 @@
 // You's stack (build prompt, section 4): You, then Connections and Source priority,
 // with the trust sheets, the widgets setup, Coach memory or Training preferences with its sheets,
-// then Activities, settings (units, notifications), privacy, help and Sign out. Large titles on iOS, the Material 3 app bar on Android;
+// then Activities, settings (units, notifications), privacy, help and Sign out. You itself has no app bar; its screens keep the native header;
 // navigation in the text colour, never brand.
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
@@ -23,7 +23,8 @@ export default function YouLayout() {
         headerShadowVisible: false, headerStyle: { backgroundColor: colors.bg }, headerTintColor: colors.text,
         headerTitleStyle: { color: colors.text }, contentStyle: { backgroundColor: colors.bg },
       }}>
-        <Stack.Screen name="index" options={{ title: 'You', headerLargeTitle: Platform.OS === 'ios', headerLargeTitleShadowVisible: false }} />
+        {/* The restyle: You draws its own header (the runner's initial and name), no app bar. */}
+        <Stack.Screen name="index" options={{ title: 'You', headerShown: false }} />
         <Stack.Screen name="connections" options={{ title: 'Connections', headerBackTitle: 'You' }} />
         <Stack.Screen name="priority" options={{ title: 'Source priority', headerBackTitle: 'Connections' }} />
         <Stack.Screen name="widgets" options={{ title: 'Widgets', headerBackTitle: 'You' }} />

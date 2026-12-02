@@ -14,7 +14,7 @@ import { Card } from '../../ui/Card';
 import { Icon } from '../../ui/Icon';
 import { openGarminSignIn } from '../../ui/StateViews';
 import { Text } from '../../ui/Text';
-import { badgeWords, mergeTitle, mergeWords, needsReconnect, prioritySummary, sourceName, youSummary, type ConnectionsVM, type Provider } from './model';
+import { badgeWords, mergeTitle, mergeWords, needsReconnect, prioritySummary, sourceName, type ConnectionsVM, type Provider } from './model';
 import { READABLE } from '../../ui/Screen';
 import { tones } from '../../theme/calm';
 
@@ -160,51 +160,8 @@ export function ConnectionsView({ vm, asked, actions, os = Platform.OS, updated 
   );
 }
 
-// -- You -----------------------------------------------------------------------------------
-
-/**
- * You (build prompt, section 4): a connected provider needing a reconnect comes first. Only
- * providers the runner has connected (model needsReconnect), and only the first has the
- * screen's one accent fill; a second one's Reconnect is a plain button.
- */
-export function YouView({ vm, brand, actions, children, settings }: {
-  vm: ConnectionsVM | null; brand: boolean; actions: { connections: () => void; reconnect: (p: Provider) => void };
-  /** You's other sections (the Coach and Training preferences, milestone 11), after Connections. */
-  children?: React.ReactNode;
-  /** Activities, settings, privacy, help and Sign out, last (milestone 12). */
-  settings?: React.ReactNode;
-}) {
-  const { colors } = useTheme();
-  const broken = needsReconnect(vm);
-  return (
-    <ScrollView testID="you" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, padding: 16, gap: 10 }}>
-      {broken.map((p, i) => (
-        <Card key={p.key} testID={`trust-${p.key}`} style={{ gap: 8, borderWidth: 1, borderColor: colors.warn }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Tile />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text variant="t15" weight="semibold">{p.name}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Icon name="warning" tone="warn" />
-                <Text variant="t12" tone="warn" style={{ flexShrink: 1 }}>{p.status}</Text>
-              </View>
-            </View>
-          </View>
-          <Text variant="t12" tone="muted">Your plan is safe. Runs from here wait until it’s back.</Text>
-          <Button label="Reconnect" kind={i === 0 ? 'primary' : 'secondary'} brand={brand} onPress={() => actions.reconnect(p)} />
-        </Card>
-      ))}
-      <Text variant="label" accessibilityRole="header" tone="muted" style={{ marginTop: 6 }}>Connections</Text>
-      <List>
-        <Row testID="row-connections" title="Watches and apps" sub={vm ? youSummary(vm) : 'Not loaded yet'} onPress={actions.connections} chevron />
-      </List>
-      {/* The prompt's order (section 4): Connections, then Coach memory or Training preferences. */}
-      {children}
-      {settings}
-    </ScrollView>
-  );
-}
+// You is in YouView.tsx (the restyle, N09).
+export { YouView } from './YouView';
 
 // -- Source priority -------------------------------------------------------------------------
 
