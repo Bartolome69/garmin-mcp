@@ -162,8 +162,13 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Readiness sheet', route: '(tabs)/today/readiness', url: '/today/readiness?signal=sleep', id: 'readiness-sheet', sheet: true },
   // Not feeling 100%: on the sample's back-off day "Make it easier" is the sheet's one primary.
   { name: 'Other options', route: '(tabs)/today/options', url: '/today/options', id: 'options-sheet', sheet: true, primary: 'accent' },
-  // Progress: the tab's shell (the race estimate, fitness and volume come with their screens).
+  // Progress (N07): the race estimate, snapshot, fitness and weekly volume from the sample's synthetic extras; no primary action.
   { name: 'Progress', route: '(tabs)/progress/index', url: '/progress', id: 'progress-screen' },
+  // First connect: the sample before week 1 (week 1 is next week), 12 weeks of runs imported.
+  { name: 'Progress · first connect', route: '(tabs)/progress/index', url: '/progress', id: 'progress-sync', day: '2026-11-30' },
+  // Every section open, with the Long runs and the Quality tab (the "-open" boards).
+  { name: 'Progress · long runs open', route: '(tabs)/progress/index', url: '/progress?open=long', id: 'long-detail' },
+  { name: 'Progress · quality open', route: '(tabs)/progress/index', url: '/progress?open=quality', id: 'quality-detail' },
   { name: 'Plan · Week', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', primary: 'accent' },
   { name: 'Plan · Block', route: '(tabs)/plan/index', url: '/plan', id: 'block', tab: 'Block' },
   { name: 'Plan · Trends', route: '(tabs)/plan/index', url: '/plan', id: 'trends', tab: 'Trends' },
