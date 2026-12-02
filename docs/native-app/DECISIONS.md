@@ -2584,3 +2584,10 @@ screen or sheet has at most one filled primary, and a screen behind a sheet has 
   entries changed (the matrix flips only "brand fills: 1" to 0 plus "accent buttons: 1"; the named snapshots only the fill, border, label colour,
   radius and height). Contrast: the label on the accent is 5.29:1 light and 7.73:1 dark, and the fill is 4.40 to 5.29 (light) and 6.04 to 7.73
   (dark) against the page, card, sunken card and warning tint (`theme/tokens.source.test.ts`, `ui/Button.test.tsx`).
+- **Evidence.** `screenshots/accent-primary/` holds `before-*` (from the plan frame's head) and `after-*` PNGs of Today (an easy day, where
+  "Go as planned" is offered), Plan Week at rest and with a move waiting ("Review and send"), a session and the send-to-watch confirm, the
+  remove-from-watch confirm (red), the goal step's Continue, the paywall, the builder, You, Privacy (Delete account unchanged), the Sign out
+  sheet (accent) and the Coach's Clear conversation (red); 390 wide at 2x, dark, plus Today, the waiting move and a session at 360. They are web
+  exports in fixture mode (`scripts/accent-shots.js`), not a phone: the system font, and the web build draws the Android layout. Light mode is
+  covered by the contrast tests and the snapshots, not by shots.
+
