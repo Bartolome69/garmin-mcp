@@ -695,8 +695,43 @@ def _synthetic_25() -> tuple[dict, "plan_frame.PlanFrame", date]:
     return plan, frame, today
 
 
+def _garmin_no_phase(unread_after: int | None) -> tuple[dict, "plan_frame.PlanFrame", date]:
+    """A plan read from the Garmin calendar that names no phase anywhere (no phase line, no bands, no phase on
+    any workout): the 25-week London plan of _synthetic_25, as get_plan answers it with today in week 12.
+    `unread_after`: from that week on, the workouts were not read, so those weeks have no distance."""
+    truth = _synthetic_25()[1]
+    today = date(2027, 1, 22)
+    weeks = []
+    for fw in truth.weeks:
+        week = {"week": fw.n, "starts": fw.monday.isoformat(), "planned_km": float(fw.km),
+                "sessions": [{"date": (fw.monday + timedelta(days=d)).isoformat(), "name": f"Run {fw.n} · LM", "type": "easy",
+                              "planned_km": round(fw.km * share, 1)} for d, share in ((1, 0.3), (3, 0.3), (6, 0.4))]}
+        if unread_after and fw.n >= unread_after:
+            week.pop("planned_km")
+            week["unread"] = 3
+        weeks.append(week)
+    days = [x["date"] for w in weeks for x in w["sessions"]]
+    race = truth.race_date
+    raw = {"weeks": weeks, "starts": min(days), "ends": max(days), "source": "calendar",
+           "current_plan": {"label": "LM", "name": "London Marathon build", "starts": min(days), "ends": max(days)},
+           "races": [{"name": "London Marathon", "date": race.isoformat(), "tier": "goal", "distance_km": 42.195}]}
+    frame = plan_frame.from_garmin(raw, plan_frame.season_of(raw))
+    plan = {
+        "id": "garmin:LM", "source": "garmin", "name": "London Marathon", "raceDate": race.isoformat(),
+        "raceDay": plan_frame.race_day_words(race), "start": frame.start.isoformat(),
+        "startLabel": plan_frame.race_day_words(frame.start), "weeks": frame.total, "currentWeek": frame.current(today),
+        "phases": onboarding.frame_phases(frame), "frame": onboarding.FRAME_VERSION, "raceWeek": frame.race_week,
+        "calendar": onboarding.frame_calendar(frame),
+        "startKm": round(frame.weeks[0].km) if frame.weeks[0].km is not None else None, "peakKm": frame.peak_km,
+        "peakWeek": frame.peak_week, "predicted": None, "predictedSeconds": None, "target": None, "targetSeconds": None,
+        "basis": None,
+    }
+    return plan, frame, today
+
+
 def plan_frames_case() -> dict:
-    """The plan frame for a 12-, 20- and 25-week plan to the sample race, and the words the app's twin
+    """The plan frame for a 12-, 20-, 21-, 25- and 26-week plan to the sample race, a 20-week plan to the
+    Saturday of that weekend, and two Garmin-led plans that name no phase; and the words the app's twin
     must write the same: week labels, date ranges, the one line of purpose per phase."""
     imported = onboarding.import_summary(_persona_history(), TODAY)
     goal = dict(SAMPLE_RACE)
@@ -710,6 +745,18 @@ def plan_frames_case() -> dict:
         cases.append(_frame_case(key, plan, frame, today))
     plan, frame, today = _synthetic_25()
     cases.append(_frame_case("w25", plan, frame, today))
+    # Added after the first three: 26 and 21 weeks made by plan_builder (the race is 26 weeks from Mon 26 Oct 2026,
+    # and 21 from the persona's own day), the same 20-week plan to the Saturday, and the Garmin plans with no phase.
+    saturday = {**goal, "date": "2027-04-24"}
+    for key, made_on, today, race, starts in (("w26", date(2026, 10, 23), date(2027, 1, 22), goal, None),
+                                              ("w21", TODAY, date(2027, 1, 22), goal, None),
+                                              ("sat24", TODAY, date(2027, 1, 22), saturday, SAMPLE_STARTS)):
+        built = onboarding.build(imported["answers"], imported["basis"], made_on, race, level="exp", starts=starts)
+        frame = plan_frame.from_built(built, race)
+        cases.append(_frame_case(key, onboarding.summary(built, imported["basis"], race, today), frame, today))
+    for key, unread in (("gnp", None), ("gnpu", 20)):
+        plan, frame, today = _garmin_no_phase(unread)
+        cases.append(_frame_case(key, plan, frame, today))
     return {
         "cases": cases,
         "purpose": plan_frame.PURPOSE,
@@ -719,7 +766,7 @@ def plan_frames_case() -> dict:
                                 (date(2027, 1, 4), date(2027, 1, 10)), (date(2027, 3, 29), date(2027, 4, 4)),
                                 (date(2027, 4, 5), date(2027, 4, 25)))],
         "raceDays": [{"date": d, "words": plan_frame.race_day_words(date.fromisoformat(d))}
-                     for d in ("2027-04-25", "2027-03-28", "2027-02-21", "2026-10-25", "2027-10-31")],
+                     for d in ("2027-04-25", "2027-03-28", "2027-02-21", "2026-10-25", "2027-10-31", "2027-04-24")],
     }
 
 

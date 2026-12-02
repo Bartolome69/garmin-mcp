@@ -520,9 +520,21 @@ def fixture_checks() -> None:
     saved = json.loads((ROOT / "garmin_mcp" / "domain" / "fixtures" / "plan_frames.json").read_text())["cases"]
     now = json.loads(json.dumps(FX.plan_frames_case()))
     check("the fixture the app's twin is held to is what the engine writes now", saved == now)
-    check("it holds a 12-, a 20- and a 25-week plan", [c["plan"]["weeks"] for c in saved["cases"]] == [12, 20, 25])
+    check("it holds 12, 20, 25 (synthetic), 26, 21 and a Saturday's 20 weeks, and two Garmin plans of 25 with no phase",
+          [(c["key"], c["plan"]["weeks"]) for c in saved["cases"]]
+          == [("w12", 12), ("w20", 20), ("w25", 25), ("w26", 26), ("w21", 21), ("sat24", 20), ("gnp", 25), ("gnpu", 25)])
     for c in saved["cases"]:
         p = c["plan"]
+        if c["key"].startswith("gn"):
+            known = [x["km"] for x in p["calendar"]]
+            read = [k is not None for k in known]
+            check(f"fixture {c['key']}: a Garmin plan with no phase has none: no phase, no peak, source garmin, every week numbered",
+                  p["source"] == "garmin" and p["phases"] == [] and p["peakWeek"] is None and p["peakKm"] is None
+                  and all(x["phase"] is None for x in p["calendar"]) and p["raceWeek"] == p["weeks"] == len(known)
+                  and (all(read) if c["key"] == "gnp" else read == [True] * 19 + [False] * 6), str(known))
+            check(f"fixture {c['key']}: its week titles are 'Week n of M' with no phase, the race week last",
+                  [x["label"] for x in c["labels"]] == [f"Week {n} of 25" for n in range(1, 25)] + ["Week 25 of 25 · Race week"])
+            continue
         names = {x["name"]: x for x in p["phases"]}
         in_phase = next(x for x in p["phases"] if x["from"] <= p["peakWeek"] <= x["to"])
         check(f"fixture {c['key']}: the peak week is inside Peak, the plan's phases tile 1..{p['weeks']} and Taper holds the race week",
@@ -531,8 +543,13 @@ def fixture_checks() -> None:
         check(f"fixture {c['key']}: its checks cover every Monday and the Mondays before and after",
               len(c["checks"]) == p["weeks"] + 2 and c["checks"][0]["n"] == 0 and c["checks"][-1]["n"] == 0
               and [x["n"] for x in c["checks"][1:-1]] == list(range(1, p["weeks"] + 1)))
-    check("the fixture's race days are Sundays in every month of the year", all(
-        x["words"].startswith("Sun ") for x in saved["raceDays"]))
+    check("the fixture's race days are Sundays in every month of the year, and Saturday 24 April (the two-day London weekend)",
+          all(x["words"].startswith("Sun ") for x in saved["raceDays"] if x["date"] != "2027-04-24")
+          and {x["date"]: x["words"] for x in saved["raceDays"]}["2027-04-24"] == "Sat 24 Apr")
+    sat = next(c for c in saved["cases"] if c["key"] == "sat24")["plan"]
+    check("the Saturday plan: 20 weeks to Sat 24 Apr, the race in its last week, which is Taper",
+          (sat["raceDate"], sat["raceDay"], sat["weeks"], sat["raceWeek"], sat["phases"][-1]["to"], sat["phases"][-1]["ends"])
+          == ("2027-04-24", "Sat 24 Apr", 20, 20, 20, "2027-04-24"))
 
 
 def partly_on_garmin(frame: plan_frame.PlanFrame, sent: int) -> dict:

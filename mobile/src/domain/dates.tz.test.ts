@@ -40,7 +40,8 @@ describe('a race date is printed from the date and nothing else', () => {
     expect(dayDate('2026-10-25')).toBe('Sun 25 Oct');
     expect(dayDate('2027-10-31')).toBe('Sun 31 Oct');
     for (const d of days) expect(dayDate(d.date)).toBe(d.words);
-    for (const d of days) expect(weekday(d.date)).toBe(6);
+    // Sundays, bar the one-off Saturday of the London weekend (Sat 24 Apr 2027): Monday first, so 6 and 5.
+    for (const d of days) expect(weekday(d.date)).toBe(d.date === '2027-04-24' ? 5 : 6);
   });
 
   it('a week and a month are counted in calendar days across the clock changes', () => {
