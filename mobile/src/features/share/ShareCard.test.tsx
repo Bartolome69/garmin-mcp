@@ -6,13 +6,13 @@ import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { addDays } from '../../domain/format';
-import { all, redMarks, words, type Node } from '../../testing/a11y';
+import { all, redMarks, words } from '../../testing/a11y';
 import { PINNED_TODAY as TODAY } from '../../testing/sample';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors, tones } from '../../theme/calm';
 import type { PlanSession, StepItem, StepRow } from '../plan/model';
 import { shareCardOf } from './model';
-import { CARD, ShareCard, ShareCardPreview, typeColour } from './ShareCard';
+import { CARD, lineSize, ShareCard, ShareCardPreview, titleSize, typeColour } from './ShareCard';
 
 const row = (kind: StepRow['kind'], name: string, detail: string, target: StepRow['target'] = { kind: 'none' }): StepRow => ({ kind, name, detail, target });
 const session = (o: Partial<PlanSession> = {}, steps: StepItem[] = []): PlanSession => ({
@@ -89,18 +89,23 @@ describe('the card', () => {
 });
 
 describe('the card\'s shape', () => {
-  it('six lines fit: every line is one line, with an ellipsis, and the panel ends above the wordmark', async () => {
+  it('six lines fit, nothing cut: no ellipsis anywhere, long words step down in size, and the panel ends above the wordmark', async () => {
     const many = Array.from({ length: 6 }, (_, i) => row('work', `${i + 1} km`, 'Steady'));
-    await draw(session({ type: 'tempo', typeLabel: 'Tempo', title: 'A rather long title that needs two lines on the card to say all of it' }, many), false);
+    const long = 'A rather long title that needs two lines on the card to say all of it';
+    await draw(session({ type: 'tempo', typeLabel: 'Tempo', title: long }, many), false);
     const lines = screen.getByTestId('share-lines');
     expect(lines.children).toHaveLength(6);
-    const text = (lines.children as unknown as { children: Node[] }[]).map((r) => r.children[1]);
-    for (const t of text) {
-      expect(t.props.numberOfLines).toBe(1);
-      expect(t.props.ellipsizeMode).toBe('tail');
+    for (const n of all(screen.toJSON()).filter((x) => x.type === 'Text')) {
+      expect(n.props.numberOfLines).toBeUndefined();
+      expect(n.props.ellipsizeMode).toBeUndefined();
     }
-    const title = all(screen.toJSON()).find((n) => n.type === 'Text' && n.props.numberOfLines === 2)!;
-    expect(title.props.ellipsizeMode).toBe('tail');
+    // The long title is drawn smaller than a short one, and never below the floor.
+    expect(titleSize(long)).toBeLessThan(titleSize('Easy run'));
+    expect(titleSize('Easy run')).toBeCloseTo(80 / 3);
+    expect(titleSize('x'.repeat(200))).toBeCloseTo(44 / 3);
+    expect(StyleSheet.flatten(screen.getByTestId('share-title').props.style).fontSize).toBe(titleSize(long));
+    expect(lineSize('1 km Steady')).toBeCloseTo(36 / 3);
+    expect(lineSize('x'.repeat(80))).toBeLessThan(36 / 3);
     // worst case in the spec: a 2-line title and 6 lines end at about y = 1120 of 1350
     const K = 1 / 3;
     const bottom = (120 + 36 + 84 * 2 + 16 + 60 + 10 + 84 + 40 + 72 + 58 * 6) * K;
@@ -115,9 +120,9 @@ describe('the card\'s shape', () => {
     const m = shareCardOf(intervals(), { today: TODAY, targets: true });
     await render(<ThemeProvider><ShareCardPreview model={m} /></ThemeProvider>);
     const box = StyleSheet.flatten(screen.getByTestId('share-preview').props.style);
-    // 390 wide window, less 16 a side and the hairline: (390 - 34) / 360
-    expect(box.width).toBeCloseTo(356);
-    expect(box.height).toBeCloseTo(356 * 1.25);
+    // 390 wide window, less the 20 pt screen margin a side and the hairline: (390 - 42) / 360
+    expect(box.width).toBeCloseTo(348);
+    expect(box.height).toBeCloseTo(348 * 1.25);
     const inner = StyleSheet.flatten(screen.getByTestId('share-card').parent!.props.style);
     expect(inner.width).toBe(CARD.width);
   });
