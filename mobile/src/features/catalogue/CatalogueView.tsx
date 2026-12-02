@@ -11,7 +11,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { AccordionRow } from '../../ui/AccordionRow';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
-import { AxisText, Bar, ChartFrame, Dot, Gridlines, gridSteps } from '../../ui/chart';
+import { AxisText, Bar, ChartFrame, chartTop, Dot, Gridlines, gridSteps } from '../../ui/chart';
 import { IconButton } from '../../ui/IconButton';
 import { Screen } from '../../ui/Screen';
 import { SectionLabel } from '../../ui/SectionLabel';
@@ -38,7 +38,7 @@ export function VolumeSample() {
   const H = 120, TOP = 8, AXIS = 20;
   const max = Math.max(...VOLUME.map((w) => Math.max(w.done ?? 0, w.planned)));
   const steps = gridSteps(max);
-  const top = steps[steps.length - 1] ?? max;
+  const top = chartTop(max);
   return (
     <ChartFrame testID="catalogue-chart" label={volumeSpoken(VOLUME)} height={H}>
       {(w) => {

@@ -21,7 +21,7 @@ import { markerOf, nextDay, WeekDays } from '../features/today/WeekStrip';
 import { AccordionRow } from './AccordionRow';
 import { MIN_TOUCH } from './Button';
 import { Card } from './Card';
-import { AxisText, Bar, ChartFrame, Dot, gridSteps, Gridlines } from './chart';
+import { AxisText, Bar, ChartFrame, chartTop, Dot, gridSteps, Gridlines } from './chart';
 import { IconButton, SMALL_ICON_BUTTON } from './IconButton';
 import { SectionLabel } from './SectionLabel';
 import { Segmented, SEGMENT_TARGET } from './Segmented';
@@ -358,6 +358,9 @@ describe('Chart primitives', () => {
     expect(gridSteps(95)).toEqual([30, 60, 90]);
     expect(gridSteps(52)).toEqual([20, 40]);
     expect(gridSteps(0)).toEqual([]);
+    expect(chartTop(52)).toBeCloseTo(56.16);
+    expect(chartTop(40)).toBeCloseTo(43.2);
+    expect(chartTop(0)).toBe(1);
   });
 });
 
