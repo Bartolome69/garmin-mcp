@@ -197,7 +197,7 @@ export function CoachRows({ available, coach, onToggle, onOpen }: {
 
 export function YouView({ vm, brand, today = localToday(), actions, children, settings, refreshing = false, topInset = 0, os = Platform.OS }: {
   vm: ConnectionsVM | null; brand: boolean;
-  /** The device's day, "2026-12-02": "Synced 07:02 today", "since Sep". */
+  /** The device's day, "YYYY-MM-DD": "Synced 07:02 today", "since Sep". */
   today?: string;
   actions: { connections: () => void; reconnect: (p: Provider) => void; refresh?: () => void; priority?: () => void };
   /** The Coach rows, after Training. */

@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { Alert, useWindowDimensions } from 'react-native';
 
 import { freshness } from '../../../data/freshness';
-import { useFlags } from '../../../flags/FlagsProvider';
 import { sampleData } from '../../../data/sample';
 import { sampleShownWeek } from '../../../features/sample/planVM';
 import { EmptyPlan } from '../../../features/plan/EmptyPlan';
@@ -29,7 +28,6 @@ export default function PlanScreen() {
   const { flags } = useFlags();
   const watch = useWatch();
   const router = useRouter();
-  const { flags } = useFlags();
   // A screen behind an open sheet loses its accent fill (build prompt, section 2).
   const focused = useIsFocused();
   const { width } = useWindowDimensions();
@@ -76,7 +74,8 @@ export default function PlanScreen() {
         },
         life: () => router.push('/plan/life'),
         newWorkout: () => router.push('/plan/builder'),
-        askCoach: () => router.push({ pathname: '/coach', params: { draft: 'About my plan this week: ' } }),
+        // Week's primary and Block's coach line; only with the coach on.
+        askCoach: flags.coach_enabled ? () => router.push({ pathname: '/coach', params: { draft: 'About my plan this week: ' } }) : undefined,
         refresh: plan.refresh,
         trim: async () => {
           const week = trimWeek(vm.trends.load.weeks);
@@ -89,7 +88,6 @@ export default function PlanScreen() {
           }
         },
         change: () => router.push('/plan/life'),
-        askCoach: flags.coach_enabled ? () => router.push('/coach') : undefined,
       }}
     />
     </>

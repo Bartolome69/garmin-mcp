@@ -6085,10 +6085,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -6345,10 +6348,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -6605,10 +6611,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -6895,10 +6904,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -7333,10 +7345,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -7705,10 +7720,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -8267,10 +8285,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -8584,10 +8605,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -9121,10 +9145,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -9583,10 +9610,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -9899,10 +9929,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -10364,10 +10397,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -10639,10 +10675,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -10914,10 +10953,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -11334,10 +11376,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -11609,10 +11654,13 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >

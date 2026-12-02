@@ -65,10 +65,13 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 "fontWeight": "600",
               },
               false,
-              {
-                "flexShrink": 1,
-                "fontWeight": "600",
-              },
+              [
+                {
+                  "flexShrink": 1,
+                  "fontWeight": "600",
+                },
+                false,
+              ],
             ]
           }
         >
@@ -2154,10 +2157,13 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 "fontWeight": "600",
               },
               false,
-              {
-                "flexShrink": 1,
-                "fontWeight": "600",
-              },
+              [
+                {
+                  "flexShrink": 1,
+                  "fontWeight": "600",
+                },
+                false,
+              ],
             ]
           }
         >

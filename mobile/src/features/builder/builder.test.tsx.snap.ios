@@ -65,10 +65,13 @@ exports[`snapshot: the editor on ios: editor-ios 1`] = `
                 "fontWeight": "600",
               },
               false,
-              {
-                "flexShrink": 1,
-                "fontWeight": "600",
-              },
+              [
+                {
+                  "flexShrink": 1,
+                  "fontWeight": "600",
+                },
+                false,
+              ],
             ]
           }
         >
@@ -2154,10 +2157,13 @@ exports[`snapshot: the editor with the target picker open on ios: editor-target-
                 "fontWeight": "600",
               },
               false,
-              {
-                "flexShrink": 1,
-                "fontWeight": "600",
-              },
+              [
+                {
+                  "flexShrink": 1,
+                  "fontWeight": "600",
+                },
+                false,
+              ],
             ]
           }
         >

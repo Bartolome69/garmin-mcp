@@ -161,7 +161,7 @@ describe('a phone showing the sample signs in', () => {
     await waitFor(() => expect(screen.queryByTestId('sample-banner')).toBeNull());
     expect(screen.queryAllByTestId('sample-data')).toEqual([]);
     await selectPlanTab('Block');
-    await waitFor(() => expect(tree()).toContain('16 weeks to Berlin Marathon'));
+    await waitFor(() => expect(tree()).toContain('Berlin Marathon · 16 weeks'));
     for (const tab of ['Block', 'Trends', 'Week'] as const) {
       await selectPlanTab(tab);
       for (const marker of SAMPLE_MARKERS) expect(tree()).not.toContain(marker);

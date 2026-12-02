@@ -611,10 +611,13 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
                   "fontWeight": "600",
                 },
                 false,
-                {
-                  "flexShrink": 1,
-                  "fontWeight": "600",
-                },
+                [
+                  {
+                    "flexShrink": 1,
+                    "fontWeight": "600",
+                  },
+                  false,
+                ],
               ]
             }
           >

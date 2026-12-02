@@ -6206,10 +6206,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -6477,10 +6480,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -6748,10 +6754,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -7038,10 +7047,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -7498,10 +7510,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -7892,10 +7907,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -8476,10 +8494,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -8804,10 +8825,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -9352,10 +9376,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -9825,10 +9852,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -10152,10 +10182,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -10628,10 +10661,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -10914,10 +10950,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -11200,10 +11239,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -11631,10 +11673,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
@@ -11917,10 +11962,13 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                             "fontWeight": "600",
                                           },
                                           false,
-                                          {
-                                            "flexShrink": 1,
-                                            "fontWeight": "600",
-                                          },
+                                          [
+                                            {
+                                              "flexShrink": 1,
+                                              "fontWeight": "600",
+                                            },
+                                            false,
+                                          ],
                                         ]
                                       }
                                     >
