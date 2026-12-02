@@ -14,7 +14,7 @@ export default function PaywallScreen() {
   const e = useEntitlement();
   const { flags } = useFlags();
   const router = useRouter();
-  // Behind the trial sheet it loses its brand fill.
+  // Behind the trial sheet it loses its accent fill.
   const focused = useIsFocused();
   const [message, setMessage] = useState<string | null>(null);
 

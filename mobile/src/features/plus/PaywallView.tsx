@@ -105,7 +105,7 @@ export function PaywallView({ coach, coachLimit, plus, trialOffered, brand, mess
             {canManage ? <Button label="Manage subscription" onPress={actions.manage} /> : null}
           </>
         ) : (
-          <Button label={trialOffered === false ? 'Get Plus' : 'Try Plus free for 7 days'} kind="primary" brand={brand} onPress={actions.start} />
+          <Button label={trialOffered === false ? 'Get Plus' : 'Try Plus free for 7 days'} kind="accent" brand={brand} onPress={actions.start} />
         )}
         <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: 16 }}>
           <Pressable testID="paywall-restore" accessibilityRole="button" onPress={actions.restore} style={{ minHeight: MIN_TOUCH, justifyContent: 'center' }}>
@@ -162,7 +162,7 @@ export function TrialSheet({ product, loading, error, busy, outcome, brand, acti
       <Text variant="subhead" style={{ fontWeight: '600' }}>{trial ? 'No payment due today. Cancel anytime.' : 'Cancel anytime.'}</Text>
       {outcome ? <Text testID="trial-outcome" variant="footnote" tone="text2">{outcome}</Text> : null}
       <View style={{ gap: 8 }}>
-        <Button label={busy ? 'Starting…' : trial ? 'Start free week' : 'Get Plus'} kind="primary" brand={brand}
+        <Button label={busy ? 'Starting…' : trial ? 'Start free week' : 'Get Plus'} kind="accent" brand={brand}
           disabled={!product || busy} onPress={actions.start} />
         <Button label="Not now" onPress={actions.notNow} />
       </View>

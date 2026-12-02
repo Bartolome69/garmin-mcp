@@ -2,7 +2,8 @@
 # /plus?from=coach
 
 ## light · 100% · Coach on | light · 200% · Coach on | dark · 100% · Coach on | dark · 200% · Coach on
-brand fills: 1
+brand fills: 0
+accent buttons: 1
 sample data strip: shown
 red outside the primary: none
 clipped: none
@@ -26,7 +27,8 @@ button "Restore purchases"
 text "Plus renews until you cancel. Cancel anytime in the App Store."
 
 ## light · 100% · Coach off | light · 200% · Coach off | dark · 100% · Coach off | dark · 200% · Coach off
-brand fills: 1
+brand fills: 0
+accent buttons: 1
 sample data strip: shown
 red outside the primary: none
 clipped: none

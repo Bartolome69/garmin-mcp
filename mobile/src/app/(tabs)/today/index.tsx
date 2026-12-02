@@ -29,7 +29,7 @@ export default function TodayScreen() {
   const { flags } = useFlags();
   const { colors } = useTheme();
   const router = useRouter();
-  // A screen behind an open sheet loses its brand fill (build prompt, section 2).
+  // A screen behind an open sheet loses its accent fill (build prompt, section 2).
   const focused = useIsFocused();
   const { fontScale } = useWindowDimensions();
   const fresh = useStable(freshness(fetchedAt, useNow()));

@@ -41,8 +41,8 @@ const nodes = (tree: unknown): Node[] => {
   walk(tree);
   return out;
 };
-const brandFills = (tree: unknown, scheme: 'dark' | 'light') =>
-  nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].brand).length;
+const primaryFills = (tree: unknown, scheme: 'dark' | 'light') =>
+  nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].accent).length;
 const texts = (tree: unknown) => nodes(tree).filter((n) => n.type === 'Text')
   .flatMap((n) => (n.children ?? []).filter((c): c is string => typeof c === 'string' && c.trim() !== ''));
 
@@ -63,19 +63,19 @@ describe.each(['dark', 'light'] as const)(`Editor on ${os}, %s`, (scheme) => {
     expect(screen.getByTestId('day-pick')).toHaveTextContent(has('Pick'));
   });
 
-  it('"Save and send" is the one brand fill, and gives it up under a sheet', async () => {
+  it('"Save and send" is the one accent fill, and gives it up under a sheet', async () => {
     const { toJSON } = await draw({ scheme });
-    expect(brandFills(toJSON(), scheme)).toBe(1);
-    expect(StyleSheet.flatten(screen.getByTestId('button-Save and send').props.style).backgroundColor).toBe(colors[scheme].brand);
+    expect(primaryFills(toJSON(), scheme)).toBe(1);
+    expect(StyleSheet.flatten(screen.getByTestId('button-Save and send').props.style).backgroundColor).toBe(colors[scheme].accent);
     const behind = await draw({ scheme, brand: false });
-    expect(brandFills(behind.toJSON(), scheme)).toBe(0);
+    expect(primaryFills(behind.toJSON(), scheme)).toBe(0);
   });
 
   it('a chip is a pill in a neutral fill; the open one and the chosen day are text fills, never brand', async () => {
     await draw({ scheme });
     await fireEvent.press(screen.getByTestId('chip-reps'));
     const { toJSON } = screen;
-    expect(brandFills(toJSON(), scheme)).toBe(1);
+    expect(primaryFills(toJSON(), scheme)).toBe(1);
     const chosen = screen.getAllByRole('radio', { selected: true }).map((c) => c.props.testID);
     expect(chosen.some((id: string) => id?.startsWith('day-'))).toBe(true);
   });
@@ -227,7 +227,7 @@ describe(`Editor on ${os}: states`, () => {
     for (const k of ['easy', 'tempo', 'intervals', 'long', 'strides', 'hills']) expect(screen.getByTestId(`type-${k}`)).toBeTruthy();
     expect(screen.getByTestId('type-intervals')).toHaveTextContent(has('5 × 1 km at threshold'));
     expect(screen.queryByTestId('button-Save and send')).toBeNull();
-    expect(brandFills(toJSON(), 'dark')).toBe(0);
+    expect(primaryFills(toJSON(), 'dark')).toBe(0);
     await fireEvent.press(screen.getByTestId('type-tempo'));
     expect(screen.getByText('20 min at threshold')).toBeTruthy();
   });

@@ -67,7 +67,8 @@ export default function CoachScreen() {
     // A workout the Coach made opens in the workout editor (when it is a valid daash.workout.v1); the app never reads its words.
     const canReview = !!(m.proposal || m.request || (m.workout && validate(m.workout).length === 0));
     cards[m.id] = { proposal: (m.proposalId ? watch.draft(m.proposalId) : null) ?? m.proposal ?? null, canReview, batch };
-    if (m.status === 'pending' && !batch && canReview) latestPending = m.id;
+    // The card that takes the screen's one fill: the newest proposal waiting for a review, or a send that failed (its Resend).
+    if ((m.status === 'pending' && !batch && canReview) || batch?.state === 'failed') latestPending = m.id;
   }
 
   let shown: CoachMessage[] = coach.messages;

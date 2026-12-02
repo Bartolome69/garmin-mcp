@@ -10,7 +10,7 @@
 //     which in this app's neutral chrome is the text colour (the same as the selected tab),
 //     and the thumb is "on primary" (the background colour). Off: the track is the outline
 //     colour (muted, at least 3:1 on the row) with the surface as the thumb. No red, no
-//     green: red is a screen's primary action only.
+//     green: red is for destructive actions only.
 // tokens.source.test.ts checks every pair for contrast.
 //
 // Milestone 14 asked for the native Material 3 switch. On Android this is React Native's

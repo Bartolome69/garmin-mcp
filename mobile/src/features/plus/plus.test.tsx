@@ -1,6 +1,6 @@
 // Plus screens (milestone 10), on iOS and Android (this suite runs once per
 // platform), dark and light: the paywall and trial sheet against the boards, one
-// brand fill, Plus in You, and the widgets setup.
+// accent fill, Plus in You, and the widgets setup.
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Platform, StyleSheet } from 'react-native';
@@ -28,15 +28,15 @@ const nodes = (tree: unknown): Node[] => {
   walk(tree);
   return out;
 };
-const brandFills = (tree: unknown, scheme: 'dark' | 'light') =>
-  nodes(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].brand).length;
+const primaryFills = (tree: unknown, scheme: 'dark' | 'light') =>
+  nodes(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].accent).length;
 
 const paywallActions = () => ({ start: jest.fn(), close: jest.fn(), restore: jest.fn(), manage: jest.fn() });
 const PRODUCT: Product = { id: PRODUCT_IDS.monthly, price: '4,99 €', period: 'month', trialDays: 7, title: 'Daash Plus' };
 const READ = new Date(2026, 10, 27, 7, 2).getTime();
 
 describe.each(['dark', 'light'] as const)(`Paywall on ${os}, %s`, (scheme) => {
-  it('value first: kicker, headline, faded trend, Plus items, Always free, one brand fill', async () => {
+  it('value first: kicker, headline, faded trend, Plus items, Always free, one accent fill', async () => {
     const a = paywallActions();
     const { toJSON } = await render(<ThemeProvider initial={scheme}>
       <PaywallView coach={false} coachLimit={10} plus={false} trialOffered={null} brand os={os} actions={a} />
@@ -47,7 +47,7 @@ describe.each(['dark', 'light'] as const)(`Paywall on ${os}, %s`, (scheme) => {
     for (const i of plusItems(false, 10)) expect(screen.getByLabelText(`${i.title}, ${i.sub}${i.soon ? ', Coming in an update' : ''}`)).toBeTruthy();
     for (const t of ALWAYS_FREE) expect(within(screen.getByTestId('always-free')).getByLabelText(t)).toBeTruthy();
     expect(screen.queryByText(/Coach/)).toBeNull();
-    expect(brandFills(toJSON(), scheme)).toBe(1);
+    expect(primaryFills(toJSON(), scheme)).toBe(1);
     await fireEvent.press(screen.getByTestId('button-Try Plus free for 7 days'));
     expect(a.start).toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('paywall-restore'));
@@ -56,11 +56,11 @@ describe.each(['dark', 'light'] as const)(`Paywall on ${os}, %s`, (scheme) => {
     expect(a.close).toHaveBeenCalled();
   });
 
-  it('behind the trial sheet it loses its brand fill; Plus already: manage, no offer', async () => {
+  it('behind the trial sheet it loses its accent fill; Plus already: manage, no offer', async () => {
     const { toJSON, rerender } = await render(<ThemeProvider initial={scheme}>
       <PaywallView coach={false} coachLimit={10} plus={false} trialOffered brand={false} os={os} actions={paywallActions()} />
     </ThemeProvider>);
-    expect(brandFills(toJSON(), scheme)).toBe(0);
+    expect(primaryFills(toJSON(), scheme)).toBe(0);
     await rerender(<ThemeProvider initial={scheme}>
       <PaywallView coach coachLimit={10} plus trialOffered brand os={os} actions={paywallActions()} />
     </ThemeProvider>);
@@ -91,7 +91,7 @@ describe(`Paywall copy on ${os}`, () => {
 });
 
 describe.each(['dark', 'light'] as const)(`Free week sheet on ${os}, %s`, (scheme) => {
-  it('the timeline with the store’s price, the promise, one brand fill', async () => {
+  it('the timeline with the store’s price, the promise, one accent fill', async () => {
     const actions = { start: jest.fn(), notNow: jest.fn(), retry: jest.fn() };
     const { toJSON } = await render(<ThemeProvider initial={scheme}>
       <TrialSheet product={PRODUCT} loading={false} error={null} busy={false} outcome={null} brand actions={actions} />
@@ -102,7 +102,7 @@ describe.each(['dark', 'light'] as const)(`Free week sheet on ${os}, %s`, (schem
     expect(screen.getByLabelText('Day 7: 4,99 € a month starts, unless you cancel')).toBeTruthy();
     expect(screen.getByText('No payment due today. Cancel anytime.')).toBeTruthy();
     expect(screen.getByText('Plans, Today and sending to your watch stay free either way.')).toBeTruthy();
-    expect(brandFills(toJSON(), scheme)).toBe(1);
+    expect(primaryFills(toJSON(), scheme)).toBe(1);
     await fireEvent.press(screen.getByTestId('button-Start free week'));
     expect(actions.start).toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('button-Not now'));

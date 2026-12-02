@@ -29,7 +29,7 @@ export default function PlanScreen() {
   const watch = useWatch();
   const plus = usePlus();
   const router = useRouter();
-  // A screen behind an open sheet loses its brand fill (build prompt, section 2).
+  // A screen behind an open sheet loses its accent fill (build prompt, section 2).
   const focused = useIsFocused();
   const { width } = useWindowDimensions();
   const fresh = freshness(plan.fetchedAt, useNow());

@@ -190,7 +190,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
   proposalText: string | null;
   width: number;
   os?: string;
-  /** The banner's main button is the screen's one brand fill while a move waits (false while a sheet is open). */
+  /** The banner's main button is the screen's one accent fill while a move waits (false while a sheet is open). */
   brand?: boolean;
   /** false while a sheet is open over Plan or a move waits for its decision: "New workout" loses its accent fill. */
   accent?: boolean;
@@ -333,7 +333,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
               <Text variant="subhead"><Text variant="subhead" style={{ fontWeight: '700' }}>{pending.title}</Text> {pending.words}</Text>
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 <Button label="Move anyway" small full onPress={actions.moveAnyway} />
-                <Button label={pending.keepLabel} kind="primary" brand={brand} small full onPress={actions.keep} />
+                <Button label={pending.keepLabel} kind="accent" brand={brand} small full onPress={actions.keep} />
               </View>
             </View>
           </View>
@@ -349,7 +349,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
             <Text variant="subhead">{proposalText} Nothing changes on your watch until you confirm.</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button label="Undo" small full onPress={actions.undo} />
-              <Button label="Review and send" kind="primary" brand={brand} small full onPress={actions.review} />
+              <Button label="Review and send" kind="accent" brand={brand} small full onPress={actions.review} />
             </View>
           </View>
         ) : (

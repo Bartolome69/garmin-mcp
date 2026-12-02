@@ -2,7 +2,7 @@
 // that says what it holds ("5 ×", "1 km", "Threshold" with the pace under it); tapping it opens
 // one inline panel under its row, with a stepper or a short list. No modal and no extra route,
 // so it works the same in Try it, behind the confirm sheet, and on the web build. Every control
-// is named, at least MIN_TOUCH, and wraps at 200% text. Never red: the screen's one brand fill is
+// is named, at least MIN_TOUCH, and wraps at 200% text. Never red: the screen's one accent fill is
 // Save and send (or Create free account).
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';

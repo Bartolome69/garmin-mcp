@@ -61,6 +61,7 @@ const nodes = (tree: unknown): Node[] => {
   walk(tree);
   return out;
 };
+/** The red fills: none on Plan (red is for destructive actions only). */
 const brandFills = (tree: unknown, scheme: 'dark' | 'light') =>
   nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].brand).length;
 const accentFills = (tree: unknown, scheme: 'dark' | 'light') =>
@@ -88,7 +89,7 @@ describe.each(['dark', 'light'] as const)(`Plan · Week on ${os}, %s`, (scheme) 
     expect(page.getAllByLabelText('On your watch')).toHaveLength(3);
   });
 
-  // Milestone 14: today is the sunken row with its date bolder in the text colour; red is the primary action only.
+  // Milestone 14: today is the sunken row with its date bolder in the text colour; red is for destructive actions only.
   it("today's row is on the sunken tone with its date bold in the text colour, never red, and not a fill", async () => {
     const { toJSON } = await draw(PERSONA_PLAN, { scheme });
     const row = screen.getByTestId('row-2026-11-27-tempo');
@@ -141,8 +142,11 @@ describe(`Plan on ${os}: the platform's controls`, () => {
       expect(accentFills(behind.toJSON(), 'dark')).toBe(0);
       await screen.unmount();
       const waiting = await draw(PERSONA_PLAN, { proposalText: 'Moving tempo from Fri to Thu.' });
-      expect(accentFills(waiting.toJSON(), 'dark')).toBe(0);
-      expect(brandFills(waiting.toJSON(), 'dark')).toBe(1);
+      // The waiting move's banner button ("Review and send") is the screen's one accent; New workout steps aside, so never two.
+      expect(StyleSheet.flatten(screen.getByTestId('button-New workout').props.style)).toMatchObject({ backgroundColor: 'transparent' });
+      expect(accentFills(waiting.toJSON(), 'dark')).toBe(1);
+      expect(StyleSheet.flatten(screen.getByTestId('button-Review and send').props.style)).toMatchObject({ backgroundColor: colors.dark.accent });
+      expect(brandFills(waiting.toJSON(), 'dark')).toBe(0);
     });
   } else {
     it('Material 3 tabs and the extended FAB, which is the one accent fill and loses it behind a sheet', async () => {
@@ -397,14 +401,15 @@ describe(`Session detail on ${os}`, () => {
     expect(send).toHaveBeenCalled();
   });
 
-  it('Move, Swap and Skip; "Send to watch" is the one brand fill', async () => {
+  it('Move, Swap and Skip; "Send to watch" is the one accent fill', async () => {
     const { move, toJSON } = await drawSession('2026-12-02-intervals');
     await fireEvent.press(screen.getByTestId('button-Move'));
     expect(move).toHaveBeenCalled();
     expect(screen.getByTestId('button-Swap')).toBeTruthy();
     expect(screen.getByTestId('button-Skip')).toBeTruthy();
-    expect(brandFills(toJSON(), 'dark')).toBe(1);
-    expect(StyleSheet.flatten(screen.getByTestId('button-Send to watch').props.style).backgroundColor).toBe(colors.dark.brand);
+    expect(accentFills(toJSON(), 'dark')).toBe(1);
+    expect(brandFills(toJSON(), 'dark')).toBe(0);
+    expect(StyleSheet.flatten(screen.getByTestId('button-Send to watch').props.style).backgroundColor).toBe(colors.dark.accent);
   });
 
   it('Coach on adds one card on why this session, and nothing else changes', async () => {

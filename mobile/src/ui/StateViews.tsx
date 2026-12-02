@@ -60,7 +60,7 @@ export function LoadState({ what, failure, error, onRetry, testID, provider = nu
     <View testID={`${testID}-error`} style={{ flex: 1, backgroundColor: colors.bg, padding: 16, gap: 12, justifyContent: 'center' }}>
       <Text variant="headline" accessibilityRole="header">{w.title(what, provider)}</Text>
       <Text variant="body" tone="muted">{kind === 'server' && error ? error : w.body(provider)}</Text>
-      <Button label={w.action} kind={signs ? 'primary' : 'secondary'} disabled={auth.busy} onPress={act} />
+      <Button label={w.action} kind={signs ? 'accent' : 'secondary'} disabled={auth.busy} onPress={act} />
       {signs && auth.problem ? <Text testID={`${testID}-sign-in-problem`} variant="footnote" tone="muted" accessibilityLiveRegion="polite">{auth.problem}</Text> : null}
     </View>
   );

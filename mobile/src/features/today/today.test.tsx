@@ -53,6 +53,11 @@ function brandFills(tree: unknown, scheme: 'dark' | 'light'): number {
   return nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].brand).length;
 }
 
+/** Every element filled with the accent colour: at most one per screen. */
+function primaryFills(tree: unknown, scheme: 'dark' | 'light'): number {
+  return nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].accent).length;
+}
+
 // A day with nothing below usual: the recommended action is "Go as planned" (the server's
 // {kind: 'as_planned'}), which is Today's primary. The persona's own day is a back-off day.
 const PUSH_DAY: TodayVM = { ...PERSONA_TODAY, readiness: { ...PERSONA_TODAY.readiness, decision: 'push', word: 'Push',
@@ -84,10 +89,10 @@ describe.each(['dark', 'light'] as const)(`Today on ${os}, %s`, (scheme) => {
     expect(StyleSheet.flatten(screen.getByTestId('readiness-word').props.style).color).toBe(colors[scheme].warning);
   });
 
-  // Milestone 14: red is the single primary action and nothing else.
-  it('"Make it easier" is tonal, not red: a back-off day has no brand fill and no red at all', async () => {
+  // Milestone 14: red is for destructive actions only, and a back-off day has no primary.
+  it('"Make it easier" is tonal, not red: a back-off day has no accent fill and no red at all', async () => {
     const { toJSON } = await draw(PERSONA_TODAY, { scheme });
-    expect(brandFills(toJSON(), scheme)).toBe(0);
+    expect(primaryFills(toJSON(), scheme)).toBe(0);
     expect(redMarks(toJSON(), scheme)).toEqual([]);
     const easier = StyleSheet.flatten(screen.getByTestId('button-Make it easier').props.style);
     expect(easier.backgroundColor).toBe(colors[scheme].button);
@@ -240,9 +245,9 @@ describe(`Today's sheets on ${os}`, () => {
     await fireEvent.press(screen.getByTestId('button-Done'));
     expect(done).toHaveBeenCalled();
   });
-  it('"Done" is a secondary button: no brand fill in the sheet', async () => {
+  it('"Done" is a secondary button: no accent fill in the sheet', async () => {
     const { toJSON } = await render(<ThemeProvider initial="light"><ReadinessSheet signal={hrv} onDone={jest.fn()} /></ThemeProvider>);
-    expect(brandFills(toJSON(), 'light')).toBe(0);
+    expect(primaryFills(toJSON(), 'light')).toBe(0);
   });
   it('other options: go as planned, swap a day, rest and recover (which counts)', async () => {
     const choose = jest.fn();

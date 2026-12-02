@@ -104,7 +104,7 @@ export function MemoryEditSheet({ item, coach, defaultKind, onSave, onDelete, on
         placeholderTextColor={colors.muted}
         style={{ minHeight: 88, padding: 12, borderRadius: 12, backgroundColor: colors.sunken, color: colors.text, fontSize: 16, textAlignVertical: 'top' }} />
       {kind === 'injury' ? <Text variant="footnote" tone="muted">{MEDICAL}</Text> : null}
-      <Button label="Save" kind="primary" disabled={!text.trim()} onPress={() => onSave(kind, text)} />
+      <Button label="Save" kind="accent" disabled={!text.trim()} onPress={() => onSave(kind, text)} />
       {onDelete ? <Button label="Delete" onPress={onDelete} /> : null}
       <Button label="Cancel" onPress={onCancel} />
     </ScrollView>
@@ -116,7 +116,7 @@ export function MemoryClearSheet({ onClear, onKeep }: { onClear: () => void; onK
     <View testID="memory-clear-sheet" style={{ padding: 20, gap: 12 }}>
       <Text variant="title" accessibilityRole="header">Clear memory?</Text>
       <Text variant="body" tone="muted">Everything the Coach keeps in mind goes. Your plan, runs and the conversation stay.</Text>
-      <Button label="Clear memory" kind="primary" onPress={onClear} />
+      <Button label="Clear memory" kind="danger" onPress={onClear} />
       <Button label="Keep it" onPress={onKeep} />
     </View>
   );

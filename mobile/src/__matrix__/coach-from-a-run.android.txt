@@ -2,7 +2,8 @@
 # /coach?run=2027-01-20-intervals&label=Wed%2020%20%C2%B7%206%20%C3%97%20800%20m
 
 ## light · 100% · Coach on | light · 200% · Coach on | dark · 100% · Coach on | dark · 200% · Coach on
-brand fills: 1
+brand fills: 0
+accent buttons: 1
 sample data strip: shown
 red outside the primary: none
 clipped: none

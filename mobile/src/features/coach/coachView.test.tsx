@@ -1,6 +1,6 @@
 // The Coach tab as drawn (boards P3-Coach-conv-ios/android, CoachStreaming, CoachLimit,
 // CoachOffline, P1-Coach-confirm): one thread in dark and light (this suite runs once per
-// platform), the one brand fill, no hue on the Coach, the send button, and the states.
+// platform), the one accent fill, no hue on the Coach, the send button, and the states.
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Platform, StyleSheet, Text as RNText } from 'react-native';
@@ -42,7 +42,7 @@ function draw({ scheme = 'dark' as 'dark' | 'light', messages = THREAD, limit = 
   showEarlier = false, authFailure = null as 'signedOut' | 'reconnect' | null, cards = { 6: { proposal: EASIER, canReview: true, batch: null } } as Record<string, CardState> } = {}) {
   const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'review', 'decline', 'inPlan', 'resend', 'showEarlier',
     'limit', 'editMemory', 'retryLoad', 'endSearch', 'clearFilter'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
-  const latest = Object.entries(cards).filter(([, c]) => !c.batch && c.canReview).map(([k]) => k).at(-1) ?? null;
+  const latest = Object.entries(cards).filter(([, c]) => (!c.batch && c.canReview) || c.batch?.state === 'failed').map(([k]) => k).at(-1) ?? null;
   return render(
     <ThemeProvider initial={scheme}>
       <CoachView rows={threadRows(messages, NOW, showEarlier)} empty={!messages.length} starters={starters}
@@ -59,7 +59,7 @@ const nodes = (t: unknown): Node[] => {
   walk(t);
   return out;
 };
-const brandFills = (t: unknown, scheme: 'dark' | 'light') => nodes(t).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].brand).length;
+const primaryFills = (t: unknown, scheme: 'dark' | 'light') => nodes(t).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].accent).length;
 
 describe.each(['dark', 'light'] as const)(`The Coach on ${os}, %s`, (scheme) => {
   it('one thread: older days collapsed, today with its tags, a reply with a chart and sources, a proposal card', async () => {
@@ -70,12 +70,12 @@ describe.each(['dark', 'light'] as const)(`The Coach on ${os}, %s`, (scheme) => 
     expect(within(screen.getByTestId('proposal-6')).getByLabelText('FRI 27: 3 × 2 km at threshold, becomes Easy 6 km')).toBeTruthy();
     expect(toJSON()).toMatchSnapshot(`coach-${scheme}-${os}`);
   });
-  it('one brand fill, the newest proposal’s Review; none behind a sheet; the send button is neutral', async () => {
+  it('one accent fill, the newest proposal’s Review; none behind a sheet; the send button is neutral', async () => {
     const { toJSON } = await draw({ scheme });
-    expect(brandFills(toJSON(), scheme)).toBe(1);
-    expect(StyleSheet.flatten(screen.getByTestId('button-Review 1 watch change').props.style).backgroundColor).toBe(colors[scheme].brand);
+    expect(primaryFills(toJSON(), scheme)).toBe(1);
+    expect(StyleSheet.flatten(screen.getByTestId('button-Review 1 watch change').props.style).backgroundColor).toBe(colors[scheme].accent);
     const behind = await draw({ scheme, brand: false });
-    expect(brandFills(behind.toJSON(), scheme)).toBe(0);
+    expect(primaryFills(behind.toJSON(), scheme)).toBe(0);
     expect(StyleSheet.flatten(screen.getAllByTestId('coach-send').at(-1)!.props.style).backgroundColor).toBeUndefined();
   });
 });
@@ -177,6 +177,8 @@ describe(`The Coach's states on ${os}`, () => {
     await fireEvent.press(screen.getByTestId('button-Resend'));
     expect(actions.resend).toHaveBeenCalledWith('op1');
     expect(screen.getByText('Nothing changed on your watch.')).toBeTruthy();
+    // The failed send is the card that needs an action, so Resend carries the screen's one fill (the accent).
+    expect(StyleSheet.flatten(screen.getByTestId('button-Resend').props.style).backgroundColor).toBe(colors.dark.accent);
   });
   it('the empty thread says what the Coach reads, and the medical line', async () => {
     await draw({ messages: [], cards: {} });

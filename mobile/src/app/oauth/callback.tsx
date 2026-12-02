@@ -79,7 +79,7 @@ export default function OAuthCallback() {
         <>
           <Text variant="title" accessibilityRole="header">Not signed in</Text>
           <Text testID="oauth-problem" variant="body" tone="muted">{problem}</Text>
-          <Button label="Continue" kind="primary" onPress={() => router.replace('/')} />
+          <Button label="Continue" kind="accent" onPress={() => router.replace('/')} />
         </>
       ) : (
         <View accessible accessibilityLabel="Signing you in" accessibilityLiveRegion="polite">

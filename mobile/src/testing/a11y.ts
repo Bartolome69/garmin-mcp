@@ -84,22 +84,22 @@ export function locate(tree: unknown, id: string): { scope: Node; front: Node; b
   return { scope, front, behind };
 }
 
+/** The red fills (the brand colour behind a button): a destructive action's confirm and nothing else, so a count of danger buttons. */
 export const brandFills = (tree: unknown, scheme: 'dark' | 'light') =>
   all(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].brand).length;
 
 /**
- * The accent buttons: pressables with the accent fill (the design reference's one primary: "New workout" on Plan · Week). The
- * Block timeline's current week is the accent too, but it is a chart mark and not a button, so it never counts. A screen has at
- * most one primary, brand or accent (brandFills + accentButtons).
+ * The accent buttons: pressables with the accent fill, the one primary action of a screen or sheet (the design reference's
+ * one primary). The Block timeline's current week is the accent too, but it is a chart mark and not a button, so it never
+ * counts. A screen has at most one filled primary, accent or danger (brandFills + accentButtons).
  */
 export const accentButtons = (tree: unknown, scheme: 'dark' | 'light') =>
   all(tree).filter((n) => n.props?.accessibilityRole === 'button' && StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].accent).length;
 
 /**
- * Red that isn't the primary action (milestone 14: red is a screen's one primary action and
- * nothing else). Found by colour value: words or an icon in brand or brand-text, a spinner in
+ * Red that isn't a destructive action's fill (red is for destructive actions only: the accent is every primary action). Found by colour value: words or an icon in brand or brand-text, a spinner in
  * it, a fill in brand-text, or an outline in either around words (a ring round a date or a
- * number). The primary's own fill, border and label aren't counted (brandFills counts the fill).
+ * number). The danger fill's own border and label aren't counted (brandFills counts the fill).
  * Session-type colours keep their tokens, and race is the same red as brand-text: a type's
  * bar, dot or square is a fill or an outline with no words inside, so it isn't taken for a
  * ring. The source lint (scripts/check-colours.js) is the other half: the red tokens are

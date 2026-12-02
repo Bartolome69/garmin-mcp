@@ -84,7 +84,7 @@ const TEXT: [keyof typeof colors.dark, keyof typeof colors.dark][] = [
 // Controls and marks: outlines, type bars, icons, chart lines.
 const UI: [keyof typeof colors.dark, keyof typeof colors.dark][] = [
   ['muted', 'bg'], ['muted', 'surface'], ['text', 'surface'], ['brand', 'bg'],
-  // The accent: the Block timeline's current week on its card, and the New workout button's edge.
+  // The accent: the Block timeline's current week on its card, and every primary button's fill (kind="accent") as a mark.
   // And every surface it sits on: the sunken card (the "Now" row's tint) and the warning banner it replaces while a move waits.
   ['accent', 'surface'], ['accent', 'bg'], ['accent', 'sunken'], ['accent', 'warningTint'],
   ['cEasy', 'surface'], ['cTempo', 'surface'], ['cInt', 'surface'], ['cLong', 'surface'], ['cStr', 'surface'],

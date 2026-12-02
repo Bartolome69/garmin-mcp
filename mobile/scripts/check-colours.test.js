@@ -1,13 +1,13 @@
 const path = require('path');
 
-const { check, scanText, scanRed, scanAccent, SRC } = require('./check-colours');
+const { check, scanText, scanRed, scanAccent, scanButtons, SRC } = require('./check-colours');
 
 describe('token lint', () => {
   it('finds no colour literal in the app', () => {
     expect(check()).toEqual([]);
   });
-  // Milestone 14: red is the single primary action. The red tokens are named only in ui/Button and ui/Fab.
-  it('catches a red token named outside the primary action, but not in it, in comments or as a session type', () => {
+  // Red is for destructive actions only. The red tokens are named only in ui/Button (its danger kind) and ui/Fab.
+  it('catches a red token named outside the buttons, but not in them, in comments or as a session type', () => {
     const text = [
       '<Text tone="brandText">Clear memory</Text>',
       'const ring = { borderColor: colors.brand };',
@@ -36,6 +36,23 @@ describe('token lint', () => {
     for (const allowed of [['ui', 'Button.tsx'], ['ui', 'Fab.tsx'], ['features', 'plan', 'PlanTimeline.tsx'], ['theme', 'tokens.ts'], ['testing', 'a11y.ts']]) {
       expect(scanAccent(text, path.join(SRC, ...allowed))).toEqual([]);
     }
+  });
+
+  it('catches the retired primary kind and a danger button that is not a destructive confirm', () => {
+    const text = [
+      '<Button label="Continue" kind="primary" onPress={go} />',
+      "<Button label=\"Go\" kind={x ? 'primary' : 'secondary'} />",
+      '<Button label="Clear memory" kind="danger" onPress={clear} />',
+      '<Button label="Remove from watch" kind="danger" />',
+      '<Button label="Save and send" kind="danger" />',
+      '<Button label="Save and send" kind="accent" />',
+      '// kind="primary" was the red pill',
+      "<Button label=\"Bad C\" kind={x ? 'danger' : 'secondary'} />",
+      "<Button label=\"Remove from watch\" kind={gone ? 'danger' : 'secondary'} />",
+    ].join('\n');
+    expect(scanButtons(text, path.join(SRC, 'features', 'x.tsx')).map((f) => [f.line, f.match])).toEqual([
+      [1, 'kind="primary"'], [2, "kind={x ? 'primary'"], [5, 'kind="danger"'], [8, "kind={x ? 'danger'"],
+    ]);
   });
 
   it('catches hex, rgb, named and platform colours, but not comments', () => {

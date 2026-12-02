@@ -49,7 +49,7 @@ export function WatchCard({ watch, device, error, retrying, adjusted, brand = tr
           {at ? <Text variant="stepTarget" tone="muted" numeric>{at}</Text> : null}
         </View>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Button label="Resend" kind="primary" brand={brand} small onPress={onResend} />
+          <Button label="Resend" kind="accent" brand={brand} small onPress={onResend} />
           <Button label="Trouble connecting?" small onPress={onTrouble} />
         </View>
         <Text variant="footnote" tone="muted">
@@ -81,7 +81,7 @@ export function WatchCard({ watch, device, error, retrying, adjusted, brand = tr
           {adjusted && onWatch ? <Text variant="footnote" tone="muted">The watch has the old targets until you send.</Text> : null}
         </View>
         {!onWatch || adjusted
-          ? <Button label={adjusted && onWatch ? 'Send changes' : 'Send to watch'} kind="primary" brand={brand} small onPress={onSend} />
+          ? <Button label={adjusted && onWatch ? 'Send changes' : 'Send to watch'} kind="accent" brand={brand} small onPress={onSend} />
           : <Button label="Remove from watch" small onPress={onRemove} />}
       </View>
     </Card>

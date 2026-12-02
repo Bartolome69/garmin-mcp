@@ -96,7 +96,7 @@ export function ConfirmSheet({ p, connection, onConfirm, onBack, problem = null 
           ))}
         </List>
         <Text variant="footnote" tone="muted">It stays in your plan, marked Not on your watch. You can send it again any time.</Text>
-        <Button label="Remove from watch" kind="primary" onPress={onConfirm} />
+        <Button label="Remove from watch" kind="danger" onPress={onConfirm} />
         <Button label="Keep it" onPress={onBack} />
       </View>
     );
@@ -124,7 +124,7 @@ export function ConfirmSheet({ p, connection, onConfirm, onBack, problem = null 
         <Text variant="footnote" tone="muted" accessibilityRole="header">{`This is exactly what ${watch} gets`}</Text>
         <StepList testID="confirm-steps" lines={stepsFor(o)} />
         <Text variant="footnote" tone="muted">{`Connected to ${connection.provider}. It goes into your plan and shows up on the watch next time it syncs with your phone.`}</Text>
-        <Button label="Confirm and send" kind="primary" disabled={!!problem} onPress={onConfirm} />
+        <Button label="Confirm and send" kind="accent" disabled={!!problem} onPress={onConfirm} />
         <Button label="Not now" onPress={onBack} />
       </View>
     );
@@ -160,7 +160,7 @@ export function ConfirmSheet({ p, connection, onConfirm, onBack, problem = null 
           </>
         ) : null}
         <Text variant="footnote" tone="muted">{`Connected to ${connection.provider}. It shows up on the watch next time it syncs with your phone.`}</Text>
-        <Button label="Confirm and send" kind="primary" onPress={onConfirm} />
+        <Button label="Confirm and send" kind="accent" onPress={onConfirm} />
         <Button label="Not now" onPress={onBack} />
       </View>
     );
@@ -200,7 +200,7 @@ export function ConfirmSheet({ p, connection, onConfirm, onBack, problem = null 
         <Icon name="onWatch" tone="muted" />
         <Text variant="footnote" tone="muted">{connectionWords(connection)}</Text>
       </View>
-      <Button label={`Confirm and send ${n} change${n === 1 ? '' : 's'}`} kind="primary" disabled={!!problem} onPress={onConfirm} />
+      <Button label={`Confirm and send ${n} change${n === 1 ? '' : 's'}`} kind="accent" disabled={!!problem} onPress={onConfirm} />
       <Button label="Back" onPress={onBack} />
     </View>
   );
@@ -262,7 +262,7 @@ export function LifeSheet({ today, busy, onSee }: { today: string; busy: boolean
           )}
         </View>
       </View>
-      <Button label={busy ? 'Working it out…' : 'See the new week'} kind="primary" disabled={busy} onPress={() => onSee(reason, since)} />
+      <Button label={busy ? 'Working it out…' : 'See the new week'} kind="accent" disabled={busy} onPress={() => onSee(reason, since)} />
       <Text variant="footnote" tone="muted">{MEDICAL}</Text>
     </View>
   );
