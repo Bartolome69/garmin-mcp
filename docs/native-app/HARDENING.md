@@ -22,8 +22,8 @@ on iOS and Android. New in this pass:
 |---|---|
 | `src/api/client.test.ts` | Auth: the bearer token, no token, 401, an expired Garmin login. Retries: reads back off on offline, 429 and 5xx, and give up after their tries; writes never retry; timeouts. Error mapping. Sign-out clears the runner's data and keeps the device's. |
 | `src/data/cache.test.ts` | The offline cache on real SQLite: written, read back first next launch, a corrupt value, staleness at its 30-minute edge, a clock behind the copy, nothing cached after sign-out. Why a refresh failed. |
-| `src/theme/tokens.source.test.ts` | Every token against `garmin_mcp/app/app.css`, read independently of the generator, in dark and light, plus contrast (below). |
-| `src/smoke.test.tsx` | All 22 routes built so far, light and dark, iOS and Android, with fixture data: no errors, and four automated accessibility checks on every screen. |
+| `src/theme/tokens.test.ts` | Every value of the native theme (`src/theme/calm.ts`, dark only, hand-written from the owner's token sheet) pinned as a literal, plus contrast (below). The PWA's own tokens against `garmin_mcp/app/app.css` are `tests/tokens_test.py`'s, not the app's. |
+| `src/smoke.test.tsx` | Every route, in the one (dark) theme, iOS and Android, with fixture data: no errors, and four automated accessibility checks on every screen. |
 | `src/states.test.tsx` | Today, Plan, post-run and Connections: slow first answer, offline, expired Garmin login, signed out, empty data, cached content when the login expires, and nothing reaching the watch without the confirm, retries and restarts included. |
 
 ## Accessibility findings
@@ -31,12 +31,12 @@ on iOS and Android. New in this pass:
 | Area | Found | Done |
 |---|---|---|
 | Tap targets | Android controls hard-coded at 44, under 48 dp: the date and since chips, metric tabs, thumbs, links, Edit steps rows, week arrows. "Ask why" on Today was a link inside a line of text, about 18 pt tall. The session card title (28 pt). The debrief toggle (24). Header Edit, Cancel and Share relied on hit slop. | **Fixed.** Every control uses `MIN_TOUCH` (44 pt iOS / 48 dp Android). "Ask why" is its own control. The title and "Ask why" get hit slop sized from the type ramp, so Today's above-the-fold layout doesn't move. Header actions get full-size boxes. The smoke test checks every control on every screen. |
-| Text scaling | Text in fixed-height boxes, which clips at large sizes: badges (22), metric tab pills (32), Source priority rows (64), the FAB (56). | **Fixed.** They grow with their text (`minHeight`). The smoke test checks that no text sits in a fixed-height box. The readiness ring's number and the week strip are capped at 1.4–1.5× on purpose; the same values are said in full nearby. |
+| Text scaling | Text in fixed-height boxes, which clips at large sizes: badges (22), metric tab pills (32), Source priority rows (64), the FAB (56, since removed). | **Fixed.** They grow with their text (`minHeight`). The smoke test checks that no text sits in a fixed-height box. The readiness ring's number and the week strip are capped at 1.4–1.5× on purpose; the same values are said in full nearby. |
 | Text scaling, largest sizes | All text is capped at 200% (`MAX_FONT_SCALE`), as the build prompt asks (section 9). iOS's largest accessibility sizes go to about 310% for body text. | **Deferred: needs a decision** (below). |
 | Labels | Every icon-only control has a spoken name. Every chart has a one-line summary: load charts, the prediction trend, the 14-night signal chart, post-run charts (as one adjustable element), the route map and the structure bar. | Checked on every screen by the smoke test, and it confirms it saw the charts (14 drawings). The week strip said its abbreviations ("Int, 25, done"); it now says them in full ("Intervals, 25, done"). |
-| Contrast | Every text colour pairing the screens use was checked at 4.5:1, and every mark (outlines, type bars, icons, chart lines) at 3:1, in both modes. | **All pass.** The test fails if a token change breaks one. |
+| Contrast | Every text colour pairing the screens use was checked at 4.5:1, and every mark (outlines, type bars, icons, chart lines) at 3:1, on the dark theme (the only one since the restyle). | **All pass.** The test fails if a token change breaks one. |
 | Colour alone | HR zones are labelled Z1–Z5 with minutes, on a labelled opacity ramp. "Back off" is a word in the warning colour on its tint card. The intervals colour always comes with its word (chip, row and strip labels). Planned vs actual has a tick or a warning icon plus "on plan" or "off plan". Takeaways have a tick or an info mark. Merges say "Kept Garmin". Capability chips are ticked, or crossed and struck through. | No colour-only meaning found. |
-| Focus order | Every screen is a single column whose code order matches what's drawn. The only floating elements (FAB, send toast) come last. | Looks right by construction. **Needs a device walkthrough** with VoiceOver and TalkBack, which this environment can't run. |
+| Focus order | Every screen is a single column whose code order matches what's drawn. The only floating element (the send toast) comes last. | Looks right by construction. **Needs a device walkthrough** with VoiceOver and TalkBack, which this environment can't run. |
 
 ## States
 

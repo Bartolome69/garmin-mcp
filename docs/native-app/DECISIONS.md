@@ -2780,3 +2780,28 @@ accent only in cells with the Coach on.
 block-chart-check, today-check, tabbar-check, components-check, run-check, progress-check, coach-check and you-check, at 360 and 390
 pt and 100% and 200% text where the check says so. The web export draws no SF Symbols (chevrons, check glyphs, share, grip, watch),
 so those marks look empty in the web shots; on a phone they draw.
+
+### Native restyle: review fixes
+
+- **Block's race flags.** A flag's name is drawn only where the whole name sits clear of every other name and every other flag's
+  glyph (pole and pennant), on the pole's side towards the middle or else the other side. A name that fits nowhere is left out, never
+  cut; its flag stays and the chart's label says it. So with a tune-up race a few weeks before the goal race at 360 pt, the goal
+  race's name can be the one left out (it is in the header above the chart). Tested in `planCoherence.test.tsx` for every tune-up
+  week of a 12-, 20-, 25- and 26-week plan at 360 and 390 pt, and in the browser by `block-chart-check.js` (flag names against the
+  flags' SVG boxes).
+- **Block's legend** uses the mockup's spacing (12 pt between keys), so Run, Planned, Was planned and This week fit one line at 390
+  pt; it still wraps at 360 pt and at 200% text.
+- **Progress says one "this week" figure.** The Snapshot's *"This week"* tile is the km run this week from the dated runs, the same
+  sum as the Weekly volume chart's this-week bar; the plan's done sessions' planned distances are used only when the runs carry no
+  dates (an older server).
+- **Progress, first connect.** The sample's imported weeks carry threshold and interval reps, so Fitness shows Easy / Quality as
+  in N07-first. Long runs are read against the plan's long runs, none of which has happened before week 1, so that tab appears from
+  week 1 (a deviation from the mockup's three tabs). *"Easy days actually easy: N% this week"* is left out while the dated runs show
+  no run this week (a share of this week's easy-day time cannot exist yet); with undated runs the server's share stands.
+- **The share image is a deliberate exception to the 28/20/15/12 scale.** It is a fixed 1080 x 1350 px export, not a screen: its
+  type is sized for that image (and steps down so a long title or step line is never cut), it does not follow the phone's text size
+  (`allowFontScaling` off), and the share sheet shows it as a scaled preview (a third of its size), which is where the off-scale sizes
+  appear. Listed in OPEN_QUESTIONS for the owner.
+- `CoachSection` (MemoryView) is removed: You draws its own `CoachRows`, and the switch tests now drive those.
+- CI (`.github/workflows/mobile.yml`) runs the native tokens check again (the native theme against the widgets' colours, and nothing
+  importing the old generated tokens), and its header and layout step name say what `npm run layout` now checks.

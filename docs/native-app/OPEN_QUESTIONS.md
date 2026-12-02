@@ -124,3 +124,6 @@ should cover.
     New copy and a purpose, or drop it?
 25. **Units and zones route.** Training is now inline on You, so `/you/training` is no longer linked. Keep it as a deep link or remove?
 26. **Sign out sheet.** Its confirm keeps the accent; the design note suggested secondary. Which?
+27. **The share image's type sizes.** The shared session image (1080 x 1350 px) keeps its own type sizes (sized for the image, stepping
+    down so nothing is cut) rather than the screens' 28/20/15/12 scale times three; the share sheet's preview shows it at a third of
+    its size. Keep it as an exception, or map it onto the scale (84/60/45/36 px)?
