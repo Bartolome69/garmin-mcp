@@ -354,7 +354,7 @@ export function RevealView({ r, coach, brand, onSend }: { r: Reveal; coach: bool
               <View key={p.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: colors.text, opacity: RAMP[i] ?? 1 }} />
                 <Text variant="t12" style={{ fontWeight: '600' }}>{p.label}</Text>
-                <Text variant="t12" tone="muted">{`${p.weeks} wks`}</Text>
+                <Text variant="t12" tone="muted" numeric>{`${p.weeks} ${p.weeks === 1 ? 'week' : 'weeks'}`}</Text>
               </View>
             ))}
           </View>

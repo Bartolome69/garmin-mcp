@@ -1471,7 +1471,11 @@ exports[`The watch confirm on android snapshot on android: confirm-android 1`] =
           "color": "#F4F3EE",
         },
         false,
-        false,
+        {
+          "fontVariant": [
+            "tabular-nums",
+          ],
+        },
         undefined,
       ]
     }

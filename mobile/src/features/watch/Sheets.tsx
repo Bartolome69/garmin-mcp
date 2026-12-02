@@ -114,7 +114,7 @@ export function ConfirmSheet({ p, connection, onConfirm, onBack, problem = null 
         {problem ? <Problem words={problem} /> : null}
         <List>
           <Line first label={`${longDay(o.date)}, ${p.title}${size ? `, ${size}` : ''}`}>
-            <Text variant="t15" style={{ flex: 1, fontWeight: '600' }}>{`${longDay(o.date)} · ${p.title}`}</Text>
+            <Text variant="t15" numeric style={{ flex: 1, fontWeight: '600' }}>{`${longDay(o.date)} · ${p.title}`}</Text>
             <Text variant="t15" tone="muted" numeric>{size}</Text>
           </Line>
           <Line first={false} label={`Replaces, ${replaces}`}>
@@ -139,7 +139,7 @@ export function ConfirmSheet({ p, connection, onConfirm, onBack, problem = null 
         <Text variant="t20" accessibilityRole="header">{`Send to ${watch}?`}</Text>
         <List>
           <Line first label={`${longDay(o.date)}, ${o.what}${size ? `, ${size}` : ''}`}>
-            <Text variant="t15" style={{ flex: 1, fontWeight: '600' }}>{`${longDay(o.date)} · ${o.withWhat ? o.what.replace(/, \d+% (easier|harder)$/, '') : o.what}`}</Text>
+            <Text variant="t15" numeric style={{ flex: 1, fontWeight: '600' }}>{`${longDay(o.date)} · ${o.withWhat ? o.what.replace(/, \d+% (easier|harder)$/, '') : o.what}`}</Text>
             <Text variant="t15" tone="muted" numeric>{size}</Text>
           </Line>
           {/* A session that carries its steps lists them below; one that doesn't says its targets. */}
@@ -168,7 +168,7 @@ export function ConfirmSheet({ p, connection, onConfirm, onBack, problem = null 
   }
   return (
     <View testID="confirm-sheet" style={{ padding: 20, gap: 12 }}>
-      <Text variant="t20" accessibilityRole="header">{`${n} change${n === 1 ? '' : 's'} on your watch`}</Text>
+      <Text variant="t20" accessibilityRole="header" numeric>{`${n} change${n === 1 ? '' : 's'} on your watch`}</Text>
       <Text variant="t12" tone="muted">{`This is exactly what ${watch} gets. Nothing else on the watch changes.`}</Text>
       {problem ? <Problem words={problem} /> : null}
       <List>
