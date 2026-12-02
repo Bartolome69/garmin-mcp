@@ -1190,6 +1190,9 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
                 "minHeight": 48,
                 "minWidth": 48,
               },
+              false,
+              false,
+              false,
               {
                 "marginRight": -10,
                 "marginVertical": -12,
@@ -1513,9 +1516,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
             "gap": 12,
             "padding": 16,
           },
-          {
-            "paddingVertical": 12,
-          },
+          undefined,
         ]
       }
       testID="week"
@@ -1618,8 +1619,10 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
             "flexDirection": "row",
             "flexWrap": "wrap",
             "marginHorizontal": -10,
+            "rowGap": 8,
           }
         }
+        testID="week-days"
       >
         <View
           accessibilityLabel="Monday 23 November, rest day"
@@ -1632,9 +1635,9 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
               "borderRadius": 10,
               "flexBasis": 44,
               "flexGrow": 1,
-              "gap": 5,
+              "gap": 6,
               "minHeight": 48,
-              "paddingVertical": 6,
+              "paddingVertical": 2,
             }
           }
           testID="day-2026-11-23"
@@ -1663,11 +1666,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
           <View
             style={
               {
-                "borderColor": "transparent",
-                "borderRadius": 13,
-                "borderWidth": 1.5,
-                "minWidth": 26,
-                "paddingHorizontal": 2,
+                "paddingBottom": 3,
               }
             }
           >
@@ -1703,45 +1702,23 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
             style={
               {
                 "alignItems": "center",
-                "backgroundColor": "transparent",
-                "borderColor": "#9A9892",
-                "borderRadius": 7,
-                "borderStyle": "dashed",
-                "borderWidth": 1.5,
-                "height": 24,
+                "height": 22,
                 "justifyContent": "center",
-                "width": 24,
+                "width": 22,
               }
             }
+            testID="marker-rest"
           >
             <View
-              accessible={false}
-              collapsable={false}
-              importantForAccessibility="no-hide-descendants"
               style={
-                [
-                  {
-                    "height": 24,
-                    "width": 24,
-                  },
-                  undefined,
-                ]
-              }
-            >
-              <Text
-                aria-hidden={true}
-                style={
-                  {
-                    "color": "#9A9892",
-                    "fontFamily": "MaterialSymbols_400Regular",
-                    "fontSize": 24,
-                    "lineHeight": 24,
-                  }
+                {
+                  "backgroundColor": "#9A9892",
+                  "borderRadius": 2,
+                  "height": 3,
+                  "width": 14,
                 }
-              >
-                
-              </Text>
-            </View>
+              }
+            />
           </View>
           <Text
             maxFontSizeMultiplier={1.5}
@@ -1759,6 +1736,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
                 false,
                 false,
                 {
+                  "fontWeight": "600",
                   "textAlign": "center",
                 },
               ]
@@ -1807,9 +1785,9 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
               "borderRadius": 10,
               "flexBasis": 44,
               "flexGrow": 1,
-              "gap": 5,
+              "gap": 6,
               "minHeight": 48,
-              "paddingVertical": 6,
+              "paddingVertical": 2,
             }
           }
           testID="day-2026-11-24"
@@ -1838,11 +1816,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
           <View
             style={
               {
-                "borderColor": "transparent",
-                "borderRadius": 13,
-                "borderWidth": 1.5,
-                "minWidth": 26,
-                "paddingHorizontal": 2,
+                "paddingBottom": 3,
               }
             }
           >
@@ -1878,44 +1852,53 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
             style={
               {
                 "alignItems": "center",
-                "backgroundColor": "#8CC08F",
-                "borderColor": "#8CC08F",
-                "borderRadius": 7,
-                "borderStyle": "solid",
-                "borderWidth": 0,
-                "height": 24,
+                "height": 22,
                 "justifyContent": "center",
-                "width": 24,
+                "width": 22,
               }
             }
+            testID="marker-done"
           >
             <View
-              accessible={false}
-              collapsable={false}
-              importantForAccessibility="no-hide-descendants"
               style={
-                [
-                  {
-                    "height": 24,
-                    "width": 24,
-                  },
-                  undefined,
-                ]
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "#8CC08F",
+                  "borderRadius": 11,
+                  "height": 22,
+                  "justifyContent": "center",
+                  "width": 22,
+                }
               }
             >
-              <Text
-                aria-hidden={true}
+              <View
+                accessible={false}
+                collapsable={false}
+                importantForAccessibility="no-hide-descendants"
                 style={
-                  {
-                    "color": "#161614",
-                    "fontFamily": "MaterialSymbols_400Regular",
-                    "fontSize": 24,
-                    "lineHeight": 24,
-                  }
+                  [
+                    {
+                      "height": 13,
+                      "width": 13,
+                    },
+                    undefined,
+                  ]
                 }
               >
-                
-              </Text>
+                <Text
+                  aria-hidden={true}
+                  style={
+                    {
+                      "color": "#161614",
+                      "fontFamily": "MaterialSymbols_400Regular",
+                      "fontSize": 13,
+                      "lineHeight": 13,
+                    }
+                  }
+                >
+                  
+                </Text>
+              </View>
             </View>
           </View>
           <Text
@@ -1929,11 +1912,12 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#9A9892",
+                  "color": "#8CC08F",
                 },
                 false,
                 false,
                 {
+                  "fontWeight": "600",
                   "textAlign": "center",
                 },
               ]
@@ -1982,9 +1966,9 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
               "borderRadius": 10,
               "flexBasis": 44,
               "flexGrow": 1,
-              "gap": 5,
+              "gap": 6,
               "minHeight": 48,
-              "paddingVertical": 6,
+              "paddingVertical": 2,
             }
           }
           testID="day-2026-11-25"
@@ -2013,11 +1997,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
           <View
             style={
               {
-                "borderColor": "transparent",
-                "borderRadius": 13,
-                "borderWidth": 1.5,
-                "minWidth": 26,
-                "paddingHorizontal": 2,
+                "paddingBottom": 3,
               }
             }
           >
@@ -2053,44 +2033,53 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
             style={
               {
                 "alignItems": "center",
-                "backgroundColor": "#F2A35E",
-                "borderColor": "#F2A35E",
-                "borderRadius": 7,
-                "borderStyle": "solid",
-                "borderWidth": 0,
-                "height": 24,
+                "height": 22,
                 "justifyContent": "center",
-                "width": 24,
+                "width": 22,
               }
             }
+            testID="marker-done"
           >
             <View
-              accessible={false}
-              collapsable={false}
-              importantForAccessibility="no-hide-descendants"
               style={
-                [
-                  {
-                    "height": 24,
-                    "width": 24,
-                  },
-                  undefined,
-                ]
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "#F2A35E",
+                  "borderRadius": 11,
+                  "height": 22,
+                  "justifyContent": "center",
+                  "width": 22,
+                }
               }
             >
-              <Text
-                aria-hidden={true}
+              <View
+                accessible={false}
+                collapsable={false}
+                importantForAccessibility="no-hide-descendants"
                 style={
-                  {
-                    "color": "#161614",
-                    "fontFamily": "MaterialSymbols_400Regular",
-                    "fontSize": 24,
-                    "lineHeight": 24,
-                  }
+                  [
+                    {
+                      "height": 13,
+                      "width": 13,
+                    },
+                    undefined,
+                  ]
                 }
               >
-                
-              </Text>
+                <Text
+                  aria-hidden={true}
+                  style={
+                    {
+                      "color": "#161614",
+                      "fontFamily": "MaterialSymbols_400Regular",
+                      "fontSize": 13,
+                      "lineHeight": 13,
+                    }
+                  }
+                >
+                  
+                </Text>
+              </View>
             </View>
           </View>
           <Text
@@ -2104,17 +2093,18 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#9A9892",
+                  "color": "#F2A35E",
                 },
                 false,
                 false,
                 {
+                  "fontWeight": "600",
                   "textAlign": "center",
                 },
               ]
             }
           >
-            Int
+            Qual.
           </Text>
         </View>
         <View
@@ -2157,9 +2147,9 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
               "borderRadius": 10,
               "flexBasis": 44,
               "flexGrow": 1,
-              "gap": 5,
+              "gap": 6,
               "minHeight": 48,
-              "paddingVertical": 6,
+              "paddingVertical": 2,
             }
           }
           testID="day-2026-11-26"
@@ -2188,11 +2178,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
           <View
             style={
               {
-                "borderColor": "transparent",
-                "borderRadius": 13,
-                "borderWidth": 1.5,
-                "minWidth": 26,
-                "paddingHorizontal": 2,
+                "paddingBottom": 3,
               }
             }
           >
@@ -2228,44 +2214,53 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
             style={
               {
                 "alignItems": "center",
-                "backgroundColor": "#8CC08F",
-                "borderColor": "#8CC08F",
-                "borderRadius": 7,
-                "borderStyle": "solid",
-                "borderWidth": 0,
-                "height": 24,
+                "height": 22,
                 "justifyContent": "center",
-                "width": 24,
+                "width": 22,
               }
             }
+            testID="marker-done"
           >
             <View
-              accessible={false}
-              collapsable={false}
-              importantForAccessibility="no-hide-descendants"
               style={
-                [
-                  {
-                    "height": 24,
-                    "width": 24,
-                  },
-                  undefined,
-                ]
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "#8CC08F",
+                  "borderRadius": 11,
+                  "height": 22,
+                  "justifyContent": "center",
+                  "width": 22,
+                }
               }
             >
-              <Text
-                aria-hidden={true}
+              <View
+                accessible={false}
+                collapsable={false}
+                importantForAccessibility="no-hide-descendants"
                 style={
-                  {
-                    "color": "#161614",
-                    "fontFamily": "MaterialSymbols_400Regular",
-                    "fontSize": 24,
-                    "lineHeight": 24,
-                  }
+                  [
+                    {
+                      "height": 13,
+                      "width": 13,
+                    },
+                    undefined,
+                  ]
                 }
               >
-                
-              </Text>
+                <Text
+                  aria-hidden={true}
+                  style={
+                    {
+                      "color": "#161614",
+                      "fontFamily": "MaterialSymbols_400Regular",
+                      "fontSize": 13,
+                      "lineHeight": 13,
+                    }
+                  }
+                >
+                  
+                </Text>
+              </View>
             </View>
           </View>
           <Text
@@ -2279,11 +2274,12 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#9A9892",
+                  "color": "#8CC08F",
                 },
                 false,
                 false,
                 {
+                  "fontWeight": "600",
                   "textAlign": "center",
                 },
               ]
@@ -2328,13 +2324,13 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
           style={
             {
               "alignItems": "center",
-              "backgroundColor": "rgba(244, 243, 238, 0.1)",
+              "backgroundColor": "transparent",
               "borderRadius": 10,
               "flexBasis": 44,
               "flexGrow": 1,
-              "gap": 5,
+              "gap": 6,
               "minHeight": 48,
-              "paddingVertical": 6,
+              "paddingVertical": 2,
             }
           }
           testID="day-2026-11-27"
@@ -2363,14 +2359,12 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
           <View
             style={
               {
-                "borderColor": "#F4F3EE",
-                "borderRadius": 13,
-                "borderWidth": 1.5,
-                "minWidth": 26,
-                "paddingHorizontal": 2,
+                "borderBottomColor": "#FF8A3D",
+                "borderBottomWidth": 2,
+                "paddingBottom": 1,
               }
             }
-            testID="today-ring"
+            testID="today-date"
           >
             <Text
               maxFontSizeMultiplier={1.5}
@@ -2391,7 +2385,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
                     ],
                   },
                   {
-                    "fontWeight": "700",
+                    "fontWeight": "600",
                     "textAlign": "center",
                   },
                 ]
@@ -2404,17 +2398,25 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
             style={
               {
                 "alignItems": "center",
-                "backgroundColor": "transparent",
-                "borderColor": "#F2A35E",
-                "borderRadius": 7,
-                "borderStyle": "solid",
-                "borderWidth": 2,
-                "height": 24,
+                "height": 22,
                 "justifyContent": "center",
-                "width": 24,
+                "width": 22,
               }
             }
-          />
+            testID="marker-next"
+          >
+            <View
+              style={
+                {
+                  "borderColor": "#F4F3EE",
+                  "borderRadius": 11,
+                  "borderWidth": 2,
+                  "height": 22,
+                  "width": 22,
+                }
+              }
+            />
+          </View>
           <Text
             maxFontSizeMultiplier={1.5}
             style={
@@ -2426,17 +2428,18 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#9A9892",
+                  "color": "#F2A35E",
                 },
                 false,
                 false,
                 {
+                  "fontWeight": "600",
                   "textAlign": "center",
                 },
               ]
             }
           >
-            Tempo
+            Qual.
           </Text>
         </View>
         <View
@@ -2479,9 +2482,9 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
               "borderRadius": 10,
               "flexBasis": 44,
               "flexGrow": 1,
-              "gap": 5,
+              "gap": 6,
               "minHeight": 48,
-              "paddingVertical": 6,
+              "paddingVertical": 2,
             }
           }
           testID="day-2026-11-28"
@@ -2510,11 +2513,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
           <View
             style={
               {
-                "borderColor": "transparent",
-                "borderRadius": 13,
-                "borderWidth": 1.5,
-                "minWidth": 26,
-                "paddingHorizontal": 2,
+                "paddingBottom": 3,
               }
             }
           >
@@ -2550,17 +2549,24 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
             style={
               {
                 "alignItems": "center",
-                "backgroundColor": "transparent",
-                "borderColor": "#B6A1E0",
-                "borderRadius": 7,
-                "borderStyle": "solid",
-                "borderWidth": 2,
-                "height": 24,
+                "height": 22,
                 "justifyContent": "center",
-                "width": 24,
+                "width": 22,
               }
             }
-          />
+            testID="marker-planned"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#B6A1E0",
+                  "borderRadius": 6,
+                  "height": 12,
+                  "width": 12,
+                }
+              }
+            />
+          </View>
           <Text
             maxFontSizeMultiplier={1.5}
             style={
@@ -2572,17 +2578,18 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#9A9892",
+                  "color": "#B6A1E0",
                 },
                 false,
                 false,
                 {
+                  "fontWeight": "600",
                   "textAlign": "center",
                 },
               ]
             }
           >
-            Str
+            Str.
           </Text>
         </View>
         <View
@@ -2625,9 +2632,9 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
               "borderRadius": 10,
               "flexBasis": 44,
               "flexGrow": 1,
-              "gap": 5,
+              "gap": 6,
               "minHeight": 48,
-              "paddingVertical": 6,
+              "paddingVertical": 2,
             }
           }
           testID="day-2026-11-29"
@@ -2656,11 +2663,7 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
           <View
             style={
               {
-                "borderColor": "transparent",
-                "borderRadius": 13,
-                "borderWidth": 1.5,
-                "minWidth": 26,
-                "paddingHorizontal": 2,
+                "paddingBottom": 3,
               }
             }
           >
@@ -2696,17 +2699,24 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
             style={
               {
                 "alignItems": "center",
-                "backgroundColor": "transparent",
-                "borderColor": "#7FA8E0",
-                "borderRadius": 7,
-                "borderStyle": "solid",
-                "borderWidth": 2,
-                "height": 24,
+                "height": 22,
                 "justifyContent": "center",
-                "width": 24,
+                "width": 22,
               }
             }
-          />
+            testID="marker-planned"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#7FA8E0",
+                  "borderRadius": 6,
+                  "height": 12,
+                  "width": 12,
+                }
+              }
+            />
+          </View>
           <Text
             maxFontSizeMultiplier={1.5}
             style={
@@ -2718,11 +2728,12 @@ exports[`Today at 200% text on android stacks the signals, never clamps the Coac
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#9A9892",
+                  "color": "#7FA8E0",
                 },
                 false,
                 false,
                 {
+                  "fontWeight": "600",
                   "textAlign": "center",
                 },
               ]

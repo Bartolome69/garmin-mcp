@@ -214,9 +214,9 @@ describe(`The week strip on ${os}`, () => {
   });
 
   it('every tappable day is the whole column, at least 44 wide and tall, and changes when pressed', async () => {
+    // Today has no tile of its own now (its date is underlined in the accent), so it presses like any other day.
     for (const [iso, at, pressed] of [['2026-11-24', 'transparent', derived.band], ['2026-11-29', 'transparent', derived.band],
-      // Today's own tile is already sunken: pressed, it still changes (to the button grey).
-      ['2026-11-27', derived.band, colors.line]] as const) {
+      ['2026-11-27', 'transparent', derived.band]] as const) {
       await draw(week(DAYS));
       expect(look(iso).flexBasis).toBeGreaterThanOrEqual(44);
       expect(look(iso).minHeight).toBeGreaterThanOrEqual(44);

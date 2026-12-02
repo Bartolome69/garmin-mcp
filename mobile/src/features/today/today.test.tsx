@@ -115,13 +115,15 @@ describe.each(['dark'] as const)(`Today on ${os}, %s`, (scheme) => {
     expect(accentButtons(behind.toJSON(), scheme)).toBe(0);
   });
 
-  it("today's date has a neutral ring (the text colour), not a red one and not a fill", async () => {
+  it("today's date is underlined 2 pt in the accent (the design brief), not red, not a ring and not a fill", async () => {
     await draw(PERSONA_TODAY, {});
     const today = within(screen.getByTestId('day-2026-11-27'));
     expect(StyleSheet.flatten(today.getByText('27').props.style).color).toBe(colors.text);
-    const ring = StyleSheet.flatten(today.getByTestId('today-ring').props.style);
-    expect(ring.borderColor).toBe(colors.text);
-    expect(ring.backgroundColor).toBeUndefined();
+    const line = StyleSheet.flatten(today.getByTestId('today-date').props.style);
+    expect(line).toMatchObject({ borderBottomWidth: 2, borderBottomColor: colors.accent });
+    expect(line.borderWidth).toBeUndefined();
+    expect(line.backgroundColor).toBeUndefined();
+    expect(StyleSheet.flatten(screen.getByTestId('day-2026-11-27').props.style).backgroundColor).toBe('transparent');
     expect(screen.getByTestId('day-2026-11-27').props.accessibilityLabel).toMatch(/, today$/);
   });
 
@@ -158,8 +160,10 @@ describe(`Large text on ${os}`, () => {
   });
   it('no day label is cut to one line', async () => {
     await draw(PERSONA_TODAY);
-    const labels = PERSONA_TODAY.week.days.map((d) => d.label);
-    for (const text of labels) expect(screen.getAllByText(text)[0].props.numberOfLines).toBeUndefined();
+    // The strip's words (its short forms, "Qual." for tempo and intervals) under every day.
+    const words = PERSONA_TODAY.week.days.map((d) => within(screen.getByTestId(`day-${d.date}`)).getAllByText(/\S/));
+    expect(words.length).toBe(7);
+    for (const texts of words) for (const t of texts) expect(t.props.numberOfLines).toBeUndefined();
   });
   it('the Coach line is never clamped', async () => {
     await draw(PERSONA_TODAY_COACH, { coach: true });

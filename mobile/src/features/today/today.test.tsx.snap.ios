@@ -1179,6 +1179,9 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 "minHeight": 44,
                 "minWidth": 44,
               },
+              false,
+              false,
+              false,
               {
                 "marginRight": -10,
                 "marginVertical": -12,
@@ -1491,9 +1494,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             "gap": 12,
             "padding": 16,
           },
-          {
-            "paddingVertical": 12,
-          },
+          undefined,
         ]
       }
       testID="week"
@@ -1596,8 +1597,10 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             "flexDirection": "row",
             "flexWrap": "wrap",
             "marginHorizontal": -10,
+            "rowGap": 8,
           }
         }
+        testID="week-days"
       >
         <View
           accessibilityLabel="Monday 23 November, rest day"
@@ -1610,9 +1613,9 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               "borderRadius": 10,
               "flexBasis": 44,
               "flexGrow": 1,
-              "gap": 5,
+              "gap": 6,
               "minHeight": 44,
-              "paddingVertical": 6,
+              "paddingVertical": 2,
             }
           }
           testID="day-2026-11-23"
@@ -1641,11 +1644,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "borderColor": "transparent",
-                "borderRadius": 13,
-                "borderWidth": 1.5,
-                "minWidth": 26,
-                "paddingHorizontal": 2,
+                "paddingBottom": 3,
               }
             }
           >
@@ -1681,33 +1680,22 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             style={
               {
                 "alignItems": "center",
-                "backgroundColor": "transparent",
-                "borderColor": "#9A9892",
-                "borderRadius": 7,
-                "borderStyle": "dashed",
-                "borderWidth": 1.5,
-                "height": 24,
+                "height": 22,
                 "justifyContent": "center",
-                "width": 24,
+                "width": 22,
               }
             }
+            testID="marker-rest"
           >
-            <ViewManagerAdapter_SymbolModule
-              accessible={false}
-              animated={false}
-              colors={[]}
-              importantForAccessibility="no-hide-descendants"
-              name="checkmark"
-              size={17}
+            <View
               style={
                 {
-                  "height": 17,
-                  "width": 17,
+                  "backgroundColor": "#9A9892",
+                  "borderRadius": 2,
+                  "height": 3,
+                  "width": 14,
                 }
               }
-              tint={4288321682}
-              tintColor="#9A9892"
-              type="monochrome"
             />
           </View>
           <Text
@@ -1726,6 +1714,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                 false,
                 false,
                 {
+                  "fontWeight": "600",
                   "textAlign": "center",
                 },
               ]
@@ -1774,9 +1763,9 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               "borderRadius": 10,
               "flexBasis": 44,
               "flexGrow": 1,
-              "gap": 5,
+              "gap": 6,
               "minHeight": 44,
-              "paddingVertical": 6,
+              "paddingVertical": 2,
             }
           }
           testID="day-2026-11-24"
@@ -1805,11 +1794,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "borderColor": "transparent",
-                "borderRadius": 13,
-                "borderWidth": 1.5,
-                "minWidth": 26,
-                "paddingHorizontal": 2,
+                "paddingBottom": 3,
               }
             }
           >
@@ -1845,34 +1830,43 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             style={
               {
                 "alignItems": "center",
-                "backgroundColor": "#8CC08F",
-                "borderColor": "#8CC08F",
-                "borderRadius": 7,
-                "borderStyle": "solid",
-                "borderWidth": 0,
-                "height": 24,
+                "height": 22,
                 "justifyContent": "center",
-                "width": 24,
+                "width": 22,
               }
             }
+            testID="marker-done"
           >
-            <ViewManagerAdapter_SymbolModule
-              accessible={false}
-              animated={false}
-              colors={[]}
-              importantForAccessibility="no-hide-descendants"
-              name="checkmark"
-              size={17}
+            <View
               style={
                 {
-                  "height": 17,
-                  "width": 17,
+                  "alignItems": "center",
+                  "backgroundColor": "#8CC08F",
+                  "borderRadius": 11,
+                  "height": 22,
+                  "justifyContent": "center",
+                  "width": 22,
                 }
               }
-              tint={4279637524}
-              tintColor="#161614"
-              type="monochrome"
-            />
+            >
+              <ViewManagerAdapter_SymbolModule
+                accessible={false}
+                animated={false}
+                colors={[]}
+                importantForAccessibility="no-hide-descendants"
+                name="checkmark"
+                size={13}
+                style={
+                  {
+                    "height": 13,
+                    "width": 13,
+                  }
+                }
+                tint={4279637524}
+                tintColor="#161614"
+                type="monochrome"
+              />
+            </View>
           </View>
           <Text
             maxFontSizeMultiplier={1.5}
@@ -1885,11 +1879,12 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#9A9892",
+                  "color": "#8CC08F",
                 },
                 false,
                 false,
                 {
+                  "fontWeight": "600",
                   "textAlign": "center",
                 },
               ]
@@ -1938,9 +1933,9 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               "borderRadius": 10,
               "flexBasis": 44,
               "flexGrow": 1,
-              "gap": 5,
+              "gap": 6,
               "minHeight": 44,
-              "paddingVertical": 6,
+              "paddingVertical": 2,
             }
           }
           testID="day-2026-11-25"
@@ -1969,11 +1964,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "borderColor": "transparent",
-                "borderRadius": 13,
-                "borderWidth": 1.5,
-                "minWidth": 26,
-                "paddingHorizontal": 2,
+                "paddingBottom": 3,
               }
             }
           >
@@ -2009,34 +2000,43 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             style={
               {
                 "alignItems": "center",
-                "backgroundColor": "#F2A35E",
-                "borderColor": "#F2A35E",
-                "borderRadius": 7,
-                "borderStyle": "solid",
-                "borderWidth": 0,
-                "height": 24,
+                "height": 22,
                 "justifyContent": "center",
-                "width": 24,
+                "width": 22,
               }
             }
+            testID="marker-done"
           >
-            <ViewManagerAdapter_SymbolModule
-              accessible={false}
-              animated={false}
-              colors={[]}
-              importantForAccessibility="no-hide-descendants"
-              name="checkmark"
-              size={17}
+            <View
               style={
                 {
-                  "height": 17,
-                  "width": 17,
+                  "alignItems": "center",
+                  "backgroundColor": "#F2A35E",
+                  "borderRadius": 11,
+                  "height": 22,
+                  "justifyContent": "center",
+                  "width": 22,
                 }
               }
-              tint={4279637524}
-              tintColor="#161614"
-              type="monochrome"
-            />
+            >
+              <ViewManagerAdapter_SymbolModule
+                accessible={false}
+                animated={false}
+                colors={[]}
+                importantForAccessibility="no-hide-descendants"
+                name="checkmark"
+                size={13}
+                style={
+                  {
+                    "height": 13,
+                    "width": 13,
+                  }
+                }
+                tint={4279637524}
+                tintColor="#161614"
+                type="monochrome"
+              />
+            </View>
           </View>
           <Text
             maxFontSizeMultiplier={1.5}
@@ -2049,17 +2049,18 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#9A9892",
+                  "color": "#F2A35E",
                 },
                 false,
                 false,
                 {
+                  "fontWeight": "600",
                   "textAlign": "center",
                 },
               ]
             }
           >
-            Int
+            Qual.
           </Text>
         </View>
         <View
@@ -2102,9 +2103,9 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               "borderRadius": 10,
               "flexBasis": 44,
               "flexGrow": 1,
-              "gap": 5,
+              "gap": 6,
               "minHeight": 44,
-              "paddingVertical": 6,
+              "paddingVertical": 2,
             }
           }
           testID="day-2026-11-26"
@@ -2133,11 +2134,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "borderColor": "transparent",
-                "borderRadius": 13,
-                "borderWidth": 1.5,
-                "minWidth": 26,
-                "paddingHorizontal": 2,
+                "paddingBottom": 3,
               }
             }
           >
@@ -2173,34 +2170,43 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             style={
               {
                 "alignItems": "center",
-                "backgroundColor": "#8CC08F",
-                "borderColor": "#8CC08F",
-                "borderRadius": 7,
-                "borderStyle": "solid",
-                "borderWidth": 0,
-                "height": 24,
+                "height": 22,
                 "justifyContent": "center",
-                "width": 24,
+                "width": 22,
               }
             }
+            testID="marker-done"
           >
-            <ViewManagerAdapter_SymbolModule
-              accessible={false}
-              animated={false}
-              colors={[]}
-              importantForAccessibility="no-hide-descendants"
-              name="checkmark"
-              size={17}
+            <View
               style={
                 {
-                  "height": 17,
-                  "width": 17,
+                  "alignItems": "center",
+                  "backgroundColor": "#8CC08F",
+                  "borderRadius": 11,
+                  "height": 22,
+                  "justifyContent": "center",
+                  "width": 22,
                 }
               }
-              tint={4279637524}
-              tintColor="#161614"
-              type="monochrome"
-            />
+            >
+              <ViewManagerAdapter_SymbolModule
+                accessible={false}
+                animated={false}
+                colors={[]}
+                importantForAccessibility="no-hide-descendants"
+                name="checkmark"
+                size={13}
+                style={
+                  {
+                    "height": 13,
+                    "width": 13,
+                  }
+                }
+                tint={4279637524}
+                tintColor="#161614"
+                type="monochrome"
+              />
+            </View>
           </View>
           <Text
             maxFontSizeMultiplier={1.5}
@@ -2213,11 +2219,12 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#9A9892",
+                  "color": "#8CC08F",
                 },
                 false,
                 false,
                 {
+                  "fontWeight": "600",
                   "textAlign": "center",
                 },
               ]
@@ -2262,13 +2269,13 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           style={
             {
               "alignItems": "center",
-              "backgroundColor": "rgba(244, 243, 238, 0.1)",
+              "backgroundColor": "transparent",
               "borderRadius": 10,
               "flexBasis": 44,
               "flexGrow": 1,
-              "gap": 5,
+              "gap": 6,
               "minHeight": 44,
-              "paddingVertical": 6,
+              "paddingVertical": 2,
             }
           }
           testID="day-2026-11-27"
@@ -2297,14 +2304,12 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "borderColor": "#F4F3EE",
-                "borderRadius": 13,
-                "borderWidth": 1.5,
-                "minWidth": 26,
-                "paddingHorizontal": 2,
+                "borderBottomColor": "#FF8A3D",
+                "borderBottomWidth": 2,
+                "paddingBottom": 1,
               }
             }
-            testID="today-ring"
+            testID="today-date"
           >
             <Text
               maxFontSizeMultiplier={1.5}
@@ -2325,7 +2330,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                     ],
                   },
                   {
-                    "fontWeight": "700",
+                    "fontWeight": "600",
                     "textAlign": "center",
                   },
                 ]
@@ -2338,17 +2343,25 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             style={
               {
                 "alignItems": "center",
-                "backgroundColor": "transparent",
-                "borderColor": "#F2A35E",
-                "borderRadius": 7,
-                "borderStyle": "solid",
-                "borderWidth": 2,
-                "height": 24,
+                "height": 22,
                 "justifyContent": "center",
-                "width": 24,
+                "width": 22,
               }
             }
-          />
+            testID="marker-next"
+          >
+            <View
+              style={
+                {
+                  "borderColor": "#F4F3EE",
+                  "borderRadius": 11,
+                  "borderWidth": 2,
+                  "height": 22,
+                  "width": 22,
+                }
+              }
+            />
+          </View>
           <Text
             maxFontSizeMultiplier={1.5}
             style={
@@ -2360,17 +2373,18 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#9A9892",
+                  "color": "#F2A35E",
                 },
                 false,
                 false,
                 {
+                  "fontWeight": "600",
                   "textAlign": "center",
                 },
               ]
             }
           >
-            Tempo
+            Qual.
           </Text>
         </View>
         <View
@@ -2413,9 +2427,9 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               "borderRadius": 10,
               "flexBasis": 44,
               "flexGrow": 1,
-              "gap": 5,
+              "gap": 6,
               "minHeight": 44,
-              "paddingVertical": 6,
+              "paddingVertical": 2,
             }
           }
           testID="day-2026-11-28"
@@ -2444,11 +2458,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "borderColor": "transparent",
-                "borderRadius": 13,
-                "borderWidth": 1.5,
-                "minWidth": 26,
-                "paddingHorizontal": 2,
+                "paddingBottom": 3,
               }
             }
           >
@@ -2484,17 +2494,24 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             style={
               {
                 "alignItems": "center",
-                "backgroundColor": "transparent",
-                "borderColor": "#B6A1E0",
-                "borderRadius": 7,
-                "borderStyle": "solid",
-                "borderWidth": 2,
-                "height": 24,
+                "height": 22,
                 "justifyContent": "center",
-                "width": 24,
+                "width": 22,
               }
             }
-          />
+            testID="marker-planned"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#B6A1E0",
+                  "borderRadius": 6,
+                  "height": 12,
+                  "width": 12,
+                }
+              }
+            />
+          </View>
           <Text
             maxFontSizeMultiplier={1.5}
             style={
@@ -2506,17 +2523,18 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#9A9892",
+                  "color": "#B6A1E0",
                 },
                 false,
                 false,
                 {
+                  "fontWeight": "600",
                   "textAlign": "center",
                 },
               ]
             }
           >
-            Str
+            Str.
           </Text>
         </View>
         <View
@@ -2559,9 +2577,9 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
               "borderRadius": 10,
               "flexBasis": 44,
               "flexGrow": 1,
-              "gap": 5,
+              "gap": 6,
               "minHeight": 44,
-              "paddingVertical": 6,
+              "paddingVertical": 2,
             }
           }
           testID="day-2026-11-29"
@@ -2590,11 +2608,7 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
           <View
             style={
               {
-                "borderColor": "transparent",
-                "borderRadius": 13,
-                "borderWidth": 1.5,
-                "minWidth": 26,
-                "paddingHorizontal": 2,
+                "paddingBottom": 3,
               }
             }
           >
@@ -2630,17 +2644,24 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
             style={
               {
                 "alignItems": "center",
-                "backgroundColor": "transparent",
-                "borderColor": "#7FA8E0",
-                "borderRadius": 7,
-                "borderStyle": "solid",
-                "borderWidth": 2,
-                "height": 24,
+                "height": 22,
                 "justifyContent": "center",
-                "width": 24,
+                "width": 22,
               }
             }
-          />
+            testID="marker-planned"
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#7FA8E0",
+                  "borderRadius": 6,
+                  "height": 12,
+                  "width": 12,
+                }
+              }
+            />
+          </View>
           <Text
             maxFontSizeMultiplier={1.5}
             style={
@@ -2652,11 +2673,12 @@ exports[`Today at 200% text on ios stacks the signals, never clamps the Coach li
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#9A9892",
+                  "color": "#7FA8E0",
                 },
                 false,
                 false,
                 {
+                  "fontWeight": "600",
                   "textAlign": "center",
                 },
               ]
