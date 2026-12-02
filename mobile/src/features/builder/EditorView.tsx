@@ -42,10 +42,10 @@ function Row({ label, children, panel }: { label: string; children: ReactNode; p
 function Types({ onPick }: { onPick: (k: (typeof TEMPLATES)[number]) => void }) {
   const { colors, derived } = useTheme();
   return (
-    <View testID="types" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+    <View testID="types" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {TEMPLATES.map((k) => (
         <Pressable key={k} testID={`type-${k}`} accessibilityRole="button" accessibilityLabel={`${TEMPLATE_LABEL[k]}. ${titleOf(template(k))}`}
-          onPress={() => onPick(k)} style={({ pressed }) => ({ flexGrow: 1, flexBasis: 150, minHeight: 72, padding: layout.cardPadding, gap: 2,
+          onPress={() => onPick(k)} style={({ pressed }) => ({ flexGrow: 1, flexBasis: 150, minHeight: 72, paddingVertical: layout.cardPadding, paddingHorizontal: 12, gap: 2,
             borderRadius: layout.cardRadius, backgroundColor: pressed ? derived.pressed : colors.surface, justifyContent: 'center' })}>
           <Text variant="t15" weight="semibold">{TEMPLATE_LABEL[k]}</Text>
           <Text variant="t12" tone="muted" numeric>{titleOf(template(k))}</Text>
