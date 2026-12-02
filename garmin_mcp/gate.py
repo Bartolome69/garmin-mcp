@@ -23,6 +23,7 @@ held until then, so a hang can't pile up behind them.
 
 from __future__ import annotations
 
+import re
 import contextvars
 import logging
 import os
@@ -93,11 +94,31 @@ class GarminRateLimited(GateError):
     pass
 
 
+_STATUS = re.compile(r"\b(?:API Error|HTTP|status(?: code)?)[ :]*([1-5]\d\d)\b", re.I)
+
+
+def http_status(exc: BaseException | str) -> int | None:
+    """The HTTP status an error carries, if it says one: a status attribute, or "API Error 429" /
+    "HTTP 500" in its text. garminconnect raises the same connection error for every HTTP error
+    but 404, with the status only in the message (Dec 2)."""
+    if not isinstance(exc, str):
+        for name in ("status", "status_code", "code"):
+            value = getattr(exc, name, None)
+            if isinstance(value, int) and 100 <= value <= 599:
+                return value
+        response = getattr(exc, "response", None)
+        value = getattr(response, "status_code", None)
+        if isinstance(value, int) and 100 <= value <= 599:
+            return value
+    found = _STATUS.search(exc if isinstance(exc, str) else str(exc))
+    return int(found.group(1)) if found else None
+
+
 def is_rate_limited(exc: BaseException) -> bool:
     """Garmin's "slow down", from either route."""
     if type(exc).__name__ == "GarminConnectTooManyRequestsError":
         return True
-    if getattr(exc, "status", None) == 429 or getattr(exc, "code", None) == 429:
+    if http_status(exc) == 429:
         return True
     text = str(exc)
     return "429" in text and ("rate" in text.lower() or "too many" in text.lower())
