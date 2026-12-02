@@ -50,6 +50,11 @@ export type PlanSession = {
   done: boolean;                 // recorded: opens the run, can't be moved
   watch: Watch | null;           // planned sessions only
   detail: SessionDetail | null;  // planned sessions with steps
+  /** Typed optional targets for the Week row (design N05); absent from today's server, then `sub` is shown. */
+  minutes?: number | null;       // about how long, whole minutes
+  paceText?: string | null;      // "4:43/km", as the server writes it
+  hrText?: string | null;        // "115–140 bpm"
+  doneKm?: number | null;        // km recorded so far, for "7.9 of 8 km"
 };
 
 export type PlanDay = {
@@ -71,6 +76,9 @@ export type PlanWeek = {
   title: string;                 // "Week 4 of 25 · Base" ("Week 4 · Base" from an older server)
   summary: string;               // "23 to 29 Nov · 28 of 54 km · 3 of 6 done"
   days: PlanDay[];
+  /** Typed optional totals for the progress bar (design N05). Absent: done km is the done sessions' distances, planned km the plan model's. */
+  doneKm?: number | null;
+  plannedKm?: number | null;
 };
 
 /** A phase of the block as the server writes it. `focus` is its one line of purpose (an older server wrote the phase name there); `purpose` is the same line, additive. */

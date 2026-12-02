@@ -14,6 +14,7 @@ import { PlanView } from '../../../features/plan/PlanView';
 import { TodayEmpty } from '../../../features/today/TodayView';
 import { moveProposal } from '../../../features/watch/proposals';
 import { useWatch } from '../../../features/watch/WatchProvider';
+import { useFlags } from '../../../flags/FlagsProvider';
 import { FailureBanner } from '../../../ui/StateViews';
 
 function useNow(everyMs = 60000) {
@@ -26,6 +27,7 @@ export default function PlanScreen() {
   const plan = usePlan();
   const watch = useWatch();
   const router = useRouter();
+  const { flags } = useFlags();
   // A screen behind an open sheet loses its accent fill (build prompt, section 2).
   const focused = useIsFocused();
   const { width } = useWindowDimensions();
@@ -55,6 +57,7 @@ export default function PlanScreen() {
       fresh={fresh}
       refreshing={plan.refreshing}
       width={width}
+      coach={flags.coach_enabled}
       actions={{
         open: (s) => router.push(s.done ? { pathname: '/plan/run/[id]', params: { id: s.id } } : { pathname: '/plan/session/[id]', params: { id: s.id } }),
         move: (id, to) => { plan.move(id, to); },
@@ -71,6 +74,7 @@ export default function PlanScreen() {
         },
         life: () => router.push('/plan/life'),
         newWorkout: () => router.push('/plan/builder'),
+        askCoach: () => router.push({ pathname: '/coach', params: { draft: 'About my plan this week: ' } }),
         refresh: plan.refresh,
         trim: async () => {
           const week = trimWeek(vm.trends.load.weeks);
