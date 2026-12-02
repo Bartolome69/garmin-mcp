@@ -1,8 +1,7 @@
 // Plan · Trends (build prompt, section 5.5): training load with done weeks solid,
 // the next planned weeks dashed and the target band shaded, any week over the band
-// in warning with "Trim week N"; the predicted race time (free); and the prediction
-// trend with the race-day projection, which is Plus: Free sees a locked preview
-// drawn from no one's data, never the person's own numbers behind a blur.
+// in warning with "Trim week N"; the predicted race time; and the prediction
+// trend with the race-day projection.
 import { Pressable, View } from 'react-native';
 import Svg, { Line, Polyline, Rect } from 'react-native-svg';
 import { SvgText } from '../../ui/SvgText';
@@ -11,7 +10,6 @@ import { finishTime, mmss } from '../../domain/format';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../ui/Card';
 import { Icon } from '../../ui/Icon';
-import { LockedPreview } from '../../ui/Locked';
 import { Text } from '../../ui/Text';
 import { flagged, trimWeek, type LoadWeek, type TrendsVM } from './model';
 import { predictionWords, type PlanSummary } from './summary';
@@ -88,21 +86,8 @@ function TrendChart({ points, target, start, projection, label }: {
   );
 }
 
-// The locked preview's shape: a generic line, not the person's predictions.
-const PREVIEW = [12000, 11940, 11880, 11800, 11760, 11700, 11640];
-
-/** The prediction trend card as a Free runner sees it behind the lock (and on the paywall): no figures. */
-export function TrendPreview() {
-  return (
-    <Card>
-      <Text variant="t15" weight="semibold">Prediction trend</Text>
-      <TrendChart points={PREVIEW} target={null} start="" projection="" label="" />
-    </Card>
-  );
-}
-
-export function TrendsView({ vm, plus, onTrim, onPlus, plan = null }: {
-  vm: TrendsVM; plus: boolean; onTrim: () => void; onPlus: () => void;
+export function TrendsView({ vm, onTrim, plan = null }: {
+  vm: TrendsVM; onTrim: () => void;
   /** The plan in one object, when the payload has it: the predicted and target times are read from it. */
   plan?: PlanSummary | null;
 }) {
@@ -155,7 +140,7 @@ export function TrendsView({ vm, plus, onTrim, onPlus, plan = null }: {
         </Card>
       ) : null}
 
-      {plus && vm.trend ? (
+      {vm.trend ? (
         <Card testID="trend">
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
             <Text variant="t15" weight="semibold" accessibilityRole="header">Prediction trend</Text>
@@ -164,10 +149,6 @@ export function TrendsView({ vm, plus, onTrim, onPlus, plan = null }: {
           <TrendChart points={vm.trend.points.map((p) => p.seconds)} target={vm.trend.target} start={vm.trend.start} projection={vm.trend.projection}
             label={`Predicted time over 12 weeks, from ${vm.trend.start.replace(' · ', ' ')} to ${mmss(vm.trend.points[vm.trend.points.length - 1].seconds)} now. ${vm.trend.projection}.`} />
         </Card>
-      ) : !plus ? (
-        <LockedPreview testID="trend-locked" caption="Trend and race-day projection are in Plus" onPress={onPlus}>
-          <TrendPreview />
-        </LockedPreview>
       ) : null}
     </View>
   );

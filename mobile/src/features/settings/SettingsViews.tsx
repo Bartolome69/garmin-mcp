@@ -1,4 +1,4 @@
-// You's settings, below Connections, the Coach and Plus (the You boards; build prompt,
+// You's settings, below Connections and the Coach (the You boards; build prompt,
 // sections 3, 4 and 8): Activities, units and zones, notifications, privacy,
 // help and Sign out. Pure views: the routes in app/(tabs)/you/ hold the data and actions.
 // Several are sketches until the server has their endpoints (each route says what's missing).
@@ -30,7 +30,7 @@ function Page({ testID, children }: { testID: string; children: React.ReactNode 
 }
 
 export type SettingsActions = {
-  activities: () => void; training: () => void; notifications: () => void;
+  widgets: () => void; activities: () => void; training: () => void; notifications: () => void;
   privacy: () => void; help: () => void; signOut: () => void;
   /** The debug menu: development builds only (the route passes it only then). */
   debug?: () => void;
@@ -44,6 +44,7 @@ export function SettingsSection({ notificationsOn, actions }: {
     <View style={{ gap: 10 }} testID="you-settings">
       <SectionTitle>Runs</SectionTitle>
       <ListGroup>
+        <ListRow testID="row-widgets" title="Widgets" sub="Readiness, week and countdown" onPress={actions.widgets} chevron />
         <ListRow testID="row-activities" title="Activities" sub="Your recent runs" onPress={actions.activities} chevron />
       </ListGroup>
       <SectionTitle>Settings</SectionTitle>
@@ -134,7 +135,7 @@ export function PrivacyView({ onDelete }: { onDelete?: () => void } = {}) {
       </ListGroup>
       <SectionTitle>Delete account</SectionTitle>
       <ListGroup>
-        <ListRow testID="delete-account" title="Delete account" sub="Disconnects Garmin and deletes everything Daash keeps for you, crew included." onPress={onDelete} chevron={!!onDelete} />
+        <ListRow testID="delete-account" title="Delete account" sub="Disconnects Garmin and deletes everything Daash keeps for you." onPress={onDelete} chevron={!!onDelete} />
       </ListGroup>
       <Text variant="t12" tone="muted">{INDEPENDENT}</Text>
     </Page>

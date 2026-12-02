@@ -19,10 +19,8 @@ export type MergeConfig = { startWithinSeconds: number; distanceWithinPct: numbe
 
 export type Flags = {
   coach_enabled: boolean;
-  plus: boolean;
   /** The session screen's Easier / Harder row (the server-driven re-step of a session's paces). Off: it is out of the UI and one line turns it back on. */
   session_adjust: boolean;
-  coach_daily_limit: number;
   providers: Record<string, boolean>;
   readiness: ReadinessConfig;
   merge: MergeConfig;
@@ -32,9 +30,7 @@ export type Flags = {
 // (section 6), pending sign-off. They live here and on the server, never in code paths.
 export const DEFAULT_FLAGS: Flags = {
   coach_enabled: false,
-  plus: false,
   session_adjust: false,
-  coach_daily_limit: 10,
   providers: { garmin: true },
   readiness: {
     sleepShortHours: 1,
@@ -66,9 +62,7 @@ export function parseFlags(raw: unknown, base: Flags = DEFAULT_FLAGS): Flags {
     : base.providers;
   return {
     coach_enabled: typeof coach === 'boolean' ? coach : base.coach_enabled,
-    plus: typeof r.plus === 'boolean' ? r.plus : base.plus,
     session_adjust: r.session_adjust === true,
-    coach_daily_limit: num(r.coach_daily_limit, base.coach_daily_limit),
     providers,
     readiness: Object.fromEntries(Object.entries(base.readiness).map(([k, v]) => [k, num(readiness[k], v)])) as ReadinessConfig,
     merge: { startWithinSeconds: num(merge.startWithinSeconds, base.merge.startWithinSeconds),
@@ -80,7 +74,7 @@ export type TabName = 'today' | 'plan' | 'progress' | 'coach' | 'you';
 
 /**
  * Today · Plan · Progress · (Coach) · You: five tabs, four with the Coach off. The Coach tab exists
- * only with coach_enabled (its pilot flag is kept, so a person without the Coach sees four). Crew is not a tab.
+ * only with coach_enabled (its pilot flag is kept, so a person without the Coach sees four).
  */
 export function tabsFor(flags: Pick<Flags, 'coach_enabled'>): TabName[] {
   return flags.coach_enabled ? ['today', 'plan', 'progress', 'coach', 'you'] : ['today', 'plan', 'progress', 'you'];

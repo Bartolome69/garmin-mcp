@@ -2,8 +2,7 @@
 // `npm run tokens:check`. The native theme is hand-written (src/theme/calm.ts, dark only) and is the only
 // source of the app's colours. Native widget code cannot import TypeScript, so src/theme/widget-colors.json holds
 // the same values; this asserts the two stay equal and that calm.ts has exactly the expected names.
-// It also asserts the app never imports the PWA-generated theme/tokens.ts (scripts/build_tokens.py still writes
-// that file and its design-tokens.json from app.css; they are PWA leftovers the app does not use).
+// It also asserts nothing imports a theme/tokens file or design-tokens.json again (the PWA-generated ones are gone).
 //
 //   node scripts/check-tokens.js      exit 1 and say what differs
 //
@@ -55,7 +54,7 @@ function check() {
   for (const gone of ['light', 'hairline', 'brandText', 'sunken']) {
     if (new RegExp(`\\b${gone}\\b`).test(source.replace(/\/\/.*$/gm, ''))) problems.push(`calm.ts still names \`${gone}\` (dark only, no old names)`);
   }
-  // The PWA-generated theme/tokens.ts (light and dark, old names) is not the app's theme: only theme/ itself may name it.
+  // The PWA-generated theme/tokens.ts and design-tokens.json no longer exist; nothing may bring them back.
   for (const f of walk(SRC)) {
     if (f.startsWith(THEME + path.sep)) continue;
     if (/from\s+['"][^'"]*\/theme\/tokens['"]|design-tokens/.test(fs.readFileSync(f, 'utf8'))) {

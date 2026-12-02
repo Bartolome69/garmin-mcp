@@ -109,7 +109,6 @@ export default function CoachScreen() {
         rows={rows}
         empty={!coach.messages.length}
         starters={coach.starters}
-        limit={coach.limit}
         offline={coach.failure === 'offline'}
         streaming={coach.streaming}
         context={coach.context}
@@ -140,7 +139,6 @@ export default function CoachScreen() {
           inPlan: (m) => router.push(inPlanFor(m.tool).href),
           resend: (opId) => watch.resend(opId),
           showEarlier: () => coach.setShowEarlier(true),
-          limit: () => router.push('/coach/limit'),
           editMemory: (id) => router.push({ pathname: '/you/memory-edit', params: { id } }),
           retryLoad: () => { coach.refresh(); },
           endSearch: () => { coach.setSearching(false); coach.setQuery(''); },

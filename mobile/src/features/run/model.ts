@@ -87,7 +87,6 @@ export type RunDetail = {
   when?: string;                      // "Tue 1 Dec · 07:10"
   view?: 'steps' | 'easy' | 'plain';
   has_hr?: boolean;
-  unit?: 'km' | 'mi';
   pace_unit?: string;                 // "/km"
   verdict: string;
   stats: Stat[];

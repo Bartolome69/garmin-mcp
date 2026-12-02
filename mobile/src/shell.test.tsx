@@ -116,7 +116,7 @@ describe('the tab bar is drawn to the design brief', () => {
   });
 });
 
-describe('Crew is parked until the app can read crew data', () => {
+describe('there is no Crew anywhere in the app', () => {
   it('has no route on disk', () => {
     expect(routeFiles().filter((r) => /crew/i.test(r))).toEqual([]);
   });

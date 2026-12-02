@@ -1,4 +1,4 @@
-// The app's root: theme (dark only), flags, Plus and the local database, then the tabs.
+// The app's root: theme (dark only), flags and the local database, then the tabs.
 // No font files: everything is the system sans (theme/typography.ts).
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -14,7 +14,6 @@ import { DbContext } from '../db/DbContext';
 import { kv } from '../db/kv';
 import type { Db } from '../db/types';
 import { FlagsProvider, type CoachChoiceStore, type FlagsFetcher, type FlagsStore } from '../flags/FlagsProvider';
-import { EntitlementsProvider } from '../features/plus/EntitlementsProvider';
 import { WatchToast } from '../features/watch/WatchToast';
 import { WatchProvider } from '../features/watch/WatchProvider';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
@@ -28,7 +27,6 @@ const COACH_OFF_KEY = 'coach:off';
 // The server's flags for this person: GET /app/api/features (the chat pilot's, on main:
 // {"chat": true} for the Coach's people, {} for everyone else). Null when signed out or
 // offline, so the cached answer stands. A development build can force the Coach on.
-// TODO(server): the v1 answer adds plus, coach_daily_limit and the rest of section 10.
 // Sample data (data/sample.ts) is the persona's, who has the Coach (the runner can switch it off in You).
 const flagsFetcher: FlagsFetcher = () => (sampleData() || (__DEV__ && process.env.EXPO_PUBLIC_DAASH_COACH === '1')
   ? Promise.resolve({ coach_enabled: true })
@@ -67,11 +65,9 @@ export default function RootLayout() {
           {/* Sample data on or off (a sign-in, a sign-out): everything below starts again, in the new mode. */}
           <SessionGate>
             <FlagsProvider store={flagsStore} fetcher={flagsFetcher} choice={coachChoice}>
-              <EntitlementsProvider>
-                <WatchProvider>
-                  <Root />
-                </WatchProvider>
-              </EntitlementsProvider>
+              <WatchProvider>
+                <Root />
+              </WatchProvider>
             </FlagsProvider>
           </SessionGate>
         </ThemeProvider>
@@ -90,12 +86,6 @@ function Root() {
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
         {/* The watch confirm, over whichever tab asked: a sheet with a grabber. */}
         <Stack.Screen name="watch/confirm" options={{
-          presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: 'fitToContents',
-          sheetCornerRadius: Platform.OS === 'android' ? 28 : undefined, contentStyle: { backgroundColor: colors.surface },
-        }} />
-        {/* Daash Plus, over whichever tab asked, and its trial sheet over it. */}
-        <Stack.Screen name="plus/index" options={{ presentation: Platform.OS === 'ios' ? 'modal' : 'card' }} />
-        <Stack.Screen name="plus/trial" options={{
           presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: 'fitToContents',
           sheetCornerRadius: Platform.OS === 'android' ? 28 : undefined, contentStyle: { backgroundColor: colors.surface },
         }} />

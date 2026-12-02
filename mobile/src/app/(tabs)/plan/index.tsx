@@ -14,8 +14,6 @@ import { PlanView } from '../../../features/plan/PlanView';
 import { TodayEmpty } from '../../../features/today/TodayView';
 import { moveProposal } from '../../../features/watch/proposals';
 import { useWatch } from '../../../features/watch/WatchProvider';
-import { usePlus } from '../../../features/plus/EntitlementsProvider';
-import { openPaywall } from '../../../features/plus/open';
 import { FailureBanner } from '../../../ui/StateViews';
 
 function useNow(everyMs = 60000) {
@@ -27,7 +25,6 @@ function useNow(everyMs = 60000) {
 export default function PlanScreen() {
   const plan = usePlan();
   const watch = useWatch();
-  const plus = usePlus();
   const router = useRouter();
   // A screen behind an open sheet loses its accent fill (build prompt, section 2).
   const focused = useIsFocused();
@@ -42,7 +39,6 @@ export default function PlanScreen() {
   if (!vm.weeks.length) {
     return <EmptyPlan brand={focused} onCreate={() => router.push('/onboarding/goal?from=plan')} onWeekByWeek={() => router.push('/plan/builder')} />;
   }
-  const next = (kind: string, extra: Record<string, string> = {}) => router.push({ pathname: '/plan/next', params: { kind, ...extra } });
   return (
     <>
     <FailureBanner failure={plan.failure} provider={plan.provider} onSignedIn={plan.refresh} />
@@ -55,7 +51,6 @@ export default function PlanScreen() {
       slots={plan.weekSlots}
       pending={plan.pending}
       proposalText={plan.proposal ? proposalWords(vm, plan.proposal) : null}
-      plus={plus}
       brand={focused}
       fresh={fresh}
       refreshing={plan.refreshing}
@@ -87,8 +82,6 @@ export default function PlanScreen() {
             Alert.alert('Couldn’t work out the trim', err instanceof Error ? err.message : 'Try again in a moment.');
           }
         },
-        // A lock opens Plus; once unlocked, a Plus feature still to arrive says so.
-        plus: (from) => (plus ? next(from) : openPaywall(router, from)),
         change: () => router.push('/plan/life'),
       }}
     />

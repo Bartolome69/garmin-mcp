@@ -46,7 +46,6 @@ export function paces(raceKm: number, raceSeconds: number, opts: { raceDate?: st
 
 export const defaultPaces = () => paces(10, 45 * 60);
 
-// TODO(miles): a miles setting is later; today every distance is km.
 export const paceRangeWords = ([fast, slow]: [number, number]) => `${mmss(fast)}–${mmss(slow)} /km`;
 
 // -- the workout editor's five efforts ---------------------------------------------------------

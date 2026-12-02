@@ -25,7 +25,6 @@ export const ICONS = {
   more: { ios: 'ellipsis', android: 'more_horiz' },
   send: { ios: 'arrow.up', android: 'send' },
   stop: { ios: 'stop.fill', android: 'stop' },
-  lock: { ios: 'lock', android: 'lock' },
   error: { ios: 'exclamationmark.circle', android: 'error' },
   sync: { ios: 'arrow.triangle.2.circlepath', android: 'sync' },
   race: { ios: 'flag', android: 'flag' },

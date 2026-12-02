@@ -1,5 +1,5 @@
 // The Coach's stack: the one conversation (a large title on iOS, the Material 3 app
-// bar on Android), its sheets (menu, filter, clear, today's limit) and the shared diff
+// bar on Android), its sheets (menu, filter, clear) and the shared diff
 // a proposal opens. Navigation uses the text colour, never brand.
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
@@ -24,7 +24,6 @@ export default function CoachLayout() {
       <Stack.Screen name="menu" options={sheet} />
       <Stack.Screen name="filter" options={sheet} />
       <Stack.Screen name="clear" options={sheet} />
-      <Stack.Screen name="limit" options={sheet} />
       <Stack.Screen name="new-week" options={{ title: 'New week', headerBackTitle: 'Coach' }} />
     </Stack>
   );

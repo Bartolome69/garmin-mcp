@@ -17,7 +17,6 @@ export function minutesWords(min: number): string {
   return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
 }
 
-// TODO(miles): a miles setting is later; today every distance is km.
 export const kmWords = (km: number): string => `${+km.toFixed(1)} km`;
 
 function sizeOf(s: V1Step): string {

@@ -13,7 +13,7 @@ jest.mock('../features/today/source', () => {
 jest.mock('../features/plan/source', () => {
   const real = jest.requireActual('../features/plan/source') as typeof import('../features/plan/source');
   const { answering } = jest.requireActual('../testing/dataMode') as typeof import('../testing/dataMode');
-  return { ...real, planSource: (coach: boolean, plus: boolean) => answering(real.planSource(coach, plus), (v) => ({ ...v, weeks: [], block: null })) };
+  return { ...real, planSource: (coach: boolean) => answering(real.planSource(coach), (v) => ({ ...v, weeks: [], block: null })) };
 });
 
 runMatrix('states');

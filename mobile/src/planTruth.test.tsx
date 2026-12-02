@@ -59,7 +59,7 @@ async function said(reveal: Reveal, plan: PlanVM, today: TodayVM) {
   };
   await screen.unmount();
 
-  await render(wrap(<TrendsView vm={plan.trends} plan={plan.plan} plus={false} onTrim={noop} onPlus={noop} />));
+  await render(wrap(<TrendsView vm={plan.trends} plan={plan.plan} onTrim={noop} />));
   const card = screen.queryByTestId('prediction');
   out.trends = card ? {
     today: within(card).getByLabelText(/^Today /).props.accessibilityLabel as string,
@@ -131,7 +131,7 @@ describe('the sample: one plan on all four surfaces', () => {
     // What "Looks right" does in sample mode (onboarding/source.ts): the plan shown is the plan the sample is.
     setUpSamplePlan(day);
     const reveal = sampleReveal({ kind: 'race', ...race }, day, false);
-    const plan = samplePlanVM(day, false, false);
+    const plan = samplePlanVM(day, false);
     const today = sampleToday(day, false);
     expect(hasSummary(plan.plan) && hasSummary(today.plan) && hasSummary(reveal.plan)).toBe(true);
     // One object: the three payloads hold equal plans.
@@ -168,7 +168,7 @@ describe('the sample\'s onboarding is dated from the device, on any day', () => 
   });
   it('a plan that has begun is not what a new runner gets: its remaining weeks, with the first week\'s own distance', () => {
     const day = '2027-01-22';
-    const demo = samplePlanVM(day, false, false).plan!;
+    const demo = samplePlanVM(day, false).plan!;
     const reveal = sampleReveal({ kind: 'race', ...sampleRace(day) }, day, false).plan!;
     expect(demo.currentWeek).toBeGreaterThan(0);
     expect(reveal.weeks).toBeLessThan(demo.weeks);
@@ -195,7 +195,7 @@ describe('one stored plan the server\'s engines made (plan_surfaces.json)', () =
       expect({ ...later.plan, currentWeek: 0 }).toEqual({ ...surfaces.reveal, currentWeek: 0 });
       // The strings an older client would show are deliberately different: the plan object is what is drawn.
       const reveal: Reveal = { ...onboarding.reveal, plan: surfaces.reveal, kicker: 'Your plan · 99 weeks', predicted: '9:99', startKm: 1, peakKm: 2 };
-      const base = samplePlanVM('2026-12-14', false, false);
+      const base = samplePlanVM('2026-12-14', false);
       const plan: PlanVM = { ...base, today: later.today, plan: later.plan, block: { ...base.block!, title: 'x weeks to y', peak: 'Peak week 1 · 1 km', totalWeeks: 3 },
         trends: { ...base.trends, prediction: { race: 'London', today: '9:99', target: '9:98', basis: '' } } };
       const today: TodayVM = { ...sampleToday('2026-12-14', false), plan: later.plan };
@@ -211,7 +211,7 @@ describe('a server that predates the plan object', () => {
   it('each screen shows the words it is given: never the sample\'s', async () => {
     const day = '2027-01-22';
     const reveal = { ...sampleReveal({ kind: 'race', ...sampleRace(day) }, day, false), plan: undefined, kicker: 'Your plan · 12 weeks', predicted: '4:05', phases: [{ label: 'Base', weeks: 12 }] } as Reveal;
-    const base = samplePlanVM(day, false, false);
+    const base = samplePlanVM(day, false);
     const plan: PlanVM = { ...base, plan: undefined, block: { ...base.block!, title: '12 weeks to Berlin', totalWeeks: 12, currentWeek: 3, phases: [{ name: 'Base', from: 1, to: 12, starts: 'now', focus: 'Easy' }],
       now: 'Week 3 of 12 · 40 km', peak: 'Peak week 8 · 55 km' }, trends: { ...base.trends, prediction: { race: 'Berlin', today: '4:05', target: '3:59', basis: 'from your runs' } } };
     const today: TodayVM = { ...sampleToday(day, false), plan: undefined, kicker: ['Fri 22 Jan', 'Week 3 of 12'], title: 'Berlin in 90 days' };

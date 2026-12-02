@@ -27,7 +27,7 @@ const intervals = () => session({}, [
 ]);
 
 const draw = (s: PlanSession, targets = true) =>
-  render(<ThemeProvider><ShareCard model={shareCardOf(s, { today: TODAY, units: 'km', targets })} /></ThemeProvider>);
+  render(<ThemeProvider><ShareCard model={shareCardOf(s, { today: TODAY, targets })} /></ThemeProvider>);
 
 describe('the card', () => {
   it('has its own colours', async () => {
@@ -40,7 +40,7 @@ describe('the card', () => {
   });
 
   it('is one image to a screen reader, with the words of the card as its label', async () => {
-    const m = shareCardOf(intervals(), { today: TODAY, units: 'km', targets: true });
+    const m = shareCardOf(intervals(), { today: TODAY, targets: true });
     await draw(intervals());
     const root = screen.getByTestId('share-card');
     expect(root.props.accessibilityRole).toBe('image');
@@ -112,7 +112,7 @@ describe('the card\'s shape', () => {
     expect(screen.queryByTestId('share-bar')).toBeNull();
   });
   it('the preview scales the card down to a narrow window and never up', async () => {
-    const m = shareCardOf(intervals(), { today: TODAY, units: 'km', targets: true });
+    const m = shareCardOf(intervals(), { today: TODAY, targets: true });
     await render(<ThemeProvider><ShareCardPreview model={m} /></ThemeProvider>);
     const box = StyleSheet.flatten(screen.getByTestId('share-preview').props.style);
     // 390 wide window, less 16 a side and the hairline: (390 - 34) / 360

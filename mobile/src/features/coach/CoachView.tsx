@@ -1,5 +1,5 @@
 // The Coach tab (build prompt, sections 2 and 5.10; boards P3-Coach-conv, -menu,
-// -fromrun, P1-Coach-confirm, CoachEmpty/Error/Limit/Offline/Streaming): one
+// -fromrun, P1-Coach-confirm, CoachEmpty/Error/Offline/Streaming): one
 // conversation. Older days collapse; a question asked from Today, a run or a session
 // carries its tag; replies are serif prose with source chips and, where the server
 // sent one, a chart the app draws from the server's numbers; a proposed change is a
@@ -34,7 +34,7 @@ import type { WatchState } from '../today/model';
 import type { DiffSession, Proposal } from '../watch/model';
 import { MEDICAL } from '../watch/proposals';
 import { InlineChartView } from './InlineChart';
-import { inPlanFor, type CoachMessage, type ContextTag, type Limit, type ThreadRow } from './model';
+import { inPlanFor, type CoachMessage, type ContextTag, type ThreadRow } from './model';
 import { READABLE } from '../../ui/Screen';
 import { tones } from '../../theme/calm';
 
@@ -59,7 +59,6 @@ export type CoachActions = {
   inPlan: (m: CoachMessage) => void;
   resend: (opId: string) => void;
   showEarlier: () => void;
-  limit: () => void;
   editMemory: (id: string) => void;
   retryLoad: () => void;
   endSearch: () => void;
@@ -288,13 +287,12 @@ function Banner({ testID, children, onPress, label }: { testID: string; children
     : <View testID={testID} accessibilityLiveRegion="polite">{body}</View>;
 }
 
-export function CoachView({ rows, empty, starters, limit, offline, streaming, context, searching, query, onQuery, filter, cards, latestPending,
+export function CoachView({ rows, empty, starters, offline, streaming, context, searching, query, onQuery, filter, cards, latestPending,
   brand, actions: given, loadFailed, authFailure = null, authProvider = null, draft = null }: {
   rows: ThreadRow[];
   /** No conversation yet (not a search with no results). */
   empty: boolean;
   starters: string[];
-  limit: Limit;
   offline: boolean;
   streaming: boolean;
   context: ContextTag | null;
@@ -321,8 +319,7 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
   useEffect(() => { if (draft) setText(draft); }, [draft]);
   const list = useRef<ComponentRef<typeof FlatList<ThreadRow>>>(null);
   const actions = useStableActions(given);
-  const locked = limit.reached;
-  const blocked = offline || locked || !!authFailure;
+  const blocked = offline || !!authFailure;
   const canSend = !!text.trim() && !streaming && !blocked;
 
   // The keyboard: how far it covers this screen, from the screen's bottom edge in the window
@@ -426,14 +423,7 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
 
       <View testID="coach-dock" style={{ backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8,
         paddingBottom: inset ? inset + 8 : 10, gap: 6 }}>
-        {locked ? (
-          <View style={{ paddingHorizontal: 16 }}>
-            <Banner testID="coach-limit" label={`You’ve used today’s ${limit.limit} free messages. See what Plus changes`} onPress={actions.limit}>
-              <Text variant="t15">{`You’ve used today’s ${limit.limit} free messages`}</Text>
-              <Text variant="t12" tone="muted">A change already proposed can still be reviewed.</Text>
-            </Banner>
-          </View>
-        ) : starters.length && !searching && !keyboard.visible && !text.trim() ? (
+        {starters.length && !searching && !keyboard.visible && !text.trim() ? (
           <ScrollView testID="coach-chips" keyboardShouldPersistTaps="handled"
             style={{ flexGrow: 0, maxHeight: empty ? undefined : CHIP_ROWS * MIN_TOUCH + (CHIP_ROWS - 1) * CHIP_GAP }}
             contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: CHIP_GAP, paddingHorizontal: 16 }}>
@@ -451,12 +441,9 @@ export function CoachView({ rows, empty, starters, limit, offline, streaming, co
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, paddingLeft: 16, paddingRight: 4, borderRadius: 24,
           backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, minHeight: MIN_TOUCH + 8 }}>
-          <TextInput testID="composer" value={text} onChangeText={setText} multiline editable={!locked} autoFocus={draft ? true : undefined}
+          <TextInput testID="composer" value={text} onChangeText={setText} multiline autoFocus={draft ? true : undefined}
             placeholder={offline ? 'The Coach needs a connection' : 'Ask the Coach'} placeholderTextColor={colors.muted}
             accessibilityLabel="Message the Coach" style={{ flex: 1, color: colors.text, fontSize: 15, paddingVertical: 10, minHeight: MIN_TOUCH, maxHeight: 120 }} />
-          {limit.remaining != null && !locked ? (
-            <Text variant="t12" tone="muted" numeric testID="coach-remaining">{`${limit.remaining} left today`}</Text>
-          ) : null}
           {streaming ? (
             <Pressable testID="coach-stop" accessibilityRole="button" accessibilityLabel="Stop" onPress={actions.stop}
               style={{ width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' }}>

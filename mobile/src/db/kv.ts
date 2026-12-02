@@ -1,6 +1,6 @@
 import type { Db } from './types';
 
-/** Small JSON values kept on the device: flags, appearance, last answers. */
+/** Small JSON values kept on the device: flags, last answers. */
 export function kv(db: Db) {
   return {
     async get<T>(key: string): Promise<T | null> {

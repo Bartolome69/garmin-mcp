@@ -408,13 +408,7 @@
    },
    "share_url": "https://garmin.daash.run/share/#eyJ2IjoxLCJydW4iOjEsInQiOiJTaGFycGVuZXIgNMKgw5fCoDHCoGttIiwicyI6IlR1ZXNkYXkgMSBEZWMiLCJrIjoiUnVuIHJlY2FwIiwiYyI6ImVhc3kiLCJmIjpbWyI4LjgiLCJrbSJdLFsiNDI6NDkiLCJ0aW1lIl0sWyI0OjUyIiwiL2ttIGF2ZXJhZ2UiXSxbIjE0OCIsImJwbSBhdmVyYWdlIl1dLCJsIjpbWzY0MCwzMjAsMCwyLjAsMTI2XSxbMjMyLDIzMiwxLDEuMCwxNTZdLFs5MCw0NzQsMCwwLjE5LDE0OF0sWzIzMCwyMzAsMSwxLjAsMTU4XSxbOTAsNDc0LDAsMC4xOSwxNTBdLFsyMjksMjI5LDEsMS4wLDE2MV0sWzkwLDQ3NCwwLDAuMTksMTUyXSxbMjI4LDIyOCwxLDEuMCwxNjVdLFs5MCw0NzQsMCwwLjE5LDE1MF0sWzY1MCwzMjUsMCwyLjAsMTM4XV0sImEiOjI5MiwibiI6W1siYyIsIlJlcHMgYXQgMzo1MiwgMzo1MCwgMzo0OSwgMzo0OCAva20gwrcgaGVhcnQgcmF0ZSAxNTYsIDE1OCwgMTYxLCAxNjUiXV0sImciOiJHYXJtaW4gRm9yZXJ1bm5lciAyNjUiLCJwbCI6eyJuIjoiU2hhcnBlbmVyIDQgw5cgMSBrbSIsInR5IjoidGhyZXNob2xkIiwiayI6OS4yLCJ0ZyI6IjM6NDXigJMzOjU1L2ttIn19",
    "share_text": "Sharpener 4 × 1 km, Tue 1 Dec: Hit all four reps on target. The last one drifted 7 bpm higher.",
-   "credit": "Garmin Forerunner 265",
-   "assistant": "Claude",
-   "ask": {
-    "claude": "https://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205002%20%28Sharpener%204%20%C3%97%201%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
-    "chatgpt": "https://chatgpt.com/?q=Use%20Daash%20to%20look%20at%20my%20run%205002%20%28Sharpener%204%20%C3%97%201%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
-    "claude_app": "claude://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205002%20%28Sharpener%204%20%C3%97%201%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F"
-   }
+   "credit": "Garmin Forerunner 265"
   },
   "threshold_3x3km": {
    "activity_id": 5001,
@@ -774,13 +768,7 @@
    },
    "share_url": "https://garmin.daash.run/share/#eyJ2IjoxLCJydW4iOjEsInQiOiJUaHJlc2hvbGQgM8Kgw5fCoDPCoGttIiwicyI6IldlZG5lc2RheSAyNSBOb3YiLCJrIjoiUnVuIHJlY2FwIiwiYyI6InRocmVzaG9sZCIsImYiOltbIjEzLjYiLCJrbSJdLFsiMTowMDo0MSIsInRpbWUiXSxbIjQ6MjgiLCIva20gYXZlcmFnZSJdLFsiMTUyIiwiYnBtIGF2ZXJhZ2UiXV0sImwiOltbNjQwLDMyMCwwLDIuMCwxMjhdLFs2OTgsMjMzLDEsMy4wLDE2NF0sWzkwLDQ3NCwwLDAuMTksMTUwXSxbNjk3LDIzMiwxLDMuMCwxNjZdLFs5MCw0NzQsMCwwLjE5LDE1MF0sWzY5NiwyMzIsMSwzLjAsMTY4XSxbOTAsNDc0LDAsMC4xOSwxNDhdLFs2NDAsMzIwLDAsMi4wLDE0MF1dLCJhIjoyNjgsIm4iOltbImMiLCJSZXBzIGF0IDM6NTMsIDM6NTIsIDM6NTIgL2ttIMK3IGhlYXJ0IHJhdGUgMTY0LCAxNjYsIDE2OCJdXSwiZyI6Ikdhcm1pbiBGb3JlcnVubmVyIDI2NSIsInBsIjp7Im4iOiJUaHJlc2hvbGQgMyDDlyAzIGttIiwidHkiOiJ0aHJlc2hvbGQiLCJrIjoxMy45LCJ0ZyI6IjM6NDjigJMzOjU4L2ttIn19",
    "share_text": "Threshold 3 × 3 km, Wed 25 Nov: Hit all three reps on target. Heart rate held steady across them.",
-   "credit": "Garmin Forerunner 265",
-   "assistant": "Claude",
-   "ask": {
-    "claude": "https://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205001%20%28Threshold%203%20%C3%97%203%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
-    "chatgpt": "https://chatgpt.com/?q=Use%20Daash%20to%20look%20at%20my%20run%205001%20%28Threshold%203%20%C3%97%203%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
-    "claude_app": "claude://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205001%20%28Threshold%203%20%C3%97%203%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F"
-   }
+   "credit": "Garmin Forerunner 265"
   },
   "easy_run": {
    "activity_id": 5003,
@@ -1005,13 +993,7 @@
    },
    "share_url": "https://garmin.daash.run/share/#eyJ2IjoxLCJydW4iOjEsInQiOiJFYXN5IHJ1biA4wqBrbSIsInMiOiJTYXR1cmRheSAyOCBOb3YiLCJrIjoiUnVuIHJlY2FwIiwiYyI6ImVhc3kiLCJmIjpbWyI4Iiwia20iXSxbIjQyOjQwIiwidGltZSJdLFsiNToxOSIsIi9rbSBhdmVyYWdlIl0sWyIxMzgiLCJicG0gYXZlcmFnZSJdXSwibCI6W1szMjQsMzI0LDEsMS4wLDEzMF0sWzMyMSwzMjEsMSwxLjAsMTM0XSxbMzIwLDMyMCwxLDEuMCwxMzZdLFszMjAsMzIwLDEsMS4wLDEzOF0sWzMxOSwzMTksMSwxLjAsMTM5XSxbMzE5LDMxOSwxLDEuMCwxNDBdLFszMTgsMzE4LDEsMS4wLDE0MV0sWzMxOSwzMTksMSwxLjAsMTQyXV0sImEiOjMxOSwibiI6W10sImciOiJHYXJtaW4gRm9yZXJ1bm5lciAyNjUiLCJwbCI6eyJuIjoiRWFzeSBydW4gOCBrbSIsInR5IjoiZWFzeSIsImsiOjguMCwidGciOiIxMjDigJMxNDUgYnBtIn19",
    "share_text": "Easy run 8 km, Sat 28 Nov: Easy effort held all the way. HR 130⁠–⁠142, inside your easy range.",
-   "credit": "Garmin Forerunner 265",
-   "assistant": "Claude",
-   "ask": {
-    "claude": "https://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205003%20%28Easy%20run%208%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
-    "chatgpt": "https://chatgpt.com/?q=Use%20Daash%20to%20look%20at%20my%20run%205003%20%28Easy%20run%208%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
-    "claude_app": "claude://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205003%20%28Easy%20run%208%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F"
-   }
+   "credit": "Garmin Forerunner 265"
   },
   "missed_session": {
    "activity_id": 5004,
@@ -1307,13 +1289,7 @@
    },
    "share_url": "https://garmin.daash.run/share/#eyJ2IjoxLCJydW4iOjEsInQiOiJTaGFycGVuZXIgNMKgw5fCoDHCoGttIiwicyI6IlRodXJzZGF5IDI2IE5vdiIsImsiOiJSdW4gcmVjYXAiLCJjIjoiZWFzeSIsImYiOltbIjUuNCIsImttIl0sWyIyNToyMCIsInRpbWUiXSxbIjQ6NDEiLCIva20gYXZlcmFnZSJdLFsiMTQ1IiwiYnBtIGF2ZXJhZ2UiXV0sImwiOltbNjQwLDMyMCwwLDIuMCwxMjZdLFsyMzEsMjMxLDEsMS4wLDE1N10sWzkwLDQ3NCwwLDAuMTksMTQ4XSxbMjMzLDIzMywxLDEuMCwxNjBdLFs5MCw0NzQsMCwwLjE5LDE1MF0sWzIzNiwyMzYsMSwxLjAsMTYzXV0sImEiOjI4MSwibiI6W1siYyIsIlJlcHMgYXQgMzo1MSwgMzo1MywgMzo1NiAva20gwrcgaGVhcnQgcmF0ZSAxNTcsIDE2MCwgMTYzIl1dLCJnIjoiR2FybWluIEZvcmVydW5uZXIgMjY1In0",
    "share_text": "Sharpener 4 × 1 km, Thu 26 Nov: Ran three of four reps, all on target. The last one drifted 5 bpm higher.",
-   "credit": "Garmin Forerunner 265",
-   "assistant": "Claude",
-   "ask": {
-    "claude": "https://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205004%20%28Sharpener%204%20%C3%97%201%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
-    "chatgpt": "https://chatgpt.com/?q=Use%20Daash%20to%20look%20at%20my%20run%205004%20%28Sharpener%204%20%C3%97%201%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
-    "claude_app": "claude://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205004%20%28Sharpener%204%20%C3%97%201%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F"
-   }
+   "credit": "Garmin Forerunner 265"
   },
   "no_hr_run": {
    "activity_id": 5005,
@@ -1672,13 +1648,7 @@
    },
    "share_url": "https://garmin.daash.run/share/#eyJ2IjoxLCJydW4iOjEsInQiOiJTaGFycGVuZXIgNMKgw5fCoDHCoGttIiwicyI6IkZyaWRheSAyNyBOb3YiLCJrIjoiUnVuIHJlY2FwIiwiYyI6ImVhc3kiLCJmIjpbWyI4LjgiLCJrbSJdLFsiNDI6NDkiLCJ0aW1lIl0sWyI0OjUyIiwiL2ttIGF2ZXJhZ2UiXV0sImwiOltbNjQwLDMyMCwwLDIuMCxudWxsXSxbMjMyLDIzMiwxLDEuMCxudWxsXSxbOTAsNDc0LDAsMC4xOSxudWxsXSxbMjMwLDIzMCwxLDEuMCxudWxsXSxbOTAsNDc0LDAsMC4xOSxudWxsXSxbMjI5LDIyOSwxLDEuMCxudWxsXSxbOTAsNDc0LDAsMC4xOSxudWxsXSxbMjI4LDIyOCwxLDEuMCxudWxsXSxbOTAsNDc0LDAsMC4xOSxudWxsXSxbNjUwLDMyNSwwLDIuMCxudWxsXV0sImEiOjI5MiwibiI6W1siYyIsIlJlcHMgYXQgMzo1MiwgMzo1MCwgMzo0OSwgMzo0OCAva20iXV0sImciOiJHYXJtaW4gRm9yZXJ1bm5lciAyNjUiLCJwbCI6eyJuIjoiU2hhcnBlbmVyIDQgw5cgMSBrbSIsInR5IjoidGhyZXNob2xkIiwiayI6OS4yLCJ0ZyI6IjM6NDXigJMzOjU1L2ttIn19",
    "share_text": "Sharpener 4 × 1 km, Fri 27 Nov: Hit all four reps on target.",
-   "credit": "Garmin Forerunner 265",
-   "assistant": "Claude",
-   "ask": {
-    "claude": "https://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205005%20%28Sharpener%204%20%C3%97%201%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
-    "chatgpt": "https://chatgpt.com/?q=Use%20Daash%20to%20look%20at%20my%20run%205005%20%28Sharpener%204%20%C3%97%201%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
-    "claude_app": "claude://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205005%20%28Sharpener%204%20%C3%97%201%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F"
-   }
+   "credit": "Garmin Forerunner 265"
   }
  }
 }

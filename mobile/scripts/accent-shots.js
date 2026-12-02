@@ -137,10 +137,7 @@ async function drag(page, id, rows) {
   await shot(page, 'onboarding-goal');
   await page.close();
 
-  // The paywall and the builder.
-  page = await open('/plus?from=you', MID_PLAN, 'paywall');
-  await shot(page, 'paywall');
-  await page.close();
+  // The builder.
   page = await open('/plan/builder?start=intervals', MID_PLAN, 'builder');
   await scrollEnd(page);
   await page.waitForTimeout(400);

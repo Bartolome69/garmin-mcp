@@ -12,9 +12,8 @@ npm run check             # tokens in step, colour lint, typecheck, tests on iOS
 EXPO_PUBLIC_DAASH_COACH=1 npx expo start   # development only: show the Coach tab
 ```
 
-- **Colours** come from `garmin_mcp/app/app.css` through
-  `scripts/build_tokens.py`, as the approved tokens only. Never edit
-  `src/theme/tokens.*`; never write a colour literal (`npm run lint:colours`
+- **Colours** come from `src/theme/calm.ts` (hand-written, dark only; the PWA's
+  `app.css` is separate). Never write a colour literal outside `src/theme/` (`npm run lint:colours`
   fails on any). Faded values come from `theme/derived.ts`.
 - **Text** goes through `ui/Text` (type role, token colour, `numeric` for
   tabular figures); **icons** through `ui/Icon` (one name, SF Symbols on iOS,

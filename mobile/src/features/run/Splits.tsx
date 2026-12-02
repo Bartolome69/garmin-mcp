@@ -1,4 +1,4 @@
-// Splits: a disclosure, closed until the runner opens it. Open, a km (or mile) by km table with the
+// Splits: a disclosure, closed until the runner opens it. Open, a km by km table with the
 // pace and heart rate of each; a missing value is "—", and the heart-rate column goes when the run has none.
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -18,8 +18,8 @@ export function Splits({ d, rows }: { d: RunDetail; rows: Split[] }) {
   const [open, setOpen] = useState(false);
   const hasHr = d.has_hr !== false;
   const unit = d.pace_unit ?? '/km';
-  const total = d.km != null ? `${d.km} ${d.unit ?? 'km'}` : null;
-  const word = d.unit === 'mi' ? 'Mile' : 'Km';
+  const total = d.km != null ? `${d.km} km` : null;
+  const word = 'Km';
   return (
     <Card testID="splits" style={{ paddingVertical: 0, paddingHorizontal: 14, gap: 0 }}>
       <Pressable testID="splits-toggle" accessibilityRole="button" accessibilityLabel={`Splits${total ? `, ${total}` : ''}`}

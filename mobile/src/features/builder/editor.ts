@@ -111,7 +111,6 @@ export function lengthWords(l: Length): string {
   return s < 120 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
 }
 
-// TODO(miles): a miles setting is later; today every distance is km.
 export const kmWords = (km: number) => `${+km.toFixed(1)} km`;
 
 export function durationWords(minutes: number): string {

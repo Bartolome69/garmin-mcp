@@ -194,44 +194,6 @@ export function threadRows(messages: CoachMessage[], now: number, showEarlier: b
   return rows;
 }
 
-// -- the daily limit ------------------------------------------------------------------------
-
-/** Messages in the thread known to be sent today (one that never reached the server, or with no time, doesn't count). */
-export function sentToday(messages: CoachMessage[], now: number): number {
-  const today = dayOf(now);
-  return messages.filter((m) => m.role === 'user' && m.status !== 'not_sent' && m.at != null && dayOf(m.at) === today).length;
-}
-
-/**
- * Today's sends from this phone, counted apart from the thread (kv), so clearing the
- * conversation doesn't hand back the free messages. Cleared only by signing out.
- */
-export type SendCount = { day: string; count: number };
-
-/** One more send counted (the server stored the question: its `start` event). */
-export function countSend(c: SendCount | null, now: number): SendCount {
-  const day = dayOf(now);
-  return { day, count: c && c.day === day ? c.count + 1 : 1 };
-}
-
-export const countToday = (c: SendCount | null, now: number) => (c && c.day === dayOf(now) ? c.count : 0);
-
-export type Limit = { limit: number | null; remaining: number | null; reached: boolean };
-
-/**
- * Free: the daily limit (10 by default, from the server's flags); Plus: none. Used today is
- * the larger of this phone's own count and the thread's dated messages from today (which,
- * once the server sends `at`, include another device's). The server's 429 also counts.
- */
-export function limitFor({ plus, dailyLimit, messages, now, capHit, counted = null }: {
-  plus: boolean; dailyLimit: number; messages: CoachMessage[]; now: number; capHit: boolean; counted?: SendCount | null;
-}): Limit {
-  if (plus) return { limit: null, remaining: null, reached: false };
-  const used = Math.max(sentToday(messages, now), countToday(counted, now));
-  const remaining = Math.max(0, dailyLimit - used);
-  return { limit: dailyLimit, remaining: capHit ? 0 : remaining, reached: capHit || remaining === 0 };
-}
-
 // -- search and filter ----------------------------------------------------------------------
 
 /** Messages whose words contain the query (any case), in order. */

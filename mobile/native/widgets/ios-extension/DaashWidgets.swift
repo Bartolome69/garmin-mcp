@@ -33,7 +33,6 @@ struct Snapshot: Codable {
   let writtenAt: Double
   let dataAt: Double?
   let updated: String?
-  let locked: Bool
   let message: String?
   let readiness: Readiness?
   let session: Session?

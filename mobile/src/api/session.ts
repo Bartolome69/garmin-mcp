@@ -9,7 +9,7 @@ import { postJson } from './client';
 import { clearTokens, readTokens } from './tokens';
 
 /** kv keys that belong to the device, not the runner. */
-export const DEVICE_KEYS = ['appearance', 'cache.schema'];
+export const DEVICE_KEYS = ['cache.schema'];
 
 const RUNNER_TABLES = ['sync_state', 'users', 'goals', 'plans', 'weeks', 'sessions', 'steps', 'watch_operations', 'activities',
   'splits', 'streams', 'sleep_nights', 'hrv_nights', 'connections', 'merge_records', 'coach_messages', 'memory_items', 'entitlements'];

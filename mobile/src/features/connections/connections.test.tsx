@@ -3,7 +3,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/calm';
@@ -185,14 +185,6 @@ describe(`You on ${os}`, () => {
     const behind = await render(<ThemeProvider><YouView vm={VM} brand={false} actions={{ connections: jest.fn(), reconnect }} /></ThemeProvider>);
     expect(primaryFills(behind.toJSON(), 'dark')).toBe(0);
   });
-  it('Plus comes after Connections (the prompt’s order, section 4)', async () => {
-    const { toJSON } = await render(<ThemeProvider>
-      <YouView vm={VM} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} plus={<View testID="plus-slot" />} />
-    </ThemeProvider>);
-    const tree = JSON.stringify(toJSON());
-    expect(tree.indexOf('row-connections')).toBeGreaterThan(-1);
-    expect(tree.indexOf('plus-slot')).toBeGreaterThan(tree.indexOf('row-connections'));
-  });
   it('all connected: no trust card, and no accent fill', async () => {
     const { toJSON } = await render(<ThemeProvider><YouView vm={withBroken(VM)} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
     expect(screen.queryByTestId('trust-intervals')).toBeNull();
@@ -200,16 +192,15 @@ describe(`You on ${os}`, () => {
   });
 });
 
-function PriorityHarness({ plus = jest.fn() }: { plus?: () => void }) {
+function PriorityHarness() {
   const [priority, setPriority] = useState<string[] | null>(null);
   const [apart, setApart] = useState<[string, string][] | null>(null);
   const vm = withChanges(VM, priority, apart);
   return (
-    <PriorityView vm={vm} os={os} plus={false} actions={{
+    <PriorityView vm={vm} os={os} actions={{
       reorder: setPriority,
       keepApart: (id) => setApart([...(apart ?? []), id.split('|') as [string, string]]),
       mergeAgain: (pair) => setApart((apart ?? []).filter((p) => p.join('|') !== pair.join('|'))),
-      plus,
     }} />
   );
 }
@@ -261,14 +252,11 @@ describe(`Source priority on ${os}`, () => {
     expect(screen.getByTestId('merge-g-1126|h-1126')).toBeTruthy();
   });
 
-  it('advanced merge rules are Plus: shown, locked, with today\'s rule in words', async () => {
-    const plus = jest.fn();
-    await render(<ThemeProvider><PriorityHarness plus={plus} /></ThemeProvider>);
-    expect(screen.getByText('Pick the source per metric, tune match windows. Coming in an update. Now: within 1 minute and ±2%.')).toBeTruthy();
-    expect(screen.getByTestId('advanced-plus')).toHaveTextContent('Plus');
-    expect(screen.getByTestId('advanced').props.accessibilityLabel).toMatch(/^Advanced merge rules, Plus\./);
-    await fireEvent.press(screen.getByTestId('advanced'));
-    expect(plus).toHaveBeenCalled();
+  it('says today\'s match rule in words, and there is no locked merge-rules row', async () => {
+    await render(<ThemeProvider><PriorityHarness /></ThemeProvider>);
+    expect(screen.getByTestId('match-window')).toHaveTextContent('Two runs count as the same when they start within 1 minute and their distance is within 2%.');
+    expect(screen.queryByTestId('advanced')).toBeNull();
+    expect(screen.queryByText(/Plus/)).toBeNull();
   });
 });
 

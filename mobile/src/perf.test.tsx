@@ -33,7 +33,7 @@ describe(`Today and the watch queue on ${Platform.OS}`, () => {
     expect(count('TodayView')).toBe(settled);
 
     // Next week's Wednesday: staged, confirmed and sent. Not on Today's screen.
-    const later = skipProposal(findSession(samplePlanVM(localToday(), false, false), SAMPLE_IDS.nextTempo)!);
+    const later = skipProposal(findSession(samplePlanVM(localToday(), false), SAMPLE_IDS.nextTempo)!);
     await act(async () => { watchQueue().stage(later); });
     await act(async () => { watchQueue().confirm(later.id); });
     await act(async () => { await watchQueue().pump(); });
@@ -41,7 +41,7 @@ describe(`Today and the watch queue on ${Platform.OS}`, () => {
     expect(count('TodayView')).toBe(settled);
 
     // Today's intervals skipped: Today shows it, so it redraws.
-    const today = skipProposal(findSession(samplePlanVM(localToday(), false, false), SAMPLE_IDS.today)!);
+    const today = skipProposal(findSession(samplePlanVM(localToday(), false), SAMPLE_IDS.today)!);
     await act(async () => { watchQueue().stage(today); });
     await act(async () => { watchQueue().confirm(today.id); });
     await act(async () => { await watchQueue().pump(); });

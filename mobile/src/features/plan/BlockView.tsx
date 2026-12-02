@@ -13,8 +13,6 @@ import { useWindowDimensions, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
-import { PlusRow } from '../../ui/Locked';
-import { COMING_NOTE } from '../plus/coming';
 import { Text } from '../../ui/Text';
 import type { BlockVM } from './model';
 import { PlanTimeline, toneOf } from './PlanTimeline';
@@ -137,14 +135,12 @@ function Phases({ model }: { model: PlanModel }) {
   );
 }
 
-export function BlockView({ block = null, plan = null, today, onChange, plus = false, onPlanStyles }: {
+export function BlockView({ block = null, plan = null, today, onChange }: {
   block: BlockVM | null; onChange: () => void;
   /** The day the payload was made for (the server's own, from the phone): whether a plan with no current week is before it or after it. The device's date when absent. */
   today?: string;
   /** The plan in one object, when the payload has it. */
   plan?: PlanSummary | null;
-  /** Advanced plan styles are Plus: shown, locked for Free, never hidden. */
-  plus?: boolean; onPlanStyles?: () => void;
 }) {
   const model = useMemo(() => (plan ? planModel(plan, today) : block ? planFromBlock(block) : null), [plan, block, today]);
   if (!model) {
@@ -161,10 +157,6 @@ export function BlockView({ block = null, plan = null, today, onChange, plus = f
     <View testID="block" style={{ padding: 16, gap: 16 }}>
       <Header model={model} title={title} km={model.currentWeek > 0 ? km : null} />
       {model.phases.length ? <Phases model={model} /> : <WholePlan model={model} />}
-      {onPlanStyles ? (
-        <PlusRow testID="plan-styles" title="Advanced plan styles" plus={plus} onPress={onPlanStyles}
-          sub={plus ? `More shapes for your block. ${COMING_NOTE}.` : `More shapes for your block, beyond the standard one. ${COMING_NOTE}.`} />
-      ) : null}
       <Button label="Change the plan" onPress={onChange} />
     </View>
   );

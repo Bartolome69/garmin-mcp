@@ -6,7 +6,7 @@
 //   - plain react-native Text with allowFontScaling off, so the image never reflows at 200%
 //     text (the screen around it still does);
 //   - colours read straight from the tokens (dark only), so
-//     the picture is the same whatever the phone's own appearance is, and legible wherever
+//     the picture is the same whatever the phone's own settings are, and legible wherever
 //     it is posted;
 //   - its own small chip and bar (the app's StructureBar and TypeChip use the app's text and
 //     fixed 10 pt bars), with the same colour story: work in the session's type colour,

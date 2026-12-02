@@ -26,7 +26,6 @@ import PlanIndex from './app/(tabs)/plan/index';
 import PlanLife from './app/(tabs)/plan/life';
 import PlanMove from './app/(tabs)/plan/move';
 import PlanNewWeek from './app/(tabs)/plan/new-week';
-import PlanNext from './app/(tabs)/plan/next';
 import PlanSession from './app/(tabs)/plan/session/[id]';
 import TodayLayout from './app/(tabs)/today/_layout';
 import TodayIndex from './app/(tabs)/today/index';
@@ -82,7 +81,6 @@ function app(garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
     '(tabs)/plan/life': PlanLife,
     '(tabs)/plan/move': PlanMove,
     '(tabs)/plan/new-week': PlanNewWeek,
-    '(tabs)/plan/next': PlanNext,
     '(tabs)/plan/run/[id]': PlanRun,
     '(tabs)/plan/session/[id]': PlanSession,
     '(tabs)/coach/index': CoachIndex,

@@ -85,7 +85,7 @@ function loadWeeks(plan: SamplePlan, today: string): LoadWeek[] {
   });
 }
 
-/** The prediction trend (Plus): seven points over the last twelve weeks, ending on today's prediction. */
+/** The prediction trend: seven points over the last twelve weeks, ending on today's prediction. */
 function trendOf(plan: SamplePlan, today: string): NonNullable<PlanVM['trends']['trend']> {
   const s = plan.summary;
   const now = s.predictedSeconds ?? 0;
@@ -101,7 +101,7 @@ function trendOf(plan: SamplePlan, today: string): NonNullable<PlanVM['trends'][
   return { points, target: s.targetSeconds, start: `${points[0].label} · ${finishTime(secs[0])}`, projection: `Race day · ${s.target ?? finishTime(now)} if on plan` };
 }
 
-export function samplePlanVM(today: string, coach: boolean, plus: boolean): PlanVM {
+export function samplePlanVM(today: string, coach: boolean): PlanVM {
   const plan = samplePlan(today);
   const this_ = mondayOf(today);
   const s = plan.summary;
@@ -117,7 +117,7 @@ export function samplePlanVM(today: string, coach: boolean, plus: boolean): Plan
         race: plan.race.name, today: finishTime(s.predictedSeconds), todaySeconds: s.predictedSeconds,
         target: s.target, targetSeconds: s.targetSeconds, basis: s.basis ?? '',
       } : null,
-      trend: plus ? trendOf(plan, today) : null,
+      trend: trendOf(plan, today),
     },
     plan: s,
   };

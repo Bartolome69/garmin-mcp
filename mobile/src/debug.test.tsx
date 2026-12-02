@@ -78,7 +78,7 @@ describe('a development build', () => {
     const db = await migratedNodeDb();
     await kv(db).set(ONBOARDED_KEY, true);
     await kv(db).set('today', { data: { title: 'a cached day' }, fetchedAt: 1 });
-    await kv(db).set('appearance', 'dark');
+    await kv(db).set('cache.schema', 1);
     mockStore.set(ACCESS_KEY, 'a-token');
     await resolveSampleData();
     await renderRouter(routes(db), { initialUrl: '/you/debug' });
@@ -89,6 +89,6 @@ describe('a development build', () => {
     expect(await kv(db).get(ONBOARDED_KEY)).toBeNull();
     expect(await kv(db).get('today')).toBeNull();
     // The device's own setting stays, as it does on Sign out.
-    expect(await kv(db).get('appearance')).toBe('dark');
+    expect(await kv(db).get('cache.schema')).not.toBeNull();
   });
 });

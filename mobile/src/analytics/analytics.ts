@@ -2,7 +2,7 @@
 // never a health value in a payload. The app has no analytics backend wired yet;
 // events go to a sink that a later milestone points at PostHog. Tests swap the sink.
 
-export type EventName = 'paywall_viewed' | 'trial_started' | 'share_session' | 'today_share_tapped';
+export type EventName = 'share_session' | 'today_share_tapped';
 // share_session: { where: 'session' | 'today' | 'tomorrow', include_targets: boolean }. Not "include_paces":
 // the filter below drops any key with "pace" in it, which is the point of it.
 // today_share_tapped: { where: 'next_run' }. The share icon on Today's next-run card was pressed: nothing else, so we can see whether anyone uses it.

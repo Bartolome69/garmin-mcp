@@ -68,12 +68,12 @@ describe('the sample race: London, on its real date and weekday', () => {
     const loc = globalThis as { location?: { search?: string } };
     const was = loc.location;
     try {
-      const sunday = samplePlanVM('2027-01-22', false, false);
+      const sunday = samplePlanVM('2027-01-22', false);
       loc.location = { search: '?race=sat' };
       const race = sampleRace('2026-11-30');
       expect(race.date).toBe('2027-04-24');
       expect(dayDate(race.date)).toBe('Sat 24 Apr');
-      const saturday = samplePlanVM('2027-01-22', false, false);
+      const saturday = samplePlanVM('2027-01-22', false);
       expect(saturday.plan).toMatchObject({ raceDate: '2027-04-24', raceDay: 'Sat 24 Apr', weeks: sunday.plan!.weeks, raceWeek: sunday.plan!.raceWeek, peakWeek: sunday.plan!.peakWeek });
       expect(saturday.plan!.calendar).toEqual(sunday.plan!.calendar);
       // After race day it is next year's, as ever.
@@ -124,7 +124,7 @@ describe.each(DAYS_TO_TRY)('the sample on %s', (day) => {
   });
 
   it('Plan is a window of weeks round this one, with Block and Trends from the same plan', () => {
-    const vm = samplePlanVM(day, true, true);
+    const vm = samplePlanVM(day, true);
     expect(vm.today).toBe(day);
     expect(vm.weeks.map((w) => w.start)).toEqual([-1, 0, 1, 2, 3].map((i) => addDays(mondayOf(day), 7 * i)));
     expect(vm.block!.raceDate).toBe(dayDate(s.raceDate!));
@@ -139,7 +139,7 @@ describe.each(DAYS_TO_TRY)('the sample on %s', (day) => {
   });
 
   it('holds no date from when the fixtures were made', () => {
-    const everything = JSON.stringify([sampleToday(day, true), samplePlanVM(day, true, true), sampleReveal({ kind: 'race', ...sampleRace(day) }, day, true),
+    const everything = JSON.stringify([sampleToday(day, true), samplePlanVM(day, true), sampleReveal({ kind: 'race', ...sampleRace(day) }, day, true),
       sampleImport(day), sampleRuns(day), fixtureConnections('ios', day), fixtureConnections('android', day)]);
     // A frozen persona day only turns up when the device is on it, or the plan genuinely reaches it.
     const dates = [...new Set(everything.match(/\d{4}-\d{2}-\d{2}/g))];
@@ -261,7 +261,7 @@ describe.each([12, 20, 25, 26] as SampleLength[])('the sample as a %i-week plan 
 
   it('says the same week and phase on Week, Block and Today for the day, and the Week tab\'s titles are the plan model\'s', () => {
     for (const day of days) withLength(() => {
-      const vm = samplePlanVM(day, false, false);
+      const vm = samplePlanVM(day, false);
       const s = vm.plan!;
       const m = planModel(s, day);
       expect(vm.weeks.map((w) => w.title)).toEqual(vm.weeks.map((w) => (weekNumberOf(m, w.start) ? weekLabel(m, weekNumberOf(m, w.start)) : w.start < s.start ? 'Before your plan' : 'After your plan')));
@@ -318,7 +318,7 @@ describe('the sample as a Garmin-led plan that names no phase (the fixture-mode 
       expect(m.planSource).toBe('garmin');
       expect(m.phases).toEqual([]);
       expect(m.peakWeek).toBeNull();
-      const vm = samplePlanVM(day, false, false);
+      const vm = samplePlanVM(day, false);
       expect(vm.block!.phases).toEqual([]);
       expect(vm.block!.peak).toBe('');
       expect(vm.weeks.map((w) => w.title)).toEqual(['Week 11 of 25', 'Week 12 of 25', 'Week 13 of 25', 'Week 14 of 25', 'Week 15 of 25']);
@@ -341,7 +341,7 @@ describe('weeks fetched on demand for the sample (GET /plan/week)', () => {
   const first = (n: number) => addDays(samplePlan(day).start, 7 * (n - 1));
 
   it('is the same week the window draws, for a week inside the window', () => {
-    const vm = samplePlanVM(day, false, false);
+    const vm = samplePlanVM(day, false);
     const reply = sampleWeekReply(day, false, vm.weeks[2].start, 1);
     expect(reply.requested).toEqual([vm.weeks[2].start]);
     expect(reply.weeks[0]).toEqual({ ...vm.weeks[2], status: 'ok' });
@@ -366,7 +366,7 @@ describe('weeks fetched on demand for the sample (GET /plan/week)', () => {
   });
 
   it('opens on a week asked for in the page\'s address (fixture mode), inside the plan only', () => {
-    const vm = samplePlanVM(day, false, false);
+    const vm = samplePlanVM(day, false);
     expect(sampleShownWeek(vm)).toBeNull();
     const loc = globalThis as { location?: { search?: string } };
     const was = loc.location;

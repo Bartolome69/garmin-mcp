@@ -16,7 +16,6 @@ button "How’s my week?"
 button "Should I still do the intervals?"
 button "Make it easier"
 textfield "Message the Coach"
-text "10 left today"
 button "Send" [disabled]
 button "Search the conversation"
 button "Conversation options"

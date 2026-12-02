@@ -1,12 +1,11 @@
 // Widgets setup (build prompt, section 5.15; boards P1-Widgets-ios/android): the
 // widgets as they'll look, drawn from the same snapshot they read, and how to add
-// them. Widgets are Plus: for Free the previews are faded behind a lock.
+// them.
 import { Platform, ScrollView, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../ui/Card';
-import { LockedPreview } from '../../ui/Locked';
 import { TYPE_TOKEN } from '../../ui/session/types';
 import { Text } from '../../ui/Text';
 import type { Decision } from '../today/model';
@@ -143,8 +142,8 @@ export function WidgetPreviews({ s, os = Platform.OS }: { s: WidgetSnapshot; os?
   );
 }
 
-export function WidgetsView({ snapshot, plus, os = Platform.OS, onPlus, expoGo = false }: {
-  snapshot: WidgetSnapshot; plus: boolean; os?: string; onPlus: () => void;
+export function WidgetsView({ snapshot, os = Platform.OS, expoGo = false }: {
+  snapshot: WidgetSnapshot; os?: string;
   /** In Expo Go there are no widgets to add: they need the App Store or Google Play build. */
   expoGo?: boolean;
 }) {
@@ -154,11 +153,7 @@ export function WidgetsView({ snapshot, plus, os = Platform.OS, onPlus, expoGo =
     <ScrollView testID="widgets" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ ...READABLE, padding: 16, gap: 14 }}>
       <Text testID="widgets-intro" variant="t15" tone="muted">{`Readiness, today’s session, your week and the race countdown, on your ${places}.`}</Text>
-      {plus ? <WidgetPreviews s={snapshot} os={os} /> : (
-        <LockedPreview testID="widgets-locked" buttonTestID="widgets-see-plus" caption={`${places[0].toUpperCase()}${places.slice(1)} widgets are in Plus`} onPress={onPlus}>
-          <WidgetPreviews s={snapshot} os={os} />
-        </LockedPreview>
-      )}
+      <WidgetPreviews s={snapshot} os={os} />
       {expoGo ? (
         <Card testID="widgets-expo-go">
           <Text variant="t15" weight="semibold" accessibilityRole="header">Not in this test app</Text>
@@ -166,7 +161,7 @@ export function WidgetsView({ snapshot, plus, os = Platform.OS, onPlus, expoGo =
         </Card>
       ) : null}
       <Card testID="widgets-how">
-        <Text variant="t15" weight="semibold" accessibilityRole="header">{plus ? 'Add a widget' : 'Once you have Plus'}</Text>
+        <Text variant="t15" weight="semibold" accessibilityRole="header">Add a widget</Text>
         <Text testID="widgets-how-words" variant="t15">{addWidgetWords(os)}</Text>
       </Card>
       <Text variant="t12" tone="muted">Widgets read cached data. When it’s old they show the time, never a blank.</Text>

@@ -17,11 +17,9 @@ import { TrendsView } from './TrendsView';
 import type { WeekSlots } from './useWeeks';
 import { WeekView, type WeekActions } from './WeekView';
 
-export type PlanActions = WeekActions & { refresh: () => void; trim: () => void;
-  /** Opens the paywall; `from` names the locked feature tapped. */
-  plus: (from: string) => void; change: () => void };
+export type PlanActions = WeekActions & { refresh: () => void; trim: () => void; change: () => void };
 
-export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, proposalText, plus, brand, fresh, refreshing, width, os = Platform.OS, actions }: {
+export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, proposalText, brand, fresh, refreshing, width, os = Platform.OS, actions }: {
   vm: PlanVM;
   tab: PlanTab;
   onTab: (t: PlanTab) => void;
@@ -32,7 +30,6 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
   slots?: WeekSlots;
   pending: Pending | null;
   proposalText: string | null;
-  plus: boolean;
   /** false while a sheet is open over Plan: the FAB (and iOS's New workout) lose their fill, and the banner's button its fill. */
   brand: boolean;
   fresh: Freshness | null;
@@ -67,9 +64,9 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
             <WeekView vm={vm} plan={plan} shown={shown} onShown={onShown} slots={slots} pending={pending} proposalText={proposalText} width={width} os={os} brand={brand}
               accent={brand && !deciding} actions={actions} onDragging={setDragging} />
           ) : tab === 'Block' ? (
-            <BlockView block={vm.block} plan={plan} today={vm.today} onChange={actions.change} plus={plus} onPlanStyles={() => actions.plus('plan_styles')} />
+            <BlockView block={vm.block} plan={plan} today={vm.today} onChange={actions.change} />
           ) : (
-            <TrendsView vm={vm.trends} plan={plan} plus={plus} onTrim={actions.trim} onPlus={() => actions.plus('trend')} />
+            <TrendsView vm={vm.trends} plan={plan} onTrim={actions.trim} />
           )}
         </View>
       </ScrollView>

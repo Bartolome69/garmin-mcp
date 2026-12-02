@@ -21,7 +21,7 @@ import {
 import { Choice, Chip, LengthPicker, RecoveryPicker, RepsPicker, TargetPicker } from './Pickers';
 import type { Editor } from './useEditor';
 
-export const COACH_FOOTNOTE = 'You can also make workouts in Claude or ChatGPT with the Daash connector.';
+export const COACH_FOOTNOTE = 'You can also make workouts in a chat assistant with the Daash connector.';
 
 const NOUN: Record<Role, string> = { warmup: 'warm-up', main: 'run', rep: 'rep', recovery: 'recovery', finish: 'finish', cooldown: 'cool-down' };
 

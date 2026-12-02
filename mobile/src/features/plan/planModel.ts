@@ -114,7 +114,6 @@ export function purposeOf(name: string, given?: string | null): string | null {
   return PURPOSE[name] ?? null;
 }
 
-// TODO(miles): a miles setting is later; today every distance is km.
 /** "55 to 80 km/week", "60 km/week", or null when the range is not known. */
 export function kmWords(low: number | null | undefined, high: number | null | undefined): string | null {
   if (low == null || high == null) return null;

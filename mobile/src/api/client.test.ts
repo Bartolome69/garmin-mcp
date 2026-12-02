@@ -135,18 +135,18 @@ describe('error mapping', () => {
 });
 
 describe('sign-out', () => {
-  it('removes the token and everything kept for the runner; the device\'s appearance stays', async () => {
+  it('removes the token and everything kept for the runner; the device\'s own keys stay', async () => {
     const db = await migratedNodeDb();
-    await kv(db).set('appearance', 'dark');
+    await kv(db).set('cache.schema', 1);
     await kv(db).set('today:plain', { data: { x: 1 }, fetchedAt: 1 });
-    await kv(db).set('plan:plain:free', { data: {}, fetchedAt: 1 });
+    await kv(db).set('plan:plain', { data: {}, fetchedAt: 1 });
     await kv(db).set('run:a:plain', { data: {}, fetchedAt: 1 });
     await kv(db).set('connections:changes', { priority: ['garmin'] });
     await db.run("INSERT INTO watch_operations (id, type, target, session_id, state, created_at, updated_at) VALUES ('o1', 'add', '{}', 's1', 'sending', 1, 1)");
     await signOut(db);
     expect(await accessToken()).toBeNull();
-    expect(await kv(db).get('appearance')).toBe('dark');
-    for (const k of ['today:plain', 'plan:plain:free', 'run:a:plain', 'connections:changes']) expect(await kv(db).get(k)).toBeNull();
+    expect(await kv(db).get('cache.schema')).toBe(1);
+    for (const k of ['today:plain', 'plan:plain', 'run:a:plain', 'connections:changes']) expect(await kv(db).get(k)).toBeNull();
     expect(await db.all('SELECT * FROM watch_operations')).toEqual([]);
   });
   it('without a database it still signs out', async () => {

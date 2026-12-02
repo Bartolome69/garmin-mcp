@@ -17,13 +17,12 @@ import { useShareIO } from './io';
 import type { CardView } from './native';
 import { hasTargetsIn, noun, shareCardOf } from './model';
 import { ShareCardPreview } from './ShareCard';
-import { shareUnits, type Units } from './units';
 
 export type ShareWhere = 'session' | 'today' | 'tomorrow';
 
 
-export function ShareSheet({ session, today, where, onClose, units = shareUnits() }: {
-  session: PlanSession; today: string; where: ShareWhere; onClose: () => void; units?: Units;
+export function ShareSheet({ session, today, where, onClose }: {
+  session: PlanSession; today: string; where: ShareWhere; onClose: () => void;
 }) {
   const { colors } = useTheme();
   const io = useShareIO();
@@ -35,7 +34,7 @@ export function ShareSheet({ session, today, where, onClose, units = shareUnits(
   const [status, setStatus] = useState<string | null>(null);
   const hasTargets = hasTargetsIn(session);
   const targets = paces && hasTargets;
-  const model = useMemo(() => shareCardOf(session, { today, units, targets }), [session, today, units, targets]);
+  const model = useMemo(() => shareCardOf(session, { today, targets }), [session, today, targets]);
 
   useEffect(() => {
     let live = true;

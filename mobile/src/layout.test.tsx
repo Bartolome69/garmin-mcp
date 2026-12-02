@@ -9,7 +9,7 @@ import { all, locate } from './testing/a11y';
 import { openScreen, SCREENS, setWindow } from './testing/screens';
 import { MAX_CONTENT_WIDTH } from './ui/Screen';
 
-const WIDE = ['Today', 'Session detail', 'Post-run (Plan)', 'You', 'Connections', 'Coach', 'Plus (paywall)', 'Onboarding · goal', 'Privacy'];
+const WIDE = ['Today', 'Session detail', 'Post-run (Plan)', 'You', 'Connections', 'Coach', 'Onboarding · goal', 'Privacy'];
 // The screen's main vertical scroll (or list): its content column.
 const column = (id: string) => {
   const { front } = locate(screen.toJSON(), id);

@@ -1,5 +1,5 @@
 {
-  "_note": "Hand-written, dark only, equal to src/theme/tokens.ts (scripts/check-tokens.js asserts it). The widgets plugin reads this file because native code cannot import TypeScript.",
+  "_note": "Hand-written, dark only, equal to src/theme/calm.ts (scripts/check-tokens.js asserts it). The widgets plugin reads this file because native code cannot import TypeScript.",
   "colors": {
     "bg": "#161614",
     "surface": "#222220",

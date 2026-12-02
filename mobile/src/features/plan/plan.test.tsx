@@ -1,5 +1,5 @@
 // Plan (milestone 4), rendered from its view model on iOS and on Android (this
-// suite runs once per platform), in dark and light, Coach off and on, Free and Plus.
+// suite runs once per platform), dark only, Coach off and on.
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Platform, processColor, StyleSheet, Text as RNText } from 'react-native';
@@ -8,7 +8,7 @@ import { DEFAULT_FLAGS } from '../../flags/flags';
 import { FlagsProvider } from '../../flags/FlagsProvider';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/calm';
-import { PERSONA_PLAN, PERSONA_PLAN_COACH, PERSONA_PLAN_PLUS } from '../../testing/persona/plan';
+import { PERSONA_PLAN, PERSONA_PLAN_COACH, PERSONA_PLAN_TREND } from '../../testing/persona/plan';
 import { samplePlanVM } from '../sample/planVM';
 import { findSession, numbersOf, weekIndexOf, type PlanVM } from './model';
 import { PlanProvider, usePlan } from './PlanProvider';
@@ -25,15 +25,14 @@ const derived = makeDerived();
 const os = Platform.OS;
 const actions = (): PlanActions => ({
   open: jest.fn(), move: jest.fn(), moveAnyway: jest.fn(), keep: jest.fn(), undo: jest.fn(), review: jest.fn(),
-  life: jest.fn(), newWorkout: jest.fn(), refresh: jest.fn(), trim: jest.fn(), plus: jest.fn(), change: jest.fn(),
+  life: jest.fn(), newWorkout: jest.fn(), refresh: jest.fn(), trim: jest.fn(), change: jest.fn(),
 });
 
-async function draw(vm: PlanVM, { tab = 'Week' as PlanTab, brand = true, plus = false,
+async function draw(vm: PlanVM, { tab = 'Week' as PlanTab, brand = true,
   pending = null as Pending | null, proposalText = null as string | null, a = actions(), index = weekIndexOf(vm, vm.currentWeek) } = {}) {
   const utils = await render(
     <ThemeProvider>
-      <PlanView vm={vm} tab={tab} onTab={jest.fn()} shown={vm.weeks[index].start} onShown={jest.fn()} pending={pending} proposalText={proposalText}
-        plus={plus} brand={brand} fresh={{ stale: false, label: '07:02' }} refreshing={false} width={390} actions={a} />
+      <PlanView vm={vm} tab={tab} onTab={jest.fn()} shown={vm.weeks[index].start} onShown={jest.fn()} pending={pending} proposalText={proposalText} brand={brand} fresh={{ stale: false, label: '07:02' }} refreshing={false} width={390} actions={a} />
     </ThemeProvider>,
   );
   return { ...utils, a };
@@ -179,8 +178,7 @@ describe(`Plan on ${os}: the platform's controls`, () => {
     const onIndex = jest.fn();
     await render(
       <ThemeProvider>
-        <PlanView vm={PERSONA_PLAN} tab="Week" onTab={jest.fn()} shown={PERSONA_PLAN.weeks[2].start} onShown={onIndex} pending={null} proposalText={null}
-          plus={false} brand fresh={null} refreshing={false} width={390} actions={actions()} />
+        <PlanView vm={PERSONA_PLAN} tab="Week" onTab={jest.fn()} shown={PERSONA_PLAN.weeks[2].start} onShown={onIndex} pending={null} proposalText={null} brand fresh={null} refreshing={false} width={390} actions={actions()} />
       </ThemeProvider>,
     );
     await fireEvent.press(screen.getByTestId('week-next'));
@@ -314,7 +312,7 @@ describe(`Plan · Block and Trends on ${os}`, () => {
     expect([...fills].sort()).toEqual([colors.accent, colors.text].sort());
   });
 
-  it('Trends (Free): load chart with the band, the week over it in warning with "Trim week 7", the prediction, and a locked trend', async () => {
+  it('Trends: load chart with the band, the week over it in warning with "Trim week 7", and the prediction; no trend card without a trend, and nothing locked', async () => {
     const { a } = await draw(PERSONA_PLAN, { tab: 'Trends' });
     expect(screen.getByLabelText(/Week 7 is above the band\.$/)).toBeTruthy();
     // react-native-svg hands the native side processed colours.
@@ -331,29 +329,22 @@ describe(`Plan · Block and Trends on ${os}`, () => {
     // The two times are the plan object's, the same words as the reveal and Today (3:20, the seconds dropped).
     expect(screen.getByText('3:20')).toBeTruthy();
     expect(screen.getByText('Predicted London time')).toBeTruthy();
-    expect(screen.getByTestId('trend-locked')).toBeTruthy();
-    expect(screen.queryByLabelText(/Race day/)).toBeNull(); // no Plus numbers behind the lock
-    await fireEvent.press(screen.getByTestId('see-plus'));
-    expect(a.plus).toHaveBeenCalledWith('trend');
-  });
-
-  it('Block: advanced plan styles are Plus, shown and locked, never hidden', async () => {
-    const { a } = await draw(PERSONA_PLAN, { tab: 'Block' });
-    expect(screen.getByTestId('plan-styles').props.accessibilityLabel).toMatch(/^Advanced plan styles, Plus\./);
-    expect(screen.getByTestId('plan-styles-plus')).toHaveTextContent('Plus');
-    await fireEvent.press(screen.getByTestId('plan-styles'));
-    expect(a.plus).toHaveBeenCalledWith('plan_styles');
-  });
-
-  it('Block (Plus): plan styles unlocked, no lock', async () => {
-    await draw(PERSONA_PLAN, { tab: 'Block', plus: true });
-    expect(screen.queryByTestId('plan-styles-plus')).toBeNull();
-    expect(screen.getByTestId('plan-styles').props.accessibilityLabel).toMatch(/^Advanced plan styles\. /);
-  });
-
-  it('Trends (Plus): the trend and race-day projection', async () => {
-    await draw(PERSONA_PLAN_PLUS, { tab: 'Trends', plus: true });
+    expect(screen.queryByTestId('trend')).toBeNull();
     expect(screen.queryByTestId('trend-locked')).toBeNull();
+    expect(screen.queryByTestId('see-plus')).toBeNull();
+  });
+
+  it('Block: no Plus row, no lock; "Change the plan" stays', async () => {
+    const { a } = await draw(PERSONA_PLAN, { tab: 'Block' });
+    expect(screen.queryByTestId('plan-styles')).toBeNull();
+    expect(screen.queryByText(/Plus|Coming in an update/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('button-Change the plan'));
+    expect(a.change).toHaveBeenCalled();
+  });
+
+  it('Trends with a trend: the card is there for everyone, with the race-day projection', async () => {
+    await draw(PERSONA_PLAN_TREND, { tab: 'Trends' });
+    expect(screen.getByTestId('trend')).toBeTruthy();
     expect(screen.getByLabelText('Predicted time over 12 weeks, from Sep 3:27 to 3:20:40 now. Race day · 3:14 if on plan.')).toBeTruthy();
   });
 });
@@ -479,7 +470,7 @@ describe(`"Trim week N" is for the runner's own edits, on ${os}`, () => {
 
   it('the sample plan, which nobody has edited, never warns about itself', async () => {
     for (const day of ['2026-11-30', '2027-01-22', '2027-04-19']) {
-      await draw(samplePlanVM(day, false, false), { tab: 'Trends' });
+      await draw(samplePlanVM(day, false), { tab: 'Trends' });
       expect(screen.queryByTestId('load-warning')).toBeNull();
       expect(screen.queryByTestId('trim')).toBeNull();
       await screen.unmount();

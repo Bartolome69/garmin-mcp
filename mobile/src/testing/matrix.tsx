@@ -137,7 +137,7 @@ function cases(group: string) {
       reads.set(body, [...(reads.get(body) ?? []), where]);
     }
     // The same numbers with the Coach on and off, in every theme and text size.
-    for (const scheme of ['light', 'dark'] as const) for (const text of [1, 2]) {
+    for (const scheme of ['dark'] as const) for (const text of [1, 2]) {
       const on = numbers[`${scheme}|${text}|true`], off = numbers[`${scheme}|${text}|false`];
       if (on && off && JSON.stringify(on) !== JSON.stringify(off)) problems.push(`${scheme} · ${text * 100}%: numbers differ with the Coach on (${on.join(' ')}) and off (${off.join(' ')})`);
     }

@@ -87,9 +87,9 @@ describe('Expo Go', () => {
     }
     expect(strict).toEqual([]);
     expect(optional).toEqual(Object.entries(OPTIONAL_NATIVE).map(([n, f]) => `${n} ${f}`));
-    // The bridge falls back to writing nowhere, and the store to its fake or the unavailable one: no purchase library.
+    // The bridge falls back to writing nowhere. There is no purchase library and no store module any more.
     expect(read('src/features/widgets/bridge.ts')).toMatch(/native \? new NativeWidgetBridge\(native\) : nothing/);
-    expect(read('src/features/plus/store.ts')).toMatch(/new FakeStore\(\) : new UnavailableStore\(\)/);
+    expect(fs.existsSync(path.join(ROOT, 'src/features/plus'))).toBe(false);
   });
 
   it('push tokens are asked for in one place, never in Expo Go (no remote push on Android there)', () => {

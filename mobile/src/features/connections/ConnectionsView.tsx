@@ -4,7 +4,7 @@
 // or struck through. Trust states: Reconnect needed (icon, words and "Reconnect"),
 // "What Daash can and can't see", "Trouble connecting?", "Don't see your device?
 // Request it". Source priority: drag to order; merges listed with "These are
-// different runs". Advanced merge rules are Plus: shown, locked.
+// different runs".
 import { useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, ScrollView, View } from 'react-native';
 
@@ -12,8 +12,6 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Icon } from '../../ui/Icon';
-import { PlusRow } from '../../ui/Locked';
-import { COMING_NOTE } from '../plus/coming';
 import { openGarminSignIn } from '../../ui/StateViews';
 import { Text } from '../../ui/Text';
 import { badgeWords, mergeTitle, mergeWords, needsReconnect, prioritySummary, sourceName, youSummary, type ConnectionsVM, type Provider } from './model';
@@ -169,12 +167,10 @@ export function ConnectionsView({ vm, asked, actions, os = Platform.OS, updated 
  * providers the runner has connected (model needsReconnect), and only the first has the
  * screen's one accent fill; a second one's Reconnect is a plain button.
  */
-export function YouView({ vm, brand, actions, children, plus, settings }: {
+export function YouView({ vm, brand, actions, children, settings }: {
   vm: ConnectionsVM | null; brand: boolean; actions: { connections: () => void; reconnect: (p: Provider) => void };
   /** You's other sections (the Coach and Training preferences, milestone 11), after Connections. */
   children?: React.ReactNode;
-  /** You's Plus section (the YouPlus board). */
-  plus?: React.ReactNode;
   /** Activities, settings, privacy, help and Sign out, last (milestone 12). */
   settings?: React.ReactNode;
 }) {
@@ -203,9 +199,8 @@ export function YouView({ vm, brand, actions, children, plus, settings }: {
       <List>
         <Row testID="row-connections" title="Watches and apps" sub={vm ? youSummary(vm) : 'Not loaded yet'} onPress={actions.connections} chevron />
       </List>
-      {/* The prompt's order (section 4): Connections, then Coach memory or Training preferences, then Plus. */}
+      {/* The prompt's order (section 4): Connections, then Coach memory or Training preferences. */}
       {children}
-      {plus}
       {settings}
     </ScrollView>
   );
@@ -251,9 +246,9 @@ function PriorityRow({ index, count, title, sub, onMove }: { index: number; coun
   );
 }
 
-export function PriorityView({ vm, os = Platform.OS, plus, actions }: {
-  vm: ConnectionsVM; os?: string; plus: boolean;
-  actions: { reorder: (order: string[]) => void; keepApart: (id: string) => void; mergeAgain: (pair: [string, string]) => void; plus: () => void };
+export function PriorityView({ vm, os = Platform.OS, actions }: {
+  vm: ConnectionsVM; os?: string;
+  actions: { reorder: (order: string[]) => void; keepApart: (id: string) => void; mergeAgain: (pair: [string, string]) => void };
 }) {
   const { colors, derived } = useTheme();
   const sources = vm.priority.map((k) => vm.providers.find((p) => p.key === k)!).filter(Boolean);
@@ -297,8 +292,7 @@ export function PriorityView({ vm, os = Platform.OS, plus, actions }: {
           ))}
         </>
       ) : null}
-      <PlusRow testID="advanced" title="Advanced merge rules" plus={plus} onPress={actions.plus}
-        sub={`Pick the source per metric, tune match windows. ${COMING_NOTE}. Now: within ${vm.match.startWithinSeconds / 60 === 1 ? '1 minute' : `${vm.match.startWithinSeconds} s`} and ±${vm.match.distanceWithinPct}%.`} />
+      <Text testID="match-window" variant="t12" tone="muted" numeric>{`Two runs count as the same when they start within ${vm.match.startWithinSeconds / 60 === 1 ? '1 minute' : `${vm.match.startWithinSeconds} s`} and their distance is within ${vm.match.distanceWithinPct}%.`}</Text>
     </ScrollView>
   );
 }

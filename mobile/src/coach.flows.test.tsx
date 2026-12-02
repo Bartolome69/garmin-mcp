@@ -5,7 +5,7 @@
 //   2. From a run: the question carries the run's tag, and the reply its rep chart
 //   3. A proposal goes through the shared diff and the watch confirm, and nothing before
 //   4. "Not now" declines it on the server; nothing reaches the watch
-//   5. The free limit: 10 a day, the banner, the sheet, See Plus (the paywall, Coach row first); Plus or a free week has none; the server's 429
+//   5. No message limit: any number of questions a day; a server 429 is an ordinary failed send with Send again
 //   6. Offline: the banner, sending off; a send that never left is marked, and Send again
 //   7. A reply that fails part way keeps its words, says why, and Try again asks again
 //   8. The phone's guard marks a reply that states a cause; it never rewrites it
@@ -24,13 +24,11 @@ import CoachClear from './app/(tabs)/coach/clear';
 import CoachFilter from './app/(tabs)/coach/filter';
 import CoachIndex from './app/(tabs)/coach/index';
 import CoachLayout from './app/(tabs)/coach/_layout';
-import CoachLimit from './app/(tabs)/coach/limit';
 import CoachMenu from './app/(tabs)/coach/menu';
 import CoachNewWeek from './app/(tabs)/coach/new-week';
 import PlanLayout from './app/(tabs)/plan/_layout';
 import PlanIndex from './app/(tabs)/plan/index';
 import PlanBuilder from './app/(tabs)/plan/builder';
-import PlanNext from './app/(tabs)/plan/next';
 import PlanRun from './app/(tabs)/plan/run/[id]';
 import PlanSession from './app/(tabs)/plan/session/[id]';
 import TodayLayout from './app/(tabs)/today/_layout';
@@ -40,8 +38,6 @@ import YouIndex from './app/(tabs)/you/index';
 import YouMemory from './app/(tabs)/you/memory';
 import YouMemoryClear from './app/(tabs)/you/memory-clear';
 import YouMemoryEdit from './app/(tabs)/you/memory-edit';
-import PlusPaywall from './app/plus/index';
-import PlusTrial from './app/plus/trial';
 import WatchConfirm from './app/watch/confirm';
 import { NotSignedIn } from './api/client';
 import { numbersIn, numbersOfPayload } from './domain/replyGuard';
@@ -56,9 +52,6 @@ import { PERSONA_PLAN } from './testing/persona/plan';
 import RUNS from './features/run/runs.fixture.json';
 import { PERSONA_TODAY } from './testing/persona/today';
 import type { ServerMessage } from './features/coach/model';
-import { FREE, type Entitlement } from './features/plus/entitlement';
-import { EntitlementsProvider } from './features/plus/EntitlementsProvider';
-import { FakeStore } from './features/plus/store';
 import { CoachApiContext } from './features/coach/source';
 import PROPOSALS from './features/watch/proposals.fixture.json';
 import { memoryStore } from './features/watch/store';
@@ -78,21 +71,16 @@ const ON: Flags = { ...DEFAULT_FLAGS, coach_enabled: true };
 let queue: WatchContext | null = null;
 function Probe() { queue = useWatch(); return null; }
 
-// The server's entitlement: none (offline) unless a test gives one, so the runner is on Free.
-const noAnswer = async (): Promise<Entitlement> => { throw new Error('offline'); };
-
-function app(coach: CoachApi, garmin = new FakeGarmin(), flags: Flags = ON, entitlement: () => Promise<Entitlement> = noAnswer) {
+function app(coach: CoachApi, garmin = new FakeGarmin(), flags: Flags = ON) {
   const Root = ({ children }: { children?: ReactNode }) => (
     <ThemeProvider>
       <FlagsProvider initial={flags}>
-        <EntitlementsProvider store={new FakeStore()} fetcher={entitlement} verify={async () => null}>
-          <WatchProvider transport={garmin} store={memoryStore()} auto={false} pollEveryMs={0}>
-            <CoachApiContext.Provider value={coach}>
-              <Probe />
-              {children ?? <Stack screenOptions={{ headerShown: false }} />}
-            </CoachApiContext.Provider>
-          </WatchProvider>
-        </EntitlementsProvider>
+        <WatchProvider transport={garmin} store={memoryStore()} auto={false} pollEveryMs={0}>
+          <CoachApiContext.Provider value={coach}>
+            <Probe />
+            {children ?? <Stack screenOptions={{ headerShown: false }} />}
+          </CoachApiContext.Provider>
+        </WatchProvider>
       </FlagsProvider>
     </ThemeProvider>
   );
@@ -100,20 +88,19 @@ function app(coach: CoachApi, garmin = new FakeGarmin(), flags: Flags = ON, enti
     _layout: () => <Root />,
     '(tabs)/_layout': TabsLayout,
     '(tabs)/today/_layout': TodayLayout, '(tabs)/today/index': TodayIndex,
-    '(tabs)/plan/_layout': PlanLayout, '(tabs)/plan/index': PlanIndex, '(tabs)/plan/next': PlanNext, '(tabs)/plan/builder': PlanBuilder,
+    '(tabs)/plan/_layout': PlanLayout, '(tabs)/plan/index': PlanIndex, '(tabs)/plan/builder': PlanBuilder,
     '(tabs)/plan/run/[id]': PlanRun, '(tabs)/plan/session/[id]': PlanSession,
     '(tabs)/coach/_layout': CoachLayout, '(tabs)/coach/index': CoachIndex, '(tabs)/coach/menu': CoachMenu,
-    '(tabs)/coach/filter': CoachFilter, '(tabs)/coach/clear': CoachClear, '(tabs)/coach/limit': CoachLimit,
+    '(tabs)/coach/filter': CoachFilter, '(tabs)/coach/clear': CoachClear,
     '(tabs)/coach/new-week': CoachNewWeek,
     '(tabs)/you/_layout': YouLayout, '(tabs)/you/index': YouIndex, '(tabs)/you/memory': YouMemory,
     '(tabs)/you/memory-edit': YouMemoryEdit, '(tabs)/you/memory-clear': YouMemoryClear,
-    'plus/index': PlusPaywall, 'plus/trial': PlusTrial,
     'watch/confirm': WatchConfirm,
   };
 }
 
-async function openCoach(coach: CoachApi, garmin?: FakeGarmin, flags?: Flags, entitlement?: () => Promise<Entitlement>) {
-  await renderRouter(app(coach, garmin, flags, entitlement), { initialUrl: '/coach' });
+async function openCoach(coach: CoachApi, garmin?: FakeGarmin, flags?: Flags) {
+  await renderRouter(app(coach, garmin, flags), { initialUrl: '/coach' });
   return screen.findByTestId('coach');
 }
 
@@ -144,18 +131,18 @@ const lastReply = () => screen.getAllByTestId(/^coach-reply-/).at(-1)!;
 const nowS = () => Math.floor(Date.now() / 1000);
 
 describe('1. Ask', () => {
-  it('the reply streams in, then shows its chart and source chips; the free count goes down', async () => {
+  it('the reply streams in, then shows its chart and source chips', async () => {
     const fake = new FakeCoach({ hold: true });
     await openCoach(fake);
     expect(await screen.findByTestId('coach-empty')).toBeTruthy();
-    expect(screen.getByTestId('coach-remaining')).toHaveTextContent('10 left today');
+    expect(screen.queryByTestId('coach-remaining')).toBeNull();
     expect(screen.getByTestId('coach-send').props.accessibilityState).toEqual({ disabled: true });
     await ask('Should I still do the tempo?');
     expect(await screen.findByTestId('streaming')).toBeTruthy();
     // While it streams, Send is Stop (MIN_TOUCH, named), and the composer stays open.
     expect(screen.queryByTestId('coach-send')).toBeNull();
     expect(screen.getByTestId('coach-stop').props.accessibilityLabel).toBe('Stop');
-    expect(screen.getByTestId('composer').props.editable).toBe(true);
+    expect(screen.getByTestId('composer').props.editable).not.toBe(false);
     await act(async () => { fake.release(); });
     const reply = within(lastReply());
     expect(screen.queryByTestId('streaming')).toBeNull();
@@ -163,7 +150,6 @@ describe('1. Ask', () => {
     expect(reply.getByText('HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Sleep was 4:45, 2h under your usual. ' + readinessChoice())).toBeTruthy();
     expect(reply.getByLabelText('HRV, last 7 nights: 64, 61, 60, 58, 56, 52, 49 ms. Below your range of 54 to 66 on the last 2.')).toBeTruthy();
     expect(reply.getByLabelText('Sources: Readiness · Garmin, Sleep · Garmin')).toBeTruthy();
-    expect(screen.getByTestId('coach-remaining')).toHaveTextContent('9 left today');
     expect(fake.sent).toEqual([{ text: 'Should I still do the tempo?', starter: false, context: null }]);
   });
   it('Stop ends a reply that is streaming: what was written stays, marked stopped, and Send is back', async () => {
@@ -352,77 +338,39 @@ describe('4. Not now', () => {
 
 const today10 = (): ServerMessage[] => Array.from({ length: 10 }, (_, i) => ({ id: i + 1, role: 'user', text: `Question ${i + 1}`, status: 'sent', at: nowS() }));
 
-describe('5. The free limit', () => {
-  it('10 a day: the banner, no chips, no sending; the sheet; See Plus', async () => {
-    const fake = new FakeCoach({ messages: today10() });
-    await openCoach(fake);
-    expect(await screen.findByTestId('coach-limit')).toBeTruthy();
-    expect(screen.queryByTestId('coach-chips')).toBeNull();
-    expect(screen.getByTestId('composer').props.editable).toBe(false);
-    await fireEvent.press(screen.getByTestId('coach-limit'));
-    expect(await screen.findByTestId('coach-limit-sheet')).toHaveTextContent(/That’s today’s 10/);
-    await fireEvent.press(screen.getByTestId('button-See Plus'));
-    // Daash Plus, with the Coach's row first and the same daily number as the sheet.
-    expect(await screen.findByTestId('paywall')).toBeTruthy();
-    const items = within(screen.getByTestId('plus-items'));
-    expect(items.getAllByLabelText(/, /)[0]).toBe(screen.getByTestId('plus-item-coach'));
-    expect(screen.getByTestId('plus-item-coach').props.accessibilityLabel).toBe('Coach without a daily limit, Free has 10 messages a day');
-    expect(screen.queryByTestId('coach-limit-sheet')).toBeNull();
-  });
-  it('Free (the entitlement says so): 10 a day, counted down', async () => {
-    await openCoach(new FakeCoach({ messages: today10().slice(0, 7) }), undefined, ON, async () => FREE);
-    expect(await screen.findByTestId('coach-remaining')).toHaveTextContent('3 left today');
-    expect(screen.queryByTestId('coach-limit')).toBeNull();
-  });
-  const until = () => Date.now() + 3 * 24 * 60 * 60 * 1000;
-  it.each([
-    ['Plus from the server', async (): Promise<Entitlement> => ({ ...FREE, tier: 'plus', source: 'server', expiresAt: null, willRenew: true })],
-    ['a running free week', async (): Promise<Entitlement> => ({ ...FREE, tier: 'trial', source: 'server', expiresAt: until(), willRenew: true })],
-    ['Plus in the flags', undefined],
-  ] as const)('%s: no limit and no count', async (_name, entitlement) => {
-    const flags = entitlement ? ON : { ...ON, plus: true };
-    await openCoach(new FakeCoach({ messages: today10() }), undefined, flags, entitlement);
+describe('5. No message limit', () => {
+  it('ten questions already today: no banner, no count, chips and the composer stay on', async () => {
+    await openCoach(new FakeCoach({ messages: today10() }));
     await screen.findByTestId('coach-thread');
     expect(screen.queryByTestId('coach-limit')).toBeNull();
     expect(screen.queryByTestId('coach-remaining')).toBeNull();
     expect(screen.getByTestId('composer').props.editable).not.toBe(false);
+    expect(screen.queryByText(/Plus|free messages|left today/)).toBeNull();
   });
-  it('a free week that has ended: back to 10 a day', async () => {
-    const ended = async (): Promise<Entitlement> => ({ ...FREE, tier: 'trial', source: 'server', expiresAt: Date.now() - 1000, willRenew: false });
-    await openCoach(new FakeCoach({ messages: today10() }), undefined, ON, ended);
-    expect(await screen.findByTestId('coach-limit')).toBeTruthy();
-  });
-  it('the server’s 429 counts: the question is marked and the banner shows', async () => {
-    const fake = new FakeCoach({ failures: ['cap'] });
+  it('an eleventh question is sent like the first', async () => {
+    const fake = new FakeCoach({ messages: today10() });
     await openCoach(fake);
     await ask('One more');
-    expect(await screen.findByTestId(/^not-sent-/)).toHaveTextContent('Not sent. That’s today’s limit of 10 messages. It resets at midnight.');
-    expect(screen.getByTestId('coach-limit')).toBeTruthy();
-    expect(screen.queryByTestId('button-Send again')).toBeNull();
+    expect(await screen.findByText('One more')).toBeTruthy();
+    expect(fake.sent).toHaveLength(1);
   });
-  it('a web thread with no times (the pilot’s) uses none of today’s messages and folds into Earlier', async () => {
+  it('a question that never left is marked Not sent with Send again, and nothing about a limit', async () => {
+    const fake = new FakeCoach({ failures: ['offline'] });
+    await openCoach(fake);
+    await ask('One more');
+    expect(await screen.findByTestId(/^not-sent-/)).toBeTruthy();
+    expect(screen.queryByTestId('coach-limit')).toBeNull();
+    expect(screen.queryByText(/limit|Plus/i)).toBeNull();
+  });
+  it('a web thread with no times (the pilot’s) folds into Earlier', async () => {
     const web: ServerMessage[] = Array.from({ length: 12 }, (_, i) => [
       { id: 2 * i + 1, role: 'user', text: `Web question ${i + 1}`, status: 'sent' },
       { id: 2 * i + 2, role: 'assistant', text: `Web answer ${i + 1}`, status: 'done' },
     ]).flat();
     await openCoach(new FakeCoach({ messages: web }));
     expect(await screen.findByTestId('coach-earlier')).toHaveTextContent(/Earlier · 24 messages/);
-    expect(screen.queryByTestId('coach-limit')).toBeNull();
-    expect(screen.getByTestId('coach-remaining')).toHaveTextContent('10 left today');
+    expect(screen.queryByTestId('coach-remaining')).toBeNull();
     expect(screen.queryByTestId('question-1')).toBeNull();
-  });
-  it('clearing the conversation doesn’t give back today’s messages', async () => {
-    const fake = new FakeCoach();
-    await openCoach(fake);
-    for (let i = 0; i < 10; i++) await ask(`How’s my week, part ${i + 1}?`);
-    expect(await screen.findByTestId('coach-limit')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('coach-more'));
-    await fireEvent.press(await screen.findByTestId('menu-clear'));
-    await fireEvent.press(await screen.findByTestId('button-Clear conversation'));
-    expect(await screen.findByTestId('coach-empty')).toBeTruthy();
-    expect(fake.cleared).toBe(1);
-    expect(screen.getByTestId('coach-limit')).toBeTruthy();
-    expect(screen.getByTestId('composer').props.editable).toBe(false);
   });
 });
 
@@ -474,7 +422,6 @@ describe('7. A reply that fails part way', () => {
     expect(reply.getByText(/^Week 4 of 25, Base\. This week you’ve run/)).toBeTruthy();
     expect(screen.queryByTestId(/^not-sent-/)).toBeNull();
     expect(screen.queryByTestId('button-Send again')).toBeNull();
-    expect(screen.getByTestId('coach-remaining')).toHaveTextContent('9 left today');
     expect(fake.sent).toHaveLength(1);
   });
 });

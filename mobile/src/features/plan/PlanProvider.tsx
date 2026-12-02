@@ -8,7 +8,6 @@ import { useDb } from '../../db/DbContext';
 import { onPlanChanged, planChanged } from '../../data/planChanged';
 import { useResource, type Cached, type Resource, type ResourceStore } from '../../data/resource';
 import { useFlags } from '../../flags/FlagsProvider';
-import { useEntitlement } from '../plus/EntitlementsProvider';
 import { applyToPlan } from '../watch/apply';
 import { useWatch } from '../watch/WatchProvider';
 import type { PlanVM } from './model';
@@ -44,18 +43,13 @@ export function PlanProvider({ children, fetcher, weekFetcher }: { children: Rea
   const db = useDb();
   const { flags } = useFlags();
   const coach = flags.coach_enabled;
-  // Plus or a running free week: the server adds the prediction trend.
-  const { plus, ready } = useEntitlement();
-  const key = `plan:${coach ? 'coach' : 'plain'}:${plus ? 'plus' : 'free'}`;
-  const source = useMemo(() => fetcher ?? planSource(coach, plus), [fetcher, coach, plus]);
+  const key = `plan:${coach ? 'coach' : 'plain'}`;
+  const source = useMemo(() => fetcher ?? planSource(coach), [fetcher, coach]);
   const store = useMemo<ResourceStore<PlanVM> | undefined>(() => db ? {
     load: () => kv(db).get<Cached<PlanVM>>(key),
     save: (value) => kv(db).set(key, value),
   } : undefined, [db, key]);
-  // Nothing is read or fetched until Plus is known, so a Plus runner never gets the
-  // Free plan first. Plus starting (or ending) changes the key: that plan's copy
-  // draws and the server is asked again at once (data/resource.ts).
-  const resource = useResource(source, store, undefined, { enabled: ready, key, foreground: true });
+  const resource = useResource(source, store, undefined, { key, foreground: true });
   const { refresh } = resource;
   // Weeks outside the window, asked for on demand: held on the phone under the plan's own key and the plan's identity (a
   // week of a plan that was replaced is never read back under the new one), and asked for again whenever the plan was.
@@ -67,7 +61,7 @@ export function PlanProvider({ children, fetcher, weekFetcher }: { children: Rea
   const weekFetch = useMemo(() => weekFetcher ?? weekSource(coach), [weekFetcher, coach]);
   const windowStarts = useMemo(() => new Set((resource.data?.weeks ?? []).map((w) => w.start)), [resource.data]);
   const inWindow = useCallback((monday: string) => windowStarts.has(monday), [windowStarts]);
-  const weekSlots = useWeekSlots({ enabled: ready && !!resource.data, fetcher: weekFetch, store: weekStore, key, resetOn: resource.fetchedAt, inWindow, planId });
+  const weekSlots = useWeekSlots({ enabled: !!resource.data, fetcher: weekFetch, store: weekStore, key, resetOn: resource.fetchedAt, inWindow, planId });
   // A plan made elsewhere (onboarding from "Create a plan"): fetch it rather than keep the empty one.
   useEffect(() => onPlanChanged(() => { refresh(); }), [refresh]);
   const watch = useWatch();

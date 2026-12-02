@@ -238,7 +238,7 @@ describe(`Editor on ${os}: states`, () => {
     expect(on.onAskCoach).toHaveBeenCalled();
     const off = await draw({ start: null, coach: false });
     expect(screen.queryByTestId('button-Ask the Coach')).toBeNull();
-    expect(screen.getByTestId('connector-note')).toHaveTextContent(has('You can also make workouts in Claude or ChatGPT with the Daash connector.'));
+    expect(screen.getByTestId('connector-note')).toHaveTextContent(has('You can also make workouts in a chat assistant with the Daash connector.'));
     expect(off.toJSON()).toBeTruthy();
   });
 

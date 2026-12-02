@@ -123,7 +123,7 @@ describe.each(LENGTHS)('a %i-week plan', (M) => {
     const vm = { ...PERSONA_TODAY, plan, kicker: [PERSONA_TODAY.kicker[0], weekOf(model)!] };
     expect(kickerText(kickerFor(vm)).replace(/ /g, ' ')).toContain(here);
     // The widget.
-    const snap = buildSnapshot({ today: { data: vm, fetchedAt: 1 }, plus: true, now: Date.UTC(2027, 0, 22, 12) });
+    const snap = buildSnapshot({ today: { data: vm, fetchedAt: 1 }, now: Date.UTC(2027, 0, 22, 12) });
     expect(snap.week?.title).toBe(here);
     // The title of the block, and the one phase that is now.
     expect(planTitle(plan)).toBe(`${M} weeks to London Marathon`);

@@ -1903,7 +1903,6 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
     >
       <TextInput
         accessibilityLabel="Message the Coach"
-        editable={true}
         multiline={true}
         onChangeText={[Function]}
         placeholder="Ask the Coach"
@@ -1921,32 +1920,6 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
         testID="composer"
         value=""
       />
-      <Text
-        maxFontSizeMultiplier={2}
-        style={
-          [
-            {
-              "fontSize": 12,
-              "fontWeight": "500",
-              "letterSpacing": 0.24,
-              "lineHeight": 16,
-            },
-            {
-              "color": "#9A9892",
-            },
-            false,
-            {
-              "fontVariant": [
-                "tabular-nums",
-              ],
-            },
-            undefined,
-          ]
-        }
-        testID="coach-remaining"
-      >
-        7 left today
-      </Text>
       <View
         accessibilityLabel="Send"
         accessibilityRole="button"

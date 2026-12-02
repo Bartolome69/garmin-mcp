@@ -111,7 +111,7 @@ export type TrendsVM = {
     /** The same two times as seconds, from the one plan object. Absent from an older server. */
     todaySeconds?: number | null; targetSeconds?: number | null;
   } | null;
-  /** Plus only: the server leaves it out for Free, and the app shows a locked preview instead. */
+  /** Absent from an older server, or with too few predictions: the card is then left out. */
   trend: { points: { label: string; seconds: number }[]; target: number | null; start: string; projection: string } | null;
 };
 

@@ -15,14 +15,14 @@ import { forgetTokenCache } from '../../api/tokens';
 import { localToday } from '../../data/today';
 import { addDays } from '../../domain/format';
 import { sampleToday } from '../sample/today';
-import { CoachLimitReached, CoachUnavailable, readStream, serverCoachApi, type StreamResponse } from './api';
+import { CoachUnavailable, readStream, serverCoachApi, type StreamResponse } from './api';
 import { coachWorkout as coachWorkoutOf, devThread, FakeCoach, HRV_CHART, readinessChoice, REP_HR_CHART, scriptFor, starters, travelWords } from './fake';
 import REPLIES from '../../domain/replies.fixture.json';
 import { opensWithVerdict } from './lines';
 import { COACH_MESSAGES } from '../../testing/screens';
 import { PERSONA_PLAN_COACH } from '../../testing/persona/plan';
 import { PERSONA_TODAY_COACH } from '../../testing/persona/today';
-import { contextFrom, countSend, dayOf, filterByTag, limitFor, mergeThread, retain, searchThread, sentToday, tagKey, tagsOf, threadRows,
+import { contextFrom, dayOf, filterByTag, mergeThread, retain, searchThread, tagKey, tagsOf, threadRows,
   type CoachMessage, type ServerMessage } from './model';
 import { applyEvent, createSseParser, toEvent, type CoachEvent, type Turn } from './sse';
 import { itemWords, kindLabel, kindsFor, visibleItems, personaMemory } from './memory';
@@ -79,17 +79,7 @@ describe('the thread', () => {
   });
 });
 
-describe('the daily limit', () => {
-  const sent = (n: number, at = NOW) => Array.from({ length: n }, (_, i) => msg(`u${i}`, 'user', 'q', at));
-  it('free: 10 a day, counted today, unsent messages not counted', () => {
-    expect(limitFor({ plus: false, dailyLimit: 10, messages: sent(7), now: NOW, capHit: false })).toEqual({ limit: 10, remaining: 3, reached: false });
-    expect(limitFor({ plus: false, dailyLimit: 10, messages: sent(10), now: NOW, capHit: false }).reached).toBe(true);
-    expect(sentToday([...sent(4, NOW - 24 * H), ...sent(2), msg('x', 'user', 'q', NOW, { status: 'not_sent' })], NOW)).toBe(2);
-  });
-  it('the server’s 429 counts as reached; Plus has no limit', () => {
-    expect(limitFor({ plus: false, dailyLimit: 10, messages: [], now: NOW, capHit: true })).toEqual({ limit: 10, remaining: 0, reached: true });
-    expect(limitFor({ plus: true, dailyLimit: 10, messages: sent(40), now: NOW, capHit: true })).toEqual({ limit: null, remaining: null, reached: false });
-  });
+describe('the thread by day', () => {
   it('local days', () => { expect(dayOf(NOW)).toBe('2026-11-27'); });
 
   // The pilot's GET /app/api/chat sends no time. A runner with a web thread opening the
@@ -102,7 +92,6 @@ describe('the daily limit', () => {
     const merged = mergeThread([], pilot);
     expect(merged.every((m) => m.at == null)).toBe(true);
     expect(merged.map((m) => m.id)).toEqual(pilot.map((m) => String(m.id)));
-    expect(limitFor({ plus: false, dailyLimit: 10, messages: merged, now: NOW, capHit: false })).toEqual({ limit: 10, remaining: 10, reached: false });
     expect(threadRows(merged, NOW, false)).toEqual([{ kind: 'earlier', count: 24, label: 'Earlier · 24 messages' }]);
     expect(threadRows(merged, NOW, true)[0]).toEqual({ kind: 'day', label: 'Earlier' });
     expect(retain(merged, NOW)).toHaveLength(24);
@@ -111,19 +100,8 @@ describe('the daily limit', () => {
     const local = [msg('25', 'user', 'today’s', NOW - H)];
     const merged = mergeThread(local, [...pilot, { id: 25, role: 'user', text: 'today’s', status: 'sent' }]);
     expect(merged[merged.length - 1]).toMatchObject({ id: '25', at: NOW - H });
-    expect(sentToday(merged, NOW)).toBe(1);
     const rows = threadRows(merged, NOW, false);
     expect(rows.map((r) => r.kind)).toEqual(['earlier', 'day', 'message']);
-  });
-  it('today’s sends are counted apart from the thread: clearing the thread doesn’t give them back; a new day does', () => {
-    let c = null as ReturnType<typeof countSend> | null;
-    for (let i = 0; i < 10; i++) c = countSend(c, NOW);
-    expect(c).toEqual({ day: '2026-11-27', count: 10 });
-    expect(limitFor({ plus: false, dailyLimit: 10, messages: [], now: NOW, capHit: false, counted: c })).toEqual({ limit: 10, remaining: 0, reached: true });
-    expect(limitFor({ plus: false, dailyLimit: 10, messages: [], now: NOW + 24 * H, capHit: false, counted: c }).remaining).toBe(10);
-    expect(countSend(c, NOW + 24 * H)).toEqual({ day: '2026-11-28', count: 1 });
-    // The larger of the two counts: the thread's dated messages (another device, once the server sends times) or this phone's.
-    expect(limitFor({ plus: false, dailyLimit: 10, messages: sent(6), now: NOW, capHit: false, counted: { day: '2026-11-27', count: 2 } }).remaining).toBe(4);
   });
 });
 
@@ -227,11 +205,9 @@ describe('serverCoachApi against the pilot’s shapes', () => {
     await expect(api('network').send({ text: 'Hi' }, () => {})).rejects.toBeInstanceOf(Offline);
     expect(calls).toHaveLength(1);
   });
-  it('maps the pilot’s answers: 401 signed out, 429 today’s limit (its words), 404 no Coach, 400 its words', async () => {
+  it('maps the pilot’s answers: 401 signed out, 429 an ordinary error with the server’s words (there is no limit state), 404 no Coach, 400 its words', async () => {
     await expect(api(streamOf([], 401)).send({ text: 'Hi' }, () => {})).rejects.toBeInstanceOf(NotSignedIn);
-    const cap = api(streamOf([], 429, { error: 'That’s today’s limit of 10 messages. It resets at midnight.', code: 'cap' })).send({ text: 'Hi' }, () => {});
-    await expect(cap).rejects.toBeInstanceOf(CoachLimitReached);
-    await expect(api(streamOf([], 429, { error: 'x', code: 'cap' })).send({ text: 'Hi' }, () => {})).rejects.toThrow('x');
+    await expect(api(streamOf([], 429, { error: 'x', code: 'cap' })).send({ text: 'Hi' }, () => {})).rejects.toEqual(new ApiError('x', 429, false));
     await expect(api(streamOf([], 404, { error: 'Not found' })).send({ text: 'Hi' }, () => {})).rejects.toBeInstanceOf(CoachUnavailable);
     const empty = api(streamOf([], 400, { error: 'Type a message first.', code: 'empty' })).send({ text: '' }, () => {});
     await expect(empty).rejects.toEqual(new ApiError('Type a message first.', 400, false));
@@ -342,12 +318,14 @@ describe('the stand-in Coach', () => {
     }
   });
   it('fails as told, in order', async () => {
-    const fake = new FakeCoach({ failures: ['offline', 'cap'] });
+    const fake = new FakeCoach({ failures: ['offline', 'error'] });
     await expect(fake.send({ text: 'a' }, () => {})).rejects.toBeInstanceOf(Offline);
-    await expect(fake.send({ text: 'a' }, () => {})).rejects.toBeInstanceOf(CoachLimitReached);
     const events: CoachEvent[] = [];
     await fake.send({ text: 'a' }, (e) => events.push(e));
-    expect(events.at(-1)).toEqual({ type: 'done', id: expect.any(String), status: 'done' });
+    expect(events.at(-1)).toMatchObject({ type: 'error', code: 'provider' });
+    const again: CoachEvent[] = [];
+    await fake.send({ text: 'a' }, (e) => again.push(e));
+    expect(again.at(-1)).toEqual({ type: 'done', id: expect.any(String), status: 'done' });
   });
 });
 

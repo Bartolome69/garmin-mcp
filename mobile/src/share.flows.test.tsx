@@ -217,7 +217,7 @@ describe('where there is nothing to share', () => {
     expect(screen.queryByTestId('share-session')).toBeNull();
   });
   it('a session whose day has passed has none either, and one still to come has', async () => {
-    const vm = samplePlanVM(PINNED_TODAY, false, false);
+    const vm = samplePlanVM(PINNED_TODAY, false);
     const planned = findSession(vm, SAMPLE_IDS.nextTempo)!;
     const draw = (date: string) => render(
       <ThemeProvider>

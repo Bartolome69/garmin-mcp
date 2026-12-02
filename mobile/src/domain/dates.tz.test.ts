@@ -86,7 +86,7 @@ describe('a race date is printed from the date and nothing else', () => {
       expect(raceNote(m)).toBe(`Race week is week ${M}, Sun 25 Apr.`);
       expect(m.phases[m.phases.length - 1].ends).toBe('2027-04-25');
     }
-    const snap = buildSnapshot({ today: { data: { ...PERSONA_TODAY, plan: FRAME_PLANS[20] }, fetchedAt: 0 }, plus: true, now: Date.UTC(2027, 0, 22, 12) });
+    const snap = buildSnapshot({ today: { data: { ...PERSONA_TODAY, plan: FRAME_PLANS[20] }, fetchedAt: 0 }, now: Date.UTC(2027, 0, 22, 12) });
     expect(snap.countdown).toMatchObject({ date: 'Sun 25 Apr', raceDay: '2027-04-25' });
   });
 
@@ -149,7 +149,7 @@ describe.each(RACES)('the race on %s', (date, words, day) => {
     // The race week holds the race day whichever day of that week it is (Saturday or Sunday).
     expect(mondayOf(date)).toBe('2027-04-19');
     const [y, mo, d] = addDays(date, -10).split('-').map(Number);
-    const snap = buildSnapshot({ today: { data: { ...PERSONA_TODAY, plan }, fetchedAt: 0 }, plus: true, now: new Date(y, mo - 1, d, 12, 0).getTime() });
+    const snap = buildSnapshot({ today: { data: { ...PERSONA_TODAY, plan }, fetchedAt: 0 }, now: new Date(y, mo - 1, d, 12, 0).getTime() });
     expect(snap.countdown).toMatchObject({ days: 10, date: words, raceDay: date });
   });
 });
@@ -186,7 +186,7 @@ describe('for every date around both races and every clock change, in this zone'
       if (model.raceDay !== expected || model.raceWeek !== 20 || model.phases[3].ends !== date) wrong.push(`${date} plan model ${model.raceDay} week ${model.raceWeek} ends ${model.phases[3].ends}`);
       // The widget's countdown, from a clock at noon ten days before.
       const [ty, tm, td] = addDays(date, -10).split('-').map(Number);
-      const snap = buildSnapshot({ today: { data: { ...PERSONA_TODAY, plan }, fetchedAt: 0 }, plus: true, now: new Date(ty, tm - 1, td, 12, 0).getTime() });
+      const snap = buildSnapshot({ today: { data: { ...PERSONA_TODAY, plan }, fetchedAt: 0 }, now: new Date(ty, tm - 1, td, 12, 0).getTime() });
       if (snap.countdown?.days !== 10 || snap.countdown?.date !== expected || snap.countdown?.raceDay !== date) wrong.push(`${date} widget ${JSON.stringify(snap.countdown)}`);
     }
     expect(AROUND.length).toBe(328);

@@ -31,7 +31,6 @@ button "Make it easier"
 group "About · Wed 20 · 6 × 800 m"
 button "Remove About · Wed 20 · 6 × 800 m"
 textfield "Message the Coach"
-text "8 left today"
 button "Send" [disabled]
 button "Search the conversation"
 button "Conversation options"

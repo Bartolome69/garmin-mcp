@@ -2,7 +2,7 @@
 // sign-in, sign-out or refused token, not only at launch):
 //
 //   SessionGate  remounts everything under it, so no provider keeps the other mode's state
-//                in memory: the watch queue and its stand-in Garmin, the flags, Plus, the Coach
+//                in memory: the watch queue and its stand-in Garmin, the flags, the Coach
 //                and its memory, Today, Plan, Connections. Going to sample data also clears
 //                what the phone kept for the runner and the Coach's conversation, so the
 //                sample starts clean. Nothing sample is ever written to the phone (db/
@@ -27,7 +27,7 @@ import { SampleDataLabel } from './StateViews';
 /** The version of what the phone caches: a cache an older build wrote (sample answers under the runner's keys) is dropped once. */
 export const CACHE_SCHEMA_KEY = 'cache.schema';
 export const CACHE_SCHEMA = 2;
-const CACHED = ['today:%', 'plan:%', 'run:%', 'connections', 'coach:thread', 'coach:sent'];
+const CACHED = ['today:%', 'plan:%', 'run:%', 'connections', 'coach:thread'];
 
 /**
  * Builds before this one cached sample answers under the same keys as a runner's own. When

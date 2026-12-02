@@ -84,7 +84,7 @@ export function personaMemory(now: number): MemoryItem[] {
     ({ id, kind, text, source, createdAt: now, updatedAt: now });
   return [
     item('persona-goal', 'goal', `${race.name} · ${dayDate(race.date)} · ${race.target}`),
-    item('persona-days', 'days', '6 a week · long run Sunday with the crew'),
+    item('persona-days', 'days', '6 a week · long run Sunday'),
     item('persona-injury', 'injury', `Left achilles · ${shortDate(addDays(today, -15))}`, 'chat'),
     item('persona-prefs', 'preferences', 'Mornings · km · no treadmill intervals'),
     item('persona-tone', 'tone', 'Short answers, numbers first'),

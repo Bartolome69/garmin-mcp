@@ -1,4 +1,4 @@
-// The Coach's composer and the keyboard (milestone 12, "how Claude works"): the screen never
+// The Coach's composer and the keyboard (milestone 12): the screen never
 // moves; the header stays, the thread shrinks and stays on the newest message, the composer
 // sits directly on the keyboard, and the tab bar hides while the keyboard is up. Driven by the
 // same Keyboard events the phone sends (keyboardWill* on iOS, keyboardDid* on Android).

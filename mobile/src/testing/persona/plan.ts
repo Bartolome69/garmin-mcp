@@ -205,8 +205,8 @@ export const PERSONA_PLAN: PlanVM = {
   },
 };
 
-/** The same plan with Plus: the prediction trend and race-day projection. */
-export const PERSONA_PLAN_PLUS: PlanVM = {
+/** The same plan with the prediction trend and race-day projection. */
+export const PERSONA_PLAN_TREND: PlanVM = {
   ...PERSONA_PLAN,
   trends: {
     ...PERSONA_PLAN.trends,

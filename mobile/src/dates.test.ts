@@ -74,9 +74,9 @@ describe('what ships does not read a calendar date through a time zone', () => {
     // A date picker hands over a Date at local midnight: reading its local fields is right only for the phone's own clock (now, a timestamp).
     // The sites that read a clock: today's date, the widget's "Updated" line, the Coach's day, the freshness label, a timestamp's day word.
     { what: 'getFullYear/getMonth/getDate: a calendar date read from a Date in local fields (only where the phone\'s own clock is read)', re: /\.get(FullYear|Month|Date)\(\)/,
-      allowed: [path.join('data', 'today.ts'), path.join('data', 'freshness.ts'), path.join('features', 'widgets', 'snapshot.ts'), path.join('features', 'coach', 'model.ts'), path.join('features', 'plus', 'entitlement.ts')] },
+      allowed: [path.join('data', 'today.ts'), path.join('data', 'freshness.ts'), path.join('features', 'widgets', 'snapshot.ts'), path.join('features', 'coach', 'model.ts')] },
     { what: 'Date.parse: a date string read as UTC midnight (only timestamps, which carry their own offset)', re: /Date\.parse\(/,
-      allowed: [path.join('features', 'connections', 'model.ts'), path.join('features', 'plus', 'entitlement.ts'), path.join('domain', 'dedupe.ts')] },
+      allowed: [path.join('features', 'connections', 'model.ts'), path.join('domain', 'dedupe.ts')] },
     { what: 'a date written by the platform (toLocaleDateString, toLocaleTimeString, Intl.DateTimeFormat)', re: /toLocale(Date|Time)String|Intl\.DateTimeFormat/ },
   ];
   it.each(PATTERNS.map((p) => [p.what, p] as const))('no source has %s', (_what, p) => {

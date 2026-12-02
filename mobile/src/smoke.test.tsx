@@ -88,18 +88,17 @@ function payloadFor(url: string): Set<string> {
   const run = /\/run\/([^/?]+)/.exec(url)?.[1];
   if (run) return numbersOfPayload(sampleRunDetail(localToday(), run));
   if (url.startsWith('/today')) return numbersOfPayload(sampleToday(localToday(), true));
-  if (url.startsWith('/plan')) return numbersOfPayload([samplePlanVM(localToday(), true, false), PROPOSALS]);
+  if (url.startsWith('/plan')) return numbersOfPayload([samplePlanVM(localToday(), true), PROPOSALS]);
   if (url.startsWith('/onboarding')) return numbersOfPayload([ONBOARDING, sampleReveal({ kind: 'race', ...sampleRace(localToday()) }, localToday(), true)]);
   return new Set();
 }
 // The Coach tab (drawn on every screen by native tabs) against what its own thread was sent as
 // data: the run the question was about, the plan and its proposals, the thread's charts and tags,
 // and the runner's own words (questions, memory). Never a reply's words.
-const COACH_TAB_NUMBERS = numbersOfPayload([RUN_CASES[SAMPLE_IDS.runWed], samplePlanVM(localToday(), false, false), PROPOSALS,
+const COACH_TAB_NUMBERS = numbersOfPayload([RUN_CASES[SAMPLE_IDS.runWed], samplePlanVM(localToday(), false), PROPOSALS,
   COACH_MESSAGES().map((m) => (m.role === 'assistant' || m.role === 'action' ? [m.chart, m.context, m.request] : [m.text, m.context]))]);
 // The Coach thread's own chrome, not training numbers: a day separator's clock time, and how many free messages are left today.
-// The paywall's Coach row ("Free has 10 messages a day") is there only with the Coach, like the tab: a feature's line, not a number that changes.
-const CHROME = new Set(['coach-day', 'coach-remaining', 'plus-item-coach']);
+const CHROME = new Set(['coach-day']);
 type Where = 'plain' | 'slot' | 'tab';
 function numbersSplit(tree: unknown) {
   const out: Record<Where, string[]> = { plain: [], slot: [], tab: [] };

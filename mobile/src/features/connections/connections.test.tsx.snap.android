@@ -2861,156 +2861,32 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         </View>
       </View>
     </View>
-    <View
-      accessibilityHint="Opens Daash Plus"
-      accessibilityLabel="Advanced merge rules, Plus. Pick the source per metric, tune match windows. Coming in an update. Now: within 1 minute and ±2%."
-      accessibilityRole="button"
-      accessibilityState={
-        {
-          "busy": undefined,
-          "checked": undefined,
-          "disabled": undefined,
-          "expanded": undefined,
-          "selected": undefined,
-        }
-      }
-      accessibilityValue={
-        {
-          "max": undefined,
-          "min": undefined,
-          "now": undefined,
-          "text": undefined,
-        }
-      }
-      accessible={true}
-      collapsable={false}
-      focusable={true}
-      onBlur={[Function]}
-      onClick={[Function]}
-      onFocus={[Function]}
-      onResponderGrant={[Function]}
-      onResponderMove={[Function]}
-      onResponderRelease={[Function]}
-      onResponderTerminate={[Function]}
-      onResponderTerminationRequest={[Function]}
-      onStartShouldSetResponder={[Function]}
+    <Text
+      maxFontSizeMultiplier={2}
       style={
-        {
-          "alignItems": "center",
-          "backgroundColor": "transparent",
-          "borderColor": "#3A3936",
-          "borderRadius": 12,
-          "borderWidth": 1,
-          "flexDirection": "row",
-          "gap": 10,
-          "minHeight": 48,
-          "padding": 14,
-        }
-      }
-      testID="advanced"
-    >
-      <View
-        accessible={false}
-        collapsable={false}
-        importantForAccessibility="no-hide-descendants"
-        style={
-          [
-            {
-              "height": 24,
-              "width": 24,
-            },
-            undefined,
-          ]
-        }
-      >
-        <Text
-          aria-hidden={true}
-          style={
-            {
-              "color": "#9A9892",
-              "fontFamily": "MaterialSymbols_400Regular",
-              "fontSize": 24,
-              "lineHeight": 24,
-            }
-          }
-        >
-          
-        </Text>
-      </View>
-      <View
-        style={
+        [
           {
-            "flex": 1,
-          }
-        }
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontSize": 15,
-                "fontWeight": "400",
-                "lineHeight": 22,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              false,
-              false,
-              undefined,
-            ]
-          }
-        >
-          Advanced merge rules
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
-              },
-              {
-                "color": "#9A9892",
-              },
-              false,
-              false,
-              undefined,
-            ]
-          }
-        >
-          Pick the source per metric, tune match windows. Coming in an update. Now: within 1 minute and ±2%.
-        </Text>
-      </View>
-      <Text
-        maxFontSizeMultiplier={2}
-        style={
-          [
-            {
-              "fontSize": 12,
-              "fontWeight": "500",
-              "letterSpacing": 0.24,
-              "lineHeight": 16,
-            },
-            {
-              "color": "#9A9892",
-            },
-            false,
-            false,
-            {
-              "fontWeight": "600",
-            },
-          ]
-        }
-        testID="advanced-plus"
-      >
-        Plus
-      </Text>
-    </View>
+            "fontSize": 12,
+            "fontWeight": "500",
+            "letterSpacing": 0.24,
+            "lineHeight": 16,
+          },
+          {
+            "color": "#9A9892",
+          },
+          false,
+          {
+            "fontVariant": [
+              "tabular-nums",
+            ],
+          },
+          undefined,
+        ]
+      }
+      testID="match-window"
+    >
+      Two runs count as the same when they start within 1 minute and their distance is within 2%.
+    </Text>
   </View>
 </RCTScrollView>
 `;

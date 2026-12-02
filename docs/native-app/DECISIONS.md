@@ -2667,3 +2667,28 @@ screen or sheet has at most one filled primary, and a screen behind a sheet has 
   exports in fixture mode (`scripts/accent-shots.js`), not a phone: the system font, and the web build draws the Android layout. Light mode is
   covered by the contrast tests and the snapshots, not by shots.
 
+
+## Native restyle: removals (calm design, stage 2)
+
+The owner's brief for the calm restyle takes these out of the native app. The sections above that describe them (Plus, the free
+week, the paywall, the Coach's daily limit, the Plan trend lock, Appearance, miles) are superseded by this one.
+
+- **Everything is free.** No Plus, locked, trial or paywall state and no client-side gating. Deleted: `features/plus/*` (entitlement
+  model, store, provider, paywall, reminder), `app/plus/*` (paywall, trial sheet), `ui/Locked.tsx`, the Plan "Plus feature to come" screen,
+  You's "coming" screen and Plus section (with Restore and Manage), the "Advanced plan styles" and "Advanced merge rules" rows, the
+  Trends prediction-trend lock, the widgets' lock, the `plus` and `coach_daily_limit` flags, and the `paywall_viewed` and `trial_started`
+  analytics events. The plan request still sends `plus=1` so the server answers with the full payload (no server change); the plan's cache
+  key is now `plan:<coach|plain>`.
+- **The Coach has no message limit.** `limitFor`, the cap and its banner, the "N left today" count, `coach/limit.tsx`, `LimitSheet` and
+  the `coach:sent` count are gone. A server 429 is an ordinary failed send (the question is marked Not sent, with Send again).
+- **Widgets.** Snapshot version 2: the `locked` field and the Plus messages are gone (the iOS decoder no longer reads `locked`; the Glance
+  code never did). Not compiled here.
+- **Crew.** Not a tab, route or string anywhere (the sample memory and the Delete account words no longer mention it).
+- **Claude naming.** The builder's footnote says "a chat assistant"; the run sample no longer carries the server's chat-assistant links
+  (`scripts/run_detail_fixtures.py` leaves `assistant` and `ask` out). The one action is "Ask the coach".
+- **Light mode.** The PWA-generated `theme/tokens.ts`, `design-tokens.json` and `tokens.source.test.ts` are deleted;
+  `scripts/build_tokens.py` now only checks `app.css` (it writes nothing). The native theme is `theme/calm.ts`.
+- **Miles.** `share/units.ts` is km only; Splits has no mile branch; `RunDetail.unit` is gone.
+- **Left in place (listed in the PR):** the `entitlements` table in `db/schema.ts` and the name in `api/session.ts`'s cleared tables (the
+  table is created by an old migration and never written); the server's billing and Plus fields; `domain/paces.ts` still defines the
+  rep effort as mile pace (a distance constant, not a setting).

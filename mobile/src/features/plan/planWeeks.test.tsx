@@ -68,7 +68,7 @@ function Harness({ children, db = null }: { children: ReactNode; db?: Db | null 
     </DbContext.Provider>
   );
 }
-const KEY = 'plan:plain:free';
+const KEY = 'plan:plain';
 const PLAN_KEY = planKey(vm.plan);
 
 async function mount(weekFetcher: WeekFetcher, opts: { db?: Db | null; fetcher?: () => Promise<PlanVM> } = {}) {

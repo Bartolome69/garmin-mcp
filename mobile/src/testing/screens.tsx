@@ -22,8 +22,6 @@ import { samplePlanVM } from '../features/sample/planVM';
 import { weekOneProposal } from '../features/onboarding/week1';
 import { findSession } from '../features/plan/model';
 import { DeviceShareIO, ShareIOContext, type ShareIO } from '../features/share/io';
-import { EntitlementsProvider } from '../features/plus/EntitlementsProvider';
-import { FakeStore } from '../features/plus/store';
 import { skipProposal } from '../features/watch/proposals';
 import { memoryStore, type WatchStore } from '../features/watch/store';
 import { FakeGarmin, type WatchTransport } from '../features/watch/transport';
@@ -56,7 +54,7 @@ export const COACH_MESSAGES = (): ServerMessage[] => [
 
 const APP_DIR = path.join(__dirname, '..', 'app');
 
-/** Every route file under src/app, as expo-router names it ('(tabs)/today/index', 'plus/trial', …). */
+/** Every route file under src/app, as expo-router names it ('(tabs)/today/index', 'coach/clear', …). */
 export function routeFiles(dir = APP_DIR, base = ''): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const rel = base ? `${base}/${e.name}` : e.name;
@@ -72,8 +70,6 @@ const realShare = new DeviceShareIO();
 
 export function app(_scheme: 'dark' = 'dark', coach = true, opts: {
   messages?: () => ServerMessage[]; api?: CoachApi; garmin?: WatchTransport; watchStore?: WatchStore;
-  /** Plus (the features flag the entitlement reads). */
-  plus?: boolean;
   /** The device's day (the sample is dated from it). Every app starts on the tests' own day unless it says. */
   day?: string;
   /** What the share sheet captures and sends with (the device's, over the mocked native modules, when absent). */
@@ -83,19 +79,17 @@ export function app(_scheme: 'dark' = 'dark', coach = true, opts: {
   const Root = ({ children }: { children?: ReactNode }) => (
     <ThemeProvider>
       <SessionGate>
-        <FlagsProvider initial={{ ...DEFAULT_FLAGS, coach_enabled: coach, plus: !!opts.plus }}>
-          <EntitlementsProvider store={new FakeStore()} fetcher={async () => { throw new Error('offline'); }}>
-            <WatchProvider transport={opts.garmin ?? new FakeGarmin()} store={opts.watchStore ?? memoryStore()} auto={false} pollEveryMs={0}>
-              <CoachApiContext.Provider value={opts.api ?? new FakeCoach({ messages: (opts.messages ?? COACH_MESSAGES)() })}>
-                <Probe />
-                <ShareIOContext.Provider value={opts.share ?? realShare}>
-                  <AppFrame>
-                    {children ?? <Stack screenOptions={{ headerShown: false }} />}
-                  </AppFrame>
-                </ShareIOContext.Provider>
-              </CoachApiContext.Provider>
-            </WatchProvider>
-          </EntitlementsProvider>
+        <FlagsProvider initial={{ ...DEFAULT_FLAGS, coach_enabled: coach }}>
+          <WatchProvider transport={opts.garmin ?? new FakeGarmin()} store={opts.watchStore ?? memoryStore()} auto={false} pollEveryMs={0}>
+            <CoachApiContext.Provider value={opts.api ?? new FakeCoach({ messages: (opts.messages ?? COACH_MESSAGES)() })}>
+              <Probe />
+              <ShareIOContext.Provider value={opts.share ?? realShare}>
+                <AppFrame>
+                  {children ?? <Stack screenOptions={{ headerShown: false }} />}
+                </AppFrame>
+              </ShareIOContext.Provider>
+            </CoachApiContext.Provider>
+          </WatchProvider>
         </FlagsProvider>
       </SessionGate>
     </ThemeProvider>
@@ -140,8 +134,6 @@ export type ScreenCase = {
   primary?: 'accent' | 'danger';
   /** Only with the Coach on (the Coach tab's own screens). */
   coachOnly?: boolean;
-  /** On Plus (Plus features unlocked). */
-  plus?: boolean;
   /** A part of the screen that isn't a route of its own: Plan's Block or Trends. */
   tab?: 'Block' | 'Trends';
   /** How the server answers Today's and Plan's sources (state cases; src/matrix/states.test.tsx mocks them). */
@@ -174,7 +166,6 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Plan · Week', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', primary: 'accent' },
   { name: 'Plan · Block', route: '(tabs)/plan/index', url: '/plan', id: 'block', tab: 'Block' },
   { name: 'Plan · Trends', route: '(tabs)/plan/index', url: '/plan', id: 'trends', tab: 'Trends' },
-  { name: 'Plan · Trends (Plus)', route: '(tabs)/plan/index', url: '/plan', id: 'trends', tab: 'Trends', plus: true },
   { name: 'Session detail', route: '(tabs)/plan/session/[id]', url: `/plan/session/${SAMPLE_IDS.nextTempo}`, id: 'session', primary: 'accent' },
   // Today's week strip opens a planned day by its date: the plan stack finds the session and hands over to its detail.
   { name: 'Session detail (a planned day)', route: '(tabs)/plan/day', url: `/plan/day?date=${addDays(PINNED_TODAY, 11)}`, id: 'session', primary: 'accent' },
@@ -189,7 +180,6 @@ export const SCREENS: ScreenCase[] = [
   // Run Detail (rebuilt 1 Dec): Share this run is its primary, the one accent fill; Ask the coach is tonal.
   { name: 'Post-run (Plan)', route: '(tabs)/plan/run/[id]', url: `/plan/run/${SAMPLE_IDS.runWed}`, id: 'run', primary: 'accent' },
   { name: 'Post-run (Today)', route: '(tabs)/today/run/[id]', url: `/today/run/${SAMPLE_IDS.runThu}`, id: 'run', primary: 'accent' },
-  { name: 'Plus feature to come', route: '(tabs)/plan/next', url: '/plan/next?kind=plan_styles', id: 'plan-next' },
   // The sample's COROS is live (no reconnect card), so You has no primary action.
   { name: 'You', route: '(tabs)/you/index', url: '/you', id: 'you' },
   { name: 'Connections', route: '(tabs)/you/connections', url: '/you/connections', id: 'connections' },
@@ -198,7 +188,6 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Trouble connecting', route: '(tabs)/you/trouble', url: '/you/trouble', id: 'trouble-sheet', sheet: true },
   { name: 'Request a device', route: '(tabs)/you/request', url: '/you/request', id: 'request-sheet', sheet: true },
   { name: 'Widgets setup', route: '(tabs)/you/widgets', url: '/you/widgets', id: 'widgets' },
-  { name: 'Plus feature to come (You)', route: '(tabs)/you/coming', url: '/you/coming', id: 'you-coming' },
   { name: 'Activities', route: '(tabs)/you/activities', url: '/you/activities', id: 'activities' },
   { name: 'Post-run (You)', route: '(tabs)/you/run/[id]', url: `/you/run/${SAMPLE_IDS.runTue}`, id: 'run', primary: 'accent' },
   { name: 'Units and zones', route: '(tabs)/you/training', url: '/you/training', id: 'training' },
@@ -208,15 +197,11 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Sign out', route: '(tabs)/you/sign-out', url: '/you/sign-out', id: 'sign-out-sheet', sheet: true, primary: 'accent' },
   // Development builds only (Jest is one): Try onboarding and Reset to new user.
   { name: 'Debug', route: '(tabs)/you/debug', url: '/you/debug', id: 'debug' },
-  { name: 'Plus (paywall)', route: 'plus/index', url: '/plus?from=you', id: 'paywall', primary: 'accent' },
-  { name: 'Plus (paywall) from the Coach’s limit', route: 'plus/index', url: '/plus?from=coach', id: 'paywall', primary: 'accent' },
-  { name: 'Plus · free week sheet', route: 'plus/trial', url: '/plus/trial', id: 'trial-sheet', sheet: true, primary: 'accent', from: '/plus?from=you' },
   { name: 'Coach', route: '(tabs)/coach/index', url: '/coach', id: 'coach', coachOnly: true, primary: 'accent' },
   { name: 'Coach · from a run', route: '(tabs)/coach/index', url: `/coach?run=${SAMPLE_IDS.runWed}&label=Wed%2020%20%C2%B7%206%20%C3%97%20800%20m`, id: 'coach', coachOnly: true, primary: 'accent' },
   { name: 'Coach · menu', route: '(tabs)/coach/menu', url: '/coach/menu', id: 'coach-menu', sheet: true, coachOnly: true },
   { name: 'Coach · filter', route: '(tabs)/coach/filter', url: '/coach/filter', id: 'coach-filter-sheet', sheet: true, coachOnly: true },
   { name: 'Coach · clear', route: '(tabs)/coach/clear', url: '/coach/clear', id: 'coach-clear-sheet', sheet: true, coachOnly: true, primary: 'danger' },
-  { name: 'Coach · limit', route: '(tabs)/coach/limit', url: '/coach/limit', id: 'coach-limit-sheet', sheet: true, coachOnly: true, primary: 'accent' },
   { name: 'Coach memory', route: '(tabs)/you/memory', url: '/you/memory', id: 'memory' },
   { name: 'Coach memory · edit', route: '(tabs)/you/memory-edit', url: '/you/memory-edit?id=persona-goal', id: 'memory-edit', sheet: true, primary: 'accent' },
   { name: 'Coach memory · add', route: '(tabs)/you/memory-edit', url: '/you/memory-edit', id: 'memory-edit', sheet: true },
@@ -274,7 +259,7 @@ export async function selectPlanTab(t: 'Week' | 'Block' | 'Trends') {
 }
 
 /** The skipped Wednesday intervals, staged: what the staged screens show. */
-export const stagedProposal = () => skipProposal(findSession(samplePlanVM(localToday(), true, false), SAMPLE_IDS.nextTempo)!);
+export const stagedProposal = () => skipProposal(findSession(samplePlanVM(localToday(), true), SAMPLE_IDS.nextTempo)!);
 
 /** Opens a case's screen and waits for its root, in this window when one is given. */
 export async function openScreen(c: ScreenCase, scheme: 'dark' = 'dark', coach = true, window?: WindowSize) {
@@ -284,7 +269,7 @@ export async function openScreen(c: ScreenCase, scheme: 'dark' = 'dark', coach =
   await cleanup();
   if (window) setWindow(window);
   dataMode.current = c.data ?? 'ok';
-  const map = app(scheme, coach, { plus: c.plus, api: c.coachApi?.(), day: c.day });
+  const map = app(scheme, coach, { api: c.coachApi?.(), day: c.day });
   if (c.staged) {
     await renderRouter(map, { initialUrl: '/plan' });
     await screen.findByTestId('week-title');

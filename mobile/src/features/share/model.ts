@@ -10,21 +10,21 @@
 import { addDays, dayDate } from '../../domain/format';
 import type { PlanSession, StepRow, Target } from '../plan/model';
 import type { SessionType } from '../today/model';
-import { distanceWords, milesAmount, paceRange, type Units } from './units';
+import { distanceWords, paceRange } from './units';
 
 /** Which colour a line's left bar (and a bar segment) takes: the session's type, the easy colour, or the recovery grey. */
 export type Role = 'work' | 'easy' | 'rec';
 export type BarSeg = { role: Role; weight: number };
 export type Line = { text: string; role: Role | 'more' };
 
-export type ShareOptions = { today: string; units: Units; targets: boolean };
+export type ShareOptions = { today: string; targets: boolean };
 
 export type ShareCardModel = {
   /** "TOMORROW · TUE 1 DEC", "TODAY · MON 30 NOV" or "WED 2 DEC". */
   dateLine: string;
   title: string;
   chip: { type: SessionType; label: string };
-  /** "11 km" / "6.8 mi"; null when the session has no distance (strength). */
+  /** "11 km"; null when the session has no distance (strength). */
   distance: string | null;
   /** "about 56 min", read from the session's own words; null when unknown. */
   time: string | null;
@@ -88,9 +88,9 @@ function amountIn(...texts: string[]): string | null {
   return null;
 }
 
-function targetWords(t: Target, units: Units): string | null {
+function targetWords(t: Target): string | null {
   switch (t.kind) {
-    case 'pace': return paceRange(t.range, units);
+    case 'pace': return paceRange(t.range);
     case 'hr': return `${t.range[0]}–${t.range[1]} bpm`;
     case 'power': return `${t.range[0]}–${t.range[1]} W`;
     default: return null;
@@ -119,12 +119,10 @@ function effortOf(type: SessionType): string {
 function linesOf(session: PlanSession, o: ShareOptions): Draft[] {
   const type = session.type;
   const steps = session.detail?.steps ?? [];
-  const units = o.units;
-  const amt = (a: string | null): string | null => (a && units === 'mi' ? milesAmount(a) : a);
   const effort = effortOf(type);
   const withTarget = (text: string, r: StepRow): string => {
     if (!o.targets) return text;
-    const t = hasTarget(r) ? targetWords(r.target, units) : null;
+    const t = hasTarget(r) ? targetWords(r.target) : null;
     return t ? `${text} · ${t}` : text;
   };
 
@@ -134,9 +132,9 @@ function linesOf(session: PlanSession, o: ShareOptions): Draft[] {
     }));
   }
 
-  const jog = (r: StepRow): string => `${amt(amountIn(r.name, r.detail)) ?? ''} ${r.kind === 'rest' ? 'rest' : 'jog'}`.trim();
+  const jog = (r: StepRow): string => `${amountIn(r.name, r.detail) ?? ''} ${r.kind === 'rest' ? 'rest' : 'jog'}`.trim();
   const workText = (r: StepRow): { text: string; plain: string } => {
-    const a = amt(amountIn(r.name, r.detail));
+    const a = amountIn(r.name, r.detail);
     const text = `${a ?? ''}${a ? effort : effort.trim()}`.trim();
     return { text, plain: a && !effort ? a : '' };
   };
@@ -146,7 +144,7 @@ function linesOf(session: PlanSession, o: ShareOptions): Draft[] {
     if (s.kind !== 'repeat') {
       const r = s;
       if (r.kind === 'warmup' || r.kind === 'cooldown') {
-        const a = amt(amountIn(r.detail, r.name));
+        const a = amountIn(r.detail, r.name);
         out.push({ text: `${r.kind === 'warmup' ? 'Warm-up' : 'Cool-down'}${a ? ` ${a}` : ''} easy`, role: 'easy' });
       } else if (r.kind === 'recovery' || r.kind === 'rest') {
         out.push({ text: jog(r), role: 'rec' });
@@ -170,8 +168,8 @@ function linesOf(session: PlanSession, o: ShareOptions): Draft[] {
     } else if (rows.length >= 1) {
       const parts = rows.map((r) => {
         if (r.kind === 'recovery' || r.kind === 'rest') return jog(r);
-        if (r.kind === 'warmup' || r.kind === 'cooldown') return `${r.kind === 'warmup' ? 'warm-up' : 'cool-down'} ${amt(amountIn(r.detail, r.name)) ?? ''}`.trim();
-        return amt(amountIn(r.name, r.detail)) ?? '';
+        if (r.kind === 'warmup' || r.kind === 'cooldown') return `${r.kind === 'warmup' ? 'warm-up' : 'cool-down'} ${amountIn(r.detail, r.name) ?? ''}`.trim();
+        return amountIn(r.name, r.detail) ?? '';
       }).filter(Boolean);
       out.push({ text: `${times} ${parts.join(', ')}`, role: 'work' });
     }
@@ -197,7 +195,7 @@ export function shareCardOf(session: PlanSession, o: ShareOptions): ShareCardMod
   const hasTargets = hasTargetsIn(session);
   const targets = o.targets && hasTargets;
   const opts = { ...o, targets };
-  const distance = session.distanceKm != null && session.distanceKm > 0 ? distanceWords(session.distanceKm, o.units) : null;
+  const distance = session.distanceKm != null && session.distanceKm > 0 ? distanceWords(session.distanceKm) : null;
   const time = timeOf(session);
 
   let drafts = linesOf(session, opts);

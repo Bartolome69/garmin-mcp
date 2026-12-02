@@ -39,7 +39,6 @@ import { FakeCoach } from './features/coach/fake';
 import { sampleRace } from './features/sample/race';
 import { defaultTransport, WatchProvider } from './features/watch/WatchProvider';
 import { FakeGarmin } from './features/watch/transport';
-import { EntitlementsProvider } from './features/plus/EntitlementsProvider';
 import { DEFAULT_FLAGS } from './flags/flags';
 import { FlagsProvider } from './flags/FlagsProvider';
 import { ThemeProvider } from './theme/ThemeProvider';
@@ -88,11 +87,9 @@ function routes(db: Db) {
       <ThemeProvider>
         <SessionGate>
           <FlagsProvider initial={DEFAULT_FLAGS}>
-            <EntitlementsProvider>
-              <WatchProvider auto={false} pollEveryMs={0}>
-                <AppFrame>{children ?? <Stack screenOptions={{ headerShown: false }} />}</AppFrame>
-              </WatchProvider>
-            </EntitlementsProvider>
+            <WatchProvider auto={false} pollEveryMs={0}>
+              <AppFrame>{children ?? <Stack screenOptions={{ headerShown: false }} />}</AppFrame>
+            </WatchProvider>
           </FlagsProvider>
         </SessionGate>
       </ThemeProvider>
@@ -108,7 +105,7 @@ function routes(db: Db) {
   };
 }
 
-const kvRows = async (db: Db) => (await db.all<{ key: string; value: string }>('SELECT key, value FROM kv')).filter((r) => r.key !== 'appearance' && r.key !== 'cache.schema');
+const kvRows = async (db: Db) => (await db.all<{ key: string; value: string }>('SELECT key, value FROM kv')).filter((r) => r.key !== 'cache.schema');
 /** Every word and label on the screen (the rendered tree itself is circular, so it is walked). */
 function words(node: unknown, out: string[] = []): string[] {
   if (node == null) return out;

@@ -14,7 +14,6 @@ text "Coach"
 text "Ask about your plan, your runs or how today looks. The Coach reads the same numbers as the rest of Daash and proposes changes you can review."
 text "Daash doesn't give medical advice. If you're unwell or hurt, check with a doctor or physio."
 textfield "Message the Coach"
-text "10 left today"
 button "Send" [disabled]
 button "Search the conversation"
 button "Conversation options"

@@ -1,4 +1,4 @@
-// The Coach tab as drawn (boards P3-Coach-conv-ios/android, CoachStreaming, CoachLimit,
+// The Coach tab as drawn (boards P3-Coach-conv-ios/android, CoachStreaming,
 // CoachOffline, P1-Coach-confirm): one thread in dark and light (this suite runs once per
 // platform), the one accent fill, no hue on the Coach, the send button, and the states.
 import { describe, expect, it, jest } from '@jest/globals';
@@ -16,7 +16,7 @@ import { HRV_CHART, REP_HR_CHART } from './fake';
 import { memoryItemsStore } from './memory';
 import { MemoryProvider, useMemory, type MemoryContext } from './MemoryProvider';
 import { MIN_TOUCH } from '../../ui/Button';
-import { threadRows, type CoachMessage, type Limit } from './model';
+import { threadRows, type CoachMessage } from './model';
 
 const os = Platform.OS;
 const EASIER = (FIXTURE as unknown as { cases: Record<string, Proposal> }).cases.easier;
@@ -31,22 +31,21 @@ const THREAD: CoachMessage[] = [
   { id: '5', role: 'user', text: 'Make it easier then.', status: 'sent', at: NOW - H },
   { id: '6', role: 'action', text: 'Make today easier: 3 × 2 km at threshold becomes Easy 6 km.', status: 'pending', at: NOW - H, request: { kind: 'easier' }, proposalId: EASIER.id },
 ];
-const FREE: Limit = { limit: 10, remaining: 7, reached: false };
 
 const SHORT_STARTERS = ['Why Back off?', 'How’s my week?', 'Move Sunday'];
 // The live server's starters (garmin_mcp/chat_pilot.py STARTERS): the longest is wider than a 360 dp screen on one line.
 const SERVER_STARTERS = ['How did this week go?', 'I’m short on time tomorrow, adjust', 'Move my long run to Saturday',
   'Am I recovered enough for a hard session today?', 'What’s on my plan this weekend?'];
 
-function draw({ messages = THREAD, limit = FREE, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS,
+function draw({ messages = THREAD, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS,
   showEarlier = false, authFailure = null as 'signedOut' | 'reconnect' | null, cards = { 6: { proposal: EASIER, canReview: true, batch: null } } as Record<string, CardState> } = {}) {
   const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'review', 'decline', 'inPlan', 'resend', 'showEarlier',
-    'limit', 'editMemory', 'retryLoad', 'endSearch', 'clearFilter'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
+    'editMemory', 'retryLoad', 'endSearch', 'clearFilter'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
   const latest = Object.entries(cards).filter(([, c]) => (!c.batch && c.canReview) || c.batch?.state === 'failed').map(([k]) => k).at(-1) ?? null;
   return render(
     <ThemeProvider>
       <CoachView rows={threadRows(messages, NOW, showEarlier)} empty={!messages.length} starters={starters}
-        limit={limit} offline={offline} streaming={streaming} context={null} searching={false} query="" onQuery={() => {}} filter={null}
+        offline={offline} streaming={streaming} context={null} searching={false} query="" onQuery={() => {}} filter={null}
         cards={cards} latestPending={latest} brand={brand} actions={actions} loadFailed={null} authFailure={authFailure} />
     </ThemeProvider>,
   ).then((u) => ({ ...u, actions }));
@@ -149,21 +148,19 @@ describe(`The Coach's states on ${os}`, () => {
     await fireEvent.press(screen.getByTestId('coach-send'));
     expect(actions.send).toHaveBeenCalledWith('How’s my week?', false);
     expect(screen.getByTestId('composer').props.value).toBe('');
-    expect(screen.getByTestId('coach-remaining')).toHaveTextContent('7 left today');
+    expect(screen.queryByTestId('coach-remaining')).toBeNull();
   });
   it('streaming: the reply so far, what the Coach is reading, chips and send off', async () => {
     await draw({ streaming: true, messages: [...THREAD, { id: 'local:0:reply', role: 'assistant', text: 'HRV has been under your range', status: 'streaming', at: NOW, working: 'Checking readiness' }] });
     expect(screen.getByTestId('streaming').props.accessibilityLabel).toBe('Checking readiness');
     expect(screen.getByTestId('chip-Why Back off?').props.accessibilityState).toEqual({ disabled: true });
   });
-  it('the limit: the banner opens the sheet; chips go; a proposed change can still be reviewed', async () => {
-    const { actions } = await draw({ limit: { limit: 10, remaining: 0, reached: true } });
-    expect(screen.queryByTestId('coach-chips')).toBeNull();
+  it('there is no message limit: no banner, no count under the composer, and chips stay while nothing is typed', async () => {
+    await draw();
+    expect(screen.queryByTestId('coach-limit')).toBeNull();
     expect(screen.queryByTestId('coach-remaining')).toBeNull();
-    await fireEvent.press(screen.getByTestId('coach-limit'));
-    expect(actions.limit).toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('button-Review 1 watch change'));
-    expect(actions.review).toHaveBeenCalled();
+    expect(screen.getByTestId('coach-chips')).toBeTruthy();
+    expect(screen.getByTestId('composer').props.editable).not.toBe(false);
   });
   it('offline: the banner says what still works; sending is off', async () => {
     await draw({ offline: true });

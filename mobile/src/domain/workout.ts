@@ -460,7 +460,6 @@ const STEP_LABELS: Record<StepType, string> = { warmup: 'Warm-up', cooldown: 'Co
 
 const g = (x: number) => String(Number(x.toPrecision(6)));
 
-// TODO(miles): a miles setting is later; today every distance is km.
 /** "1 km", "800 m", "10 min", "90 s", "2 min 30 s", "until lap". */
 export function amountWords(st: WorkoutStep): string {
   if (st.distance_meters != null) return st.distance_meters >= 1000 ? `${g(st.distance_meters / 1000)} km` : `${g(st.distance_meters)} m`;

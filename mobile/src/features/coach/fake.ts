@@ -18,7 +18,7 @@ import { sampleProposal } from '../sample/proposals';
 import { rawRuns, sampleRunOf } from '../sample/runs';
 import { sampleToday } from '../sample/today';
 import type { SessionType } from '../today/model';
-import { CoachLimitReached, type CoachApi, type SendBody, type ThreadAnswer } from './api';
+import { type CoachApi, type SendBody, type ThreadAnswer } from './api';
 import type { InlineChart, ServerMessage } from './model';
 import { ERROR_WORDS, type CoachEvent } from './sse';
 
@@ -127,7 +127,7 @@ export type FakeCoachOptions = {
   messages?: ServerMessage[];
   starters?: string[];
   /**
-   * What the next sends do, in order: 'offline' (never reached Daash), 'cap' (the 429), 'error' (the stream's
+   * What the next sends do, in order: 'offline' (never reached Daash), 'error' (the stream's
    * error event), 'drop' (the server stored the question and began the reply, then the connection dropped).
    */
   failures?: Failure[];
@@ -141,7 +141,7 @@ export type FakeCoachOptions = {
   efforts?: Efforts;
 };
 
-type Failure = 'offline' | 'cap' | 'error' | 'drop';
+type Failure = 'offline' | 'error' | 'drop';
 
 export class FakeCoach implements CoachApi {
   messages: ServerMessage[];
@@ -181,7 +181,6 @@ export class FakeCoach implements CoachApi {
     this.sent.push(body);
     const failure = this.failures.shift();
     if (failure === 'offline') throw new Offline();
-    if (failure === 'cap') throw new CoachLimitReached('That’s today’s limit of 10 messages. It resets at midnight.');
     const s = scriptFor(body, this.found);
     const userId = String(this.nextId++);
     const id = String(this.nextId++);

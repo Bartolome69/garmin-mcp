@@ -14,5 +14,5 @@ group "Kept on this phone, A copy of your plan and recent runs, so Daash opens o
 header "Export"
 group "Your runs, They’re in Garmin Connect, which exports them."
 header "Delete account"
-button "Delete account, Disconnects Garmin and deletes everything Daash keeps for you, crew included."
+button "Delete account, Disconnects Garmin and deletes everything Daash keeps for you."
 text "Daash is independent and not endorsed by any watch maker."
