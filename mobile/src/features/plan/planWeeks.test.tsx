@@ -23,7 +23,7 @@ import { FakeGarmin } from '../watch/transport';
 import { WatchProvider } from '../watch/WatchProvider';
 import { findSession, type PlanSession, type PlanVM, type PlanWeek } from './model';
 import { PlanProvider, usePlan, type PlanState } from './PlanProvider';
-import { mergeWeeks, weekFailure, type WeekFetcher } from './useWeeks';
+import { mergeWeeks, planKey, weekFailure, type WeekFetcher } from './useWeeks';
 import type { WeekReply } from './weekStore';
 
 beforeEach(() => { setSampleDataForTests(false); });
@@ -69,6 +69,7 @@ function Harness({ children, db = null }: { children: ReactNode; db?: Db | null 
   );
 }
 const KEY = 'plan:plain:free';
+const PLAN_KEY = planKey(vm.plan);
 
 async function mount(weekFetcher: WeekFetcher, opts: { db?: Db | null; fetcher?: () => Promise<PlanVM> } = {}) {
   const utils = await render(<Harness db={opts.db}><PlanProvider fetcher={opts.fetcher ?? (async () => vm)} weekFetcher={weekFetcher}><Probe /></PlanProvider></Harness>);
@@ -284,14 +285,14 @@ describe('when a week cannot be had', () => {
 });
 
 describe('the copy on the phone', () => {
-  it('is kept under the plan\'s own key, and draws at once next time, before the server has answered', async () => {
+  it('is kept under the plan\'s own key and the plan\'s identity, and draws at once next time, before the server has answered', async () => {
     const db = await migratedNodeDb();
     const first = controlled();
     const utils = await mount(first.fetcher, { db });
     await want(MON(19));
     await act(async () => { first.calls[0].ok(); });
     await flush();
-    const saved = await kv(db).get<{ data: { week: PlanWeek }; fetchedAt: number }>(`${KEY}:week:${MON(19)}`);
+    const saved = await kv(db).get<{ data: { week: PlanWeek }; fetchedAt: number }>(`${KEY}:${PLAN_KEY}:week:${MON(19)}`);
     expect(saved!.data.week.start).toBe(MON(19));
     await utils.unmount();
 
@@ -313,6 +314,92 @@ describe('the copy on the phone', () => {
     await want(MON(22));
     await act(async () => { calls[0].fail(new Offline()); });
     expect(view(MON(22))).toEqual({ kind: 'offline' });
+  });
+});
+
+describe('a plan that was replaced', () => {
+  const other = (): PlanVM => ({ ...vm, plan: { ...vm.plan!, id: 'other-plan' } });
+  const mountSwitchable = async (weekFetcher: WeekFetcher, opts: { db?: Db | null } = {}) => {
+    let current: PlanVM = vm;
+    const utils = await mount(weekFetcher, { ...opts, fetcher: async () => current });
+    return { utils, replace: async (next: PlanVM) => { current = next; await act(async () => { await state!.refresh(); }); await flush(); } };
+  };
+
+  it('keeps none of the old plan\'s weeks: not drawn, not merged, even when the new ones cannot be fetched', async () => {
+    const { calls, fetcher } = controlled();
+    const { replace } = await mountSwitchable(fetcher);
+    await want(MON(19));
+    await act(async () => { calls[0].ok(); });
+    const wed = addDays(MON(19), 2);
+    expect(findSession(state!.shown!, `${wed}-easy`)).not.toBeNull();
+    await replace(other());
+    expect(state!.data!.plan!.id).toBe('other-plan');
+    // Asked for again, and the answer is that the phone is offline: the week says so, and plan A's session is nowhere.
+    expect(calls.length).toBeGreaterThanOrEqual(2);
+    await act(async () => { calls[calls.length - 1].fail(new Offline()); });
+    expect(view(MON(19))).toEqual({ kind: 'offline' });
+    expect(findSession(state!.shown!, `${wed}-easy`)).toBeNull();
+  });
+
+  it('the same plan read again keeps its weeks drawn (stale) until they are asked for again', async () => {
+    const { calls, fetcher } = controlled();
+    const { replace } = await mountSwitchable(fetcher);
+    await want(MON(19));
+    await act(async () => { calls[0].ok(); });
+    await replace({ ...vm });
+    await act(async () => { calls[calls.length - 1].fail(new Offline()); });
+    expect(view(MON(19))).toMatchObject({ kind: 'week' });
+  });
+
+  it('a copy on the phone from another plan is never read back', async () => {
+    const db = await migratedNodeDb();
+    await kv(db).set(`${KEY}:${planKey(other().plan)}:week:${MON(19)}`, { data: { week: weekOf(MON(19)), apiStatus: 'ok' }, fetchedAt: 1 });
+    const { calls, fetcher } = controlled();
+    await mount(fetcher, { db });
+    await want(MON(19));
+    // The copy of the other plan is not under this plan's key: a skeleton, then the server's answer.
+    expect(view(MON(19))).toEqual({ kind: 'loading' });
+    await act(async () => { calls[0].ok(); });
+    expect(view(MON(19))).toMatchObject({ kind: 'week', stale: false });
+  });
+});
+
+describe('an older server, looked at again', () => {
+  it('one 404 is not for good: the next refresh of the plan asks again, and a server that now has the route is used', async () => {
+    const { calls, fetcher } = controlled();
+    await mount(fetcher);
+    await want(MON(19));
+    await act(async () => { calls[0].fail(new ApiError('Not found', 404, false)); });
+    expect(view(MON(19))).toEqual({ kind: 'unsupported' });
+    await act(async () => { await state!.refresh(); });
+    await flush();
+    await want(MON(19), true);
+    expect(calls.length).toBeGreaterThanOrEqual(2);
+    expect(state!.weekSlots.unsupported).toBe(false);
+    await act(async () => { calls[calls.length - 1].ok(); });
+    expect(view(MON(19))).toMatchObject({ kind: 'week' });
+  });
+});
+
+describe('a fast swipe', () => {
+  it('asks first for the week it ended on, and not at all for the weeks it crossed', async () => {
+    const { calls, fetcher } = controlled();
+    await mount(fetcher);
+    for (const n of [2, 5, 8, 11, 14]) await want(MON(n));
+    // Two calls are on their way (the first two weeks asked for); the rest wait.
+    expect(calls).toHaveLength(2);
+    await want(MON(22));
+    // The first of them ends: the next call is for week 22 (21 to 23), not for a week already passed.
+    await act(async () => { calls[0].ok(); });
+    await flush();
+    expect(calls).toHaveLength(3);
+    expect(calls[2].start).toBe(MON(21));
+    await act(async () => { calls[1].ok(); });
+    await flush();
+    await act(async () => { calls[2].ok(); });
+    await flush();
+    // Nothing for the weeks crossed was asked for afterwards.
+    expect(calls.map((c) => c.start)).toEqual([MON(1), MON(4), MON(21)]);
   });
 });
 

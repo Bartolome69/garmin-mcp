@@ -20,7 +20,7 @@ import type { Pending } from './PlanProvider';
 import type { WeekSlots } from './useWeeks';
 import type { SlotView } from './weekStore';
 import type { PlanSummary } from './summary';
-import { useAnnounce, useReduceMotion } from '../../ui/motion';
+import { announce, useReduceMotion } from '../../ui/motion';
 
 export type WeekActions = {
   open: (s: PlanSession) => void;
@@ -122,6 +122,17 @@ export function pagerMondays(weeks: PlanWeek[], model: PlanModel | null, wide: b
   return out;
 }
 
+export const NOT_YET = 'This week’s sessions aren’t available yet.';
+export const NOT_SHOWN = 'Sessions from this week aren’t shown.';
+/** What a screen reader is told when the week shown settles into a state (the visible words are the page's own). */
+export const STATE_WORDS: Partial<Record<SlotView['kind'] | 'loaded' | 'retrying', string>> = {
+  loaded: 'Week loaded.',
+  retrying: 'Loading this week.',
+  error: 'Couldn’t load this week. Retry is below.',
+  offline: 'You’re offline. This week isn’t saved on your phone yet.',
+  unsupported: 'This week isn’t available from this server yet.',
+};
+
 const ROW = 56;
 const PAGE_MIN = 7 * ROW;
 
@@ -129,7 +140,11 @@ const PAGE_MIN = 7 * ROW;
  * The page of a week that is not in the window and has no sessions to draw: seven skeleton rows while it loads (never a blank),
  * and, when it cannot be had, what is true and the one thing to do. Never another week's sessions and never invented ones.
  */
-function StatePage({ view, width, onRetry, offscreen }: { view: Exclude<SlotView, { kind: 'week' }>; width: number; onRetry: () => void; offscreen: boolean }) {
+function StatePage({ view, width, onRetry, offscreen, past }: {
+  view: Exclude<SlotView, { kind: 'week' }>; width: number; onRetry: () => void; offscreen: boolean;
+  /** The week is before this one: its sessions will not arrive later, so the words do not say "yet". */
+  past: boolean;
+}) {
   const { colors } = useTheme();
   const hide = { importantForAccessibility: offscreen ? 'no-hide-descendants' : 'auto', accessibilityElementsHidden: offscreen } as const;
   if (view.kind === 'loading') {
@@ -148,12 +163,13 @@ function StatePage({ view, width, onRetry, offscreen }: { view: Exclude<SlotView
     offline: { id: 'week-offline', text: 'You’re offline. This week isn’t saved on your phone yet.', retry: 'Try again' },
     unsupported: { id: 'week-unavailable', text: 'This week isn’t available from this server yet.', retry: null },
     outside: { id: 'week-outside', text: 'Nothing is planned this week.', retry: null },
-    not_read: { id: 'week-not-read', text: 'This week’s sessions aren’t available yet.', retry: null },
+    not_read: { id: 'week-not-read', text: past ? NOT_SHOWN : NOT_YET, retry: null },
   }[view.kind];
   return (
     <View testID={words.id} {...hide} style={{ width, paddingHorizontal: 16, minHeight: PAGE_MIN, justifyContent: 'center', gap: 12 }}>
       <View style={{ padding: 16, gap: 12, borderRadius: 12, backgroundColor: colors.surface }}>
-        <Text variant="body" accessibilityLiveRegion="polite">{words.text}</Text>
+        {/* No live region: a change of state is said by WeekView's announce (iOS has none, and TalkBack would say it twice). */}
+        <Text variant="body">{words.text}</Text>
         {words.retry ? <Button testID="week-retry" label={words.retry} onPress={onRetry} /> : null}
       </View>
     </View>
@@ -228,9 +244,25 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
   // The header never waits for the week's sessions: its title and number are the plan model's, the same as Block's.
   const head = weekHeading(model, monday, vm.currentWeek, week?.title ?? '');
   const summary = week ? week.summary : pendingSummary(model, monday);
-  // A swipe changes what the header means (the week, "Next week", the way back), so it is said when it
-  // changes, once, on both platforms: the title carries no live region of its own (TalkBack would say it twice).
-  useAnnounce(head.title ? `${spoken(head.title)}${head.relativeWord ? `. ${head.relativeWord}` : ''}` : null);
+  // A swipe changes what the header means (the week, "Next week", the way back), so it is said when it changes, once, on both
+  // platforms: the title carries no live region of its own (TalkBack would say it twice). The week shown settling (loaded, failed,
+  // offline, not on this server, looked at again) is said with it, as one announcement, for the week on screen only; loading says
+  // nothing by itself, the header was just announced.
+  const headerWords = head.title ? `${spoken(head.title)}${head.relativeWord ? `. ${head.relativeWord}` : ''}` : null;
+  const kind: SlotView['kind'] = week ? 'week' : slots ? slots.view(monday).kind : 'loading';
+  const said = useRef<{ monday: string; kind: SlotView['kind']; header: string | null } | null>(null);
+  useEffect(() => {
+    const before = said.current;
+    said.current = { monday, kind, header: headerWords };
+    if (!before) return;
+    const parts: string[] = [];
+    if (headerWords && headerWords !== before.header) parts.push(headerWords);
+    const same = before.monday === monday;
+    if (same && kind === 'week' && before.kind === 'loading') parts.push(STATE_WORDS.loaded!);
+    else if (same && kind === 'loading' && (before.kind === 'error' || before.kind === 'offline')) parts.push(STATE_WORDS.retrying!);
+    else if ((!same || kind !== before.kind) && kind !== 'week' && kind !== 'loading' && STATE_WORDS[kind]) parts.push(STATE_WORDS[kind]!);
+    if (parts.length) announce(parts.join(' '));
+  }, [monday, kind, headerWords]);
   if (!head.title && !week) return null;
   return (
     <View testID="week" style={{ gap: 8 }}>
@@ -288,7 +320,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
           if (w) return <WeekPage week={w} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} />;
           const v = slots ? slots.view(item) : ({ kind: 'loading' } as const);
           if (v.kind === 'week') return <WeekPage week={v.week} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} />;
-          return <StatePage view={v} width={width} offscreen={offscreen} onRetry={() => slots?.retry(item)} />;
+          return <StatePage view={v} width={width} offscreen={offscreen} past={item < vm.currentWeek} onRetry={() => slots?.retry(item)} />;
         }}
         accessibilityLabel="Weeks"
       />

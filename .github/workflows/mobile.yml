@@ -70,7 +70,7 @@ jobs:
           EXPO_OFFLINE: "1"
           CI: "1"
         run: npx expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/expo-export"
-      - name: Layout at 390x844 (Today above the fold, the week and a 10-rep session fit) and at 360 (the Week header and Block for a 12-, 20- and 25-week plan)
+      - name: Layout at 390x844 (Today above the fold, the week and a 10-rep session fit) and at 360 (the Week header and Block for a 12-, 20-, 25- and 26-week plan, a Garmin plan with no phase, and a far week loading, failed, offline and from an older server)
         working-directory: mobile
         env:
           EXPO_OFFLINE: "1"

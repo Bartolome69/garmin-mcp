@@ -549,8 +549,11 @@ def week_route_checks(client: TestClient, auth: dict) -> None:
     check("the plan object says whose plan it is, and the window's weeks say they are 'ok'",
           one["source"] == "daash" and [w["status"] for w in plan["weeks"]] == ["ok"] * 5 and len(plan["weeks"]) == 5)
     far = (MONDAY + timedelta(weeks=12)).isoformat()
+    opened = len(posted("app_viewed"))
     r = client.get(f"/app/api/v1/plan/week?start={far}&count=2", headers=auth)
     got = r.json()
+    check("a week swiped to is not a Plan screen opened: no app_viewed for it (the load-time metric stays the screen's own)",
+          r.status_code == 200 and len(posted("app_viewed")) == opened)
     check("a week outside the window is asked for by its Monday: two weeks, each as the Plan tab draws a week",
           r.status_code == 200 and got["requested"] == [far, (MONDAY + timedelta(weeks=13)).isoformat()]
           and [w["start"] for w in got["weeks"]] == got["requested"] and got["currentWeek"] == MONDAY.isoformat()

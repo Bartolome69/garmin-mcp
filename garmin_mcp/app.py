@@ -2776,7 +2776,8 @@ def _safe(handler):
             _track("app_failed", {"screen": screen, "layout": _layout(request)})
             return _json({"error": "Daash couldn't load this just now. Try again in a moment."}, 500)
         # A screen fetched ahead of a tap (the app warms the other tabs) isn't one opened.
-        polled = request.url.path.endswith(("/build/send", "/race-prompt")) or "/not100/" in request.url.path
+        # /plan/week is a week swiped to, or fetched for the one beside it: Plan was opened once, by /plan.
+        polled = request.url.path.endswith(("/build/send", "/race-prompt", "/plan/week")) or "/not100/" in request.url.path
         if request.method == "GET" and request.headers.get("x-daash-ahead") != "1" and not polled:
             # How long the screen waited for Daash, and on its own thread: the
             # account lookups are reads a screen shouldn't wait for.

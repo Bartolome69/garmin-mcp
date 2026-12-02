@@ -13,8 +13,11 @@
 //   seq     each request has a number; a reply is kept only when it carries the slot's latest one, so
 //           an older answer for week 8 can never overwrite a newer one, and a late reply for week 8
 //           can never touch week 9.
+//   planId  which plan the held weeks belong to: when the plan was replaced (another id, start or length) every
+//           held week is dropped, not kept as stale, so no week of the old plan is drawn under the new one.
 //   support whether this server has the route at all: a 404 means an older server, and then no more
-//           requests are made and a week that is not held says so.
+//           requests are made and a week that is not held says so. A refresh of the plan forgets the answer
+//           (a server that was upgraded, or one 404 from a proxy, is looked at again with the next request).
 import { addDays } from '../../domain/format';
 import type { PlanWeek, WeekStatus } from './model';
 
@@ -39,6 +42,8 @@ export type Slot = {
 };
 
 export type WeekState = {
+  /** The plan the slots belong to (planKey), null when there is none yet. */
+  planId: string | null;
   epoch: number;
   support: 'unknown' | 'yes' | 'no';
   slots: Record<string, Slot>;
@@ -50,10 +55,10 @@ export type WeekAction =
   | { type: 'failure'; start: string; seq: number; epoch: number; kind: WeekFailure; at: number }
   | { type: 'hydrate'; start: string; week: PlanWeek; apiStatus: WeekStatus; fetchedAt: number }
   | { type: 'retry'; start: string }
-  | { type: 'reset' }
+  | { type: 'reset'; planId?: string | null }
   | { type: 'support'; support: WeekState['support'] };
 
-export const initialWeeks = (): WeekState => ({ epoch: 0, support: 'unknown', slots: {} });
+export const initialWeeks = (planId: string | null = null): WeekState => ({ planId, epoch: 0, support: 'unknown', slots: {} });
 
 const blank = (epoch: number): Slot => ({ status: 'idle', stale: false, busy: false, seq: 0, epoch });
 
@@ -88,12 +93,18 @@ export function weekReducer(state: WeekState, a: WeekAction): WeekState {
       return { ...state, slots: { ...state.slots, [a.start]: { ...slot, status: slot.week ? slot.status : 'idle', failedAt: undefined } } };
     }
     case 'reset': {
-      // Everything in doubt: replies on their way are dropped (their epoch is old), held weeks stay and are stale, the rest start over.
+      // Everything in doubt: replies on their way are dropped (their epoch is old). Another plan: nothing held is its,
+      // so every slot starts over. The same plan: held weeks stay drawn as stale and are asked for again, the rest start over.
+      // Either way the server's answer about the route is forgotten, so an upgraded server is picked up without a restart.
+      const planId = a.planId === undefined ? state.planId : a.planId;
+      const replaced = planId !== state.planId;
       const slots: Record<string, Slot> = {};
-      for (const [start, slot] of Object.entries(state.slots)) {
-        slots[start] = { ...slot, busy: false, stale: !!slot.week, status: slot.week ? 'ready' : 'idle', epoch: state.epoch + 1, failedAt: undefined };
+      if (!replaced) {
+        for (const [start, slot] of Object.entries(state.slots)) {
+          slots[start] = { ...slot, busy: false, stale: !!slot.week, status: slot.week ? 'ready' : 'idle', epoch: state.epoch + 1, failedAt: undefined };
+        }
       }
-      return { ...state, epoch: state.epoch + 1, slots };
+      return { planId, epoch: state.epoch + 1, support: 'unknown', slots };
     }
     case 'support':
       return { ...state, support: a.support };

@@ -413,7 +413,7 @@ describe(`an older server on Block, on ${os}`, () => {
     if (km) expect(row).toHaveTextContent(km, { exact: false }); else expect(row).not.toHaveTextContent(/km\/week/);
     expect(row).toHaveTextContent('Race week is week 25, Sun 25 Apr.', { exact: false });
     expect(row).toHaveTextContent('Now', { exact: false });
-    expect(row.props.accessibilityLabel).toBe(`Plan from Garmin Coach. Weeks 1 to 25, 2 Nov to 25 Apr. ${km ? `${km.replace('km/week', 'kilometres a week')}. ` : ''}Race week is week 25, Sun 25 Apr. This is your current phase.`);
+    expect(row.props.accessibilityLabel).toBe(`Plan from Garmin Coach. Weeks 1 to 25, 2 Nov to 25 Apr. ${km ? `${km.replace('km/week', 'kilometres a week')}. ` : ''}Race week is week 25, Sun 25 Apr. You are in week 12.`);
     // The row's swatch is the timeline's own tone for a week with no phase, so it keys to the bars.
     expect(style(byId(toJSON(), 'phase-0-swatch')[0]).backgroundColor).toBe(colors.dark.muted);
     // No purpose line, no peak: nothing here is made up.
@@ -437,7 +437,7 @@ describe(`an older server on Block, on ${os}`, () => {
     const before = { ...GARMIN_PLANS.read, currentWeek: 0 };
     await drawBlock(before, planVM(before).block, 'dark', '2026-10-30');
     expect(screen.getByTestId('phase-0')).not.toHaveTextContent('Now', { exact: false });
-    expect(screen.getByTestId('phase-0').props.accessibilityLabel).not.toContain('current phase');
+    expect(screen.getByTestId('phase-0').props.accessibilityLabel).not.toContain('You are in week');
     expect(screen.queryByTestId('phase-0-now')).toBeNull();
   });
 

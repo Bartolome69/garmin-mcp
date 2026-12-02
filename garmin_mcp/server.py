@@ -50,6 +50,7 @@ from .formatting import (
 )
 from . import analytics, conditions, crews, easy_check, strength, cycling, official, official_data, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
 from . import garmin_cache
+from . import plan_builder
 from . import matching
 from . import clock, day_ranges, tools_v2
 from . import gate as gate_mod
@@ -712,7 +713,7 @@ OFFICIAL_DESCRIPTIONS = {
         "Garmin. The result is the new block drawn as an interactive plan card.\n\n"
         "Args:\n"
         "  goal: What the block is for, e.g. \"Half marathon, 1:40, 15 November\".\n"
-        "  sessions: One per session, any order, at most 150: \"date\" (YYYY-MM-DD, today to 30 "
+        "  sessions: One per session, any order, at most 170: \"date\" (YYYY-MM-DD, today to 30 "
         "weeks out), \"name\" (short, as on the watch: \"Long run 18k\"), \"steps\" (as for a "
         "single workout), and optional \"sport\" (running by default; \"cycling\", \"swimming\" "
         "or \"strength\" too, for a triathlon block or a runner's gym days), \"description\", "
@@ -3736,7 +3737,11 @@ async def get_profile() -> dict[str, Any]:
 
 # How far the calendar is read to find a plan. Plans are capped at 30 weeks
 # ahead when created, so this always covers one that is still running.
-PLAN_SCAN_BACK = timedelta(weeks=16)
+# Back, it reaches as far as the longest plan Daash makes (plan_builder.MAX_WEEKS, 26), so a plan's
+# first session is always inside the read and "week 20 of 25" counts from the plan's real week 1,
+# whatever week it is now. A plan longer than that (one made elsewhere) is counted from the first
+# week read. The read is the calendar's months only: they are kept, and nothing else grows with it.
+PLAN_SCAN_BACK = timedelta(weeks=plan_builder.MAX_WEEKS)
 PLAN_SCAN_AHEAD = timedelta(weeks=training_plan.MAX_WEEKS_AHEAD + 1)
 # Past sessions whose planned length is looked up for matching; beyond this a
 # session counts on existence alone, which is the matcher's fallback anyway.
@@ -3974,7 +3979,7 @@ async def create_plan(
             card bands the weeks by it. A strength session has "exercises"
             (as for create_strength_workout), not "steps"; "optional": true
             if skipping it isn't missing it. Rest days are days with no
-            session. At most 150.
+            session. At most 170.
         label: 2 or 3 letters or digits for the plan code, short because it
             ends every workout name: "HM", "10K", "MAR", "B1" for a base
             block. From the goal when omitted.

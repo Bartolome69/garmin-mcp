@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Screenshots of Plan · Week (this week, next week, three weeks on, and a far week in the states it can be in) and
-// Plan · Block (the 12-, 20-, 25- and 26-week sample plans and a Garmin plan with no phase) from a web export of the app
+// Plan · Block (the 12-, 20-, 25- and 26-week sample plans, a Garmin plan with no phase, and London on its Saturday) from a web export of the app
 // in fixture mode, for a pull request's before and after. Same method for both sides: build each commit
 // from a `git archive` copy, run this against each export with its prefix.
 //
 // The page's date is pinned (pin-day.js: Fri 22 Jan 2027, Europe/London), so the same weeks are shown on
 // any day. Dark theme, device scale 2. Week at 390x844. Block at 390 and at 360 wide (the narrow phone,
 // written as `<prefix>-block-20-360.png`), in a 1280 px tall window so the whole tab is on one image.
-// These are web exports with sample data (the browser's system font): not an Android device or an iPhone.
+// These are web exports with sample data (the browser's system font): not an Android device or an iPhone. The "Plan" title is
+// clipped by the tab pills in every web shot: an artifact of the web export's header, not of the app.
 // The web build draws the Android layout (the FAB); the iOS button is covered by the Jest tests.
 //
 //   EXPO_PUBLIC_DAASH_FIXTURE=1 npx expo export --platform web --output-dir /tmp/web
@@ -76,6 +77,8 @@ const click = (page, id) => page.locator(`[data-testid="${id}"]`).first().dispat
   if (!process.env.NO_WEEKS_12) blocks.push(['block-12', '/plan?weeks=12', '2027-03-05']);
   // Builds with the round 2 switches: the longest plan (26 weeks), and a Garmin-led plan whose workouts name no phase.
   if (!process.env.NO_ROUND2) blocks.push(['block-26', '/plan?weeks=26', '2027-01-22'], ['block-garmin-no-phase', '/plan?plan=garmin&weeks=25', '2027-01-22']);
+  // London 2027 on its Saturday (24 Apr, the two-day edition): the race day printed is the Saturday, with the same race week.
+  if (!process.env.NO_ROUND2) blocks.push(['block-saturday', '/plan?weeks=25&race=sat', '2027-01-22']);
   for (const [name, url, day] of blocks) {
     // The page scrolls inside its own container, so a full-page capture does not reach past the screen: Block is
     // shot in a tall window (the whole tab on one image, down to Change the plan), 390 wide and 360 wide.

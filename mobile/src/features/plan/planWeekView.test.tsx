@@ -126,6 +126,16 @@ describe('the page of a week that is not here', () => {
     expect(screen.queryByTestId(/^open-/)).toBeNull();
   });
 
+  it('a week that has gone by and was not read does not say "yet": its sessions will not arrive', async () => {
+    await draw(MON(5), slotsOf({ kind: 'not_read' }));
+    expect(screen.getAllByText('Sessions from this week aren’t shown.').length).toBeGreaterThan(0);
+    expect(screen.queryByText('This week’s sessions aren’t available yet.')).toBeNull();
+    await screen.unmount();
+    await draw(MON(19), slotsOf({ kind: 'not_read' }));
+    expect(screen.getAllByText('This week’s sessions aren’t available yet.').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Sessions from this week aren’t shown.')).toBeNull();
+  });
+
   it('error and offline have a Retry that asks again; an older server and the weeks with nothing have none', async () => {
     const slots = slotsOf({ kind: 'error' });
     await draw(MON(19), slots);
@@ -223,6 +233,44 @@ describe('across the whole block', () => {
     const pages = screen.getAllByTestId('week-loading', { includeHiddenElements: true });
     expect(pages.filter((p) => !p.props.accessibilityElementsHidden)).toHaveLength(1);
     expect(pages.filter((p) => p.props.importantForAccessibility === 'no-hide-descendants').length).toBe(pages.length - 1);
+    say.mockRestore();
+  });
+
+  it('says a week that settles out loud, once: loaded, failed, offline, not on this server, and looked at again', async () => {
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    say.mockClear();
+    const view = (slots: WeekSlots) => <Pager start={MON(19)} slots={slots} />;
+    const { rerender } = await render(view(slotsOf({ kind: 'loading' })));
+    expect(say).not.toHaveBeenCalled();
+    await rerender(view(slotsOf({ kind: 'error' })));
+    expect(say).toHaveBeenCalledTimes(1);
+    expect(say).toHaveBeenLastCalledWith('Couldn’t load this week. Retry is below.');
+    // The same state drawn again says nothing more.
+    await rerender(view(slotsOf({ kind: 'error' })));
+    expect(say).toHaveBeenCalledTimes(1);
+    await rerender(view(slotsOf({ kind: 'loading' })));
+    expect(say).toHaveBeenLastCalledWith('Loading this week.');
+    await rerender(view(slotsOf({ kind: 'offline' })));
+    expect(say).toHaveBeenLastCalledWith('You’re offline. This week isn’t saved on your phone yet.');
+    await rerender(view(slotsOf({ kind: 'loading' })));
+    await rerender(view(slotsOf({ kind: 'week', week: { ...vm.weeks[0], start: MON(19) }, apiStatus: 'ok', stale: false })));
+    expect(say).toHaveBeenLastCalledWith('Week loaded.');
+    const before = say.mock.calls.length;
+    await rerender(view(slotsOf({ kind: 'unsupported' })));
+    expect(say).toHaveBeenLastCalledWith('This week isn’t available from this server yet.');
+    expect(say.mock.calls.length).toBe(before + 1);
+    say.mockRestore();
+  });
+
+  it('swiping onto a week that has already failed says the header and the failure in one announcement, and no state text is a live region', async () => {
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    say.mockClear();
+    await draw(MON(19), slotsOf((m) => (m === MON(20) ? { kind: 'error' } : { kind: 'loading' })));
+    await fireEvent.press(screen.getByTestId('week-next'));
+    expect(say).toHaveBeenCalledTimes(1);
+    expect(say).toHaveBeenLastCalledWith('Week 20 of 26, Peak Couldn’t load this week. Retry is below.');
+    const text = screen.getAllByText('Couldn’t load this week.')[0];
+    expect(text.props.accessibilityLiveRegion).toBeUndefined();
     say.mockRestore();
   });
 

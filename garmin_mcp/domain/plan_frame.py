@@ -255,9 +255,10 @@ def season_of(plan: Mapping[str, Any]) -> dict[str, Any] | None:
                            race_day((goal or {}).get("date")), first) if d)
     first_monday = first - timedelta(days=first.weekday())
     total = ((last - timedelta(days=last.weekday())) - first_monday).days // 7 + 1
-    # The calendar read reaches only so far back, so a plan well under way can look as if it began at the
-    # first week read. The plan's own phase line names its real start: when that is earlier, the plan
-    # begins there, so "week 20 of 25" is not "week 12 of 17" on any surface (the PWA's headline and week
+    # The calendar is read back as far as the longest plan Daash makes (server.PLAN_SCAN_BACK, 26 weeks), so for
+    # those the first session read is the plan's own first. A plan made elsewhere that began earlier than that
+    # can look as if it began at the first week read; its phase line, when it has one, names its real start:
+    # when that is earlier, the plan begins there, so "week 20 of 25" is not "week 12 of 17" on any surface (the PWA's headline and week
     # titles count from here too, and from_garmin builds the same frame).
     own = race_day((plan.get("phase_map") or {}).get("starts"))
     if own and monday_of(own) < first_monday and (first_monday - monday_of(own)).days // 7 <= MAX_EARLIER:
@@ -346,15 +347,15 @@ def from_garmin(raw_plan: Mapping[str, Any], season: Mapping[str, Any] | None = 
     plan whose workouts name no phase has none: every week's phase is None.
     Distances come from each week's planned_km, None where the week was not read (never guessed).
     The frame starts at the first week read, or at the plan's own start when its phase line names an
-    earlier one (the calendar read reaches back only so far).
+    earlier one (the calendar read reaches back 26 weeks, the longest plan Daash makes).
     """
     season = season or season_of(raw_plan)
     if not season:
         return None
     m, first = int(season["total"]), season["first_monday"]
-    # The calendar read reaches only so far back, so a plan well under way can look as if it began at the
-    # first week read. The plan's own phase line names its real start: when that is earlier, the frame
-    # begins there, so "week 20 of 25" is not "week 12 of 17".
+    # The calendar is read back 26 weeks (server.PLAN_SCAN_BACK), so a plan Daash made always has its first week
+    # read; one made elsewhere that is longer is counted from the first week read unless its phase line names an
+    # earlier start, and then the frame begins there, so "week 20 of 25" is not "week 12 of 17".
     own = race_day((raw_plan.get("phase_map") or {}).get("starts"))
     if own and monday_of(own) < first and (first - monday_of(own)).days // 7 <= MAX_EARLIER:
         m += (first - monday_of(own)).days // 7

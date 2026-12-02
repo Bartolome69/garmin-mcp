@@ -91,14 +91,28 @@ def synthetic_25() -> plan_frame.PlanFrame:
     return frame
 
 
+def synthetic_26() -> plan_frame.PlanFrame:
+    """The same plan one week longer: Mon 26 Oct 2026 to Sun 25 Apr 2027, 26 weeks, Base 8, Build 9, Peak 6, Taper 3."""
+    phases = ["Base"] * 8 + ["Build"] * 9 + ["Peak"] * 6 + ["Taper"] * 3
+    km = [40 + round(i * 58 / 22) if (i + 1) % 4 else 40 + round(i * 58 / 22) - 12 for i in range(23)] + [74, 59, 50]
+    km[22] = 98
+    return plan_frame.build_frame(start=date(2026, 10, 26), phases=phases, km=km, race_date=RACE)
+
+
+SCAN_WEEKS = 26     # server.PLAN_SCAN_BACK: how far back the calendar is read to find a plan
+
+
 def raw_garmin_plan(today: date, *, ahead: int = 30, behind: int = 16, with_map: bool = False,
-                    session_phase: bool = True, unread_after: int | None = None) -> dict:
+                    session_phase: bool = True, unread_after: int | None = None,
+                    truth: plan_frame.PlanFrame | None = None, scan: int = SCAN_WEEKS) -> dict:
     """get_plan's answer for the 25-week plan (Mon 2 Nov 2026 to Sun 25 Apr 2027), as the calendar gives it:
-    only the weeks within `behind` and `ahead` weeks of today hold sessions; the bands, week numbers and the
-    block's start are counted from the first of them. `unread_after`: from that plan week on, workouts not
-    read, so no distance."""
-    truth = synthetic_25()
-    first, last = max(1, truth.number(today) - behind), min(25, truth.number(today) + ahead)
+    only the weeks within `behind` and `ahead` weeks of today hold sessions; the bands and week numbers are counted
+    from the first of them. The block's start (current_plan.starts) is the first session within `scan` weeks of
+    today, the calendar's reach (server.PLAN_SCAN_BACK), however many weeks the sessions listed cover. `unread_after`:
+    from that plan week on, workouts not read, so no distance. `truth`: another plan to serve (26 weeks, say)."""
+    truth = truth or synthetic_25()
+    race = truth.race_date
+    first, last = max(1, truth.number(today) - behind), min(truth.total, truth.number(today) + ahead)
     window_one = truth.week(first).monday
     weeks, sid = [], 1000
     for n in range(first, last + 1):
@@ -117,11 +131,13 @@ def raw_garmin_plan(today: date, *, ahead: int = 30, behind: int = 16, with_map:
         weeks.append(week)
     bands = training_plan.phase_spans([{**w, "sessions": [s for s in w["sessions"]]} for w in weeks])
     days = [s["date"] for w in weeks for s in w["sessions"]]
+    began = (truth.week(max(1, truth.number(today) - scan)).monday + timedelta(days=1)).isoformat()
+    began = min(began, min(days))
     raw = {"weeks": weeks, "phases": bands or [], "starts": min(days), "ends": max(days),
-           "current_plan": {"label": "LM", "name": "London Marathon build", "starts": min(days), "ends": max(days),
-                            "weeks_total": (monday(date.fromisoformat(max(days))) - monday(date.fromisoformat(min(days)))).days // 7 + 1,
-                            "week": truth.number(today) - first + 1},
-           "races": [{"name": "London Marathon", "date": RACE.isoformat(), "tier": "goal", "distance_km": 42.195}],
+           "current_plan": {"label": "LM", "name": "London Marathon build", "starts": began, "ends": max(days),
+                            "weeks_total": (monday(date.fromisoformat(max(days))) - monday(date.fromisoformat(began))).days // 7 + 1,
+                            "week": truth.number(today) - truth.number(date.fromisoformat(began)) + 1},
+           "races": [{"name": "London Marathon", "date": race.isoformat(), "tier": "goal", "distance_km": 42.195}],
            "source": "calendar"}
     if not bands:
         raw.pop("phases")
@@ -282,9 +298,10 @@ def garmin_checks() -> None:
     plain = plan_frame.from_garmin(cut, plan_frame.season_of(cut))
     named = raw_garmin_plan(late, with_map=True)
     whole = plan_frame.from_garmin(named, plan_frame.season_of(named))
-    check("late in a long plan, the plan's own phase line gives its real start: week 23 of 25, not week 17 of 19",
-          whole.start == truth.start and whole.total == 25 and whole.current(late) == 23 and plain.total < 25
-          and whole.week_label(23) == "Week 23 of 25 · Taper", f"{whole.total} {plain.total}")
+    check("late in a long plan, with or without the plan's own phase line: week 23 of 25, not week 17 of 19",
+          whole.start == truth.start and whole.total == 25 and whole.current(late) == 23 and plain.start == truth.start
+          and plain.total == 25 and plain.current(late) == 23 and whole.week_label(23) == "Week 23 of 25 · Taper",
+          f"{whole.total} {plain.total}")
     # No phase named anywhere: one neutral tone, no phases, no invented Taper.
     bare = raw_garmin_plan(date(2027, 1, 22), session_phase=False)
     nameless = plan_frame.from_garmin(bare, plan_frame.season_of(bare))
@@ -301,6 +318,47 @@ def garmin_checks() -> None:
     again = plan_frame.from_garmin(odd, plan_frame.season_of(odd))
     check("plans don't go back a phase: a Base session in a Peak week is not a Base week", again.week(21).phase != "Base"
           or truth.week(21).phase == "Base")
+
+
+def long_plan_checks() -> None:
+    """A Garmin plan with no phase line, whatever week it is now: the calendar read reaches back as far as the
+    longest plan (26 weeks), so the plan's first session is always read and its week numbers and total are the
+    plan's, not the first week read's. Today in every week of a 25- and a 26-week plan, with phases named or not."""
+    for truth in (synthetic_25(), synthetic_26()):
+        m = truth.total
+        wrong = []
+        for n in range(1, m + 1):
+            today = truth.week(n).monday + timedelta(days=3)
+            for kw in ({"session_phase": False}, {"session_phase": False, "ahead": 4}, {}):
+                raw = raw_garmin_plan(today, truth=truth, **kw)
+                assert "phase_map" not in raw
+                season = plan_frame.season_of(raw)
+                frame = plan_frame.from_garmin(raw, season)
+                if (frame.start, frame.total, frame.current(today), frame.race_week, season["total"], season["first_monday"]) != (
+                        truth.start, m, n, m, m, truth.start):
+                    wrong.append((n, kw, str(frame.start), frame.total, frame.current(today)))
+                elif frame.week_label(n) != (f"Week {n} of {m} · Race week" if n == m else
+                                             f"Week {n} of {m}" + (f" · {frame.week(n).phase}" if frame.week(n).phase else "")):
+                    wrong.append((n, kw, frame.week_label(n)))
+        check(f"a {m}-week Garmin plan with no phase line, today in each of its weeks: week n of {m}, the plan's own start",
+              not wrong, str(wrong[:3]))
+    # The race week of the 25-week plan, as the app is told it: Block and Week say week 25 of 25.
+    truth = synthetic_25()
+    race_day_now = RACE - timedelta(days=3)
+    raw = raw_garmin_plan(race_day_now, session_phase=False)
+    plan = native.Plan(raw, None, PERSON, race_day_now)
+    out = payload_for(plan, race_day_now)
+    check("race week of a 25-week Garmin plan with no phase: Block says 25 weeks and week 25; the Week tab 'Week 25 of 25 · Race week'",
+          out["plan"]["weeks"] == 25 and out["plan"]["currentWeek"] == 25 and out["block"]["title"] == "25 weeks to London Marathon"
+          and out["block"]["now"].startswith("Week 25 of 25") and out["plan"]["start"] == truth.start.isoformat()
+          and [w["title"] for w in out["weeks"]][1] == "Week 25 of 25 · Race week", json.dumps(out["block"])[:200])
+    # The limit: a plan that began before the calendar read reaches (longer than 26 weeks, made elsewhere) is counted
+    # from the first week read, and has no phase line to say otherwise. Daash makes none longer than 26 weeks.
+    late = truth.week(23).monday + timedelta(days=3)
+    cut = raw_garmin_plan(late, session_phase=False, scan=16)
+    short = plan_frame.from_garmin(cut, plan_frame.season_of(cut))
+    check("the stated limit: a read that does not reach a plan's first session counts from the first week read",
+          short.total < 25 and short.start > truth.start)
 
 
 # -- one source --------------------------------------------------------------------------------------
@@ -960,6 +1018,7 @@ def cap_checks() -> None:
 def main() -> int:
     frame_checks()
     garmin_checks()
+    long_plan_checks()
     source_checks()
     no_phase_checks()
     cap_checks()

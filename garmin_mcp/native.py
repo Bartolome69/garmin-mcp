@@ -1510,13 +1510,16 @@ async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
 
 # -- one week at a time, asked for when it is swiped to --------------------------------------
 
+# How far back a week is "read" for its status. The server's calendar scan reaches further back (to find a plan's
+# first session, server.PLAN_SCAN_BACK), but a week's status was always judged from here, so it stays 16.
+SCAN_WEEKS_BACK = timedelta(weeks=16)
 WEEKS_PER_CALL = 4          # the most weeks one call returns
 WEEK_REACH = 200            # weeks either side of this one a week may be asked for
 
 
 def _scan(today: date) -> tuple[date, date]:
     """The first Monday and the last day of the Garmin calendar the plan read covers (server.PLAN_SCAN_*)."""
-    return _monday(today - server_mod.PLAN_SCAN_BACK), today + server_mod.PLAN_SCAN_AHEAD
+    return _monday(today - SCAN_WEEKS_BACK), today + server_mod.PLAN_SCAN_AHEAD
 
 
 def _week_status(plan: Plan, monday: date, today: date) -> str:

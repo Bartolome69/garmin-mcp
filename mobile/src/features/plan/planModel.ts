@@ -441,7 +441,7 @@ export function singlePhase(m: PlanModel): SinglePhase | null {
   const km = known ? kmWords(Math.min(...body.map((w) => w.km as number)), Math.max(...body.map((w) => w.km as number))) : null;
   const note = raceNote(m);
   const current = m.currentWeek > 0;
-  const spoken = [`${title}.`, `${[weeksWords, days].filter(Boolean).join(', ')}.`, km ? `${km.replace('km/week', 'kilometres a week')}.` : null, note, current ? 'This is your current phase.' : null].filter(Boolean).join(' ');
+  const spoken = [`${title}.`, `${[weeksWords, days].filter(Boolean).join(', ')}.`, km ? `${km.replace('km/week', 'kilometres a week')}.` : null, note, current ? `You are in week ${m.currentWeek}.` : null].filter(Boolean).join(' ');
   return { title, dates: [weeksWords, days].filter(Boolean).join(' · '), km, raceNote: note, spoken, current };
 }
 

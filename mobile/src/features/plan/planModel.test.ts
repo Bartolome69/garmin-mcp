@@ -358,7 +358,7 @@ describe.each([['every week read', GARMIN_PLANS.read, 'gnp'], ['the last six wee
     expect(row.km).toBe(key === 'gnp' ? '34 to 98 km/week' : null);
     expect(row.raceNote).toBe('Race week is week 25, Sun 25 Apr.');
     expect(row.current).toBe(true);
-    expect(row.spoken).toBe(`Plan from Garmin Coach. Weeks 1 to 25, 2 Nov to 25 Apr. ${key === 'gnp' ? '34 to 98 kilometres a week. ' : ''}Race week is week 25, Sun 25 Apr. This is your current phase.`);
+    expect(row.spoken).toBe(`Plan from Garmin Coach. Weeks 1 to 25, 2 Nov to 25 Apr. ${key === 'gnp' ? '34 to 98 kilometres a week. ' : ''}Race week is week 25, Sun 25 Apr. You are in week 12.`);
     expect(timelineSpoken(m)).toBe('Plan timeline, 25 weeks. You are in week 12. Race week is week 25.');
     expect(nowValue(m)).toBe('Week 12 of 25');
   });

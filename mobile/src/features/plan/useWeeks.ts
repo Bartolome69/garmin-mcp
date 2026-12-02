@@ -3,7 +3,9 @@
 // Sunday and a Monday needs it), reads a copy from the phone first, groups what is missing into
 // calls of up to four consecutive weeks, keeps at most two calls on their way, ignores replies that
 // are no longer wanted (a fetch cannot be cancelled, so a stale answer is dropped when it arrives),
-// and stops asking once the server has said it has no such route (an older server).
+// launches the calls nearest the week shown first and skips those for weeks the person has already swiped
+// past, drops every held week when the plan itself was replaced, and stops asking once the server has said it
+// has no such route (an older server), looking again after the plan is fetched again.
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 
 import { ApiError, Offline } from '../../api/errors';
@@ -13,6 +15,7 @@ import {
   checkReply, heldWeeks, initialWeeks, MAX_IN_FLIGHT, nearby, runsOf, slotView, wantsFetch, weekReducer,
   type SlotView, type WeekAction, type WeekFailure, type WeekReply,
 } from './weekStore';
+import { daysBetween } from '../../data/today';
 import { addDays } from '../../domain/format';
 
 /** What the provider hands the Plan tab: what each week outside the window says, and a way to ask for more. */
@@ -54,13 +57,24 @@ export function mergeWeeks(vm: PlanVM, extra: PlanWeek[]): PlanVM {
   return { ...vm, weeks: [...vm.weeks, ...add].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0)) };
 }
 
+/** Which plan a held week belongs to: its id, and where it starts and how long it is, so a plan replaced under the same label is another. */
+export function planKey(plan: { id?: string | null; start?: string | null; weeks?: number | null; raceDate?: string | null } | null | undefined): string | null {
+  if (!plan) return null;
+  return [plan.id ?? '', plan.start ?? '', plan.weeks ?? '', plan.raceDate ?? ''].join('|');
+}
+
+const weeksApart = (a: string, b: string): number => Math.abs(daysBetween(a, b)) / 7;
+
 export function useWeekSlots(i: {
   enabled: boolean; fetcher: WeekFetcher; store?: WeekStore; key: string; resetOn: unknown; now?: () => number;
+  /** The plan the weeks belong to (planKey): when it changes, nothing held is kept. */
+  planId?: string | null;
   /** A week the plan already holds (its own window): never asked for here. */
   inWindow?: (monday: string) => boolean;
 }): WeekSlots {
   const { key, resetOn } = i;
-  const [state, dispatch] = useReducer(weekReducer, undefined, initialWeeks);
+  const planId = i.planId ?? null;
+  const [state, dispatch] = useReducer(weekReducer, planId, initialWeeks);
   // The reducer is pure, so a copy kept in step lets the scheduler see its own latest actions before React has drawn them.
   const mirror = useRef(state);
   const apply = useCallback((a: WeekAction) => { mirror.current = weekReducer(mirror.current, a); dispatch(a); }, []);
@@ -75,8 +89,14 @@ export function useWeekSlots(i: {
 
   const pump = useCallback((): void => {
     while (calls.current < MAX_IN_FLIGHT && queue.current.length) {
+      // The call nearest the week shown goes first, and a week the person has already swiped past is not asked for
+      // (it is asked for again if they come back): a fast swipe does not leave the week it ends on waiting behind the ones it crossed.
+      const at = shown.current;
+      if (at) queue.current.sort((a, b) => weeksApart(a.start, at) - weeksApart(b.start, at));
       const run = queue.current.shift()!;
-      const mondays = Array.from({ length: run.count }, (_, k) => addDays(run.start, 7 * k)).filter((m) => !busy.current.has(m) && wantsFetch(mirror.current, m, clock()));
+      const wanted = at ? new Set(nearby(at)) : null;
+      const mondays = Array.from({ length: run.count }, (_, k) => addDays(run.start, 7 * k))
+        .filter((m) => (!wanted || wanted.has(m)) && !busy.current.has(m) && wantsFetch(mirror.current, m, clock()));
       if (!mondays.length) continue;
       void launch(mondays);
     }
@@ -156,9 +176,9 @@ export function useWeekSlots(i: {
     if (first.current) { first.current = false; return; }
     queue.current = [];
     busy.current.clear();
-    apply({ type: 'reset' });
+    apply({ type: 'reset', planId });
     if (shown.current) want(shown.current);
-  }, [key, resetOn, apply, want]);
+  }, [key, resetOn, planId, apply, want]);
 
   const view = useCallback((monday: string): SlotView => slotView(state, monday), [state]);
   const held = useMemo(() => heldWeeks(state), [state]);

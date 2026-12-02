@@ -91,6 +91,32 @@ describe('replies that are no longer wanted are dropped', () => {
   });
 });
 
+describe('a reset', () => {
+  const held = () => run({ type: 'request', start: W8, seq: 1, epoch: 0 }, ok(W8, 1));
+  it('with the same plan keeps the held weeks, stale, and forgets that the server lacked the route', () => {
+    const old = run({ type: 'request', start: W9, seq: 1, epoch: 0 }, { type: 'failure', start: W9, seq: 1, epoch: 0, kind: 'unsupported', at: 1 });
+    expect(old.support).toBe('no');
+    const again = weekReducer(old, { type: 'reset' });
+    expect(again.support).toBe('unknown');
+    expect(wantsFetch(again, W9, 5)).toBe(true);
+    expect(slotView(weekReducer(held(), { type: 'reset' }), W8)).toMatchObject({ kind: 'week', stale: true });
+  });
+  it('with another plan drops every held week, not marked stale but gone, and replies from before it', () => {
+    const a = weekReducer(initialWeeks('plan-a'), { type: 'request', start: W8, seq: 1, epoch: 0 });
+    const held = weekReducer(a, ok(W8, 1));
+    expect(slotView(held, W8)).toMatchObject({ kind: 'week' });
+    const b = weekReducer(held, { type: 'reset', planId: 'plan-b' });
+    expect(b.planId).toBe('plan-b');
+    expect(slotView(b, W8)).toEqual({ kind: 'loading' });
+    expect(heldWeeks(b)).toEqual([]);
+    // A reply that was on its way for plan A is dropped.
+    const late = weekReducer(weekReducer(b, { type: 'request', start: W9, seq: 2, epoch: 1 }), ok(W9, 2, 0));
+    expect(slotView(late, W9)).toEqual({ kind: 'loading' });
+    // The same plan again keeps them.
+    expect(slotView(weekReducer(held, { type: 'reset', planId: 'plan-a' }), W8)).toMatchObject({ kind: 'week', stale: true });
+  });
+});
+
 describe('failures', () => {
   it('say what went wrong for a week not held, and say nothing over a week that is held', () => {
     const offline = run({ type: 'request', start: W8, seq: 1, epoch: 0 }, { type: 'failure', start: W8, seq: 1, epoch: 0, kind: 'offline', at: 1 });

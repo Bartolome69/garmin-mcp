@@ -2474,6 +2474,31 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   distance only for the weeks read. `plan.source` (`garmin` | `daash`) says whose plan it is, for the words. What "Garmin-led"
   means today is a Daash-labelled block read from the Garmin calendar: a genuine untagged Garmin Coach calendar makes no
   plan at all (`frame` None, Block "No plan yet"), and detecting one is a new feature, not built.
+- **A Garmin plan's week numbers count from its real first week.** The calendar is scanned back as far as the longest plan
+  Daash makes (`server.PLAN_SCAN_BACK` = `plan_builder.MAX_WEEKS`, 26 weeks; it was 16), so the plan's first session is
+  always inside the read, with or without the plan's own phase line, and "week 20 of 25" is never "week 12 of 17" late in
+  a long plan. The scan only finds the plan and its start (calendar months, kept in the session's memory): the weeks'
+  sessions are still those of `get_plan`'s window, and a week's `status` is still judged from today minus 16 weeks
+  (`native.SCAN_WEEKS_BACK`). The limit: a plan made elsewhere that began more than 26 weeks before today is counted from
+  the first week read (its phase line, when it has one, still gives its start). Daash makes none that long.
+- **Weeks fetched on demand belong to one plan.** A held week (in memory and on the phone) is keyed by the plan's identity
+  (`planKey`: id, start, weeks, race date). When the plan is replaced every held week is dropped (not kept as stale), and a
+  copy on the phone from another plan is never read back. The same plan fetched again keeps its weeks drawn (stale) and asks
+  again. A refresh of the plan also forgets that the server lacked the route, so an upgraded server (or one 404 from a proxy)
+  is picked up without restarting the app. The calls nearest the week shown go first; a queued call for a week the person has
+  swiped past is dropped (it is asked for again if they come back). `/plan/week` is not counted as a Plan screen opened.
+- **The week shown settling is said out loud, once.** Loaded, failed, offline and "not on this server yet" are announced
+  (with the header when a swipe caused them) on both platforms; the state text carries no live region. A week gone by that
+  was not read says "Sessions from this week aren't shown.", a week to come "This week's sessions aren't available yet."
+- **Phase lengths are not monotone at every length.** Phases are rounded shares of the weeks (Taper first, then Peak and Build
+  rounded, Base the rest), so one more week can give one week less Base (marathon 24 to 25 weeks: Base 8 to 7, Build 8 to 9,
+  Peak 5 to 6). Every length tiles weeks 1 to M with Taper last, the peak inside Peak, and the Block header equal to the plan
+  object; the step in Base is cosmetic and left as it is (changing it would move the phases of plans up to 20 weeks).
+- **A very low weekly distance and a big-jump note.** A runner at 14 to 18 km a week gets "a big jump" from Daash's own plan
+  check in a plan of any length (12 and 20 weeks too), because every run has a least length (`week_target`'s "minimum" rule)
+  and the first growth week lands 5 km above the held one; 20 km a week crosses the same line at 22 weeks and more. Not a
+  new fault of the longer plans, and not changed here: smoothing it needs the builder to plan from the realised distance
+  of its weeks, which moves every low-mileage plan.
 - **km only.** `TODO(miles)` marks the server's km text (`app._km`, `native._km_words`); a miles setting is later
   (`docs/native-app/OPEN_QUESTIONS.md`).
 

@@ -14,7 +14,7 @@ import { useWatch } from '../watch/WatchProvider';
 import type { PlanVM } from './model';
 import { drop, withProposal, type DropResult, type Proposal } from './moves';
 import { planSource, weekSource } from './source';
-import { mergeWeeks, useWeekSlots, type WeekFetcher, type WeekSlots, type WeekStore } from './useWeeks';
+import { mergeWeeks, planKey, useWeekSlots, type WeekFetcher, type WeekSlots, type WeekStore } from './useWeeks';
 
 /** A drop that needs a decision: the back-to-back warning, or a refusal to say. */
 export type Pending = Extract<DropResult, { kind: 'warn' } | { kind: 'refused' }>;
@@ -57,15 +57,17 @@ export function PlanProvider({ children, fetcher, weekFetcher }: { children: Rea
   // draws and the server is asked again at once (data/resource.ts).
   const resource = useResource(source, store, undefined, { enabled: ready, key, foreground: true });
   const { refresh } = resource;
-  // Weeks outside the window, asked for on demand: held on the phone under the plan's own key, and asked for again whenever the plan was.
-  const weekStore = useMemo<WeekStore | undefined>(() => db ? {
-    load: (monday) => kv(db).get(`${key}:week:${monday}`),
-    save: (monday, value) => kv(db).set(`${key}:week:${monday}`, value),
-  } : undefined, [db, key]);
+  // Weeks outside the window, asked for on demand: held on the phone under the plan's own key and the plan's identity (a
+  // week of a plan that was replaced is never read back under the new one), and asked for again whenever the plan was.
+  const planId = planKey(resource.data?.plan);
+  const weekStore = useMemo<WeekStore | undefined>(() => db && planId ? {
+    load: (monday) => kv(db).get(`${key}:${planId}:week:${monday}`),
+    save: (monday, value) => kv(db).set(`${key}:${planId}:week:${monday}`, value),
+  } : undefined, [db, key, planId]);
   const weekFetch = useMemo(() => weekFetcher ?? weekSource(coach), [weekFetcher, coach]);
   const windowStarts = useMemo(() => new Set((resource.data?.weeks ?? []).map((w) => w.start)), [resource.data]);
   const inWindow = useCallback((monday: string) => windowStarts.has(monday), [windowStarts]);
-  const weekSlots = useWeekSlots({ enabled: ready && !!resource.data, fetcher: weekFetch, store: weekStore, key, resetOn: resource.fetchedAt, inWindow });
+  const weekSlots = useWeekSlots({ enabled: ready && !!resource.data, fetcher: weekFetch, store: weekStore, key, resetOn: resource.fetchedAt, inWindow, planId });
   // A plan made elsewhere (onboarding from "Create a plan"): fetch it rather than keep the empty one.
   useEffect(() => onPlanChanged(() => { refresh(); }), [refresh]);
   const watch = useWatch();

@@ -159,6 +159,10 @@ def length_checks() -> None:
     six = pb.create_args(_long_plan("marathon", 26, days=6), FIT, TODAY)["sessions"]
     check("26 weeks at six days is more than the old 150 sessions and inside the limit",
           150 < len(six) <= training_plan.MAX_SESSIONS, str(len(six)))
+    server_text = (ROOT / "garmin_mcp" / "server.py").read_text()
+    check("the MCP create_plan text states the same session limit as the validator, in both places",
+          server_text.count(f"at most {training_plan.MAX_SESSIONS}") == 1 and server_text.count(f"At most {training_plan.MAX_SESSIONS}.") == 1
+          and "at most 150" not in server_text and "At most 150." not in server_text)
     over = [{"date": "2026-11-20", "name": "x", "steps": []}] * (training_plan.MAX_SESSIONS + 1)
     try:
         training_plan.prepare("Goal, 3:30, 1 May", over, None, TODAY)

@@ -64,6 +64,23 @@ describe('the sample race: London, on its real date and weekday', () => {
       expect(race.date.slice(5, 7)).toBe('04');
     }
   });
+  it('Saturday 24 April 2027 on request (`?race=sat`, fixture mode): the same race week, the Saturday printed, nothing else moved', () => {
+    const loc = globalThis as { location?: { search?: string } };
+    const was = loc.location;
+    try {
+      const sunday = samplePlanVM('2027-01-22', false, false);
+      loc.location = { search: '?race=sat' };
+      const race = sampleRace('2026-11-30');
+      expect(race.date).toBe('2027-04-24');
+      expect(dayDate(race.date)).toBe('Sat 24 Apr');
+      const saturday = samplePlanVM('2027-01-22', false, false);
+      expect(saturday.plan).toMatchObject({ raceDate: '2027-04-24', raceDay: 'Sat 24 Apr', weeks: sunday.plan!.weeks, raceWeek: sunday.plan!.raceWeek, peakWeek: sunday.plan!.peakWeek });
+      expect(saturday.plan!.calendar).toEqual(sunday.plan!.calendar);
+      // After race day it is next year's, as ever.
+      expect(sampleRace('2027-04-26').date).toBe('2028-04-30');
+    } finally { loc.location = was; }
+    expect(sampleRace('2026-11-30').date).toBe('2027-04-25');
+  });
   it('the last Sunday of April', () => {
     expect([2026, 2027, 2028, 2029, 2030].map(lastSundayOfApril)).toEqual(['2026-04-26', '2027-04-25', '2028-04-30', '2029-04-29', '2030-04-28']);
   });

@@ -41,20 +41,23 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const ACCENT = { dark: 'rgb(255, 138, 61)', light: 'rgb(176, 79, 10)' };
 
 // rows: the legend's rows (4 phases, or 1 for a plan that names no phase); peak: the peak marks; race: the race day's line;
-// scale2: also at twice the text size (the 20-week and the no-phase plans, to keep the run short).
+// scale2: also at twice the text size (CSS zoom on the text, a stand-in for the phone's font scale: the real one is the
+// Jest 200% matrix). Every plan length has one, and the longest titles (the race weeks) do.
 const SUN = 'Race day · Sun 25 Apr';
 const CASES = [
   { name: '20 weeks, week 7', url: '/plan', day: '2027-01-22', weeks: 20, now: 7, title: 'Week 7 of 20 · Build', next: 'Week 8 of 20 · Build', scale2: true },
-  { name: '25 weeks, week 12', url: '/plan?weeks=25', day: '2027-01-22', weeks: 25, now: 12, title: 'Week 12 of 25 · Build', next: 'Week 13 of 25 · Build' },
-  { name: '12 weeks, week 5', url: '/plan?weeks=12', day: '2027-03-05', weeks: 12, now: 5, title: 'Week 5 of 12 · Build', next: 'Week 6 of 12 · Build' },
-  { name: '25 weeks, race week', url: '/plan?weeks=25', day: '2027-04-22', weeks: 25, now: 25, title: 'Week 25 of 25 · Race week', next: 'After your plan' },
+  { name: '25 weeks, week 12', url: '/plan?weeks=25', day: '2027-01-22', weeks: 25, now: 12, title: 'Week 12 of 25 · Build', next: 'Week 13 of 25 · Build', scale2: true },
+  { name: '12 weeks, week 5', url: '/plan?weeks=12', day: '2027-03-05', weeks: 12, now: 5, title: 'Week 5 of 12 · Build', next: 'Week 6 of 12 · Build', scale2: true },
+  { name: '25 weeks, race week', url: '/plan?weeks=25', day: '2027-04-22', weeks: 25, now: 25, title: 'Week 25 of 25 · Race week', next: 'After your plan', scale2: true },
   { name: '20 weeks, before week 1', url: '/plan', day: '2026-11-30', weeks: 20, now: 0, title: 'Before your plan', next: 'Week 1 of 20 · Base' },
   // The longest plan Daash makes: 26 weeks, this week (13) and the race week.
-  { name: '26 weeks, week 13', url: '/plan?weeks=26', day: '2027-01-22', weeks: 26, now: 13, title: 'Week 13 of 26 · Build', next: 'Week 14 of 26 · Build' },
-  { name: '26 weeks, race week', url: '/plan?weeks=26', day: '2027-04-22', weeks: 26, now: 26, title: 'Week 26 of 26 · Race week', next: 'After your plan' },
+  { name: '26 weeks, week 13', url: '/plan?weeks=26', day: '2027-01-22', weeks: 26, now: 13, title: 'Week 13 of 26 · Build', next: 'Week 14 of 26 · Build', scale2: true },
+  { name: '26 weeks, race week', url: '/plan?weeks=26', day: '2027-04-22', weeks: 26, now: 26, title: 'Week 26 of 26 · Race week', next: 'After your plan', scale2: true },
+  // London 2027 on its Saturday (24 Apr, the two-day edition): the race day printed is exactly the Saturday, in every zone.
+  { name: '25 weeks, Saturday race, week 12', shot: 'saturday', url: '/plan?weeks=25&race=sat', day: '2027-01-22', weeks: 25, now: 12, title: 'Week 12 of 25 · Build', next: 'Week 13 of 25 · Build', race: 'Race day · Sat 24 Apr' },
   // A Garmin-led plan whose workouts name no phase: the timeline as ever, one legend row, no peak. With every week read, and with the last six not.
   { name: 'Garmin plan with no phase, week 12', shot: 'garmin', url: '/plan?plan=garmin&weeks=25', day: '2027-01-22', weeks: 25, now: 12, title: 'Week 12 of 25', next: 'Week 13 of 25', rows: 1, peak: 0, scale2: true },
-  { name: 'Garmin plan with no phase, last weeks not read', shot: 'garmin-unread', url: '/plan?plan=garmin-unread&weeks=25', day: '2027-01-22', weeks: 25, now: 12, title: 'Week 12 of 25', next: 'Week 13 of 25', rows: 1, peak: 0 },
+  { name: 'Garmin plan with no phase, last weeks not read', shot: 'garmin-unread', url: '/plan?plan=garmin-unread&weeks=25', day: '2027-01-22', weeks: 25, now: 12, title: 'Week 12 of 25', next: 'Week 13 of 25', rows: 1, peak: 0, scale2: true },
 ];
 
 // The Week tab on a far week (week 19 of the 26-week plan, outside the window of five weeks) in each state its page can be in. The
