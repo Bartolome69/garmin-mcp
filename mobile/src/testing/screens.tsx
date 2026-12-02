@@ -130,6 +130,8 @@ export type ScreenCase = {
    * a destructive action: Clear conversation, Clear memory). Exactly one such fill at rest; screens without one have none.
    */
   primary?: 'accent' | 'danger';
+  /** The primary is a Coach action, so it is there only with the Coach on (Run Detail's Ask the coach). */
+  primaryWithCoach?: boolean;
   /** Only with the Coach on (the Coach tab's own screens). */
   coachOnly?: boolean;
   /** A part of the screen that isn't a route of its own: Plan's Block or Trends. */
@@ -175,9 +177,9 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Builder', route: '(tabs)/plan/builder', url: '/plan/builder', id: 'builder' },
   { name: 'Builder · intervals', route: '(tabs)/plan/builder', url: '/plan/builder?start=intervals', id: 'builder', primary: 'accent' },
   { name: 'Builder · edit', route: '(tabs)/plan/builder', url: `/plan/builder?id=${SAMPLE_IDS.today}`, id: 'builder', primary: 'accent' },
-  // Run Detail (rebuilt 1 Dec): Share this run is its primary, the one accent fill; Ask the coach is tonal.
-  { name: 'Post-run (Plan)', route: '(tabs)/plan/run/[id]', url: `/plan/run/${SAMPLE_IDS.runWed}`, id: 'run', primary: 'accent' },
-  { name: 'Post-run (Today)', route: '(tabs)/today/run/[id]', url: `/today/run/${SAMPLE_IDS.runThu}`, id: 'run', primary: 'accent' },
+  // Run Detail (restyle N03): Ask the coach is its one primary, the accent fill, with the Coach on; share is the header's small icon.
+  { name: 'Post-run (Plan)', route: '(tabs)/plan/run/[id]', url: `/plan/run/${SAMPLE_IDS.runWed}`, id: 'run', primary: 'accent', primaryWithCoach: true },
+  { name: 'Post-run (Today)', route: '(tabs)/today/run/[id]', url: `/today/run/${SAMPLE_IDS.runThu}`, id: 'run', primary: 'accent', primaryWithCoach: true },
   // The sample's COROS is live (no reconnect card), so You has no primary action.
   { name: 'You', route: '(tabs)/you/index', url: '/you', id: 'you' },
   { name: 'Connections', route: '(tabs)/you/connections', url: '/you/connections', id: 'connections' },
@@ -187,7 +189,7 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Request a device', route: '(tabs)/you/request', url: '/you/request', id: 'request-sheet', sheet: true },
   { name: 'Widgets setup', route: '(tabs)/you/widgets', url: '/you/widgets', id: 'widgets' },
   { name: 'Activities', route: '(tabs)/you/activities', url: '/you/activities', id: 'activities' },
-  { name: 'Post-run (You)', route: '(tabs)/you/run/[id]', url: `/you/run/${SAMPLE_IDS.runTue}`, id: 'run', primary: 'accent' },
+  { name: 'Post-run (You)', route: '(tabs)/you/run/[id]', url: `/you/run/${SAMPLE_IDS.runTue}`, id: 'run', primary: 'accent', primaryWithCoach: true },
   { name: 'Units and zones', route: '(tabs)/you/training', url: '/you/training', id: 'training' },
   { name: 'Notifications', route: '(tabs)/you/notifications', url: '/you/notifications', id: 'notifications' },
   { name: 'Privacy', route: '(tabs)/you/privacy', url: '/you/privacy', id: 'privacy' },

@@ -1,14 +1,30 @@
-// Run Detail as a screen in a tab's stack (Today's week strip, Plan's done rows, Activities). One
-// share affordance, in the body: "Share this run", the screen's primary action, sends the server's
-// one-line summary (and the run's share link). "Ask the coach" is there only with the Coach on and
-// opens the Coach with the run's question started and the run as its context.
+// Run Detail as a screen in a tab's stack (Today's week strip, Plan's done rows, Activities). Share is
+// the small icon at the top right (design brief: share is always a small icon button), shown only when
+// the server sent something to share: the run's one-line summary (and its share link). "Ask the coach",
+// the screen's one primary, is there only with the Coach on and opens the Coach with the run's
+// question started and the run as its context.
 import { Stack, useRouter } from 'expo-router';
 import { Platform, Share } from 'react-native';
 
 import { useFlags } from '../../flags/FlagsProvider';
+import { IconButton } from '../../ui/IconButton';
 import { LoadState } from '../../ui/StateViews';
+import type { RunDetail } from './model';
 import { RunView } from './RunView';
 import { useRun } from './useRun';
+
+/** What the share sheet gets: the server's line (or the run's name) and its link; iOS takes the link apart. */
+export function shareContent(detail: RunDetail, os: string = Platform.OS): { message: string; url?: string } {
+  const text = detail.share_text ?? detail.name;
+  return os === 'ios' && detail.share_url ? { message: text, url: detail.share_url }
+    : { message: [text, detail.share_url].filter(Boolean).join(' ') };
+}
+
+/** The header's share icon: only for a run the server sent a summary or link for. */
+export function ShareRunButton({ detail, onShare }: { detail?: RunDetail; onShare: () => void }) {
+  if (!detail || !(detail.share_text || detail.share_url)) return null;
+  return <IconButton testID="run-share" variant="small" icon="share" label="Share this run" onPress={onShare} />;
+}
 
 export function RunScreen({ id, fetcher }: { id: string; fetcher?: Parameters<typeof useRun>[1] }) {
   const { flags } = useFlags();
@@ -20,10 +36,7 @@ export function RunScreen({ id, fetcher }: { id: string; fetcher?: Parameters<ty
   const ask = flags.coach_enabled ? detail?.coach : undefined;
   const share = () => {
     if (!detail) return;
-    const text = detail.share_text ?? detail.name;
-    const content = Platform.OS === 'ios' && detail.share_url ? { message: text, url: detail.share_url }
-      : { message: [text, detail.share_url].filter(Boolean).join(' ') };
-    Share.share(content).catch(() => {});
+    Share.share(shareContent(detail)).catch(() => {});
   };
   const onAsk = () => {
     if (!detail || !ask) return;
@@ -33,8 +46,8 @@ export function RunScreen({ id, fetcher }: { id: string; fetcher?: Parameters<ty
   };
   return (
     <>
-      <Stack.Screen options={{ title: '' }} />
-      {res ? <RunView res={res} coach={!!ask} onShare={share} onAsk={onAsk} />
+      <Stack.Screen options={{ title: '', headerRight: detail && (detail.share_text || detail.share_url) ? () => <ShareRunButton detail={detail} onShare={share} /> : undefined }} />
+      {res ? <RunView res={res} coach={!!ask} onAsk={onAsk} />
         : <LoadState what="this run" failure={run.failure} provider={run.provider} error={run.error} onRetry={run.refresh} testID="run-missing" />}
     </>
   );

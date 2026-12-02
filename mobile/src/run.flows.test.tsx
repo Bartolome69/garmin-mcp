@@ -86,9 +86,10 @@ describe('10. From Plan', () => {
     expect(run.getByTestId('verdict')).toHaveTextContent('Hit all four reps on target. The last one drifted 7 bpm higher.');
     expect(run.getByLabelText('Rep 1, 1 km, target 3:45–3:55, pace 3:52 per km, 156 bpm')).toBeTruthy();
     expect(run.getByText('Counts as done')).toBeTruthy();
-    // Share is in the body, once: not also in the header. Coach off: nothing of the Coach's.
+    // Share is the header's small icon (RunScreen), never a button in the body. Coach off: nothing of
+    // the Coach's, so no primary on the screen.
     expect(screen.queryByTestId('share')).toBeNull();
-    expect(run.getByTestId('button-Share this run')).toBeTruthy();
+    expect(run.queryByTestId('button-Share this run')).toBeNull();
     expect(screen.queryByTestId('coach-ask')).toBeNull();
   });
 });
