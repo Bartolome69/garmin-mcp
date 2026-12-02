@@ -7,7 +7,7 @@ import path from 'path';
 import { act, cleanup, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { router, Stack } from 'expo-router';
 import type { ComponentType, ReactNode } from 'react';
-import { Dimensions, Platform } from 'react-native';
+import { Dimensions } from 'react-native';
 
 import { OnboardingStack } from '../app/onboarding/_layout';
 import { FakeCoach } from '../features/coach/fake';
@@ -249,11 +249,10 @@ export const STATE_SCREENS: ScreenCase[] = [
     } },
 ];
 
-/** Plan's Week / Block / Trends: the segmented control on iOS, tabs on Android. */
+/** Plan's Week / Block / Trends: the segmented control's tabs (the same on both platforms). */
 export async function selectPlanTab(t: 'Week' | 'Block' | 'Trends') {
-  const tabs = await screen.findByTestId('plan-tabs');
-  if (Platform.OS === 'ios') await fireEvent(tabs, 'valueChange', t);
-  else await fireEvent.press(screen.getByTestId(`plan-tab-${t}`));
+  await screen.findByTestId('plan-tabs');
+  await fireEvent.press(screen.getByTestId(`plan-tab-${t}`));
 }
 
 /** The skipped Wednesday intervals, staged: what the staged screens show. */

@@ -20,7 +20,7 @@ const EXPO_GO: (string | RegExp)[] = [
   'expo-updates', 'expo-web-browser', '@expo/metro-runtime',
   'react', 'react-dom', 'react-native', 'react-native-web',
   'react-native-svg', 'react-native-reanimated', 'react-native-worklets', 'react-native-gesture-handler',
-  'react-native-screens', 'react-native-safe-area-context', 'react-native-view-shot', '@react-native-segmented-control/segmented-control',
+  'react-native-screens', 'react-native-safe-area-context', 'react-native-view-shot',
 ];
 // Native modules the app's own code may ask for, always through requireOptionalNativeModule
 // with a fallback: the widget bridge (mobile/native/widgets, needs the App Store / Play build).

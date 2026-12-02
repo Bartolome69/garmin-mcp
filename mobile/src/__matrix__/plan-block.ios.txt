@@ -8,7 +8,9 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 header "Plan"
-tablist "Plan view" = Block (Week, Block, Trends)
+tab "Week"
+tab "Block" [selected]
+tab "Trends"
 header "20 weeks to London Marathon"
 text "Race day · Sun 25 Apr"
 image "Plan timeline, 20 weeks. Base weeks 1 to 6, Build weeks 7 to 13, Peak weeks 14 to 17, Taper weeks 18 to 20. You are in week 7, Build. Peak week is week 17. Race week is week 20."

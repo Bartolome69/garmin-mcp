@@ -121,9 +121,10 @@ describe.each(['dark'] as const)(`Plan · Week on ${os}, %s`, (scheme) => {
 
 describe(`Plan on ${os}: the platform's controls`, () => {
   if (os === 'ios') {
-    it('a segmented control for Week / Block / Trends, and "New workout" beside "Life happened"', async () => {
+    it('the design\'s segmented control for Week / Block / Trends, and "New workout" beside "Life happened"', async () => {
       const { a } = await draw(PERSONA_PLAN);
-      expect(screen.getByTestId('plan-tabs').props.values).toEqual(['Week', 'Block', 'Trends']);
+      expect(screen.getAllByRole('tab').map((t) => within(t).getByText(/./).props.children)).toEqual(['Week', 'Block', 'Trends']);
+      expect(screen.getByRole('tab', { selected: true })).toBe(screen.getByTestId('plan-tab-Week'));
       expect(screen.queryByTestId('fab-New workout')).toBeNull();
       await fireEvent.press(screen.getByTestId('button-New workout'));
       expect(a.newWorkout).toHaveBeenCalled();

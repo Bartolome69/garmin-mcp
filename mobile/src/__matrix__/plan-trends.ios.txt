@@ -8,7 +8,9 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 header "Plan"
-tablist "Plan view" = Trends (Week, Block, Trends)
+tab "Week"
+tab "Block"
+tab "Trends" [selected]
 header "Training load"
 text "Weekly load: what you ran, then what’s planned, against each week’s own band."
 image "Weekly training load against your target band: 4 weeks done, this week, and 5 planned. Every week is within the band or below it."

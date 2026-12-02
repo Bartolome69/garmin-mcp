@@ -43,7 +43,7 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
   const deciding = pending?.kind === 'warn' || !!proposalText;
   // The plan in one object, when the payload has it (an older server's doesn't).
   const plan = hasSummary(vm.plan) ? vm.plan : null;
-  const tabs = <PlanTabs value={tab} onChange={onTab} os={os} />;
+  const tabs = <PlanTabs value={tab} onChange={onTab} />;
   return (
     <View testID="plan" style={{ flex: 1, backgroundColor: colors.bg }}>
       {os !== 'ios' ? tabs : null}

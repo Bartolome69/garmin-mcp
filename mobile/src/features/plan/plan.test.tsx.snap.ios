@@ -42,32 +42,250 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
           }
         }
       >
-        <RNCSegmentedControl
-          accessibilityLabel="Plan view"
-          appearance="dark"
-          enabled={true}
-          onChange={[Function]}
-          onValueChange={[Function]}
-          selectedIndex={1}
+        <View
+          accessibilityRole="tablist"
           style={
-            [
-              {
-                "height": 32,
-              },
-              {
-                "height": 44,
-              },
-            ]
+            {
+              "backgroundColor": "#222220",
+              "borderRadius": 999,
+              "flexDirection": "row",
+              "padding": 4,
+            }
           }
           testID="plan-tabs"
-          values={
-            [
-              "Week",
-              "Block",
-              "Trends",
-            ]
-          }
-        />
+        >
+          <View
+            accessibilityLabel="Week"
+            accessibilityRole="tab"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": false,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            hitSlop={
+              {
+                "bottom": 4,
+                "top": 4,
+              }
+            }
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderRadius": 999,
+                "flex": 1,
+                "justifyContent": "center",
+                "minHeight": 40,
+                "paddingHorizontal": 8,
+              }
+            }
+            testID="plan-tab-Week"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#9A9892",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  {
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Week
+            </Text>
+          </View>
+          <View
+            accessibilityLabel="Block"
+            accessibilityRole="tab"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": true,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            hitSlop={
+              {
+                "bottom": 4,
+                "top": 4,
+              }
+            }
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "alignItems": "center",
+                "backgroundColor": "#F4F3EE",
+                "borderRadius": 999,
+                "flex": 1,
+                "justifyContent": "center",
+                "minHeight": 40,
+                "paddingHorizontal": 8,
+              }
+            }
+            testID="plan-tab-Block"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#161614",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  {
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Block
+            </Text>
+          </View>
+          <View
+            accessibilityLabel="Trends"
+            accessibilityRole="tab"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": false,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            hitSlop={
+              {
+                "bottom": 4,
+                "top": 4,
+              }
+            }
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderRadius": 999,
+                "flex": 1,
+                "justifyContent": "center",
+                "minHeight": 40,
+                "paddingHorizontal": 8,
+              }
+            }
+            testID="plan-tab-Trends"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#9A9892",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  {
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Trends
+            </Text>
+          </View>
+        </View>
       </View>
       <View
         style={
@@ -2401,32 +2619,250 @@ exports[`snapshot on ios Trends: plan-Trends-ios 1`] = `
           }
         }
       >
-        <RNCSegmentedControl
-          accessibilityLabel="Plan view"
-          appearance="dark"
-          enabled={true}
-          onChange={[Function]}
-          onValueChange={[Function]}
-          selectedIndex={2}
+        <View
+          accessibilityRole="tablist"
           style={
-            [
-              {
-                "height": 32,
-              },
-              {
-                "height": 44,
-              },
-            ]
+            {
+              "backgroundColor": "#222220",
+              "borderRadius": 999,
+              "flexDirection": "row",
+              "padding": 4,
+            }
           }
           testID="plan-tabs"
-          values={
-            [
-              "Week",
-              "Block",
-              "Trends",
-            ]
-          }
-        />
+        >
+          <View
+            accessibilityLabel="Week"
+            accessibilityRole="tab"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": false,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            hitSlop={
+              {
+                "bottom": 4,
+                "top": 4,
+              }
+            }
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderRadius": 999,
+                "flex": 1,
+                "justifyContent": "center",
+                "minHeight": 40,
+                "paddingHorizontal": 8,
+              }
+            }
+            testID="plan-tab-Week"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#9A9892",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  {
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Week
+            </Text>
+          </View>
+          <View
+            accessibilityLabel="Block"
+            accessibilityRole="tab"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": false,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            hitSlop={
+              {
+                "bottom": 4,
+                "top": 4,
+              }
+            }
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderRadius": 999,
+                "flex": 1,
+                "justifyContent": "center",
+                "minHeight": 40,
+                "paddingHorizontal": 8,
+              }
+            }
+            testID="plan-tab-Block"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#9A9892",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  {
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Block
+            </Text>
+          </View>
+          <View
+            accessibilityLabel="Trends"
+            accessibilityRole="tab"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": true,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            hitSlop={
+              {
+                "bottom": 4,
+                "top": 4,
+              }
+            }
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "alignItems": "center",
+                "backgroundColor": "#F4F3EE",
+                "borderRadius": 999,
+                "flex": 1,
+                "justifyContent": "center",
+                "minHeight": 40,
+                "paddingHorizontal": 8,
+              }
+            }
+            testID="plan-tab-Trends"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#161614",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  {
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Trends
+            </Text>
+          </View>
+        </View>
       </View>
       <View
         style={
@@ -3513,32 +3949,250 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
           }
         }
       >
-        <RNCSegmentedControl
-          accessibilityLabel="Plan view"
-          appearance="dark"
-          enabled={true}
-          onChange={[Function]}
-          onValueChange={[Function]}
-          selectedIndex={0}
+        <View
+          accessibilityRole="tablist"
           style={
-            [
-              {
-                "height": 32,
-              },
-              {
-                "height": 44,
-              },
-            ]
+            {
+              "backgroundColor": "#222220",
+              "borderRadius": 999,
+              "flexDirection": "row",
+              "padding": 4,
+            }
           }
           testID="plan-tabs"
-          values={
-            [
-              "Week",
-              "Block",
-              "Trends",
-            ]
-          }
-        />
+        >
+          <View
+            accessibilityLabel="Week"
+            accessibilityRole="tab"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": true,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            hitSlop={
+              {
+                "bottom": 4,
+                "top": 4,
+              }
+            }
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "alignItems": "center",
+                "backgroundColor": "#F4F3EE",
+                "borderRadius": 999,
+                "flex": 1,
+                "justifyContent": "center",
+                "minHeight": 40,
+                "paddingHorizontal": 8,
+              }
+            }
+            testID="plan-tab-Week"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#161614",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  {
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Week
+            </Text>
+          </View>
+          <View
+            accessibilityLabel="Block"
+            accessibilityRole="tab"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": false,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            hitSlop={
+              {
+                "bottom": 4,
+                "top": 4,
+              }
+            }
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderRadius": 999,
+                "flex": 1,
+                "justifyContent": "center",
+                "minHeight": 40,
+                "paddingHorizontal": 8,
+              }
+            }
+            testID="plan-tab-Block"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#9A9892",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  {
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Block
+            </Text>
+          </View>
+          <View
+            accessibilityLabel="Trends"
+            accessibilityRole="tab"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": false,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            hitSlop={
+              {
+                "bottom": 4,
+                "top": 4,
+              }
+            }
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              {
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderRadius": 999,
+                "flex": 1,
+                "justifyContent": "center",
+                "minHeight": 40,
+                "paddingHorizontal": 8,
+              }
+            }
+            testID="plan-tab-Trends"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#9A9892",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  {
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              Trends
+            </Text>
+          </View>
+        </View>
       </View>
       <View
         style={

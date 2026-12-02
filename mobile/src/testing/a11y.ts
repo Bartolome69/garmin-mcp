@@ -127,15 +127,14 @@ const typeEdge = (s: Record<string, unknown>) => !Number(s.borderWidth) && ['bor
 
 export type A11yElement = { role: string; label: string; value?: string; state?: string[]; live?: string; id?: string };
 
-const FOCUSABLE_TYPES = new Set(['TextInput', 'RCTSwitch', 'AndroidSwitch', 'RNCSegmentedControl']);
+const FOCUSABLE_TYPES = new Set(['TextInput', 'RCTSwitch', 'AndroidSwitch']);
 
 function element(n: Node): A11yElement {
   const p = n.props;
-  const role = p.accessibilityRole ?? (n.type === 'RNCSegmentedControl' ? 'tablist' : n.type === 'TextInput' ? 'textfield' : /Switch$/.test(n.type) ? 'switch' : n.type === 'Text' ? 'text' : 'group');
+  const role = p.accessibilityRole ?? (n.type === 'TextInput' ? 'textfield' : /Switch$/.test(n.type) ? 'switch' : n.type === 'Text' ? 'text' : 'group');
   const label = String(p.accessibilityLabel ?? words(n).join(' ')).replace(/\s+/g, ' ').trim();
   const v = p.accessibilityValue;
   const value = v?.text ?? (typeof v?.now === 'number' ? `${v.now}${typeof v.max === 'number' ? ` of ${v.max}` : ''}` : undefined)
-    ?? (n.type === 'RNCSegmentedControl' && Array.isArray(p.values) ? `${p.values[p.selectedIndex ?? 0]} (${p.values.join(', ')})` : undefined)
     ?? (n.type === 'TextInput' && p.value ? String(p.value) : undefined) ?? (/Switch$/.test(n.type) ? ((p.value ?? p.on) ? 'on' : 'off') : undefined)
     ?? (role === 'switch' && p.accessibilityState ? (p.accessibilityState.checked ? 'on' : 'off') : undefined);
   const st = p.accessibilityState ?? {};
