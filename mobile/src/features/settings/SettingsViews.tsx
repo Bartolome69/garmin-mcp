@@ -76,7 +76,7 @@ export function SettingsSection({ notificationsOn, actions }: {
  * The debug menu (milestone 14): what a tester needs and a runner never should see.
  * Development builds only; the route sends everyone else back to You.
  */
-export function DebugView({ busy = false, actions }: { busy?: boolean; actions: { tryOnboarding: () => void; reset: () => void } }) {
+export function DebugView({ busy = false, actions }: { busy?: boolean; actions: { tryOnboarding: () => void; reset: () => void; components?: () => void } }) {
   return (
     <Page testID="debug">
       <Text variant="t12" tone="muted">Development builds only. Nothing here is in a preview or store build.</Text>
@@ -84,6 +84,8 @@ export function DebugView({ busy = false, actions }: { busy?: boolean; actions: 
       <Text variant="t12" tone="muted">Walks the onboarding steps. Your data stays as it is.</Text>
       <Button label="Reset to new user" disabled={busy} onPress={actions.reset} />
       <Text variant="t12" tone="muted">Signs out and takes everything Daash keeps on this phone, then starts at the welcome. Nothing changes on your watch or your account.</Text>
+      {actions.components ? <Button label="Components" onPress={actions.components} /> : null}
+      {actions.components ? <Text variant="t12" tone="muted">Every shared component of the design, with invented values.</Text> : null}
     </Page>
   );
 }

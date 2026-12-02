@@ -23,6 +23,7 @@ function Debug() {
   return (
     <DebugView busy={busy} actions={{
       tryOnboarding: () => router.push('/onboarding'),
+      components: () => router.push('/you/components'),
       reset: async () => {
         setBusy(true);
         await forget();

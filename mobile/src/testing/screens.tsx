@@ -195,6 +195,7 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Sign out', route: '(tabs)/you/sign-out', url: '/you/sign-out', id: 'sign-out-sheet', sheet: true, primary: 'accent' },
   // Development builds only (Jest is one): Try onboarding and Reset to new user.
   { name: 'Debug', route: '(tabs)/you/debug', url: '/you/debug', id: 'debug' },
+  { name: 'Components', route: '(tabs)/you/components', url: '/you/components', id: 'catalogue', primary: 'accent' },
   { name: 'Coach', route: '(tabs)/coach/index', url: '/coach', id: 'coach', coachOnly: true, primary: 'accent' },
   { name: 'Coach · from a run', route: '(tabs)/coach/index', url: `/coach?run=${SAMPLE_IDS.runWed}&label=Wed%2020%20%C2%B7%206%20%C3%97%20800%20m`, id: 'coach', coachOnly: true, primary: 'accent' },
   { name: 'Coach · menu', route: '(tabs)/coach/menu', url: '/coach/menu', id: 'coach-menu', sheet: true, coachOnly: true },

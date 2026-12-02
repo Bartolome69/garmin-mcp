@@ -41,6 +41,7 @@ export default function YouLayout() {
         <Stack.Screen name="help" options={{ title: 'Help', headerBackTitle: 'You' }} />
         <Stack.Screen name="sign-out" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
         <Stack.Screen name="debug" options={{ title: 'Debug', headerBackTitle: 'You' }} />
+        <Stack.Screen name="components" options={{ title: 'Components', headerBackTitle: 'Debug' }} />
       </Stack>
     </ConnectionsProvider>
   );

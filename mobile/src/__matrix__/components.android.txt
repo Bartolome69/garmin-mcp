@@ -1,0 +1,69 @@
+# Components · android
+# /you/components
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Components"
+text "Every shared component, with invented values. Development and sample builds only."
+header "Cards"
+header "Plain card"
+text "A headline sentence that wraps onto a second line at 360 points."
+text "Body text under it, in the secondary colour."
+button "Done today, 07:10. 6 km easy, 6.1 km at 5:40 per km, on target. Opens the run"
+button "Collapsible card" [expanded]
+text "The headline stays when the card is closed."
+image "Weekly km, 6 weeks: 14 Dec 34 of 36 km, 21 Dec 41 of 40 km, 28 Dec 27 of 30 km, 4 Jan 45 of 44 km, 11 Jan 46 of 48 km; this week 23 so far of 52 km planned."
+text "The detail and footnote, shown only while the card is open."
+header "Section label"
+header "Records and firsts"
+button "See all 4"
+header "Status"
+text "On target"
+text "Done"
+text "Slightly off · quicker than easy"
+text "Slower than target"
+text "Heart rate high"
+header "Type tags"
+text "Easy"
+text "Threshold"
+text "Intervals"
+text "Long run"
+text "Strength"
+text "Race"
+text "Rest"
+text "Race"
+header "Workout bars"
+image "Easy, 7 km"
+image "Warm-up 2 km, 3 × 1.5 km at threshold with 400 m easy, cool-down 2 km"
+image "Warm-up 1.5 km, race 10 km, cool-down 1 km"
+header "Week strip"
+summary "Monday 18 January, rest day"
+button "Tuesday 19 January, Intervals, done"
+button "Wednesday 20 January, Easy, done, today"
+button "Thursday 21 January, Easy, planned"
+button "Friday 22 January, Strength, planned"
+button "Saturday 23 January, Race, planned"
+button "Sunday 24 January, Long run, planned"
+header "Buttons"
+button "Primary action"
+button "Secondary"
+button "Another"
+button "Text link"
+button "Previous week" [disabled]
+button "Next week"
+button "Share"
+button "More"
+header "Segmented control"
+tab "Week" [selected]
+tab "Block"
+tab "Easy" [selected]
+tab "Quality"
+tab "Long runs"
+header "Accordion rows"
+button "Splits · 9.4 km, Show 10 rows"
+button "Build · now, Weeks 9 to 14"
