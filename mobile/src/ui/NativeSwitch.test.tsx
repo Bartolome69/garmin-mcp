@@ -1,11 +1,12 @@
 // A switch row (milestone 14): the platform's own switch is drawn in it, in the platform's
 // colours from the tokens, and only shows the state. The row is the control: the touch
-// target, the switch role, the name and the on/off state. Runs once per platform.
+// target, the switch role, the name and the on/off state. Drawn through You's own Coach rows (CoachRows), the
+// switch the runner sees. Runs once per platform.
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform, StyleSheet } from 'react-native';
 
-import { CoachSection } from '../features/coach/MemoryView';
+import { CoachRows } from '../features/connections/YouView';
 import { all, type Node } from '../testing/a11y';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { colors } from '../theme/calm';
@@ -17,9 +18,9 @@ const os = Platform.OS;
 const draw = (ui: React.ReactElement, _scheme: 'dark' | 'light' = 'dark') => render(<ThemeProvider>{ui}</ThemeProvider>);
 const drawn = () => screen.getByTestId('coach-switch', { includeHiddenElements: true });
 
-describe(`the Coach toggle on ${os}`, () => {
+describe(`You's Coach toggle (CoachRows) on ${os}`, () => {
   it('the row is the switch: its role, its name, its state, a full-height target', async () => {
-    await draw(<CoachSection available coach onToggle={() => {}} onOpen={() => {}} />);
+    await draw(<CoachRows available coach onToggle={() => {}} onOpen={() => {}} />);
     const row = screen.getByTestId('coach-switch-row');
     expect([row.props.accessibilityRole, row.props.accessibilityLabel, row.props.accessibilityState.checked]).toEqual(['switch', 'Coach', true]);
     expect(StyleSheet.flatten(row.props.style).minHeight).toBeGreaterThanOrEqual(Math.max(56, MIN_TOUCH));
@@ -27,26 +28,26 @@ describe(`the Coach toggle on ${os}`, () => {
 
   it('pressing the row toggles once, each way', async () => {
     const onToggle = jest.fn();
-    const view = await draw(<CoachSection available coach onToggle={onToggle} onOpen={() => {}} />);
+    const view = await draw(<CoachRows available coach onToggle={onToggle} onOpen={() => {}} />);
     await fireEvent.press(screen.getByTestId('coach-switch-row'));
     expect(onToggle.mock.calls).toEqual([[false]]);
-    await view.rerender(<ThemeProvider><CoachSection available coach={false} onToggle={onToggle} onOpen={() => {}} /></ThemeProvider>);
+    await view.rerender(<ThemeProvider><CoachRows available coach={false} onToggle={onToggle} onOpen={() => {}} /></ThemeProvider>);
     await fireEvent.press(screen.getByTestId('coach-switch-row'));
     expect(onToggle.mock.calls).toEqual([[false], [true]]);
   });
 
   it('the platform’s own switch is drawn in the row and shows its state', async () => {
-    const view = await draw(<CoachSection available coach onToggle={() => {}} onOpen={() => {}} />);
+    const view = await draw(<CoachRows available coach onToggle={() => {}} onOpen={() => {}} />);
     // React Native's Switch: UISwitch on iOS, the Android switch widget on Android.
     expect((drawn() as unknown as Node).type).toBe(os === 'ios' ? 'RCTSwitch' : 'AndroidSwitch');
     expect(drawn().props.value ?? drawn().props.on).toBe(true);
-    await view.rerender(<ThemeProvider><CoachSection available coach={false} onToggle={() => {}} onOpen={() => {}} /></ThemeProvider>);
+    await view.rerender(<ThemeProvider><CoachRows available coach={false} onToggle={() => {}} onOpen={() => {}} /></ThemeProvider>);
     expect(drawn().props.value ?? drawn().props.on).toBe(false);
   });
 
   it('the drawn switch takes no touches and is hidden from screen readers: the row is the one control', async () => {
     const onToggle = jest.fn();
-    const view = await draw(<CoachSection available coach onToggle={onToggle} onOpen={() => {}} />);
+    const view = await draw(<CoachRows available coach onToggle={onToggle} onOpen={() => {}} />);
     const wrap = all(view.toJSON()).find((n) => (n.children ?? []).some((c) => typeof c !== 'string' && c.props?.testID === 'coach-switch'))!;
     expect(wrap.props.pointerEvents).toBe('none');
     expect([wrap.props.importantForAccessibility, wrap.props.accessibilityElementsHidden]).toEqual(['no-hide-descendants', true]);

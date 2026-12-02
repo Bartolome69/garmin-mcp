@@ -9,7 +9,6 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
-import { SwitchRow } from '../../ui/List';
 import { Text } from '../../ui/Text';
 import { MEDICAL } from '../watch/proposals';
 import { itemWords, kindLabel, kindsFor, visibleItems, type MemoryItem, type MemoryKind } from './memory';
@@ -119,34 +118,6 @@ export function MemoryClearSheet({ onClear, onKeep }: { onClear: () => void; onK
       <Text variant="t15" tone="muted">Everything the coach keeps in mind goes. Your plan, runs and the conversation stay.</Text>
       <Button label="Clear memory" kind="danger" onPress={onClear} />
       <Button label="Keep it" onPress={onKeep} />
-    </View>
-  );
-}
-
-/** You's Coach section: the Coach's own switch (only when the server offers the Coach) and the memory or preferences row. */
-export function CoachSection({ available, coach, onToggle, onOpen }: {
-  available: boolean; coach: boolean; onToggle: (on: boolean) => void; onOpen: () => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ gap: 10 }}>
-      <Text variant="label" accessibilityRole="header" tone="muted" style={{ marginTop: 6 }}>{available ? 'Coach' : 'Training'}</Text>
-      <List>
-        {available ? (
-          <SwitchRow testID="coach-switch" title="Coach" label="Coach" value={coach} onChange={onToggle} minHeight={60}
-            sub="Answers questions about your plan and runs. Off hides it everywhere; no number changes." />
-        ) : null}
-        <Pressable testID="row-memory" accessibilityRole="button" onPress={onOpen}
-          accessibilityLabel={coach ? 'Coach memory. What the coach keeps in mind' : 'Training preferences. What you’ve told Daash'}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, minHeight: 60,
-            borderTopWidth: available ? 1 : 0, borderTopColor: colors.line }}>
-          <View style={{ flex: 1 }}>
-            <Text variant="t15">{coach ? 'Coach memory' : 'Training preferences'}</Text>
-            <Text variant="t12" tone="muted">{coach ? 'What the coach keeps in mind' : 'What you’ve told Daash'}</Text>
-          </View>
-          <Icon name="chevronRight" tone="muted" />
-        </Pressable>
-      </List>
     </View>
   );
 }

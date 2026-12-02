@@ -1,5 +1,5 @@
 // Every screen (src/testing/screens.tsx), rendered over the real routes with fixture data, in
-// light and dark, on iOS and Android (this suite runs once per platform). Each must
+// the one (dark) theme, on iOS and Android (this suite runs once per platform). Each must
 // render without an error, and each passes three accessibility checks on what it draws:
 //   names     everything a screen reader can focus has something to say
 //   targets   every control is at least 44 pt (iOS) / 48 dp (Android), hit slop included
