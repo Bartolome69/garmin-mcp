@@ -4,7 +4,7 @@
 // runs layout-check.js (Today above the fold at 390x844) and plan-check.js (the week
 // fits on one screen, the FAB covers no row, a 10-rep session fits without scrolling)
 // and text-check.js (no Coach chip and nothing in the workout editor is cut off at 360 or 390 pt, milestone 14)
-// and block-check.js (the Week header and Block at 360 and 390 pt for a 12-, 20- and 25-week plan: every segment of
+// and block-check.js (the Week header and Block at 360 and 390 pt for a 12-, 20-, 25- and 26-week plan, a Saturday race, a Garmin plan with no phase, and a far week in each state: every segment of
 // the timeline at least 6 px and none on another, the title and the phase rows whole, nothing scrolling sideways).
 // Needs Playwright's Chromium: `npx playwright install chromium` once (CI does it).
 //
