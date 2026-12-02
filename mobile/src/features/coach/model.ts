@@ -1,8 +1,7 @@
 // The Coach's thread (build prompt, sections 5.10 and 16): one continuous
 // conversation, no "New chat". Messages from Today, a run or a session carry a
 // context tag and land in the same thread; older days collapse; replies carry
-// source chips and, where the server sends one, a chart drawn by the app from the
-// server's numbers. Plan changes are proposals that open the shared diff and the
+// source chips. Plan changes are proposals that open the shared diff and the
 // watch confirm. Pure: no React, no network, no clock of its own.
 import { guardKinds, type GuardKind } from '../../domain/replyGuard';
 import { DAYS, parseDate, weekday } from '../../domain/format';
@@ -20,22 +19,6 @@ export type ContextKind = 'today' | 'readiness' | 'run' | 'session' | 'proposal'
 /** Where a question was asked from: "About · Wed 25 · 6 × 800 m", "From Today · Back off". */
 export type ContextTag = { kind: ContextKind; id: string | null; label: string };
 
-/**
- * A chart in a reply. Built by the server from the numbers its tools returned (never
- * from the model's words), and drawn by the app; the summary is what a screen reader says.
- */
-export type InlineChart = {
-  kind: 'line' | 'bars';
-  title: string;                 // "HRV, last 7 nights"
-  unit: string;                  // "ms"
-  caption: string | null;        // "range 54–66"
-  labels: string[];              // one per value: "Sat", "Rep 1"
-  values: (number | null)[];
-  band: [number, number] | null; // the runner's own range, shaded
-  highlight: number[];           // indexes drawn as marked points (also said in the summary)
-  summary: string;
-};
-
 export type CoachMessage = {
   id: string;
   role: Role;
@@ -50,7 +33,6 @@ export type CoachMessage = {
   at: number | null;
   context?: ContextTag | null;
   sources?: string[];
-  chart?: InlineChart | null;
   feedback?: 'up' | 'down' | null;
   /** A proposed change: the tool the server stored, and how to open the shared diff. */
   tool?: string | null;
@@ -83,7 +65,6 @@ export type ServerMessage = {
   at?: number;                   // seconds
   context?: ContextTag | null;
   sources?: string[];
-  chart?: InlineChart | null;
   proposal?: Proposal | null;
   request?: ProposalRequest | null;
   workout?: WorkoutV1 | null;
@@ -109,7 +90,6 @@ export function mergeThread(local: CoachMessage[], server: ServerMessage[]): Coa
       tool: s.tool ?? mine?.tool ?? null,
       context: s.context ?? mine?.context ?? null,
       sources: s.sources ?? mine?.sources ?? [],
-      chart: s.chart ?? mine?.chart ?? null,
       proposal: s.proposal ?? mine?.proposal ?? null,
       request: s.request ?? mine?.request ?? null,
       workout: s.workout ?? mine?.workout ?? null,

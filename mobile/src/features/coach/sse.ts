@@ -8,14 +8,14 @@
 //   tool    {name, label}             the Coach is reading something (a source chip)
 //   pending {id, tool, text, status}  a proposed change, stored, waiting for the runner
 //   memory  {id, kind, text}          TODO(server): saved to memory from this message
-//   chart   {chart}                   TODO(server): a chart built from a tool's numbers
 //   done    {id, status}              finished (status "partial": cut off)
 //   error   {code, message}           the turn failed; what was written stays
+// Anything else (a `chart` frame included: replies are words only) is skipped.
 import { guardKinds } from '../../domain/replyGuard';
 import type { WorkoutV1 } from '../../domain/workout';
 import type { Proposal } from '../watch/model';
 import type { ProposalRequest } from '../watch/proposals';
-import { addSource, type CoachMessage, type InlineChart } from './model';
+import { addSource, type CoachMessage } from './model';
 
 export type SseFrame = { event: string; data: string };
 
@@ -83,7 +83,6 @@ export type CoachEvent =
   | { type: 'tool'; name: string; label: string }
   | { type: 'pending'; id: string; tool: string; text: string; status: string; proposal: Proposal | null; request: ProposalRequest | null; workout: WorkoutV1 | null; date: string | null }
   | { type: 'memory'; id: string; kind: string; text: string }
-  | { type: 'chart'; chart: InlineChart }
   | { type: 'done'; id: string; status: 'done' | 'partial' }
   | { type: 'error'; code: string; message: string };
 
@@ -101,7 +100,6 @@ export function toEvent(f: SseFrame): CoachEvent | null {
       proposal: (d.proposal as Proposal | undefined) ?? null, request: (d.request as ProposalRequest | undefined) ?? null,
       workout: d.workout && typeof d.workout === 'object' ? d.workout as WorkoutV1 : null, date: typeof d.date === 'string' ? d.date : null };
     case 'memory': return { type: 'memory', id: s(d.id), kind: s(d.kind), text: s(d.text) };
-    case 'chart': return d.chart ? { type: 'chart', chart: d.chart as InlineChart } : null;
     case 'done': return { type: 'done', id: s(d.id), status: d.status === 'partial' ? 'partial' : 'done' };
     case 'error': {
       const code = s(d.code) || 'internal';
@@ -130,8 +128,6 @@ export function applyEvent(thread: CoachMessage[], turn: Turn, e: CoachEvent, no
       return { turn, thread: patch(turn.replyId, (m) => ({ ...m, text: m.text + e.text, working: null })) };
     case 'tool':
       return { turn, thread: patch(turn.replyId, (m) => ({ ...m, working: e.label || 'Reading your data', sources: addSource(m.sources, e.name) })) };
-    case 'chart':
-      return { turn, thread: patch(turn.replyId, (m) => ({ ...m, chart: e.chart })) };
     case 'pending': {
       const card: CoachMessage = { id: e.id, role: 'action', text: e.text, status: e.status as CoachMessage['status'], at: now,
         tool: e.tool, proposal: e.proposal, request: e.request, workout: e.workout, date: e.date };

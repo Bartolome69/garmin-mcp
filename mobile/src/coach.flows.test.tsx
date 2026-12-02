@@ -1,8 +1,8 @@
 // The Coach end to end (build prompt, sections 5.10 and 5.11, milestone 11), over the
 // real routes, the real watch queue and a scripted Coach with the pilot's API shape:
 //
-//   1. Ask, watch the reply stream in, with its chart and source chips; the count goes down
-//   2. From a run: the question carries the run's tag, and the reply its rep chart
+//   1. Ask, watch the reply stream in, with its source chips (words only, no chart)
+//   2. From a run: the question carries the run's tag, and the reply its rep numbers
 //   3. A proposal goes through the shared diff and the watch confirm, and nothing before
 //   4. "Not now" declines it on the server; nothing reaches the watch
 //   5. No message limit: any number of questions a day; a server 429 is an ordinary failed send with Send again
@@ -131,7 +131,7 @@ const lastReply = () => screen.getAllByTestId(/^coach-reply-/).at(-1)!;
 const nowS = () => Math.floor(Date.now() / 1000);
 
 describe('1. Ask', () => {
-  it('the reply streams in, then shows its chart and source chips', async () => {
+  it('the reply streams in, then shows its words and source chips, and no chart', async () => {
     const fake = new FakeCoach({ hold: true });
     await openCoach(fake);
     expect(await screen.findByTestId('coach-empty')).toBeTruthy();
@@ -148,7 +148,7 @@ describe('1. Ask', () => {
     expect(screen.queryByTestId('streaming')).toBeNull();
     // The reason first (what the data shows), the choice last; no "Your call." opener.
     expect(reply.getByText('HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Sleep was 4:45, 2h under your usual. ' + readinessChoice())).toBeTruthy();
-    expect(reply.getByLabelText('HRV, last 7 nights: 64, 61, 60, 58, 56, 52, 49 ms. Below your range of 54 to 66 on the last 2.')).toBeTruthy();
+    expect(reply.queryByLabelText(/^HRV, last 7 nights/)).toBeNull();
     expect(reply.getByLabelText('Sources: Readiness · Garmin, Sleep · Garmin')).toBeTruthy();
     expect(fake.sent).toEqual([{ text: 'Should I still do the tempo?', starter: false, context: null }]);
   });
@@ -193,7 +193,7 @@ describe('2. From a run', () => {
     await ask('Why did rep 6 feel harder?');
     expect(fake.sent[0].context).toEqual({ kind: 'run', id: '2026-11-25-intervals', label: 'About · Wed 25 · Sharpener 4 × 1 km' });
     expect(screen.getAllByTestId('context-tag')).toHaveLength(1); // on the question now, gone from the composer
-    expect(within(lastReply()).getByLabelText('Peak heart rate per rep: 164, 165, 166, 168, 168, 172 bpm.')).toBeTruthy();
+    expect(within(lastReply()).getByText('Rep pace averaged 4:01. Your peak heart rate on rep 6 was 172, 4 bpm above rep 5.')).toBeTruthy();
     expect(screen.queryByTestId('context-remove')).toBeNull();
   });
   it('an easy run and a session with no note still open the Coach with their tag', async () => {
@@ -591,7 +591,7 @@ describe('12. The Coach switch in You', () => {
 });
 
 describe('13. The Coach tab shows only the server’s numbers', () => {
-  /** Numbers drawn inside replies, charts, proposal cards and memory notes: text and what screen readers are told. */
+  /** Numbers drawn inside replies, proposal cards and memory notes: text and what screen readers are told. */
   const coachNumbers = (tree: unknown): string[] => {
     const shown: string[] = [];
     const walk = (n: unknown, on: boolean) => {
@@ -609,23 +609,23 @@ describe('13. The Coach tab shows only the server’s numbers', () => {
   };
   /**
    * What the numbers may come from: the data the Coach read (the persona's Today, Wednesday's
-   * run, the plan and its proposals), the structured parts of what the server sent (charts,
-   * tags, proposals), and the runner's own questions. Never the reply's words: a number the
+   * run, the plan and its proposals), the structured parts of what the server sent (tags,
+   * proposals), and the runner's own questions. Never the reply's words: a number the
    * model wrote must be in the data, not merely in its own reply.
    */
   const dataNumbers = (fake: FakeCoach, events: CoachEvent[]) => numbersOfPayload([
     PERSONA_TODAY, RUN, PERSONA_PLAN, PROPOSALS,
     fake.sent.map((b) => [b.text, b.context]),
-    events.map((e) => (e.type === 'chart' ? e.chart : e.type === 'pending' ? [e.proposal, e.request] : null)),
+    events.map((e) => (e.type === 'pending' ? [e.proposal, e.request] : null)),
     fake.messages.filter((m) => m.role === 'user').map((m) => m.text),
-    fake.messages.map((m) => [m.chart, m.context, m.proposal, m.request]),
+    fake.messages.map((m) => [m.context, m.proposal, m.request]),
   ]);
   const recording = (fake: FakeCoach, events: CoachEvent[]): CoachApi => ({
     thread: () => fake.thread(), decide: (i, d) => fake.decide(i, d), feedback: (i, v) => fake.feedback(i, v), clear: () => fake.clear(),
     send: (b, on) => fake.send(b, (e) => { events.push(e); on(e); }),
   });
 
-  it('every number in a reply, chart, proposal card or memory note is in the data or what the server sent as data', async () => {
+  it('every number in a reply, proposal card or memory note is in the data or what the server sent as data', async () => {
     const fake = new FakeCoach();
     const events: CoachEvent[] = [];
     await openCoach(recording(fake, events));

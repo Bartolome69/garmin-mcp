@@ -1,8 +1,7 @@
 // The Coach tab (build prompt, sections 2 and 5.10; boards P3-Coach-conv, -menu,
 // -fromrun, P1-Coach-confirm, CoachEmpty/Error/Offline/Streaming): one
 // conversation. Older days collapse; a question asked from Today, a run or a session
-// carries its tag; replies are serif prose with source chips and, where the server
-// sent one, a chart the app draws from the server's numbers; a proposed change is a
+// carries its tag; replies are prose with source chips (words only, no charts); a proposed change is a
 // card that opens the shared diff and the watch confirm. Prompt chips sit docked above
 // the composer, never over the thread: they wrap onto as many lines as they need (a long
 // one wraps inside its chip), so none is cut off at the screen's edge. Over a conversation
@@ -33,7 +32,6 @@ import { Text } from '../../ui/Text';
 import type { WatchState } from '../today/model';
 import type { DiffSession, Proposal } from '../watch/model';
 import { MEDICAL } from '../watch/proposals';
-import { InlineChartView } from './InlineChart';
 import { inPlanFor, type CoachMessage, type ContextTag, type ThreadRow } from './model';
 import { READABLE } from '../../ui/Screen';
 import { tones } from '../../theme/calm';
@@ -127,7 +125,6 @@ const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: Co
           <Text variant="t12" tone="muted">{m.working ?? 'Writing'}</Text>
         </View>
       ) : null}
-      {m.chart ? <InlineChartView chart={m.chart} testID={`chart-${m.id}`} /> : null}
       {!streaming ? <Sources list={m.sources ?? []} /> : null}
       {note ? (
         <View testID={`flag-${m.id}`} accessible accessibilityLabel={note} style={{ flexDirection: 'row', gap: 6, marginTop: 8, alignItems: 'flex-start' }}>

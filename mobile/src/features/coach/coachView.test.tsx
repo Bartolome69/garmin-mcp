@@ -11,8 +11,6 @@ import FIXTURE from '../watch/proposals.fixture.json';
 import type { Proposal } from '../watch/model';
 import { CHIP_ROWS, CoachView, type CardState, type CoachActions } from './CoachView';
 import { setKeyboardForTests } from '../../ui/keyboard';
-import { InlineChartView } from './InlineChart';
-import { HRV_CHART, REP_HR_CHART } from './fake';
 import { memoryItemsStore } from './memory';
 import { MemoryProvider, useMemory, type MemoryContext } from './MemoryProvider';
 import { MIN_TOUCH } from '../../ui/Button';
@@ -27,7 +25,7 @@ const THREAD: CoachMessage[] = [
   { id: '2', role: 'assistant', text: 'Rep 6 peaked at 172 bpm, 4 above rep 5.', status: 'done', at: NOW - 40 * H },
   { id: '3', role: 'user', text: 'Should I still do the tempo? I feel fine.', status: 'sent', at: NOW - 2 * H, context: { kind: 'readiness', id: null, label: 'From Today · Back off' } },
   { id: '4', role: 'assistant', text: 'HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Keep the tempo or make today easier.', status: 'done', at: NOW - 2 * H,
-    chart: HRV_CHART, sources: ['HRV · Garmin', 'Sleep · Garmin'], feedback: 'up', flags: [] },
+    sources: ['HRV · Garmin', 'Sleep · Garmin'], feedback: 'up', flags: [] },
   { id: '5', role: 'user', text: 'Make it easier then.', status: 'sent', at: NOW - H },
   { id: '6', role: 'action', text: 'Make today easier: 3 × 2 km at threshold becomes Easy 6 km.', status: 'pending', at: NOW - H, request: { kind: 'easier' }, proposalId: EASIER.id },
 ];
@@ -61,11 +59,11 @@ const nodes = (t: unknown): Node[] => {
 const primaryFills = (t: unknown, _scheme: 'dark' | 'light') => nodes(t).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors.accent).length;
 
 describe.each(['dark'] as const)(`The Coach on ${os}, %s`, (scheme) => {
-  it('one thread: older days collapsed, today with its tags, a reply with a chart and sources, a proposal card', async () => {
+  it('one thread: older days collapsed, today with its tags, a reply with its sources, a proposal card', async () => {
     const { toJSON } = await draw({});
     expect(screen.getByTestId('coach-earlier').props.accessibilityLabel).toBe('Earlier · 2 messages since Wed. Show');
     expect(screen.getAllByTestId('context-tag').map((t) => t.props.accessibilityLabel)).toEqual(['From Today · Back off']);
-    expect(within(screen.getByTestId('coach-reply-4')).getByLabelText(HRV_CHART.summary)).toBeTruthy();
+    expect(screen.queryByTestId('chart-4')).toBeNull();
     expect(within(screen.getByTestId('proposal-6')).getByLabelText('FRI 27: 3 × 2 km at threshold, becomes Easy 6 km')).toBeTruthy();
     expect(toJSON()).toMatchSnapshot(`coach-${scheme}-${os}`);
   });
@@ -205,16 +203,12 @@ describe(`The Coach's states on ${os}`, () => {
   });
 });
 
-describe('the inline chart', () => {
-  it('a marked bar has a shape as well as a colour: an outline and a dot', async () => {
-    const { toJSON } = await render(<ThemeProvider><InlineChartView chart={REP_HR_CHART} testID="chart" /></ThemeProvider>);
-    const last = REP_HR_CHART.values.length - 1;
-    const marked = nodes(toJSON()).find((n) => n.props.testID === `bar-marked-${last}`);
-    const plain = nodes(toJSON()).find((n) => n.props.testID === 'bar-0');
-    // Outlined, with a dot above it; an unmarked bar has neither.
-    expect(nodes(marked).some((n) => n.type === 'RNSVGRect' && n.props.strokeWidth === 2)).toBe(true);
-    expect(nodes(marked).some((n) => n.type === 'RNSVGCircle')).toBe(true);
-    expect(nodes(plain).some((n) => n.type === 'RNSVGCircle' || n.props.strokeWidth === 2)).toBe(false);
+describe('a reply is words only', () => {
+  it('draws no chart, even when an old message still carries one', async () => {
+    const old = { ...THREAD[3], chart: { kind: 'line', values: [1, 2] } } as unknown as CoachMessage;
+    await draw({ messages: [old] });
+    expect(nodes(screen.getByTestId('coach-reply-4')).some((n) => ['RNSVGPolyline', 'RNSVGRect', 'RNSVGSvgView'].includes(String(n.type)))).toBe(false);
+    expect(screen.queryByTestId('chart-4')).toBeNull();
   });
 });
 

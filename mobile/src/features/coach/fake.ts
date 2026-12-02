@@ -2,8 +2,7 @@
 // Its replies are the design's persona, and every number in them is one the persona's
 // fixtures already hold (Today's readiness, Wednesday's run, the plan), so the dev
 // build shows what the server's Coach would: numbers from the data, observations only.
-// The chart comes with the reply as the server will send it, built from the fixture's
-// numbers, not written by a model. A reply leads with the reason (what the data shows)
+// Replies are words only (no charts). A reply leads with the reason (what the data shows)
 // and, where there is a decision, ends with the choice; none opens with "Your call"
 // (milestone 14; the server's prompts say the same).
 import { Offline } from '../../api/client';
@@ -19,7 +18,7 @@ import { rawRuns, sampleRunOf } from '../sample/runs';
 import { sampleToday } from '../sample/today';
 import type { SessionType } from '../today/model';
 import { type CoachApi, type SendBody, type ThreadAnswer } from './api';
-import type { InlineChart, ServerMessage } from './model';
+import type { ServerMessage } from './model';
 import { ERROR_WORDS, type CoachEvent } from './sse';
 
 const SESSION_WORDS: Partial<Record<SessionType, string>> = { tempo: 'tempo', intervals: 'intervals', long: 'long run', easy: 'easy run', recovery: 'recovery run', race: 'race' };
@@ -36,26 +35,12 @@ export function starters(today = localToday()): string[] {
 
 const hrv = SAMPLE_READINESS.signals.find((s) => s.key === 'hrv')!.sheet;
 const last7 = hrv.series.slice(-7) as number[];
-const NIGHTS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 const band = hrv.band!;
-const below = last7.map((v, i) => (v < band[0] ? i : -1)).filter((i) => i >= 0);
 
-export const HRV_CHART: InlineChart = {
-  kind: 'line', title: 'HRV, last 7 nights', unit: 'ms', caption: `range ${band[0]}–${band[1]}`,
-  labels: NIGHTS, values: last7, band, highlight: below,
-  summary: `HRV, last 7 nights: ${last7.join(', ')} ms. Below your range of ${band[0]} to ${band[1]} on the last ${below.length}.`,
-};
-
-// The intervals run's laps and series hold no dates, so the engine's own copy serves for the chart.
+// The intervals run's laps and series hold no dates, so the engine's own copy serves for the reply's numbers.
 const run = Object.values(rawRuns()).find((r) => r.type === 'intervals')!;
 const reps = run.laps.filter((l) => l.kind === 'work');
 const peaks = reps.map((l) => Math.max(...run.series.km.map((k, i) => (k >= l.fromKm && k <= l.toKm ? run.series.hr[i] ?? 0 : 0))));
-
-export const REP_HR_CHART: InlineChart = {
-  kind: 'bars', title: 'Peak heart rate per rep', unit: 'bpm', caption: 'bpm',
-  labels: reps.map((l) => l.label), values: peaks, band: null, highlight: [peaks.length - 1],
-  summary: `Peak heart rate per rep: ${peaks.join(', ')} bpm.`,
-};
 
 /** The three days from tomorrow, as a runner says them: "1 to 3 Dec", or "30 Nov to 2 Dec" across a month end. */
 export function travelWords(today: string): string {
@@ -72,7 +57,7 @@ export function readinessChoice(today = localToday()): string {
 }
 
 type Pending = { tool: string; text: string; request?: { kind: 'easier' }; workout?: WorkoutV1; date?: string };
-type Script = { tools: [string, string][]; text: string; chart?: InlineChart; pending?: Pending; memory?: { kind: string; text: string } };
+type Script = { tools: [string, string][]; text: string; pending?: Pending; memory?: { kind: string; text: string } };
 
 /** The workout the stand-in Coach builds: daash.workout.v1 as Garmin would receive it, 3 × 2 km at threshold. */
 export function coachWorkout(found: Efforts = defaultEfforts()): WorkoutV1 {
@@ -85,7 +70,7 @@ const last = peaks.length - 1;
 export function scriptFor(body: SendBody, found: Efforts = defaultEfforts()): Script {
   const t = body.text.toLowerCase();
   if (body.context?.kind === 'run' || /\brep\b|wednesday|run club/.test(t)) {
-    return { tools: [['get_activity_details', 'Looking at the run']], chart: REP_HR_CHART,
+    return { tools: [['get_activity_details', 'Looking at the run']],
       text: `Rep pace averaged 4:01. Your peak heart rate on ${reps[last].label.toLowerCase()} was ${peaks[last]}, ${peaks[last] - peaks[last - 1]} bpm above ${reps[last - 1].label.toLowerCase()}.` };
   }
   if (/easier|make it/.test(t)) {
@@ -111,7 +96,7 @@ export function scriptFor(body: SendBody, found: Efforts = defaultEfforts()): Sc
       text: `Saved to memory: travelling ${days}. The plan for those days stays as it is until you ask to change it.` };
   }
   if (/back off|tempo|why|hrv|sleep|still do/.test(t) || body.context?.kind === 'readiness') {
-    return { tools: [['get_readiness', 'Checking readiness'], ['get_sleep_data', 'Checking sleep']], chart: HRV_CHART,
+    return { tools: [['get_readiness', 'Checking readiness'], ['get_sleep_data', 'Checking sleep']],
       text: `HRV has been under your range of ${band[0]}–${band[1]} ms for two nights: ${last7.slice(-2).join(' and ')} ms. Sleep was 4:45, 2h under your usual. ${readinessChoice()}` };
   }
   const day = sampleToday(localToday(), false);
@@ -202,7 +187,6 @@ export class FakeCoach implements CoachApi {
     }
     if (this.hold) await new Promise<void>((r) => this.releases.push(r));
     onEvent({ type: 'delta', text: words.slice(half).join(' ') });
-    if (s.chart) onEvent({ type: 'chart', chart: s.chart });
     if (s.memory) onEvent({ type: 'memory', id: `m${this.nextId++}`, ...s.memory });
     this.messages.push({ id, role: 'assistant', text: s.text, status: 'done' });
     if (s.pending) {
@@ -243,6 +227,6 @@ export function devThread(now: number): ServerMessage[] {
   const s = scriptFor(q);
   return [
     { id: 1, role: 'user', text: q.text, status: 'sent', at, context: q.context },
-    { id: 2, role: 'assistant', text: s.text, status: 'done', at: at + 20, chart: s.chart, sources: ['Run · Garmin'] },
+    { id: 2, role: 'assistant', text: s.text, status: 'done', at: at + 20, sources: ['Run · Garmin'] },
   ];
 }

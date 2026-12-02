@@ -2689,6 +2689,9 @@ week, the paywall, the Coach's daily limit, the Plan trend lock, Appearance, mil
 - **Light mode.** The PWA-generated `theme/tokens.ts`, `design-tokens.json` and `tokens.source.test.ts` are deleted;
   `scripts/build_tokens.py` now only checks `app.css` (it writes nothing). The native theme is `theme/calm.ts`.
 - **Miles.** `share/units.ts` is km only; Splits has no mile branch; `RunDetail.unit` is gone.
+- **Coach replies are words only.** `InlineChart` (the chart drawn inside a reply), the `chart` field on a message, the stream's
+  `chart` event (now skipped like any unknown frame) and the stand-in Coach's two sample charts are gone. The stale `next` (Plan) and
+  `coming` (You) stack screens left by the deleted routes are removed too. Today never had a "Run together" card in the native app.
 - **Left in place (listed in the PR):** the `entitlements` table in `db/schema.ts` and the name in `api/session.ts`'s cleared tables (the
   table is created by an old migration and never written); the server's billing and Plus fields; `domain/paces.ts` still defines the
   rep effort as mile pace (a distance constant, not a setting).

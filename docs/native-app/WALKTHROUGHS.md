@@ -12,7 +12,7 @@ yet. What's checked in Jest is what the screen reader *should* find:
 
 Run each flow on an iPhone with VoiceOver and an Android phone with TalkBack, at the
 default text size and again at the largest size (Settings → Accessibility → Larger Text /
-Font size), in light and dark. Swipe right (next) through each screen from the top unless a
+Font size), in dark (the app's only look). Swipe right (next) through each screen from the top unless a
 step says otherwise. Use sample data (Expo Go, or `EXPO_PUBLIC_DAASH_FIXTURE=1`; see
 `EXPO_GO.md`): the numbers below are the London persona's. The sample is dated from the
 phone's own day, so every date, weekday, week number and count of days below is *read from
@@ -150,10 +150,9 @@ preview build there is no Debug row: You → *"Sign out"* ends on the welcome.)
 
 1. Coach: the header *"Coach"*, *"Search the conversation"*, *"Conversation options"*, then
    the thread from the top: day separators are headings (*"Today · 07:00"*), each question and
-   reply in order, source chips (*"Sources: Run · Garmin"*), charts as one summary
-   (*"Peak heart rate per rep: 164, 165, 166, 168, 168, 172 bpm."*), *"Helpful"* / *"Not
-   helpful"* (selected state said), then the prompt chips, the composer (*"Message the Coach"*,
-   *"8 left today"*) and *"Send"* (dimmed and said as unavailable when empty).
+   reply in order, source chips (*"Sources: Run · Garmin"*), *"Helpful"* / *"Not
+   helpful"* (selected state said), then the prompt chips, the composer (*"Message the Coach"*)
+   and *"Send"* (dimmed and said as unavailable when empty).
 2. Type a question and send. While it streams you should hear *"Reading your data"* /
    *"Writing"* (a live status), **not** every word as it arrives. When it finishes, the reply
    is announced once: *"The Coach: …"*. While it streams, *"Send"* is *"Stop"*: double-tap it
@@ -166,21 +165,7 @@ preview build there is no Debug row: You → *"Sign out"* ends on the welcome.)
    the keyboard brings the tab bar back. Rotate an Android tablet with the keyboard up: no gap
    and no overlap.
 
-## 7. Paywall → free week
-
-1. From a lock (*"See Plus"* on Trends) or You → *"Get Plus"*. The paywall: *"Close"*, *"Daash
-   Plus"*, *"See where your training is heading."* (heading), the preview (*"A preview of the
-   prediction trend and race-day projection"*), each Plus item as one element (*"Advanced plan
-   styles, More shapes for your training block, Coming in an update"*), *"Always free"*
-   (heading) and its items, *"Try Plus free for 7 days"*, *"Restore purchases"*.
-2. *"Try Plus free for 7 days"* opens the sheet: *"How your free week works"* (heading),
-   *"Today: Everything in Plus unlocks"*, *"Day 5: We remind you the trial is ending"*, *"Day
-   7: <store price> a month starts, unless you cancel"*, *"No payment due today. Cancel
-   anytime."*, *"Start free week"*, *"Not now"*.
-3. *"Start free week"* (the fake store in Expo Go): the sheet and paywall close and focus
-   lands back on the feature that was locked, now open.
-
-## 8. Milestone 14's device checks
+## 7. Milestone 14's device checks
 
 These can't be shown in Jest or on the web build (its tab bar and switch are other views).
 
@@ -189,7 +174,7 @@ These can't be shown in Jest or on the web build (its tab bar and switch are oth
 2. **The Coach switch (Android and iOS).** You → *"Coach"*: one element, *"Coach, switch,
    on"*. Double-tap: *"off"*, and the Coach tab goes. Without a screen reader, tap the row,
    then tap the switch itself: each tap toggles exactly once. Android: the on track is the
-   text colour and the thumb the background colour, in light and dark; iOS: the system
+   text colour and the thumb the background colour; iOS: the system
    green. Notifications' four switches behave the same.
 3. **The Coach's chips.** Signed in against the live server (five longer suggestions), at
    the default and the largest text size: every chip is whole, a long one wraps inside its

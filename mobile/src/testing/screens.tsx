@@ -39,14 +39,12 @@ function Probe() { queue = useWatch(); return null; }
 /** The watch queue of the app rendered last. */
 export const watchQueue = (): WatchContext => queue!;
 
-// The Coach for these screens: one exchange about Wednesday's run (with its chart), a memory
+// The Coach for these screens: one exchange about Wednesday's run, a memory
 // note and one pending proposal, written today, so the thread draws every kind of row.
 const at = () => Math.floor(Date.now() / 1000);
 export const COACH_MESSAGES = (): ServerMessage[] => [
   { id: 1, role: 'user', text: 'Why did rep 6 feel harder?', status: 'sent', at: at(), context: { kind: 'run', id: SAMPLE_IDS.runWed, label: 'About · Wed 20 · 6 × 800 m' } },
-  { id: 2, role: 'assistant', text: 'Rep pace averaged 4:01. Your peak heart rate on rep 6 was 172, 4 bpm above rep 5.', status: 'done', at: at(), sources: ['Run · Garmin'],
-    chart: { kind: 'bars', title: 'Peak heart rate per rep', unit: 'bpm', caption: 'bpm', labels: ['Rep 1', 'Rep 2', 'Rep 3', 'Rep 4', 'Rep 5', 'Rep 6'],
-      values: [164, 165, 166, 168, 168, 172], band: null, highlight: [5], summary: 'Peak heart rate per rep: 164, 165, 166, 168, 168, 172 bpm.' } },
+  { id: 2, role: 'assistant', text: 'Rep pace averaged 4:01. Your peak heart rate on rep 6 was 172, 4 bpm above rep 5.', status: 'done', at: at(), sources: ['Run · Garmin'] },
   { id: 3, role: 'user', text: 'I’m away 1 to 3 Dec. Make it easier then', status: 'sent', at: at() },
   { id: 4, role: 'memory', text: 'Travelling 1 to 3 Dec', status: 'done', at: at() },
   { id: 5, role: 'action', text: 'Make today easier: 3 × 2 km at threshold becomes Easy 6 km.', status: 'pending', tool: 'easier', request: { kind: 'easier' }, at: at() },

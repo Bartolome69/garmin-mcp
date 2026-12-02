@@ -16,7 +16,7 @@ import { localToday } from '../../data/today';
 import { addDays } from '../../domain/format';
 import { sampleToday } from '../sample/today';
 import { CoachUnavailable, readStream, serverCoachApi, type StreamResponse } from './api';
-import { coachWorkout as coachWorkoutOf, devThread, FakeCoach, HRV_CHART, readinessChoice, REP_HR_CHART, scriptFor, starters, travelWords } from './fake';
+import { coachWorkout as coachWorkoutOf, devThread, FakeCoach, readinessChoice, scriptFor, starters, travelWords } from './fake';
 import REPLIES from '../../domain/replies.fixture.json';
 import { opensWithVerdict } from './lines';
 import { COACH_MESSAGES } from '../../testing/screens';
@@ -69,13 +69,13 @@ describe('the thread', () => {
     expect(tagsOf(thread)).toEqual([run]);
     expect(filterByTag(thread, tagKey(run)).map((m) => m.id)).toEqual(['1', '2']);
   });
-  it('the server’s words and statuses win; the phone keeps tags, charts and sources it saw, and unsent messages', () => {
-    const local = [msg('2', 'assistant', 'old words', NOW - H, { chart: HRV_CHART, sources: ['HRV · Garmin'] }),
+  it('the server’s words and statuses win; the phone keeps tags and sources it saw, and unsent messages', () => {
+    const local = [msg('2', 'assistant', 'old words', NOW - H, { sources: ['HRV · Garmin'] }),
       msg('local:1', 'user', 'never sent', NOW, { status: 'not_sent' })];
     const merged = mergeThread(local, [{ id: 2, role: 'assistant', text: 'Because your HRV dropped, you are tired.', status: 'done', feedback: 'up' },
       { id: 9, role: 'action', text: 'Move it', status: 'expired', tool: 'move_session' }, { id: 10, role: 'system', text: 'x', status: 'done' }]);
     expect(merged.map((m) => [m.id, m.status])).toEqual([['2', 'done'], ['9', 'expired'], ['local:1', 'not_sent']]);
-    expect(merged[0]).toMatchObject({ text: 'Because your HRV dropped, you are tired.', chart: HRV_CHART, sources: ['HRV · Garmin'], feedback: 'up', flags: ['cause'] });
+    expect(merged[0]).toMatchObject({ text: 'Because your HRV dropped, you are tired.', sources: ['HRV · Garmin'], feedback: 'up', flags: ['cause'] });
   });
 });
 
@@ -256,9 +256,7 @@ describe('a workout the Coach proposes (create_workout)', () => {
 
 describe('the stand-in Coach', () => {
   it('its numbers are the persona fixtures’: HRV from Today, peak heart rate per rep from Wednesday’s run', () => {
-    expect(HRV_CHART.values).toEqual([64, 61, 60, 58, 56, 52, 49]);
-    expect(HRV_CHART.highlight).toEqual([5, 6]);
-    expect(REP_HR_CHART.values).toEqual([164, 165, 166, 168, 168, 172]);
+    expect(scriptFor({ text: 'How’s my HRV?' }).text).toMatch(/^HRV has been under your range of \d+–\d+ ms for two nights: 52 and 49 ms\./);
     expect(scriptFor({ text: 'why?', context: { kind: 'run', id: 'r', label: 'x' } }).text).toBe('Rep pace averaged 4:01. Your peak heart rate on rep 6 was 172, 4 bpm above rep 5.');
   });
   // Milestone 14: a reply leads with the reason and ends with the choice; none opens "Your call".

@@ -93,10 +93,10 @@ function payloadFor(url: string): Set<string> {
   return new Set();
 }
 // The Coach tab (drawn on every screen by native tabs) against what its own thread was sent as
-// data: the run the question was about, the plan and its proposals, the thread's charts and tags,
+// data: the run the question was about, the plan and its proposals, the thread's tags,
 // and the runner's own words (questions, memory). Never a reply's words.
 const COACH_TAB_NUMBERS = numbersOfPayload([RUN_CASES[SAMPLE_IDS.runWed], samplePlanVM(localToday(), false), PROPOSALS,
-  COACH_MESSAGES().map((m) => (m.role === 'assistant' || m.role === 'action' ? [m.chart, m.context, m.request] : [m.text, m.context]))]);
+  COACH_MESSAGES().map((m) => (m.role === 'assistant' || m.role === 'action' ? [m.context, m.request] : [m.text, m.context]))]);
 // The Coach thread's own chrome, not training numbers: a day separator's clock time, and how many free messages are left today.
 const CHROME = new Set(['coach-day']);
 type Where = 'plain' | 'slot' | 'tab';
@@ -180,7 +180,7 @@ describe(`accessibility on ${Platform.OS}`, () => {
     expect(Object.fromEntries(Object.entries(findings).filter(([, f]) => f.targets.length).map(([k, f]) => [k, f.targets]))).toEqual({});
   });
   it('every chart has a spoken summary', () => {
-    expect(drawings).toBeGreaterThan(10); // the check saw the charts it checks
+    expect(drawings).toBeGreaterThan(4); // the check saw the charts it checks (Coach replies draw none since the restyle)
     expect(Object.fromEntries(Object.entries(findings).filter(([, f]) => f.charts.length).map(([k, f]) => [k, f.charts]))).toEqual({});
   });
   it('no text sits in a fixed-height box', () => {
