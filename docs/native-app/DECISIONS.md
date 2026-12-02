@@ -2695,3 +2695,88 @@ week, the paywall, the Coach's daily limit, the Plan trend lock, Appearance, mil
 - **Left in place (listed in the PR):** the `entitlements` table in `db/schema.ts` and the name in `api/session.ts`'s cleared tables (the
   table is created by an old migration and never written); the server's billing and Plus fields; `domain/paces.ts` still defines the
   rep effort as mile pace (a distance constant, not a setting).
+
+
+## Native restyle: the screens (calm design, stages 4 to 11)
+
+Each screen is restyled to the owner's mockups with the tokens (`theme/calm.ts`) and the shared components (`ui/`). Navigation,
+the data layer, API calls and business logic are unchanged; where a mockup conflicts with behaviour an open PR built (#52, #54,
+#55, #56), the behaviour is kept and listed as a deviation in the PR.
+
+**Screen map (mockup to app).**
+
+| Mockup | App files |
+| --- | --- |
+| N01/N02 Today | `features/today/TodayView.tsx`, `DoneTodayCard.tsx`, `app/(tabs)/today/{index,options,readiness}.tsx` |
+| N03 Run detail | `features/run/{RunScreen,RunView,PlannedChart,StepTable,Splits,Cards,Insights,model}.tsx` |
+| N04 Session detail (tokens and shared parts only) | `features/plan/{SessionDetailView,StepsCard}.tsx` |
+| N05 Plan · Week | `features/plan/{PlanView,WeekView,NextWeekCard,weekProgress}.tsx` |
+| N06 Plan · Block | `features/plan/{BlockView,WeeklyKmChart,blockModel}.tsx` (PlanTimeline.tsx is gone) |
+| N07 Progress | `features/progress/{ProgressView,GoalBar,VolumeChart,FitnessCharts,model,volume,source}.ts(x)`, `app/(tabs)/progress/*` |
+| N08 Coach | `features/coach/CoachView.tsx`, `app/(tabs)/coach/*` |
+| N09 You | `features/connections/YouView.tsx`, `features/settings/SettingsViews.tsx` (SettingsSection), `app/(tabs)/you/*` |
+
+**Today.**
+- The one primary is *"See the session"* (it replaces #55/#56's *"Go as planned"*). *"Go as planned"*, *"Make it easier"*, Swap and
+  Rest are in the *"Not feeling 100%"* sheet; on a back-off day *"Make it easier"* is listed first and is the sheet's one primary.
+- The above-the-fold rule changed: at 390x844 the next session's primary must be visible (with and without Done today); This week
+  may scroll (`layout-check.js`).
+- Today no longer shows the Coach line or *"Ask why"*; they are in the readiness sheet with *"How it works"*.
+- The readiness card has three columns (Readiness, Sleep, Resting HR when the server sends `rhr`, else HRV or Load); they stack from
+  font scale 1.5.
+- Done today: on an easy day of the sample plan the easy run is "done this morning". Known gap: that morning run is not listed in Plan
+  or Activities, so Plan still shows today as planned.
+- The share icon is 36 pt drawn with hit slop to a 44 pt target; `today_share_tapped` is kept.
+
+**Run detail and Session detail.**
+- Run detail's order: header, status and verdict, stats card (with the Garmin credit), Planned and run (rep chart and step table),
+  easy check / easy trend, Splits (closed), What it shows, Counts as done, *"Ask the coach"* (Coach on and a server question only; else
+  Run detail has no primary).
+- Share moved to a header icon (*"Share this run"*), shown only when the server sends something to share. `colour.ts` is deleted.
+- The status word over the verdict comes from the server's step rows (`runStatus()`); none for a session that stopped short.
+- Session detail: *"Send to watch"* stays the one primary; *"Ask about this session"* is now *"Ask the coach"* (secondary).
+
+**Plan.**
+- The Plan tab is Week / Block. **Trends is removed from Plan** (`TrendsView.tsx`, its tab, its matrix files and the
+  `Plan · Trends` row are gone): the predicted vs target time is Progress's race-estimate fallback, the load warning with
+  *"Trim week N"* moved to Progress's Weekly volume (its "only the runner's own changes" tests moved to `progress.test.tsx`), and
+  LoadChart and TrendChart are not carried over.
+- Week: in-content title, no FAB (the design has no elevation; `ui/Fab.tsx` is no longer used by Plan). The primary is *"Ask the
+  coach"* with the Coach on, else *"New workout"*. The header's second line is the days only; km and the done count moved to the
+  progress row (`week-progress`, `week-km`, `week-hard`). Today is a white 2 pt outline. The calm week is taller than one screen
+  (rows carry the workout bar and the watch state), so the milestone-4 "seven rows above the fold" rule is now information only in
+  `plan-check.js`.
+- Block: *"Change the plan"* moved to Week's *"Change or remove this plan"* link (it opens Life happened: there is no remove-plan
+  endpoint). The weekly km chart is one adjustable element (the bars are narrower than 44 pt); the phases accordion is the readable
+  list. #54's invariants (every week 1 to M, peak inside Peak or Build and the same everywhere, Taper and race week, up to 26 weeks,
+  nothing overlapping at 360) are tested in `planCoherence.test.tsx` and `block-chart-check.js`.
+- One `askCoach` action (Coach on only) serves Week's primary and Block's coach line.
+
+**Progress.**
+- A new tab. Every number is worked out by `buildProgress()` from the plan payload, the runs list and the typed optional
+  `progress` extras; with a real server that sends no extras the estimate falls back to the plan's predicted time ("Estimate range
+  not available yet."), and Fitness, best session and month recap are hidden. The sample's extras and 12-week run history are
+  synthetic (`progress.fixture.json`). No primary button on the screen.
+
+**Coach.**
+- One conversation, words only (no cards, no source chips, no charts), links derived from the question's tag (*"See the run"*,
+  *"See the session"*), proposals as words and text links, *"Send"* the one primary, no message limit. Chips show on an empty
+  conversation only. *"the Coach"* became *"the coach"* in copy.
+
+**You.**
+- In-content header (avatar, name, *"On Daash since <month>"*, or a plain *"You"* with no profile), the watch card, Assistants (only
+  names the server sends), Training inline (so `/you/training` is no longer linked from You; it stays as a route), then the row cards.
+  The Coach switch no longer says "AI".
+
+**Remaining screens (stage 11).** Watch diff and sheets, sent list, toast, onboarding, builder, share sheet and card, StateViews,
+EmptyPlan, ListGroup, Connections, Source priority, trust sheets, memory, widgets setup, notifications, privacy, help and activities
+use the tokens, one card style and the shared components. Copy: *"Create account"*, *"Ask the coach"*, *"the coach"*. The shared
+session image never cuts text: a long title or step line steps down in size (`titleSize`, `lineSize`).
+
+**Shared components (additive).** `TypeTag` takes `caps`; `ui/chart` `Bar` takes `testID`; `ScreenCase.primaryWithCoach` expects the
+accent only in cells with the Coach on.
+
+**Layout harness.** `npm run layout` runs layout-check, plan-check, text-check, block-check (Week header and Block's race day),
+block-chart-check, today-check, tabbar-check, components-check, run-check, progress-check, coach-check and you-check, at 360 and 390
+pt and 100% and 200% text where the check says so. The web export draws no SF Symbols (chevrons, check glyphs, share, grip, watch),
+so those marks look empty in the web shots; on a phone they draw.

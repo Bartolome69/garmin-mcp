@@ -7,14 +7,9 @@
 // window of five that the server sends with the plan, so fetched on demand: loaded, loading (`?weekdelay=`), failed
 // with Retry (`?weekfail=1`), offline (`?weekoffline=1`) and from a server with no such route (`?weekold=1`).
 //
-// Block:
-//   - the timeline has one segment for every week, each at least 6 px wide, none overlapping another,
-//     all inside its card, and the page does not scroll sideways;
-//   - exactly one segment is the accent (this week's), one peak mark sits over the peak week and one
-//     now caret under this week's, and there is no text in the timeline;
-//   - the title, the race day ("Race day · Sun 25 Apr", the same in London and in Auckland), the three
-//     facts and every phase row: no word wider than its box, nothing clipped, cut to a line or with an
-//     ellipsis, nothing off the screen, no two facts on top of each other; one row says Now.
+// Block (its chart, phases, panel and stats are checked by block-chart-check.js):
+//   - the race day ("Race day · Sun 25 Apr", the same in London and in Auckland) and nothing in Block cut,
+//     clipped or broken mid-word.
 // Week:
 //   - the title ("Week 25 of 25 · Race week") shows whole, in full and wrapped, never cut, clear of the
 //     chevrons; "This week" on this week is a status; next week says so and offers a Back to this
@@ -38,7 +33,6 @@ const ROOT = path.resolve(process.argv[2] || 'dist');
 const SHOTS = process.argv[3];
 const H = 844;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.json': 'application/json' };
-const ACCENT = { dark: 'rgb(255, 138, 61)' };
 
 // rows: the legend's rows (4 phases, or 1 for a plan that names no phase); peak: the peak marks; race: the race day's line;
 // scale2: also at twice the text size (CSS zoom on the text, a stand-in for the phone's font scale: the real one is the
@@ -122,22 +116,6 @@ function cutOff(arg) {
   return { missing: false, problems: Array.from(new Set(problems)) };
 }
 
-/** In the page: the timeline's geometry and marks. */
-function timelineFacts() {
-  const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
-  const timeline = document.querySelector('[data-testid="block-timeline"]');
-  if (!timeline) return { missing: true };
-  const segments = Array.from(timeline.querySelectorAll('[data-testid^="timeline-week-"]')).map((el) => ({
-    n: Number(el.getAttribute('data-testid').replace('timeline-week-', '')), ...box(el), fill: getComputedStyle(el).backgroundColor,
-  }));
-  const peak = Array.from(timeline.querySelectorAll('[data-testid="timeline-peak"]')).map(box);
-  const now = Array.from(timeline.querySelectorAll('[data-testid="timeline-now"]')).map(box);
-  const card = timeline.parentElement.getBoundingClientRect();
-  return {
-    missing: false, segments, peak, now, text: timeline.textContent.trim(), timeline: box(timeline), card: { left: card.left, right: card.right },
-    pageWidth: document.documentElement.scrollWidth, bodyWidth: document.body.scrollWidth, innerWidth: window.innerWidth,
-  };
-}
 
 /** In the page: the boxes of the elements with these ids, and the first line's words. */
 function boxesOf(ids) {
@@ -213,57 +191,11 @@ const pick = (id) => `[data-testid="${id}"]`;
         await page.waitForSelector(pick('block'), { timeout: 20000 });
         await page.waitForTimeout(300);
         await zoom('block');
-        // The web build cannot report the phone's text size, which BlockView reads (useWindowDimensions().fontScale) to stack its three
-        // facts from 130%: at twice the text the check applies the layout the phone picks, as it applies the zoom the phone applies.
+        // The chart, phases, panel and stats are block-chart-check.js's; here, the race day as entered, in every zone.
         if (run.scale >= 1.3) await page.evaluate(() => { const el = document.querySelector('[data-testid="block-stats"]'); if (el) el.style.flexDirection = 'column'; });
         await page.waitForTimeout(200);
-        const t = await page.evaluate(timelineFacts);
-        check(!t.missing, `${where}: the timeline is drawn`);
-        if (!t.missing) {
-          check(t.segments.length === c.weeks, `${where}: ${t.segments.length} segments for ${c.weeks} weeks`);
-          const narrow = t.segments.filter((s) => s.width < 6);
-          check(!narrow.length, `${where}: every segment is at least 6 px wide (the narrowest is ${Math.round(Math.min(...t.segments.map((s) => s.width)) * 100) / 100} px)`);
-          const sorted = [...t.segments].sort((a, b) => a.left - b.left);
-          check(sorted.every((s, i) => !i || s.left >= sorted[i - 1].right - 0.01), `${where}: no two segments overlap`);
-          check(sorted[0].left >= t.card.left - 0.5 && sorted[sorted.length - 1].right <= t.card.right + 0.5, `${where}: the segments sit inside their card (${Math.round(sorted[0].left)} to ${Math.round(sorted[sorted.length - 1].right)} in ${Math.round(t.card.left)} to ${Math.round(t.card.right)})`);
-          check(t.pageWidth <= t.innerWidth && t.bodyWidth <= t.innerWidth, `${where}: the page does not scroll sideways (${t.pageWidth} in ${t.innerWidth})`);
-          const accents = t.segments.filter((s) => s.fill === ACCENT[run.scheme]);
-          check(accents.length === (c.now ? 1 : 0) && (!c.now || accents[0].n === c.now), `${where}: ${c.now ? `one accent segment, week ${accents[0] && accents[0].n}` : 'no accent segment before the plan'}`);
-          const tallest = [...t.segments].sort((a, b) => b.height - a.height)[0];
-          check(!c.now || tallest.n === c.now, `${where}: this week's segment is the tallest`);
-          check(t.peak.length === (c.peak ?? 1), `${where}: ${t.peak.length} peak mark(s), expected ${c.peak ?? 1}`);
-          check(t.now.length === (c.now ? 1 : 0), `${where}: ${c.now ? 'one now caret' : 'no now caret'}`);
-          check(t.text === '', `${where}: no text in the timeline ("${t.text.slice(0, 30)}")`);
-          const centre = (b) => (b.left + b.right) / 2;
-          const over = (mark, week) => { const s = t.segments.find((x) => x.n === week); return !!s && Math.abs(centre(mark) - centre(s)) <= s.width / 2 + 0.5; };
-          if (t.now.length && c.now) check(over(t.now[0], c.now), `${where}: the now caret sits under week ${c.now}`);
-          if (t.peak.length) {
-            const above = t.segments.find((s) => Math.abs(centre(t.peak[0]) - centre(s)) <= s.width / 2 + 0.5);
-            check(!!above && t.peak[0].bottom <= above.top + 0.5, `${where}: the peak mark sits above week ${above && above.n} (above the segment)`);
-          }
-        }
-        const heads = await page.evaluate(boxesOf, ['block-title', 'block-race', 'block-now', 'block-km', 'block-peak']);
-        const byId = Object.fromEntries(heads.map((h) => [h.id, h]));
-        check(byId['block-race'].text === (c.race ?? SUN), `${where}: the race day says "${byId['block-race'].text}"`);
-        const stats = ['block-now', 'block-km', 'block-peak'].map((id) => byId[id]).filter((b) => !b.missing);
-        check(stats.every((a, i) => stats.every((b, j) => i === j || !intersects(a, b))), `${where}: the facts do not overlap each other`);
-        check(stats.every((s) => s.right <= run.width + 0.5), `${where}: the facts end inside the screen`);
-        const rows = await page.evaluate(() => Array.from(document.querySelectorAll('[data-testid^="phase-"]')).filter((el) => !/-(now|swatch)$/.test(el.getAttribute('data-testid')) && !/^phase-rule-/.test(el.getAttribute('data-testid'))).map((el) => {
-          const r = el.getBoundingClientRect();
-          return { id: el.getAttribute('data-testid'), left: r.left, right: r.right, top: r.top, bottom: r.bottom, now: !!el.querySelector('[data-testid$="-now"]'), swatch: !!el.querySelector('[data-testid$="-swatch"]') };
-        }));
-        check(rows.length === (c.rows ?? 4), `${where}: ${rows.length} phase row(s), expected ${c.rows ?? 4}`);
-        check(rows.every((a, i) => rows.every((b, j) => i === j || !intersects(a, b))), `${where}: no two phase rows overlap`);
-        check(rows.every((r) => r.swatch), `${where}: every phase row has its swatch`);
-        check(rows.filter((r) => r.now).length === (c.now ? 1 : 0), `${where}: ${rows.filter((r) => r.now).length} row says Now`);
-        if (c.rows === 1) {
-          // A plan that names no phase: one row saying what the plan is, with the weeks and days, the weekly distance only when every week was read, and no peak.
-          const row = await page.evaluate(() => { const el = document.querySelector('[data-testid="phase-0"]'); return el ? el.textContent : null; });
-          check(!!row && row.startsWith('Plan from Garmin Coach'), `${where}: the one row says "Plan from Garmin Coach" ("${(row || '').slice(0, 40)}")`);
-          check(!!row && /Weeks 1 to 25 · /.test(row), `${where}: it says its weeks and days`);
-          check(!!row && (/\d+ to \d+\skm\/week/.test(row) === (c.url.includes('plan=garmin&'))), `${where}: its weekly distance is there only when every week was read`);
-          check(byId['block-peak'].missing, `${where}: no peak week fact`);
-        }
+        const [race] = await page.evaluate(boxesOf, ['block-race']);
+        check(race.text === (c.race ?? SUN), `${where}: the race day says "${race.text}"`);
         const problems = (await page.evaluate(cutOff, 'block')).problems;
         check(!problems.length, `${where}: nothing in Block is cut, clipped or broken mid-word${problems.length ? `: ${problems.join('; ')}` : ''}`);
         if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `block-${c.shot ?? `${c.weeks}w-${c.now}`}-${run.width}-${run.scale * 100}-${run.scheme}.png`), fullPage: true });

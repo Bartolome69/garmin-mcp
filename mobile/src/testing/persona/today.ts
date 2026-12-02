@@ -71,7 +71,7 @@ export const PERSONA_TODAY_COACH: TodayVM = {
 // name, the session's distance and time, Garmin's sleep score, a resting heart rate column, the week's line, and a
 // run done this morning, on target or slightly off. Sat 28 Nov: the morning's easy run is done, the long run is next.
 const RHR = {
-  key: 'rhr' as const, label: 'Resting HR', value: '44', note: 'No HRV status yet', status: 'usual' as const,
+  key: 'rhr' as const, label: 'Resting HR', value: '44', note: 'Steady this week', status: 'usual' as const,
   sheet: { headline: 'Resting HR · 44', badge: 'In range', series: [45, 44, 46, 45, 44, 45, 44, 46, 45, 44, 45, 44, 45, 44],
     band: [42, 48] as [number, number], line: null, rangeLabel: 'Your range 42–48', lastLabel: 'Last night 44 · in range',
     explanation: 'Your lowest heart rate overnight, against your own last 60 days.' },
@@ -82,7 +82,7 @@ export const PERSONA_TODAY_FULL: TodayVM = {
   date: '2026-11-28',
   kicker: ['Sat 28 Nov', 'Week 4 of 25'],
   title: 'London in 148 days',
-  watch: { name: 'Garmin Forerunner 955' },
+  watch: { name: 'Garmin Forerunner 265' },
   readiness: { ...PERSONA_TODAY.readiness,
     signals: [{ ...PERSONA_TODAY.readiness.signals[0], score: 58 }, PERSONA_TODAY.readiness.signals[1], PERSONA_TODAY.readiness.signals[2], RHR] },
   session: {
@@ -99,5 +99,5 @@ export const PERSONA_TODAY_FULL: TodayVM = {
 /** The same morning, the easy run a little off. */
 export const PERSONA_TODAY_OFF: TodayVM = {
   ...PERSONA_TODAY_FULL,
-  done: { ...PERSONA_TODAY_FULL.done!, summary: '6.1 km at 5:02 /km', status: 'slightly_off', note: 'quicker than easy, HR above 145' },
+  done: { ...PERSONA_TODAY_FULL.done!, summary: '6.1 km at 5:02 /km', status: 'slightly_off', note: 'quicker than easy, HR above the easy range' },
 };

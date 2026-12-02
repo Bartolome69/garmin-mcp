@@ -2,7 +2,7 @@
 // Nothing cut off mid-word (milestone 14), measured in a browser on the web build of the
 // app, where text is really laid out (Jest's renderer doesn't measure text):
 //
-//   - the Coach's suggestion chips: every chip ends inside the screen, and none of its
+//   - the Coach's suggestion chips (on an empty conversation): every chip ends inside the screen, and none of its
 //     words is wider than its chip (they wrap; before, the row scrolled sideways and the
 //     chip at the edge was always cut);
 //   - the workout editor (Try it, and Plan's New workout): every chip ends inside the screen,
@@ -122,14 +122,25 @@ async function toReveal(page, base) {
   await page.waitForSelector(pick('ob-reveal'), { timeout: 20000 });
 }
 
-/** Today, Make it easier, the watch confirm, Confirm and send: the toast the send ends on. */
+/** Today, Not feeling 100%, Make it easier, the watch confirm, Confirm and send: the toast the send ends on. */
 async function toToast(page, base) {
   await page.goto(`${base}/today`);
   await page.waitForSelector(pick('week'), { timeout: 20000 });
+  await tapId(page, 'button-Not feeling 100%');
   await tapId(page, 'button-Make it easier');
   await tapId(page, 'button-Review watch changes');
   await tapStarting(page, 'button-Confirm and send');
   await page.waitForSelector(pick('send-toast'), { timeout: 30000 });
+}
+
+/** The Coach on an empty conversation (chips show on an empty thread only): New conversation, then Clear conversation. */
+async function toEmptyCoach(page, base) {
+  await page.goto(`${base}/today`);
+  await page.getByRole('tab', { name: 'Coach' }).click({ timeout: 20000 });
+  await page.waitForSelector(pick('coach-new'), { timeout: 20000 });
+  await tapId(page, 'coach-new');
+  await tapId(page, 'button-Clear conversation');
+  await page.waitForSelector(pick('coach-chips'), { timeout: 20000 });
 }
 
 /** The onboarding landing: week 1 sent. */
@@ -142,8 +153,8 @@ async function toLanded(page, base) {
 }
 
 const CASES = [
-  // The Coach tab is there once the flags have answered, so it's opened from its tab, as a runner does.
-  { name: 'Coach chips', url: '/today', tab: 'Coach', wait: 'coach-chips', root: 'coach-chips', items: 'chip-', shot: 'coach-chips' },
+  // The Coach tab is there once the flags have answered, so it's opened from its tab, as a runner does; chips show on an empty conversation only.
+  { name: 'Coach chips', go: toEmptyCoach, root: 'coach-chips', items: 'chip-', shot: 'coach-chips' },
   { name: 'Try it: the workout editor', url: '/onboarding/try', wait: 'paces', root: 'builder', items: 'chip-', shot: 'try-editor' },
   { name: 'Workout editor', url: '/plan/builder?start=intervals', wait: 'paces', root: 'builder', items: 'chip-', shot: 'workout-editor' },
   // A picker open under its row: the target list with the pace under each word.

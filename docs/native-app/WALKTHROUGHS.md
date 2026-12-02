@@ -27,7 +27,8 @@ are left out below unless they matter.
 
 ## 0. Every screen
 
-- The tab bar: *"Today, tab, 1 of 3"* (4 with the Coach on). The selected tab says
+- The tab bar: *"Today, tab, 1 of 4"* (Today, Plan, Progress, You; 5 with the Coach on,
+  which sits before You). The selected tab says
   *"selected"*. With the keyboard up the tab bar is hidden and can't be reached.
 - The first thing on each screen is its title or what it is, never a button (a modal's
   *"Close"* first is the system's pattern).
@@ -176,14 +177,60 @@ These can't be shown in Jest or on the web build (its tab bar and switch are oth
    then tap the switch itself: each tap toggles exactly once. Android: the on track is the
    text colour and the thumb the background colour; iOS: the system
    green. Notifications' four switches behave the same.
-3. **The Coach's chips.** Signed in against the live server (five longer suggestions), at
-   the default and the largest text size: every chip is whole, a long one wraps inside its
-   chip, the chips keep to three rows over a conversation and scroll for the rest, and they
-   step aside while the keyboard is up.
-4. **Red and orange.** On a back-off day Today has no red at all (*"Make it easier"* is grey-filled);
-   on any other day *"Go as planned"* is the one primary, in the orange accent (red is for
-   destructive actions only). Today's date in the week strip and in Plan has no red ring or red
-   text.
+3. **The Coach's chips.** On an empty conversation (New conversation, then confirm), at the
+   default and the largest text size: every chip is whole and a long one wraps inside its
+   chip. Chips show on an empty conversation only (calm restyle).
+4. **Red and orange.** Today has no red at all. Its one primary is *"See the session"*, in the
+   orange accent (red is for destructive actions only); *"Go as planned"* and *"Make it easier"*
+   are in the *"Not feeling 100%"* sheet, where on a back-off day *"Make it easier"* is the
+   sheet's one primary. Today's date in the week strip is an accent underline; in Plan it is a
+   white 2 pt outline, never red.
+
+## 8. The calm restyle (device checks)
+
+Each screen of the restyle, heard top to bottom (dark, sample data, Coach on unless said):
+
+1. **Today.** The caps line (*"<weekday> <day> · Week N of M · <phase>"*), the title, the
+   watch name. On an easy day after the morning run: *"Done today"* card, then its status in
+   words (*"On target"* or *"Slightly off, …"*), never colour alone. The next session card:
+   *"Next · <day>"*, the watch status, *"Share run"* (small icon, 44 pt target), the type, the
+   title, km and minutes, the workout bar (one element naming its steps), *"See the session"*,
+   *"Not feeling 100%"*, *"Move"*. Readiness is one card of three columns (each a button that
+   opens the readiness sheet, which now holds the coach line, *"Ask why"* and *"How it works"*).
+   *"This week"*, *"N of M km"*, the strip (done day opens the run, planned day the session,
+   rest days inert), the summary line.
+2. **Run detail.** Header (*"<when> · <TYPE>"*, the name), the status word over the verdict,
+   the stats card with *"Rep plan …"* and the Garmin credit, *"Planned and run"* (the rep chart
+   is one element: its words are the server's caption), the step table (each row's words say
+   on target, slow, quick or high heart rate; the legend is read once), Splits (closed, *"Show N
+   rows"*), *"What it shows"*, *"Counts as done"*, then *"Ask the coach"* (Coach on only). Share
+   is the header icon *"Share this run"*.
+3. **Session detail.** The type, title, structure bar (*"Session structure: …"*), Easier /
+   Harder, the coach note, *"Ask the coach"* (secondary), *"Send to watch"* (the one primary).
+4. **Plan · Week.** *"Plan"*, the segmented control (*"Week"*, *"Block"*: two tabs; Trends moved
+   to Progress), the week title (*"Week N of M · <phase>"*), the days line, previous / next
+   week, the progress row (*"N of M km"*, *"N of M hard"*), the drag hint, each day (weekday,
+   date, today said as *"today"*, the session, *"On your watch"* or its send state, the bar),
+   the Next week card on this week, then *"Ask the coach"* (Coach on) or *"New workout"*,
+   *"Life happened"* and *"Change or remove this plan"*. Long press still lifts a session; the
+   accessibility actions still move it.
+5. **Plan · Block.** The title (*"<race> · N weeks"*), the week line, the race day, the coach
+   line (a button with the Coach on). The weekly km chart is one adjustable element: its label
+   states every phase, the peak and race week; swipe up or down to move a week at a time, and
+   the panel below follows (*"Week N · <days>"*, km, sessions, *"Open week N"*). The phases
+   accordion is the readable list. The stats grid stacks into one column at large text.
+6. **Progress.** The caps line, *"Progress"*, the race estimate (collapsible; the goal bar is one
+   element stating the estimate, range and goal), the snapshot tiles, Fitness (Easy / Quality /
+   Long when the data exists), Weekly volume (one element stating each week's km), PBs and
+   firsts. There is no primary button on this screen.
+7. **Coach.** *"Pilot · only you can see this"*, *"Coach"*, *"New conversation"*, *"More"*. Replies
+   are plain text; your messages are bubbles; links under a reply (*"See the run"*, *"See the
+   session"*); thumbs are named. The composer: *"Ask about your training"*, then *"Send"* (said
+   as disabled until there are words; *"Stop"* while a reply streams).
+8. **You.** The name and *"On Daash since <month>"* (or *"You"* with no profile), the watch card
+   (*"Synced …"*, *"Refresh"* or *"Reconnect"*), Assistants (when the server sends any),
+   Training (units, week start, zones, threshold pace, goal race), then the row cards (Coach,
+   Connections, Runs, Settings, Privacy), *"Sign out"*.
 
 ## After the run
 

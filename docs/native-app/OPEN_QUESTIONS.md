@@ -106,3 +106,21 @@ should cover.
     otherwise the app work adds it and #22 rebases onto it.
 21. **Miles.** A units setting (km or miles) is later; km only for the MVP. See `TODO(miles)` in the km formatters
     (`garmin_mcp/app.py` `_km`, `garmin_mcp/native.py` `_km_words`, and the app's own).
+
+## Calm restyle (owner's package, Dec 2026)
+
+22. **Typed optional fields the server would need to send.** The restyled screens read these when present and show an honest state
+    (or hide the section) when not; only the sample holds values, all synthetic:
+    - Today: `vm.watch.name`, the next session's km and minutes, a sleep score, a resting HR signal (`rhr`), `vm.week.summary`.
+    - Plan · Week: typed per-session targets, minutes and pace text, and week totals (else the server's `sub` and the done sessions'
+      own distances).
+    - Progress (`progress` on GET /plan): the race estimate in seconds with its low and high, Garmin's prediction, the signals, what
+      would sharpen it, footnotes, easy-days share, quality chips (threshold, intervals, MP), cardiac drift rows, best session, month
+      recap, PBs and firsts. Weekly volume needs dated runs from GET /runs.
+    - You: a profile (name, joined month), assistant names, threshold pace with its date.
+23. **Remove a plan.** Plan · Week's *"Change or remove this plan"* opens Life happened, because there is no app endpoint to remove
+    a plan. Should there be one?
+24. **"Usual run time".** The mockup's You row says it is used on the crew page; Crew is removed and the app has no such setting.
+    New copy and a purpose, or drop it?
+25. **Units and zones route.** Training is now inline on You, so `/you/training` is no longer linked. Keep it as a deep link or remove?
+26. **Sign out sheet.** Its confirm keeps the accent; the design note suggested secondary. Which?

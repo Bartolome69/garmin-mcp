@@ -156,7 +156,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
         }
         testID="watch-name"
       >
-        Garmin Forerunner 955
+        Garmin Forerunner 265
       </Text>
     </View>
     <View
@@ -1585,7 +1585,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
           </View>
           <View
             accessibilityHint="Opens details"
-            accessibilityLabel="Resting HR 44, No HRV status yet"
+            accessibilityLabel="Resting HR 44, Steady this week"
             accessibilityRole="button"
             accessibilityState={
               {
@@ -1723,7 +1723,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
                 ]
               }
             >
-              No HRV status yet
+              Steady this week
             </Text>
           </View>
         </View>

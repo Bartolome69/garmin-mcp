@@ -69,7 +69,7 @@ describe(`Today on ${os}`, () => {
     const { toJSON } = await draw(PERSONA_TODAY_FULL);
     expect(screen.getByTestId('kicker')).toHaveTextContent(kickerText(['Sat 28 Nov', 'Week 4 of 25', 'Base']));
     expect(screen.getByText('London in 148 days')).toBeTruthy();
-    expect(screen.getByTestId('watch-name')).toHaveTextContent('Garmin Forerunner 955');
+    expect(screen.getByTestId('watch-name')).toHaveTextContent('Garmin Forerunner 265');
     expect(screen.getByTestId('next-label')).toHaveTextContent('Next · Tomorrow');
     expect(screen.getByText('Long run 24 km')).toBeTruthy();
     expect(screen.getByLabelText('On your watch · 20:14')).toBeTruthy();
@@ -181,9 +181,9 @@ describe(`Done today on ${os}`, () => {
     const card = screen.getByTestId('done-today');
     expect(StyleSheet.flatten(within(card).getByTestId('done-mark-off', { includeHiddenElements: true }).props.style).backgroundColor).toBe(colors.warn);
     const note = within(card).getByTestId('done-note');
-    expect(note).toHaveTextContent('Slightly off · quicker than easy, HR above 145');
+    expect(note).toHaveTextContent('Slightly off · quicker than easy, HR above the easy range');
     expect(StyleSheet.flatten(note.props.style).color).toBe(colors.warn);
-    expect(card.props.accessibilityLabel).toMatch(/slightly off, quicker than easy, HR above 145$/);
+    expect(card.props.accessibilityLabel).toMatch(/slightly off, quicker than easy, HR above the easy range$/);
     expect(smallTargets(toJSON()).filter((s) => s.startsWith('done-today'))).toEqual([]);
   });
   it('is not there when the server sends no run for today', async () => {
@@ -200,7 +200,7 @@ describe(`Readiness on ${os}`, () => {
     expect(StyleSheet.flatten(col('readiness').getByText('Back off').props.style).color).toBe(colors.warn);
     expect(col('sleep').getByText('Score 58')).toBeTruthy();
     expect(col('rhr').getByText('Resting HR')).toBeTruthy();
-    expect(col('rhr').getByText('No HRV status yet')).toBeTruthy();
+    expect(col('rhr').getByText('Steady this week')).toBeTruthy();
     expect(screen.queryByTestId('signal-hrv')).toBeNull();
     expect(screen.getByTestId('signal-readiness').props.accessibilityLabel).toBe('Garmin readiness 26, Back off. 2 of 3 below usual');
   });
