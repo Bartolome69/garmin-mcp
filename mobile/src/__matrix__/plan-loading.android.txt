@@ -7,5 +7,4 @@ sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
-header "Plan"
 group "Loading your plan"

@@ -106,6 +106,8 @@ export function planSession(row: SampleSession, basis: Basis, watch: { state: Wa
   return {
     id, date: row.date, type: row.type, typeLabel: row.typeLabel, title: row.title, sub: row.sub, distanceKm: row.km,
     done, watch: done ? null : watch, detail: done ? null : sampleDetail(row, basis),
+    // The Week row's typed targets (synthetic, from the sample's own row): about how long, and the pace range.
+    minutes: row.minutes ?? null, paceText: paceWords(row)?.replace(' /km', '/km') ?? null,
   };
 }
 

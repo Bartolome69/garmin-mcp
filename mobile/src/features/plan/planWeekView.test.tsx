@@ -62,7 +62,8 @@ describe('the header of any week of the block, before its sessions have loaded',
     expect(screen.getByTestId('week-title')).toHaveTextContent('Week 19 of 26 · Peak');
     expect(screen.getByTestId('week-title').props.accessibilityLabel).toBe('Week 19 of 26, Peak');
     const km = model.weekList[18].km;
-    expect(screen.getByTestId('week-summary')).toHaveTextContent(`${'1 to 7 Mar'} · ${km} km planned`);
+    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^1 to 7 Mar$/);
+    expect(screen.getByTestId('week-km')).toHaveTextContent(`${km} km planned`);
     expect(screen.getByTestId('week-this').props.accessibilityLabel).toBe('Back to this week');
     expect(screen.getAllByTestId('week-loading').length).toBeGreaterThan(0);
     expect(screen.getAllByTestId('week-loading')[0].props.accessibilityLabel).toBe('Loading this week');
@@ -342,6 +343,7 @@ describe('with the real provider, an older server', () => {
     expect(weekFetcher).toHaveBeenCalledWith(MON(18), 3);
     expect(screen.getByTestId(`week-${MON(19)}`)).toBeTruthy();
     expect(screen.getByTestId('week-title')).toHaveTextContent('Week 19 of 26 · Peak');
-    expect(screen.getByTestId('week-summary')).toHaveTextContent(`${MON(19)} s`, { exact: false });
+    // The header is the plan model's (the days); the fetched week's own sessions are the page.
+    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^1 to 7 Mar$/);
   });
 });

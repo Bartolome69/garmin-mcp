@@ -1,19 +1,23 @@
-// One day of the week (build prompt, section 5.3): date, type rail, title, type
-// label and key numbers, and a status icon with distinct shapes (a filled tick for
-// done, an outline watch for on your watch), each with words for screen readers.
-// No chevron: the row opens its session. Hold and drag moves it (a long press
-// lifts the row, then React Native's PanResponder takes the moves that follow);
+// One day of the week (design N05): the day (caps weekday, the date, TODAY under it), then the
+// session: its type tag (a done disc with a check, or the white ring on the next one), the title, a
+// targets line, "On your watch" and the workout bar, with a grip on a day that can move. Today is a
+// 2 pt white outline, never red or accent. No chevron: the row opens its session. Hold and drag moves
+// it (a long press lifts the row, then React Native's PanResponder takes the moves that follow);
 // VoiceOver and TalkBack get the same move as "a day earlier" / "a day later".
 import { useMemo, useRef } from 'react';
 import { ActivityIndicator, Animated, PanResponder, Pressable, View, type LayoutChangeEvent } from 'react-native';
 
+import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Icon } from '../../ui/Icon';
 import { TYPE_TOKEN } from '../../ui/session/types';
+import { TypeTag } from '../../ui/session/TypeTag';
 import { watchWords } from '../../ui/session/WatchStatus';
+import { structureSegments, WorkoutBar } from '../../ui/session/WorkoutBar';
+import { Mark } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import type { PlanDay, PlanSession } from './model';
-import { tones } from '../../theme/calm';
+import { targetsLine } from './weekProgress';
 
 /** How long a press must last before the row lifts. */
 export const LIFT_AFTER_MS = 350;
@@ -24,21 +28,29 @@ export function statusWords(s: PlanSession): string | null {
   return s.watch.state === 'on_watch' ? 'On your watch' : watchWords(s.watch.state, s.watch.at);
 }
 
-function Status({ s }: { s: PlanSession }) {
+/** The watch line under a planned session: "On your watch" with the watch, or the send state in words. Done sessions say it with the disc. */
+function WatchLine({ s }: { s: PlanSession }) {
   const { colors } = useTheme();
-  const words = statusWords(s);
-  if (!words) return <View style={{ width: 24 }} />;
-  const state = s.done ? 'done' : s.watch!.state;
+  if (s.done || !s.watch || s.watch.state === 'not_sent') return null;
+  const words = statusWords(s)!;
+  const state = s.watch.state;
   return (
-    <View testID={`status-${s.id}`} accessible accessibilityRole="image" accessibilityLabel={words}
-      style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
+    <View testID={`status-${s.id}`} accessible accessibilityRole="text" accessibilityLabel={words}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
       {state === 'sending' ? <ActivityIndicator size="small" color={colors.muted} />
-        : <Icon
-            name={state === 'done' ? 'done' : state === 'on_watch' ? 'onWatch' : state === 'failed' ? 'error' : 'sync'}
-            tone={state === 'done' ? 'good' : state === 'on_watch' ? 'text2' : state === 'failed' ? 'warn'
-              : state === 'changed_pending_sync' ? 'warn' : 'muted'} />}
+        : <Icon name={state === 'on_watch' ? 'onWatch' : state === 'failed' ? 'error' : 'sync'} size={14}
+            tone={state === 'on_watch' ? 'text2' : state === 'failed' || state === 'changed_pending_sync' ? 'warn' : 'muted'} />}
+      <Text variant="t12" tone={state === 'failed' || state === 'changed_pending_sync' ? 'warn' : 'text2'} style={{ flexShrink: 1 }}>{words}</Text>
     </View>
   );
+}
+
+/** The mark before the type word: a disc with a check for done (in the type's colour), a white ring for the next session. */
+function Lead({ s, next }: { s: PlanSession; next: boolean }) {
+  const { colors } = useTheme();
+  if (s.done) return <Mark testID={`status-${s.id}`} mark="check" tone={TYPE_TOKEN[s.type]} label="Done" />;
+  if (next) return <View testID={`next-${s.id}`} style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: colors.text }} />;
+  return null;
 }
 
 export type DragHandlers = {
@@ -47,10 +59,12 @@ export type DragHandlers = {
   onEnd: () => void;
 };
 
-export function DayRow({ day, session, first, onOpen, onAction, drag, lifted = false, dropping, target = false, translate, onLayout }: {
+export function DayRow({ day, session, first, next = false, onOpen, onAction, drag, lifted = false, dropping, target = false, translate, onLayout }: {
   day: PlanDay;
   session: PlanSession | null;
   first: boolean;
+  /** The next session to run: the white ring before its type. */
+  next?: boolean;
   onOpen?: (s: PlanSession) => void;
   /** The accessibility moves: -1 a day earlier, +1 a day later. */
   onAction?: (s: PlanSession, by: -1 | 1) => void;
@@ -71,7 +85,7 @@ export function DayRow({ day, session, first, onOpen, onAction, drag, lifted = f
   const status = s ? statusWords(s) : null;
   const label = s
     ? [`${day.dow.charAt(0)}${day.dow.slice(1).toLowerCase()} ${day.day}${today ? ', today' : ''}`, s.title, s.sub.replace(/\/km/g, 'per km'),
-      status ?? (s.watch ? 'Not on your watch' : null)].filter(Boolean).join(', ')
+      next ? 'next session' : null, status ?? (s.watch ? 'Not on your watch' : null)].filter(Boolean).join(', ')
     : `${day.dow} ${day.day}, nothing planned`;
 
   // The latest handlers, for the responder made once below.
@@ -88,40 +102,55 @@ export function DayRow({ day, session, first, onOpen, onAction, drag, lifted = f
     onPanResponderTerminationRequest: () => false,
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const movable = !!onAction && !!drag;
+  const detail = s && !rest ? s.detail : null;
+  const segments = detail ? structureSegments(detail.structure, s!.type) : [];
   const body = (
     <Animated.View
       onLayout={onLayout}
       testID={s ? `row-${s.id}` : `row-empty-${day.date}`}
       style={[{
-        flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 6,
-        borderTopWidth: first || today ? 0 : 1, borderTopColor: colors.line,
-      }, today && { backgroundColor: derived.band, borderRadius: 12, marginHorizontal: -8, paddingHorizontal: 8 },
-      target && !lifted && { backgroundColor: derived.band, borderRadius: 12 },
+        flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 64, paddingVertical: 16, paddingHorizontal: 16,
+        borderTopWidth: first ? 0 : 1, borderTopColor: colors.line,
+      }, today && { borderTopWidth: 0, borderWidth: 2, borderColor: colors.text, borderRadius: layout.cardRadius, paddingVertical: 14, paddingHorizontal: 14 },
+      target && !lifted && { backgroundColor: derived.band, borderRadius: layout.cardRadius },
       lifted && {
-        backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.text, borderRadius: 12,
-        marginHorizontal: -8, paddingHorizontal: 8, zIndex: 10,
-        transform: [{ translateY: translate ?? 0 }, { rotate: '-1deg' }],
+        backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.text, borderRadius: layout.cardRadius, zIndex: 10,
+        paddingVertical: 14, paddingHorizontal: 14,
+        transform: [{ translateY: translate ?? 0 }],
       }]}
     >
-      <View style={{ width: 38, alignItems: 'center' }}>
-        {/* Today: the sunken row and bolder text, never red (red is for destructive actions only). */}
-        <Text variant="label" tone={today ? 'text' : 'muted'} maxFontSizeMultiplier={1.5} style={today ? { fontWeight: '700' } : undefined}>{day.dow}</Text>
-        <Text variant="t15" weight="semibold" tone="text" numeric maxFontSizeMultiplier={1.5} style={today ? { fontWeight: '700' } : undefined}>{day.day}</Text>
+      <View style={{ width: 52, alignItems: 'center' }}>
+        <Text variant="label" tone="muted" maxFontSizeMultiplier={1.5}>{day.dow}</Text>
+        <Text variant="t20" tone="text" numeric maxFontSizeMultiplier={1.5}>{day.day}</Text>
+        {today ? <Text variant="label" tone="text" maxFontSizeMultiplier={1.5} style={{ fontWeight: '700', marginTop: 4 }}>Today</Text> : null}
       </View>
-      <View style={{ width: 4, height: 36, borderRadius: 2,
-        backgroundColor: !s || rest ? 'transparent' : tones[TYPE_TOKEN[s.type]],
-        borderWidth: !s || rest ? 1.5 : 0, borderStyle: 'dashed', borderColor: colors.muted }} />
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text variant="t15" style={{ fontWeight: '600' }} numberOfLines={2}>{s ? s.title : 'Nothing planned'}</Text>
-        {s ? <Text variant="t12" tone="muted" numeric numberOfLines={2}>{dropping ? `${s.typeLabel} · ${dropping}` : s.sub}</Text> : null}
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        {!s || rest ? (
+          <Text variant="t15" tone="muted">{s ? s.title : 'Nothing planned'}</Text>
+        ) : (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Lead s={s} next={next} />
+              <TypeTag type={s.type} testID={`type-${s.id}`} />
+            </View>
+            <Text variant="t15" weight="semibold">{s.title}</Text>
+            <Text variant="t12" tone="text2" numeric>{dropping ? `${s.typeLabel} · ${dropping}` : targetsLine(s)}</Text>
+            <WatchLine s={s} />
+            {segments.length ? (
+              <View style={{ marginTop: 4 }}>
+                <WorkoutBar testID={`bar-${s.id}`} segments={segments} label={detail!.legend.length ? detail!.legend.join(', ') : s.title} />
+              </View>
+            ) : null}
+          </>
+        )}
       </View>
-      {s ? <Status s={s} /> : <View style={{ width: 24 }} />}
+      {movable ? <View style={{ alignSelf: 'center', paddingLeft: 4 }}><Icon name="grip" size={18} tone="muted" /></View> : null}
     </Animated.View>
   );
 
   if (!s) return <View accessible accessibilityLabel={label}>{body}</View>;
   const opens = !rest && (s.done || !!s.detail);
-  const movable = !!onAction && !!drag;
   return (
     <View {...(drag ? responder.panHandlers : {})}>
       <Pressable

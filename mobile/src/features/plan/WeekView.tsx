@@ -1,21 +1,29 @@
-// Plan · Week (build prompt, section 5.3): the title of the week shown ("Week 7 of 20 · Build",
-// from the plan model, the same words Block says for the same dates) with small previous and next
-// chevrons, a line saying what week it is ("Next week · 30 Nov to 6 Dec · ...") and, away from this
-// week, a "Back to this week" target; seven rows of about 56 pt on one screen, a horizontal swipe
-// between weeks, hold and drag to move a session (with the back-to-back warning before anything
-// changes), "Life happened" and, on iOS, "New workout" (Android has the extended FAB instead).
+// Plan · Week (design N05, keeping #54): the title of the week shown ("Week 7 of 20 · Build", from the
+// plan model, the same words Block says for the same dates) with round previous and next buttons, the
+// days ("Next week · 30 Nov to 6 Dec"), "Back to this week" away from this week, the progress bar
+// ("19 of 60 km", "1 of 2 hard"), the drag hint, the days in one card (a horizontal swipe between
+// weeks across the whole block, hold and drag to move a session, with the back-to-back warning before
+// anything changes), then "Ask the coach" (the one primary), "New workout" and "Life happened", the
+// Next week card and "Change or remove this plan".
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, FlatList, Platform, Pressable, View } from 'react-native';
+import { Animated, FlatList, Pressable, View } from 'react-native';
 
 import { addDays } from '../../domain/format';
 import { useTheme } from '../../theme/ThemeProvider';
+import { layout } from '../../theme/calm';
 import { Button, MIN_TOUCH } from '../../ui/Button';
+import { Card } from '../../ui/Card';
 import { Icon } from '../../ui/Icon';
+import { IconButton } from '../../ui/IconButton';
+import { Mark } from '../../ui/Status';
 import { Text } from '../../ui/Text';
+import { TextLink } from '../../ui/TextLink';
 import { DayRow } from './DayRow';
 import type { PlanSession, PlanVM, PlanWeek } from './model';
 import { canMove } from './moves';
-import { BACK_TO_THIS_WEEK, pendingSummary, planModel, spoken, summaryLine, THIS_WEEK, weekHeading, type PlanModel } from './planModel';
+import { NextWeekCard } from './NextWeekCard';
+import { BACK_TO_THIS_WEEK, planModel, spoken, THIS_WEEK, weekHeading, weekRangeWords, weekTitle, type PlanModel } from './planModel';
+import { hardWords, nextSessionId, plannedKmOf, progressKmWords, progressShare, weekProgress } from './weekProgress';
 import type { Pending } from './PlanProvider';
 import type { WeekSlots } from './useWeeks';
 import type { SlotView } from './weekStore';
@@ -31,6 +39,10 @@ export type WeekActions = {
   review: () => void;
   life: () => void;
   newWorkout: () => void;
+  /** "Ask the coach" (the Coach tab with a draft); absent, or with the coach off, "New workout" is the primary. */
+  askCoach?: () => void;
+  /** "Change or remove this plan" (the Life happened sheet: removing has no app endpoint yet). */
+  change?: () => void;
 };
 
 type Layouts = Record<string, { y: number; h: number }>;
@@ -77,9 +89,11 @@ function WeekPage({ week, today, width, actions, onDragging, offscreen }: {
   });
 
   const dayWord = (iso: string) => week.days.find((d) => d.date === iso)?.dow ?? '';
+  const next = nextSessionId(week, today);
   return (
-    <View style={{ width, paddingHorizontal: 16 }} testID={`week-${week.start}`}
+    <View style={{ width, paddingHorizontal: layout.screenMargin }} testID={`week-${week.start}`}
       importantForAccessibility={offscreen ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={offscreen}>
+      <Card style={{ padding: 0, gap: 0 }}>
       {week.days.map((day, i) => {
         const rows = day.sessions.length ? day.sessions : [null];
         return (
@@ -93,6 +107,7 @@ function WeekPage({ week, today, width, actions, onDragging, offscreen }: {
                   day={day}
                   session={s}
                   first={i === 0 && j === 0}
+                  next={!!s && s.id === next}
                   onOpen={actions.open}
                   onAction={movable ? (x, by) => actions.move(x.id, addDays(x.date, by)) : undefined}
                   drag={movable ? drag(day.date) : undefined}
@@ -106,6 +121,7 @@ function WeekPage({ week, today, width, actions, onDragging, offscreen }: {
           </View>
         );
       })}
+      </Card>
     </View>
   );
 }
@@ -122,6 +138,13 @@ export function pagerMondays(weeks: PlanWeek[], model: PlanModel | null, wide: b
   return out;
 }
 
+/** "19 of 60 km" with its first number in the text colour and semibold, the rest in text2. */
+function boldFirst(words: string) {
+  const m = /^(\S+)(.*)$/.exec(words);
+  if (!m) return words;
+  return <><Text variant="t15" weight="semibold" numeric>{m[1]}</Text>{m[2]}</>;
+}
+
 export const NOT_YET = 'This week’s sessions aren’t available yet.';
 export const NOT_SHOWN = 'Sessions from this week aren’t shown.';
 /** What a screen reader is told when the week shown settles into a state (the visible words are the page's own). */
@@ -133,7 +156,7 @@ export const STATE_WORDS: Partial<Record<SlotView['kind'] | 'loaded' | 'retrying
   unsupported: 'This week isn’t available from this server yet.',
 };
 
-const ROW = 56;
+const ROW = 64;
 const PAGE_MIN = 7 * ROW;
 
 /**
@@ -149,12 +172,14 @@ function StatePage({ view, width, onRetry, offscreen, past }: {
   const hide = { importantForAccessibility: offscreen ? 'no-hide-descendants' : 'auto', accessibilityElementsHidden: offscreen } as const;
   if (view.kind === 'loading') {
     return (
-      <View testID="week-loading" accessible accessibilityLabel="Loading this week" {...hide} style={{ width, paddingHorizontal: 16, minHeight: PAGE_MIN }}>
-        {Array.from({ length: 7 }, (_, i) => (
-          <View key={i} style={{ height: ROW, justifyContent: 'center' }}>
-            <View style={{ height: ROW - 16, borderRadius: 8, backgroundColor: colors.surface }} />
-          </View>
-        ))}
+      <View testID="week-loading" accessible accessibilityLabel="Loading this week" {...hide} style={{ width, paddingHorizontal: layout.screenMargin, minHeight: PAGE_MIN }}>
+        <View style={{ borderRadius: layout.cardRadius, backgroundColor: colors.surface, paddingHorizontal: 16 }}>
+          {Array.from({ length: 7 }, (_, i) => (
+            <View key={i} style={{ height: ROW, justifyContent: 'center', borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
+              <View style={{ height: 12, width: '60%', borderRadius: 6, backgroundColor: colors.line }} />
+            </View>
+          ))}
+        </View>
       </View>
     );
   }
@@ -166,8 +191,8 @@ function StatePage({ view, width, onRetry, offscreen, past }: {
     not_read: { id: 'week-not-read', text: past ? NOT_SHOWN : NOT_YET, retry: null },
   }[view.kind];
   return (
-    <View testID={words.id} {...hide} style={{ width, paddingHorizontal: 16, minHeight: PAGE_MIN, justifyContent: 'center', gap: 12 }}>
-      <View style={{ padding: 16, gap: 12, borderRadius: 12, backgroundColor: colors.surface }}>
+    <View testID={words.id} {...hide} style={{ width, paddingHorizontal: layout.screenMargin, minHeight: PAGE_MIN, justifyContent: 'center', gap: 12 }}>
+      <View style={{ padding: 16, gap: 12, borderRadius: layout.cardRadius, backgroundColor: colors.surface }}>
         {/* No live region: a change of state is said by WeekView's announce (iOS has none, and TalkBack would say it twice). */}
         <Text variant="t15">{words.text}</Text>
         {words.retry ? <Button testID="week-retry" label={words.retry} onPress={onRetry} /> : null}
@@ -176,7 +201,7 @@ function StatePage({ view, width, onRetry, offscreen, past }: {
   );
 }
 
-export function WeekView({ vm, plan = null, shown, onShown, slots, pending, proposalText, width, os = Platform.OS, brand = true, accent = true, actions, onDragging }: {
+export function WeekView({ vm, plan = null, shown, onShown, slots, pending, proposalText, width, brand = true, accent = true, coach = false, actions, onDragging }: {
   vm: PlanVM;
   /** The plan in one object, when the payload has it: the header's title comes from it (the server's per-week title is the fallback for an older server). */
   plan?: PlanSummary | null;
@@ -194,12 +219,17 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
   brand?: boolean;
   /** false while a sheet is open over Plan or a move waits for its decision: "New workout" loses its accent fill. */
   accent?: boolean;
+  /** coach_enabled: "Ask the coach" is the primary; off, "New workout" is. */
+  coach?: boolean;
   actions: WeekActions;
   onDragging: (on: boolean) => void;
 }) {
   const { colors } = useTheme();
   const list = useRef<FlatList<string>>(null);
   const [dragging, setDragging] = useState(false);
+  // Each page's own height: the pager is as tall as the week shown (a longer week beside it does not leave a gap under this one).
+  const [heights, setHeights] = useState<Record<string, number>>({});
+  const measured = useCallback((m: string, h: number) => setHeights((was) => (Math.abs((was[m] ?? 0) - h) < 1 ? was : { ...was, [m]: h })), []);
   const model = useMemo(() => (plan ? planModel(plan, vm.today) : null), [plan, vm.today]);
   const mondays = useMemo(() => pagerMondays(vm.weeks, model, !!slots), [vm.weeks, model, slots]);
   const byStart = useMemo(() => new Map(vm.weeks.map((w) => [w.start, w])), [vm.weeks]);
@@ -243,7 +273,23 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
 
   // The header never waits for the week's sessions: its title and number are the plan model's, the same as Block's.
   const head = weekHeading(model, monday, vm.currentWeek, week?.title ?? '');
-  const summary = week ? week.summary : pendingSummary(model, monday);
+  const progress = weekProgress(week, model, monday);
+  // The second line: the days ("Next week · 30 Nov to 6 Dec"). With no plan object (an older server) the server's own
+  // line stands, as it was, and there is no bar.
+  const ownLine = !!model && model.source !== 'block';
+  const rangeLine = [head.relativeWord, weekRangeWords(monday)].filter(Boolean).join(' · ');
+  const secondLine = ownLine || !week ? rangeLine : head.relativeWord ? `${head.relativeWord} · ${week.summary}` : week.summary;
+  const kmLine = ownLine ? progressKmWords(progress) : null;
+  const hardLine = ownLine ? hardWords(progress) : null;
+  const share = ownLine ? progressShare(progress) : null;
+  // Next week: the card under this week, while the plan has a week after it.
+  const nextMonday = index < last ? mondays[index + 1] : null;
+  const showNext = head.isCurrent && !!nextMonday && !!model && !!model.start && weekTitle(model, nextMonday).startsWith('Week');
+  const nextView = nextMonday && !byStart.get(nextMonday) && slots ? slots.view(nextMonday) : null;
+  const nextHeld = nextMonday ? byStart.get(nextMonday) ?? (nextView?.kind === 'week' ? nextView.week : null) : null;
+  const nextState = nextMonday && !nextHeld ? (nextView && nextView.kind !== 'week' ? nextView.kind : 'loading') : null;
+  const primaryCoach = coach && !!actions.askCoach;
+  const deciding = pending?.kind === 'warn' || !!proposalText;
   // A swipe changes what the header means (the week, "Next week", the way back), so it is said when it changes, once, on both
   // platforms: the title carries no live region of its own (TalkBack would say it twice). The week shown settling (loaded, failed,
   // offline, not on this server, looked at again) is said with it, as one announcement, for the week on screen only; loading says
@@ -265,37 +311,47 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
   }, [monday, kind, headerWords]);
   if (!head.title && !week) return null;
   return (
-    <View testID="week" style={{ gap: 8 }}>
-      <View style={{ paddingHorizontal: 16 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          {/* Wraps, never cut: "Week 12 of 25 · Race week" is two lines at 200% text. */}
-          <Text variant="t15" weight="semibold" accessibilityRole="header" testID="week-title" accessibilityLabel={spoken(head.title)} style={{ flexShrink: 1 }}>{head.title}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Pressable testID="week-prev" accessibilityRole="button" accessibilityLabel="Previous week" disabled={index === 0}
-              onPress={() => go(mondays[index - 1])} style={{ width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', opacity: index === 0 ? 0.35 : 1 }}>
-              <Icon name="chevronLeft" context="toolbar" />
-            </Pressable>
-            <Pressable testID="week-next" accessibilityRole="button" accessibilityLabel="Next week" disabled={index === last}
-              onPress={() => go(mondays[index + 1])} style={{ width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', opacity: index === last ? 0.35 : 1 }}>
-              <Icon name="chevronRight" context="toolbar" />
-            </Pressable>
+    <View testID="week" style={{ gap: 16 }}>
+      <View style={{ paddingHorizontal: layout.screenMargin, gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <View style={{ flexShrink: 1, gap: 2 }}>
+            {/* Wraps, never cut: "Week 12 of 25 · Race week" is two lines at 200% text. */}
+            <Text variant="t20" accessibilityRole="header" testID="week-title" accessibilityLabel={spoken(head.title)} style={{ flexShrink: 1 }}>{head.title}</Text>
+            <Text variant="t15" tone="text2" numeric testID="week-summary">{secondLine}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <IconButton testID="week-prev" variant="round" icon="chevronLeft" label="Previous week" disabled={index === 0} onPress={() => go(mondays[index - 1])} />
+            <IconButton testID="week-next" variant="round" icon="chevronRight" label="Next week" disabled={index === last} onPress={() => go(mondays[index + 1])} />
           </View>
         </View>
-        <Text variant="t12" tone="muted" numeric testID="week-summary">{summaryLine(summary, head)}</Text>
         {current < 0 ? null : head.isCurrent ? (
-          // This week: nothing to go back to. Shown (so the header does not jump as weeks swipe), inert, and said as disabled.
+          // This week: nothing to go back to. A quiet caps label (so the header says where it is), inert, and said as disabled.
           <View testID="week-this" accessible accessibilityRole="button" accessibilityLabel={THIS_WEEK} accessibilityState={{ disabled: true }} aria-disabled
-            style={{ minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.muted }} />
-            <Text variant="t15" tone="muted" style={{ fontWeight: '600' }}>{THIS_WEEK}</Text>
+            style={{ alignSelf: 'flex-start', minHeight: MIN_TOUCH, justifyContent: 'center', marginVertical: -8 }}>
+            <Text variant="label">{THIS_WEEK}</Text>
           </View>
         ) : (
-          <Pressable testID="week-this" accessibilityRole="button" accessibilityLabel={BACK_TO_THIS_WEEK} onPress={() => go(vm.currentWeek)}
-            style={{ minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
-            <Icon name={head.delta > 0 ? 'chevronLeft' : 'chevronRight'} />
-            <Text variant="t15" style={{ fontWeight: '600' }}>{BACK_TO_THIS_WEEK}</Text>
-          </Pressable>
+          <TextLink testID="week-this" label={BACK_TO_THIS_WEEK} onPress={() => go(vm.currentWeek)} style={{ marginVertical: -8 }} />
         )}
+        {kmLine || hardLine ? (
+          <View testID="week-progress" accessible accessibilityLabel={[kmLine, hardLine].filter(Boolean).join(', ')} style={{ gap: 8 }}>
+            {share != null ? (
+              <View testID="week-progress-bar" style={{ height: 8, borderRadius: 4, backgroundColor: colors.line, overflow: 'hidden' }}>
+                <View style={{ width: `${Math.round(share * 1000) / 10}%`, height: 8, borderRadius: 4, backgroundColor: colors.text }} />
+              </View>
+            ) : null}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 12 }}>
+              {kmLine ? <Text testID="week-km" variant="t15" tone="text2" numeric>{boldFirst(kmLine)}</Text> : <View />}
+              {hardLine ? <Text testID="week-hard" variant="t15" tone="text2" numeric>{boldFirst(hardLine)}</Text> : null}
+            </View>
+          </View>
+        ) : null}
+        {!deciding && pending?.kind !== 'refused' && week ? (
+          <View testID="drag-hint" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Icon name="grip" size={14} tone="muted" />
+            <Text variant="t12" tone="muted" style={{ flexShrink: 1 }}>Hold a session, then drag it to another day.</Text>
+          </View>
+        ) : null}
       </View>
 
       <FlatList
@@ -317,20 +373,22 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
         renderItem={({ item }) => {
           const w = byStart.get(item);
           const offscreen = item !== monday;
-          if (w) return <WeekPage week={w} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} />;
-          const v = slots ? slots.view(item) : ({ kind: 'loading' } as const);
-          if (v.kind === 'week') return <WeekPage week={v.week} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} />;
-          return <StatePage view={v} width={width} offscreen={offscreen} past={item < vm.currentWeek} onRetry={() => slots?.retry(item)} />;
+          const v = w ? null : slots ? slots.view(item) : ({ kind: 'loading' } as const);
+          const page = w ? <WeekPage week={w} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} />
+            : v!.kind === 'week' ? <WeekPage week={v!.week} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} />
+              : <StatePage view={v!} width={width} offscreen={offscreen} past={item < vm.currentWeek} onRetry={() => slots?.retry(item)} />;
+          return <View onLayout={(e) => measured(item, e.nativeEvent.layout.height)}>{page}</View>;
         }}
         accessibilityLabel="Weeks"
+        style={heights[monday] ? { height: heights[monday] } : undefined}
       />
 
-      <View style={{ paddingHorizontal: 16, gap: 8 }}>
+      <View style={{ paddingHorizontal: layout.screenMargin, gap: 16 }}>
         {pending?.kind === 'warn' ? (
-          <View testID="drag-warning" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.surface }}>
-            <Icon name="warning" tone="warn" />
-            <View style={{ flex: 1, gap: 8 }}>
-              <Text variant="t15"><Text variant="t15" style={{ fontWeight: '700' }}>{pending.title}</Text> {pending.words}</Text>
+          <View testID="drag-warning" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 12, padding: 16, borderRadius: layout.cardRadius, backgroundColor: colors.surface }}>
+            <Mark mark="bang" tone="warn" />
+            <View style={{ flex: 1, gap: 12 }}>
+              <Text variant="t15"><Text variant="t15" weight="semibold">{pending.title}</Text> {pending.words}</Text>
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 <Button label="Move anyway" small full onPress={actions.moveAnyway} />
                 <Button label={pending.keepLabel} kind="primary" brand={brand} small full onPress={actions.keep} />
@@ -339,13 +397,13 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
           </View>
         ) : pending?.kind === 'refused' ? (
           <Pressable testID="drag-refused" accessibilityRole="button" accessibilityLiveRegion="polite" onPress={actions.keep}
-            style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.surface, alignItems: 'center' }}>
-            <Icon name="warning" tone="warn" />
+            style={{ flexDirection: 'row', gap: 12, padding: 16, minHeight: MIN_TOUCH, borderRadius: layout.cardRadius, backgroundColor: colors.surface, alignItems: 'center' }}>
+            <Mark mark="bang" tone="warn" />
             <Text variant="t15" style={{ flex: 1 }}>{pending.message}</Text>
-            <Text variant="t15" style={{ fontWeight: '600' }}>OK</Text>
+            <Text variant="t15" weight="semibold">OK</Text>
           </Pressable>
         ) : proposalText ? (
-          <View testID="proposal" accessibilityLiveRegion="polite" style={{ gap: 8, padding: 12, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
+          <View testID="proposal" accessibilityLiveRegion="polite" style={{ gap: 12, padding: 16, borderRadius: layout.cardRadius, backgroundColor: colors.surface }}>
             <Text variant="t15">{proposalText} Nothing changes on your watch until you confirm.</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button label="Undo" small full onPress={actions.undo} />
@@ -353,12 +411,24 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
             </View>
           </View>
         ) : (
-          <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>Swipe for other weeks. Hold and drag a session to move it.</Text>
+          <Text testID="swipe-hint" variant="t12" tone="muted" style={{ textAlign: 'center' }}>Swipe for other weeks.</Text>
         )}
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button label="Life happened" full onPress={actions.life} />
-          {os === 'ios' ? <Button label="New workout" kind="primary" icon="add" full brand={accent} onPress={actions.newWorkout} /> : null}
+        <View style={{ gap: 12 }}>
+          <Text variant="t15" tone="text2">Change anything here and the watch follows.</Text>
+          {/* The screen's one fill: "Ask the coach" (coach on) or "New workout"; it loses its fill while a move waits for its decision or a sheet is open. */}
+          {primaryCoach ? <Button label="Ask the coach" kind="primary" full brand={accent} onPress={actions.askCoach} /> : null}
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            {primaryCoach ? <Button label="New workout" icon="add" small full onPress={actions.newWorkout} />
+              : <Button label="New workout" kind="primary" icon="add" small full brand={accent} onPress={actions.newWorkout} />}
+            <Button label="Life happened" small full onPress={actions.life} />
+          </View>
         </View>
+        {showNext && nextMonday ? (
+          <NextWeekCard title={weekTitle(model!, nextMonday)} range={weekRangeWords(nextMonday)} plannedKm={nextHeld?.plannedKm ?? plannedKmOf(model, nextMonday)}
+            week={nextHeld && nextHeld.days.length ? nextHeld : null}
+            state={nextState} onSee={() => go(nextMonday)} />
+        ) : null}
+        {actions.change ? <TextLink testID="plan-change" label="Change or remove this plan" chevron={false} onPress={actions.change} /> : null}
       </View>
     </View>
   );

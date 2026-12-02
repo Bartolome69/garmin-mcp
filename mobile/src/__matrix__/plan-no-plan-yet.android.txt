@@ -8,7 +8,6 @@ sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
-header "Plan"
 header "No plan yet"
 text "Pick a race or a goal and Daash builds the weeks. Nothing goes to your watch until you confirm it."
 button "Create a plan"
