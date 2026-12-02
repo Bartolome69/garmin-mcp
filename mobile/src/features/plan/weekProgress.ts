@@ -58,9 +58,10 @@ export const hardWords = (p: WeekProgress): string | null => (p.hard ? `${p.hard
 
 export const fmtKm = (km: number): string => (Number.isInteger(km) ? String(km) : km.toFixed(1));
 
-/** The session the ring marks: the first one not done, not rest, on today or later. */
+/** The session the ring marks: in this week, the first one not done, not rest, on today or later. */
 export function nextSessionId(week: PlanWeek | null, today: string): string | null {
-  if (!week) return null;
+  // Only in the week that holds today: a week to come has no "next" yet.
+  if (!week || !week.days.some((d) => d.date === today)) return null;
   for (const d of week.days) {
     if (d.date < today) continue;
     const s = d.sessions.find((x) => !x.done && x.type !== 'rest');

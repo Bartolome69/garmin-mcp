@@ -7,7 +7,6 @@ sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
-header "Plan"
 header "Your plan isn’t on this phone yet"
 text "You’re offline. It loads as soon as you’re back online."
 button "Try again"

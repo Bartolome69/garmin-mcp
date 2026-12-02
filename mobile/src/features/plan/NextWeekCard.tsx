@@ -55,11 +55,12 @@ export function NextWeekCard({ title, range, plannedKm, week, state, onSee }: {
           {week.days.map((d) => {
             const s = d.sessions.find((x) => x.type !== 'rest') ?? null;
             const figure = s ? nextWeekFigure(s) : null;
-            const words = s ? [d.dow, s.title, figure].filter(Boolean).join(', ') : `${d.dow}, rest day`;
+            const dow = `${d.dow.charAt(0)}${d.dow.slice(1).toLowerCase()}`;
+            const words = s ? [dow, s.title, figure].filter(Boolean).join(', ') : `${dow}, rest day`;
             return (
               <View key={d.date} testID={`next-${d.date}`} accessible accessibilityLabel={words}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 36, paddingVertical: 4 }}>
-                <Text variant="label" style={{ width: 40 }} maxFontSizeMultiplier={1.5}>{d.dow}</Text>
+                <Text variant="label" style={{ minWidth: 40 }} maxFontSizeMultiplier={1.5}>{d.dow}</Text>
                 {s ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tones[TYPE_TOKEN[s.type]] }} /> : <View style={{ width: 8 }} />}
                 <Text variant="t15" tone={s ? 'text' : 'muted'} style={{ flex: 1, minWidth: 0 }}>{s ? s.title : 'Rest day'}</Text>
                 {figure ? <Text variant="t15" tone="text2" numeric>{figure}</Text> : null}

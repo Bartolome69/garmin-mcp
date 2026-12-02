@@ -316,7 +316,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <View style={{ flexShrink: 1, gap: 2 }}>
             {/* Wraps, never cut: "Week 12 of 25 · Race week" is two lines at 200% text. */}
-            <Text variant="t20" accessibilityRole="header" testID="week-title" accessibilityLabel={spoken(head.title)}>{head.title}</Text>
+            <Text variant="t20" accessibilityRole="header" testID="week-title" accessibilityLabel={spoken(head.title)} style={{ flexShrink: 1 }}>{head.title}</Text>
             <Text variant="t15" tone="text2" numeric testID="week-summary">{secondLine}</Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -324,10 +324,12 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
             <IconButton testID="week-next" variant="round" icon="chevronRight" label="Next week" disabled={index === last} onPress={() => go(mondays[index + 1])} />
           </View>
         </View>
-        {current < 0 || head.isCurrent ? (
-          // This week: nothing to go back to. Kept for screen readers (inert, said as disabled), drawn as nothing, as the design has it.
-          current < 0 ? null : <View testID="week-this" accessible accessibilityRole="button" accessibilityLabel={THIS_WEEK} accessibilityState={{ disabled: true }} aria-disabled
-            style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} />
+        {current < 0 ? null : head.isCurrent ? (
+          // This week: nothing to go back to. A quiet caps label (so the header says where it is), inert, and said as disabled.
+          <View testID="week-this" accessible accessibilityRole="button" accessibilityLabel={THIS_WEEK} accessibilityState={{ disabled: true }} aria-disabled
+            style={{ alignSelf: 'flex-start', minHeight: MIN_TOUCH, justifyContent: 'center', marginVertical: -8 }}>
+            <Text variant="label">{THIS_WEEK}</Text>
+          </View>
         ) : (
           <TextLink testID="week-this" label={BACK_TO_THIS_WEEK} onPress={() => go(vm.currentWeek)} style={{ marginVertical: -8 }} />
         )}

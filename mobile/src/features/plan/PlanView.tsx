@@ -2,9 +2,9 @@
 // segmented control, the freshness label when the copy is old. "New workout" sits in the week with
 // "Life happened" (no FAB: the design has no elevation). Offline first: the cached plan draws at once;
 // pull to refresh.
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Platform, RefreshControl, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import type { Freshness } from '../../data/freshness';
 import { layout } from '../../theme/calm';
@@ -43,7 +43,8 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
   actions: PlanActions;
 }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  // No provider (a unit test): no inset.
+  const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
   const [dragging, setDragging] = useState(false);
   const deciding = pending?.kind === 'warn' || !!proposalText;
   // The plan in one object, when the payload has it (an older server's doesn't).
@@ -55,7 +56,7 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
         testID="plan-scroll"
         scrollEnabled={!dragging}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: 24 }}
+        contentContainerStyle={{ paddingTop: top + 16, paddingBottom: 24 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={actions.refresh} tintColor={colors.muted} />}
       >
         <View style={{ paddingHorizontal: layout.screenMargin, gap: 2 }}>

@@ -261,7 +261,7 @@ describe(`the Week header on ${os}`, () => {
     await drawWeek(vm, index);
     expect(screen.getByTestId('week-title')).toHaveTextContent('Week 7 of 20 · Build');
     expect(screen.getByTestId('week-title').props.accessibilityLabel).toBe('Week 7 of 20, Build');
-    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^18 to 24 Jan · /);
+    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^18 to 24 Jan$/);
     const here = screen.getByTestId('week-this');
     expect(here).toHaveTextContent('This week');
     expect(here.props.accessibilityState).toEqual({ disabled: true });
@@ -275,24 +275,24 @@ describe(`the Week header on ${os}`, () => {
     const onIndex = jest.fn();
     await drawWeek(vm, index + 1, onIndex);
     expect(screen.getByTestId('week-title')).toHaveTextContent('Week 8 of 20 · Build');
-    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^Next week · 25 to 31 Jan · /);
+    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^Next week · 25 to 31 Jan$/);
     const back = screen.getByTestId('week-this');
     expect(back.props.accessibilityLabel).toBe('Back to this week');
     expect(back.props.accessibilityState?.disabled).toBeFalsy();
     expect(style(back).minHeight).toBeGreaterThanOrEqual(MIN_TOUCH);
-    expect(back).toHaveTextContent(/Back to this week$/);
+    expect(back).toHaveTextContent(/Back to this week/);
     await fireEvent.press(back);
     expect(onIndex).toHaveBeenLastCalledWith(vm.weeks[index].start);
     await screen.unmount();
 
     await drawWeek(vm, index - 1);
     expect(screen.getByTestId('week-title')).toHaveTextContent('Week 6 of 20 · Base');
-    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^Last week · 11 to 17 Jan · /);
+    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^Last week · 11 to 17 Jan$/);
     await screen.unmount();
 
     await drawWeek(vm, index + 2);
     expect(screen.getByTestId('week-title')).toHaveTextContent('Week 9 of 20 · Build');
-    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^1 to 7 Feb · /);
+    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^1 to 7 Feb$/);
     expect(screen.getByTestId('week-summary')).not.toHaveTextContent(/week ·/i);
     expect(screen.getByTestId('week-this').props.accessibilityLabel).toBe('Back to this week');
   });
@@ -300,12 +300,12 @@ describe(`the Week header on ${os}`, () => {
   it('says the range of a week that crosses a month or a year, and the race week and the weeks outside the plan', async () => {
     // Week 3 is 21 to 27 Dec: next week runs across the new year.
     await drawWeek(planVM(planAt(20, 3)), index + 1);
-    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^Next week · 28 Dec to 3 Jan · /);
+    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^Next week · 28 Dec to 3 Jan$/);
     await screen.unmount();
     // Week 14 is 8 to 14 Mar: three weeks on is 29 Mar to 4 Apr.
     await drawWeek(planVM(planAt(20, 14)), index + 3);
     expect(screen.getByTestId('week-title')).toHaveTextContent('Week 17 of 20 · Peak');
-    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^29 Mar to 4 Apr · /);
+    expect(screen.getByTestId('week-summary')).toHaveTextContent(/^29 Mar to 4 Apr$/);
     await screen.unmount();
     // The race week.
     await drawWeek(planVM(planAt(25, 24)), index + 1);
