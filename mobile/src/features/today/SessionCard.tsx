@@ -27,7 +27,7 @@ export function SessionCard({ session, onOpen, onShare }: { session: TodaySessio
         {onShare ? (
           // A full-size target that adds no height to the card, and whose glyph lines up with the card's edge:
           // Today's next-run card and This week stay above the fold.
-          <IconButton icon="share" label="Share run" testID="share-run" style={{ marginTop: -8, marginBottom: -8, marginRight: -10 }}
+          <IconButton icon="share" label="Share run" testID="share-run" style={{ marginVertical: -12, marginRight: -10 }}
             onPress={() => { track('today_share_tapped', { where: 'next_run' }); onShare(); }} />
         ) : null}
       </View>

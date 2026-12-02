@@ -2440,7 +2440,7 @@ server are untouched.
   (`TodayActions.shareTomorrow`, `tomorrowOf` and their tests with them). One ghost icon button, `ui/IconButton`
   (no label, no fill or border at rest, the quiet text colour, the pressed tile is `sunken`, `MIN_TOUCH` square: 44 on
   iOS and web, 48 on Android, `accessibilityLabel` "Share run", role button) sits at the card's top right: the chip and
-  the watch status wrap in a row of their own beside it, so they never run under it, and its margins (-8 above and
+  the watch status wrap in a row of their own beside it, so they never run under it, and its margins (-12 above and
   below, -10 to the right) add no height to the card and line its glyph up with the card's edge. It never takes the
   accent or red. It runs the same handler as the old pill (`/plan/share?id=<session>&where=today`, same sheet, same
   fallbacks). Only the next run has it: on a rest day there is no card to put it on, so Today has no Share then (the old
