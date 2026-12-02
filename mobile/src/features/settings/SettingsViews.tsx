@@ -15,6 +15,10 @@ import type { RunListItem } from '../run/source';
 import { MEDICAL } from '../watch/proposals';
 import { NOTIFICATION_KINDS, type NotificationKind, type NotificationPrefs } from './notifications';
 import { READABLE } from '../../ui/Screen';
+import { SectionLabel } from '../../ui/SectionLabel';
+import { localToday } from '../../data/today';
+import { useConnections } from '../connections/ConnectionsProvider';
+import { Row, RowsCard, TrainingRows } from '../connections/YouView';
 
 export const INDEPENDENT = 'Daash is independent and not endorsed by any watch maker.';
 export const APP_VERSION = `Daash ${Constants.expoConfig?.version ?? ''}`.trim();
@@ -30,44 +34,48 @@ function Page({ testID, children }: { testID: string; children: React.ReactNode 
 }
 
 export type SettingsActions = {
-  widgets: () => void; activities: () => void; training: () => void; notifications: () => void;
+  widgets: () => void; activities: () => void; notifications: () => void;
   privacy: () => void; help: () => void; signOut: () => void;
   /** The debug menu: development builds only (the route passes it only then). */
   debug?: () => void;
 };
 
-/** You's last sections. */
+function Group({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ paddingHorizontal: 4 }}><SectionLabel>{label}</SectionLabel></View>
+      <RowsCard>{children}</RowsCard>
+    </View>
+  );
+}
+
+/** You's last sections (the restyle, N09: rows in one card each, like the mockup's lists). */
 export function SettingsSection({ notificationsOn, actions }: {
   notificationsOn: number; actions: SettingsActions;
 }) {
   return (
-    <View style={{ gap: 10 }} testID="you-settings">
-      <SectionTitle>Runs</SectionTitle>
-      <ListGroup>
-        <ListRow testID="row-widgets" title="Widgets" sub="Readiness, week and countdown" onPress={actions.widgets} chevron />
-        <ListRow testID="row-activities" title="Activities" sub="Your recent runs" onPress={actions.activities} chevron />
-      </ListGroup>
-      <SectionTitle>Settings</SectionTitle>
-      <ListGroup>
-        <ListRow testID="row-training" title="Units and zones" sub="Units, week start, heart rate zones" onPress={actions.training} chevron />
-        <ListRow testID="row-notifications" title="Notifications" sub={notificationsOn ? `${notificationsOn} of 4 on` : 'Off'} onPress={actions.notifications} chevron />
-      </ListGroup>
-      <SectionTitle>Privacy</SectionTitle>
-      <ListGroup>
-        <ListRow testID="row-privacy" title="What Daash uses" sub="Runs, sleep and readiness from Garmin" onPress={actions.privacy} chevron />
-        <ListRow testID="row-help" title="Help" onPress={actions.help} chevron />
-      </ListGroup>
+    <View style={{ gap: 16 }} testID="you-settings">
+      <Group label="Runs">
+        <Row testID="row-activities" title="Activities" sub="Your recent runs" onPress={actions.activities} />
+        <Row testID="row-widgets" title="Widgets" sub="Readiness, week and countdown" onPress={actions.widgets} />
+      </Group>
+      <Group label="Settings">
+        <Row testID="row-notifications" title="Notifications" value={notificationsOn ? `${notificationsOn} of 4 on` : 'Off'} onPress={actions.notifications} />
+      </Group>
+      <Group label="Privacy">
+        <Row testID="row-privacy" title="What Daash uses" sub="Runs, sleep and readiness from Garmin" onPress={actions.privacy} />
+        <Row testID="row-help" title="Help" onPress={actions.help} />
+      </Group>
       {actions.debug ? (
-        <>
-          <SectionTitle>Development</SectionTitle>
-          <ListGroup>
-            <ListRow testID="row-debug" title="Debug" sub="Only in development builds" onPress={actions.debug} chevron />
-          </ListGroup>
-        </>
+        <Group label="Development">
+          <Row testID="row-debug" title="Debug" sub="Only in development builds" onPress={actions.debug} />
+        </Group>
       ) : null}
       <Button label="Sign out" onPress={actions.signOut} />
-      <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>{APP_VERSION}</Text>
-      <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>{INDEPENDENT}</Text>
+      <View style={{ gap: 4 }}>
+        <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>{APP_VERSION}</Text>
+        <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>{INDEPENDENT}</Text>
+      </View>
     </View>
   );
 }
@@ -162,14 +170,10 @@ export function HelpView({ actions }: { actions: { trouble: () => void; see: () 
 
 /** Units, the week and heart rate zones: read from Garmin, not set here. */
 export function TrainingView() {
+  const vm = useConnections().vm;
   return (
     <Page testID="training">
-      <ListGroup>
-        <ListRow title="Units" sub="From Garmin" />
-        <ListRow title="Week starts" value="Monday" />
-        <ListRow title="Heart rate zones" sub="From Garmin" />
-        <ListRow title="Goal race" sub="Set when you make a plan" />
-      </ListGroup>
+      <TrainingRows training={vm?.training} today={localToday()} />
       <Text variant="t12" tone="muted">Change units and zones in Garmin Connect; Daash picks them up at the next sync.</Text>
     </Page>
   );

@@ -102,9 +102,9 @@ describe('dark only', () => {
 });
 
 describe('You lists every setting', () => {
-  it('Activities, units and zones, notifications, privacy, help, and the independence line', async () => {
+  it('Activities, Training inline (units and zones), notifications, privacy, help, and the independence line', async () => {
     await open('You');
-    for (const id of ['row-activities', 'row-training', 'row-notifications', 'row-privacy', 'row-help']) expect(screen.getByTestId(id)).toBeTruthy();
+    for (const id of ['row-activities', 'you-training', 'row-notifications', 'row-privacy', 'row-help']) expect(screen.getByTestId(id)).toBeTruthy();
     expect(screen.getAllByText('Daash is independent and not endorsed by any watch maker.').length).toBeGreaterThan(0);
   });
 
