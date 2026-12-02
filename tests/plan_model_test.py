@@ -842,6 +842,69 @@ def coach_checks() -> None:
           str(len(blocks["bars"])) if blocks else "none")
 
 
+# -- a Garmin plan that names no phase ---------------------------------------------------------------------
+
+def no_phase_checks() -> None:
+    """A plan read from the Garmin calendar with no phase line, no bands and no phase on any workout (case A: every
+    week read; case B: weeks 20 to 25 not read). The frame covers every week, claims no phase it does not know and no
+    distance it does not have. A calendar with no tagged plan at all (case D) is no plan."""
+    today = date(2027, 1, 22)
+    truth = synthetic_25()
+    for name, kw, unread in (("A: every week read", {}, None), ("B: weeks 20 to 25 not read", {"unread_after": 20}, 20)):
+        raw = raw_garmin_plan(today, session_phase=False, **kw)
+        check(f"no phase, case {name}: the calendar names no phase anywhere", "phase_map" not in raw and "phases" not in raw
+              and not any(s.get("phase") for w in raw["weeks"] for s in w["sessions"]))
+        season = plan_frame.season_of(raw)
+        frame = plan_frame.from_garmin(raw, season)
+        m = frame.total
+        check(f"no phase, case {name}: the frame covers every week 1 to 25, ending on the race week, and invents no phase",
+              m == 25 and [w.n for w in frame.weeks] == list(range(1, 26)) and frame.phases == ()
+              and all(w.phase is None for w in frame.weeks) and frame.race_week == 25 and frame.week(25).race
+              and frame.peak_week is None and frame.peak_km is None)
+        known = [w.km for w in frame.weeks]
+        check(f"no phase, case {name}: a week's distance is its own where it was read, and None where it was not",
+              all(k is not None for k in known) if unread is None else
+              all(k is not None for k in known[:unread - 1]) and all(k is None for k in known[unread - 1:]), str(known))
+        check(f"no phase, case {name}: the titles are 'Week n of 25' with no phase, the race week named, and the outside words",
+              [frame.week_label(n) for n in range(1, 25)] == [f"Week {n} of 25" for n in range(1, 25)]
+              and frame.week_label(25) == "Week 25 of 25 · Race week"
+              and frame.title_of(frame.start - timedelta(days=7)) == "Before your plan"
+              and frame.title_of(frame.start + timedelta(weeks=25)) == "After your plan")
+        plan = native.Plan(raw, None, PERSON, today)
+        out = payload_for(plan, today)
+        summary, block = out["plan"], out["block"]
+        check(f"no phase, case {name}: the plan object says it is Garmin's, with no phase and no peak, and a row for each week",
+              summary["source"] == "garmin" and summary["phases"] == [] and summary["peakWeek"] is None and summary["peakKm"] is None
+              and summary["weeks"] == 25 and summary["raceWeek"] == 25 and summary["currentWeek"] == 12
+              and [c["n"] for c in summary["calendar"]] == list(range(1, 26)) and all(c["phase"] is None for c in summary["calendar"])
+              and [c["km"] for c in summary["calendar"]] == [None if k is None else round(k) for k in known], json.dumps(summary)[:300])
+        check(f"no phase, case {name}: startKm is week 1's where it was read; no peak distance is claimed",
+              summary["startKm"] == 40 and summary["peakKm"] is None)
+        check(f"no phase, case {name}: Block has no phases and no peak line, but its title, weeks, week and date",
+              block["phases"] == [] and block["peak"] == "" and block["totalWeeks"] == 25 and block["currentWeek"] == 12
+              and block["title"] == "25 weeks to London Marathon" and block["raceDate"] == "Sun 25 Apr"
+              and block["now"].startswith("Week 12 of 25 · "), json.dumps(block)[:300])
+        check(f"no phase, case {name}: the Week tab says 'Week n of 25' with no phase, for every week of its window",
+              all(w["title"] == frame.title_of(date.fromisoformat(w["start"])) and (" · " not in w["title"] or w["title"].endswith("Race week"))
+                  for w in out["weeks"]))
+        # Any week 1..25 asked for on demand says the same, read or not.
+        asked = [week_for(plan, frame.week(n).monday.isoformat(), today)["weeks"][0] for n in range(1, 26)]
+        check(f"no phase, case {name}: every week 1 to 25 can be asked for and is titled by the frame, none with a phase",
+              [w["number"] for w in asked] == list(range(1, 26)) and [w["title"] for w in asked] == [frame.week_label(n) for n in range(1, 26)])
+    # Case D: a calendar with workouts but no tagged plan is no plan: nothing is numbered or invented.
+    bare = {"weeks": [{"week": 1, "starts": monday(today).isoformat(), "planned_km": 30.0,
+                       "sessions": [{"date": (monday(today) + timedelta(days=d)).isoformat(), "name": "Easy run", "type": "easy",
+                                     "kind": "run", "status": "ahead", "schedule_id": 5000 + d, "planned_km": 10.0}
+                                    for d in (1, 3, 6)]}], "source": "calendar"}
+    none = native.Plan(bare, None, PERSON, today)
+    out = payload_for(none, today)
+    check("no phase, case D: a calendar with no tagged plan leads no plan: no frame, no plan object, no Block",
+          none.leading is None and none.frame is None and out["plan"] is None and out["block"] is None, str(none.leading))
+    check("and its weeks are unnumbered: this week, last week, and the week of a date, never 'Week n of M'",
+          all(w["number"] == 0 for w in out["weeks"]) and [w["title"] for w in out["weeks"]][:2] == ["Last week", "This week"]
+          and all(w["title"].startswith("Week of ") for w in out["weeks"][2:]), str([w["title"] for w in out["weeks"]]))
+
+
 # -- the cap: plans run to 26 weeks, and a plan already made keeps its length -------------------------
 
 def cap_checks() -> None:
@@ -898,6 +961,7 @@ def main() -> int:
     frame_checks()
     garmin_checks()
     source_checks()
+    no_phase_checks()
     cap_checks()
     week_checks()
     coach_checks()

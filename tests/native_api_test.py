@@ -1018,6 +1018,16 @@ def coach_checks(auth: dict) -> None:
                   set(plan_input) == {"session", "week", "block", "goal"} and "steps" in plan_input["session"]
                   and "weeks" not in plan_input, str(list(plan_input)))
 
+            # A week asked for on demand: its notes come from the cache, and none is started for a week far ahead.
+            calls = model["calls"]
+            far_week = get(f"/app/api/v1/plan/week?start={(MONDAY + timedelta(weeks=3)).isoformat()}&coach=1")
+            far_notes = [s["detail"].get("coachNote", "absent") for w in far_week["weeks"] for d in w["days"] for s in d["sessions"]
+                         if s.get("detail")]
+            time.sleep(0.4)
+            check("a week asked for on demand carries each session's coachNote (null when not made) and starts no model call far ahead",
+                  "absent" not in far_notes and all(n is None for n in far_notes) and model["calls"] == calls,
+                  f"{far_notes[:4]} {model['calls'] - calls}")
+
             # A proposal: the rule and disclaimer stay, one observation beside them.
             off = cc.post("/app/api/v1/plan/propose", headers=auth, json={"kind": "easier"}).json()
             on = cc.post("/app/api/v1/plan/propose?coach=1", headers=auth, json={"kind": "easier"}).json()
