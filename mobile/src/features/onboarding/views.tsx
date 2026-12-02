@@ -12,11 +12,12 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Icon } from '../../ui/Icon';
-import { StructureBar } from '../../ui/session/StructureBar';
-import { TypeChip } from '../../ui/session/TypeChip';
+import { TypeTag } from '../../ui/session/TypeTag';
+import { WorkoutBar } from '../../ui/session/WorkoutBar';
 import { TYPE_TOKEN } from '../../ui/session/types';
 import { SentList, type SentRow } from '../watch/SentList';
 import { FAILURE_WORDS } from '../../ui/StateViews';
+import { SectionLabel } from '../../ui/SectionLabel';
 import { Text } from '../../ui/Text';
 import { WatchCard } from '../watch/WatchCard';
 import { READABLE } from '../../ui/Screen';
@@ -26,20 +27,20 @@ import {
   DISTANCES, EXPERIENCE, WEEKLY, goalValid, parseRaceDate, raceName, raceSeconds,
   type Experience, type Goal, type Landing, type PaceResult, type Reveal, type Weekly,
 } from './model';
-import { tones } from '../../theme/calm';
+import { layout, tones } from '../../theme/calm';
 
 function Step({ kicker, title, sub, children, footer, testID }: { kicker?: string; title: string; sub?: string; children: ReactNode; footer?: ReactNode; testID: string }) {
   const { colors } = useTheme();
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...READABLE, padding: 20, paddingTop: 24, gap: 12 }}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: 24, paddingBottom: 20, gap: layout.cardGap }}>
         {kicker ? <Text variant="label" tone="muted">{kicker}</Text> : null}
         {/* Capped at 1.5: at the largest text sizes a long word ("September") in a large title is wider than the screen. */}
         <Text variant="t28" accessibilityRole="header" maxFontSizeMultiplier={1.5}>{title}</Text>
         {sub ? <Text variant="t15" tone="muted">{sub}</Text> : null}
         {children}
       </ScrollView>
-      {footer ? <View style={{ padding: 20, paddingBottom: 36, gap: 8 }}>{footer}</View> : null}
+      {footer ? <View style={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: 16, paddingBottom: 36, gap: 8 }}>{footer}</View> : null}
     </View>
   );
 }
@@ -63,7 +64,7 @@ function Field({ label, value, onChange, placeholder, testID, hint }: { label: s
       <Text variant="t12" tone="muted">{label}</Text>
       <TextInput testID={testID} accessibilityLabel={label} accessibilityHint={hint} value={value} onChangeText={onChange} placeholder={placeholder}
         placeholderTextColor={colors.muted} autoCorrect={false}
-        style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: derived.band, color: colors.text, fontSize: 15 }} />
+        style={{ minHeight: 48, paddingHorizontal: 16, borderRadius: layout.controlRadius, backgroundColor: derived.band, color: colors.text, fontSize: 15 }} />
     </View>
   );
 }
@@ -91,8 +92,8 @@ export function Welcome({ brand, onTry, onSetUp, onSignIn, signingIn = false, si
   const { colors, derived } = useTheme();
   return (
     <ScrollView testID="welcome" style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, flexGrow: 1, padding: 24, paddingTop: 72, paddingBottom: 40, gap: 24, justifyContent: 'space-between' }}>
-      <View style={{ gap: 18 }}>
+      contentContainerStyle={{ ...READABLE, flexGrow: 1, paddingHorizontal: layout.screenMargin, paddingTop: 72, paddingBottom: 40, gap: 24, justifyContent: 'space-between' }}>
+      <View style={{ gap: layout.cardGap }}>
         {/* The mark: decoration, so it doesn't grow with the text and isn't read out. */}
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: derived.band, alignItems: 'center', justifyContent: 'center' }}>
@@ -102,11 +103,12 @@ export function Welcome({ brand, onTry, onSetUp, onSignIn, signingIn = false, si
         <Text variant="t15" tone="muted">Pick a session, tune it and see the steps. No account needed to try.</Text>
         <Card style={{ gap: 8 }} testID="welcome-example">
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <TypeChip type="tempo" label="Tempo" />
+            <TypeTag type="tempo" label="Threshold" />
             <Text variant="t12" tone="muted">example</Text>
           </View>
           <Text variant="t15" weight="semibold">5 × 1 km at threshold, 2 min jog</Text>
-          <StructureBar type="tempo" parts={[{ part: 'wu', weight: 10 }, ...Array.from({ length: 5 }, (_, i) => [{ part: 'work' as const, weight: 4.4 }, ...(i < 4 ? [{ part: 'rec' as const, weight: 2 }] : [])]).flat(), { part: 'cd', weight: 10 }]} legend={[]}
+          <WorkoutBar testID="welcome-bar"
+            segments={[{ type: 'easy', km: 2 }, ...Array.from({ length: 5 }, (_, i) => [{ type: 'tempo' as const, km: 1 }, ...(i < 4 ? [{ type: 'easy' as const, km: 0.4 }] : [])]).flat(), { type: 'easy', km: 2 }]}
             label="Session structure: Warm-up, 5 × 1 km with 2 min jog between, Cool-down" />
         </Card>
       </View>
@@ -129,13 +131,13 @@ export function Welcome({ brand, onTry, onSetUp, onSignIn, signingIn = false, si
   );
 }
 
-/** The try builder's last card: what sending needs, and that it's free. */
+/** The try builder's last card: what sending needs. Everything is free, so the copy no longer says so (no Plus). */
 export function TryCard({ brand, onCreate }: { brand: boolean; onCreate: () => void }) {
   return (
     <Card testID="try-card" style={{ gap: 8 }}>
       <Text variant="t15" weight="semibold">Like it? Make a plan that goes to your watch.</Text>
-      <Text variant="t12" tone="muted">A free account and a watch connection. Sending is always free. This try isn’t saved.</Text>
-      <Button label="Create free account" kind="primary" brand={brand} onPress={onCreate} />
+      <Text variant="t12" tone="muted">An account and a watch connection. This try isn’t saved.</Text>
+      <Button label="Create account" kind="primary" brand={brand} onPress={onCreate} />
     </Card>
   );
 }
@@ -164,8 +166,8 @@ export function GoalStep({ initial, today, brand, onContinue }: { initial: Goal 
   const choice = (k: 'race' | 'fit', title: string, sub: string) => (
     <Pressable testID={`goal-${k}`} accessibilityRole="radio" accessibilityState={{ selected: kind === k }} accessibilityLabel={`${title}. ${sub}`}
       onPress={() => setKind(k)}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: MIN_TOUCH, borderRadius: 16, backgroundColor: colors.surface,
-        borderWidth: 1, borderColor: kind === k ? colors.text : colors.line }}>
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: MIN_TOUCH, borderRadius: layout.cardRadius, backgroundColor: colors.surface,
+        borderWidth: 2, borderColor: kind === k ? colors.text : 'transparent' }}>
       <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: kind === k ? colors.text : colors.muted, backgroundColor: kind === k ? colors.text : 'transparent' }} />
       <View style={{ flex: 1 }}>
         <Text variant="t15" weight="semibold">{title}</Text>
@@ -176,7 +178,7 @@ export function GoalStep({ initial, today, brand, onContinue }: { initial: Goal 
   return (
     <Step testID="ob-goal" kicker="Step 1 of 3" title="What are you training for?"
       footer={<Button label="Continue" kind="primary" brand={brand} disabled={!goalValid(goal, today)} onPress={() => onContinue(goal)} />}>
-      <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
+      <View accessibilityRole="radiogroup" style={{ gap: layout.cardGap }}>
         {choice('race', 'A race', 'Name, date and a target if you have one')}
         {choice('fit', 'Just get fitter', 'Steady weeks, no race date')}
       </View>
@@ -218,27 +220,20 @@ export function PacesStep({ brand, busy, connected, problem, onImport, onQuestio
   problem: FailureKind | null;
   onImport: () => void; onQuestions: () => void;
 }) {
-  const { colors } = useTheme();
   return (
     <Step testID="ob-paces" kicker="Step 2 of 3" title="Set your paces" sub="Fastest is to read your recent runs.">
-      <Card style={{ gap: 8, borderWidth: 1, borderColor: colors.text }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-          <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, justifyContent: 'center', overflow: 'hidden' }}>
-            <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: colors.good, opacity: 0.18 }} />
-            <Text variant="t12" tone="good" style={{ fontWeight: '700' }}>Recommended</Text>
-          </View>
-          <Text variant="t12" tone="muted">about 20 seconds</Text>
-        </View>
+      <Card>
+        <SectionLabel right={<Text variant="t12" tone="muted">about 20 seconds</Text>}>Recommended</SectionLabel>
         <Text variant="t20">Import my recent runs from my watch</Text>
         <Text variant="t12" tone="muted">Reads the last 12 weeks to set easy, threshold and race paces.</Text>
         <Button label={busy ? 'Reading your runs…' : connected ? 'Import my runs' : 'Connect Garmin'} kind="primary" brand={brand} disabled={busy} onPress={onImport} />
         {problem ? <Problem testID="import-problem">{IMPORT_PROBLEM[problem]}</Problem> : null}
       </Card>
-      <Pressable testID="questions" accessibilityRole="button" onPress={onQuestions}
-        style={{ gap: 6, padding: 16, minHeight: MIN_TOUCH, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
+      <Card variant="row" testID="questions" onPress={onQuestions}
+        label="Answer 4 questions instead. Experience, days a week, recent distance, a recent race">
         <Text variant="t15" weight="semibold">Answer 4 questions instead</Text>
         <Text variant="t12" tone="muted">Experience, days a week, recent distance, a recent race</Text>
-      </Pressable>
+      </Card>
       <Text variant="t12" tone="muted">Daash reads activities only for this. You can disconnect any time in You › Connections.</Text>
       <Text testID="independent" variant="t12" tone="muted">{INDEPENDENT}</Text>
     </Step>
@@ -289,7 +284,7 @@ export function ResultStep({ result, device, brand, onAdjust, onRight }: { resul
           <Button label="Looks right" kind="primary" brand={brand} full onPress={onRight} />
         </View>
       )}>
-      <View style={{ borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
+      <View style={{ borderRadius: layout.cardRadius, backgroundColor: colors.surface, paddingHorizontal: 2 }}>
         {/* Each row is stacked: the label, the value, then where it came from on a line of its own
             that wraps ("from your half marathon"). Sharing a line with the value cut it short. */}
         {result.rows.map((r, i) => (
@@ -373,13 +368,13 @@ export function RevealView({ r, coach, brand, onSend }: { r: Reveal; coach: bool
       {/* The rule's line always shows (it carries numbers); the Coach adds its note to it, never replaces it. */}
       <Text testID="because" variant="t12" tone="muted">{r.because}</Text>
       {coachNote ? (
-        <View testID="coach-note" style={{ gap: 4, padding: 14, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
-          <Text variant="label" accessibilityRole="header" tone="muted">Coach · why this shape</Text>
+        <Card testID="coach-note">
+          <SectionLabel>Coach · why this shape</SectionLabel>
           <Text variant="t15">{coachNote}</Text>
-        </View>
+        </Card>
       ) : null}
       <Card testID="week1" style={{ gap: 0, paddingVertical: 6 }}>
-        <Text variant="label" accessibilityRole="header" tone="muted" style={{ paddingVertical: 6 }}>Week 1</Text>
+        <View style={{ paddingVertical: 6 }}><SectionLabel>Week 1</SectionLabel></View>
         {r.week1.map((s, i) => (
           <View key={s.id} accessible accessibilityLabel={`${s.dow} ${s.day}, ${s.title}, ${s.sub.replace('–', ' to ')}`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
@@ -403,7 +398,7 @@ export function RevealView({ r, coach, brand, onSend }: { r: Reveal; coach: bool
 export function RevealWait({ failure, brand, onRetry, onConnect }: { failure: FailureKind | null | 'loading'; brand: boolean; onRetry: () => void; onConnect: () => void }) {
   const { colors } = useTheme();
   const body = (title: string, text: string, actions: ReactNode) => (
-    <View testID="ob-reveal-wait" style={{ flex: 1, backgroundColor: colors.bg, padding: 20, paddingTop: 24, gap: 12 }}>
+    <View testID="ob-reveal-wait" style={{ flex: 1, backgroundColor: colors.bg, paddingHorizontal: layout.screenMargin, paddingTop: 24, gap: layout.cardGap }}>
       <Text variant="t20" accessibilityRole="header">{title}</Text>
       <Text variant="t15" tone="muted">{text}</Text>
       {actions}
@@ -411,9 +406,9 @@ export function RevealWait({ failure, brand, onRetry, onConnect }: { failure: Fa
   );
   if (failure === 'loading' || failure == null) {
     return (
-      <View testID="ob-reveal-wait" accessible accessibilityLabel="Making your plan" accessibilityLiveRegion="polite" style={{ flex: 1, backgroundColor: colors.bg, padding: 20, paddingTop: 24, gap: 12 }}>
+      <View testID="ob-reveal-wait" accessible accessibilityLabel="Making your plan" accessibilityLiveRegion="polite" style={{ flex: 1, backgroundColor: colors.bg, paddingHorizontal: layout.screenMargin, paddingTop: 24, gap: layout.cardGap }}>
         <Text variant="t20">Making your plan…</Text>
-        {[120, 64, 220].map((h, i) => <View key={i} style={{ height: h, borderRadius: 12, backgroundColor: colors.surface }} />)}
+        {[120, 64, 220].map((h, i) => <View key={i} style={{ height: h, borderRadius: layout.cardRadius, backgroundColor: colors.surface }} />)}
       </View>
     );
   }
@@ -486,7 +481,7 @@ export function LandedView({ first, landing, sent = [], brand, device, home = 'T
   const day = LONG_DAYS[first.dow] ?? first.dow;
   const page = (children: ReactNode) => (
     <ScrollView testID="ob-landed" style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, flexGrow: 1, padding: 24, paddingTop: 80, paddingBottom: 40, gap: 18 }}>
+      contentContainerStyle={{ ...READABLE, flexGrow: 1, paddingHorizontal: layout.screenMargin, paddingTop: 80, paddingBottom: 40, gap: layout.cardGap }}>
       {children}
     </ScrollView>
   );
