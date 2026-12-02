@@ -62,7 +62,7 @@ function Actions({ share, coach, onShare, onAsk }: { share: boolean; coach: bool
   const row = fontScale < WRAP_AT;
   return (
     <View style={{ flexDirection: row ? 'row' : 'column', gap: 10 }}>
-      {share ? <Button kind="primary" full={row} label="Share this run" icon="share" onPress={onShare} /> : null}
+      {share ? <Button kind="accent" full={row} label="Share this run" icon="share" onPress={onShare} /> : null}
       {coach ? (
         // The only Coach thing on the screen, and only with the Coach on.
         <View testID="coach-ask" style={row ? { flexGrow: 1, flexBasis: 0, flexDirection: 'row' } : undefined}>

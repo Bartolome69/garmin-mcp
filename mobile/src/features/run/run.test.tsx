@@ -7,7 +7,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Platform, processColor, StyleSheet } from 'react-native';
 
-import { a11yElements, all, brandFills, plainNumbers, redMarks, sharedNames, smallTargets, unnamed, type Node } from '../../testing/a11y';
+import { a11yElements, all, accentButtons, plainNumbers, redMarks, sharedNames, smallTargets, unnamed, type Node } from '../../testing/a11y';
 import { usePersonaWeek } from '../../testing/persona/mocks';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/tokens';
@@ -111,7 +111,7 @@ describe.each(['dark', 'light'] as const)(`Run Detail on ${os}, %s`, (scheme) =>
     // The other reps keep the ordinary text colour.
     expect(style(textNode(toJSON(), '3:52')!).color).not.toBe(colors[scheme].warning);
     expect(redMarks(toJSON(), scheme)).toEqual([]);
-    expect(brandFills(toJSON(), scheme)).toBe(1);
+    expect(accentButtons(toJSON(), scheme)).toBe(1);
   });
 
   it('a heart rate over its range is the amber cell, the pace is not', async () => {
@@ -124,10 +124,10 @@ describe.each(['dark', 'light'] as const)(`Run Detail on ${os}, %s`, (scheme) =>
     expect(cells).not.toContain(CASES.threshold_3x3km.planned_and_run!.find((r) => r.label === 'Rep 2')!.pace);
   });
 
-  it('Share this run is the screen\'s only brand fill, and the only red', async () => {
+  it('Share this run is the screen\'s only accent fill, and nothing is red', async () => {
     for (const name of NAMES) {
       const { toJSON, unmount } = await draw(res(name, true), { scheme, coach: true });
-      expect([name, brandFills(toJSON(), scheme)]).toEqual([name, 1]);
+      expect([name, accentButtons(toJSON(), scheme)]).toEqual([name, 1]);
       expect([name, redMarks(toJSON(), scheme)]).toEqual([name, []]);
       await unmount();
     }
@@ -260,7 +260,7 @@ describe(`Run Detail on ${os}: the Coach`, () => {
     const { toJSON, onAsk, onShare } = await draw(res('sharpener_4x1km', true), { coach: true });
     const ask = within(screen.getByTestId('coach-ask')).getByTestId('button-Ask the coach');
     expect(style(ask as unknown as Node).backgroundColor).toBe(colors.dark.button);
-    expect(brandFills(toJSON(), 'dark')).toBe(1);
+    expect(accentButtons(toJSON(), 'dark')).toBe(1);
     await fireEvent.press(ask);
     expect(onAsk).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByTestId('button-Share this run'));
@@ -400,7 +400,7 @@ describe(`Run Detail on ${os}: missing data`, () => {
     expect(screen.getByLabelText('57:04 time')).toBeTruthy();
     expect(screen.getByText('The full run analysis isn’t available yet.')).toBeTruthy();
     for (const gone of ['planned-and-run', 'insights', 'compare', 'splits', 'effect', 'verdict', 'button-Share this run']) expect(screen.queryByTestId(gone)).toBeNull();
-    expect(brandFills(toJSON(), 'dark')).toBe(0);
+    expect(accentButtons(toJSON(), 'dark')).toBe(0);
   });
 
   it('an older server with nothing at all: dashes, never "undefined"', async () => {

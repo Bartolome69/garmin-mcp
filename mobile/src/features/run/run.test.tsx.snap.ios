@@ -775,16 +775,16 @@ exports[`snapshot: Run Detail easy_run on ios dark: run-easy_run-dark-ios 1`] = 
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
+              "backgroundColor": "#FF8A3D",
+              "borderColor": "#FF8A3D",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
               "flexGrow": 1,
               "gap": 6,
               "justifyContent": "center",
-              "minHeight": 44,
+              "minHeight": 48,
               "opacity": 1,
               "paddingHorizontal": 18,
             },
@@ -806,8 +806,8 @@ exports[`snapshot: Run Detail easy_run on ios dark: run-easy_run-dark-ios 1`] = 
               "width": 17,
             }
           }
-          tint={4294967295}
-          tintColor="#FFFFFF"
+          tint={4279637524}
+          tintColor="#161614"
           type="monochrome"
         />
         <Text
@@ -820,7 +820,7 @@ exports[`snapshot: Run Detail easy_run on ios dark: run-easy_run-dark-ios 1`] = 
                 "lineHeight": 22,
               },
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
               },
               false,
               {
@@ -1700,16 +1700,16 @@ exports[`snapshot: Run Detail easy_run on ios light, Coach off: run-easy_run-lig
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#C8251E",
-              "borderColor": "#C8251E",
-              "borderRadius": 999,
+              "backgroundColor": "#B04F0A",
+              "borderColor": "#B04F0A",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
               "flexGrow": 1,
               "gap": 6,
               "justifyContent": "center",
-              "minHeight": 44,
+              "minHeight": 48,
               "opacity": 1,
               "paddingHorizontal": 18,
             },
@@ -4746,16 +4746,16 @@ exports[`snapshot: Run Detail missed_session on ios dark: run-missed_session-dar
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
+              "backgroundColor": "#FF8A3D",
+              "borderColor": "#FF8A3D",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
               "flexGrow": 1,
               "gap": 6,
               "justifyContent": "center",
-              "minHeight": 44,
+              "minHeight": 48,
               "opacity": 1,
               "paddingHorizontal": 18,
             },
@@ -4777,8 +4777,8 @@ exports[`snapshot: Run Detail missed_session on ios dark: run-missed_session-dar
               "width": 17,
             }
           }
-          tint={4294967295}
-          tintColor="#FFFFFF"
+          tint={4279637524}
+          tintColor="#161614"
           type="monochrome"
         />
         <Text
@@ -4791,7 +4791,7 @@ exports[`snapshot: Run Detail missed_session on ios dark: run-missed_session-dar
                 "lineHeight": 22,
               },
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
               },
               false,
               {
@@ -7879,16 +7879,16 @@ exports[`snapshot: Run Detail missed_session on ios light, Coach off: run-missed
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#C8251E",
-              "borderColor": "#C8251E",
-              "borderRadius": 999,
+              "backgroundColor": "#B04F0A",
+              "borderColor": "#B04F0A",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
               "flexGrow": 1,
               "gap": 6,
               "justifyContent": "center",
-              "minHeight": 44,
+              "minHeight": 48,
               "opacity": 1,
               "paddingHorizontal": 18,
             },
@@ -10930,16 +10930,16 @@ exports[`snapshot: Run Detail no_hr_run on ios dark: run-no_hr_run-dark-ios 1`] 
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
+              "backgroundColor": "#FF8A3D",
+              "borderColor": "#FF8A3D",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
               "flexGrow": 1,
               "gap": 6,
               "justifyContent": "center",
-              "minHeight": 44,
+              "minHeight": 48,
               "opacity": 1,
               "paddingHorizontal": 18,
             },
@@ -10961,8 +10961,8 @@ exports[`snapshot: Run Detail no_hr_run on ios dark: run-no_hr_run-dark-ios 1`] 
               "width": 17,
             }
           }
-          tint={4294967295}
-          tintColor="#FFFFFF"
+          tint={4279637524}
+          tintColor="#161614"
           type="monochrome"
         />
         <Text
@@ -10975,7 +10975,7 @@ exports[`snapshot: Run Detail no_hr_run on ios dark: run-no_hr_run-dark-ios 1`] 
                 "lineHeight": 22,
               },
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
               },
               false,
               {
@@ -14068,16 +14068,16 @@ exports[`snapshot: Run Detail no_hr_run on ios light, Coach off: run-no_hr_run-l
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#C8251E",
-              "borderColor": "#C8251E",
-              "borderRadius": 999,
+              "backgroundColor": "#B04F0A",
+              "borderColor": "#B04F0A",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
               "flexGrow": 1,
               "gap": 6,
               "justifyContent": "center",
-              "minHeight": 44,
+              "minHeight": 48,
               "opacity": 1,
               "paddingHorizontal": 18,
             },
@@ -17437,16 +17437,16 @@ exports[`snapshot: Run Detail sharpener_4x1km on ios dark: run-sharpener_4x1km-d
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
+              "backgroundColor": "#FF8A3D",
+              "borderColor": "#FF8A3D",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
               "flexGrow": 1,
               "gap": 6,
               "justifyContent": "center",
-              "minHeight": 44,
+              "minHeight": 48,
               "opacity": 1,
               "paddingHorizontal": 18,
             },
@@ -17468,8 +17468,8 @@ exports[`snapshot: Run Detail sharpener_4x1km on ios dark: run-sharpener_4x1km-d
               "width": 17,
             }
           }
-          tint={4294967295}
-          tintColor="#FFFFFF"
+          tint={4279637524}
+          tintColor="#161614"
           type="monochrome"
         />
         <Text
@@ -17482,7 +17482,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on ios dark: run-sharpener_4x1km-d
                 "lineHeight": 22,
               },
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
               },
               false,
               {
@@ -20893,16 +20893,16 @@ exports[`snapshot: Run Detail sharpener_4x1km on ios light, Coach off: run-sharp
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#C8251E",
-              "borderColor": "#C8251E",
-              "borderRadius": 999,
+              "backgroundColor": "#B04F0A",
+              "borderColor": "#B04F0A",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
               "flexGrow": 1,
               "gap": 6,
               "justifyContent": "center",
-              "minHeight": 44,
+              "minHeight": 48,
               "opacity": 1,
               "paddingHorizontal": 18,
             },
@@ -23866,16 +23866,16 @@ exports[`snapshot: Run Detail threshold_3x3km on ios dark: run-threshold_3x3km-d
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
+              "backgroundColor": "#FF8A3D",
+              "borderColor": "#FF8A3D",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
               "flexGrow": 1,
               "gap": 6,
               "justifyContent": "center",
-              "minHeight": 44,
+              "minHeight": 48,
               "opacity": 1,
               "paddingHorizontal": 18,
             },
@@ -23897,8 +23897,8 @@ exports[`snapshot: Run Detail threshold_3x3km on ios dark: run-threshold_3x3km-d
               "width": 17,
             }
           }
-          tint={4294967295}
-          tintColor="#FFFFFF"
+          tint={4279637524}
+          tintColor="#161614"
           type="monochrome"
         />
         <Text
@@ -23911,7 +23911,7 @@ exports[`snapshot: Run Detail threshold_3x3km on ios dark: run-threshold_3x3km-d
                 "lineHeight": 22,
               },
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
               },
               false,
               {
@@ -26926,16 +26926,16 @@ exports[`snapshot: Run Detail threshold_3x3km on ios light, Coach off: run-thres
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#C8251E",
-              "borderColor": "#C8251E",
-              "borderRadius": 999,
+              "backgroundColor": "#B04F0A",
+              "borderColor": "#B04F0A",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
               "flexGrow": 1,
               "gap": 6,
               "justifyContent": "center",
-              "minHeight": 44,
+              "minHeight": 48,
               "opacity": 1,
               "paddingHorizontal": 18,
             },

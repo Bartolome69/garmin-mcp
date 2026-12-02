@@ -164,7 +164,7 @@ export const SCREENS: ScreenCase[] = [
   // The persona's day is a back-off day: "Make it easier" is tonal, so Today has no primary (milestone 14).
   { name: 'Today', route: '(tabs)/today/index', url: '/today', id: 'today' },
   // A day to go (an easy run today, nothing below usual): "Go as planned" is the accent, Today's one primary; the share icon, the quiet one, is not.
-  { name: 'Today · go as planned', route: '(tabs)/today/index', url: '/today', id: 'today', day: '2027-01-20', accent: true },
+  { name: 'Today · go as planned', route: '(tabs)/today/index', url: '/today', id: 'today', day: '2027-01-20', primary: 'accent' },
   // Week 1 of the plan is next week: Today says so and offers this week's sessions (the sample on Mon 30 Nov 2026).
   { name: 'Today · plan starts later', route: '(tabs)/today/index', url: '/today', id: 'plan-start', day: '2026-11-30' },   // nothing is planned that Monday: no "Go as planned", so no primary
   { name: 'Readiness sheet', route: '(tabs)/today/readiness', url: '/today/readiness?signal=sleep', id: 'readiness-sheet', sheet: true },

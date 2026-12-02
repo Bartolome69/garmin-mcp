@@ -809,9 +809,9 @@ exports[`snapshot: Run Detail easy_run on android dark: run-easy_run-dark-androi
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
+              "backgroundColor": "#FF8A3D",
+              "borderColor": "#FF8A3D",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
@@ -845,7 +845,7 @@ exports[`snapshot: Run Detail easy_run on android dark: run-easy_run-dark-androi
             aria-hidden={true}
             style={
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
                 "fontFamily": "MaterialSymbols_400Regular",
                 "fontSize": 24,
                 "lineHeight": 24,
@@ -865,7 +865,7 @@ exports[`snapshot: Run Detail easy_run on android dark: run-easy_run-dark-androi
                 "lineHeight": 24,
               },
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
               },
               false,
               {
@@ -1779,9 +1779,9 @@ exports[`snapshot: Run Detail easy_run on android light, Coach off: run-easy_run
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#C8251E",
-              "borderColor": "#C8251E",
-              "borderRadius": 999,
+              "backgroundColor": "#B04F0A",
+              "borderColor": "#B04F0A",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
@@ -4894,9 +4894,9 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
+              "backgroundColor": "#FF8A3D",
+              "borderColor": "#FF8A3D",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
@@ -4930,7 +4930,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
             aria-hidden={true}
             style={
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
                 "fontFamily": "MaterialSymbols_400Regular",
                 "fontSize": 24,
                 "lineHeight": 24,
@@ -4950,7 +4950,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                 "lineHeight": 24,
               },
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
               },
               false,
               {
@@ -8096,9 +8096,9 @@ exports[`snapshot: Run Detail missed_session on android light, Coach off: run-mi
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#C8251E",
-              "borderColor": "#C8251E",
-              "borderRadius": 999,
+              "backgroundColor": "#B04F0A",
+              "borderColor": "#B04F0A",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
@@ -11209,9 +11209,9 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
+              "backgroundColor": "#FF8A3D",
+              "borderColor": "#FF8A3D",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
@@ -11245,7 +11245,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
             aria-hidden={true}
             style={
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
                 "fontFamily": "MaterialSymbols_400Regular",
                 "fontSize": 24,
                 "lineHeight": 24,
@@ -11265,7 +11265,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 "lineHeight": 24,
               },
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
               },
               false,
               {
@@ -14409,9 +14409,9 @@ exports[`snapshot: Run Detail no_hr_run on android light, Coach off: run-no_hr_r
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#C8251E",
-              "borderColor": "#C8251E",
-              "borderRadius": 999,
+              "backgroundColor": "#B04F0A",
+              "borderColor": "#B04F0A",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
@@ -17851,9 +17851,9 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
+              "backgroundColor": "#FF8A3D",
+              "borderColor": "#FF8A3D",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
@@ -17887,7 +17887,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
             aria-hidden={true}
             style={
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
                 "fontFamily": "MaterialSymbols_400Regular",
                 "fontSize": 24,
                 "lineHeight": 24,
@@ -17907,7 +17907,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 "lineHeight": 24,
               },
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
               },
               false,
               {
@@ -21380,9 +21380,9 @@ exports[`snapshot: Run Detail sharpener_4x1km on android light, Coach off: run-s
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#C8251E",
-              "borderColor": "#C8251E",
-              "borderRadius": 999,
+              "backgroundColor": "#B04F0A",
+              "borderColor": "#B04F0A",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
@@ -24412,9 +24412,9 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
+              "backgroundColor": "#FF8A3D",
+              "borderColor": "#FF8A3D",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
@@ -24448,7 +24448,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
             aria-hidden={true}
             style={
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
                 "fontFamily": "MaterialSymbols_400Regular",
                 "fontSize": 24,
                 "lineHeight": 24,
@@ -24468,7 +24468,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                 "lineHeight": 24,
               },
               {
-                "color": "#FFFFFF",
+                "color": "#161614",
               },
               false,
               {
@@ -27531,9 +27531,9 @@ exports[`snapshot: Run Detail threshold_3x3km on android light, Coach off: run-t
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#C8251E",
-              "borderColor": "#C8251E",
-              "borderRadius": 999,
+              "backgroundColor": "#B04F0A",
+              "borderColor": "#B04F0A",
+              "borderRadius": 12,
               "borderWidth": 1,
               "flexBasis": 0,
               "flexDirection": "row",
