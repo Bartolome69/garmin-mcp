@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Alert, useWindowDimensions } from 'react-native';
 
 import { freshness } from '../../../data/freshness';
+import { useFlags } from '../../../flags/FlagsProvider';
 import { sampleData } from '../../../data/sample';
 import { sampleShownWeek } from '../../../features/sample/planVM';
 import { EmptyPlan } from '../../../features/plan/EmptyPlan';
@@ -25,6 +26,7 @@ function useNow(everyMs = 60000) {
 
 export default function PlanScreen() {
   const plan = usePlan();
+  const { flags } = useFlags();
   const watch = useWatch();
   const router = useRouter();
   const { flags } = useFlags();
@@ -87,6 +89,7 @@ export default function PlanScreen() {
           }
         },
         change: () => router.push('/plan/life'),
+        askCoach: flags.coach_enabled ? () => router.push('/coach') : undefined,
       }}
     />
     </>

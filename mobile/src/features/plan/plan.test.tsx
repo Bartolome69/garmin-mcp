@@ -303,16 +303,17 @@ describe(`Moving a session on ${os}`, () => {
 });
 
 describe(`Plan · Block and Trends on ${os}`, () => {
-  it('Block: weeks to race day, the timeline of every week, and the phases', async () => {
+  it('Block: the title, the weekly km chart of every week, and the phases', async () => {
     const { toJSON } = await draw(PERSONA_PLAN, { tab: 'Block' });
-    expect(screen.getByText('25 weeks to London')).toBeTruthy();
+    expect(screen.getByTestId('block-title').props.children).toMatch(/ · 25 weeks$/);
     expect(screen.getByTestId('block-race')).toHaveTextContent('Race day · Sun 25 Apr');
-    expect(screen.getByLabelText(/^Plan timeline, 25 weeks\. Base weeks 1 to 8, Build weeks 9 to 17, Peak weeks 18 to 22, Taper weeks 23 to 25\. You are in week 4, Base\. Peak week is week 22\. Race week is week 25\.$/)).toBeTruthy();
+    expect(screen.getByTestId('block-timeline').props.accessibilityLabel).toMatch(/^Plan timeline, 25 weeks\. Base weeks 1 to 8, Build weeks 9 to 17, Peak weeks 18 to 22, Taper weeks 23 to 25\. You are in week 4, Base\. Peak week is week 22\. Race week is week 25\./);
     expect(screen.getByLabelText(/^Base, weeks 1 to 8, 2 Nov to 27 Dec, 34 to 57 km a week\. Easy volume, one quality session a week\. Now\.$/)).toBeTruthy();
     expect(screen.getByLabelText(/^Build, weeks 9 to 17, 28 Dec to 28 Feb, /)).toBeTruthy();
-    // Neutral: the timeline is the text colour in steps, with the one accent on this week, never a session colour.
-    const fills = new Set(nodes(toJSON()).filter((n) => /^timeline-week-/.test(n.props.testID ?? '')).map((n) => StyleSheet.flatten(n.props.style).backgroundColor));
-    expect([...fills].sort()).toEqual([colors.accent, colors.text].sort());
+    // Neutral: bars in the text colour (filled run, muted outline planned), never a session colour.
+    const pay = (v: any) => v?.payload ?? v;
+    const fills = new Set(nodes(toJSON()).filter((n) => n.type === 'RNSVGRect').map((n) => pay(n.props.fill)).filter((f) => f != null));
+    for (const c of [colors.danger, colors.dangerFill, colors.good, colors.warn]) expect(fills.has(processColor(c))).toBe(false);
   });
 
   it('Trends: load chart with the band, the week over it in warning with "Trim week 7", and the prediction; no trend card without a trend, and nothing locked', async () => {
@@ -337,12 +338,12 @@ describe(`Plan · Block and Trends on ${os}`, () => {
     expect(screen.queryByTestId('see-plus')).toBeNull();
   });
 
-  it('Block: no Plus row, no lock; "Change the plan" stays', async () => {
-    const { a } = await draw(PERSONA_PLAN, { tab: 'Block' });
+  it('Block: no Plus row, no lock, no "Change the plan" button; "Open week N" is offered', async () => {
+    await draw(PERSONA_PLAN, { tab: 'Block' });
     expect(screen.queryByTestId('plan-styles')).toBeNull();
     expect(screen.queryByText(/Plus|Coming in an update/)).toBeNull();
-    await fireEvent.press(screen.getByTestId('button-Change the plan'));
-    expect(a.change).toHaveBeenCalled();
+    expect(screen.queryByTestId('button-Change the plan')).toBeNull();
+    expect(screen.getByTestId('block-open-week')).toHaveTextContent('Open week 4', { exact: false });
   });
 
   it('Trends with a trend: the card is there for everyone, with the race-day projection', async () => {
@@ -485,7 +486,7 @@ describe(`Block on ${os}`, () => {
   it('has no race day when the plan has no dated race', async () => {
     const plan = { ...PERSONA_PLAN.plan!, name: null, raceDate: null, raceDay: null, raceWeek: null };
     await draw({ ...PERSONA_PLAN, plan, block: { ...PERSONA_PLAN.block!, raceDate: '', title: '25 weeks of training' } }, { tab: 'Block' });
-    expect(screen.getByText('25 weeks of training')).toBeTruthy();
+    expect(screen.getByTestId('block-title')).toHaveTextContent('25 weeks of training');
     expect(screen.queryByTestId('block-race')).toBeNull();
     expect(screen.queryByText(/Sun 25 Apr/)).toBeNull();
     expect(screen.queryByText(/Race week is/)).toBeNull();

@@ -55,7 +55,8 @@ async function said(reveal: Reveal, plan: PlanVM, today: TodayVM) {
     bar: screen.getByTestId('block-timeline').props.accessibilityLabel as string,
     title: screen.getByTestId('block-title').props.children as string,
     now: screen.getByTestId('block-now').props.accessibilityLabel as string,
-    peak: screen.queryByTestId('block-peak')?.props.accessibilityLabel as string | undefined,
+    // The coach line over the chart: "Volume builds to 77 km in week 22, then tapers for …" (only with a plan object).
+    note: screen.queryByTestId('block-note') ? (within(screen.getByTestId('block-note')).getByText(/^Volume/).props.children as string).replace(/\u00a0/g, ' ') : undefined,
   };
   await screen.unmount();
 
@@ -90,7 +91,7 @@ function expected(s: PlanSummary, today: string) {
       s.currentWeek ? `You are in week ${s.currentWeek}${held(s)}.` : today < s.start ? `The plan starts ${s.startLabel}.` : 'The plan has finished.',
       s.peakWeek ? `Peak week is week ${s.peakWeek}.` : null, s.raceWeek ? `Race week is week ${s.raceWeek}.` : null].filter(Boolean).join(' '),
     now: s.currentWeek ? `This week, Week ${s.currentWeek} of ${s.weeks}` : today < s.start ? `This week, Starts ${s.startLabel}` : 'This week, Plan finished',
-    peak: `Peak week, Week ${s.peakWeek} · ${s.peakKm} km`,
+    peak: `${s.peakKm} km in week ${s.peakWeek}`,
     volume: `km in week 1 · peak ${s.peakKm}`,
     predicted: finishTime(s.predictedSeconds!),
     target: finishTime(s.targetSeconds!),
@@ -104,12 +105,13 @@ function agree(out: Awaited<ReturnType<typeof said>>, s: PlanSummary, today: str
   // Weeks and phases: the reveal and Block draw the same ones.
   expect(out.reveal.phases).toBe(e.revealPhases);
   expect(out.reveal.kicker).toBe(`Step 3 of 3 · Your plan · ${s.weeks} weeks`);
-  expect(out.block.bar).toBe(e.blockBar);
+  // The chart's name opens with the timeline's whole summary (then the planned km and this week's distance).
+  expect(out.block.bar.startsWith(e.blockBar)).toBe(true);
   expect(out.block.now).toBe(e.now);
   expect(out.block.title).toContain(`${s.weeks} weeks`);
   // Peak km: the reveal, Block.
   expect(out.reveal.volume).toBe(`${e.volume}, ${s.startKm}`);
-  expect(out.block.peak).toBe(e.peak);
+  expect(out.block.note).toContain(e.peak);
   // The predicted time: the same words on all three that say it, in one format.
   expect(out.reveal.predicted).toBe(`Predicted now, ${e.predicted}`);
   expect(out.reveal.target).toBe(`Target, ${e.target}`);
@@ -221,7 +223,8 @@ describe('a server that predates the plan object', () => {
     expect(out.reveal.predicted).toBe('Predicted now, 4:05');
     expect(out.block.title).toBe('12 weeks to Berlin');
     // An older server: the block's own strings (its peak lies in its one phase, so it is drawn), with no dates.
-    expect(out.block.peak).toBe('Peak week, Week 8 · 55 km');
+    expect(out.block.bar).toContain('Peak week is week 8.');
+    expect(out.block.note).toBeUndefined();
     expect(out.trends.today).toBe('Today 4:05');
     expect(out.today.kicker).toBe('Fri 22 Jan · Week 3 of 12');
     expect(JSON.stringify(out)).not.toContain('London');

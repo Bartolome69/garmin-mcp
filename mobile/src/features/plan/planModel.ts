@@ -51,6 +51,10 @@ export type WeekInfo = {
   phaseIndex: number;
   /** Planned kilometres; null when not known. */
   km: number | null;
+  /** The server's kilometres run that week (typed optional calendar field); null when not sent. */
+  runKm: number | null;
+  /** What the week was planned at before it changed (typed optional calendar field); null when not sent. */
+  plannedWas: number | null;
   peak: boolean;
   race: boolean;
   current: boolean;
@@ -184,7 +188,7 @@ export function buildFrame(i: { start: string; phases: (string | null)[]; km: (n
 // -- the model ------------------------------------------------------------------------------------
 
 type RawPhase = { name: string; from: number; to: number; starts?: string | null; ends?: string | null; kmLow?: number | null; kmHigh?: number | null; purpose?: string | null };
-type RawWeek = { n: number; start: string; phase: string | null; km: number | null };
+type RawWeek = { n: number; start: string; phase: string | null; km: number | null; runKm?: number | null; plannedWas?: number | null };
 
 function assemble(i: {
   weeks: number; currentWeek: number; state: PlanModel['state']; start: string | null; raceDate: string | null; raceDay: string | null; raceWeek: number | null;
@@ -205,6 +209,7 @@ function assemble(i: {
     const start = w.start || (i.start ? addDays(i.start, 7 * (w.n - 1)) : '');
     return {
       n: w.n, start, end: start ? addDays(start, 6) : '', phase: w.phase, phaseIndex: w.phase ? phaseAt(w.n) : -1, km: w.km,
+      runKm: typeof w.runKm === 'number' ? w.runKm : null, plannedWas: typeof w.plannedWas === 'number' ? w.plannedWas : null,
       peak: w.n === peakWeek, race: w.n === i.raceWeek, current: w.n === i.currentWeek,
     };
   });
@@ -256,7 +261,7 @@ function buildModel(plan: PlanSummary, today: string): PlanModel {
   }
   const phaseName = (n: number) => plan.phases.find((p) => n >= p.from && n <= p.to)?.name ?? null;
   const raw: RawWeek[] = framed
-    ? (plan.calendar as PlanCalendarWeek[]).map((w) => ({ n: w.n, start: w.start, phase: w.phase, km: w.km }))
+    ? (plan.calendar as PlanCalendarWeek[]).map((w) => ({ n: w.n, start: w.start, phase: w.phase, km: w.km, runKm: w.runKm, plannedWas: w.plannedWas }))
     : Array.from({ length: M }, (_, k) => ({ n: k + 1, start: addDays(plan.start, 7 * k), phase: phaseName(k + 1), km: null }));
   return assemble({
     weeks: M, currentWeek: plan.currentWeek, state: stateOf(plan.currentWeek, plan.start, today), start: plan.start, raceDate,

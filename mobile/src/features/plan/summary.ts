@@ -24,7 +24,16 @@ export type PlanPhase = {
 };
 
 /** One row per week 1..weeks, from the server's plan frame. */
-export type PlanCalendarWeek = { n: number; start: string; phase: string | null; km: number | null };
+export type PlanCalendarWeek = {
+  n: number; start: string; phase: string | null; km: number | null;
+  /** Typed optional (no server sends it yet): the kilometres actually run that week, for a week that has started. Block fills its bar from it. */
+  runKm?: number | null;
+  /** Typed optional (no server sends it yet): what the week was planned at before the runner moved or eased sessions. Block draws a "was planned" tick at it. */
+  plannedWas?: number | null;
+};
+
+/** Typed optional: another race in the plan (a tune-up), drawn as a flag over its week. The goal race is the plan's own name and date. */
+export type PlanRace = { name: string; date: string };
 
 export type PlanSummary = {
   id: string | null;
@@ -56,6 +65,12 @@ export type PlanSummary = {
   target: string | null;
   targetSeconds: number | null;
   basis: string | null;
+  /** Typed optional (no server sends them yet): other races inside the plan, each a flag on Block's weekly km chart. */
+  races?: PlanRace[] | null;
+  /** Typed optional (no server sends it yet): Garmin's own race prediction ("3:24:10"), shown on Block as "Prediction · Garmin". */
+  garminPrediction?: string | null;
+  /** Typed optional (no server sends it yet): the longest run inside the plan so far, in km. */
+  longestRunKm?: number | null;
 };
 
 /** The predicted time, written the one way (finishTime) whenever its seconds are known. */

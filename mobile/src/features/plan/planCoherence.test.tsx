@@ -8,23 +8,23 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { AccessibilityInfo, FlatList, Platform, StyleSheet } from 'react-native';
+import { AccessibilityInfo, FlatList, Platform, processColor, StyleSheet } from 'react-native';
 
+import { daysBetween, mondayOf } from '../../data/today';
+import { addDays } from '../../domain/format';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors, sessionType } from '../../theme/calm';
 import { MIN_TOUCH } from '../../ui/Button';
 import { FRAME_PLANS, GARMIN_PLANS, LENGTHS, mondayOfWeek, oldBlock, planAt, planVM, withoutFrame, withoutPhases } from '../../testing/plans';
 import { PINNED_TODAY } from '../../testing/sample';
 import { BlockView, glue } from './BlockView';
-import { PlanTimeline, PHASE_TONES, segmentWidth, TIMELINE } from './PlanTimeline';
-import { phaseLine, planModel, timelineSpoken, PURPOSE } from './planModel';
+import { blockStats, blockWeeks, chartSpoken, CHART, coachNote, labelWidth, raceFlags, weekPanel, xLabels } from './blockModel';
+import { flagLabels, kmChartLayout } from './WeeklyKmChart';
+import { phaseLine, planModel, timelineSpoken, PURPOSE, weekRangeWords } from './planModel';
 import { PlanView, type PlanActions } from './PlanView';
 import type { PlanSummary } from './summary';
-import { derived as makeDerived } from '../../theme/derived';
-const derived = makeDerived();
 
 const os = Platform.OS;
-const noop = jest.fn();
 const actions = (): PlanActions => ({
   open: jest.fn(), move: jest.fn(), moveAnyway: jest.fn(), keep: jest.fn(), undo: jest.fn(), review: jest.fn(),
   life: jest.fn(), newWorkout: jest.fn(), refresh: jest.fn(), trim: jest.fn(), change: jest.fn(),
@@ -47,118 +47,86 @@ const byId = (tree: unknown, id: string | RegExp) => nodes(tree).filter((n) => (
 
 const wrap = (el: React.ReactNode, _scheme: 'dark' | 'light' = 'dark') => <ThemeProvider>{el}</ThemeProvider>;
 const drawBlock = (plan: PlanSummary | null, block: ReturnType<typeof planVM>['block'], scheme: 'dark' | 'light' = 'dark', today = PINNED_TODAY) =>
-  render(wrap(<BlockView block={block} plan={plan} today={today} onChange={noop} />, scheme));
+  render(wrap(<BlockView block={block} plan={plan} today={today} />, scheme));
 const drawWeek = (vm: ReturnType<typeof planVM>, index: number, onIndex = jest.fn(), scheme: 'dark' | 'light' = 'dark') =>
   render(wrap(<PlanView vm={vm} tab="Week" onTab={jest.fn()} shown={vm.weeks[index].start} onShown={onIndex} pending={null} proposalText={null} brand
     fresh={null} refreshing={false} width={390} actions={actions()} />, scheme));
 /** The words in a rendered node or JSON node. */
 const textOf = (el: any): string => (typeof el === 'string' ? el : Array.isArray(el.children) ? el.children.map(textOf).join('') : '');
-const HIDDEN = { includeHiddenElements: true };
 
-describe.each(LENGTHS)(`the Block timeline of a %i-week plan on ${os}`, (M) => {
+describe.each(LENGTHS)(`the Block weekly km chart of a %i-week plan on ${os}`, (M) => {
   const plan = planAt(M, Math.round(M / 2));
   const model = planModel(plan, PINNED_TODAY);
+  const weeks = blockWeeks(model, []);
 
-  it.each(['dark'] as const)('draws one segment per week in neutral tones by phase, one accent on this week, %s', async (scheme) => {
-    const { toJSON } = await render(wrap(<PlanTimeline model={model} />, scheme));
-    const tree = toJSON();
-    const segments = byId(tree, /^timeline-week-\d+$/);
-    expect(segments).toHaveLength(M);
-    expect(segments.map((s) => s.props.testID)).toEqual(Array.from({ length: M }, (_, i) => `timeline-week-${i + 1}`));
-    const c = colors;
-    segments.forEach((seg, i) => {
-      const st = style(seg);
-      const w = model.weekList[i];
-      if (w.current) {
-        expect(st.backgroundColor).toBe(c.accent);
-        expect(st.height).toBe(TIMELINE.bar);
-      } else {
-        // A step of the text colour, by phase: never a session colour, and a fill that is not the accent.
-        expect(st).toMatchObject({ backgroundColor: c.text, opacity: PHASE_TONES[w.phaseIndex % PHASE_TONES.length], height: TIMELINE.segment });
-      }
-    });
-    // Exactly one accent fill, and it is this week's, and the tallest.
-    const accents = segments.filter((s) => style(s).backgroundColor === c.accent);
-    expect(accents.map((s) => s.props.testID)).toEqual([`timeline-week-${plan.currentWeek}`]);
-    expect(Math.max(...segments.map((s) => style(s).height))).toBe(TIMELINE.bar);
-    // Adjacent phases never share a tone, and the tones are all different from the accent.
-    const toneOfPhase = model.phases.map((p) => PHASE_TONES[p.index % PHASE_TONES.length]);
-    toneOfPhase.forEach((t, i) => { if (i) expect(t).not.toBe(toneOfPhase[i - 1]); });
-    // No session colour anywhere in it.
-    const session = new Set<string>([sessionType.easy, sessionType.quality, sessionType.long, sessionType.strength, c.muted, c.dangerFill, c.danger]);
-    for (const n of nodes(tree)) expect(session.has(style(n).backgroundColor)).toBe(false);
-  });
-
-  it('has no accent before the plan or after it, and no now caret', async () => {
-    for (const current of [0]) {
-      const m = planModel({ ...plan, currentWeek: current }, '2026-11-30');
-      const { toJSON } = await render(wrap(<PlanTimeline model={m} />));
-      expect(byId(toJSON(), /^timeline-week-/).filter((s) => style(s).backgroundColor === colors.accent)).toHaveLength(0);
-      expect(byId(toJSON(), 'timeline-now')).toHaveLength(0);
-      await screen.unmount();
-    }
-  });
-
-  it('marks the peak week once above its segment, and the current week once below it, in the text colour, with no words anywhere in it', async () => {
-    const { toJSON } = await render(wrap(<PlanTimeline model={model} />));
-    const root = byId(toJSON(), 'block-timeline')[0];
-    const lanes = nodes(root).filter((n) => n.type === 'View' && (n.children ?? []).length === M && (n.children as Node[]).every((c) => typeof c === 'object'));
-    expect(lanes).toHaveLength(3);
-    const at = (lane: Node, id: string) => (lane.children as Node[]).findIndex((cell) => byId(cell, id).length > 0) + 1;
-    expect(byId(root, 'timeline-peak')).toHaveLength(1);
-    expect(byId(root, 'timeline-now')).toHaveLength(1);
-    expect(at(lanes[0], 'timeline-peak')).toBe(plan.peakWeek);
-    expect(at(lanes[1], `timeline-week-${plan.currentWeek}`)).toBe(plan.currentWeek);
-    expect(at(lanes[2], 'timeline-now')).toBe(plan.currentWeek);
-    expect(style(byId(root, 'timeline-peak')[0]).backgroundColor).toBe(colors.text);
-    expect(style(byId(root, 'timeline-now')[0]).borderBottomColor).toBe(colors.text);
-    // The peak week lies in Peak (Build with no Peak); the mark sits above it.
-    expect(model.phases[model.weekList[plan.peakWeek! - 1].phaseIndex].name).toBe('Peak');
-    expect(nodes(root).filter((n) => n.type === 'Text')).toHaveLength(0);
-    expect(nodes(root).flatMap((n) => (n.children ?? []).filter((c) => typeof c === 'string'))).toEqual([]);
-    // Every cell shares the row equally, a point apart.
-    for (const lane of lanes) {
-      expect(style(lane).gap).toBe(1);
-      for (const cell of lane.children as Node[]) expect(style(cell)).toMatchObject({ flex: 1, minWidth: 0 });
-    }
-  });
-
-  it('is one image to a screen reader, with the whole picture in one sentence and nothing under it focusable', async () => {
-    const { toJSON } = await render(wrap(<PlanTimeline model={model} />));
-    const root = byId(toJSON(), 'block-timeline')[0];
-    expect(root.props).toMatchObject({ accessible: true, accessibilityRole: 'image', accessibilityLabel: timelineSpoken(model) });
-    const hidden = nodes(root).filter((n) => n.props.importantForAccessibility === 'no-hide-descendants' && n.props.accessibilityElementsHidden === true);
-    expect(hidden).toHaveLength(1);
-    expect(nodes(hidden[0]).filter((n) => n !== hidden[0] && (n.props.accessible || n.props.accessibilityLabel))).toEqual([]);
-  });
-
-  it('keeps every segment at least 6 points wide on a 360 and a 390 point phone (a 16 point page margin and a 16 point card padding each side)', () => {
+  it('lays a bar for every week 1..M, none on another and all inside the card, at 320, 360 and 390 pt', () => {
     for (const screenWidth of [320, 360, 390]) {
-      const w = segmentWidth(screenWidth - 64, M);
-      expect(w).toBeGreaterThanOrEqual(6);
-      // The marks are never wider than a cell.
-      expect(TIMELINE.mark).toBeLessThanOrEqual(Math.max(w, 6));
+      // A 20 pt page margin and a 16 pt card padding each side.
+      const width = screenWidth - 72;
+      const L = kmChartLayout(model, weeks, width);
+      expect(L.bars.map((b) => b.n)).toEqual(Array.from({ length: M }, (_, i) => i + 1));
+      L.bars.forEach((b, i) => {
+        expect(b.w).toBeGreaterThanOrEqual(4);
+        expect(b.x).toBeGreaterThanOrEqual(L.x0 - 0.01);
+        expect(b.x + b.w).toBeLessThanOrEqual(width + 0.01);
+        if (i) expect(b.x).toBeGreaterThan(L.bars[i - 1].x + L.bars[i - 1].w);
+      });
+      // The phase strip tiles the weeks: one segment per phase, in order, none on another; a name only where it fits whole.
+      expect(L.strip.map((s) => s.key)).toEqual(model.phases.map((p) => p.name));
+      L.strip.forEach((s, i) => {
+        if (i) expect(s.x).toBeGreaterThanOrEqual(L.strip[i - 1].x + L.strip[i - 1].w);
+        if (s.label) expect(labelWidth(s.label) + 8).toBeLessThanOrEqual(s.w);
+        expect(s.label === null || s.label === s.key).toBe(true);
+      });
+      // Week numbers 1, every 5th and the last, never two closer than 20 pt.
+      expect(L.labels[0]).toBe(1);
+      expect(L.labels[L.labels.length - 1]).toBe(M);
+      L.labels.forEach((n, i) => { if (i) expect((n - L.labels[i - 1]) * L.slot).toBeGreaterThanOrEqual(20); });
+      // Gridlines inside the bars' height, and the tallest bar inside the frame.
+      for (const g of L.grid) expect(L.y(g)).toBeGreaterThanOrEqual(CHART.flags);
+      expect(L.y(Math.max(...weeks.map((w) => w.km ?? 0)))).toBeGreaterThanOrEqual(CHART.flags);
     }
-    expect(segmentWidth(296, 12)).toBeCloseTo(23.75, 2);
-    expect(segmentWidth(296, 20)).toBeCloseTo(13.85, 2);
-    expect(segmentWidth(296, 25)).toBeCloseTo(10.88, 2);
   });
-});
 
-describe('the timeline\'s tones', () => {
-  it.each(['dark'] as const)('every step of the text colour keeps 3:1 against the card, %s', (_scheme) => {
-    const c = colors;
-    const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-    const lum = (rgb: number[]) => { const f = (v: number) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]); };
-    const ratio = (a: number[], b: number[]) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
-    const card = hex(c.surface), ink = hex(c.text);
-    for (const o of PHASE_TONES) expect(ratio(ink.map((v, i) => v * o + card[i] * (1 - o)), card)).toBeGreaterThanOrEqual(3);
-    expect(ratio(hex(c.accent), card)).toBeGreaterThanOrEqual(3);
-    // The tones are four different steps.
-    expect(new Set(PHASE_TONES).size).toBe(4);
+  it('marks the peak inside Peak, the race week with a flag, and this week as the one shaded week', () => {
+    expect(model.phases[model.weekList[plan.peakWeek! - 1].phaseIndex].name).toBe('Peak');
+    expect(weeks.filter((w) => w.peak).map((w) => w.n)).toEqual([plan.peakWeek]);
+    expect(weeks.filter((w) => w.current).map((w) => w.n)).toEqual([plan.currentWeek]);
+    expect(raceFlags(model, plan)).toEqual([{ week: M, label: 'London Marathon', goal: true }]);
+    expect(model.weekList[M - 1].phase).toBe('Taper');
+    expect(model.covered).toBe(true);
   });
+
+  it('is one adjustable element to a screen reader, named by its numbers, a week at a time', async () => {
+    const vm = planVM(plan);
+    await drawBlock(plan, vm.block);
+    const chart = screen.getByTestId('block-timeline');
+    expect(chart.props).toMatchObject({ accessible: true, accessibilityRole: 'adjustable', accessibilityLabel: chartSpoken(model, blockWeeks(model, [])) });
+    expect(chart.props.accessibilityLabel.startsWith(timelineSpoken(model))).toBe(true);
+    expect(chart.props.accessibilityValue.text).toMatch(new RegExp(`^Week ${plan.currentWeek}, `));
+    await act(async () => { chart.props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }); });
+    expect(screen.getByTestId('block-timeline').props.accessibilityValue.text).toMatch(new RegExp(`^Week ${plan.currentWeek + 1}, `));
+    expect(screen.getByTestId('block-week-title')).toHaveTextContent(`Week ${plan.currentWeek + 1} · `, { exact: false });
+    await act(async () => { screen.getByTestId('block-timeline').props.onAccessibilityAction({ nativeEvent: { actionName: 'decrement' } }); });
+    expect(screen.getByTestId('block-week-title')).toHaveTextContent(`Week ${plan.currentWeek} · `, { exact: false });
+    // Nothing in the drawing is focusable on its own.
+    const hidden = nodes(screen.toJSON()).filter((n) => n.props.accessibilityElementsHidden === true);
+    for (const h of hidden) expect(nodes(h).filter((n) => n !== h && n.props.accessible)).toEqual([]);
+  });
+
+  it('draws the accent only for this week\'s "so far" bar, and no session colour anywhere', async () => {
+    const vm = planVM(plan);
+    const { toJSON } = await drawBlock(plan, vm.block);
+    const pay = (v: any) => v?.payload ?? v;
+    const fills = nodes(toJSON()).filter((n) => n.type === 'RNSVGRect').map((n) => pay(n.props.fill));
+    const session = [sessionType.easy, sessionType.quality, sessionType.long, sessionType.strength, colors.danger, colors.dangerFill].map((c) => processColor(c));
+    for (const f of fills) expect(session).not.toContain(f);
+    // No weeks held here, so this week has run nothing known: no accent bar at all.
+    expect(fills.filter((f) => f === processColor(colors.accent))).toHaveLength(0);
+  });
+
   it('is a still drawing: it imports no animation', () => {
-    const source = readFileSync(join(__dirname, 'PlanTimeline.tsx'), 'utf8');
+    const source = readFileSync(join(__dirname, 'WeeklyKmChart.tsx'), 'utf8');
     expect(source).not.toMatch(/Animated|reanimated|useSharedValue|withTiming|LayoutAnimation|useReduceMotion/);
   });
 });
@@ -168,63 +136,61 @@ describe.each(LENGTHS)(`Block of a %i-week plan on ${os}`, (M) => {
   const model = planModel(plan, PINNED_TODAY);
   const vm = planVM(plan);
 
-  it.each(['dark'] as const)('says the title, the race day with its weekday, this week, the distance and the peak, %s', async (scheme) => {
-    await drawBlock(plan, vm.block, scheme);
-    expect(screen.getByTestId('block-title')).toHaveTextContent(`${M} weeks to London Marathon`);
+  it('says the title, this week with its phase, the race day with its weekday, and the coach line from the peak', async () => {
+    await drawBlock(plan, vm.block);
+    expect(screen.getByTestId('block-title')).toHaveTextContent(`London Marathon · ${M} weeks`);
     expect(screen.getByTestId('block-race')).toHaveTextContent('Race day · Sun 25 Apr');
     expect(screen.getByTestId('block-now').props.accessibilityLabel).toBe(`This week, Week ${plan.currentWeek} of ${M}`);
-    expect(screen.getByTestId('block-km').props.accessibilityLabel).toBe('Planned, 54 km');
-    expect(screen.getByTestId('block-peak').props.accessibilityLabel).toBe(`Peak week, Week ${plan.peakWeek} · ${plan.peakKm} km`);
-    // The peak line, the timeline's mark and the phase holding it are one week.
-    const holder = model.phases.find((p) => p.hasPeak)!;
-    expect(holder.name).toBe('Peak');
-    expect(holder.from).toBeLessThanOrEqual(plan.peakWeek!);
-    expect(holder.to).toBeGreaterThanOrEqual(plan.peakWeek!);
+    expect(screen.getByTestId('block-now')).toHaveTextContent(`Week ${plan.currentWeek} of ${M} · ${model.phases.find((p) => p.current)!.name}`);
+    const note = within(screen.getByTestId('block-note')).getByText(/^Volume/).props.children.replace(/ /g, ' ');
+    expect(note).toBe(`Volume builds to ${plan.peakKm} km in week ${plan.peakWeek}, then tapers for London Marathon.`);
     expect(screen.getByTestId('block-timeline').props.accessibilityLabel).toContain(`Peak week is week ${plan.peakWeek}.`);
-    expect(screen.getAllByTestId('timeline-peak', HIDDEN)).toHaveLength(1);
   });
 
-  it('lists one row per phase, in order, with its weeks, days, weekly kilometres and purpose; this phase says Now', async () => {
-    const { toJSON } = await drawBlock(plan, vm.block);
-    expect(screen.getByText('Phases')).toBeTruthy();
-    const rows = byId(toJSON(), /^phase-[A-Za-z]+$/);
-    expect(rows.map((r) => r.props.testID)).toEqual(model.phases.map((p) => `phase-${p.name}`));
-    model.phases.forEach((p, i) => {
-      const line = phaseLine(p, model);
-      const row = within(screen.getByTestId(`phase-${p.name}`));
-      expect(rows[i].props.accessibilityLabel).toBe(line.spoken);
-      expect(row.getByText(p.name)).toBeTruthy();
-      expect(row.getByText(line.dates)).toBeTruthy();
-      expect(row.getByText(line.km!)).toBeTruthy();
-      expect(row.getByText(PURPOSE[p.name])).toBeTruthy();
-      expect(!!screen.queryByTestId(`phase-${p.name}-now`)).toBe(p.current);
-      // The race week is said once, on the Taper row only.
-      expect(!!row.queryByText(/^Race week is week/)).toBe(p.hasRace);
-      // Nothing repeats the phase's name as its own subtitle ("Base · Base").
-      const words = nodes(rows[i]).filter((n) => n.type === 'Text').map(textOf);
-      expect(new Set(words).size).toBe(words.length);
-      expect(words.filter((w) => w === p.name)).toHaveLength(1);
-    });
-    // This phase: the sunken tone and "Now", not colour alone; the others are on the card.
-    const now = model.phases.find((p) => p.current)!;
-    expect(style(rows[now.index]).backgroundColor).toBe(derived.band);
-    expect(within(screen.getByTestId(`phase-${now.name}`)).getByText('Now')).toBeTruthy();
-    expect(screen.getAllByText('Now')).toHaveLength(1);
-    rows.forEach((r, i) => { if (i !== now.index) expect(style(r).backgroundColor).not.toBe(derived.band); });
-    expect(rows[model.phases.length - 1].props.accessibilityLabel).toContain(`Race week is week ${M}, Sun 25 Apr.`);
-  });
-
-  it('has no Plus row or lock, and keeps "Change the plan"', async () => {
+  it('lists one accordion row per phase, in order, the current one open with its purpose, days and weekly km; the rest closed', async () => {
     await drawBlock(plan, vm.block);
-    expect(screen.queryByTestId('plan-styles')).toBeNull();
-    expect(screen.queryByText(/Plus/)).toBeNull();
-    expect(screen.getByTestId('button-Change the plan')).toBeTruthy();
+    expect(screen.getByText('Phases')).toBeTruthy();
+    const toggles = screen.getAllByTestId(/^phase-[A-Za-z]+-toggle$/);
+    expect(toggles.map((t) => t.props.testID)).toEqual(model.phases.map((p) => `phase-${p.name}-toggle`));
+    for (const p of model.phases) {
+      const line = phaseLine(p, model);
+      const t = screen.getByTestId(`phase-${p.name}-toggle`);
+      expect(t.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: line.spoken, accessibilityState: { expanded: p.current } });
+      expect(within(t).getByText(p.current ? `${p.name} · now` : p.name)).toBeTruthy();
+      expect(within(t).getByText(`Weeks ${p.from} to ${p.to}`)).toBeTruthy();
+      expect(!!screen.queryByTestId(`phase-${p.name}-detail`)).toBe(p.current);
+    }
+    const now = model.phases.find((p) => p.current)!;
+    const detail = within(screen.getByTestId(`phase-${now.name}-detail`));
+    expect(detail.getByText(PURPOSE[now.name])).toBeTruthy();
+    expect(detail.getByText(glue(phaseLine(now, model).km!))).toBeTruthy();
+    // Opening the Taper row says the race week once.
+    await fireEvent.press(screen.getByTestId('phase-Taper-toggle'));
+    expect(within(screen.getByTestId('phase-Taper-detail')).getByText(`Race week is week ${M}, Sun 25 Apr.`)).toBeTruthy();
+    expect(screen.getByTestId('phase-Taper-toggle').props.accessibilityLabel).toContain(`Race week is week ${M}, Sun 25 Apr.`);
   });
 
-  it('wraps rather than cuts: no line limit anywhere on the card, at any text size', async () => {
+  it('opens on this week in the panel: its days, its km run of planned, and "Open week N" to the Week tab', async () => {
+    const onOpen = jest.fn();
+    await render(wrap(<BlockView block={vm.block} plan={plan} today={PINNED_TODAY} weeks={vm.weeks} onOpenWeek={onOpen} />));
+    const monday = mondayOfWeek(plan, plan.currentWeek);
+    expect(screen.getByTestId('block-week-title')).toHaveTextContent(`Week ${plan.currentWeek} · ${weekRangeWords(monday)}`);
+    const km = model.weekList[plan.currentWeek - 1].km;
+    expect(screen.getByTestId('block-week-km')).toHaveTextContent(`0 of ${km} km`);
+    await fireEvent.press(screen.getByTestId('block-open-week'));
+    expect(onOpen).toHaveBeenCalledWith(monday);
+  });
+
+  it('has no Plus row, no lock and no "Change the plan" button (the link moved to Week)', async () => {
+    await drawBlock(plan, vm.block);
+    expect(screen.queryByText(/Plus/)).toBeNull();
+    expect(screen.queryByTestId('button-Change the plan')).toBeNull();
+  });
+
+  it('wraps rather than cuts: no line limit anywhere on the screen, at any text size', async () => {
     const { toJSON } = await drawBlock(plan, vm.block);
     for (const n of nodes(toJSON())) expect(n.props.numberOfLines).toBeUndefined();
-    const source = readFileSync(join(__dirname, 'BlockView.tsx'), 'utf8') + readFileSync(join(__dirname, 'WeekView.tsx'), 'utf8').split('export function WeekView')[1];
+    const source = readFileSync(join(__dirname, 'BlockView.tsx'), 'utf8') + readFileSync(join(__dirname, 'WeeklyKmChart.tsx'), 'utf8');
     expect(source).not.toMatch(/numberOfLines|ellipsizeMode|adjustsFontSizeToFit/);
   });
 });
@@ -244,9 +210,9 @@ describe(`Week and Block say one week number for every week of the plan, on ${os
       expect(block).toBe(`This week, Week ${n} of ${M}`);
       expect(title).toBe(`Week ${n} of ${M} · ${n === M ? 'Race week' : holder.name}`);
       expect(title.startsWith(block.replace('This week, ', ''))).toBe(true);
-      // The one legend row marked Now is the phase the header names (the race week's is Taper).
-      expect(screen.getAllByText('Now')).toHaveLength(1);
-      expect(within(screen.getByTestId(`phase-${holder.name}`)).getByText('Now')).toBeTruthy();
+      // The one phase row marked now (and open) is the phase the header names (the race week's is Taper).
+      expect(screen.getAllByText(/ · now$/)).toHaveLength(1);
+      expect(within(screen.getByTestId(`phase-${holder.name}-toggle`)).getByText(`${holder.name} · now`)).toBeTruthy();
       await screen.unmount();
     }
   }, 120000);
@@ -361,40 +327,37 @@ describe(`an older server on Block, on ${os}`, () => {
     const old = withoutFrame(plan);
     await drawBlock(old, planVM(old).block);
     const model = planModel(old, PINNED_TODAY);
-    expect(screen.getAllByTestId(/^timeline-week-/, HIDDEN)).toHaveLength(20);
-    for (const p of model.phases) {
-      const row = within(screen.getByTestId(`phase-${p.name}`));
-      expect(row.getByText(phaseLine(p, model).dates)).toBeTruthy();
-      expect(row.queryByText(/km\/week/)).toBeNull();
-      expect(row.getByText(PURPOSE[p.name])).toBeTruthy();
-    }
-    expect(screen.getByTestId('block-peak').props.accessibilityLabel).toBe('Peak week, Week 17 · 77 km');
+    expect(kmChartLayout(model, blockWeeks(model), 288).bars).toHaveLength(20);
+    // No planned km: no planned range in the chart's name.
+    expect(screen.getByTestId('block-timeline').props.accessibilityLabel).not.toMatch(/Planned \d/);
+    for (const p of model.phases) expect(screen.getByTestId(`phase-${p.name}-toggle`).props.accessibilityLabel).toBe(phaseLine(p, model).spoken);
+    const now = model.phases.find((p) => p.current)!;
+    expect(within(screen.getByTestId(`phase-${now.name}-detail`)).queryByText(/km\/week/)).toBeNull();
+    expect(screen.getByTestId('block-timeline').props.accessibilityLabel).toContain('Peak week is week 17.');
     await screen.unmount();
-    // The first of the maxima, in Build: not drawn at all.
+    // The first of the maxima, in Build: not drawn at all, and no coach line about it.
     const bad = { ...old, peakWeek: 10, peakKm: 77 };
     await drawBlock(bad, planVM(bad).block);
-    expect(screen.queryByTestId('block-peak')).toBeNull();
-    expect(screen.queryByTestId('timeline-peak', HIDDEN)).toBeNull();
+    expect(screen.queryByTestId('block-note')).toBeNull();
     expect(screen.getByTestId('block-timeline').props.accessibilityLabel).not.toContain('Peak week is');
   });
 
   it('no plan object at all: the block\'s own strings, with its "focus" (the phase name again) never shown as a purpose and no dates it does not have', async () => {
     const block = oldBlock(plan);
-    const { toJSON } = await drawBlock(null, block);
+    await drawBlock(null, block);
     expect(screen.getByTestId('block-title')).toHaveTextContent('20 weeks to London Marathon');
     expect(screen.getByTestId('block-race')).toHaveTextContent('Race day · Sun 25 Apr');
-    expect(screen.getAllByTestId(/^timeline-week-/, HIDDEN)).toHaveLength(20);
     expect(screen.getByTestId('block-now').props.accessibilityLabel).toBe('This week, Week 7 of 20');
-    expect(screen.getByTestId('block-peak').props.accessibilityLabel).toBe('Peak week, Week 17 · 77 km');
-    for (const p of block.phases) {
-      const row = within(screen.getByTestId(`phase-${p.name}`));
-      expect(row.getByText(`Weeks ${p.from} to ${p.to}`)).toBeTruthy();
-      expect(row.queryByText(/ Jan| Feb| Mar| Apr|km\/week/)).toBeNull();
-      // "Base · Base" is gone: the purpose line, not the name again.
-      expect(row.getByText(PURPOSE[p.name])).toBeTruthy();
-      expect(nodes(screen.getByTestId(`phase-${p.name}`)).filter((n) => n.type === 'Text').map(textOf).filter((w) => w === p.name)).toHaveLength(1);
-    }
-    expect(byId(toJSON(), /^timeline-week-/)).toHaveLength(20);
+    expect(screen.getByTestId('block-timeline').props.accessibilityLabel).toContain('Peak week is week 17.');
+    for (const p of block.phases) expect(within(screen.getByTestId(`phase-${p.name}-toggle`)).getByText(`Weeks ${p.from} to ${p.to}`)).toBeTruthy();
+    const now = block.phases.find((p) => 7 >= p.from && 7 <= p.to)!;
+    const detail = within(screen.getByTestId(`phase-${now.name}-detail`));
+    expect(detail.getByText(PURPOSE[now.name])).toBeTruthy();
+    expect(detail.queryByText(/ Jan| Feb| Mar| Apr|km\/week/)).toBeNull();
+    // No dates: the panel names the week with no days and offers no "Open week".
+    expect(screen.getByTestId('block-week-title')).toHaveTextContent('Week 7');
+    expect(screen.queryByTestId('block-open-week')).toBeNull();
+    expect(screen.queryByTestId('stat-run')).toBeNull();
   });
 
   it('a block with nothing at all: the empty card', async () => {
@@ -406,44 +369,112 @@ describe(`an older server on Block, on ${os}`, () => {
   // A Garmin-led plan whose workouts name no phase, as the server really sends it (the frame cases gnp and gnpu): distances where the
   // weeks were read, none where they were not; and the strictest case, no distance for any week.
   const NO_PHASE = [['every week read', GARMIN_PLANS.read, '34 to 98 km/week'], ['the last six weeks not read', GARMIN_PLANS.unread, null], ['no distance at all', { ...withoutPhases(planAt(25, 12)), source: 'garmin' as const }, null]] as const;
-  it.each(NO_PHASE)('a Garmin plan that names no phase, %s: one legend row "Plan from Garmin Coach", one neutral tone, no peak, no invented distance', async (_name, bare, km) => {
-    const { toJSON } = await drawBlock(bare, { ...planVM(bare).block!, phases: [] });
-    // One row in place of the phases, never none and never a made-up phase.
-    const row = screen.getByTestId('phase-0');
-    expect(screen.queryAllByTestId(/^phase-(?!0)/, HIDDEN).filter((n) => !/-(rule|swatch|now)/.test(String(n.props.testID)))).toHaveLength(0);
-    expect(row).toHaveTextContent('Plan from Garmin Coach', { exact: false });
-    expect(row).toHaveTextContent('Weeks 1 to 25 · 2 Nov to 25 Apr', { exact: false });
-    if (km) expect(row).toHaveTextContent(km, { exact: false }); else expect(row).not.toHaveTextContent(/km\/week/);
-    expect(row).toHaveTextContent('Race week is week 25, Sun 25 Apr.', { exact: false });
-    expect(row).toHaveTextContent('Now', { exact: false });
-    expect(row.props.accessibilityLabel).toBe(`Plan from Garmin Coach. Weeks 1 to 25, 2 Nov to 25 Apr. ${km ? `${km.replace('km/week', 'kilometres a week')}. ` : ''}Race week is week 25, Sun 25 Apr. You are in week 12.`);
-    // The row's swatch is the timeline's own tone for a week with no phase, so it keys to the bars.
-    expect(style(byId(toJSON(), 'phase-0-swatch')[0]).backgroundColor).toBe(colors.muted);
-    // No purpose line, no peak: nothing here is made up.
-    expect(screen.queryByTestId('block-peak')).toBeNull();
-    expect(screen.queryByTestId('timeline-peak', HIDDEN)).toBeNull();
-    const weeks = screen.getAllByTestId(/^timeline-week-/, HIDDEN);
-    expect(weeks).toHaveLength(25);
-    const fills = new Set(weeks.filter((n) => style(n as unknown as Node).backgroundColor !== colors.accent).map((n) => style(n as unknown as Node).backgroundColor));
-    expect([...fills]).toEqual([colors.muted]);
-    expect(weeks.filter((n) => style(n as unknown as Node).backgroundColor === colors.accent)).toHaveLength(1);
-    expect(screen.getByTestId('block-timeline').props.accessibilityLabel).toBe('Plan timeline, 25 weeks. You are in week 12. Race week is week 25.');
-    expect(screen.getByTestId('block-now')).toHaveTextContent('Week 12 of 25', { exact: false });
+  it.each(NO_PHASE)('a Garmin plan that names no phase, %s: one strip segment and one row "Plan from Garmin Coach", no peak, no invented distance', async (_name, bare, km) => {
+    await drawBlock(bare, { ...planVM(bare).block!, phases: [] });
+    const model = planModel(bare, PINNED_TODAY);
+    const L = kmChartLayout(model, blockWeeks(model), 288);
+    expect(L.bars).toHaveLength(25);
+    expect(L.strip).toHaveLength(1);
+    expect(L.strip[0]).toMatchObject({ key: 'plan' });
+    expect(screen.queryAllByTestId(/^phase-(?!0)/)).toHaveLength(0);
+    const t = screen.getByTestId('phase-0-toggle');
+    expect(within(t).getByText('Plan from Garmin Coach · now')).toBeTruthy();
+    expect(t.props.accessibilityState).toEqual({ expanded: true });
+    expect(t.props.accessibilityLabel).toBe(`Plan from Garmin Coach. Weeks 1 to 25, 2 Nov to 25 Apr. ${km ? `${km.replace('km/week', 'kilometres a week')}. ` : ''}Race week is week 25, Sun 25 Apr. You are in week 12.`);
+    const detail = screen.getByTestId('phase-0-detail');
+    expect(detail).toHaveTextContent('Weeks 1 to 25 · 2 Nov to 25 Apr', { exact: false });
+    if (km) expect(detail).toHaveTextContent(glue(km), { exact: false }); else expect(detail).not.toHaveTextContent(/km\/week/);
+    expect(detail).toHaveTextContent('Race week is week 25, Sun 25 Apr.', { exact: false });
+    // No peak and no coach line: nothing here is made up.
+    expect(model.weekList.some((w) => w.peak)).toBe(false);
+    expect(screen.queryByTestId('block-note')).toBeNull();
+    expect(screen.getByTestId('block-timeline').props.accessibilityLabel.startsWith('Plan timeline, 25 weeks. You are in week 12. Race week is week 25.')).toBe(true);
+    expect(screen.getByTestId('block-now')).toHaveTextContent('Week 12 of 25');
     expect(screen.getByTestId('block-race')).toHaveTextContent('Race day · Sun 25 Apr', { exact: false });
   });
 
-  it('a plan with no phase that is not a Garmin one says "Your plan", and a plan before its first week has no "Now"', async () => {
+  it('a plan with no phase that is not a Garmin one says "Your plan", and a plan before its first week is not "now"', async () => {
     const own = { ...withoutPhases(planAt(25, 12)), id: 'sample-2027-04-25', source: 'daash' as const };
     await drawBlock(own, planVM(own).block);
     expect(screen.getByTestId('phase-0')).toHaveTextContent('Your plan', { exact: false });
     await screen.unmount();
     const before = { ...GARMIN_PLANS.read, currentWeek: 0 };
     await drawBlock(before, planVM(before).block, 'dark', '2026-10-30');
-    expect(screen.getByTestId('phase-0')).not.toHaveTextContent('Now', { exact: false });
-    expect(screen.getByTestId('phase-0').props.accessibilityLabel).not.toContain('You are in week');
-    expect(screen.queryByTestId('phase-0-now')).toBeNull();
+    expect(screen.getByTestId('phase-0-toggle')).not.toHaveTextContent('now', { exact: false });
+    expect(screen.getByTestId('phase-0-toggle').props.accessibilityLabel).not.toContain('You are in week');
+    expect(screen.getByTestId('phase-0-toggle').props.accessibilityState).toEqual({ expanded: false });
+  });
+});
+
+describe('Block\'s numbers (blockModel)', () => {
+  const plan = planAt(25, 12);
+  const model = planModel(plan, PINNED_TODAY);
+
+  it('fills a week with what was run: the held week\'s recorded sessions first, else the server\'s runKm, never a week to come', () => {
+    const withRun = { ...plan, calendar: plan.calendar!.map((w) => ({ ...w, runKm: w.n < 12 ? 40 : 99 })) };
+    const m = planModel(withRun, PINNED_TODAY);
+    const vm = planVM(withRun);
+    const held = vm.weeks.map((w, i) => (i === 1 ? { ...w, days: w.days.map((d, k) => (k === 0 ? { ...d, sessions: [{ id: 'r', date: d.date, type: 'easy' as const, typeLabel: 'Easy', title: 'Easy 8 km', sub: '', distanceKm: 8.4, done: true, watch: null, detail: null }] } : d)) } : w));
+    const weeks = blockWeeks(m, held);
+    // Week 11 is held (the window's week before this one) with nothing recorded: 0 run, not the server's number.
+    expect(weeks[9].run).toBe(40);
+    expect(weeks[10].run).toBe(0);
+    expect(weeks[11].run).toBe(8.4);
+    expect(weeks[12].run).toBeNull();
+    expect(weeks.filter((w) => w.started)).toHaveLength(12);
+    // Run so far: every started week known.
+    expect(blockStats(m, withRun, weeks, PINNED_TODAY).find((s) => s.id === 'stat-run')!.value).toBe(`${Math.round(40 * 10 + 8.4)} km`);
+    expect(chartSpoken(m, weeks)).toContain(`This week 8.4 of ${m.weekList[11].km} km so far.`);
   });
 
+  it('leaves out a stat whose number is not known, and labels a Garmin prediction as Garmin\'s', () => {
+    const weeks = blockWeeks(model, []);
+    const ids = (p: PlanSummary) => blockStats(model, { ...p, predicted: p.predicted ?? '3:20', predictedSeconds: p.predictedSeconds ?? 12000 }, weeks, PINNED_TODAY);
+    expect(ids(plan).map((s) => s.id)).toEqual(['stat-weeks', 'stat-prediction']);
+    expect(ids(plan).find((s) => s.id === 'stat-prediction')!.label).toBe('Prediction');
+    const g = ids({ ...plan, garminPrediction: '3:24:10', longestRunKm: 28.04 });
+    expect(g.find((s) => s.id === 'stat-prediction')).toEqual({ id: 'stat-prediction', label: 'Prediction · Garmin', value: '3:24:10' });
+    expect(g.find((s) => s.id === 'stat-longest')!.value).toBe('28 km');
+    expect(blockStats(model, { ...plan, predicted: null, predictedSeconds: null }, weeks, PINNED_TODAY).map((s) => s.id)).toEqual(['stat-weeks']);
+  });
+
+  it('counts the weeks to race day from the race\'s own date, and says the race week in words', () => {
+    const weeks = blockWeeks(model, []);
+    const n = Math.round(daysBetween(mondayOf(PINNED_TODAY), mondayOf(plan.raceDate!)) / 7);
+    expect(blockStats(model, plan, weeks, PINNED_TODAY).find((s) => s.id === 'stat-weeks')!.value).toBe(`${n}`);
+    expect(blockStats(model, plan, weeks, plan.raceDate!).find((s) => s.id === 'stat-weeks')!.value).toBe('Race week');
+  });
+
+  it('says the coach line only when the peak is known, and in the past once it has gone', () => {
+    expect(coachNote(model, plan)).toBe(`Volume builds to ${plan.peakKm} km in week ${plan.peakWeek}, then tapers for London Marathon.`);
+    const late = planModel(planAt(25, 24), PINNED_TODAY);
+    expect(coachNote(late, plan)).toBe(`Volume peaked at ${plan.peakKm} km in week ${plan.peakWeek} and now tapers for London Marathon.`);
+    expect(coachNote(planModel(withoutPhases(plan), PINNED_TODAY), plan)).toBeNull();
+  });
+
+  it('flags another race the server names over its own week, and draws a flag name only where it fits clear of another', () => {
+    const tune = { ...plan, races: [{ name: 'Half', date: addDays(mondayOfWeek(plan, 8), 5) }, { name: 'Bad', date: 'soon' }] };
+    const flags = raceFlags(model, tune);
+    expect(flags).toEqual([{ week: 25, label: 'London Marathon', goal: true }, { week: 8, label: 'Half', goal: false }]);
+    const L = kmChartLayout(model, blockWeeks(model), 288);
+    const labels = flagLabels(flags, L);
+    expect(labels.map((l) => l.label)).toEqual(['London Marathon', 'Half']);
+    const span = (l: (typeof labels)[number]) => (l.anchor === 'end' ? [l.x - labelWidth(l.label), l.x] : [l.x, l.x + labelWidth(l.label)]);
+    const [a, b] = labels.map(span);
+    expect(a[0] >= b[1] || b[0] >= a[1]).toBe(true);
+    for (const [from, to] of [a, b]) { expect(from).toBeGreaterThanOrEqual(0); expect(to).toBeLessThanOrEqual(288); }
+    // A race whose name would sit on the goal race's: its flag stays, its name is left out (never cut).
+    const near = raceFlags(model, { ...plan, races: [{ name: 'Half', date: addDays(mondayOfWeek(plan, 15), 5) }] });
+    expect(flagLabels(near, L).map((l) => l.label)).toEqual(['London Marathon']);
+  });
+
+  it('writes the panel for a week to come as planned only, and spaces the week numbers', () => {
+    const weeks = blockWeeks(model, []);
+    expect(weekPanel(weeks[19])).toMatchObject({ title: `Week 20 · ${weekRangeWords(mondayOfWeek(plan, 20))}`, km: `${model.weekList[19].km} km planned`, sessions: null });
+    expect(xLabels(26, 11)).toEqual([1, 5, 10, 15, 20, 26]);
+    expect(xLabels(12, 24)).toEqual([1, 5, 10, 12]);
+    expect(xLabels(25, 11.5)).toEqual([1, 5, 10, 15, 20, 25]);
+  });
 });
 
 describe('the plans themselves', () => {
@@ -452,29 +483,9 @@ describe('the plans themselves', () => {
   });
 });
 
-describe(`the legend, the facts and the header's voice on ${os}`, () => {
+describe(`the stats and the header's voice on ${os}`, () => {
   const plan = planAt(25, 12);
   const model = planModel(plan, PINNED_TODAY);
-
-  it('keys every legend row to its segments: a swatch in the phase\'s own tone, hidden from a screen reader, and no border drawn on a rounded row', async () => {
-    const { toJSON } = await drawBlock(plan, planVM(plan).block);
-    const tree = toJSON();
-    for (const p of model.phases) {
-      const swatch = byId(tree, `phase-${p.name}-swatch`)[0];
-      expect(style(swatch)).toMatchObject({ backgroundColor: colors.text, opacity: PHASE_TONES[p.index % PHASE_TONES.length] });
-      expect(swatch.props.importantForAccessibility).toBe('no-hide-descendants');
-      // The same tone the timeline paints for any week of that phase.
-      const week = model.weekList.find((w) => w.phaseIndex === p.index && !w.current);
-      if (week) expect(style(byId(tree, `timeline-week-${week.n}`)[0]).opacity).toBe(style(swatch).opacity);
-      const row = byId(tree, `phase-${p.name}`)[0];
-      expect(style(row).borderTopWidth).toBeUndefined();
-    }
-    // A hairline of its own between two rows, none beside the current row's tint.
-    const rules = byId(tree, /^phase-rule-\d+$/).map((r) => r.props.testID);
-    const expected = model.phases.flatMap((p, i) => (i && !p.current && !model.phases[i - 1].current ? [`phase-rule-${i}`] : []));
-    expect(rules).toEqual(expected);
-    for (const rule of byId(tree, /^phase-rule-\d+$/)) expect(style(rule)).toMatchObject({ height: 1, backgroundColor: colors.line });
-  });
 
   it('keeps a number with its unit and a total with its "of": no break between "77" and "km" or "12 of" and "25"', async () => {
     expect(glue('Week 12 of 25')).toBe('Week 12 of 25');
@@ -483,14 +494,14 @@ describe(`the legend, the facts and the header's voice on ${os}`, () => {
     await drawBlock(plan, planVM(plan).block);
     // The words a screen reader and a test read are the plain ones.
     expect(screen.getByTestId('block-now').props.accessibilityLabel).toBe('This week, Week 12 of 25');
-    expect(screen.getByTestId('block-now')).toHaveTextContent('This weekWeek 12 of 25');
+    expect(screen.getByTestId('block-now')).toHaveTextContent('Week 12 of 25 · Build');
   });
 
-  it('lays the facts out to wrap whole (two across at 360 pt) rather than break mid-phrase', async () => {
-    const { toJSON } = await drawBlock(plan, planVM(plan).block);
+  it('lays the stats out two across, stacking from 130% text, so none breaks mid-word', async () => {
+    const { toJSON } = await drawBlock({ ...plan, garminPrediction: '3:24', longestRunKm: 21 }, planVM(plan).block);
     const box = byId(toJSON(), 'block-stats')[0];
     expect(style(box)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
-    for (const stat of box.children as Node[]) expect(style(stat)).toMatchObject({ flexGrow: 1, flexBasis: 120, minWidth: 0 });
+    for (const stat of byId(box, /^stat-/)) expect(style(stat)).toMatchObject({ flexGrow: 1, flexBasis: 140, minWidth: 0 });
   });
 
   it('says the phase that holds this week in the timeline\'s spoken summary, and the race week as Taper, race week', () => {

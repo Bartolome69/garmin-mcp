@@ -19,7 +19,9 @@ import { TrendsView } from './TrendsView';
 import type { WeekSlots } from './useWeeks';
 import { WeekView, type WeekActions } from './WeekView';
 
-export type PlanActions = WeekActions & { refresh: () => void; trim: () => void; change: () => void };
+export type PlanActions = WeekActions & { refresh: () => void; trim: () => void; change: () => void;
+  /** Opens the Coach about the plan (Block's coach line); absent with the coach off. */
+  askCoach?: () => void };
 
 export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, proposalText, brand, fresh, refreshing, width, os = Platform.OS, coach = false, actions }: {
   vm: PlanVM;
@@ -69,7 +71,8 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
             <WeekView vm={vm} plan={plan} shown={shown} onShown={onShown} slots={slots} pending={pending} proposalText={proposalText} width={width} os={os} brand={brand}
               accent={brand && !deciding} coach={coach} actions={actions} onDragging={setDragging} />
           ) : tab === 'Block' ? (
-            <BlockView block={vm.block} plan={plan} today={vm.today} onChange={actions.change} />
+            <BlockView block={vm.block} plan={plan} today={vm.today} weeks={vm.weeks} slots={slots} onAsk={actions.askCoach}
+              onOpenWeek={(monday) => { onShown(monday); onTab('Week'); }} />
           ) : (
             <TrendsView vm={vm.trends} plan={plan} onTrim={actions.trim} />
           )}

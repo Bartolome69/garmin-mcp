@@ -163,11 +163,11 @@ describe(`Coach on and off on ${Platform.OS}: every screen's numbers are the sam
   it('the check fails a Coach block with a number that isn’t in its data', () => {
     const tree = { type: 'View', props: {}, children: [
       { type: 'Text', props: { testID: 'coach-line' }, children: ['HRV 87 ms, under your range.'] },
-      { type: 'View', props: { testID: 'coach' }, children: [{ type: 'Text', props: {}, children: ['Your resting heart rate was 41.'] }] },
+      { type: 'View', props: { testID: 'coach' }, children: [{ type: 'Text', props: {}, children: ['Your resting heart rate was 233.'] }] },
     ] };
     const split = numbersSplit(tree);
     expect(split.slot.filter((x) => !payloadFor('/today').has(x))).toEqual(['87']);
-    expect(split.tab.filter((x) => !COACH_TAB_NUMBERS.has(x))).toEqual(['41']);
+    expect(split.tab.filter((x) => !COACH_TAB_NUMBERS.has(x))).toEqual(['233']);
   });
 });
 
