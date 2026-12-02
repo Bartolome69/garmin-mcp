@@ -9,11 +9,8 @@ import { StyleSheet } from 'react-native';
 
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { colors } from '../theme/calm';
-import { derived as makeDerived } from '../theme/derived';
 import { BUTTON_HEIGHT, BUTTON_RADIUS, Button, PRESSED_SCALE } from './Button';
-import { Fab } from './Fab';
 
-const derived = makeDerived();
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const lum = (rgb: number[]) => { const f = (v: number) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]); };
 const ratio = (a: number[], b: number[]) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
@@ -94,17 +91,3 @@ describe.each(['dark'] as const)('Button kind="primary", %s', (scheme) => {
   });
 });
 
-describe.each(['dark'] as const)('Fab, %s', (scheme) => {
-  const c = colors;
-  it('is the accent with the accent\'s label and icon, and a quiet fill with no accent behind a sheet', async () => {
-    await draw(<Fab label="New workout" icon="add" onPress={jest.fn()} />, scheme);
-    const fab = screen.getByTestId('fab-New workout');
-    expect(flat(fab)).toMatchObject({ backgroundColor: c.accent, minHeight: 56, borderRadius: 16 });
-    expect(flat(fab).backgroundColor).not.toBe(c.dangerFill);
-    expect(flat(within(fab).getByText('New workout')).color).toBe(c.onAccent);
-    expect((await whilePressed('fab-New workout')).transform).toEqual([{ scale: PRESSED_SCALE }]);
-    await screen.unmount();
-    await draw(<Fab label="New workout" icon="add" brand={false} onPress={jest.fn()} />, scheme);
-    expect(flat(screen.getByTestId('fab-New workout')).backgroundColor).toBe(derived.band);
-  });
-});

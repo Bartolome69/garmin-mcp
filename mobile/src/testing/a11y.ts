@@ -103,7 +103,7 @@ export const accentButtons = (tree: unknown, _scheme?: 'dark') =>
  * Session-type colours keep their tokens, and race is the same red as brand-text: a type's
  * bar, dot or square is a fill or an outline with no words inside, so it isn't taken for a
  * ring. The source lint (scripts/check-colours.js) is the other half: the red tokens are
- * named only in ui/Button and ui/Fab.
+ * named only in ui/Button.
  */
 export function redMarks(tree: unknown, _scheme?: 'dark'): string[] {
   const red = new Set<unknown>([colors.dangerFill, colors.danger]);

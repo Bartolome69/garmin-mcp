@@ -134,15 +134,15 @@ export function CoachSection({ available, coach, onToggle, onOpen }: {
       <List>
         {available ? (
           <SwitchRow testID="coach-switch" title="Coach" label="Coach" value={coach} onChange={onToggle} minHeight={60}
-            sub="Answers questions about your plan and runs. AI, run on Daash’s server. Off hides it everywhere; no number changes." />
+            sub="Answers questions about your plan and runs. Off hides it everywhere; no number changes." />
         ) : null}
         <Pressable testID="row-memory" accessibilityRole="button" onPress={onOpen}
-          accessibilityLabel={coach ? 'Coach memory. What the Coach keeps in mind' : 'Training preferences. What you’ve told Daash'}
+          accessibilityLabel={coach ? 'Coach memory. What the coach keeps in mind' : 'Training preferences. What you’ve told Daash'}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, minHeight: 60,
             borderTopWidth: available ? 1 : 0, borderTopColor: colors.line }}>
           <View style={{ flex: 1 }}>
             <Text variant="t15">{coach ? 'Coach memory' : 'Training preferences'}</Text>
-            <Text variant="t12" tone="muted">{coach ? 'What the Coach keeps in mind' : 'What you’ve told Daash'}</Text>
+            <Text variant="t12" tone="muted">{coach ? 'What the coach keeps in mind' : 'What you’ve told Daash'}</Text>
           </View>
           <Icon name="chevronRight" tone="muted" />
         </Pressable>

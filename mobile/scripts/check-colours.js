@@ -49,7 +49,7 @@ const RED_RULES = [
 // "this week so far" bar of a chart, and the week strip's underline under today's date.
 // The shared chart primitives (src/ui/chart/) draw the now dot and the "this week so far" bar for every chart.
 const ACCENT_ALLOWED = [
-  path.join(SRC, 'ui', 'Button.tsx'), path.join(SRC, 'ui', 'Fab.tsx'), path.join(SRC, 'ui', 'chart') + path.sep,
+  path.join(SRC, 'ui', 'Button.tsx'), path.join(SRC, 'ui', 'chart') + path.sep,
   path.join(SRC, 'features', 'today', 'WeekStrip.tsx'),
   path.join(SRC, 'features', 'plan', 'PlanTimeline.tsx'), path.join(SRC, 'features', 'plan', 'WeeklyKmChart.tsx'),
   path.join(SRC, 'features', 'progress', 'VolumeChart.tsx'), path.join(SRC, 'features', 'progress', 'GoalBar.tsx'),
