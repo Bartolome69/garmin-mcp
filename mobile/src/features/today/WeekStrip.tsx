@@ -156,7 +156,7 @@ export function WeekStrip({ week, today, onRun, onPlanned }: {
       </View>
       <Card testID="week-card">
         <WeekDays days={week.days} today={today} onRun={onRun} onPlanned={onPlanned} />
-        {week.summary ? <Text variant="t15" testID="week-summary">{week.summary}</Text> : null}
+        {week.summary ? <Text variant="t15" testID="today-week-summary">{week.summary}</Text> : null}
       </Card>
     </View>
   );

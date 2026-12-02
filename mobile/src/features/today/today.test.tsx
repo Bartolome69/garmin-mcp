@@ -226,11 +226,11 @@ describe(`This week on ${os}`, () => {
     await draw(PERSONA_TODAY_FULL);
     expect(StyleSheet.flatten(screen.getByTestId('week-heading').props.style).fontSize).toBe(20);
     expect(screen.getByTestId('week-km')).toHaveTextContent('34 of 54 km');
-    expect(screen.getByTestId('week-summary')).toHaveTextContent('Two hard days and a long run on Sunday. Rest on Monday.');
+    expect(screen.getByTestId('today-week-summary')).toHaveTextContent('Two hard days and a long run on Sunday. Rest on Monday.');
   });
   it('no line when the server sends none; "active weeks" is gone', async () => {
     await draw(PERSONA_TODAY);
-    expect(screen.queryByTestId('week-summary')).toBeNull();
+    expect(screen.queryByTestId('today-week-summary')).toBeNull();
     expect(screen.queryByText(/active weeks/)).toBeNull();
   });
   it('the sample\'s line is said from its days', () => {

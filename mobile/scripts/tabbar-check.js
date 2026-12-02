@@ -4,7 +4,7 @@
 // build (the Android layout: Material 3 navigation bar) at 360 and 390 pt, at 100% and 200% text, dark only:
 //   - the five labels, in that order, none cut or overlapping;
 //   - the selected one in the text colour (244, 243, 238) and the others in muted (154, 152, 146);
-//   - opening Progress selects it, and its shell shows the one honest line;
+//   - opening Progress selects it, and it draws the race estimate and the weekly volume (sample data);
 //   - nothing scrolls sideways and the page throws no errors.
 //
 // The web export draws expo-router's web fallback for native tabs (a row at the top, 13 px labels, content-sized tabs), not the
@@ -78,8 +78,9 @@ function serve() {
     tabs = await read();
     const prog = tabs.find((t) => t.text === 'Progress');
     check(!!prog && prog.colour === TEXT && tabs.filter((t) => t.text !== 'Progress').every((t) => t.colour === MUTED), `${where}: Progress is selected after opening it (${tabs.map((t) => `${t.text} ${t.colour}`).join(' | ')})`);
-    const said = await page.locator('[data-testid="progress-empty"]').first().textContent();
-    check(/Progress appears after your first synced runs/.test(said || ''), `${where}: the Progress shell says one honest line ("${said}")`);
+    // The restyled Progress (N07) with the sample's synthetic extras: the race estimate and the weekly volume are drawn.
+    const drawn = await Promise.all(['race-estimate', 'volume'].map((id) => page.locator(`[data-testid="${id}"]`).count()));
+    check(drawn.every((n) => n > 0), `${where}: Progress draws its race estimate and weekly volume`);
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     check(!sideways, `${where}: the page does not scroll sideways`);
     check(!errors.length, `${where}: no page errors${errors.length ? `: ${errors.join('; ')}` : ''}`);

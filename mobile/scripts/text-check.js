@@ -196,6 +196,10 @@ const CASES = [
           if (scale !== 1) {
             await page.evaluate(([root, size]) => {
               for (const el of document.querySelectorAll(`[data-testid="${root}"] [dir="auto"]`)) el.style.zoom = String(Math.min(size, Number(el.dataset.maxscale || size)));
+              // Today stacks its readiness columns from font scale 1.5 (TodayView reads the system font scale, which a zoomed web
+              // page cannot report; Jest renders them stacked): the check applies the layout the phone picks, as block-check.js does.
+              const signals = document.querySelector(`[data-testid="${root}"] [data-testid="signals"]`);
+              if (signals) { signals.style.flexDirection = 'column'; for (const col of signals.children) { col.style.width = 'auto'; col.style.flexBasis = 'auto'; } }
             }, [c.root, scale]);
           }
           await page.waitForTimeout(400);

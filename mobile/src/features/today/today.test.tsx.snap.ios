@@ -2940,7 +2940,7 @@ exports[`Today at 200% text on ios stacks the readiness columns and the session'
               undefined,
             ]
           }
-          testID="week-summary"
+          testID="today-week-summary"
         >
           Two hard days and a long run on Sunday. Rest on Monday.
         </Text>

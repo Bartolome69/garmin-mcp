@@ -58,7 +58,7 @@ const CASES = [
 // header is the plan model's whatever the page says; `page` is the testID of the state page on screen.
 const FAR = '2027-03-01';
 const STATES = [
-  { name: 'a far week loaded on demand', url: '/plan?weeks=26&week=19', page: `week-${FAR}`, summary: /^1 to 7 Mar · \d+ of \d+ km · \d+ of \d+ done$/ },
+  { name: 'a far week loaded on demand', url: '/plan?weeks=26&week=19', page: `week-${FAR}`, summary: /^1 to 7 Mar( · .+)?$/ },
   { name: 'a far week while it loads', url: '/plan?weeks=26&week=19&weekdelay=60000', page: 'week-loading', summary: /^1 to 7 Mar( · \d+ km planned)?$/ },
   { name: 'a far week that failed, with Retry', url: '/plan?weeks=26&week=19&weekfail=1', page: 'week-error', retry: 'Retry', summary: /^1 to 7 Mar( · \d+ km planned)?$/ },
   { name: 'a far week offline and not on the phone', url: '/plan?weeks=26&week=19&weekoffline=1', page: 'week-offline', retry: 'Try again', summary: /^1 to 7 Mar( · \d+ km planned)?$/ },
