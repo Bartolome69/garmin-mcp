@@ -200,9 +200,17 @@ export function withLinks(messages: CoachMessage[]): CoachMessage[] {
     if (m.role !== 'assistant' || m.status === 'streaming') return m;
     if (m.links?.length) return m;
     const link = linkFor(asked);
-    return link ? { ...m, links: [link] } : m;
+    if (!link) return m;
+    // The same message and link give back the same object, so a memoised row doesn't redraw while another reply streams.
+    const key = `${link.kind}:${link.id}`;
+    const hit = LINKED.get(m);
+    if (hit?.key === key) return hit.out;
+    const out = { ...m, links: [link] };
+    LINKED.set(m, { key, out });
+    return out;
   });
 }
+const LINKED = new WeakMap<CoachMessage, { key: string; out: CoachMessage }>();
 
 // -- search and filter ----------------------------------------------------------------------
 

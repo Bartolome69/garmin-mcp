@@ -27,10 +27,12 @@ exports[`The Coach on ios, dark one thread: older days collapsed, today with its
         {
           "alignItems": "center",
           "alignSelf": "center",
+          "columnGap": 8,
           "flexDirection": "row",
-          "gap": 8,
+          "flexWrap": "wrap",
           "maxWidth": 680,
           "paddingHorizontal": 20,
+          "rowGap": 8,
           "width": "100%",
         }
       }
@@ -38,7 +40,9 @@ exports[`The Coach on ios, dark one thread: older days collapsed, today with its
       <View
         style={
           {
-            "flex": 1,
+            "flexBasis": 96,
+            "flexGrow": 1,
+            "flexShrink": 1,
             "gap": 2,
           }
         }
@@ -95,9 +99,8 @@ exports[`The Coach on ios, dark one thread: older days collapsed, today with its
             "alignItems": "center",
             "flexDirection": "row",
             "flexShrink": 1,
-            "flexWrap": "wrap",
             "gap": 2,
-            "justifyContent": "flex-end",
+            "marginLeft": "auto",
           }
         }
       >
@@ -1220,6 +1223,7 @@ exports[`The Coach on ios, dark one thread: older days collapsed, today with its
         onChangeText={[Function]}
         placeholder="Ask about your training"
         placeholderTextColor="#9A9892"
+        rows={1}
         style={
           {
             "backgroundColor": "#222220",

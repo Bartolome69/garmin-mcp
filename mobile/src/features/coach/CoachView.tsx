@@ -288,17 +288,21 @@ function Banner({ testID, children, onPress, label }: { testID: string; children
     : <View testID={testID} accessibilityLiveRegion="polite">{body}</View>;
 }
 
-/** The in-content header: caps label, 28 title, the "New conversation" pill and More. Each part wraps; nothing is cut. */
+/**
+ * The in-content header: caps label, 28 title, the "New conversation" pill and More. The label and title take what the
+ * pill leaves (the label wraps onto two lines at 390 pt, as drawn); when even that is too narrow (360 pt at large text)
+ * the pill and More wrap under the title. Nothing is cut and nothing sits on anything else.
+ */
 function Header({ actions, top }: { actions: CoachActions; top: number }) {
   const { colors } = useTheme();
   return (
     <View testID="coach-header" style={{ paddingTop: top + 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.line }}>
-      <View style={{ ...READABLE, paddingHorizontal: layout.screenMargin, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ ...READABLE, paddingHorizontal: layout.screenMargin, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 8 }}>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 96, gap: 2 }}>
           <Text variant="label" testID="coach-pilot">Pilot · only you can see this</Text>
           <Text variant="t28" accessibilityRole="header">Coach</Text>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1, marginLeft: 'auto' }}>
           <Button label="New conversation" testID="coach-new" small onPress={actions.newConversation} style={{ borderRadius: 999, flexShrink: 1 }} />
           <IconButton icon="more" label="Conversation options" testID="coach-more" onPress={actions.more} />
         </View>
@@ -464,7 +468,7 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
           </View>
         ) : null}
         <View style={{ ...READABLE, flexDirection: 'row', alignItems: 'center', gap: 8, ...pad }}>
-          <TextInput testID="composer" value={text} onChangeText={setText} multiline autoFocus={draft ? true : undefined}
+          <TextInput testID="composer" value={text} onChangeText={setText} multiline rows={1} autoFocus={draft ? true : undefined}
             placeholder={offline ? 'The coach needs a connection' : 'Ask about your training'} placeholderTextColor={colors.muted}
             accessibilityLabel="Message the coach"
             style={{ flex: 1, color: colors.text, fontSize: 15, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: MIN_TOUCH + 4, maxHeight: 120,
