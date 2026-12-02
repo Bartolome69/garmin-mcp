@@ -11,7 +11,7 @@ import { Text } from '../../ui/Text';
 import type { Decision } from '../today/model';
 import type { WidgetSnapshot } from './snapshot';
 import { READABLE } from '../../ui/Screen';
-import { tones } from '../../theme/calm';
+import { layout, tones } from '../../theme/calm';
 
 const DECISION_TONE: Record<Decision, 'good' | 'text2' | 'warn'> = { push: 'good', hold: 'text2', back_off: 'warn' };
 
@@ -37,7 +37,7 @@ function Tile({ children, wide = false, testID, label }: { children: React.React
   return (
     <View testID={testID} accessible accessibilityRole="image" accessibilityLabel={label}
       style={{ width: wide ? '100%' : '47%', minHeight: 150, padding: 12, gap: 6, borderRadius: Platform.OS === 'android' ? 24 : 20,
-        backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
+        backgroundColor: colors.surface }}>
       {children}
     </View>
   );
@@ -151,7 +151,7 @@ export function WidgetsView({ snapshot, os = Platform.OS, expoGo = false }: {
   const places = widgetPlaces(os);
   return (
     <ScrollView testID="widgets" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, padding: 16, gap: 14 }}>
+      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingVertical: 16, gap: layout.cardGap }}>
       <Text testID="widgets-intro" variant="t15" tone="muted">{`Readiness, today’s session, your week and the race countdown, on your ${places}.`}</Text>
       <WidgetPreviews s={snapshot} os={os} />
       {expoGo ? (

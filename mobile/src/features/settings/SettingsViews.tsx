@@ -5,11 +5,12 @@
 import Constants from 'expo-constants';
 import { Pressable, ScrollView, View } from 'react-native';
 
+import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { ListGroup, ListRow, SectionTitle, SwitchRow } from '../../ui/List';
-import { TypeChip } from '../../ui/session/TypeChip';
+import { TypeTag } from '../../ui/session/TypeTag';
 import { Text } from '../../ui/Text';
 import type { RunListItem } from '../run/source';
 import { MEDICAL } from '../watch/proposals';
@@ -23,7 +24,7 @@ function Page({ testID, children }: { testID: string; children: React.ReactNode 
   const { colors } = useTheme();
   return (
     <ScrollView testID={testID} contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, padding: 16, gap: 10 }}>
+      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingVertical: 16, gap: layout.cardGap }}>
       {children}
     </ScrollView>
   );
@@ -191,13 +192,13 @@ export function ActivitiesView({ runs, onOpen }: { runs: RunListItem[]; onOpen: 
         {runs.map((r) => (
           <Pressable key={r.id} testID={`activity-${r.id}`} accessibilityRole="button" onPress={() => onOpen(r.id)}
             accessibilityLabel={`${r.typeLabel}, ${r.title}, ${r.when}, ${r.totalKm} km, ${r.duration}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingVertical: 10, paddingHorizontal: 14 }}>
-            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-              <TypeChip type={r.type} label={r.typeLabel} />
-              <Text variant="t15" style={{ fontWeight: '600' }}>{r.title}</Text>
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 12, paddingHorizontal: 16 }}>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <TypeTag type={r.type} label={r.typeLabel} size={12} testID={`activity-type-${r.id}`} />
+              <Text variant="t15" weight="semibold">{r.title}</Text>
               <Text variant="t12" tone="muted" numeric>{`${r.when} · ${r.totalKm} km · ${r.duration}`}</Text>
             </View>
-            <Icon name="chevronRight" tone="muted" />
+            <Icon name="chevronRight" size={16} tone="muted" />
           </Pressable>
         ))}
       </ListGroup>

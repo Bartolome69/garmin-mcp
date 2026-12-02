@@ -14,10 +14,11 @@ import { Text } from '../../ui/Text';
 import { MEDICAL } from '../watch/proposals';
 import { itemWords, kindLabel, kindsFor, visibleItems, type MemoryItem, type MemoryKind } from './memory';
 import { READABLE } from '../../ui/Screen';
+import { layout } from '../../theme/calm';
 
 function List({ children, testID }: { children: React.ReactNode; testID?: string }) {
   const { colors } = useTheme();
-  return <View testID={testID} style={{ borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' }}>{children}</View>;
+  return <View testID={testID} style={{ borderRadius: layout.cardRadius, backgroundColor: colors.surface, overflow: 'hidden' }}>{children}</View>;
 }
 
 export function MemoryView({ items, coach, actions }: {
@@ -29,16 +30,16 @@ export function MemoryView({ items, coach, actions }: {
   const shown = visibleItems(items, coach);
   return (
     <ScrollView testID="memory" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, padding: 16, gap: 12 }}>
+      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingVertical: 16, gap: layout.cardGap }}>
       <Text variant="t15" tone="muted">
-        {coach ? 'Used only when you talk to the Coach. Edit or delete anything; nothing here changes your numbers.' : 'Kept on this phone. Edit or delete anything.'}
+        {coach ? 'Used only when you talk to the coach. Edit or delete anything; nothing here changes your numbers.' : 'Kept on this phone. Edit or delete anything.'}
       </Text>
       {shown.length ? (
         <List testID="memory-list">
           {shown.map((i, n) => {
             const label = kindLabel(i.kind, coach)!;
             return (
-              <View key={i.id} testID={`memory-${i.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 14, paddingVertical: 8,
+              <View key={i.id} testID={`memory-${i.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 16, paddingVertical: 8,
                 minHeight: 60, borderTopWidth: n ? 1 : 0, borderTopColor: colors.line }}>
                 <View style={{ flex: 1 }} accessible accessibilityLabel={`${label}: ${itemWords(i, coach)}`}>
                   <Text variant="t12" tone="muted">{label}</Text>
@@ -57,7 +58,7 @@ export function MemoryView({ items, coach, actions }: {
       {coach ? (
         <List>
           <Pressable testID="memory-clear" accessibilityRole="button" accessibilityLabel="Clear memory. Plan, runs and conversation stay" onPress={actions.clear}
-            style={{ minHeight: 60, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8 }}>
+            style={{ minHeight: 60, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 }}>
             <Text variant="t15" tone="text">Clear memory</Text>
             <Text variant="t12" tone="muted">Plan, runs and conversation stay</Text>
           </Pressable>
@@ -90,9 +91,9 @@ export function MemoryEditSheet({ item, coach, defaultKind, onSave, onDelete, on
             return (
               <Pressable key={k} testID={`kind-${k}`} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setKind(k)}
                 style={{ minHeight: MIN_TOUCH, justifyContent: 'center' }}>
-                <View style={{ minHeight: 34, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 999, borderWidth: 1,
-                  borderColor: on ? colors.text : colors.muted, backgroundColor: on ? derived.band : 'transparent' }}>
-                  <Text variant="t15" style={{ fontWeight: on ? '600' : '400' }}>{kindLabel(k, coach)}</Text>
+                <View style={{ minHeight: 34, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 999, borderWidth: 1,
+                  borderColor: on ? colors.text : colors.muted, backgroundColor: on ? colors.text : 'transparent' }}>
+                  <Text variant="t15" weight="semibold" tone={on ? 'bg' : 'text'}>{kindLabel(k, coach)}</Text>
                 </View>
               </Pressable>
             );
@@ -102,7 +103,7 @@ export function MemoryEditSheet({ item, coach, defaultKind, onSave, onDelete, on
       <TextInput testID="memory-text" value={text} onChangeText={setText} multiline accessibilityLabel={label}
         placeholder={kind === 'travel' ? '1 to 3 Dec · treadmill only' : kind === 'injury' ? 'Left achilles · 12 Nov' : 'In your words'}
         placeholderTextColor={colors.muted}
-        style={{ minHeight: 88, padding: 12, borderRadius: 12, backgroundColor: derived.band, color: colors.text, fontSize: 15, textAlignVertical: 'top' }} />
+        style={{ minHeight: 88, padding: 16, borderRadius: layout.controlRadius, backgroundColor: derived.band, color: colors.text, fontSize: 15, textAlignVertical: 'top' }} />
       {kind === 'injury' ? <Text variant="t12" tone="muted">{MEDICAL}</Text> : null}
       <Button label="Save" kind="primary" disabled={!text.trim()} onPress={() => onSave(kind, text)} />
       {onDelete ? <Button label="Delete" onPress={onDelete} /> : null}
@@ -115,7 +116,7 @@ export function MemoryClearSheet({ onClear, onKeep }: { onClear: () => void; onK
   return (
     <View testID="memory-clear-sheet" style={{ padding: 20, gap: 12 }}>
       <Text variant="t20" accessibilityRole="header">Clear memory?</Text>
-      <Text variant="t15" tone="muted">Everything the Coach keeps in mind goes. Your plan, runs and the conversation stay.</Text>
+      <Text variant="t15" tone="muted">Everything the coach keeps in mind goes. Your plan, runs and the conversation stay.</Text>
       <Button label="Clear memory" kind="danger" onPress={onClear} />
       <Button label="Keep it" onPress={onKeep} />
     </View>
