@@ -12,6 +12,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { Text } from '../../ui/Text';
+import { layout } from '../../theme/calm';
 import { VERB, type OpDraft, type Proposal } from './model';
 import { MEDICAL, REASONS, sinceChoices, type Reason } from './proposals';
 import type { Connection } from './transport';
@@ -25,7 +26,7 @@ export function connectionWords(c: Connection): string {
 
 function List({ children }: { children: React.ReactNode }) {
   const { derived } = useTheme();
-  return <View testID="confirm-list" style={{ borderRadius: 12, backgroundColor: derived.band, paddingHorizontal: 12 }}>{children}</View>;
+  return <View testID="confirm-list" style={{ borderRadius: layout.cardRadius, backgroundColor: derived.band, paddingHorizontal: 16 }}>{children}</View>;
 }
 
 function Line({ first, children, label }: { first: boolean; children: React.ReactNode; label: string }) {
@@ -51,11 +52,11 @@ function StepList({ lines, testID }: { lines: StepLineView[]; testID: string }) 
   const { derived } = useTheme();
   if (!lines.length) return null;
   return (
-    <View testID={testID} style={{ borderRadius: 12, backgroundColor: derived.band, maxHeight: 260 }}>
-      <ScrollView nestedScrollEnabled contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 6 }}>
+    <View testID={testID} style={{ borderRadius: layout.cardRadius, backgroundColor: derived.band, maxHeight: 260 }}>
+      <ScrollView nestedScrollEnabled contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8 }}>
         {lines.map((l, i) => (
           <View key={i} accessible accessibilityLabel={l.repeat ? `Repeat ${l.text.replace(' ×', '')} times` : l.text} style={{ minHeight: 28, paddingVertical: 4, justifyContent: 'center' }}>
-            <Text variant="t15" numeric style={{ paddingLeft: l.depth * 16, fontWeight: l.repeat ? '700' : '400' }}>{l.text}</Text>
+            <Text variant="t15" numeric weight={l.repeat ? 'semibold' : undefined} style={{ paddingLeft: l.depth * 16 }}>{l.text}</Text>
           </View>
         ))}
       </ScrollView>
@@ -67,7 +68,7 @@ function StepList({ lines, testID }: { lines: StepLineView[]; testID: string }) 
 function Problem({ words }: { words: string }) {
   return (
     <View testID="confirm-problem" accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
-      <Icon name="warning" tone="text2" />
+      <Icon name="warning" tone="warn" />
       <Text variant="t12" style={{ flex: 1, fontWeight: '600' }}>{`Not sent. ${words}`}</Text>
     </View>
   );
@@ -186,8 +187,10 @@ export function ConfirmSheet({ p, connection, onConfirm, onBack, problem = null 
                 <View style={{ paddingBottom: 6 }}>
                   <Pressable testID={`steps-toggle-${i}`} accessibilityRole="button" accessibilityState={{ expanded: opened === i }}
                     accessibilityLabel={`${opened === i ? 'Hide' : 'Show'} the steps for ${o.dayLabel}, ${o.what}`}
-                    onPress={() => setOpened(opened === i ? null : i)} style={{ minHeight: MIN_TOUCH, justifyContent: 'center', alignSelf: 'flex-start' }}>
-                    <Text variant="t15" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>{opened === i ? 'Hide steps' : 'Show steps'}</Text>
+                    onPress={() => setOpened(opened === i ? null : i)}
+                    style={{ minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
+                    <Text variant="t15" weight="semibold">{opened === i ? 'Hide steps' : 'Show steps'}</Text>
+                    <Icon name={opened === i ? 'chevronUp' : 'chevronDown'} size={16} tone="muted" />
                   </Pressable>
                   {opened === i ? <StepList testID={`confirm-steps-${i}`} lines={steps} /> : null}
                 </View>
@@ -229,7 +232,7 @@ export function LifeSheet({ today, busy, onSee }: { today: string; busy: boolean
     <View testID="life-sheet" style={{ padding: 20, gap: 12 }}>
       <Text variant="t20" accessibilityRole="header">What changed?</Text>
       <Text variant="t12" tone="muted">Pick one and Daash proposes a new week. Nothing changes until you confirm.</Text>
-      <View accessibilityRole="radiogroup" style={{ borderRadius: 12, backgroundColor: derived.band, paddingHorizontal: 12 }}>
+      <View accessibilityRole="radiogroup" style={{ borderRadius: layout.cardRadius, backgroundColor: derived.band, paddingHorizontal: 16 }}>
         {REASONS.map((r, i) => {
           const on = r.key === reason;
           return (
@@ -276,11 +279,10 @@ export function SendToast({ onRemove, onDismiss }: { onRemove: () => void; onDis
   const { colors } = useTheme();
   return (
     <View testID="send-toast" style={{ position: 'absolute', left: 16, right: 16, bottom: 100,
-      flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, paddingLeft: 14, borderRadius: 12, backgroundColor: colors.surface,
-      borderWidth: 1, borderColor: colors.line }}>
+      flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, paddingLeft: 16, borderRadius: layout.cardRadius, backgroundColor: colors.surface }}>
       <Text variant="t15" tone="text2" style={{ flexGrow: 1, flexShrink: 1, minWidth: 120 }}>Changed your mind?</Text>
       <Pressable testID="toast-remove" accessibilityRole="button" onPress={onRemove} style={{ flexShrink: 1, minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 }}>
-        <Text variant="t15" style={{ fontWeight: '600', textDecorationLine: 'underline' }}>Remove from watch</Text>
+        <Text variant="t15" weight="semibold">Remove from watch</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" onPress={onDismiss} style={{ minHeight: 48, minWidth: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="close" tone="muted" />

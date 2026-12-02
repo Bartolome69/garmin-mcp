@@ -11,6 +11,8 @@ import { View } from 'react-native';
 
 import { DAYS, shortDate, weekday } from '../../domain/format';
 import { useTheme } from '../../theme/ThemeProvider';
+import { Card } from '../../ui/Card';
+import { SectionLabel } from '../../ui/SectionLabel';
 import { TYPE_TOKEN } from '../../ui/session/types';
 import { WatchStatus, watchWords } from '../../ui/session/WatchStatus';
 import { Text } from '../../ui/Text';
@@ -55,8 +57,8 @@ export function SentList({ rows, kicker, testID = 'sent-list' }: { rows: SentRow
   const { colors } = useTheme();
   if (!rows.length) return null;
   return (
-    <View testID={testID} style={{ borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14, paddingVertical: 6 }}>
-      <Text variant="label" accessibilityRole="header" tone="muted" style={{ paddingVertical: 6 }}>{kicker}</Text>
+    <Card testID={testID} style={{ gap: 0, paddingVertical: 10 }}>
+      <View style={{ paddingVertical: 6 }}><SectionLabel>{kicker}</SectionLabel></View>
       {rows.map((r, i) => (
         <View key={r.id} testID={`sent-${r.id}`} accessible accessibilityLabel={rowWords(r)}
           style={{ flexDirection: 'row', gap: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
@@ -71,6 +73,6 @@ export function SentList({ rows, kicker, testID = 'sent-list' }: { rows: SentRow
           </View>
         </View>
       ))}
-    </View>
+    </Card>
   );
 }
