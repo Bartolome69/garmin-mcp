@@ -3,7 +3,7 @@
 // one inline panel under its row, with a stepper or a short list. No modal and no extra route,
 // so it works the same in Try it, behind the confirm sheet, and on the web build. Every control
 // is named, at least MIN_TOUCH, and wraps at 200% text. Never red: the screen's one accent fill is
-// Save and send (or Create free account).
+// Save and send (or Create account).
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -13,6 +13,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { Text } from '../../ui/Text';
+import { layout } from '../../theme/calm';
 import {
   convertLength, CUSTOM_PACE, HR, lengthWords, OPTIONS, REPS, stepLength, targetKind, type EditorTarget, type Length, type RecoveryHow, type Role,
 } from './editor';
@@ -60,7 +61,7 @@ export function Choice({ label, on, onPress, testID, hint, name }: { label: stri
 export function Panel({ testID, children, label }: { testID: string; children: ReactNode; label: string }) {
   const { derived } = useTheme();
   return (
-    <View testID={testID} accessibilityLabel={label} style={{ gap: 10, padding: 12, borderRadius: 12, backgroundColor: derived.band }}>
+    <View testID={testID} accessibilityLabel={label} style={{ gap: 12, padding: 16, borderRadius: layout.cardRadius, backgroundColor: derived.band }}>
       {children}
     </View>
   );

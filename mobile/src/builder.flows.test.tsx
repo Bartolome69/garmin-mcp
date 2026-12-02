@@ -285,14 +285,14 @@ describe('9. Edit a planned session', () => {
 describe('10. Ask the Coach, and what is not here any more', () => {
   it('Coach on: a row that opens the Coach with a workout request started, not sent', async () => {
     await openBuilder(new FakeGarmin(), { ...DEFAULT_FLAGS, coach_enabled: true });
-    await press('button-Ask the Coach');
+    await press('button-Ask the coach');
     expect((await screen.findByTestId('composer')).props.value).toBe('Make me a workout: ');
   });
 
   it('Coach off: a line about the connector, and no button', async () => {
     await openBuilder(new FakeGarmin());
     expect(builder().getByTestId('connector-note')).toHaveTextContent(/You can also make workouts in a chat assistant with the Daash connector\./);
-    expect(builder().queryByTestId('button-Ask the Coach')).toBeNull();
+    expect(builder().queryByTestId('button-Ask the coach')).toBeNull();
   });
 
   it('no Easier or Harder, and no text field, anywhere in the editor', async () => {
