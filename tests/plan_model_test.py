@@ -29,7 +29,7 @@ import os
 import secrets
 import sys
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -317,7 +317,7 @@ native._garmin_prediction = _no_prediction
 
 
 def payload_for(plan: native.Plan, today: date) -> dict:
-    async def fake_plan(_today):
+    async def fake_plan(_today, remember=False):
         return plan
 
     async def fake_device():
@@ -435,68 +435,279 @@ def source_checks() -> None:
           payload_for(plan, frame.start + timedelta(weeks=6, days=2))["plan"]["currentWeek"] == 7)
 
 
+# -- one week at a time: GET /plan/week -------------------------------------------------------------
+
+def week_for(plan: native.Plan, start: str, today: date, count=1, coach: bool = False) -> dict:
+    """native.week_payload with the plan fixed (what the route does after reading Garmin)."""
+    async def fake_plan(_today, remember=False):
+        return plan
+
+    async def fake_device():
+        return {}
+
+    native._plan, native._device = fake_plan, fake_device
+    return run(native.week_payload(start, count, today, coach))
+
+
+def refused(fn) -> str | None:
+    try:
+        fn()
+    except native.Refused as exc:
+        return str(exc)
+    return None
+
+
+def week_checks() -> None:
+    stored, frame = stored_plan(20)
+    today = date(2027, 1, 22)
+    for label, plan in (("a plan made in the app", native.Plan({}, stored, PERSON, today)),
+                        ("a plan read from Garmin", native.Plan(raw_garmin_plan(today, with_map=True), None, PERSON, today))):
+        fr = plan.frame
+        m = fr.total
+        bad = []
+        for n in range(1, m + 1):
+            week = week_for(plan, fr.week(n).monday.isoformat(), today)
+            got = week["weeks"][0]
+            if not (week["requested"] == [fr.week(n).monday.isoformat()] and got["number"] == n and got["title"] == fr.week_label(n)
+                    and got["start"] == fr.week(n).monday.isoformat() and got["status"] == "ok" and len(got["days"]) == 7):
+                bad.append((n, got["number"], got["title"], got["status"]))
+        check(f"{label}: every week 1 to {m} can be asked for: its number, title and seven days are the frame's", not bad, str(bad[:3]))
+        titles = {w["title"] for n in range(1, m + 1) for w in week_for(plan, fr.week(n).monday.isoformat(), today)["weeks"]}
+        check(f"{label}: the week number is Block's: 'Week n of {m}' for every week, the race week's the last",
+              titles == {fr.week_label(n) for n in range(1, m + 1)} and f"Week {m} of {m} · Race week" in titles)
+        before = week_for(plan, (fr.start - timedelta(days=7)).isoformat(), today)["weeks"][0]
+        after = week_for(plan, (fr.start + timedelta(weeks=m)).isoformat(), today)["weeks"][0]
+        check(f"{label}: a week before the plan and one after the race are honestly empty: no days, no rest rows, no km",
+              (before["status"], before["days"], before["title"], before["number"], before["summary"])
+              == ("outside_plan", [], "Before your plan", 0, "")
+              and (after["status"], after["days"], after["title"], after["number"], after["summary"])
+              == ("outside_plan", [], "After your plan", 0, ""), f"{before} {after}")
+        window = payload_for(plan, today)["weeks"]
+        same = [(w["start"], week_for(plan, w["start"], today)["weeks"][0] == w) for w in window if w["number"]]
+        check(f"{label}: a week asked for is the very week the window holds (same days, sessions and summary)",
+              same and all(ok for _, ok in same), str([s for s in same if not s[1]][:2]))
+        check(f"{label}: the window's weeks say status 'ok' too", all(w["status"] == "ok" for w in window))
+        # Several at once, and the clamp.
+        many = week_for(plan, fr.week(3).monday.isoformat(), today, count=9)
+        check(f"{label}: four weeks at most in a call, in order, from the Monday of the day given",
+              many["requested"] == [fr.week(n).monday.isoformat() for n in (3, 4, 5, 6)]
+              and [w["number"] for w in many["weeks"]] == [3, 4, 5, 6])
+        midweek = week_for(plan, (fr.week(5).monday + timedelta(days=3)).isoformat(), today)
+        check(f"{label}: any day of a week asks for that week", midweek["requested"] == [fr.week(5).monday.isoformat()])
+        check(f"{label}: a call carries no block, trends, plan object or fitness: the weeks only",
+              set(many) == {"today", "currentWeek", "requested", "weeks"} and many["currentWeek"] == monday(today).isoformat())
+    # Garbage is a 400, a week is never guessed.
+    plan = native.Plan({}, stored, PERSON, today)
+    for bad in ("2027-4-24", "20270424", "2027-W16-6", "2027-04-24T00:00:00.000Z", "2027-04-24 ", "", None, "soon", "2027-13-01"):
+        check(f"a week asked for as {bad!r} is refused: Choose a week.", refused(lambda: week_for(plan, bad, today)) == "Choose a week.")
+    check("a week more than 200 weeks away is refused too",
+          refused(lambda: week_for(plan, (today + timedelta(weeks=201)).isoformat(), today)) == "Choose a week."
+          and refused(lambda: week_for(plan, (today - timedelta(weeks=201)).isoformat(), today)) == "Choose a week.")
+    check("a count that is not a number is one week", len(week_for(plan, "2027-02-01", today, count="x")["weeks"]) == 1
+          and len(week_for(plan, "2027-02-01", today, count=0)["weeks"]) == 1 and len(week_for(plan, "2027-02-01", today, count=-3)["weeks"]) == 1)
+    # A week the Garmin calendar read never reached: not read, nothing claimed.
+    late = date(2027, 4, 7)                                   # week 23 of 25: the read reaches back 16 weeks only
+    raw = raw_garmin_plan(late, with_map=True)
+    g = native.Plan(raw, None, PERSON, late)
+    far = week_for(g, g.frame.week(3).monday.isoformat(), late)["weeks"][0]
+    check("a Garmin week before the calendar read is not read: no days, no km, only its dates, and its place in the plan",
+          (far["status"], far["days"], far["number"], far["title"]) == ("not_read", [], 3, "Week 3 of 25 · Base")
+          and far["summary"] == native._range_words(g.frame.week(3).monday) and "km" not in far["summary"], json.dumps(far)[:200])
+    check("while one inside it is read as usual", week_for(g, g.frame.week(20).monday.isoformat(), late)["weeks"][0]["status"] == "ok")
+    # Cost: a stored plan's future week makes no Garmin workout read at all; a Garmin week reads what the window does.
+    calls: list[str] = []
+    real = app_mod._workout
+
+    async def counted(wid):
+        calls.append(str(wid))
+        return None
+
+    app_mod._workout = counted
+    try:
+        week_for(native.Plan({}, stored, PERSON, today), frame.week(12).monday.isoformat(), today)
+        check("a future week of a plan made in the app is read from the plan itself: no Garmin workout read", calls == [], str(calls))
+        wired = raw_garmin_plan(today, with_map=True)
+        for w in wired["weeks"]:
+            for i, s in enumerate(w["sessions"]):
+                s["workout_id"] = 9000 + s["schedule_id"]
+        gw = native.Plan(wired, None, PERSON, today)
+        week_for(gw, gw.frame.week(14).monday.isoformat(), today)
+        check("a Garmin week reads the three workouts it holds, once each, and no others", len(calls) == 3 and len(set(calls)) == 3, str(calls))
+        calls.clear()
+        week_for(gw, gw.frame.week(2).monday.isoformat(), today)
+        check("a week gone by reads no workout at all", calls == [], str(calls))
+    finally:
+        app_mod._workout = real
+    # The Garmin answer is kept for a minute (a swipe through weeks costs one get_plan), and forgotten with the session.
+    asked: list[int] = []
+
+    async def fake_get_plan(*_a, **_k):
+        asked.append(1)
+        return {"weeks": [], "source": "none"}
+
+    saved = native.server_mod.get_plan
+    native.server_mod.get_plan = fake_get_plan
+    native.server_mod.session.forget()
+    try:
+        for _ in range(3):
+            run(native._garmin_plan_answer(today, True))
+        check("three weeks asked for within a minute cost one get_plan", len(asked) == 1, str(asked))
+        native.server_mod.session.forget()
+        run(native._garmin_plan_answer(today, True))
+        check("a write to Garmin or a pull to refresh (session.forget) drops it", len(asked) == 2)
+        run(native._garmin_plan_answer(today, False))
+        check("and the window's own read never uses it", len(asked) == 3)
+        run(native._garmin_plan_answer(today + timedelta(days=1), True))
+        check("another day asks again", len(asked) == 4)
+    finally:
+        native.server_mod.get_plan = saved
+        native.server_mod.session.forget()
+    # The Coach's notes for a week come from the cache only, keyed as the window's are.
+    note = native._note_block(native.Plan({}, stored, PERSON, today))
+    check("a week's Coach note is keyed on the frame: the block's title, total and phases, no prediction read",
+          note["title"] == "20 weeks to London Marathon" and note["totalWeeks"] == 20
+          and [(p["name"], p["from"], p["to"]) for p in note["phases"]] == [(p.name, p.from_week, p.to_week) for p in frame.phases])
+
+
 # -- the race day ------------------------------------------------------------------------------------
 
 ZONES = ("UTC", "Europe/London", "America/Los_Angeles", "Pacific/Auckland")
-SUNDAYS = (("2027-04-25", "Sun 25 Apr", "BST"), ("2027-03-28", "Sun 28 Mar", "the changeover"),
-           ("2027-02-21", "Sun 21 Feb", "GMT"), ("2026-10-25", "Sun 25 Oct", "the changeover back"),
-           ("2027-10-31", "Sun 31 Oct", "GMT"))
+# The London Marathon weekend of 2027 is a one-off two days: Saturday 24 and Sunday 25 April (British Summer Time),
+# beside Sundays in summer time, winter time and on the two days the clocks change.
+RACE_DATES = (("2027-04-24", "Sat 24 Apr", "the Saturday, BST"), ("2027-04-25", "Sun 25 Apr", "the Sunday, BST"),
+              ("2027-03-28", "Sun 28 Mar", "the changeover"), ("2027-02-21", "Sun 21 Feb", "GMT"),
+              ("2026-10-25", "Sun 25 Oct", "the changeover back"), ("2027-10-31", "Sun 31 Oct", "GMT"))
+WEEKDAY = {"Mon": 0, "Tue": 1, "Wed": 2, "Thu": 3, "Fri": 4, "Sat": 5, "Sun": 6}
+# Around each of these, 20 days either side: both race dates, both of Britain's clock changes, Los Angeles's and
+# Auckland's, and the day Auckland's clocks went forward.
+AROUND = ("2027-04-24", "2027-04-25", "2027-03-28", "2027-10-31", "2027-03-14", "2027-11-07", "2027-04-04", "2027-09-26")
+STAMPS = ("2027-04-24T23:00:00.000Z", "2027-04-25T00:00:00.000+01:00", "2027-04-23T23:00:00.000Z", "2027-04-23T12:00:00.000Z",
+          "20270424", "2027-W16-6", "2027-4-24", "24/04/2027", "")
+
+
+class in_zone:
+    """A process zone (TZ) and the person's own clock, both set to `name`, for a with block."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def __enter__(self):
+        self.was = os.environ.get("TZ")
+        os.environ["TZ"] = self.name
+        time.tzset()
+        self.token = clock.use(ZoneInfo(self.name))
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        clock.reset(self.token)
+        if self.was is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = self.was
+        time.tzset()
+
+
+def _entered(text: str, today: date) -> dict:
+    """What the app sends for a race and what the server keeps of it (native._plan_inputs)."""
+    clean = native._plan_inputs({"answers": {"avg_km": 40, "longest_km": 18, "days": 4, "level": "regular"},
+                                 "basis": {"raceKm": 10, "raceSeconds": 2700, "raceDate": text, "assumed": True},
+                                 "goal": {"name": "Spring marathon", "date": text, "km": 42.195}}, today)
+    return {"goal": clean[2], "basis": clean[1]}
 
 
 def race_day_checks() -> None:
-    for text, words, note in SUNDAYS:
+    for text, words, note in RACE_DATES:
         d = plan_frame.race_day(text)
         check(f"race day {text} ({note}) reads as {words}", d == date.fromisoformat(text) and plan_frame.race_day_words(d) == words)
     check("Garmin's date and time text is its date: the first ten characters, no zone applied",
           plan_frame.race_day("2027-04-25T00:00:00") == RACE and plan_frame.race_day("2027-04-25 09:30:00") == RACE
+          and plan_frame.race_day("2027-04-24T00:00:00") == date(2027, 4, 24)
           and plan_frame.race_day(None) is None and plan_frame.race_day("") is None and plan_frame.race_day("soon") is None)
-    original = os.environ.get("TZ")
-    try:
-        for zone in ZONES:
-            os.environ["TZ"] = zone
-            time.tzset()
-            for text, words, _ in SUNDAYS:
-                d = plan_frame.race_day(text)
-                stored = {"goal": {"name": "Spring marathon", "date": text, "km": 42.195}}
-                check(f"under TZ={zone}: {text} is {words}, its week's Monday and the plan object agree",
-                      plan_frame.race_day_words(d) == words and d.weekday() == 6
-                      and plan_frame.build_frame(start=d - timedelta(days=6), phases=["Taper"], km=[40],
-                                                 race_date=d).race_date.isoformat() == text and stored["goal"]["date"] == text)
-    finally:
-        if original is None:
-            os.environ.pop("TZ", None)
-        else:
-            os.environ["TZ"] = original
-        time.tzset()
-    # Through the engines, under the person's own clock (Europe/London): the reveal prints the real weekday.
     imported = onboarding.import_summary(FX._persona_history(), FX.TODAY)
-    for text, words, note in SUNDAYS[:3]:
-        d = date.fromisoformat(text)
-        today = d - timedelta(weeks=14, days=3)
-        for zone in ("Europe/London", "Pacific/Auckland"):
-            token = clock.use(ZoneInfo(zone))
-            try:
+    for zone in ZONES:
+        with in_zone(zone):
+            for text, words, _ in RACE_DATES:
+                d = plan_frame.race_day(text)
+                frame = plan_frame.build_frame(start=d - timedelta(days=d.weekday()), phases=["Taper"], km=[40], race_date=d)
+                check(f"under TZ={zone}: {text} is {words}, its week's Monday and the plan frame agree",
+                      plan_frame.race_day_words(d) == words and d.weekday() == WEEKDAY[words[:3]]
+                      and frame.race_date.isoformat() == text and frame.race_week == 1
+                      and frame.week(1).monday == d - timedelta(days=d.weekday()))
+            # Through the engines, on the person's own clock: the reveal prints the real weekday and date.
+            for text, words, note in RACE_DATES[:4]:
+                d = date.fromisoformat(text)
+                today = d - timedelta(weeks=14, days=3)
                 goal = {"kind": "race", "name": "Spring marathon", "date": text, "km": 42.195, "target": None}
                 made = onboarding.reveal(imported["answers"], imported["basis"], today, goal, level="exp")
                 check(f"the reveal for a race on {text} ({note}) under {zone}: '{words}' in its title and plan object",
                       made["title"] == f"Spring marathon, {words}" and made["plan"]["raceDay"] == words
-                      and made["plan"]["raceDate"] == text and made["plan"]["phases"][-1]["ends"] == text)
-            finally:
-                clock.reset(token)
-    # A timestamp is refused, never shifted to the day before: a BST local midnight is the day before in UTC.
-    for stamp in ("2027-04-24T23:00:00.000Z", "2027-04-25T00:00:00.000+01:00"):
+                      and made["plan"]["raceDate"] == text and made["plan"]["phases"][-1]["ends"] == text
+                      and made["plan"]["raceWeek"] == made["plan"]["weeks"])
+    # Every refusal that would be a day's shift: a timestamp is never cut to its date, nor read in a zone.
+    for stamp in STAMPS:
         try:
-            native._plan_inputs({"answers": {"avg_km": 40, "longest_km": 18, "days": 4, "level": "regular"},
-                                 "basis": {"raceKm": 10, "raceSeconds": 2700, "assumed": True},
-                                 "goal": {"name": "Spring marathon", "date": stamp, "km": 42.195}}, date(2027, 1, 4))
+            _entered(stamp, date(2027, 1, 4))
             refused = False
         except native.Refused:
             refused = True
-        check(f"a race date with a time and a zone ({stamp}) is refused, not read as another day", refused)
-    clean = native._plan_inputs({"answers": {"avg_km": 40, "longest_km": 18, "days": 4, "level": "regular"},
-                                 "basis": {"raceKm": 10, "raceSeconds": 2700, "assumed": True},
-                                 "goal": {"name": "Spring marathon", "date": "2027-04-25", "km": 42.195}}, date(2027, 1, 4))
-    check("a plain race date is kept as it is", clean[2]["date"] == "2027-04-25")
+        check(f"a race date written {stamp!r} is refused, not read as another day", refused)
+    check("a plain race date is kept as it is, in the goal and in the basis",
+          _entered("2027-04-24", date(2027, 1, 4)) == {"goal": _entered("2027-04-24", date(2027, 1, 4))["goal"],
+                                                       "basis": _entered("2027-04-24", date(2027, 1, 4))["basis"]}
+          and _entered("2027-04-24", date(2027, 1, 4))["goal"]["date"] == "2027-04-24"
+          and _entered("2027-04-24", date(2027, 1, 4))["basis"]["raceDate"] == "2027-04-24")
+    check("a race date to the Saturday and to the Sunday are two different days, one apart",
+          _entered("2027-04-24", date(2027, 1, 4))["goal"]["date"] != _entered("2027-04-25", date(2027, 1, 4))["goal"]["date"])
+
+
+def race_date_round_trip_checks() -> None:
+    """The date entered is the date shown, for every day around both race dates and both clock changes, in the four
+    zones: what is stored, what the reveal says, what the plan object says and what Today's kicker counts to."""
+    imported = onboarding.import_summary(FX._persona_history(), FX.TODAY)
+    days = sorted({date.fromisoformat(a) + timedelta(days=n) for a in AROUND for n in range(-20, 21)})
+    stored = {"answers": {**imported["answers"], "level": "exp"}, "basis": imported["basis"], "level": "exp",
+              "made_at": 1_800_000_000_000, "label": "SM", "removed": []}
+    bad: list[str] = []
+    checked = 0
+    for zone in ZONES:
+        with in_zone(zone):
+            for n, d in enumerate(days):
+                text = d.isoformat()
+                words = f"{plan_frame.race_day_words(d)}"
+                independent = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[date(d.year, d.month, d.day).weekday()]
+                today = d - timedelta(weeks=14, days=3)
+                kept = _entered(text, today)
+                goal = kept["goal"]
+                made = onboarding.reveal(imported["answers"], imported["basis"], today, goal, level="exp")
+                plan = made["plan"]
+                sent = d - timedelta(days=9, hours=0)
+                body = {**stored, "goal": goal, "made_on": today.isoformat(), "made_at": stored["made_at"] + n,
+                        "starts": made["starts"]}
+                p = native.Plan({}, body, PERSON, sent)
+                kicker, title = native._kicker_title(p, sent, native.onboarding.summary(native._built(PERSON, body), body["basis"], goal, sent))
+                expected = (f"Spring marathon in 9 days", words, independent)
+                got = (title, made["title"].split(", ", 1)[1], words[:3])
+                checked += 1
+                if not (goal["date"] == text and kept["basis"]["raceDate"] == text and words[:3] == independent
+                        and made["title"] == f"Spring marathon, {words}" and plan["raceDate"] == text and plan["raceDay"] == words
+                        and plan["phases"][-1]["ends"] == text and made["plan"]["raceWeek"] == plan["weeks"]
+                        and plan_frame.race_day(text) == d and got == expected):
+                    bad.append(f"{zone} {text}: {got} vs {expected}")
+    check(f"{checked} race dates in four zones: the date entered is the date stored, written on the reveal and the plan object, "
+          f"with the weekday its calendar day has, and Today's kicker counts to it", not bad and checked == len(days) * len(ZONES), str(bad[:3]))
+    # A date in one zone is the same date in all four: nothing about it depends on where the server or the phone is.
+    seen = {}
+    for zone in ZONES:
+        with in_zone(zone):
+            seen[zone] = [(_entered(x.isoformat(), x - timedelta(days=100))["goal"]["date"], plan_frame.race_day_words(x)) for x in days]
+    check("and the same list in every zone", all(v == seen["UTC"] for v in seen.values()))
+    # The negative control: reading the same day through a local midnight does shift it, where the zone is east of UTC.
+    with in_zone("Pacific/Auckland"):
+        shifted = datetime(2027, 4, 24).astimezone(ZoneInfo("UTC")).date().isoformat()
+    with in_zone("Europe/London"):
+        shifted_london = datetime(2027, 4, 24).astimezone(ZoneInfo("UTC")).date().isoformat()
+    check("the control: a local midnight turned into UTC is the day before in Auckland and in London in summer (so the guard is not idle)",
+          shifted == "2027-04-23" and shifted_london == "2027-04-23", f"{shifted} {shifted_london}")
 
 
 # -- purpose, words and the fixture -----------------------------------------------------------------
@@ -688,8 +899,10 @@ def main() -> int:
     garmin_checks()
     source_checks()
     cap_checks()
+    week_checks()
     coach_checks()
     race_day_checks()
+    race_date_round_trip_checks()
     words_checks()
     fixture_checks()
     print()

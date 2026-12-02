@@ -1259,6 +1259,7 @@ def _row(s: Mapping[str, Any], today: date, next_id: Any, extra: Mapping[str, An
 
 
 def _km(value: Any) -> str:
+    # TODO(miles): a miles setting is later; today every distance is km (see docs/native-app/OPEN_QUESTIONS.md).
     return f"{round(float(value), 1):g}"
 
 

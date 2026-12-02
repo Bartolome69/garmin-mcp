@@ -1954,8 +1954,9 @@ the strings it sends and the honest fallback, never a sample number.
   - **The sample race is London on its real date and weekday**: Sunday 25 Apr 2027 from a
     small table, else the last Sunday of April; the day after it has passed it is next year's
     (30 Apr 2028). Countdown days are the difference between dates, never a number.
-  - *Consequence the lead asked to accept:* the generator caps a plan at 20 weeks, so for most
-    of a year the sample's plan is "starts later" (this week: Mon 7 Dec). Today then shows that
+  - *Consequence the lead asked to accept:* the generator capped a plan at 20 weeks (it is 26 now, and
+    the sample plan is pinned to its 20-week start, Mon 7 Dec 2026, `SAMPLE_STARTS` in
+    `scripts/domain_fixtures.py`), so for most of a year the sample's plan is "starts later" (this week: Mon 7 Dec). Today then shows that
     state, which is the point of section 1's fifth bullet; screenshots of a mid-plan Today and
     Plan are taken by moving the clock (the tests' own day is Fri 22 Jan 2027, week 7).
   - **Change proposals in the sample.** The engine's proposals (`proposals.fixture.json`) are
@@ -2434,3 +2435,44 @@ friends ask "what run are you doing tomorrow". The web app has the same feature 
   the same phase of the engine's 20 weeks, so a phase's weekly range is its own (it was Base, Build and Peak all
   "58 to 77 km/week" in a 12-week sample); the engine's own plateaus of 77 km in a 20-week plan are the engine's.
 
+## Plan tab, round 2: server (the owner's answers to PR 54)
+
+- **Plans run to 26 weeks** (`plan_builder.MAX_WEEKS`, was 20). Phase lengths scale by share as they did, so 21 to 26
+  weeks tile 1..M with Taper last and the race week last (a 26-week marathon is Base 1-8, Build 9-17, Peak 18-23,
+  Taper 24-26). Nothing else read the old number; `MAX_WEEKS_AHEAD` (30 weeks, the Garmin calendar's horizon and the
+  goal's limit) is a different limit and is unchanged. `MAX_SESSIONS` is 170 (26 weeks at six days is 156). A race 27 to
+  30 weeks away is still accepted and the plan starts 26 weeks before it; the reveal says so in `startsNote`
+  ("Your plan starts Mon 4 Jan, 26 weeks before the race.", only when the cap shortened it).
+- **Weekly distance for a plan of more than 20 weeks** (a decision beyond the answer, easy to revert in
+  `plan_builder.volumes`): the build is the 20-week one, started late. The first `weeks - 20` weeks hold the starting
+  distance (the easier week still every fourth), then the progression runs as it does for 20 weeks. Without it a
+  26-week half or 10K reached its top distance in week 10, inside Base, and held it for eleven weeks. With it the top is
+  first reached in Build or Peak (week 18 of 26) and the plateau is no longer than a 20-week plan's. A plan of 20 weeks
+  or fewer is unchanged (pinned by test and by the fixtures).
+- **A plan already made keeps its length.** `native._built` rebuilds a stored plan from its answers, and now from its
+  stored `starts` too (`onboarding.build(..., starts=)`). A plan made when the cap was 20 and the race 21 to 26 weeks
+  away began 20 weeks before it; rebuilt with the new cap it would have grown and moved, shifting every session id and
+  date already sent to Garmin.
+- **The race date is the date typed.** The goal step is typed text, there is no picker; the string goes to the server
+  as `YYYY-MM-DD`, is stored as that and printed from that with calendar arithmetic only. The server reads a race date
+  with one strict reader (`native._iso_day`: four digits, two, two): a timestamp, `20270424` and `2027-W16-6` are
+  refused ("Choose the race's date."), and the confirmed race's date in `basis` is stored normalised. Tests hold Sat 24
+  Apr 2027 and Sun 25 Apr 2027 (both BST), the clock changes and the days around them in UTC, Europe/London,
+  America/Los_Angeles and Pacific/Auckland: the date entered is the date stored, on the reveal and the plan object, with
+  the weekday its calendar day has, and Today's kicker counts to it (`tests/plan_model_test.py`).
+- **One week at a time, on demand.** `GET /app/api/v1/plan/week?start=YYYY-MM-DD[&count=1..4][&coach=1]` is a
+  sub-route, not a parameter on `/plan`: an old server answers it 404 (detectable), where an unknown parameter on
+  `/plan` would answer 200 with the wrong weeks. `/plan` is unchanged (five weeks, -1 to +3), bar `status: "ok"` on each
+  week. The week is built by the same function as a window week (`native._week_view`), so it is the same bytes. Status:
+  `ok`; `outside_plan` (before week 1 or after the race week: no days, no rest rows, no km); `not_read` (a week the
+  Garmin calendar read never reached, before today minus 16 weeks or after today plus 31, and the stored plan holds
+  nothing for: no days, no km). A stored plan's future weeks are built in full, so they read nothing from Garmin. A week
+  that is in the scan with workouts not yet read stays `ok`, with the distances it has (as the window shows it). The
+  Garmin answer the weeks read is remembered 60 seconds in the person's own session memory, so a swipe through several
+  weeks costs one `get_plan`; a write to Garmin or a pull to refresh forgets it with the rest of the session.
+- **A Garmin-led plan with no phase** frames as `phases = []`, every week's phase None, `race_week = M`, no peak, and a
+  distance only for the weeks read. `plan.source` (`garmin` | `daash`) says whose plan it is, for the words. What "Garmin-led"
+  means today is a Daash-labelled block read from the Garmin calendar: a genuine untagged Garmin Coach calendar makes no
+  plan at all (`frame` None, Block "No plan yet"), and detecting one is a new feature, not built.
+- **km only.** `TODO(miles)` marks the server's km text (`app._km`, `native._km_words`); a miles setting is later
+  (`docs/native-app/OPEN_QUESTIONS.md`).
