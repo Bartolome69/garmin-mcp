@@ -76,10 +76,11 @@ describe(`shell on ${Platform.OS}`, () => {
     expect(await screen.findByTestId('coach')).toBeTruthy();
   });
 
-  it('opens Progress, the shell with its one honest line', async () => {
+  it('opens Progress, with the sample’s race estimate and weekly volume', async () => {
     await renderRouter(routes(false), { initialUrl: '/progress' });
     expect(await screen.findByTestId('progress-screen')).toBeTruthy();
-    expect(screen.getByText('Progress appears after your first synced runs.')).toBeTruthy();
+    expect(await screen.findByTestId('race-estimate')).toBeTruthy();
+    expect(screen.getByTestId('volume')).toBeTruthy();
   });
 
   // Five tabs (four with the Coach off), each with its label showing whether it's selected or not.

@@ -1,5 +1,59 @@
-import { ProgressView } from '../../../features/progress/ProgressView';
+// Progress: the plan payload and the runs list, cached on the device (offline first), worked out into
+// the screen by buildProgress (features/progress/model.ts). `?open=easy|quality|long` opens every section
+// with that Fitness tab chosen (a deep link; the design's "-open" boards).
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useMemo } from 'react';
+import { Alert, Share } from 'react-native';
+
+import { kv } from '../../../db/kv';
+import { useDb } from '../../../db/DbContext';
+import { localToday } from '../../../data/today';
+import { useResource, type Cached, type ResourceStore } from '../../../data/resource';
+import { useFlags } from '../../../flags/FlagsProvider';
+import { trimWeek } from '../../../features/plan/model';
+import { buildProgress } from '../../../features/progress/model';
+import { ProgressView, type ProgressOpen } from '../../../features/progress/ProgressView';
+import { progressSource, type ProgressData } from '../../../features/progress/source';
+import { TodayEmpty } from '../../../features/today/TodayView';
+import { useWatch } from '../../../features/watch/WatchProvider';
+import { FailureBanner } from '../../../ui/StateViews';
+
+const OPEN: readonly string[] = ['easy', 'quality', 'long'];
 
 export default function ProgressScreen() {
-  return <ProgressView />;
+  const db = useDb();
+  const { flags } = useFlags();
+  const router = useRouter();
+  const watch = useWatch();
+  const params = useLocalSearchParams<{ open?: string }>();
+  const coach = flags.coach_enabled;
+  const key = `progress:${coach ? 'coach' : 'plain'}`;
+  const source = useMemo(() => progressSource(coach), [coach]);
+  const store = useMemo<ResourceStore<ProgressData> | undefined>(() => db ? {
+    load: () => kv(db).get<Cached<ProgressData>>(key),
+    save: (value) => kv(db).set(key, value),
+  } : undefined, [db, key]);
+  const r = useResource(source, store, undefined, { key, foreground: true });
+  const vm = useMemo(() => (r.data ? buildProgress({ plan: r.data.plan, runs: r.data.runs, today: localToday() }) : null), [r.data]);
+
+  if (!vm) return <TodayEmpty error={r.error} failure={r.failure} provider={r.provider} what="your progress" testID="progress" onRetry={r.refresh} />;
+  const open = (OPEN.includes(params.open ?? '') ? params.open : null) as ProgressOpen;
+  return (
+    <>
+      <FailureBanner failure={r.failure} provider={r.provider} onSignedIn={r.refresh} />
+      <ProgressView vm={vm} open={open} actions={{
+        shareRecap: (message) => { Share.share({ message }).catch(() => {}); },
+        trim: async () => {
+          const week = r.data?.plan ? trimWeek(r.data.plan.trends.load.weeks) : null;
+          if (!week) return;
+          try {
+            const p = await watch.propose({ kind: 'trim', week: week.starts });
+            router.push({ pathname: '/plan/new-week', params: { id: p.id } });
+          } catch (err) {
+            Alert.alert('Couldn’t work out the trim', err instanceof Error ? err.message : 'Try again in a moment.');
+          }
+        },
+      }} />
+    </>
+  );
 }

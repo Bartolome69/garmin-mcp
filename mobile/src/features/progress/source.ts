@@ -1,0 +1,114 @@
+// Progress's data: the plan payload (GET /app/api/v1/plan, the same Plan reads, with the optional
+// `progress` extras a server may add) and the runs list (GET /app/api/v1/runs, the last 12 weeks;
+// each run's ISO `date` is additive and absent from today's server, which hides the weekly volume).
+// With sample data: the sample plan, the sample's synthetic extras (progress.fixture.json) and a
+// synthetic 12-week run history, all dated from the device's day. Nothing here reaches a real
+// server's numbers: with a token, what the server sends is what is shown.
+import { getJson } from '../../api/client';
+import { sampleData } from '../../data/sample';
+import { localToday, mondayOf } from '../../data/today';
+import { addDays } from '../../domain/format';
+import type { RunListItem } from '../run/source';
+import { samplePlanVM } from '../sample/planVM';
+import { sampleRuns } from '../sample/runs';
+import { planModel } from '../plan/planModel';
+import FIXTURE from './progress.fixture.json';
+import type { DriftRow, LongWeek, PlanWithProgress, ProgressExtras } from './model';
+import { monthOf } from './model';
+import type { DatedRun } from './volume';
+
+export type ProgressData = { plan: PlanWithProgress | null; runs: DatedRun[] };
+
+export function progressSource(coach: boolean): () => Promise<ProgressData> {
+  return async () => {
+    if (sampleData()) return sampleProgress(localToday(), coach);
+    const [plan, runs] = await Promise.allSettled([
+      getJson<PlanWithProgress>(`/app/api/v1/plan?${coach ? 'coach=1&' : ''}plus=1`),
+      getJson<(RunListItem & { date?: string | null })[]>('/app/api/v1/runs'),
+    ]);
+    if (plan.status === 'rejected') throw plan.reason;
+    // The runs list is extra: without it the plan's sections still show (the volume and longest run are left out).
+    return { plan: plan.value, runs: runs.status === 'fulfilled' && Array.isArray(runs.value) ? runs.value : [] };
+  };
+}
+
+// -- sample data ----------------------------------------------------------------------------------------------------
+
+type Offset = { w: number; d: number };
+type RawSet = {
+  backfill?: ProgressExtras['backfill'];
+  raceEstimate: NonNullable<ProgressExtras['raceEstimate']>;
+  bestSession: { paceSeconds: number; title: string } & Offset;
+  recap: { text: string };
+  fitness: {
+    easy?: { hr: number; easyShare: number; paces: number[] };
+    quality?: { kinds: { key: string; label: string; reps: [number, number][] }[] };
+    long?: { drift: number[] };
+  };
+  records: ({ title: string; value: string } & Offset)[];
+};
+const RAW = FIXTURE as unknown as { historyKm: number[]; during: RawSet; first: RawSet };
+
+/** A run's share of its week in the synthetic history: Tuesday, Wednesday, Thursday and the Sunday long run. */
+const SPLIT: [number, number][] = [[1, 0.2], [2, 0.17], [3, 0.18], [6, 0.45]];
+
+/** Twelve weeks of synthetic runs ending today: eleven past weeks from historyKm, then this week's sample runs so far. */
+export function sampleHistory(today: string): DatedRun[] {
+  const monday = mondayOf(today);
+  const out: DatedRun[] = [];
+  RAW.historyKm.forEach((km, i) => {
+    const start = addDays(monday, -7 * (RAW.historyKm.length - i));
+    for (const [d, share] of SPLIT) {
+      const date = addDays(start, d);
+      out.push({ id: `history-${date}`, date, totalKm: Math.round(km * share * 10) / 10, title: d === 6 ? 'Long run' : 'Run' });
+    }
+  });
+  for (const r of Object.values(sampleRuns(today))) {
+    if (r.date >= monday && r.date <= today) out.push({ id: r.id, date: r.date, totalKm: r.totalKm, when: r.when, title: r.title });
+  }
+  return out.sort((a, b) => (a.date! < b.date! ? 1 : -1));
+}
+
+export function sampleProgress(today: string, coach: boolean): ProgressData {
+  const plan = samplePlanVM(today, coach);
+  const runs = sampleHistory(today);
+  const model = plan.plan ? planModel(plan.plan, today) : null;
+  const raw = model?.state === 'before' ? RAW.first : RAW.during;
+  const monday = mondayOf(today);
+  const at = (o: Offset) => addDays(monday, 7 * o.w + o.d);
+  const weeksBack = (n: number, i: number) => addDays(monday, -7 * (n - 1 - i));
+  const f = raw.fitness;
+
+  let long: { weeks: LongWeek[]; peak: { low: number; high: number; from: number; to: number } | null; drift: DriftRow[] } | null = null;
+  if (f.long && model && model.weekList.length) {
+    // Planned long run: a third of the week's planned kilometres; the run long run: that week's Sunday in the history.
+    const sundays = new Map(runs.filter((r) => r.title === 'Long run').map((r) => [mondayOf(r.date!), r.totalKm]));
+    const weeks: LongWeek[] = model.weekList.map((w) => ({
+      n: w.n, plannedKm: w.km != null ? Math.round(w.km / 3) : null, km: w.start < monday ? sundays.get(w.start) ?? null : null,
+    }));
+    const top = Math.max(...weeks.map((w) => w.plannedKm ?? 0));
+    const peakWeeks = weeks.filter((w) => (w.plannedKm ?? 0) >= top - 3).map((w) => w.n);
+    const done = runs.filter((r) => r.title === 'Long run').slice(0, f.long.drift.length);
+    long = {
+      weeks,
+      peak: peakWeeks.length ? { low: top - 3, high: top, from: peakWeeks[0], to: peakWeeks[peakWeeks.length - 1] } : null,
+      // Newest first, as the fixture lists the drift.
+      drift: done.map((r, i) => ({ date: r.date!, km: r.totalKm, bpm: f.long!.drift[i] })),
+    };
+  }
+
+  const extras: ProgressExtras = {
+    backfill: raw.backfill ?? null,
+    raceEstimate: raw.raceEstimate,
+    bestSession: { paceSeconds: raw.bestSession.paceSeconds, title: raw.bestSession.title, date: at(raw.bestSession) },
+    recap: { month: monthOf(addDays(monday, -28)), text: raw.recap.text },
+    fitness: {
+      easy: f.easy ? { hr: f.easy.hr, easyShare: f.easy.easyShare, points: f.easy.paces.map((p, i) => ({ date: weeksBack(f.easy!.paces.length, i), paceSeconds: p })) } : null,
+      quality: f.quality ? { kinds: f.quality.kinds.map((k) => ({ key: k.key, label: k.label,
+        points: k.reps.map(([pace, hr], i) => ({ date: addDays(weeksBack(k.reps.length, i), 2), paceSeconds: pace, hr })) })) } : null,
+      long,
+    },
+    records: raw.records.map((r) => ({ title: r.title, value: r.value, date: at(r) })),
+  };
+  return { plan: { ...plan, progress: extras }, runs };
+}

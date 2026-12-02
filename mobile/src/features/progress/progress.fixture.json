@@ -1,0 +1,60 @@
+{
+  "_about": "Synthetic Progress extras for sample data only (invented numbers, no real runner). Dates are written as week offsets from the sample's this week (w: 0 is this week, -1 last week) and day offsets inside it (d: 0 Monday to 6 Sunday); source.ts turns them into dates from the device's day. 'during' is used while the sample plan has begun, 'first' before week 1 (a runner who just connected, with 12 weeks imported).",
+  "historyKm": [33, 35, 37, 30, 39, 41, 43, 34, 45, 46, 49],
+  "during": {
+    "raceEstimate": {
+      "seconds": 11580, "lowSeconds": 11280, "highSeconds": 12000,
+      "garminSeconds": 11880, "garminNote": "from its own reading of your recent runs",
+      "signals": [
+        { "tone": "good", "title": "Past races", "line": "Half marathon 1:31:40 → 3:12", "detail": "Half marathon 1:31:40 → 3:12, and a 10 km of 42:30 → 3:17, which counts less as it is older." },
+        { "tone": "good", "title": "Recent quality sessions", "line": "Threshold reps 3:58 /km at 163 bpm, quicker than in the autumn", "detail": "Threshold reps 3:56 to 3:58 /km at 163 bpm, 5 s/km quicker than eight weeks ago at the same heart rate." },
+        { "tone": "warn", "title": "Marathon readiness", "line": "Longest run 22 km, needs 29+", "detail": "Last 8 weeks: 44 km a week, longest run 22 km. The estimate is held back by about 3 minutes until long runs reach 29 km." }
+      ],
+      "sharpen": "A race of 10 km or longer will update this.",
+      "footnote": "Worked out from your best recent races (older ones count less), threshold and marathon-pace reps against heart rate, and the last 8 weeks of volume and long runs. Not a promise."
+    },
+    "bestSession": { "paceSeconds": 221, "title": "Intervals 5 × 1 km", "w": -1, "d": 2 },
+    "recap": { "text": "Training recap: 4 weeks, 172 km, 15 runs, longest 22 km." },
+    "fitness": {
+      "easy": { "hr": 142, "easyShare": 84, "paces": [352, 351, 349, 350, 347, 346, 344, 345, 342, 341, 340, 341] },
+      "quality": { "kinds": [
+        { "key": "threshold", "label": "Threshold", "reps": [[243, 166], [242, 166], [241, 165], [240, 165], [239, 164], [238, 163], [238, 163]] },
+        { "key": "intervals", "label": "Intervals", "reps": [[229, 171], [228, 171], [226, 170], [225, 169], [224, 169]] },
+        { "key": "mp", "label": "MP", "reps": [[275, 155], [273, 154], [272, 154], [271, 153]] }
+      ] },
+      "long": { "drift": [3, 4, 6, 6] }
+    },
+    "records": [
+      { "title": "First intervals under 3:45 /km", "value": "3:41 /km", "w": -1, "d": 2 },
+      { "title": "Longest run since you connected", "value": "22.1 km", "w": -1, "d": 6 },
+      { "title": "Fastest 10 km inside a run", "value": "41:50", "w": -3, "d": 3 },
+      { "title": "First week over 45 km", "value": "46 km", "w": -2, "d": 6 },
+      { "title": "Fastest 5 km inside a run", "value": "19:58", "w": -5, "d": 3 }
+    ]
+  },
+  "first": {
+    "backfill": { "weeks": 12, "source": "Garmin Connect" },
+    "raceEstimate": {
+      "seconds": 11640, "lowSeconds": 11220, "highSeconds": 12120,
+      "garminSeconds": 11880, "garminNote": null,
+      "signals": [
+        { "tone": "good", "title": "Past races", "line": "Half marathon 1:31:40 → 3:12" },
+        { "tone": "good", "title": "Recent quality sessions", "line": "Threshold reps about 4:00 /km at 164 bpm" },
+        { "tone": "warn", "title": "Marathon readiness", "line": "Longest run 22 km, needs 29+" }
+      ],
+      "sharpen": null,
+      "footnote": "Worked out from the runs imported from Garmin Connect. It sharpens as your plan's sessions come in. Not a promise."
+    },
+    "bestSession": { "paceSeconds": 238, "title": "threshold reps", "w": -1, "d": 2 },
+    "recap": { "text": "Training recap: 4 weeks, 172 km, 15 runs, longest 22 km." },
+    "fitness": {
+      "easy": { "hr": 142, "easyShare": 84, "paces": [352, 351, 349, 350, 347, 346, 344, 345, 342, 341, 340, 341] }
+    },
+    "records": [
+      { "title": "Longest run since you connected", "value": "22.1 km", "w": -1, "d": 6 },
+      { "title": "Fastest 10 km inside a run", "value": "41:50", "w": -3, "d": 3 },
+      { "title": "Fastest half marathon", "value": "1:31:40", "w": -9, "d": 6 },
+      { "title": "Fastest 5 km inside a run", "value": "19:58", "w": -5, "d": 3 }
+    ]
+  }
+}
