@@ -1,6 +1,6 @@
 // Progress (design N07): the sections are worked out from the plan payload, the runs list and the optional
 // extras, and only from them. With a real server that sends no extras and no run dates, nothing is invented:
-// the estimate falls back to the plan's predicted time, the volume and fitness are left out. With sample data
+// the race estimate is Garmin's (when the app has it) or left out, the volume and fitness are left out. With sample data
 // (synthetic extras) every section draws, the first connect says what was imported, and the cards open.
 // Rendered on iOS and on Android (this suite runs once per platform).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
@@ -28,8 +28,9 @@ afterEach(() => { setTodayForTests(null); });
 const draw = (vm: ProgressVM, open: 'long' | 'quality' | null = null, actions = {}) =>
   render(<ThemeProvider><ProgressView vm={vm} open={open} actions={actions} /></ThemeProvider>);
 
-const sample = (day = PINNED_TODAY) => {
-  const d = sampleProgress(day, true);
+/** The sample's Progress; `withModel` adds the race estimate of Daash's own model (not built yet: tests only). */
+const sample = (day = PINNED_TODAY, withModel = false) => {
+  const d = sampleProgress(day, true, { withModel });
   return buildProgress({ plan: d.plan, runs: d.runs, today: day });
 };
 
@@ -51,13 +52,15 @@ describe('weekly kilometres from the runs list', () => {
 });
 
 describe('a real server with no extras and no run dates: honest states, nothing invented', () => {
-  const plan = samplePlanVM(PINNED_TODAY, false) as PlanWithProgress;   // no `progress` field
+  // Today's server: no `progress` field, and for a plan Daash made no Garmin prediction (the sample's typed extras taken off).
+  const sampled = samplePlanVM(PINNED_TODAY, false);
+  const plan = { ...sampled, plan: { ...sampled.plan!, garminPrediction: undefined, garminNote: undefined } } as PlanWithProgress;
   const runs: DatedRun[] = [{ id: '1', totalKm: 18.2, when: 'Sun 17 Jan · 08:00' }, { id: '2', totalKm: 8, when: 'Tue 19 Jan · 07:00' }];
   const vm = buildProgress({ plan, runs, today: PINNED_TODAY });
 
-  it('falls back to the plan’s predicted time against the target, saying the range is not available', async () => {
-    expect(vm.estimate?.kind).toBe('predicted');
-    if (vm.estimate?.kind === 'predicted') expect(vm.estimate.note).toBe('Estimate range not available yet.');
+  it('shows no race estimate for a plan Daash made: its predicted time is not Garmin’s, and Daash’s model does not exist yet', async () => {
+    expect(plan.plan!.predicted).toBeTruthy();
+    expect(vm.estimate).toBeNull();
   });
   it('leaves out fitness, the weekly volume, the records, the best session and the recap', async () => {
     expect(vm.fitness).toBeNull();
@@ -72,8 +75,7 @@ describe('a real server with no extras and no run dates: honest states, nothing 
   });
   it('draws no estimate card, no chart and no section that has no data', async () => {
     await draw(vm);
-    expect(screen.getByTestId('prediction')).toBeTruthy();
-    for (const id of ['race-estimate', 'fitness', 'volume', 'records', 'recap', 'goal-bar']) expect(screen.queryByTestId(id)).toBeNull();
+    for (const id of ['race-estimate', 'garmin-estimate', 'fitness', 'volume', 'records', 'recap', 'goal-bar']) expect(screen.queryByTestId(id)).toBeNull();
   });
   it('with no plan and no runs, says one honest line', async () => {
     const empty = buildProgress({ plan: null, runs: [], today: PINNED_TODAY });
@@ -105,8 +107,42 @@ describe('the race estimate words, computed from the numbers', () => {
     expect(e.headline).toBe('Your estimate is 10 minutes off your 3:15 goal, outside its range.');
     expect(e.status.tone).toBe('warn');
   });
-  it('an estimate outside its own range is not shown (the plan’s prediction stands)', async () => {
-    expect(withEstimate({ seconds: target + 900 })?.kind).toBe('predicted');
+  it('an estimate outside its own range is not shown (Garmin’s estimate stands)', async () => {
+    expect(withEstimate({ seconds: target + 900 })?.kind).toBe('garmin');
+  });
+});
+
+// The owner's answer (3 Dec): until Daash's model exists, Garmin's prediction labelled "Garmin's estimate", with its reason when
+// it is stale, and no range and no signals. The model's typed fields stay for later.
+describe('Garmin’s estimate, until Daash’s model exists', () => {
+  const sampled = samplePlanVM(PINNED_TODAY, false);
+  const withPlan = (o: Partial<NonNullable<PlanWithProgress['plan']>>) => buildProgress({
+    plan: { ...sampled, plan: { ...sampled.plan!, garminPrediction: undefined, garminNote: undefined, ...o } } as PlanWithProgress,
+    runs: [], today: PINNED_TODAY,
+  }).estimate;
+
+  it('the typed garminPrediction, with the server’s reason when it is stale, and the target', async () => {
+    const g = withPlan({ garminPrediction: '3:16:40', garminNote: 'no race since Sep' });
+    expect(g).toEqual({ kind: 'garmin', value: '3:16:40', target: '3:15', note: 'no race since Sep' });
+  });
+  it('no reason is invented: without garminNote there is no note', async () => {
+    const g = withPlan({ garminPrediction: '3:16:40' });
+    expect(g?.kind === 'garmin' && g.note).toBeNull();
+  });
+  it('a Garmin-led plan: its predicted time is Garmin’s own prediction', async () => {
+    const g = withPlan({ source: 'garmin', predicted: '3:20', predictedSeconds: 12005 });
+    expect(g?.kind === 'garmin' && g.value).toBe('3:20');
+  });
+  it('draws the estimate and its note, and no range, no goal bar and no signals', async () => {
+    const vm = sample();
+    expect(vm.estimate?.kind).toBe('garmin');
+    await draw(vm);
+    expect(screen.getByTestId('garmin-estimate')).toBeTruthy();
+    expect(screen.getByText('Garmin’s estimate')).toBeTruthy();
+    expect(screen.getByTestId('garmin-estimate-note', { includeHiddenElements: true }).props.children).toMatch(/^No race since [A-Z][a-z]{2}$/);
+    expect(screen.getByTestId('garmin-estimate-value').props.accessibilityLabel).toMatch(/^Garmin’s estimate \d:\d\d(:\d\d)?, no race since [A-Z][a-z]{2}$/);
+    for (const id of ['race-estimate', 'goal-bar', 'estimate-status', 'signal-0', 'estimate-garmin']) expect(screen.queryByTestId(id)).toBeNull();
+    expect(screen.queryByText(/likely range|Shaded/)).toBeNull();
   });
 });
 
@@ -145,7 +181,7 @@ describe('Progress with sample data', () => {
     const vm = sample();
     expect(vm.label).toMatch(/^Week \d+ of \d+ · London Marathon \d+ Apr$/);
     await draw(vm);
-    for (const id of ['progress-label', 'race-estimate', 'goal-bar', 'snapshot', 'recap', 'fitness', 'easy-chart', 'volume', 'volume-chart', 'records']) {
+    for (const id of ['progress-label', 'garmin-estimate', 'snapshot', 'recap', 'fitness', 'easy-chart', 'volume', 'volume-chart', 'records']) {
       expect(screen.getByTestId(id)).toBeTruthy();
     }
     expect(screen.queryByTestId('progress-sync')).toBeNull();
@@ -160,13 +196,13 @@ describe('Progress with sample data', () => {
   });
 
   it('labels every chart with its numbers', async () => {
-    await draw(sample());
+    await draw(sample(PINNED_TODAY, true));
     expect(screen.getByTestId('goal-bar').props.accessibilityLabel).toMatch(/^Estimate 3:13, likely range 3:08 to 3:20, goal 3:15\.$/);
     expect(screen.getByTestId('volume-chart').props.accessibilityLabel).toMatch(/^Weekly kilometres, 12 weeks: .+ Average \d+ km\.$/);
     expect(screen.getByTestId('easy-chart').props.accessibilityLabel).toMatch(/^Easy pace at 142 beats per minute/);
   });
   it('the race estimate opens to the longer signal lines, what would sharpen it and the footnote', async () => {
-    await draw(sample());
+    await draw(sample(PINNED_TODAY, true));
     expect(screen.queryByTestId('race-estimate-detail')).toBeNull();
     const toggle = screen.getByTestId('race-estimate-toggle');
     expect(toggle.props.accessibilityState).toEqual({ expanded: false });
@@ -190,7 +226,7 @@ describe('Progress with sample data', () => {
   });
   it('the "-open" boards: every section open with the chosen fitness tab', async () => {
     await draw(sample(), 'quality');
-    for (const id of ['race-estimate-detail', 'quality-chart-threshold', 'quality-detail', 'volume-detail']) expect(screen.getByTestId(id)).toBeTruthy();
+    for (const id of ['quality-chart-threshold', 'quality-detail', 'volume-detail']) expect(screen.getByTestId(id)).toBeTruthy();
   });
   it('PBs and firsts: the latest three, then all of them', async () => {
     await draw(sample());
@@ -220,7 +256,9 @@ describe('first connect (the sample before week 1, 12 weeks imported)', () => {
     const vm = sample(PLAN_STARTS_LATER);
     expect(vm.label).toMatch(/^Plan starts Mon \d+ \w+ · London Marathon \d+ Apr$/);
     expect(vm.sync).toBe('Imported 12 weeks of runs from Garmin Connect.');
-    expect(vm.estimate?.kind === 'estimate' && vm.estimate.headline).toBe('Your first estimate is 3:14, from 12 weeks of runs imported from Garmin Connect.');
+    expect(vm.estimate).toBeNull();   // no Garmin prediction in the sample before week 1, and Daash's model does not exist yet
+    const model = sample(PLAN_STARTS_LATER, true).estimate;
+    expect(model?.kind === 'estimate' && model.headline).toBe('Your first estimate is 3:14, from 12 weeks of runs imported from Garmin Connect.');
     expect(vm.volume!.weeks.length).toBeGreaterThan(0);
     expect(vm.volume!.headline).toMatch(/^You averaged \d+ km a week\. /);
     expect(vm.tiles.map((t) => t.label)).toEqual(['This week', 'Runs this week', 'Longest run', 'Best session this month']);

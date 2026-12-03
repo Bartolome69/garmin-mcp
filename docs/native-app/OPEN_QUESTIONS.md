@@ -127,3 +127,12 @@ should cover.
 27. **The share image's type sizes.** The shared session image (1080 x 1350 px) keeps its own type sizes (sized for the image, stepping
     down so nothing is cut) rather than the screens' 28/20/15/12 scale times three; the share sheet's preview shows it at a third of
     its size. Keep it as an exception, or map it onto the scale (84/60/45/36 px)?
+28. **The race-estimate model (the owner's proposed rules, 3 Dec 2026: the follow-up spec, not built).** The owner defines the
+    model; until it exists Progress shows Garmin's prediction labelled *"Garmin's estimate"*, with its reason when it is stale
+    (`PlanSummary.garminNote`, e.g. "no race since Sep", shown only when the server sends it), and hides the range and the three
+    signals (`progress.raceEstimate` and its typed fields stay for the model). The owner's proposed rules for the follow-up,
+    verbatim:
+    - Races: any activity Garmin marks as a race, plus runs whose distance is within 3% of 5K, 10K, half or full and whose pace is within 5% of their best for that distance.
+    - Conversions: VDOT for races, weighted by how recent they are (full weight under 8 weeks old, half at 8 to 16, ignored after 6 months). For sessions, use the threshold or interval pace held at a stable heart rate to get VDOT.
+    - Low-volume penalty: below 50 km a week averaged over 8 weeks, or with no long run of 28 km or more in the last 6 weeks, add 3 to 8 minutes, scaled by how big the gap is.
+    - Range width: plus or minus 2% with a race in the last 8 weeks, 3% with only sessions, and 5% if the volume penalty applies.

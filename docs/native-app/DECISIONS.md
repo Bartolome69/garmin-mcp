@@ -2805,3 +2805,16 @@ so those marks look empty in the web shots; on a phone they draw.
 - `CoachSection` (MemoryView) is removed: You draws its own `CoachRows`, and the switch tests now drive those.
 - CI (`.github/workflows/mobile.yml`) runs the native tokens check again (the native theme against the widgets' colours, and nothing
   importing the old generated tokens), and its header and layout step name say what `npm run layout` now checks.
+
+### Native restyle: the owner's answers (3 Dec)
+
+The owner answered the PR's open questions. Each change below supersedes what the sections above say on that point.
+
+- **Progress's race estimate is Garmin's until Daash's model exists** (answer 3). With no `progress.raceEstimate` (no server sends
+  one: the owner defines the model, OPEN_QUESTIONS 28), Progress shows Garmin's prediction labelled *"Garmin's estimate"*, the
+  target beside it, and under it the server's reason when the prediction is stale (`PlanSummary.garminNote`, e.g. "no race since
+  Sep"; shown only when sent, never worked out by the app). No range, goal bar or signals. Garmin's prediction is the typed optional
+  `garminPrediction`, or a Garmin-led plan's predicted time (the server reads it from Garmin's race predictor). A plan Daash made
+  predicts from the runner's own race, which is not Garmin's, so with no `garminPrediction` the section is hidden (the old "Estimate
+  range not available yet." fallback is gone; Block's *"Prediction"* tile still shows that time). The model's typed fields stay; the
+  sample sends them only in tests (`sampleProgress(..., { withModel: true })`), so the sample app shows what the app shows today.

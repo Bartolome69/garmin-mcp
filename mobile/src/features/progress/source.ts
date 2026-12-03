@@ -69,7 +69,11 @@ export function sampleHistory(today: string): DatedRun[] {
   return out.sort((a, b) => (a.date! < b.date! ? 1 : -1));
 }
 
-export function sampleProgress(today: string, coach: boolean): ProgressData {
+/**
+ * The sample's Progress. `withModel`: also send the race estimate of Daash's own model (its shape is typed for the model the owner
+ * will define; no server has it), for the tests of that card only. The sample shows what the app shows today: Garmin's estimate.
+ */
+export function sampleProgress(today: string, coach: boolean, { withModel = false }: { withModel?: boolean } = {}): ProgressData {
   const plan = samplePlanVM(today, coach);
   const runs = sampleHistory(today);
   const model = plan.plan ? planModel(plan.plan, today) : null;
@@ -103,7 +107,7 @@ export function sampleProgress(today: string, coach: boolean): ProgressData {
 
   const extras: ProgressExtras = {
     backfill: raw.backfill ?? null,
-    raceEstimate: raw.raceEstimate,
+    raceEstimate: withModel ? raw.raceEstimate : null,
     bestSession: { paceSeconds: raw.bestSession.paceSeconds, title: raw.bestSession.title, date: at(raw.bestSession) },
     recap: { month: monthOf(addDays(monday, -28)), text: raw.recap.text },
     fitness: {

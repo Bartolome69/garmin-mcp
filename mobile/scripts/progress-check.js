@@ -19,10 +19,10 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const SMALL = new Set(['recap-share']);
 
 const STATES = [
-  { name: 'N07-progress', url: '/progress', day: MID_PLAN, want: ['race-estimate', 'snapshot', 'fitness', 'volume', 'records'] },
-  { name: 'N07-progress-first', url: '/progress', day: PLAN_STARTS_LATER, want: ['progress-sync', 'race-estimate', 'snapshot', 'fitness', 'volume', 'records'] },
-  { name: 'N07-progress-long-open', url: '/progress?open=long', day: MID_PLAN, want: ['race-estimate-detail', 'long-chart', 'long-detail', 'volume-detail'] },
-  { name: 'N07-progress-quality-open', url: '/progress?open=quality', day: MID_PLAN, want: ['race-estimate-detail', 'quality-chart-threshold', 'quality-detail', 'volume-detail'] },
+  { name: 'N07-progress', url: '/progress', day: MID_PLAN, want: ['garmin-estimate', 'snapshot', 'fitness', 'volume', 'records'] },
+  { name: 'N07-progress-first', url: '/progress', day: PLAN_STARTS_LATER, want: ['progress-sync', 'snapshot', 'fitness', 'volume', 'records'] },
+  { name: 'N07-progress-long-open', url: '/progress?open=long', day: MID_PLAN, want: ['long-chart', 'long-detail', 'volume-detail'] },
+  { name: 'N07-progress-quality-open', url: '/progress?open=quality', day: MID_PLAN, want: ['quality-chart-threshold', 'quality-detail', 'volume-detail'] },
 ];
 
 function serve() {

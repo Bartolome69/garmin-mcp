@@ -60,9 +60,9 @@ async function said(reveal: Reveal, plan: PlanVM, today: TodayVM) {
   };
   await screen.unmount();
 
-  // Progress: with no estimate from the server, the race estimate falls back to the plan's predicted time.
+  // Progress: with no estimate from Daash's model, only Garmin's estimate is shown, never the predicted time of a plan Daash made.
   const est = buildProgress({ plan, runs: [], today: plan.today }).estimate;
-  out.trends = est && est.kind === 'predicted' ? { today: `Today ${est.today}`, target: est.target ? `Your target ${est.target}` : undefined } : null;
+  out.progress = est ? est.kind : null;
 
   await render(wrap(<TodayView vm={today} coach={false} brand fontScale={1} fresh={null} refreshing={false} error={null} actions={actions()} />));
   out.today = { kicker: (screen.getByTestId('kicker').props.children as string).replace(/\u00a0/g, ' '), title: screen.getAllByRole('header')[0].props.children as string };
@@ -108,11 +108,10 @@ function agree(out: Awaited<ReturnType<typeof said>>, s: PlanSummary, today: str
   // Peak km: the reveal, Block.
   expect(out.reveal.volume).toBe(`${e.volume}, ${s.startKm}`);
   expect(out.block.note).toContain(e.peak);
-  // The predicted time: the same words on all three that say it, in one format.
+  // The predicted time: the same words on both that say it, in one format. Progress does not say it (it is not Garmin's).
   expect(out.reveal.predicted).toBe(`Predicted now, ${e.predicted}`);
   expect(out.reveal.target).toBe(`Target, ${e.target}`);
-  expect(out.trends.today).toBe(`Today ${e.predicted}`);
-  expect(out.trends.target).toBe(`Your target ${e.target}`);
+  expect(out.progress).toBeNull();
   for (const t of [e.predicted, e.target]) expect(t).toMatch(FORMAT);
   // Today: the week it is, the same week and phase as Block's timeline says is now.
   if (s.currentWeek) {
@@ -221,7 +220,7 @@ describe('a server that predates the plan object', () => {
     // An older server: the block's own strings (its peak lies in its one phase, so it is drawn), with no dates.
     expect(out.block.bar).toContain('Peak week is week 8.');
     expect(out.block.note).toBeUndefined();
-    expect(out.trends.today).toBe('Today 4:05');
+    expect(out.progress).toBeNull();
     expect(out.today.kicker).toBe('Fri 22 Jan · Week 3 of 12');
     expect(JSON.stringify(out)).not.toContain('London');
     expect(predictedText({ predictedSeconds: null, predicted: '4:05' } as PlanSummary)).toBe('4:05');
