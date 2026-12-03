@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Exactly what the hosted Garmin connector stores, where it lives, who else can see your training data, and how to delete all of it.">
-<link rel="canonical" href="https://garmin.daash.run/privacy/">
+<link rel="canonical" href="https://garmin.daash.run/">
 <meta property="og:title" content="Privacy · Daash">
 <meta property="og:description" content="Exactly what the hosted Garmin connector stores, where it lives, who else can see your training data, and how to delete all of it.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://garmin.daash.run/privacy/">
+<meta property="og:url" content="https://garmin.daash.run/">
 <meta property="og:site_name" content="Garmin for Claude">
 <!-- Absolute URL: Slack, iMessage and the rest will not resolve a relative one.
      Cache-busted, because every platform caches previews aggressively. -->
@@ -196,6 +196,7 @@
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Garmin MCP Server", "url": "https://garmin.daash.run/", "applicationCategory": "HealthApplication", "operatingSystem": "Web, macOS, Linux", "alternateName": ["Garmin Connect MCP", "Garmin connector for Claude"], "description": "Free, open-source MCP server that connects Claude and ChatGPT to a Garmin Connect account: reads runs, rides, splits, power, heart rate, HRV and sleep, and writes structured workouts and whole training plans onto the watch.", "featureList": ["Analyse runs and rides: splits, pace, heart-rate zones, power, normalised power, training stress", "Training readiness, HRV, sleep, Body Battery and training load", "VO2 max, race predictions and lactate threshold", "Structured running, cycling and strength workouts sent to a Garmin watch", "Whole training plans scheduled on the Garmin calendar, tracked as done, moved or missed", "Works in Claude and ChatGPT, on the web and phone, with nothing to install"], "screenshot": "https://garmin.daash.run/og.png", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "license": "https://opensource.org/license/mit", "codeRepository": "https://github.com/Bartolome69/garmin-mcp", "author": {"@type": "Person", "name": "Bart Etcheverry", "url": "https://github.com/Bartolome69"}}, {"@context": "https://schema.org", "@type": "WebSite", "name": "Garmin for Claude", "url": "https://garmin.daash.run/", "inLanguage": "en"}]</script>
 
 <script>
   !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){
@@ -602,7 +603,9 @@
         you if you connect again, for a Monday email on your training week (your
         last week, the week ahead and a link to ask Daash about it), for one
         email when your first activity arrives from Garmin, for one on how to
-        finish if your app doesn&rsquo;t finish connecting after you approve, and for the
+        finish if your app doesn&rsquo;t finish connecting after you approve, for up to four short
+        welcome emails in your first weeks (the first within the hour, the last about three weeks in,
+        each only if it&rsquo;s relevant to how you&rsquo;ve used Daash), and for the
         odd update email. Any of them stops with one click. If the address already has a Daash account, Daash
         emails it a 6-digit code first, so nobody can join someone else&rsquo;s
         account by typing their address. The code is kept only as a scrambled
@@ -674,7 +677,7 @@
         note was shown, when a plan or workout card was sent to the chat and
         whether it then drew (the app it drew in, how long it took, and any
         error the card hit, never what it showed; a card that opened, or was still waiting for its
-        answer, is counted with no one&rsquo;s name or address on it), when a Monday, first-activity or finish-connecting email was sent and when its link to ask
+        answer, is counted with no one&rsquo;s name or address on it), when a Monday, first-activity, welcome or finish-connecting email was sent and when its link to ask
         Daash was clicked (which app and which week, nothing else), how many
         past activities were added from a CSV (with no one&rsquo;s name on it), when someone
         unsubscribed from update emails, and when
