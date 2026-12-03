@@ -2677,7 +2677,8 @@ week, the paywall, the Coach's daily limit, the Plan trend lock, Appearance, mil
   model, store, provider, paywall, reminder), `app/plus/*` (paywall, trial sheet), `ui/Locked.tsx`, the Plan "Plus feature to come" screen,
   You's "coming" screen and Plus section (with Restore and Manage), the "Advanced plan styles" and "Advanced merge rules" rows, the
   Trends prediction-trend lock, the widgets' lock, the `plus` and `coach_daily_limit` flags, and the `paywall_viewed` and `trial_started`
-  analytics events. The plan request still sends `plus=1` so the server answers with the full payload (no server change); the plan's cache
+  analytics events. The plan request still sends `plus=1` so the server answers with the full payload (no server change; it has since stopped,
+  and the server never read it: "Plus removed", below); the plan's cache
   key is now `plan:<coach|plain>`.
 - **The Coach has no message limit.** `limitFor`, the cap and its banner, the "N left today" count, `coach/limit.tsx`, `LimitSheet` and
   the `coach:sent` count are gone. A server 429 is an ordinary failed send (the question is marked Not sent, with Send again).
@@ -2693,7 +2694,8 @@ week, the paywall, the Coach's daily limit, the Plan trend lock, Appearance, mil
   `chart` event (now skipped like any unknown frame) and the stand-in Coach's two sample charts are gone. The stale `next` (Plan) and
   `coming` (You) stack screens left by the deleted routes are removed too. Today never had a "Run together" card in the native app.
 - **Left in place (listed in the PR):** the `entitlements` table in `db/schema.ts` and the name in `api/session.ts`'s cleared tables (the
-  table is created by an old migration and never written); the server's billing and Plus fields; `domain/paces.ts` still defines the
+  table is created by an old migration and never written); the server's billing and Plus fields (since handled: "Plus removed",
+  below); `domain/paces.ts` still defines the
   rep effort as mile pace (a distance constant, not a setting).
 
 
@@ -2805,3 +2807,34 @@ so those marks look empty in the web shots; on a phone they draw.
 - `CoachSection` (MemoryView) is removed: You draws its own `CoachRows`, and the switch tests now drive those.
 - CI (`.github/workflows/mobile.yml`) runs the native tokens check again (the native theme against the widgets' colours, and nothing
   importing the old generated tokens), and its header and layout step name say what `npm run layout` now checks.
+
+
+## Plus removed (the owner's answer 2, 3 Dec 2026)
+
+"Yes, remove the Plus code from the server in a separate PR. Stop the app sending `plus=1` in that PR too." Everything is free, for
+everyone, with nothing to buy. The rule for the removal: nothing may lock for anyone, on any client that exists today.
+
+- **What there was.** On the server, very little: Plus was never sold, so there was no Stripe, App Store, Play or RevenueCat webhook, no
+  billing or subscription table or column, no billing secret, no trial clock, no Plus email and no gate on any route or MCP tool. The
+  plan route never read `plus` (the prediction trend it was meant to unlock was never built: `trends.trend` is null for everyone). What
+  remained: `GET /app/api/v1/entitlements` answering `{"tier": "free", ...}`, and a "before any Plus" line in `chat_pilot.py`'s docstring.
+  The PWA had no Plus code. The native app's Plus code went in the restyle (above), except the `plus=1` it still sent.
+- **`plus=1` is accepted and ignored.** `GET /app/api/v1/plan` (and every other route) answers the same with it or without it; a test
+  compares the two answers for Today, Plan, a week, runs and connections, and for `coach=1&plus=1`.
+- **Two fields stay, deprecated, so older native builds stay unlocked.** Native builds from before the restyle unlock their Plus screens,
+  the Coach's daily limit and the widgets from either of these, and lock without them:
+  - `GET /app/api/v1/entitlements` now answers `{"tier": "plus", "expires_at": null, "source": "server", "since": null,
+    "will_renew": false, "product_id": null, "deprecated": true}` (`native.LEGACY_ENTITLEMENT`): unlocked, for good, granted by the
+    server, with nothing to renew or manage. It said `"free"` before, which kept those builds locked. Removing the route would not do:
+    those builds read a 404 as Free.
+  - `GET /app/api/features` now carries `"plus": true` for everyone (`chat_pilot.LEGACY_UNLOCKED`). The PWA reads only `chat` and
+    `coach`; today's native app dropped the `plus` flag, so neither notices.
+  Both are marked `TODO(2027-03-01)`: remove them one release after the restyle ships, once no pre-restyle build is in use.
+- **The app stops sending `plus=1`.** Plan and Progress ask for `/app/api/v1/plan` (with `?coach=1` when the Coach is on). The cache key
+  was already `plan:<coach|plain>`; an old `plan:plain:plus` key left on a phone is never read and goes at sign-out with the rest.
+- **The phone's `entitlements` table stays** (created by the first migration; no destructive migration on phones). Nothing reads or writes
+  it; sign-out still wipes it, so an older build's rows go. Follow-up: drop it in a later migration if the schema is ever rebuilt.
+- **Not Plus, so kept:** the Coach pilot's own daily message cap on the server (`CHAT_DAILY_MESSAGE_CAP`, default 500, a cost guard for the pilot's people,
+  answered as an ordinary failed send since the restyle), and Web Push subscriptions (`push_subs`, notifications, not billing).
+- `docs/billing-readiness.md` is marked superseded; OPEN_QUESTIONS 14 is answered.
+

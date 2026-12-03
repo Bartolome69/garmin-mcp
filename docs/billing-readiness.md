@@ -1,5 +1,10 @@
 # Billing readiness
 
+> **Superseded (3 Dec 2026): Daash doesn't charge, and there is no Plus.** The owner asked for
+> the Plus code to be removed (docs/native-app/DECISIONS.md, "Plus removed"). None of this was
+> ever built: there is no Stripe or store webhook, no billing table and no billing secret. Kept
+> as notes in case charging comes back.
+
 Notes for before Daash charges anyone (Nov 25). No code yet. The aim: taking
 money must never make the service less reliable for the people paying.
 

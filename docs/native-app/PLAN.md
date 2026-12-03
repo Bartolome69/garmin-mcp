@@ -244,7 +244,9 @@ It grows from #22's `/app/api/features`:
   the app comes from the server's rules, so nothing goes missing. On means the
   Coach tab, built on #22's chat routes.
 - `plus` (`plus_enabled`): off for everyone until Plus exists. Core stays free:
-  plans, Today, sending workouts to the watch.
+  plans, Today, sending workouts to the watch. **Superseded (3 Dec 2026): there is
+  no Plus.** `/app/api/features` answers `"plus": true` for everyone, deprecated,
+  only so native builds from before the restyle stay unlocked (DECISIONS.md, "Plus removed").
 - `providers.*`: one per provider from the adapter layer. The app shows only
   connected or available providers. Wording stays neutral ("Connected to
   Garmin"), with no logos.
@@ -466,8 +468,9 @@ Phase 1 below, with:
 5. **Platform extras:** Live Activity for a session today, more widgets,
    Android ongoing notification while sending. Apple Health / Health Connect.
    More providers (COROS) through the adapter layer.
-6. **Plus**, behind `plus_enabled`: in-app purchase through StoreKit and Play
-   Billing (RevenueCat to save time). Core stays free.
+6. ~~**Plus**, behind `plus_enabled`: in-app purchase through StoreKit and Play
+   Billing (RevenueCat to save time). Core stays free.~~ Dropped (3 Dec 2026):
+   everything is free.
 
 ---
 

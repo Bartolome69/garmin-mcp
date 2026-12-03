@@ -2415,6 +2415,8 @@ async def api_today(request: Request) -> Response:
 @app_mod._safe
 @_typed
 async def api_plan(request: Request) -> Response:
+    # A `plus` query parameter (sent by native builds up to the restyle) is accepted and ignored:
+    # the payload is the same full one for everyone, with or without it.
     return _json(await plan_payload(_today(request), _coach_on(request)))
 
 
@@ -2569,13 +2571,23 @@ async def api_request(request: Request) -> Response:
     return _json({"ok": True})
 
 
+# Deprecated (3 Dec 2026): Plus is gone and everything is free for everyone, with nothing to buy.
+# Today's native app never calls this route. Native builds from before the restyle (PR #58) still do,
+# and unlock their Plus screens, the Coach's daily limit and the widgets only on a tier other than
+# "free" with no end date, so the answer is the one that means "unlocked, for good": tier "plus",
+# no expiry, granted by the server, no product or renewal behind it. (It said "free" before, which
+# kept those builds locked.) TODO(2027-03-01): remove the route, with chat_pilot.LEGACY_UNLOCKED, once
+# no pre-restyle native build is in use (one release after the restyle ships); an unknown route is
+# a 404 those builds read as Free, so it must not go sooner.
+LEGACY_ENTITLEMENT: dict[str, Any] = {"tier": "plus", "expires_at": None, "source": "server", "since": None,
+                                      "will_renew": False, "product_id": None, "deprecated": True}
+
+
 @mcp.custom_route(V1 + "entitlements", methods=["GET"])
 @app_mod._safe
 @_typed
 async def api_entitlements(request: Request) -> Response:
-    # Nothing is sold yet: everyone is on Free, and the app's locks say so honestly.
-    return _json({"tier": "free", "expires_at": None, "source": "server", "since": None, "will_renew": False,
-                  "product_id": None})
+    return _json(dict(LEGACY_ENTITLEMENT))
 
 
 @mcp.custom_route(V1 + "{rest:path}", methods=["GET", "POST", "PUT", "DELETE"])

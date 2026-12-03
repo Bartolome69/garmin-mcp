@@ -9,15 +9,15 @@ import type { WeekFetcher } from './useWeeks';
 /**
  * Plan from the server: a window of weeks around this one, the block and the
  * trends, each session with its steps so the detail opens offline: GET /app/api/v1/plan
- * (?coach=1&plus=1), built from garmin_mcp/domain/ (docs/native-app/API_INVENTORY.md).
+ * (?coach=1 with the Coach on), built from garmin_mcp/domain/ (docs/native-app/API_INVENTORY.md).
  * With sample data (data/sample.ts) it is the sample plan, dated from the device; with a token
  * it is the server's answer or the error.
  */
 export function planSource(coach: boolean): () => Promise<PlanVM> {
   return async () => {
     if (sampleData()) return samplePlanVM(localToday(), coach);
-    // Everything is free: the full payload, with the prediction trend, is always asked for (the server's own flag is `plus`).
-    return getJson<PlanVM>(`/app/api/v1/plan?${coach ? 'coach=1&' : ''}plus=1`);
+    // Everything is free: the server sends everyone the same full plan, so there is nothing to ask for beyond the Coach.
+    return getJson<PlanVM>(`/app/api/v1/plan${coach ? '?coach=1' : ''}`);
   };
 }
 

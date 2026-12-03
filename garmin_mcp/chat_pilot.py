@@ -2,7 +2,7 @@
 
 A deliberate, temporary exception to "the app makes no model calls" (APP.md),
 for the people listed in CHAT_PILOT_USER_IDS only (Bart), to see whether a
-chat view is worth having before any Plus or iPhone work. Off for everyone
+chat view is worth having before any iPhone work. Off for everyone
 else: no Chat tab, and every chat route answers the same 404 an unknown app
 route does. With the variable unset it is off for everyone.
 
@@ -2211,13 +2211,22 @@ async def _body(request: Request) -> dict[str, Any]:
     return body if isinstance(body, dict) else {}
 
 
+# Deprecated (3 Dec 2026): Plus is gone and everything is free. Native builds from before the restyle
+# (PR #58) read a `plus` flag here and lock their Plus screens, the Coach's daily limit and the widgets
+# without it; `true` keeps them fully unlocked. Nothing current reads it (the PWA reads only chat and
+# coach; today's native app dropped the flag). TODO(2027-03-01): remove once no pre-restyle native
+# build is in use (one release after the restyle ships), with native.LEGACY_ENTITLEMENT.
+LEGACY_UNLOCKED: dict[str, Any] = {"plus": True}
+
+
 @mcp.custom_route(app_routes.API_PREFIX + "features", methods=["GET"])
 async def api_features(request: Request) -> Response:
-    """What this person's app shows beyond the usual: empty for everyone but a pilot's people."""
+    """What this person's app shows beyond the usual: chat for a pilot's people only, and the
+    deprecated `plus` for everyone (LEGACY_UNLOCKED)."""
     if not enabled_for(_who()):
-        return app_routes._json({})
+        return app_routes._json(dict(LEGACY_UNLOCKED))
     # coach: the top bar's Ask the coach question, worded with the other asks (app.py).
-    return app_routes._json({"chat": True, "coach": {"text": app_routes.TRAINING_COACH}})
+    return app_routes._json({"chat": True, "coach": {"text": app_routes.TRAINING_COACH}, **LEGACY_UNLOCKED})
 
 
 @mcp.custom_route(PREFIX, methods=["GET"])
