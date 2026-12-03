@@ -47,7 +47,10 @@ export function weekSource(coach: boolean): WeekFetcher {
       if (query.get('weekoffline')) throw new Offline();
       if (query.get('weekold')) throw new ApiError('Not found', 404, false);
       if (query.get('weekfail')) throw new ApiError(SERVER_TROUBLE, 500, true);
-      return sampleWeekReply(localToday(), coach, start, count);
+      const reply = sampleWeekReply(localToday(), coach, start, count);
+      // After Remove this plan every week is outside the (now absent) plan, as the server's would be.
+      if (sampleIsRemoved()) return { ...reply, weeks: reply.weeks.map((w) => ({ ...w, days: [], summary: '', status: 'outside_plan' as const })) };
+      return reply;
     }
     const q = `start=${start}&count=${count}${coach ? '&coach=1' : ''}`;
     return getJson(`/app/api/v1/plan/week?${q}`, { timeoutMs: WEEK_TIMEOUT_MS, tries: 2 });
