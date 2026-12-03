@@ -24,6 +24,7 @@ import time
 import urllib.parse
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -187,7 +188,7 @@ def shape_checks(client: TestClient, auth: dict) -> None:
     loads = (plan.get("trends") or {}).get("load") or {}
     check("the load chart comes from the engine", len(loads.get("weeks") or []) == 10
           and {w["state"] for w in loads["weeks"]} == {"done", "current", "planned"}, json.dumps(loads)[:200])
-    check("the Plus trend stays off", (plan.get("trends") or {}).get("trend") is None)
+    check("the prediction trend isn't built yet, for anyone", (plan.get("trends") or {}).get("trend") is None)
     check("the block runs to the goal race", (plan.get("block") or {}).get("totalWeeks") and plan["block"].get("phases"),
           json.dumps(plan.get("block"))[:200])
     check("the prediction is Garmin's", ((plan.get("trends") or {}).get("prediction") or {}).get("basis") == "Garmin's race prediction",
@@ -1195,9 +1196,79 @@ def connections_checks(client: TestClient, auth: dict) -> None:
     check("device names map to a fixed list", native.device_kind("Apple Watch Ultra") == "apple_health"
           and native.device_kind("Polar  Vantage V3") == "polar" and native.device_kind("Health Connect") == "health_connect"
           and native.device_kind("") == "other")
-    check("entitlements: everyone is on Free for now", client.get("/app/api/v1/entitlements", headers=auth).json().get("tier") == "free")
     r = client.get("/app/api/v1/glance", headers=auth)
     check("a route not built yet is a 404 the app reads as not available", r.status_code == 404 and r.json().get("error"))
+
+
+def _same(a: Any, b: Any) -> str:
+    """Where two payloads differ, top-level keys only, for a failing check's detail."""
+    if not (isinstance(a, dict) and isinstance(b, dict)):
+        return f"{str(a)[:150]} != {str(b)[:150]}"
+    return str({k: (str(a.get(k))[:80], str(b.get(k))[:80]) for k in set(a) | set(b) if a.get(k) != b.get(k)})[:400]
+
+
+def plus_removed_checks(client: TestClient, auth: dict) -> None:
+    """Plus is gone (3 Dec 2026): nothing is locked for anyone, and the clients from before still unlock.
+
+    This runner has never paid (nothing could be bought). (a) `plus=1`, still sent by native builds up to the
+    restyle, is accepted and changes nothing. (b) Everything that was ever a Plus feature or behind a Plus
+    lock is answered in full. (c) The two fields older native builds read to decide whether to unlock still
+    say unlocked (native.LEGACY_ENTITLEMENT, chat_pilot.LEGACY_UNLOCKED)."""
+    from garmin_mcp import chat_pilot
+
+    # Read once first, so both reads below see the whole of Garmin's plan (its later weeks come a few a call).
+    client.get("/app/api/v1/plan", headers=auth)
+    for path in ("today", "plan", f"plan/week?start={MONDAY.isoformat()}", "runs", "connections"):
+        sep = "&" if "?" in path else "?"
+        plain = client.get(f"/app/api/v1/{path}", headers=auth)
+        plus = client.get(f"/app/api/v1/{path}{sep}plus=1", headers=auth)
+        check(f"(a) {path}: plus=1 answers exactly as without it", plain.status_code == plus.status_code == 200
+              and plain.json() == plus.json(), _same(plain.json(), plus.json()))
+    plain = client.get("/app/api/v1/plan?coach=1", headers=auth)
+    plus = client.get("/app/api/v1/plan?coach=1&plus=1", headers=auth)
+    check("(a) and with the Coach asked for, as the restyle's app used to ask (coach=1&plus=1)",
+          plain.status_code == plus.status_code == 200 and plain.json() == plus.json(), _same(plain.json(), plus.json()))
+    base = client.get("/app/api/v1/plan", headers=auth).json()
+    for value in ("0", "true", "yes", ""):
+        r = client.get(f"/app/api/v1/plan?plus={value}", headers=auth)
+        check(f"(a) plus={value!r} is accepted the same way", r.status_code == 200 and r.json() == base,
+              _same(r.json(), base))
+
+    plan = client.get("/app/api/v1/plan", headers=auth).json()
+    trends = plan.get("trends") or {}
+    check("(b) the load chart (once drawn under a Plus lock in Trends) is there for a runner who never paid",
+          len((trends.get("load") or {}).get("weeks") or []) == 10, json.dumps(trends.get("load"))[:200])
+    check("(b) the race prediction is there", bool(trends.get("prediction")), json.dumps(trends.get("prediction"))[:200])
+    check("(b) the whole block is there: phases and every week", bool((plan.get("block") or {}).get("phases"))
+          and len(plan.get("weeks") or []) == 5, json.dumps(plan.get("block"))[:200])
+    check("(b) no answer carries a lock, a paywall, a trial or a Plus flag", not any(
+        k in json.dumps(client.get(f"/app/api/v1/{path}", headers=auth).json())
+        for path in ("today", "plan", "runs", "connections")
+        for k in ('"locked"', '"paywall"', '"trial"', '"plus"', '"entitlement"')))
+    later = client.get(f"/app/api/v1/plan/week?start={(MONDAY + timedelta(weeks=6)).isoformat()}&count=2", headers=auth)
+    check("(b) weeks further ahead open too", later.status_code == 200 and len(later.json().get("weeks") or []) == 2,
+          later.text[:160])
+    r = client.post("/app/api/v1/plan/propose", headers=auth, json={"kind": "easier"})
+    check("(b) changing the plan is open", r.status_code == 200 and "error" not in r.json(), r.text[:160])
+
+    r = client.get("/app/api/v1/entitlements", headers=auth)
+    got = r.json()
+    check("(c) entitlements still answers, unlocked for good: tier plus, no end, from the server, nothing to renew",
+          r.status_code == 200 and got.get("tier") == "plus" and got.get("expires_at") is None
+          and got.get("source") == "server" and got.get("will_renew") is False and got.get("product_id") is None, str(got))
+    check("(c) and says it is deprecated", got.get("deprecated") is True and got == native.LEGACY_ENTITLEMENT, str(got))
+    check("(c) the same for every runner and every ask", client.get("/app/api/v1/entitlements?plus=1", headers=auth).json() == got)
+    feats = client.get("/app/api/features", headers=auth).json()
+    check("(c) /app/api/features still says plus: true, for someone without the Coach",
+          feats.get("plus") is True and chat_pilot.LEGACY_UNLOCKED == {"plus": True}, str(feats))
+    real = chat_pilot.enabled_for
+    chat_pilot.enabled_for = lambda token: True
+    try:
+        feats = client.get("/app/api/features", headers=auth).json()
+    finally:
+        chat_pilot.enabled_for = real
+    check("(c) and for someone with it, beside chat and coach", feats.get("plus") is True and feats.get("chat") is True,
+          str(feats))
 
 
 def reconnect_checks(client: TestClient, auth: dict) -> None:
@@ -1727,6 +1798,7 @@ def main() -> int:
           {e["properties"].get("screen") for e in viewed} >= {"today", "plan"}, str([e["properties"] for e in viewed][:3]))
     check("and carry no health values", all(not {"readiness", "sleep", "hrv", "decision", "km"} & set(e["properties"])
                                             for e in viewed))
+    plus_removed_checks(client, auth)
     proposals = propose_checks(client, auth)
     watch_checks(client, auth, proposals["rest"])
     onboarding_checks(client, auth)

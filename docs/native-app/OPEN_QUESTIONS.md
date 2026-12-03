@@ -23,9 +23,8 @@ should cover.
    nothing is built for it now. Payments would go through StoreKit and Play
    Billing (both stores require it for digital features), probably via
    RevenueCat.
-   **Answered (3 Dec 2026): Plus is removed.** The Plus code comes out of the
-   server in a separate PR ("Remove Plus"), which also stops the app sending
-   `plus=1`.
+   **Answered (3 Dec 2026): no Plus.** The owner: "remove the Plus code from the server in a separate PR.
+   Stop the app sending `plus=1` in that PR too." Everything is free; see DECISIONS.md, "Plus removed".
 18. **Should the PWA move to the server-enforced confirm too,** once it exists?
    That would make the rule hold everywhere, not just in the app. The plan
    leaves the PWA's routes alone until you decide.

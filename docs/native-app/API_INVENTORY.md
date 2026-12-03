@@ -320,4 +320,4 @@ section whose field is absent is left out, with no heading.
 | CORS | Not needed (PWA is same-origin); a few public JSON routes send `*` | Not needed: native requests aren't browser requests |
 | Cookies | None on `/app/api/*` | None needed |
 | Confirm before a watch write | The PWA shows what a change does before the tap (Not feeling 100%'s `said`, the Move sheet), but the POST runs at once: the confirm is in the UI only | A server-enforced two-step change (preview, then confirm by id), as #22 does for chat; see PLAN.md |
-| Feature flags | Scattered: PostHog flags (`pwa-v2`, `tools-v2`, `match-v2`), env (`GARMIN_MCP_BUILDER`), preview accounts, #22's `/features` | One `GET /app/api/v1/features` answering every flag the app needs (`coach`, `plus`, `builder`, `match_v2`, providers) |
+| Feature flags | Scattered: PostHog flags (`pwa-v2`, `tools-v2`, `match-v2`), env (`GARMIN_MCP_BUILDER`), preview accounts, #22's `/features` | One `GET /app/api/v1/features` answering every flag the app needs (`coach`, `builder`, `match_v2`, providers; `plus` is gone, see DECISIONS.md "Plus removed") |

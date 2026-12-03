@@ -23,7 +23,7 @@ export function progressSource(coach: boolean): () => Promise<ProgressData> {
   return async () => {
     if (sampleData()) return sampleProgress(localToday(), coach);
     const [plan, runs] = await Promise.allSettled([
-      getJson<PlanWithProgress>(`/app/api/v1/plan?${coach ? 'coach=1&' : ''}plus=1`),
+      getJson<PlanWithProgress>(`/app/api/v1/plan${coach ? '?coach=1' : ''}`),
       getJson<(RunListItem & { date?: string | null })[]>('/app/api/v1/runs'),
     ]);
     if (plan.status === 'rejected') throw plan.reason;

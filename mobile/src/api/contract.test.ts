@@ -20,6 +20,7 @@ import { importRuns, makePlan, CASES as ONBOARDING } from '../features/onboardin
 import { PERSONA_PLAN } from '../testing/persona/plan';
 import { planSource, weekSource } from '../features/plan/source';
 import { fetchRemovalPreview, postRemovePlan, type RemovalPreview } from '../features/plan/removePlan';
+import { progressSource } from '../features/progress/source';
 import { runListSource, runSource } from '../features/run/source';
 import { analysedRuns } from '../features/sample/runs';
 import { PERSONA_TODAY } from '../testing/persona/today';
@@ -66,12 +67,27 @@ describe('reads', () => {
     await todaySource(true)();
     expect(last().path).toBe('/app/api/v1/today?coach=1');
   });
-  it('Plan: GET /app/api/v1/plan, always the full payload (plus=1: everything is free), with ?coach=1 when the Coach is on', async () => {
+  it('Plan: GET /app/api/v1/plan, the same full payload for everyone (no plus=1: Plus is gone), with ?coach=1 when the Coach is on', async () => {
     reply(PERSONA_PLAN);
     await expect(planSource(false)()).resolves.toEqual(PERSONA_PLAN);
-    expect(last().path).toBe('/app/api/v1/plan?plus=1');
+    expect(last().path).toBe('/app/api/v1/plan');
     await planSource(true)();
-    expect(last().path).toBe('/app/api/v1/plan?coach=1&plus=1');
+    expect(last().path).toBe('/app/api/v1/plan?coach=1');
+  });
+  it('Progress reads the same plan with no plus=1 (Plus is gone), with ?coach=1 when the Coach is on', async () => {
+    reply(PERSONA_PLAN);
+    await progressSource(false)();
+    expect(calls.map((c) => c.path)).toEqual(['/app/api/v1/plan', '/app/api/v1/runs']);
+    calls = [];
+    await progressSource(true)();
+    expect(calls.map((c) => c.path)).toEqual(['/app/api/v1/plan?coach=1', '/app/api/v1/runs']);
+  });
+  it('no request the app makes carries plus (the server ignores it; nothing asks for it any more)', async () => {
+    reply(PERSONA_PLAN);
+    await Promise.all([planSource(false)(), planSource(true)(), progressSource(false)(), progressSource(true)(),
+      weekSource(false)('2027-03-01', 1), weekSource(true)('2027-03-01', 1)]);
+    expect(calls.length).toBeGreaterThan(5);
+    expect(calls.filter((c) => /[?&]plus\b/.test(c.path))).toEqual([]);
   });
   it('Plan weeks on demand: GET /app/api/v1/plan/week?start=&count= (&coach=1), the reply as it comes, with the same headers', async () => {
     const week = { today: '2027-01-22', currentWeek: '2027-01-18', requested: ['2027-03-01'], weeks: [{ start: '2027-03-01', number: 19, title: 'Week 19 of 26 · Peak', summary: '', days: [], status: 'ok' }] };
@@ -82,7 +98,7 @@ describe('reads', () => {
     expect(last().path).toBe('/app/api/v1/plan/week?start=2027-03-01&count=3&coach=1');
     // The window's own route is unchanged.
     await planSource(false)();
-    expect(last().path).toBe('/app/api/v1/plan?plus=1');
+    expect(last().path).toBe('/app/api/v1/plan');
   });
   it('Plan weeks on demand: an older server answers 404, which is a failed week and not a retry; a server error is tried twice at most', async () => {
     reply({ error: 'Not found' }, 404);
@@ -248,7 +264,7 @@ describe('the Coach\'s lines', () => {
       (s.detail ? { ...s, detail: { ...s.detail, coachNote: i++ % 2 ? null : 'Short reps keep your speed ticking over while the volume builds.' } } : s)) })) })) };
     reply(on);
     const got = await planSource(true)();
-    expect(last().path).toBe('/app/api/v1/plan?coach=1&plus=1');
+    expect(last().path).toBe('/app/api/v1/plan?coach=1');
     expect(got).toEqual(on);
     expect(planNumbers(got)).toEqual(planNumbers(PERSONA_PLAN));
     const details = got.weeks.flatMap((w) => w.days.flatMap((d) => d.sessions.map((s) => s.detail))).filter((d) => d != null);
