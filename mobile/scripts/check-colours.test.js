@@ -87,9 +87,9 @@ describe('token lint', () => {
     ]);
   });
 
-  it('allows only the four type sizes, and exempts the share poster', () => {
+  it('allows only the four type sizes, the share image included (no exception since 3 Dec)', () => {
     const text = ['const a = { fontSize: 15 };', 'const b = { fontSize: 17 };', '<SvgText fontSize={12} />', '<SvgText fontSize={10.5} />', 'const c = { fontSize: 28 };', 'const d = { fontSize: px(30) };'].join('\n');
     expect(scanText(text, 'x.tsx').map((f) => [f.line, f.match])).toEqual([[2, 'fontSize: 17'], [4, 'fontSize={10.5']]);
-    expect(scanText(text, at('features', 'share', 'ShareCard.tsx'))).toEqual([]);
+    expect(scanText(text, at('features', 'share', 'ShareCard.tsx')).map((f) => [f.line, f.match])).toEqual([[2, 'fontSize: 17'], [4, 'fontSize={10.5']]);
   });
 });

@@ -101,15 +101,18 @@ describe('the card\'s shape', () => {
     }
     // The long title is drawn smaller than a short one, and never below the floor.
     expect(titleSize(long)).toBeLessThan(titleSize('Easy run'));
-    expect(titleSize('Easy run')).toBeCloseTo(80 / 3);
-    expect(titleSize('x'.repeat(200))).toBeCloseTo(44 / 3);
+    // The app's four sizes (the owner's answer, 3 Dec): 28 / 20 / 15 / 12 pt, 84 / 60 / 45 / 36 px in the image.
+    expect(titleSize('Easy run')).toBe(28);
+    expect(titleSize('x'.repeat(200))).toBe(15);
     expect(StyleSheet.flatten(screen.getByTestId('share-title').props.style).fontSize).toBe(titleSize(long));
-    expect(lineSize('1 km Steady')).toBeCloseTo(36 / 3);
-    expect(lineSize('x'.repeat(80))).toBeLessThan(36 / 3);
-    // worst case in the spec: a 2-line title and 6 lines end at about y = 1120 of 1350
+    expect(lineSize('1 km Steady')).toBe(15);
+    expect(lineSize('x'.repeat(80))).toBe(12);
+    const sizes = all(screen.toJSON()).filter((x) => x.type === 'Text').map((x) => StyleSheet.flatten(x.props.style).fontSize);
+    for (const f of sizes) expect([12, 15, 20, 28]).toContain(f);
+    // Worst case, in pt: a 2-line title at 28 and 6 step lines still end above the wordmark (1230 px down, 410 pt).
     const K = 1 / 3;
-    const bottom = (120 + 36 + 84 * 2 + 16 + 60 + 10 + 84 + 40 + 72 + 58 * 6) * K;
-    expect(bottom).toBeLessThan(1266 * K - 40 * K);
+    const bottom = 120 * K + 16 + 26 * K + 2 * 28 * 1.05 + 16 * K + 60 * K + 10 * K + 32 + 22 * K + 100 * K + 40 * K + 2 * 36 * K + 6 * 58 * K;
+    expect(bottom).toBeLessThan((1266 - 36) * K);
   });
   it('a missing panel and bar leave only the head: no empty boxes', async () => {
     await draw(session({ type: 'long', typeLabel: 'Long run', title: 'Long run', detail: null }), false);

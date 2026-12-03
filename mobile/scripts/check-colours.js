@@ -2,7 +2,7 @@
 // Token lint (design brief): the theme (src/theme/) is the only source of colour, size and look. Outside it:
 //   - no colour literal: no hex, rgb()/hsl() with numbers, named colour used as a value, or platform colour API;
 //   - no gradient and no shadow or elevation;
-//   - no type size but 12, 15, 20 and 28 (the poster the share sheet draws at its own scale is the one exception);
+//   - no type size but 12, 15, 20 and 28 (the shared image too: since 3 Dec it uses the four sizes, 84/60/45/36 px);
 //   - red (colors.danger, dangerFill, onDanger) only for destructive actions: named in ui/Button (its danger kind)
 //     and on the lines of the destructive labels listed below;
 //   - the accent (colors.accent, onAccent) only for primary actions (ui/Button), the "now" dot and the "this week so
@@ -34,8 +34,6 @@ const RULES = [
   { name: 'shadow or elevation (the design has none)', re: /\b(shadow(Color|Offset|Opacity|Radius)|boxShadow|textShadow(Color|Offset|Radius)?|elevation)\s*[:=]/ },
   { name: 'a type size outside 28 / 20 / 15 / 12', re: /\bfontSize\s*[:=]\s*\{?\s*(?!(?:12|15|20|28)\b)[\d.]+/ },
 ];
-// The share poster (a 1080 x 1350 image drawn a third of the size) is artwork, not UI: it sets its own sizes.
-const FONT_SIZE_EXEMPT = [path.join(SRC, 'features', 'share', 'ShareCard.tsx')];
 
 // Red is for destructive actions only. The red tokens may be named in the button (its danger kind) and the theme, and
 // elsewhere only on a line that says one of the destructive labels.
@@ -83,8 +81,7 @@ function scanLines(text, file, rules, skip = () => false) {
 }
 
 function scanText(text, file) {
-  const exempt = FONT_SIZE_EXEMPT.includes(file);
-  return scanLines(text, file, RULES, (_line, rule) => exempt && /^a type size/.test(rule.name));
+  return scanLines(text, file, RULES);
 }
 
 function scanRed(text, file) {

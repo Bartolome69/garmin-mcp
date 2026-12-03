@@ -2834,3 +2834,7 @@ The owner answered the PR's open questions. Each change below supersedes what th
   on You). Its matrix case is *"Training redirects to You"* (the *"Units and zones"* files are gone); `settings.test.tsx` checks it.
 - **The Sign out sheet's confirm is a secondary button** (answer 8): an outline, not the accent and not red, since signing out is
   not the main action. The sheet has no primary fill (its matrix case says so).
+- **The shared image uses the app's four type sizes** (answer 9): 28 / 20 / 15 / 12 pt on the 360 x 450 pt card, so 84 / 60 /
+  45 / 36 px in the 1080 x 1350 image, read from the theme's scale. A long title steps 28, 20, 15 to fit two lines, a long step
+  line 15, 12 to fit one (nothing cut, as before). The token lint's exception for `ShareCard.tsx` is gone: it holds to the same
+  four sizes as every screen.
