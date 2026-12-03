@@ -1,8 +1,6 @@
-// Values the build prompt derives from the approved tokens (section 2), computed
-// here so no colour literal exists outside tokens.ts.
-import { colors, type ColorScheme } from './tokens';
-
-type Palette = (typeof colors)[ColorScheme];
+// Values derived from the tokens, computed here so no colour literal exists outside tokens.ts.
+// Only theme/ may call withAlpha; components read useTheme().derived.
+import { colors, tones, type ToneName } from './calm';
 
 /** A token at an opacity, as rgba(). Only hex tokens can be faded. */
 export function withAlpha(hex: string, alpha: number): string {
@@ -16,14 +14,17 @@ export function withAlpha(hex: string, alpha: number): string {
 /** HR zones Z1 to Z5: text at 20 / 35 / 55 / 75 / 100% opacity. Always labelled; never session colours. */
 export const ZONE_OPACITY = [0.2, 0.35, 0.55, 0.75, 1] as const;
 
-export function derived(scheme: ColorScheme) {
-  const c: Palette = colors[scheme];
+export function derived() {
   return {
-    zones: ZONE_OPACITY.map((a) => withAlpha(c.text, a)),
-    // Scrim behind sheets: bg at 70% in dark, text at 35% in light.
-    scrim: scheme === 'dark' ? withAlpha(c.bg, 0.7) : withAlpha(c.text, 0.35),
-    // Badge tints: a token at 18%.
-    tint: (token: Exclude<keyof Palette, 'band'>) => withAlpha(c[token], 0.18),
+    zones: ZONE_OPACITY.map((a) => withAlpha(colors.text, a)),
+    /** A pressed row or tile: text at 8%. */
+    pressed: withAlpha(colors.text, 0.08),
+    /** A quiet fill on a card or the screen (a chip, a nested box, the current week): text at 10%. */
+    band: withAlpha(colors.text, 0.1),
+    /** Behind sheets: bg at 60%. */
+    scrim: withAlpha(colors.bg, 0.6),
+    /** A token at 18%. */
+    tint: (token: ToneName) => withAlpha(tones[token], 0.18),
   };
 }
 

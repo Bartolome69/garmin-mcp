@@ -36,7 +36,7 @@ function easierProposal(s: PlanSession): Proposal {
 /** A proposal for the sample plan, or an Error saying why not. */
 export function sampleProposal(req: ProposalRequest, coach: boolean, today: string): Proposal {
   if (req.kind === 'life' || req.kind === 'trim') throw new Error(NEEDS_GARMIN);
-  const vm = samplePlanVM(today, false, false);
+  const vm = samplePlanVM(today, false);
   const day = vm.weeks.flatMap((w) => w.days).find((d) => d.date === today);
   const s = day?.sessions.find((x) => x.type !== 'rest' && !x.done) ?? null;
   if (!s) throw new Error('Nothing is planned today.');

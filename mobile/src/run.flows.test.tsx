@@ -17,7 +17,6 @@ import PlanIndex from './app/(tabs)/plan/index';
 import PlanLife from './app/(tabs)/plan/life';
 import PlanMove from './app/(tabs)/plan/move';
 import PlanNewWeek from './app/(tabs)/plan/new-week';
-import PlanNext from './app/(tabs)/plan/next';
 import PlanSession from './app/(tabs)/plan/session/[id]';
 import TodayLayout from './app/(tabs)/today/_layout';
 import TodayIndex from './app/(tabs)/today/index';
@@ -44,7 +43,7 @@ usePersonaWeek();
 
 function app(garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
   const Root = ({ children }: { children?: ReactNode }) => (
-    <ThemeProvider initial="dark">
+    <ThemeProvider>
       <FlagsProvider initial={flags}>
         <WatchProvider transport={garmin} store={memoryStore()} auto={false} pollEveryMs={0}>
           {children ?? <Stack screenOptions={{ headerShown: false }} />}
@@ -67,7 +66,6 @@ function app(garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
     '(tabs)/plan/life': PlanLife,
     '(tabs)/plan/move': PlanMove,
     '(tabs)/plan/new-week': PlanNewWeek,
-    '(tabs)/plan/next': PlanNext,
     '(tabs)/plan/run/[id]': PlanRun,
     '(tabs)/plan/session/[id]': PlanSession,
     '(tabs)/coach/index': CoachIndex,
@@ -88,9 +86,10 @@ describe('10. From Plan', () => {
     expect(run.getByTestId('verdict')).toHaveTextContent('Hit all four reps on target. The last one drifted 7 bpm higher.');
     expect(run.getByLabelText('Rep 1, 1 km, target 3:45–3:55, pace 3:52 per km, 156 bpm')).toBeTruthy();
     expect(run.getByText('Counts as done')).toBeTruthy();
-    // Share is in the body, once: not also in the header. Coach off: nothing of the Coach's.
+    // Share is the header's small icon (RunScreen), never a button in the body. Coach off: nothing of
+    // the Coach's, so no primary on the screen.
     expect(screen.queryByTestId('share')).toBeNull();
-    expect(run.getByTestId('button-Share this run')).toBeTruthy();
+    expect(run.queryByTestId('button-Share this run')).toBeNull();
     expect(screen.queryByTestId('coach-ask')).toBeNull();
   });
 });
@@ -99,7 +98,7 @@ describe('11. From Today', () => {
   it('a done day in the week strip opens its run; a planned day doesn\'t', async () => {
     await renderRouter(app(new FakeGarmin()), { initialUrl: '/today' });
     const today = within(await screen.findByTestId('today'));
-    expect(today.getByTestId('day-2026-11-28').props.accessibilityRole).toBeUndefined();
+    expect(today.getByTestId('day-2026-11-23').props.accessibilityRole).toBe('summary');
     expect(today.getByTestId('day-2026-11-26').props.accessibilityRole).toBe('button');
     await fireEvent.press(today.getByTestId('day-2026-11-26'));
     const run = within(await screen.findByTestId('run'));

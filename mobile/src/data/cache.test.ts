@@ -44,7 +44,7 @@ describe('the offline cache on the device\'s SQLite', () => {
 
   it('after sign-out the next runner sees nothing cached', async () => {
     const db = await migratedNodeDb();
-    const store = kvStore<{ km: number }>(db, 'plan:plain:free');
+    const store = kvStore<{ km: number }>(db, 'plan:plain');
     await store.save({ data: { km: 54 }, fetchedAt: 1 });
     await signOut(db);
     const { result } = await renderHook(() => useResource(async () => { throw new NotSignedIn(); }, store));

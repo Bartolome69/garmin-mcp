@@ -30,12 +30,12 @@ export function todayModule() {
 }
 
 export function planModule() {
-  const { PERSONA_PLAN, PERSONA_PLAN_COACH, PERSONA_PLAN_PLUS } = require('./plan');
+  const { PERSONA_PLAN, PERSONA_PLAN_COACH, PERSONA_PLAN_TREND } = require('./plan');
   return {
     ...(jest.requireActual('../../features/sample/planVM') as object),
-    samplePlanVM: (_today: string, coach: boolean, plus: boolean) => {
+    samplePlanVM: (_today: string, coach: boolean) => {
       const base = coach ? PERSONA_PLAN_COACH : PERSONA_PLAN;
-      return plus ? { ...base, trends: PERSONA_PLAN_PLUS.trends } : base;
+      return { ...base, trends: PERSONA_PLAN_TREND.trends };
     },
   };
 }

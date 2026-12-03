@@ -21,7 +21,6 @@ import PlanIndex from './app/(tabs)/plan/index';
 import PlanLife from './app/(tabs)/plan/life';
 import PlanMove from './app/(tabs)/plan/move';
 import PlanNewWeek from './app/(tabs)/plan/new-week';
-import PlanNext from './app/(tabs)/plan/next';
 import PlanSession from './app/(tabs)/plan/session/[id]';
 import TodayLayout from './app/(tabs)/today/_layout';
 import TodayIndex from './app/(tabs)/today/index';
@@ -50,7 +49,7 @@ function Probe() { queue = useWatch(); return null; }
 
 function app(garmin: FakeGarmin, clock?: () => number) {
   const Root = ({ children }: { children?: ReactNode }) => (
-    <ThemeProvider initial="dark">
+    <ThemeProvider>
       <FlagsProvider initial={DEFAULT_FLAGS}>
         <WatchProvider transport={garmin} store={memoryStore()} auto={false} pollEveryMs={0} clock={clock}>
           <Probe />
@@ -74,7 +73,6 @@ function app(garmin: FakeGarmin, clock?: () => number) {
     '(tabs)/plan/life': PlanLife,
     '(tabs)/plan/new-week': PlanNewWeek,
     '(tabs)/plan/move': PlanMove,
-    '(tabs)/plan/next': PlanNext,
     '(tabs)/plan/session/[id]': PlanSession,
     '(tabs)/coach/index': CoachIndex,
     '(tabs)/you/_layout': YouLayout,
@@ -98,6 +96,8 @@ describe('1. Today "Make it easier" → confirm → on your watch', () => {
   it('proposes the easier day, lists exactly what changes, sends it, and follows it to the watch', async () => {
     const g = garmin();
     await renderRouter(app(g), { initialUrl: '/today' });
+    // Not feeling 100% opens the other ways to spend the day; on a back-off day Make it easier is its primary.
+    await press('button-Not feeling 100%');
     await press('button-Make it easier');
 
     expect(await screen.findByTestId('diff-kicker')).toHaveTextContent('Make it easier · today');
@@ -272,6 +272,7 @@ describe('5. Each change of a send is said once', () => {
     await renderRouter(app(g), { initialUrl: '/today' });
     const a = said();
     try {
+      await press('button-Not feeling 100%');
       await press('button-Make it easier');
       await press('button-Review watch changes');
       await press('button-Confirm and send 1 change');

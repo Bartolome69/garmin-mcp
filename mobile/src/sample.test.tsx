@@ -12,7 +12,7 @@ import {
 import { localToday } from './data/today';
 import { pushToken } from './features/settings/push';
 import { todaySource } from './features/today/source';
-import { brandFills } from './testing/a11y';
+import { accentButtons, brandFills } from './testing/a11y';
 import { app, openScreen, SCREENS } from './testing/screens';
 
 afterEach(() => { setSampleDataForTests(null); setExpoGoForTests(null); setDevBuildForTests(null); });
@@ -76,11 +76,11 @@ describe('the "Sample data" label', () => {
     expect(screen.queryByTestId('button-Try onboarding')).toBeNull();
   });
 
-  it('You has no reconnect card for a provider the sample never lost, and so no brand fill', async () => {
+  it('You has no reconnect card for a provider the sample never lost, and so no primary fill', async () => {
     setSampleDataForTests(true);
     await openScreen(you);
     expect(screen.queryAllByTestId(/^trust-/)).toEqual([]);
-    expect(brandFills(screen.toJSON(), 'dark')).toBe(0);
+    expect(brandFills(screen.toJSON(), 'dark') + accentButtons(screen.toJSON(), 'dark')).toBe(0);
   });
 
   it('isn’t there with real data', async () => {

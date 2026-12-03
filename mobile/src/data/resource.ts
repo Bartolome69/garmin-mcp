@@ -34,10 +34,10 @@ export type Resource<T> = {
 };
 
 export type ResourceOptions = {
-  /** False until what the fetch depends on is known (Plus, say): nothing is read or fetched before then. */
+  /** False until what the fetch depends on is known (the database, say): nothing is read or fetched before then. */
   enabled?: boolean;
   /**
-   * Which variant of the data this is (Plan's "plan:plain:plus"). When it changes,
+   * Which variant of the data this is (Plan's "plan:coach" or "plan:plain"). When it changes,
    * that variant's cached copy replaces what's drawn, a fetch for the old one that
    * is still on its way is kept under the old variant only, and the new one is
    * asked for as soon as that fetch ends.
@@ -104,8 +104,8 @@ export function useResource<T>(fetcher: () => Promise<T>, store?: ResourceStore<
     }
   }, []);
 
-  // On mount, and when the store or variant changes (the database opening, Plus
-  // starting): the cached copy first, then the server.
+  // On mount, and when the store or variant changes (the database opening or the Coach
+  // switching): the cached copy first, then the server.
   useEffect(() => {
     if (!enabled) return;
     let live = true;

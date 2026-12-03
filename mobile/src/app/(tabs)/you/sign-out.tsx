@@ -1,5 +1,5 @@
 // Sign out, behind a confirm: the token and everything the phone keeps for the runner go
-// (features/settings/forget.ts); the device's appearance stays. Then the welcome, as on a
+// (features/settings/forget.ts). Then the welcome, as on a
 // new phone.
 import { useRouter } from 'expo-router';
 import { useState } from 'react';

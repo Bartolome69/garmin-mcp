@@ -16,7 +16,7 @@ import { Platform, StyleSheet } from 'react-native';
 
 import { a11yElements, all, headerTitle, locate, sharedNames, unnamed, words, type Node } from './testing/a11y';
 import { openScreen, SCREENS } from './testing/screens';
-import { colors } from './theme/tokens';
+import { colors } from './theme/calm';
 
 const CONTROL_ROLES = new Set(['button', 'link', 'radio', 'tab', 'checkbox', 'switch', 'adjustable', 'menuitem', 'textfield', 'tablist']);
 // Navigation chrome a screen reader meets before the title, as in the system's own modals.
@@ -57,9 +57,10 @@ describe(`focus order on ${Platform.OS}`, () => {
     expect(unnamed(els)).toEqual([]);
     expect(sharedNames(els)).toEqual([]);
 
-    // The primary action is focusable.
-    const brand = all(front).filter((n: Node) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors.dark.brand);
-    for (const b of brand) {
+    // The primary action (the accent button; a destructive confirm's red fill) is focusable.
+    const filled = (n: Node) => [colors.accent, colors.dangerFill].includes(StyleSheet.flatten(n.props?.style)?.backgroundColor);
+    const primaries = all(front).filter((n: Node) => n.props?.accessibilityRole === 'button' && filled(n));
+    for (const b of primaries) {
       const label = b.props.accessibilityLabel ?? words(b).join(' ').trim();
       expect(els.some((e) => e.label === label)).toBe(true);
     }
@@ -67,9 +68,9 @@ describe(`focus order on ${Platform.OS}`, () => {
     if (c.sheet) {
       // A native sheet: the system makes it modal for VoiceOver and TalkBack, and Escape / back closes it.
       expect(presentation(c.route)).toBe('formSheet');
-      // Something is drawn behind it (else the next check proves nothing), and it keeps no brand fill (it lost focus).
+      // Something is drawn behind it (else the next check proves nothing), and it keeps no accent or red fill (it lost focus).
       expect(behind.length).toBeGreaterThan(0);
-      expect(behind.flatMap((b) => all(b).filter((n: Node) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors.dark.brand))).toEqual([]);
+      expect(behind.flatMap((b) => all(b).filter((n: Node) => n.props?.accessibilityRole === 'button' && filled(n)))).toEqual([]);
     }
   });
 });

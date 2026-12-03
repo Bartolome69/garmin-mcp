@@ -49,6 +49,15 @@ export function finishTime(seconds: number): string {
   return `${Math.floor(total / 60)}:${pad(total % 60)}`;
 }
 
+const DAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "Tuesday 1 December": the day said in full (weekday, day, month), for a screen reader. */
+export function longDate(iso: string): string {
+  const { m, d } = parseDate(iso);
+  return `${DAYS_LONG[weekday(iso)]} ${d} ${MONTHS_LONG[m - 1]}`;
+}
+
 /** "Sun 25 Apr": a day with its own weekday, printed from the date and nothing else. */
 export function dayDate(iso: string): string {
   return `${DAYS[weekday(iso)]} ${shortDate(iso)}`;

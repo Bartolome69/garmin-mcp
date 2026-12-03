@@ -11,8 +11,9 @@ import { PINNED_TODAY } from '../../testing/sample';
 import { CASES } from '../onboarding/source';
 import { fixtureConnections } from '../connections/source';
 import { sampleImport, sampleReveal } from './onboarding';
-import { clearSamplePlan, onboardingPlan, samplePlan, sampleFill, setUpSamplePlan } from './plan';
-import { samplePlanVM } from './planVM';
+import { planModel, weekLabel, weekNumberOf } from '../plan/planModel';
+import { clearSamplePlan, onboardingPlan, sampleFlavour, sampleLength, samplePlan, sampleFill, setSampleFlavourForTests, setSampleLengthForTests, setUpSamplePlan, UNREAD_WEEKS, type SampleLength } from './plan';
+import { samplePlanVM, sampleShownWeek, sampleWeekReply } from './planVM';
 import { lastSundayOfApril, LONDON_DATES, sampleRace } from './race';
 import { rebase, weeksFrom } from './rebase';
 import { sampleRuns } from './runs';
@@ -63,6 +64,23 @@ describe('the sample race: London, on its real date and weekday', () => {
       expect(race.date.slice(5, 7)).toBe('04');
     }
   });
+  it('Saturday 24 April 2027 on request (`?race=sat`, fixture mode): the same race week, the Saturday printed, nothing else moved', () => {
+    const loc = globalThis as { location?: { search?: string } };
+    const was = loc.location;
+    try {
+      const sunday = samplePlanVM('2027-01-22', false);
+      loc.location = { search: '?race=sat' };
+      const race = sampleRace('2026-11-30');
+      expect(race.date).toBe('2027-04-24');
+      expect(dayDate(race.date)).toBe('Sat 24 Apr');
+      const saturday = samplePlanVM('2027-01-22', false);
+      expect(saturday.plan).toMatchObject({ raceDate: '2027-04-24', raceDay: 'Sat 24 Apr', weeks: sunday.plan!.weeks, raceWeek: sunday.plan!.raceWeek, peakWeek: sunday.plan!.peakWeek });
+      expect(saturday.plan!.calendar).toEqual(sunday.plan!.calendar);
+      // After race day it is next year's, as ever.
+      expect(sampleRace('2027-04-26').date).toBe('2028-04-30');
+    } finally { loc.location = was; }
+    expect(sampleRace('2026-11-30').date).toBe('2027-04-25');
+  });
   it('the last Sunday of April', () => {
     expect([2026, 2027, 2028, 2029, 2030].map(lastSundayOfApril)).toEqual(['2026-04-26', '2027-04-25', '2028-04-30', '2029-04-29', '2030-04-28']);
   });
@@ -106,7 +124,7 @@ describe.each(DAYS_TO_TRY)('the sample on %s', (day) => {
   });
 
   it('Plan is a window of weeks round this one, with Block and Trends from the same plan', () => {
-    const vm = samplePlanVM(day, true, true);
+    const vm = samplePlanVM(day, true);
     expect(vm.today).toBe(day);
     expect(vm.weeks.map((w) => w.start)).toEqual([-1, 0, 1, 2, 3].map((i) => addDays(mondayOf(day), 7 * i)));
     expect(vm.block!.raceDate).toBe(dayDate(s.raceDate!));
@@ -121,7 +139,7 @@ describe.each(DAYS_TO_TRY)('the sample on %s', (day) => {
   });
 
   it('holds no date from when the fixtures were made', () => {
-    const everything = JSON.stringify([sampleToday(day, true), samplePlanVM(day, true, true), sampleReveal({ kind: 'race', ...sampleRace(day) }, day, true),
+    const everything = JSON.stringify([sampleToday(day, true), samplePlanVM(day, true), sampleReveal({ kind: 'race', ...sampleRace(day) }, day, true),
       sampleImport(day), sampleRuns(day), fixtureConnections('ios', day), fixtureConnections('android', day)]);
     // A frozen persona day only turns up when the device is on it, or the plan genuinely reaches it.
     const dates = [...new Set(everything.match(/\d{4}-\d{2}-\d{2}/g))];
@@ -214,5 +232,149 @@ describe('the sample matches what the server\'s engines wrote (sample_plan.json,
     const times = fixture<{ seconds: number; text: string }[]>('times.json').cases;
     expect(times.length).toBeGreaterThan(20);
     for (const t of times) expect([t.seconds, finishTime(t.seconds)]).toEqual([t.seconds, t.text]);
+  });
+});
+
+describe.each([12, 20, 25, 26] as SampleLength[])('the sample as a %i-week plan (the fixture-mode switch)', (M) => {
+  const days = ['2026-11-30', '2027-01-22', '2027-04-22', '2027-04-26'];
+  const withLength = <T,>(f: () => T): T => { setSampleLengthForTests(M); try { return f(); } finally { setSampleLengthForTests(null); } };
+
+  it('has M weeks to the race\'s own week, phases covering 1 to M, the peak in Peak, Taper last, and the race week at M', () => {
+    for (const day of days) withLength(() => {
+      const p = samplePlan(day);
+      const s = p.summary;
+      expect(p.weeks).toHaveLength(M);
+      expect(s.weeks).toBe(M);
+      expect(p.weeks[M - 1].start).toBe(mondayOf(s.raceDate!));
+      expect(s.phases.map((ph) => ph.from)).toEqual([1, ...s.phases.slice(0, -1).map((ph) => ph.to + 1)]);
+      expect(s.phases[s.phases.length - 1]).toMatchObject({ name: 'Taper', to: M });
+      expect(s.raceWeek).toBe(M);
+      for (const ph of s.phases) expect(ph.starts).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      const m = planModel(s, day);
+      expect(m.covered).toBe(true);
+      expect(m.phases.find((ph) => ph.hasPeak)?.name).toBe('Peak');
+      expect(s.peakKm).toBe(Math.max(...p.weeks.filter((w) => w.phase === 'Peak').map((w) => Math.round(w.km))));
+      // A week's phase on the plan object is the week's own in the sample.
+      for (const w of p.weeks) expect(m.weekList[w.n - 1].phase).toBe(w.phase);
+    });
+  });
+
+  it('says the same week and phase on Week, Block and Today for the day, and the Week tab\'s titles are the plan model\'s', () => {
+    for (const day of days) withLength(() => {
+      const vm = samplePlanVM(day, false);
+      const s = vm.plan!;
+      const m = planModel(s, day);
+      expect(vm.weeks.map((w) => w.title)).toEqual(vm.weeks.map((w) => (weekNumberOf(m, w.start) ? weekLabel(m, weekNumberOf(m, w.start)) : w.start < s.start ? 'Before your plan' : 'After your plan')));
+      expect(vm.weeks.map((w) => w.number)).toEqual(vm.weeks.map((w) => weekNumberOf(m, w.start)));
+      expect(vm.block!.totalWeeks).toBe(M);
+      expect(vm.block!.phases.map((ph) => ph.name)).toEqual(s.phases.map((ph) => ph.name));
+      // A phase's focus is its one line of purpose, never its own name.
+      for (const ph of vm.block!.phases) expect(ph.focus).not.toBe(ph.name);
+      if (s.currentWeek) expect(sampleToday(day, false).kicker[1]).toBe(`Week ${s.currentWeek} of ${M}`);
+    });
+  });
+
+  it('rises from Base through Build to Peak and falls in Taper: a phase\'s weekly range is its own, not the peak\'s', () => {
+    withLength(() => {
+      const s = samplePlan('2027-01-22').summary;
+      const range = (name: string) => s.phases.find((ph) => ph.name === name)!;
+      const base = range('Base'), build = range('Build'), peak = range('Peak');
+      // Base starts lower than Peak and stops below the peak's own top; the three are not one range copied.
+      expect(base.kmLow!).toBeLessThan(peak.kmLow!);
+      expect(base.kmHigh!).toBeLessThanOrEqual(build.kmHigh!);
+      expect(build.kmHigh!).toBeLessThanOrEqual(peak.kmHigh!);
+      expect(new Set([base, build, peak].map((ph) => `${ph.kmLow}-${ph.kmHigh}`)).size).toBe(3);
+      // The Taper's range sits under the peak's.
+      expect(range('Taper').kmHigh!).toBeLessThan(peak.kmHigh!);
+    });
+  });
+
+  it('is read from the switch: the page\'s address or the build\'s variable, defaulting to 20', () => {
+    expect(sampleLength()).toBe(20);
+    withLength(() => expect(sampleLength()).toBe(M));
+  });
+});
+
+describe('the sample as a Garmin-led plan that names no phase (the fixture-mode switch ?plan=garmin)', () => {
+  const day = '2027-01-22';
+  const as = <T,>(f: 'garmin' | 'garmin-unread', weeks: SampleLength, run: () => T): T => {
+    setSampleFlavourForTests(f); setSampleLengthForTests(weeks);
+    try { return run(); } finally { setSampleFlavourForTests(null); setSampleLengthForTests(null); }
+  };
+
+  it('is the default plan unless asked', () => {
+    expect(sampleFlavour()).toBe('daash');
+    expect(samplePlan(day).summary.phases.length).toBeGreaterThan(0);
+    expect(samplePlan(day).summary.source).toBeUndefined();
+  });
+
+  it('has every week 1 to M, no phase, no peak, no prediction, a Garmin source, and every distance read', () => {
+    as('garmin', 25, () => {
+      const s = samplePlan(day).summary;
+      expect(s).toMatchObject({ id: 'garmin:LM', source: 'garmin', weeks: 25, phases: [], peakWeek: null, peakKm: null, predicted: null, target: null, raceWeek: 25 });
+      expect(s.calendar).toHaveLength(25);
+      expect(s.calendar!.every((w) => w.phase === null && w.km != null)).toBe(true);
+      const m = planModel(s, day);
+      expect(m.planSource).toBe('garmin');
+      expect(m.phases).toEqual([]);
+      expect(m.peakWeek).toBeNull();
+      const vm = samplePlanVM(day, false);
+      expect(vm.block!.phases).toEqual([]);
+      expect(vm.block!.peak).toBe('');
+      expect(vm.weeks.map((w) => w.title)).toEqual(['Week 11 of 25', 'Week 12 of 25', 'Week 13 of 25', 'Week 14 of 25', 'Week 15 of 25']);
+    });
+  });
+
+  it('with the last six weeks unread has no distance for them, and none claimed for the rest', () => {
+    as('garmin-unread', 25, () => {
+      const s = samplePlan(day).summary;
+      const km = s.calendar!.map((w) => w.km);
+      expect(km.slice(0, 25 - UNREAD_WEEKS).every((v) => v != null)).toBe(true);
+      expect(km.slice(25 - UNREAD_WEEKS)).toEqual(Array(UNREAD_WEEKS).fill(null));
+      expect(planModel(s, day).weekList.slice(-UNREAD_WEEKS).every((w) => w.km === null)).toBe(true);
+    });
+  });
+});
+
+describe('weeks fetched on demand for the sample (GET /plan/week)', () => {
+  const day = '2027-01-22';
+  const first = (n: number) => addDays(samplePlan(day).start, 7 * (n - 1));
+
+  it('is the same week the window draws, for a week inside the window', () => {
+    const vm = samplePlanVM(day, false);
+    const reply = sampleWeekReply(day, false, vm.weeks[2].start, 1);
+    expect(reply.requested).toEqual([vm.weeks[2].start]);
+    expect(reply.weeks[0]).toEqual({ ...vm.weeks[2], status: 'ok' });
+    expect(reply.currentWeek).toBe(vm.currentWeek);
+  });
+
+  it('gives up to four consecutive weeks from the Monday of any day, week 19 with its own sessions', () => {
+    const reply = sampleWeekReply(day, false, addDays(first(19), 3), 9);
+    expect(reply.requested).toEqual([0, 1, 2, 3].map((i) => addDays(first(19), 7 * i)));
+    expect(reply.weeks.map((w) => w.status)).toEqual(['ok', 'ok', 'outside_plan', 'outside_plan']);
+    expect(reply.weeks[0].number).toBe(19);
+    expect(reply.weeks[0].days).toHaveLength(7);
+    expect(reply.weeks[0].title).toBe('Week 19 of 20 · Taper');
+    expect(reply.weeks[0].days.flatMap((d) => d.sessions).some((s) => s.type !== 'rest')).toBe(true);
+  });
+
+  it('a week before the plan and after the race are honest empty weeks with no days', () => {
+    const before = sampleWeekReply(day, false, addDays(first(1), -7), 1).weeks[0];
+    expect(before).toMatchObject({ status: 'outside_plan', days: [], summary: '', title: 'Before your plan', number: 0 });
+    const after = sampleWeekReply(day, false, addDays(first(20), 7), 1).weeks[0];
+    expect(after).toMatchObject({ status: 'outside_plan', days: [], title: 'After your plan' });
+  });
+
+  it('opens on a week asked for in the page\'s address (fixture mode), inside the plan only', () => {
+    const vm = samplePlanVM(day, false);
+    expect(sampleShownWeek(vm)).toBeNull();
+    const loc = globalThis as { location?: { search?: string } };
+    const was = loc.location;
+    try {
+      loc.location = { search: '?week=19' };
+      expect(sampleShownWeek(vm)).toBe(first(19));
+      loc.location = { search: '?week=99' };
+      expect(sampleShownWeek(vm)).toBeNull();
+    } finally { loc.location = was; }
   });
 });

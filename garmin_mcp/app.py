@@ -33,6 +33,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 
 from . import analysis, units, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, run_detail, store, training_plan
+from .domain import plan_frame
 from . import plan as plan_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -82,12 +83,8 @@ def _type(key: str | None) -> dict[str, str]:
     return {"type": key or "run", "type_label": label, "colour": colour}
 
 
-def _day_of(value: Any) -> date | None:
-    """A date from Garmin's date or date-and-time text, or None."""
-    try:
-        return date.fromisoformat(str(value)[:10]) if value else None
-    except ValueError:
-        return None
+# A date from Garmin's date or date-and-time text, or None: the first ten characters, no time zone applied.
+_day_of = plan_frame.race_day
 
 
 def _on_day(value: Any) -> str:
@@ -920,50 +917,11 @@ async def _ride_payload(activity_id: int, activity: Mapping[str, Any] | None, la
 CLOSE_TO_PLAN = 0.85
 
 
-def _season(plan: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The whole plan to race day: the block running now and the one after it, counted as one.
-
-    A long build is often two blocks (a base block, then the build to the
-    race), and the person thinks of it as one plan. Week numbers, the block
-    chart and its phases run from the first block's start to the goal race.
-    """
-    current = plan.get("current_plan") or plan.get("upcoming_plan")
-    first = _day_of((current or {}).get("starts"))
-    if not first:
-        return None
-    following = plan.get("upcoming_plan") if plan.get("current_plan") else None
-    goal = _goal_race(plan)
-    last = max(d for d in (_day_of(current.get("ends")), _day_of((following or {}).get("ends")),
-                           _day_of((goal or {}).get("date")), first) if d)
-    first_monday = first - timedelta(days=first.weekday())
-    total = ((last - timedelta(days=last.weekday())) - first_monday).days // 7 + 1
-    return {"first": first, "first_monday": first_monday, "last": last, "total": total, "goal": goal,
-            "blocks": [b for b in (current, following) if b]}
-
-
-def _goal_race(plan: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The race the whole plan builds to: the goal among its races, or the next block's.
-
-    The plan answer lists the races of the block running now; a marathon at
-    the end of the block after it is only in that block's milestones.
-    """
-    goal = next((r for r in plan.get("races") or [] if r.get("tier") == "goal"), None)
-    if goal:
-        return goal
-    for block in (plan.get("upcoming_plan"), plan.get("current_plan")):
-        marked = [m for m in (block or {}).get("milestones") or [] if m.get("date")]
-        found = next((m for m in marked if m.get("tier") == "goal"), None) or (max(marked, key=lambda m: m["date"]) if marked else None)
-        if found:
-            return {"name": found.get("label"), "date": found["date"], "tier": "goal", "target": found.get("target")}
-    return None
-
-
-def _season_week(season: Mapping[str, Any] | None, monday: date) -> int | None:
-    """A week's number in the whole plan, counted from its first Monday."""
-    if not season:
-        return None
-    n = (monday - season["first_monday"]).days // 7 + 1
-    return n if 1 <= n <= season["total"] else None
+# The season, its goal race and a week's number in it are worked out in domain/plan_frame.py, the one
+# place every surface reads; these names stay for the pages here.
+_season = plan_frame.season_of
+_goal_race = plan_frame._goal_race
+_season_week = plan_frame.season_week
 
 
 async def _season_weeks(plan: Mapping[str, Any], season: Mapping[str, Any] | None) -> dict[str, dict[str, Any]]:
@@ -1114,6 +1072,7 @@ def _row(s: Mapping[str, Any], today: date, next_id: Any, extra: Mapping[str, An
 
 
 def _km(value: Any) -> str:
+    # TODO(miles): a miles setting is later; today every distance is km (see docs/native-app/OPEN_QUESTIONS.md).
     return f"{round(float(value), 1):g}"
 
 
@@ -1253,7 +1212,10 @@ def _week_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]], 
     sessions = week.get("sessions") or []
     nxt = _next(plan, today)
     n = _season_week(season, monday)
-    phase = _week_phase(week)
+    # The week's phase is the plan frame's (the same the native app and the Coach say), what its
+    # sessions carry only where the frame has none.
+    framed = plan_frame.from_garmin(plan, season) if season else None
+    phase = (framed.phase_of(monday) if framed else None) or _week_phase(week)
     days = []
     # Nov 27 (matching version 2): a session counted by a run on another day of
     # this week shows on the day it was run, saying where it moved from; one
@@ -1356,11 +1318,13 @@ def _block_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]],
         return None
     this_monday = today - timedelta(days=today.weekday())
     bars, phase = [], None
+    framed = plan_frame.from_garmin(plan, season)
     for n in range(1, season["total"] + 1):
         monday = season["first_monday"] + timedelta(weeks=n - 1)
         w = weeks.get(monday.isoformat()) or {}
-        # A week with no sessions (a rest week, a week not read) stays in the phase before it.
-        phase = _week_phase(w) or phase
+        # A week's phase is the plan frame's (the same the native app and the Coach say); a week with no
+        # sessions (a rest week, a week not read) stays in the phase before it.
+        phase = (framed.phase_of(monday) if framed else None) or _week_phase(w) or phase
         bars.append({"n": n, "starts": monday.isoformat(), "planned": round(w.get("planned_km") or 0, 1),
                      "run": round(w.get("run_km") or 0, 1), "current": monday == this_monday,
                      "past": monday < this_monday, "cutback": w.get("cutback") or None, "phase": phase})
@@ -2625,7 +2589,8 @@ def _safe(handler):
             _track("app_failed", {"screen": screen, "layout": _layout(request)})
             return _json({"error": "Daash couldn't load this just now. Try again in a moment."}, 500)
         # A screen fetched ahead of a tap (the app warms the other tabs) isn't one opened.
-        polled = request.url.path.endswith(("/build/send", "/race-prompt")) or "/not100/" in request.url.path
+        # /plan/week is a week swiped to, or fetched for the one beside it: Plan was opened once, by /plan.
+        polled = request.url.path.endswith(("/build/send", "/race-prompt", "/plan/week")) or "/not100/" in request.url.path
         if request.method == "GET" and request.headers.get("x-daash-ahead") != "1" and not polled:
             # How long the screen waited for Daash, and on its own thread: the
             # account lookups are reads a screen shouldn't wait for.

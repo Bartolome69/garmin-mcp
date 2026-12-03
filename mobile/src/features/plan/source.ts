@@ -1,20 +1,48 @@
 import { getJson } from '../../api/client';
+import { ApiError, Offline, SERVER_TROUBLE } from '../../api/errors';
 import { sampleData } from '../../data/sample';
 import { localToday } from '../../data/today';
-import { samplePlanVM } from '../sample/planVM';
+import { sampleWeekReply, samplePlanVM } from '../sample/planVM';
 import type { PlanVM } from './model';
+import type { WeekFetcher } from './useWeeks';
 
 /**
  * Plan from the server: a window of weeks around this one, the block and the
  * trends, each session with its steps so the detail opens offline: GET /app/api/v1/plan
- * (?coach=1, ?plus=1), built from garmin_mcp/domain/ (docs/native-app/API_INVENTORY.md).
+ * (?coach=1&plus=1), built from garmin_mcp/domain/ (docs/native-app/API_INVENTORY.md).
  * With sample data (data/sample.ts) it is the sample plan, dated from the device; with a token
  * it is the server's answer or the error.
  */
-export function planSource(coach: boolean, plus: boolean): () => Promise<PlanVM> {
+export function planSource(coach: boolean): () => Promise<PlanVM> {
   return async () => {
-    if (sampleData()) return samplePlanVM(localToday(), coach, plus);
-    const q = [coach ? 'coach=1' : '', plus ? 'plus=1' : ''].filter(Boolean).join('&');
-    return getJson<PlanVM>(`/app/api/v1/plan${q ? `?${q}` : ''}`);
+    if (sampleData()) return samplePlanVM(localToday(), coach);
+    // Everything is free: the full payload, with the prediction trend, is always asked for (the server's own flag is `plus`).
+    return getJson<PlanVM>(`/app/api/v1/plan?${coach ? 'coach=1&' : ''}plus=1`);
+  };
+}
+
+/** A week asked for gives up after this long, so a skeleton is never held for the client's default 15 seconds a try. */
+export const WEEK_TIMEOUT_MS = 8000;
+
+/**
+ * Weeks outside the window, on demand: GET /app/api/v1/plan/week?start=YYYY-MM-DD&count=n (&coach=1): the Monday of `start`
+ * and the `count` weeks from it, each a week of the plan as /plan draws it (docs/native-app/API_INVENTORY.md). An older
+ * server has no such route and answers 404, which the Week tab says honestly. With sample data it is the sample plan's own
+ * weeks; its fixture-mode switches (`?weekdelay=ms`, `?weekfail=1`, `?weekold=1`, `?weekoffline=1`) are for the browser
+ * checks of the loading, error, unavailable and offline pages, and real data never reads them.
+ */
+export function weekSource(coach: boolean): WeekFetcher {
+  return async (start, count) => {
+    if (sampleData()) {
+      const query = new URLSearchParams((globalThis as { location?: { search?: string } }).location?.search ?? '');
+      const delay = Number(query.get('weekdelay') ?? 0);
+      if (delay > 0) await new Promise((r) => setTimeout(r, delay));
+      if (query.get('weekoffline')) throw new Offline();
+      if (query.get('weekold')) throw new ApiError('Not found', 404, false);
+      if (query.get('weekfail')) throw new ApiError(SERVER_TROUBLE, 500, true);
+      return sampleWeekReply(localToday(), coach, start, count);
+    }
+    const q = `start=${start}&count=${count}${coach ? '&coach=1' : ''}`;
+    return getJson(`/app/api/v1/plan/week?${q}`, { timeoutMs: WEEK_TIMEOUT_MS, tries: 2 });
   };
 }

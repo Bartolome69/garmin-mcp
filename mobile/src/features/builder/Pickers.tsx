@@ -2,8 +2,8 @@
 // that says what it holds ("5 ×", "1 km", "Threshold" with the pace under it); tapping it opens
 // one inline panel under its row, with a stepper or a short list. No modal and no extra route,
 // so it works the same in Try it, behind the confirm sheet, and on the web build. Every control
-// is named, at least MIN_TOUCH, and wraps at 200% text. Never red: the screen's one brand fill is
-// Save and send (or Create free account).
+// is named, at least MIN_TOUCH, and wraps at 200% text. Never red: the screen's one accent fill is
+// Save and send (or Create account).
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -13,6 +13,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { Text } from '../../ui/Text';
+import { layout } from '../../theme/calm';
 import {
   convertLength, CUSTOM_PACE, HR, lengthWords, OPTIONS, REPS, stepLength, targetKind, type EditorTarget, type Length, type RecoveryHow, type Role,
 } from './editor';
@@ -29,15 +30,15 @@ export function Chip({ id, name, label, sub, open, onPress, tone = 'text' }: {
   onPress: () => void;
   tone?: 'text' | 'muted';
 }) {
-  const { colors } = useTheme();
+  const { colors, derived } = useTheme();
   return (
     <Pressable testID={`chip-${id}`} accessibilityRole="button" accessibilityLabel={`${name}: ${label}${sub ? `, ${sub.replace('–', ' to ').replace(' /km', ' per km')}` : ''}`}
       accessibilityState={{ expanded: open }} accessibilityHint={open ? 'Closes the picker' : 'Opens the picker'}
       onPress={onPress} style={{ minHeight: MIN_TOUCH, justifyContent: 'center' }}>
       <View style={{ minHeight: 36, paddingHorizontal: 14, paddingVertical: 4, borderRadius: 18, justifyContent: 'center',
-        backgroundColor: open ? colors.button : colors.sunken, borderWidth: 1, borderColor: open ? colors.text : colors.muted }}>
-        <Text variant="subhead" tone={tone} style={{ fontWeight: '600' }} numeric>{label}</Text>
-        {sub ? <Text variant="caption" tone="muted" numeric>{sub}</Text> : null}
+        backgroundColor: open ? colors.line : derived.band, borderWidth: 1, borderColor: open ? colors.text : colors.muted }}>
+        <Text variant="t15" tone={tone} style={{ fontWeight: '600' }} numeric>{label}</Text>
+        {sub ? <Text variant="t12" tone="muted" numeric>{sub}</Text> : null}
       </View>
     </Pressable>
   );
@@ -51,16 +52,16 @@ export function Choice({ label, on, onPress, testID, hint, name }: { label: stri
       onPress={onPress} style={{ minHeight: MIN_TOUCH, justifyContent: 'center' }}>
       <View style={{ minHeight: 32, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center',
         backgroundColor: on ? colors.text : 'transparent', borderWidth: 1, borderColor: on ? colors.text : colors.muted }}>
-        <Text variant="subhead" tone={on ? 'bg' : 'text'} style={{ fontWeight: '600' }} numeric>{label}</Text>
+        <Text variant="t15" tone={on ? 'bg' : 'text'} style={{ fontWeight: '600' }} numeric>{label}</Text>
       </View>
     </Pressable>
   );
 }
 
 export function Panel({ testID, children, label }: { testID: string; children: ReactNode; label: string }) {
-  const { colors } = useTheme();
+  const { derived } = useTheme();
   return (
-    <View testID={testID} accessibilityLabel={label} style={{ gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.sunken }}>
+    <View testID={testID} accessibilityLabel={label} style={{ gap: 12, padding: 16, borderRadius: layout.cardRadius, backgroundColor: derived.band }}>
       {children}
     </View>
   );
@@ -71,7 +72,7 @@ function Round({ id, label, icon, onPress, disabled }: { id: string; label: stri
   return (
     <Pressable testID={id} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
       style={{ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, borderRadius: MIN_TOUCH / 2, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: colors.button, opacity: disabled ? 0.4 : 1 }}>
+        backgroundColor: colors.line, opacity: disabled ? 0.4 : 1 }}>
       <Icon name={icon} />
     </Pressable>
   );
@@ -86,11 +87,11 @@ export function Stepper({ id, value, less, more, onLess, onMore, canLess = true,
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Round id={`${id}-less`} label={less} icon="remove" onPress={onLess} disabled={!canLess} />
         <View style={{ flex: 1, minHeight: MIN_TOUCH, justifyContent: 'center', alignItems: 'center' }}>
-          <Text testID={`${id}-value`} variant="headline" numeric accessibilityLiveRegion="polite">{value}</Text>
+          <Text testID={`${id}-value`} variant="t15" weight="semibold" numeric accessibilityLiveRegion="polite">{value}</Text>
         </View>
         <Round id={`${id}-more`} label={more} icon="add" onPress={onMore} disabled={!canMore} />
       </View>
-      {caption ? <Text variant="footnote" tone="muted">{caption}</Text> : null}
+      {caption ? <Text variant="t12" tone="muted">{caption}</Text> : null}
     </View>
   );
 }
@@ -141,7 +142,7 @@ export function RecoveryPicker({ length, how, reps, paceSecondsPerKm, onLength, 
   if (!length) {
     return (
       <Panel testID="picker-recovery" label="Recovery">
-        <Text variant="footnote" tone="muted">No recovery after the rep.</Text>
+        <Text variant="t12" tone="muted">No recovery after the rep.</Text>
         <Button label="Add recovery" small onPress={onOn} style={{ alignSelf: 'flex-start' }} />
       </Panel>
     );
@@ -169,8 +170,8 @@ export function TargetPicker({ id, noun, target, found, onChange }: { id: string
     <Pressable key={rowId} testID={`${id}-${rowId}`} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={name} onPress={onPress}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TOUCH, paddingVertical: 6 }}>
       <View style={{ flex: 1 }}>
-        <Text variant="subhead" style={{ fontWeight: '600' }}>{title}</Text>
-        {under ? <Text variant="footnote" tone="muted" numeric>{under}</Text> : null}
+        <Text variant="t15" style={{ fontWeight: '600' }}>{title}</Text>
+        {under ? <Text variant="t12" tone="muted" numeric>{under}</Text> : null}
       </View>
       <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? colors.text : colors.muted, backgroundColor: on ? colors.text : 'transparent',
         alignItems: 'center', justifyContent: 'center' }}>
@@ -221,7 +222,7 @@ export function TargetPicker({ id, noun, target, found, onChange }: { id: string
         ) : null}
         {row('feel', 'By feel', 'no alert on the watch', target.kind === 'feel', () => onChange(targetKind(target, 'feel', found)), 'By feel, no alert on the watch')}
       </View>
-      {target.kind === 'effort' ? <Text variant="footnote" tone="muted">A range under 10 seconds goes to the watch as its middle, 5 seconds either side.</Text> : null}
+      {target.kind === 'effort' ? <Text variant="t12" tone="muted">A range under 10 seconds goes to the watch as its middle, 5 seconds either side.</Text> : null}
     </Panel>
   );
 }

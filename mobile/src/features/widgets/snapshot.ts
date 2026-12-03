@@ -1,14 +1,15 @@
 // What the home and lock screen widgets draw (build prompt, section 5.15), built
 // from the phone's cached Today, the watch queue's state and the cached plan. Pure:
 // no React, no clock of its own. The native widgets read this snapshot from shared
-// storage and draw it; they never ask the server. Widgets are Plus: for Free the
-// snapshot carries the Plus message instead of data. Never a blank: with nothing
+// storage and draw it; they never ask the server. Never a blank: with nothing
 // cached it says to open Daash, and when the data is old it says when it's from.
 import { STALE_AFTER_MS } from '../../data/freshness';
 import type { BlockVM } from '../plan/model';
+import { planModel, weekLabel } from '../plan/planModel';
 import type { Decision, SessionType, TodayVM, WatchState } from '../today/model';
 
-export const SNAPSHOT_VERSION = 1;
+// 2: the `locked` field (Plus) is gone; every runner's widgets draw data.
+export const SNAPSHOT_VERSION = 2;
 
 export type WidgetDay = { letter: string; day: number; type: SessionType; label: string; today: boolean; done: boolean };
 
@@ -19,9 +20,7 @@ export type WidgetSnapshot = {
   dataAt: number | null;
   /** "Updated 07:02", "Updated yesterday", "Updated 26 Nov" once the data is old; null while fresh. */
   updated: string | null;
-  /** Free: the widget shows the Plus message, no data. */
-  locked: boolean;
-  /** What a widget says instead of data (locked, or nothing cached yet). Never empty when there's no data. */
+  /** What a widget says instead of data (nothing cached yet). Never empty when there's no data. */
   message: string | null;
   readiness: { score: number | null; word: string; decision: Decision } | null;
   session: { type: SessionType; typeLabel: string; line: string; title: string; watch: string; watchState: WatchState } | null;
@@ -30,9 +29,6 @@ export type WidgetSnapshot = {
   lock: { circular: { score: number | null; word: string } | null; rectangular: { line1: string; line2: string } | null };
 };
 
-export const LOCKED_MESSAGE = 'Widgets come with Daash Plus. Open Daash to try it free.';
-/** Free after a free week or Plus has run out: the store won't offer the free week again. */
-export const LOCKED_USED_MESSAGE = 'Widgets come with Daash Plus. Open Daash to see Plus.';
 export const EMPTY_MESSAGE = 'Open Daash to load today.';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -84,17 +80,13 @@ export function buildSnapshot(input: {
   today: { data: TodayVM; fetchedAt: number } | null;
   /** The cached plan's block, for the phase in the week title. Optional. */
   block?: BlockVM | null;
-  plus: boolean;
-  /** Free, and the free week (or Plus) already used: no "try it free". */
-  trialUsed?: boolean;
   now: number;
 }): WidgetSnapshot {
-  const { today, block, plus, trialUsed = false, now } = input;
+  const { today, block, now } = input;
   const base: WidgetSnapshot = {
-    v: SNAPSHOT_VERSION, writtenAt: now, dataAt: today?.fetchedAt ?? null, updated: null, locked: !plus, message: null,
+    v: SNAPSHOT_VERSION, writtenAt: now, dataAt: today?.fetchedAt ?? null, updated: null, message: null,
     readiness: null, session: null, countdown: null, week: null, lock: { circular: null, rectangular: null },
   };
-  if (!plus) return { ...base, dataAt: null, message: trialUsed ? LOCKED_USED_MESSAGE : LOCKED_MESSAGE };
   if (!today) return { ...base, message: EMPTY_MESSAGE };
 
   const vm = today.data;
@@ -119,10 +111,14 @@ export function buildSnapshot(input: {
     ? (race.date >= localDate(now) ? { race: race.name, days: daysBetween(localDate(now), race.date), date: dayLabel(race.date), raceDay: race.date } : null)
     : m ? { race: m[1], days: Math.max(0, Number(m[2]) - gap), date: '', raceDay: '' } : null;
 
+  // This week's title, from the plan model when Today carries the plan in one object (the same "Week 7 of 20 · Build" as
+  // the Week tab and Block). An older server's Today has none: then its kicker's "Week 7 of 21" and the cached block's phase.
+  const model = vm.plan ? planModel(vm.plan, localDate(now)) : null;
+  const modelTitle = model && model.currentWeek > 0 ? weekLabel(model, model.currentWeek) : null;
   const weekPhrase = vm.kicker.find((k) => /^Week \d+ of \d+$/.test(k.replace(/ /g, ' ')))?.replace(/ /g, ' ') ?? null;
   const phase = block?.phases.find((p) => block.currentWeek >= p.from && block.currentWeek <= p.to)?.name ?? null;
   const week = vm.week.days.length ? {
-    title: [weekPhrase, phase].filter(Boolean).join(' · ') || 'This week',
+    title: modelTitle ?? ([weekPhrase, phase].filter(Boolean).join(' · ') || 'This week'),
     summary: `This week · ${vm.week.doneKm} of ${vm.week.plannedKm} km`,
     days: vm.week.days.map((d) => ({ letter: d.letter, day: d.day, type: d.type, label: d.label, today: d.date === localDate(now), done: d.status === 'done' || d.status === 'rest_done' })),
   } : null;

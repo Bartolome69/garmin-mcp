@@ -12,7 +12,7 @@ yet. What's checked in Jest is what the screen reader *should* find:
 
 Run each flow on an iPhone with VoiceOver and an Android phone with TalkBack, at the
 default text size and again at the largest size (Settings → Accessibility → Larger Text /
-Font size), in light and dark. Swipe right (next) through each screen from the top unless a
+Font size), in dark (the app's only look). Swipe right (next) through each screen from the top unless a
 step says otherwise. Use sample data (Expo Go, or `EXPO_PUBLIC_DAASH_FIXTURE=1`; see
 `EXPO_GO.md`): the numbers below are the London persona's. The sample is dated from the
 phone's own day, so every date, weekday, week number and count of days below is *read from
@@ -27,7 +27,8 @@ are left out below unless they matter.
 
 ## 0. Every screen
 
-- The tab bar: *"Today, tab, 1 of 3"* (4 with the Coach on). The selected tab says
+- The tab bar: *"Today, tab, 1 of 4"* (Today, Plan, Progress, You; 5 with the Coach on,
+  which sits before You). The selected tab says
   *"selected"*. With the keyboard up the tab bar is hidden and can't be reached.
 - The first thing on each screen is its title or what it is, never a button (a modal's
   *"Close"* first is the system's pattern).
@@ -54,8 +55,11 @@ are left out below unless they matter.
    structure once, as one image (*"Session structure:
    Warm-up 15 min, 3 × 2 km · 2 min jog, Cool 10"*; the words drawn under the bar aren't read
    again), *"This week"*, *"N of N km · 11 active weeks"*, and the week strip, Monday to Sunday
-   (*"Easy, <day>, done"* … *"<type>, <day>, planned, today"* … *"Long run, <day>,
-   planned"*).
+   (*"Tuesday 1 December, Easy, done"* … *"<weekday D month>, <type>, planned, today"* …
+   *"<weekday D month>, rest day"*). Each day is one element: a done day and a planned day are
+   buttons (a run's detail, or the planned session), a rest day is read but is not a button.
+   Between the session's type and its title there is one *"Share run"* button (the share icon),
+   quiet and not the primary.
 2. Double-tap *"Make it easier"*. The new week opens: *"New week"* (heading), what changes
    (each day as one element: *"FRI 27: 3 × 2 km at threshold, becomes Easy …"*), *"Rule used"*
    (heading) and the rule, then *"Review watch changes"*.
@@ -72,13 +76,26 @@ are left out below unless they matter.
 
 ## 2. Life happened → new week → confirm
 
-1. Plan: *"Plan"* (heading), *"Plan view, Week"* (the Week / Block / Trends control),
-   *"Week N · <phase>"* (heading; *"This week"* before week 1), *"Previous week"*, *"This
-   week"*, *"Next week"*, the week line, this week's seven days only (*"Mon <day>, Rest day,
+1. Plan: *"Plan"* (heading), *"Plan view, Week"* (the Week / Block control),
+   *"Week N of M · <phase>"* (heading; *"Before your plan"* before week 1, *"Week M of M ·
+   Race week"* in the last), *"Previous week"*, *"Next week"*, the days line (*"Next week ·
+   <range>"* on the next week, the range on any other), the progress row (*"N of M km"*, *"N of M
+   hard"*), *"This week"* (disabled,
+   on this week) or *"Back to this week"* (a button, on any other), this week's seven days only (*"Mon <day>, Rest day,
    Rest · Recovery, Done"* … *"Sun <day>, Long <N> km easy, …"*), *"Swipe for
    other weeks. Hold and drag a session to move it."*, then *"Life happened"* and *"New
    workout"* last. The weeks either side are drawn for swiping but not read; *"Next week"*
    brings the next one's days, under its own heading.
+   **Across the whole block (device check, round 2):** *"Next week"* from week 1 to the race week, 26 weeks
+   at most, and *"Next week"* is disabled on the last; *"Back to this week"* from any of them. A week
+   outside the five the plan sends is fetched as you reach it: the heading and the week line (*"<range> · <N>
+   km planned"*) come first and are right, *"Loading this week"* is read once while the days load, then the
+   days; a week that cannot be had says *"Couldn't load this week."* with *"Retry"*, *"You're offline. This week
+   isn't saved on your phone yet."* with *"Try again"*, or *"This week isn't available from this server
+   yet."* with no button. Check that the heading is announced once per week, that nothing is read from the
+   weeks off screen, and that no other week's days are ever read under the heading.
+   **Block for a plan that names no phase** (a Garmin-led plan): one row, *"Plan from Garmin Coach. Weeks 1
+   to N, <range>. ... This is your current phase."*, and no peak week.
 2. Double-tap *"Life happened"*. The sheet: *"What changed?"* (heading), the reasons as
    radio buttons, one *"selected"*: *"Not feeling 100%. Cold, tired, run down"*, *"Niggle or
    injury. Something hurts when you run"*, …; *"Since"*, *"Today"* (selected), *"Yesterday"*,
@@ -116,7 +133,7 @@ preview build there is no Debug row: You → *"Sign out"* ends on the welcome.)
 2. Goal (*"Step 1 of 3"*), paces (*"Step 2 of 3"*), result, then the reveal: *"Step 3 of 3 ·
    Your plan · N weeks"* (from next Monday to the race's week; 20 when the whole plan is still
    ahead), *"London Marathon, Sun <day> Apr"* (heading; the weekday is printed from the race's
-   own date, and London is a Sunday), *"Phases: Base N weeks, Build N weeks, Peak N weeks,
+   own date, a Saturday or a Sunday in London 2027), *"Phases: Base N weeks, Build N weeks, Peak N weeks,
    Taper N weeks"*, *"Predicted now, 3:20"*, *"Target, 3:15"*,
    *"Week 1"* (heading), each day as one element, then *"Send week 1 to my watch"*.
 3. Confirm sheet: *"5 changes on your watch"*, one line per session, *"Confirm and send 5
@@ -135,10 +152,9 @@ preview build there is no Debug row: You → *"Sign out"* ends on the welcome.)
 
 1. Coach: the header *"Coach"*, *"Search the conversation"*, *"Conversation options"*, then
    the thread from the top: day separators are headings (*"Today · 07:00"*), each question and
-   reply in order, source chips (*"Sources: Run · Garmin"*), charts as one summary
-   (*"Peak heart rate per rep: 164, 165, 166, 168, 168, 172 bpm."*), *"Helpful"* / *"Not
-   helpful"* (selected state said), then the prompt chips, the composer (*"Message the Coach"*,
-   *"8 left today"*) and *"Send"* (dimmed and said as unavailable when empty).
+   reply in order, source chips (*"Sources: Run · Garmin"*), *"Helpful"* / *"Not
+   helpful"* (selected state said), then the prompt chips, the composer (*"Message the Coach"*)
+   and *"Send"* (dimmed and said as unavailable when empty).
 2. Type a question and send. While it streams you should hear *"Reading your data"* /
    *"Writing"* (a live status), **not** every word as it arrives. When it finishes, the reply
    is announced once: *"The Coach: …"*. While it streams, *"Send"* is *"Stop"*: double-tap it
@@ -151,21 +167,7 @@ preview build there is no Debug row: You → *"Sign out"* ends on the welcome.)
    the keyboard brings the tab bar back. Rotate an Android tablet with the keyboard up: no gap
    and no overlap.
 
-## 7. Paywall → free week
-
-1. From a lock (*"See Plus"* on Trends) or You → *"Get Plus"*. The paywall: *"Close"*, *"Daash
-   Plus"*, *"See where your training is heading."* (heading), the preview (*"A preview of the
-   prediction trend and race-day projection"*), each Plus item as one element (*"Advanced plan
-   styles, More shapes for your training block, Coming in an update"*), *"Always free"*
-   (heading) and its items, *"Try Plus free for 7 days"*, *"Restore purchases"*.
-2. *"Try Plus free for 7 days"* opens the sheet: *"How your free week works"* (heading),
-   *"Today: Everything in Plus unlocks"*, *"Day 5: We remind you the trial is ending"*, *"Day
-   7: <store price> a month starts, unless you cancel"*, *"No payment due today. Cancel
-   anytime."*, *"Start free week"*, *"Not now"*.
-3. *"Start free week"* (the fake store in Expo Go): the sheet and paywall close and focus
-   lands back on the feature that was locked, now open.
-
-## 8. Milestone 14's device checks
+## 7. Milestone 14's device checks
 
 These can't be shown in Jest or on the web build (its tab bar and switch are other views).
 
@@ -174,15 +176,62 @@ These can't be shown in Jest or on the web build (its tab bar and switch are oth
 2. **The Coach switch (Android and iOS).** You → *"Coach"*: one element, *"Coach, switch,
    on"*. Double-tap: *"off"*, and the Coach tab goes. Without a screen reader, tap the row,
    then tap the switch itself: each tap toggles exactly once. Android: the on track is the
-   text colour and the thumb the background colour, in light and dark; iOS: the system
+   text colour and the thumb the background colour; iOS: the system
    green. Notifications' four switches behave the same.
-3. **The Coach's chips.** Signed in against the live server (five longer suggestions), at
-   the default and the largest text size: every chip is whole, a long one wraps inside its
-   chip, the chips keep to three rows over a conversation and scroll for the rest, and they
-   step aside while the keyboard is up.
-4. **Red.** On a back-off day Today has no red at all (*"Make it easier"* is grey-filled);
-   on any other day *"Go as planned"* is the one red button. Today's date in the week strip
-   and in Plan has no red ring or red text.
+3. **The Coach's chips.** On an empty conversation (New conversation, then confirm), at the
+   default and the largest text size: every chip is whole and a long one wraps inside its
+   chip. Chips show on an empty conversation only (calm restyle).
+4. **Red and orange.** Today has no red at all. Its one primary is *"See the session"*, in the
+   orange accent (red is for destructive actions only); *"Go as planned"* and *"Make it easier"*
+   are in the *"Not feeling 100%"* sheet, where on a back-off day *"Make it easier"* is the
+   sheet's one primary. Today's date in the week strip is an accent underline; in Plan it is a
+   white 2 pt outline, never red.
+
+## 8. The calm restyle (device checks)
+
+Each screen of the restyle, heard top to bottom (dark, sample data, Coach on unless said):
+
+1. **Today.** The caps line (*"<weekday> <day> · Week N of M · <phase>"*), the title, the
+   watch name. On an easy day after the morning run: *"Done today"* card, then its status in
+   words (*"On target"* or *"Slightly off, …"*), never colour alone. The next session card:
+   *"Next · <day>"*, the watch status, *"Share run"* (small icon, 44 pt target), the type, the
+   title, km and minutes, the workout bar (one element naming its steps), *"See the session"*,
+   *"Not feeling 100%"*, *"Move"*. Readiness is one card of three columns (each a button that
+   opens the readiness sheet, which now holds the coach line, *"Ask why"* and *"How it works"*).
+   *"This week"*, *"N of M km"*, the strip (done day opens the run, planned day the session,
+   rest days inert), the summary line.
+2. **Run detail.** Header (*"<when> · <TYPE>"*, the name), the status word over the verdict,
+   the stats card with *"Rep plan …"* and the Garmin credit, *"Planned and run"* (the rep chart
+   is one element: its words are the server's caption), the step table (each row's words say
+   on target, slow, quick or high heart rate; the legend is read once), Splits (closed, *"Show N
+   rows"*), *"What it shows"*, *"Counts as done"*, then *"Ask the coach"* (Coach on only). Share
+   is the header icon *"Share this run"*.
+3. **Session detail.** The type, title, structure bar (*"Session structure: …"*), Easier /
+   Harder, the coach note, *"Ask the coach"* (secondary), *"Send to watch"* (the one primary).
+4. **Plan · Week.** *"Plan"*, the segmented control (*"Week"*, *"Block"*: two tabs; Trends moved
+   to Progress), the week title (*"Week N of M · <phase>"*), the days line, previous / next
+   week, the progress row (*"N of M km"*, *"N of M hard"*), the drag hint, each day (weekday,
+   date, today said as *"today"*, the session, *"On your watch"* or its send state, the bar),
+   the Next week card on this week, then *"Ask the coach"* (Coach on) or *"New workout"*,
+   *"Life happened"* and *"Change or remove this plan"*. Long press still lifts a session; the
+   accessibility actions still move it.
+5. **Plan · Block.** The title (*"<race> · N weeks"*), the week line, the race day, the coach
+   line (a button with the Coach on). The weekly km chart is one adjustable element: its label
+   states every phase, the peak and race week; swipe up or down to move a week at a time, and
+   the panel below follows (*"Week N · <days>"*, km, sessions, *"Open week N"*). The phases
+   accordion is the readable list. The stats grid stacks into one column at large text.
+6. **Progress.** The caps line, *"Progress"*, the race estimate (collapsible; the goal bar is one
+   element stating the estimate, range and goal), the snapshot tiles, Fitness (Easy / Quality /
+   Long when the data exists), Weekly volume (one element stating each week's km), PBs and
+   firsts. There is no primary button on this screen.
+7. **Coach.** *"Pilot · only you can see this"*, *"Coach"*, *"New conversation"*, *"More"*. Replies
+   are plain text; your messages are bubbles; links under a reply (*"See the run"*, *"See the
+   session"*); thumbs are named. The composer: *"Ask about your training"*, then *"Send"* (said
+   as disabled until there are words; *"Stop"* while a reply streams).
+8. **You.** The name and *"On Daash since <month>"* (or *"You"* with no profile), the watch card
+   (*"Synced …"*, *"Refresh"* or *"Reconnect"*), Assistants (when the server sends any),
+   Training (units, week start, zones, threshold pace, goal race), then the row cards (Coach,
+   Connections, Runs, Settings, Privacy), *"Sign out"*.
 
 ## After the run
 

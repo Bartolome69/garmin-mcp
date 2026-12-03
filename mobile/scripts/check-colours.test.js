@@ -1,28 +1,61 @@
 const path = require('path');
 
-const { check, scanText, scanRed, SRC } = require('./check-colours');
+const { check, scanText, scanRed, scanAccent, scanButtons, SRC } = require('./check-colours');
+
+const at = (...p) => path.join(SRC, ...p);
 
 describe('token lint', () => {
-  it('finds no colour literal in the app', () => {
+  it('finds no colour literal, gradient, shadow or off-scale size in the app', () => {
     expect(check()).toEqual([]);
   });
-  // Milestone 14: red is the single primary action. The red tokens are named only in ui/Button and ui/Fab.
-  it('catches a red token named outside the primary action, but not in it, in comments or as a session type', () => {
+
+  // Red is for destructive actions only: the red tokens are named in ui/Button (its danger kind) and on the lines of the destructive labels.
+  it('catches a red token named outside the button, but not in it, in comments, or on a destructive label', () => {
     const text = [
-      '<Text tone="brandText">Clear memory</Text>',
-      'const ring = { borderColor: colors.brand };',
-      "const tone = failed ? 'brand' : 'muted';",
-      '<Text tone="race">Race</Text>',
-      'const bar = colors.race;',
-      "// brandText was today's ring before milestone 14",
-      "const TYPE = { race: 'race' }; const brand = focused; <Button brand={brand} />",
+      '<Text tone="danger">Delete</Text>',
+      'const ring = { borderColor: colors.dangerFill };',
+      "const tone = failed ? 'danger' : 'muted';",
+      '<Text tone="danger">Clear memory</Text>',
+      "// colors.danger was the brand red before the restyle",
+      "const sessionRace = sessionType.race; const danger = false;",
     ].join('\n');
-    expect(scanRed(text, path.join(SRC, 'features', 'x.tsx')).map((f) => [f.line, f.match])).toEqual([
-      [1, 'brandText'], [2, 'colors.brand'], [3, "'brand'"], [4, 'tone="race"'], [5, 'colors.race'],
+    expect(scanRed(text, at('features', 'x.tsx')).map((f) => [f.line, f.match])).toEqual([
+      [1, 'tone="danger"'], [2, 'colors.dangerFill'], [3, "'danger' :"],
     ]);
-    for (const allowed of [['ui', 'Button.tsx'], ['ui', 'Fab.tsx'], ['theme', 'tokens.ts'], ['testing', 'a11y.ts']]) {
-      expect(scanRed(text, path.join(SRC, ...allowed))).toEqual([]);
+    for (const allowed of [['ui', 'Button.tsx'], ['theme', 'calm.ts'], ['testing', 'a11y.ts']]) {
+      expect(scanRed(text, at(...allowed))).toEqual([]);
     }
+  });
+
+  it('catches the accent named outside the button, the strip and the chart files, but not a button kind or a comment', () => {
+    const text = [
+      '<Text tone="onAccent">New workout</Text>',
+      'const fill = { backgroundColor: colors.accent };',
+      '<Button kind="primary" label="New workout" />',
+      "// colors.accent is the chart's now dot",
+    ].join('\n');
+    expect(scanAccent(text, at('features', 'x.tsx')).map((f) => [f.line, f.match])).toEqual([[1, 'tone="onAccent"'], [2, 'colors.accent']]);
+    for (const allowed of [['ui', 'Button.tsx'], ['features', 'today', 'WeekStrip.tsx'], ['features', 'plan', 'WeeklyKmChart.tsx'],
+      ['features', 'progress', 'VolumeChart.tsx'], ['ui', 'chart', 'index.tsx'], ['theme', 'calm.ts'], ['testing', 'a11y.ts']]) {
+      expect(scanAccent(text, at(...allowed))).toEqual([]);
+    }
+  });
+
+  it('catches the retired accent and tonal kinds and a danger button that is not a destructive confirm', () => {
+    const text = [
+      '<Button label="Continue" kind="accent" onPress={go} />',
+      "<Button label=\"Go\" kind={x ? 'tonal' : 'secondary'} />",
+      '<Button label="Clear memory" kind="danger" onPress={clear} />',
+      '<Button label="Remove from watch" kind="danger" />',
+      '<Button label="Save and send" kind="danger" />',
+      '<Button label="Save and send" kind="primary" />',
+      '// kind="accent" was the old name',
+      "<Button label=\"Bad C\" kind={x ? 'danger' : 'secondary'} />",
+      "<Button label=\"Remove from watch\" kind={gone ? 'danger' : 'secondary'} />",
+    ].join('\n');
+    expect(scanButtons(text, at('features', 'x.tsx')).map((f) => [f.line, f.match])).toEqual([
+      [1, 'kind="accent"'], [2, "kind={x ? 'tonal'"], [5, 'kind="danger"'], [8, "kind={x ? 'danger'"],
+    ]);
   });
 
   it('catches hex, rgb, named and platform colours, but not comments', () => {
@@ -37,5 +70,26 @@ describe('token lint', () => {
     expect(found.map((f) => [f.line, f.rule])).toEqual([
       [1, 'hex colour'], [2, 'rgb/hsl colour'], [3, 'named colour'], [4, 'platform colour API'],
     ]);
+  });
+
+  it('catches a gradient, a shadow and an elevation', () => {
+    const found = scanText([
+      "import { LinearGradient } from 'expo-linear-gradient';",
+      "const a = { shadowColor: colors.text, shadowOpacity: 0.2 };",
+      'const b = { elevation: 6 };',
+      "const c = { boxShadow: '0 1px 2px rgba(0,0,0,.2)' };",
+      '// elevation: 6 in a comment is fine',
+      "const d = { elevationGain: 3, Elevation: 'x' };",
+    ].join('\n'), 'x.ts');
+    expect(found.map((f) => [f.line, f.rule]).filter(([, r]) => /gradient|shadow/.test(r))).toEqual([
+      [1, 'gradient (the design has none)'], [2, 'shadow or elevation (the design has none)'], [3, 'shadow or elevation (the design has none)'],
+      [4, 'shadow or elevation (the design has none)'],
+    ]);
+  });
+
+  it('allows only the four type sizes, the share image included (no exception since 3 Dec)', () => {
+    const text = ['const a = { fontSize: 15 };', 'const b = { fontSize: 17 };', '<SvgText fontSize={12} />', '<SvgText fontSize={10.5} />', 'const c = { fontSize: 28 };', 'const d = { fontSize: px(30) };'].join('\n');
+    expect(scanText(text, 'x.tsx').map((f) => [f.line, f.match])).toEqual([[2, 'fontSize: 17'], [4, 'fontSize={10.5']]);
+    expect(scanText(text, at('features', 'share', 'ShareCard.tsx')).map((f) => [f.line, f.match])).toEqual([[2, 'fontSize: 17'], [4, 'fontSize={10.5']]);
   });
 });

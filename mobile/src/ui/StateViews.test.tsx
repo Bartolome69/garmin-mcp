@@ -7,7 +7,7 @@ import { render, screen } from '@testing-library/react-native';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { FAILURE_WORDS, FailureBanner, LoadState } from './StateViews';
 
-const draw = (ui: React.ReactElement) => render(<ThemeProvider initial="dark">{ui}</ThemeProvider>);
+const draw = (ui: React.ReactElement) => render(<ThemeProvider>{ui}</ThemeProvider>);
 
 describe('the connection banner', () => {
   it('names the provider the server named', async () => {

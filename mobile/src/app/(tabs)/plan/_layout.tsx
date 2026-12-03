@@ -1,4 +1,4 @@
-// Plan's stack: the tab (a large title on iOS, the Material 3 app bar on Android),
+// Plan's stack: the tab (its own in-content title "Plan", no native header: design N05),
 // a session's detail, the Move sheet, the workout builder, and the steps that open from them.
 // Navigation uses the text colour, never brand.
 import { Stack } from 'expo-router';
@@ -21,9 +21,10 @@ export default function PlanLayout() {
         headerTitleStyle: { color: colors.text },
         contentStyle: { backgroundColor: colors.bg },
       }}>
-        <Stack.Screen name="index" options={{ title: 'Plan', headerLargeTitle: Platform.OS === 'ios', headerLargeTitleShadowVisible: false }} />
+        <Stack.Screen name="index" options={{ title: 'Plan', headerShown: false }} />
         <Stack.Screen name="session/[id]" options={{ title: '', headerBackTitle: 'Plan' }} />
-        {/* Tall and scrolling (the card, two choices, Share): a modal on iOS and a card on Android, as the plus screen is. */}
+        <Stack.Screen name="day" options={{ title: '', headerBackTitle: 'Plan' }} />
+        {/* Tall and scrolling (the card, two choices, Share): a modal on iOS and a card on Android. */}
         <Stack.Screen name="share" options={{ title: 'Share session', headerBackTitle: 'Plan', presentation: Platform.OS === 'ios' ? 'modal' : 'card' }} />
         <Stack.Screen name="move" options={{
           presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: 'fitToContents',
@@ -38,7 +39,6 @@ export default function PlanLayout() {
         <Stack.Screen name="new-week" options={{ title: 'New week', headerBackTitle: 'Plan' }} />
         <Stack.Screen name="builder" options={{ title: 'New workout', headerBackTitle: 'Plan' }} />
         <Stack.Screen name="run/[id]" options={{ title: '', headerBackTitle: 'Plan' }} />
-        <Stack.Screen name="next" options={{ title: '' }} />
       </Stack>
     </PlanProvider>
   );

@@ -21,7 +21,6 @@ import PlanIndex from './app/(tabs)/plan/index';
 import PlanLife from './app/(tabs)/plan/life';
 import PlanMove from './app/(tabs)/plan/move';
 import PlanNewWeek from './app/(tabs)/plan/new-week';
-import PlanNext from './app/(tabs)/plan/next';
 import PlanSession from './app/(tabs)/plan/session/[id]';
 import TodayLayout from './app/(tabs)/today/_layout';
 import TodayIndex from './app/(tabs)/today/index';
@@ -53,7 +52,7 @@ function Probe() { queue = useWatch(); return null; }
 
 function app(garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
   const Root = ({ children }: { children?: ReactNode }) => (
-    <ThemeProvider initial="dark">
+    <ThemeProvider>
       <FlagsProvider initial={flags}>
         <WatchProvider transport={garmin} store={memoryStore()} auto={false} pollEveryMs={0}>
           <Probe />
@@ -76,7 +75,6 @@ function app(garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
     '(tabs)/plan/life': PlanLife,
     '(tabs)/plan/move': PlanMove,
     '(tabs)/plan/new-week': PlanNewWeek,
-    '(tabs)/plan/next': PlanNext,
     '(tabs)/plan/session/[id]': PlanSession,
     '(tabs)/coach/index': CoachIndex,
     '(tabs)/you/_layout': YouLayout,
@@ -287,14 +285,14 @@ describe('9. Edit a planned session', () => {
 describe('10. Ask the Coach, and what is not here any more', () => {
   it('Coach on: a row that opens the Coach with a workout request started, not sent', async () => {
     await openBuilder(new FakeGarmin(), { ...DEFAULT_FLAGS, coach_enabled: true });
-    await press('button-Ask the Coach');
+    await press('button-Ask the coach');
     expect((await screen.findByTestId('composer')).props.value).toBe('Make me a workout: ');
   });
 
   it('Coach off: a line about the connector, and no button', async () => {
     await openBuilder(new FakeGarmin());
-    expect(builder().getByTestId('connector-note')).toHaveTextContent(/You can also make workouts in Claude or ChatGPT with the Daash connector\./);
-    expect(builder().queryByTestId('button-Ask the Coach')).toBeNull();
+    expect(builder().getByTestId('connector-note')).toHaveTextContent(/You can also make workouts in a chat assistant with the Daash connector\./);
+    expect(builder().queryByTestId('button-Ask the coach')).toBeNull();
   });
 
   it('no Easier or Harder, and no text field, anywhere in the editor', async () => {

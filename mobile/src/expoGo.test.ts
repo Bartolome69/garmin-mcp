@@ -17,10 +17,10 @@ const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const EXPO_GO: (string | RegExp)[] = [
   'expo', 'expo-asset', 'expo-constants', 'expo-crypto', 'expo-font', 'expo-linking', 'expo-notifications', 'expo-router',
   'expo-secure-store', 'expo-sharing', 'expo-splash-screen', 'expo-sqlite', 'expo-status-bar', 'expo-symbols', 'expo-system-ui',
-  'expo-updates', 'expo-web-browser', '@expo/metro-runtime', /^@expo-google-fonts\//,
+  'expo-updates', 'expo-web-browser', '@expo/metro-runtime',
   'react', 'react-dom', 'react-native', 'react-native-web',
   'react-native-svg', 'react-native-reanimated', 'react-native-worklets', 'react-native-gesture-handler',
-  'react-native-screens', 'react-native-safe-area-context', 'react-native-view-shot', '@react-native-segmented-control/segmented-control',
+  'react-native-screens', 'react-native-safe-area-context', 'react-native-view-shot',
 ];
 // Native modules the app's own code may ask for, always through requireOptionalNativeModule
 // with a fallback: the widget bridge (mobile/native/widgets, needs the App Store / Play build).
@@ -87,9 +87,9 @@ describe('Expo Go', () => {
     }
     expect(strict).toEqual([]);
     expect(optional).toEqual(Object.entries(OPTIONAL_NATIVE).map(([n, f]) => `${n} ${f}`));
-    // The bridge falls back to writing nowhere, and the store to its fake or the unavailable one: no purchase library.
+    // The bridge falls back to writing nowhere. There is no purchase library and no store module any more.
     expect(read('src/features/widgets/bridge.ts')).toMatch(/native \? new NativeWidgetBridge\(native\) : nothing/);
-    expect(read('src/features/plus/store.ts')).toMatch(/new FakeStore\(\) : new UnavailableStore\(\)/);
+    expect(fs.existsSync(path.join(ROOT, 'src/features/plus'))).toBe(false);
   });
 
   it('push tokens are asked for in one place, never in Expo Go (no remote push on Android there)', () => {

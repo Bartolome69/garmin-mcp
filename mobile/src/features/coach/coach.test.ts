@@ -15,14 +15,14 @@ import { forgetTokenCache } from '../../api/tokens';
 import { localToday } from '../../data/today';
 import { addDays } from '../../domain/format';
 import { sampleToday } from '../sample/today';
-import { CoachLimitReached, CoachUnavailable, readStream, serverCoachApi, type StreamResponse } from './api';
-import { coachWorkout as coachWorkoutOf, devThread, FakeCoach, HRV_CHART, readinessChoice, REP_HR_CHART, scriptFor, starters, travelWords } from './fake';
+import { CoachUnavailable, readStream, serverCoachApi, type StreamResponse } from './api';
+import { coachWorkout as coachWorkoutOf, devThread, FakeCoach, readinessChoice, scriptFor, starters, travelWords } from './fake';
 import REPLIES from '../../domain/replies.fixture.json';
 import { opensWithVerdict } from './lines';
 import { COACH_MESSAGES } from '../../testing/screens';
 import { PERSONA_PLAN_COACH } from '../../testing/persona/plan';
 import { PERSONA_TODAY_COACH } from '../../testing/persona/today';
-import { contextFrom, countSend, dayOf, filterByTag, limitFor, mergeThread, retain, searchThread, sentToday, tagKey, tagsOf, threadRows,
+import { contextFrom, dayOf, filterByTag, linkFor, mergeThread, retain, searchThread, tagKey, tagsOf, threadRows, withLinks,
   type CoachMessage, type ServerMessage } from './model';
 import { applyEvent, createSseParser, toEvent, type CoachEvent, type Turn } from './sse';
 import { itemWords, kindLabel, kindsFor, visibleItems, personaMemory } from './memory';
@@ -69,27 +69,17 @@ describe('the thread', () => {
     expect(tagsOf(thread)).toEqual([run]);
     expect(filterByTag(thread, tagKey(run)).map((m) => m.id)).toEqual(['1', '2']);
   });
-  it('the server’s words and statuses win; the phone keeps tags, charts and sources it saw, and unsent messages', () => {
-    const local = [msg('2', 'assistant', 'old words', NOW - H, { chart: HRV_CHART, sources: ['HRV · Garmin'] }),
+  it('the server’s words and statuses win; the phone keeps tags and sources it saw, and unsent messages', () => {
+    const local = [msg('2', 'assistant', 'old words', NOW - H, { sources: ['HRV · Garmin'] }),
       msg('local:1', 'user', 'never sent', NOW, { status: 'not_sent' })];
     const merged = mergeThread(local, [{ id: 2, role: 'assistant', text: 'Because your HRV dropped, you are tired.', status: 'done', feedback: 'up' },
       { id: 9, role: 'action', text: 'Move it', status: 'expired', tool: 'move_session' }, { id: 10, role: 'system', text: 'x', status: 'done' }]);
     expect(merged.map((m) => [m.id, m.status])).toEqual([['2', 'done'], ['9', 'expired'], ['local:1', 'not_sent']]);
-    expect(merged[0]).toMatchObject({ text: 'Because your HRV dropped, you are tired.', chart: HRV_CHART, sources: ['HRV · Garmin'], feedback: 'up', flags: ['cause'] });
+    expect(merged[0]).toMatchObject({ text: 'Because your HRV dropped, you are tired.', sources: ['HRV · Garmin'], feedback: 'up', flags: ['cause'] });
   });
 });
 
-describe('the daily limit', () => {
-  const sent = (n: number, at = NOW) => Array.from({ length: n }, (_, i) => msg(`u${i}`, 'user', 'q', at));
-  it('free: 10 a day, counted today, unsent messages not counted', () => {
-    expect(limitFor({ plus: false, dailyLimit: 10, messages: sent(7), now: NOW, capHit: false })).toEqual({ limit: 10, remaining: 3, reached: false });
-    expect(limitFor({ plus: false, dailyLimit: 10, messages: sent(10), now: NOW, capHit: false }).reached).toBe(true);
-    expect(sentToday([...sent(4, NOW - 24 * H), ...sent(2), msg('x', 'user', 'q', NOW, { status: 'not_sent' })], NOW)).toBe(2);
-  });
-  it('the server’s 429 counts as reached; Plus has no limit', () => {
-    expect(limitFor({ plus: false, dailyLimit: 10, messages: [], now: NOW, capHit: true })).toEqual({ limit: 10, remaining: 0, reached: true });
-    expect(limitFor({ plus: true, dailyLimit: 10, messages: sent(40), now: NOW, capHit: true })).toEqual({ limit: null, remaining: null, reached: false });
-  });
+describe('the thread by day', () => {
   it('local days', () => { expect(dayOf(NOW)).toBe('2026-11-27'); });
 
   // The pilot's GET /app/api/chat sends no time. A runner with a web thread opening the
@@ -102,7 +92,6 @@ describe('the daily limit', () => {
     const merged = mergeThread([], pilot);
     expect(merged.every((m) => m.at == null)).toBe(true);
     expect(merged.map((m) => m.id)).toEqual(pilot.map((m) => String(m.id)));
-    expect(limitFor({ plus: false, dailyLimit: 10, messages: merged, now: NOW, capHit: false })).toEqual({ limit: 10, remaining: 10, reached: false });
     expect(threadRows(merged, NOW, false)).toEqual([{ kind: 'earlier', count: 24, label: 'Earlier · 24 messages' }]);
     expect(threadRows(merged, NOW, true)[0]).toEqual({ kind: 'day', label: 'Earlier' });
     expect(retain(merged, NOW)).toHaveLength(24);
@@ -111,19 +100,8 @@ describe('the daily limit', () => {
     const local = [msg('25', 'user', 'today’s', NOW - H)];
     const merged = mergeThread(local, [...pilot, { id: 25, role: 'user', text: 'today’s', status: 'sent' }]);
     expect(merged[merged.length - 1]).toMatchObject({ id: '25', at: NOW - H });
-    expect(sentToday(merged, NOW)).toBe(1);
     const rows = threadRows(merged, NOW, false);
     expect(rows.map((r) => r.kind)).toEqual(['earlier', 'day', 'message']);
-  });
-  it('today’s sends are counted apart from the thread: clearing the thread doesn’t give them back; a new day does', () => {
-    let c = null as ReturnType<typeof countSend> | null;
-    for (let i = 0; i < 10; i++) c = countSend(c, NOW);
-    expect(c).toEqual({ day: '2026-11-27', count: 10 });
-    expect(limitFor({ plus: false, dailyLimit: 10, messages: [], now: NOW, capHit: false, counted: c })).toEqual({ limit: 10, remaining: 0, reached: true });
-    expect(limitFor({ plus: false, dailyLimit: 10, messages: [], now: NOW + 24 * H, capHit: false, counted: c }).remaining).toBe(10);
-    expect(countSend(c, NOW + 24 * H)).toEqual({ day: '2026-11-28', count: 1 });
-    // The larger of the two counts: the thread's dated messages (another device, once the server sends times) or this phone's.
-    expect(limitFor({ plus: false, dailyLimit: 10, messages: sent(6), now: NOW, capHit: false, counted: { day: '2026-11-27', count: 2 } }).remaining).toBe(4);
   });
 });
 
@@ -167,7 +145,7 @@ describe('the stream', () => {
     expect(toEvent({ event: 'mystery', data: '{}' })).toBeNull();
     // The pilot's own error words say "AI service"; the app uses its own, by code.
     expect(toEvent({ event: 'error', data: '{"code":"provider","message":"The AI service isn\u2019t answering right now."}' }))
-      .toEqual({ type: 'error', code: 'provider', message: 'The Coach isn’t answering right now. Try again in a minute.' });
+      .toEqual({ type: 'error', code: 'provider', message: 'The coach isn’t answering right now. Try again in a minute.' });
     expect(toEvent({ event: 'error', data: '{"code":"new_thing","message":"x"}' })).toMatchObject({ message: 'Something went wrong on our side. Try again.' });
   });
 
@@ -227,11 +205,9 @@ describe('serverCoachApi against the pilot’s shapes', () => {
     await expect(api('network').send({ text: 'Hi' }, () => {})).rejects.toBeInstanceOf(Offline);
     expect(calls).toHaveLength(1);
   });
-  it('maps the pilot’s answers: 401 signed out, 429 today’s limit (its words), 404 no Coach, 400 its words', async () => {
+  it('maps the pilot’s answers: 401 signed out, 429 an ordinary error with the server’s words (there is no limit state), 404 no Coach, 400 its words', async () => {
     await expect(api(streamOf([], 401)).send({ text: 'Hi' }, () => {})).rejects.toBeInstanceOf(NotSignedIn);
-    const cap = api(streamOf([], 429, { error: 'That’s today’s limit of 10 messages. It resets at midnight.', code: 'cap' })).send({ text: 'Hi' }, () => {});
-    await expect(cap).rejects.toBeInstanceOf(CoachLimitReached);
-    await expect(api(streamOf([], 429, { error: 'x', code: 'cap' })).send({ text: 'Hi' }, () => {})).rejects.toThrow('x');
+    await expect(api(streamOf([], 429, { error: 'x', code: 'cap' })).send({ text: 'Hi' }, () => {})).rejects.toEqual(new ApiError('x', 429, false));
     await expect(api(streamOf([], 404, { error: 'Not found' })).send({ text: 'Hi' }, () => {})).rejects.toBeInstanceOf(CoachUnavailable);
     const empty = api(streamOf([], 400, { error: 'Type a message first.', code: 'empty' })).send({ text: '' }, () => {});
     await expect(empty).rejects.toEqual(new ApiError('Type a message first.', 400, false));
@@ -280,9 +256,7 @@ describe('a workout the Coach proposes (create_workout)', () => {
 
 describe('the stand-in Coach', () => {
   it('its numbers are the persona fixtures’: HRV from Today, peak heart rate per rep from Wednesday’s run', () => {
-    expect(HRV_CHART.values).toEqual([64, 61, 60, 58, 56, 52, 49]);
-    expect(HRV_CHART.highlight).toEqual([5, 6]);
-    expect(REP_HR_CHART.values).toEqual([164, 165, 166, 168, 168, 172]);
+    expect(scriptFor({ text: 'How’s my HRV?' }).text).toMatch(/^HRV has been under your range of \d+–\d+ ms for two nights: 52 and 49 ms\./);
     expect(scriptFor({ text: 'why?', context: { kind: 'run', id: 'r', label: 'x' } }).text).toBe('Rep pace averaged 4:01. Your peak heart rate on rep 6 was 172, 4 bpm above rep 5.');
   });
   // Milestone 14: a reply leads with the reason and ends with the choice; none opens "Your call".
@@ -342,12 +316,14 @@ describe('the stand-in Coach', () => {
     }
   });
   it('fails as told, in order', async () => {
-    const fake = new FakeCoach({ failures: ['offline', 'cap'] });
+    const fake = new FakeCoach({ failures: ['offline', 'error'] });
     await expect(fake.send({ text: 'a' }, () => {})).rejects.toBeInstanceOf(Offline);
-    await expect(fake.send({ text: 'a' }, () => {})).rejects.toBeInstanceOf(CoachLimitReached);
     const events: CoachEvent[] = [];
     await fake.send({ text: 'a' }, (e) => events.push(e));
-    expect(events.at(-1)).toEqual({ type: 'done', id: expect.any(String), status: 'done' });
+    expect(events.at(-1)).toMatchObject({ type: 'error', code: 'provider' });
+    const again: CoachEvent[] = [];
+    await fake.send({ text: 'a' }, (e) => again.push(e));
+    expect(again.at(-1)).toEqual({ type: 'done', id: expect.any(String), status: 'done' });
   });
 });
 
@@ -388,5 +364,33 @@ describe('which Coach the app talks to', () => {
       setSampleDataForTests(null);
       mockStore.delete(ACCESS_KEY);
     }
+  });
+});
+
+describe('links under a reply (design N08: plain links to Run detail or Session detail)', () => {
+  const q = (id: string, context: CoachMessage['context'] = null): CoachMessage => ({ id, role: 'user', text: 'q', status: 'sent', at: null, context });
+  const a = (id: string, extra: Partial<CoachMessage> = {}): CoachMessage => ({ id, role: 'assistant', text: 'a', status: 'done', at: null, ...extra });
+
+  it('a run or session tag stands for a link; other tags do not', () => {
+    expect(linkFor({ kind: 'run', id: 'r1', label: 'About · x' })).toEqual({ kind: 'run', id: 'r1', label: 'See the run' });
+    expect(linkFor({ kind: 'session', id: 's1', label: 'About · y' })).toEqual({ kind: 'session', id: 's1', label: 'See the session' });
+    expect(linkFor({ kind: 'readiness', id: null, label: 'From Today' })).toBeNull();
+    expect(linkFor({ kind: 'run', id: null, label: 'About · this run' })).toBeNull();
+    expect(linkFor(null)).toBeNull();
+  });
+  it('each reply takes the link of the question it answers; the server’s own links win; a streaming reply has none', () => {
+    const out = withLinks([
+      q('1', { kind: 'run', id: 'r1', label: 'About · Wed' }), a('2'),
+      q('3'), a('4'),
+      q('5', { kind: 'session', id: 's1', label: 'About · Thu' }), a('6', { links: [{ kind: 'run', id: 'r9', label: 'See the run on Tue 1 Dec' }] }),
+      q('7', { kind: 'run', id: 'r2', label: 'About · Fri' }), a('8', { status: 'streaming' }),
+    ]);
+    expect(out.map((m) => m.links ?? null)).toEqual([
+      null, [{ kind: 'run', id: 'r1', label: 'See the run' }], null, null, null, [{ kind: 'run', id: 'r9', label: 'See the run on Tue 1 Dec' }], null, null,
+    ]);
+  });
+  it('the server’s links come through the merge', () => {
+    const links = [{ kind: 'session' as const, id: 's2', label: 'See tomorrow’s session' }];
+    expect(mergeThread([], [{ id: 1, role: 'assistant', text: 'x', status: 'done', links }])[0].links).toEqual(links);
   });
 });

@@ -1,7 +1,7 @@
 # Source priority · ios
 # /you/priority
 
-## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
 brand fills: 0
 sample data strip: shown
 red outside the primary: none
@@ -21,4 +21,4 @@ text "Sun 22 · 16.0 km"
 text "Kept Garmin"
 text "Also came from COROS via Intervals.icu. Started 20 s apart, distances 0.3% apart. Hidden, not deleted."
 button "These are different runs"
-button "Advanced merge rules, Plus. Pick the source per metric, tune match windows. Coming in an update. Now: within 1 minute and ±2%."
+text "Two runs count as the same when they start within 1 minute and their distance is within 2%."

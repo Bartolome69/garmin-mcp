@@ -1,22 +1,21 @@
-// The Coach tab as drawn (boards P3-Coach-conv-ios/android, CoachStreaming, CoachLimit,
-// CoachOffline, P1-Coach-confirm): one thread in dark and light (this suite runs once per
-// platform), the one brand fill, no hue on the Coach, the send button, and the states.
+// The Coach tab as drawn (design N08, plus the states CoachStreaming, CoachOffline, P1-Coach-confirm):
+// one thread, dark only (this suite runs once per platform): the in-content header, replies as plain
+// words with plain links, the bordered question bubble, plain thumbs, Send as the one accent fill,
+// proposals as words and text links, and the states.
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Platform, StyleSheet, Text as RNText } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../theme/calm';
 import FIXTURE from '../watch/proposals.fixture.json';
 import type { Proposal } from '../watch/model';
-import { CHIP_ROWS, CoachView, type CardState, type CoachActions } from './CoachView';
+import { CoachView, type CardState, type CoachActions } from './CoachView';
 import { setKeyboardForTests } from '../../ui/keyboard';
-import { InlineChartView } from './InlineChart';
-import { HRV_CHART, REP_HR_CHART } from './fake';
 import { memoryItemsStore } from './memory';
 import { MemoryProvider, useMemory, type MemoryContext } from './MemoryProvider';
 import { MIN_TOUCH } from '../../ui/Button';
-import { threadRows, type CoachMessage, type Limit } from './model';
+import { threadRows, withLinks, type CoachMessage } from './model';
 
 const os = Platform.OS;
 const EASIER = (FIXTURE as unknown as { cases: Record<string, Proposal> }).cases.easier;
@@ -27,27 +26,25 @@ const THREAD: CoachMessage[] = [
   { id: '2', role: 'assistant', text: 'Rep 6 peaked at 172 bpm, 4 above rep 5.', status: 'done', at: NOW - 40 * H },
   { id: '3', role: 'user', text: 'Should I still do the tempo? I feel fine.', status: 'sent', at: NOW - 2 * H, context: { kind: 'readiness', id: null, label: 'From Today · Back off' } },
   { id: '4', role: 'assistant', text: 'HRV has been under your range of 54–66 ms for two nights: 52 and 49 ms. Keep the tempo or make today easier.', status: 'done', at: NOW - 2 * H,
-    chart: HRV_CHART, sources: ['HRV · Garmin', 'Sleep · Garmin'], feedback: 'up', flags: [] },
+    sources: ['HRV · Garmin', 'Sleep · Garmin'], feedback: 'up', flags: [] },
   { id: '5', role: 'user', text: 'Make it easier then.', status: 'sent', at: NOW - H },
   { id: '6', role: 'action', text: 'Make today easier: 3 × 2 km at threshold becomes Easy 6 km.', status: 'pending', at: NOW - H, request: { kind: 'easier' }, proposalId: EASIER.id },
 ];
-const FREE: Limit = { limit: 10, remaining: 7, reached: false };
 
 const SHORT_STARTERS = ['Why Back off?', 'How’s my week?', 'Move Sunday'];
 // The live server's starters (garmin_mcp/chat_pilot.py STARTERS): the longest is wider than a 360 dp screen on one line.
 const SERVER_STARTERS = ['How did this week go?', 'I’m short on time tomorrow, adjust', 'Move my long run to Saturday',
   'Am I recovered enough for a hard session today?', 'What’s on my plan this weekend?'];
 
-function draw({ scheme = 'dark' as 'dark' | 'light', messages = THREAD, limit = FREE, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS,
+function draw({ messages = THREAD, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS,
   showEarlier = false, authFailure = null as 'signedOut' | 'reconnect' | null, cards = { 6: { proposal: EASIER, canReview: true, batch: null } } as Record<string, CardState> } = {}) {
   const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'review', 'decline', 'inPlan', 'resend', 'showEarlier',
-    'limit', 'editMemory', 'retryLoad', 'endSearch', 'clearFilter'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
-  const latest = Object.entries(cards).filter(([, c]) => !c.batch && c.canReview).map(([k]) => k).at(-1) ?? null;
+    'editMemory', 'retryLoad', 'endSearch', 'clearFilter', 'openLink', 'newConversation', 'more', 'stop'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
   return render(
-    <ThemeProvider initial={scheme}>
-      <CoachView rows={threadRows(messages, NOW, showEarlier)} empty={!messages.length} starters={starters}
-        limit={limit} offline={offline} streaming={streaming} context={null} searching={false} query="" onQuery={() => {}} filter={null}
-        cards={cards} latestPending={latest} brand={brand} actions={actions} loadFailed={null} authFailure={authFailure} />
+    <ThemeProvider>
+      <CoachView rows={threadRows(withLinks(messages), NOW, showEarlier)} empty={!messages.length} starters={starters}
+        offline={offline} streaming={streaming} context={null} searching={false} query="" onQuery={() => {}} filter={null}
+        cards={cards} brand={brand} actions={actions} loadFailed={null} authFailure={authFailure} />
     </ThemeProvider>,
   ).then((u) => ({ ...u, actions }));
 }
@@ -59,24 +56,74 @@ const nodes = (t: unknown): Node[] => {
   walk(t);
   return out;
 };
-const brandFills = (t: unknown, scheme: 'dark' | 'light') => nodes(t).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].brand).length;
+const primaryFills = (t: unknown, _scheme: 'dark' | 'light') => nodes(t).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors.accent).length;
 
-describe.each(['dark', 'light'] as const)(`The Coach on ${os}, %s`, (scheme) => {
-  it('one thread: older days collapsed, today with its tags, a reply with a chart and sources, a proposal card', async () => {
-    const { toJSON } = await draw({ scheme });
+describe.each(['dark'] as const)(`The Coach on ${os}, %s`, (scheme) => {
+  it('one thread: older days collapsed, today with its tags, a reply in words, a proposal as words and links', async () => {
+    const { toJSON } = await draw({});
     expect(screen.getByTestId('coach-earlier').props.accessibilityLabel).toBe('Earlier · 2 messages since Wed. Show');
     expect(screen.getAllByTestId('context-tag').map((t) => t.props.accessibilityLabel)).toEqual(['From Today · Back off']);
-    expect(within(screen.getByTestId('coach-reply-4')).getByLabelText(HRV_CHART.summary)).toBeTruthy();
+    expect(screen.queryByTestId('chart-4')).toBeNull();
     expect(within(screen.getByTestId('proposal-6')).getByLabelText('FRI 27: 3 × 2 km at threshold, becomes Easy 6 km')).toBeTruthy();
     expect(toJSON()).toMatchSnapshot(`coach-${scheme}-${os}`);
   });
-  it('one brand fill, the newest proposal’s Review; none behind a sheet; the send button is neutral', async () => {
-    const { toJSON } = await draw({ scheme });
-    expect(brandFills(toJSON(), scheme)).toBe(1);
-    expect(StyleSheet.flatten(screen.getByTestId('button-Review 1 watch change').props.style).backgroundColor).toBe(colors[scheme].brand);
-    const behind = await draw({ scheme, brand: false });
-    expect(brandFills(behind.toJSON(), scheme)).toBe(0);
-    expect(StyleSheet.flatten(screen.getAllByTestId('coach-send').at(-1)!.props.style).backgroundColor).toBeUndefined();
+  it('one accent fill, Send (a pill), even with nothing typed; none behind a sheet; Review is a text link, never a fill', async () => {
+    const { toJSON } = await draw({});
+    expect(primaryFills(toJSON(), scheme)).toBe(1);
+    const send = StyleSheet.flatten(screen.getByTestId('coach-send').props.style);
+    expect([send.backgroundColor, send.borderRadius]).toEqual([colors.accent, 999]);
+    expect(StyleSheet.flatten(screen.getByTestId('button-Review 1 watch change').props.style).backgroundColor).toBeUndefined();
+    const behind = await draw({ brand: false });
+    expect(primaryFills(behind.toJSON(), scheme)).toBe(0);
+  });
+  it('the header: the pilot label, the 28 title, "New conversation" (a secondary pill) and More, each a full target', async () => {
+    const { actions } = await draw({});
+    expect(screen.getByTestId('coach-pilot')).toHaveTextContent('Pilot · only you can see this');
+    expect(screen.getByRole('header', { name: 'Coach' })).toBeTruthy();
+    const pill = StyleSheet.flatten(screen.getByTestId('coach-new').props.style);
+    expect([pill.backgroundColor, pill.borderRadius, pill.minHeight >= MIN_TOUCH]).toEqual(['transparent', 999, true]);
+    await fireEvent.press(screen.getByTestId('coach-new'));
+    expect(actions.newConversation).toHaveBeenCalled();
+    expect(screen.getByTestId('coach-more').props.accessibilityLabel).toBe('Conversation options');
+    await fireEvent.press(screen.getByTestId('coach-more'));
+    expect(actions.more).toHaveBeenCalled();
+  });
+});
+
+describe(`Messages are words only on ${os}`, () => {
+  it('a reply is plain text on the background: no card, no border, no source chips', async () => {
+    await draw({ showEarlier: true });
+    const reply = StyleSheet.flatten(screen.getByTestId('coach-reply-4').props.style);
+    expect([reply.backgroundColor, reply.borderWidth]).toEqual([undefined, undefined]);
+    expect(screen.queryByTestId('sources')).toBeNull();
+    expect(screen.queryByText('HRV · Garmin')).toBeNull();
+  });
+  it('the runner’s words are a bordered bubble on the right', async () => {
+    await draw({});
+    const q = StyleSheet.flatten(screen.getByTestId('question-5').props.style);
+    expect([q.alignSelf, q.borderWidth, q.borderColor]).toEqual(['flex-end', 1, colors.line]);
+  });
+  it('a reply to a question about a run carries a plain link that opens it; the server’s own links win', async () => {
+    const { actions } = await draw({ showEarlier: true });
+    const link = screen.getByTestId('coach-link-run-r');
+    expect(within(link).getByText('See the run')).toBeTruthy();
+    expect(link.props.accessibilityRole).toBe('button');
+    expect(StyleSheet.flatten(link.props.style).minHeight).toBeGreaterThanOrEqual(MIN_TOUCH);
+    await fireEvent.press(link);
+    expect(actions.openLink).toHaveBeenCalledWith({ kind: 'run', id: 'r', label: 'See the run' });
+    // A reply to an untagged question has none.
+    expect(screen.queryByTestId('reply-links-4')).toBeNull();
+    const own: CoachMessage[] = [THREAD[0], { ...THREAD[1], links: [{ kind: 'session', id: 's1', label: 'See tomorrow’s session' }] }];
+    await draw({ messages: own, showEarlier: true, cards: {} });
+    expect(within(screen.getByTestId('coach-link-session-s1')).getByText('See tomorrow’s session')).toBeTruthy();
+    expect(screen.queryByTestId('coach-link-run-r')).toBeNull();
+  });
+  it('thumbs are plain 44 pt icons, no ring', async () => {
+    await draw({ showEarlier: true });
+    const up = within(screen.getByTestId('coach-reply-4')).getByTestId('thumb-up');
+    const s = StyleSheet.flatten(up.props.style);
+    expect([s.width >= MIN_TOUCH, s.height >= MIN_TOUCH, s.borderWidth]).toEqual([true, true, undefined]);
+    expect(up.props.accessibilityState).toEqual({ selected: true });
   });
 });
 
@@ -86,7 +133,7 @@ describe(`The Coach's suggestion chips on ${os}`, () => {
   const inside = (id: string) => nodes(screen.toJSON()).filter((n) => n.props?.testID === id).flatMap((n) => nodes(n));
 
   it('wrap onto lines instead of running off the side: not a horizontal scroller', async () => {
-    await draw({ starters: SERVER_STARTERS });
+    await draw({ starters: SERVER_STARTERS, messages: [], cards: {} });
     const chips = screen.getByTestId('coach-chips');
     expect(chips.props.horizontal).toBeFalsy();
     const content = StyleSheet.flatten(chips.props.contentContainerStyle);
@@ -95,7 +142,7 @@ describe(`The Coach's suggestion chips on ${os}`, () => {
   });
 
   it('a chip is never wider than the row, and its words wrap inside it: no line limit, no ellipsis', async () => {
-    await draw({ starters: SERVER_STARTERS });
+    await draw({ starters: SERVER_STARTERS, messages: [], cards: {} });
     for (const s of SERVER_STARTERS) expect(style(`chip-${s}`).maxWidth).toBe('100%');
     const texts = inside('coach-chips').filter((n) => n.type === 'Text');
     expect(texts.length).toBe(SERVER_STARTERS.length);
@@ -107,15 +154,15 @@ describe(`The Coach's suggestion chips on ${os}`, () => {
     for (const s of SERVER_STARTERS) expect(style(`chip-${s}`).minHeight).toBe(MIN_TOUCH);
   });
 
-  it('over a conversation they keep to three rows and scroll for the rest; an empty conversation shows them all', async () => {
-    await draw({ starters: SERVER_STARTERS });
-    expect(style('coach-chips').maxHeight).toBe(CHIP_ROWS * MIN_TOUCH + (CHIP_ROWS - 1) * 8);
+  it('show on an empty conversation only (design N08): over a thread there are none', async () => {
+    await draw({ starters: SERVER_STARTERS, messages: THREAD });
+    expect(screen.queryByTestId('coach-chips')).toBeNull();
     await draw({ starters: SERVER_STARTERS, messages: [], cards: {} });
-    expect(screen.getAllByTestId('coach-chips').at(-1)!.props.style).toEqual(expect.objectContaining({ maxHeight: undefined }));
+    expect(screen.getAllByTestId('coach-chips').at(-1)!.props.style).toEqual(expect.objectContaining({ flexGrow: 0 }));
   });
 
   it('step aside while the keyboard is up or there are words in the composer, and come back', async () => {
-    await draw({ starters: SERVER_STARTERS });
+    await draw({ starters: SERVER_STARTERS, messages: [], cards: {} });
     await fireEvent.changeText(screen.getByTestId('composer'), 'How');
     expect(screen.queryByTestId('coach-chips')).toBeNull();
     await fireEvent.changeText(screen.getByTestId('composer'), '');
@@ -127,7 +174,7 @@ describe(`The Coach's suggestion chips on ${os}`, () => {
   });
 
   it('pressing one sends it as a starter', async () => {
-    const { actions } = await draw({ starters: SERVER_STARTERS });
+    const { actions } = await draw({ starters: SERVER_STARTERS, messages: [], cards: {} });
     await fireEvent.press(screen.getByTestId('chip-Am I recovered enough for a hard session today?'));
     expect(actions.send).toHaveBeenCalledWith('Am I recovered enough for a hard session today?', true);
   });
@@ -149,25 +196,27 @@ describe(`The Coach's states on ${os}`, () => {
     await fireEvent.press(screen.getByTestId('coach-send'));
     expect(actions.send).toHaveBeenCalledWith('How’s my week?', false);
     expect(screen.getByTestId('composer').props.value).toBe('');
-    expect(screen.getByTestId('coach-remaining')).toHaveTextContent('7 left today');
-  });
-  it('streaming: the reply so far, what the Coach is reading, chips and send off', async () => {
-    await draw({ streaming: true, messages: [...THREAD, { id: 'local:0:reply', role: 'assistant', text: 'HRV has been under your range', status: 'streaming', at: NOW, working: 'Checking readiness' }] });
-    expect(screen.getByTestId('streaming').props.accessibilityLabel).toBe('Checking readiness');
-    expect(screen.getByTestId('chip-Why Back off?').props.accessibilityState).toEqual({ disabled: true });
-  });
-  it('the limit: the banner opens the sheet; chips go; a proposed change can still be reviewed', async () => {
-    const { actions } = await draw({ limit: { limit: 10, remaining: 0, reached: true } });
-    expect(screen.queryByTestId('coach-chips')).toBeNull();
     expect(screen.queryByTestId('coach-remaining')).toBeNull();
-    await fireEvent.press(screen.getByTestId('coach-limit'));
-    expect(actions.limit).toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('button-Review 1 watch change'));
-    expect(actions.review).toHaveBeenCalled();
+  });
+  it('streaming: the reply so far, what the coach is reading, no links or thumbs yet, Stop (the accent) in place of Send', async () => {
+    const { actions } = await draw({ streaming: true, messages: [...THREAD, { id: 'local:0:reply', role: 'assistant', text: 'HRV has been under your range', status: 'streaming', at: NOW, working: 'Checking readiness' }] });
+    expect(screen.getByTestId('streaming').props.accessibilityLabel).toBe('Checking readiness');
+    expect(screen.queryByTestId('reply-links-local:0:reply')).toBeNull();
+    expect(screen.queryByTestId('coach-send')).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId('coach-stop').props.style).backgroundColor).toBe(colors.accent);
+    await fireEvent.press(screen.getByTestId('coach-stop'));
+    expect(actions.stop).toHaveBeenCalled();
+  });
+  it('there is no message limit: no banner, no count under the composer, and chips stay while nothing is typed', async () => {
+    await draw({ messages: [], cards: {} });
+    expect(screen.queryByTestId('coach-limit')).toBeNull();
+    expect(screen.queryByTestId('coach-remaining')).toBeNull();
+    expect(screen.getByTestId('coach-chips')).toBeTruthy();
+    expect(screen.getByTestId('composer').props.editable).not.toBe(false);
   });
   it('offline: the banner says what still works; sending is off', async () => {
     await draw({ offline: true });
-    expect(screen.getByTestId('coach-offline')).toHaveTextContent(/Offline · the Coach needs a connection\. Your plan and runs still work\./);
+    expect(screen.getByTestId('coach-offline')).toHaveTextContent(/Offline · the coach needs a connection\. Your plan and runs still work\./);
     await fireEvent.changeText(screen.getByTestId('composer'), 'Hello');
     expect(screen.getByTestId('coach-send').props.accessibilityState).toEqual({ disabled: true });
   });
@@ -177,6 +226,8 @@ describe(`The Coach's states on ${os}`, () => {
     await fireEvent.press(screen.getByTestId('button-Resend'));
     expect(actions.resend).toHaveBeenCalledWith('op1');
     expect(screen.getByText('Nothing changed on your watch.')).toBeTruthy();
+    // Send keeps the screen's one fill: Resend is a text link.
+    expect(StyleSheet.flatten(screen.getByTestId('button-Resend').props.style).backgroundColor).toBeUndefined();
   });
   it('the empty thread says what the Coach reads, and the medical line', async () => {
     await draw({ messages: [], cards: {} });
@@ -206,16 +257,12 @@ describe(`The Coach's states on ${os}`, () => {
   });
 });
 
-describe('the inline chart', () => {
-  it('a marked bar has a shape as well as a colour: an outline and a dot', async () => {
-    const { toJSON } = await render(<ThemeProvider initial="dark"><InlineChartView chart={REP_HR_CHART} testID="chart" /></ThemeProvider>);
-    const last = REP_HR_CHART.values.length - 1;
-    const marked = nodes(toJSON()).find((n) => n.props.testID === `bar-marked-${last}`);
-    const plain = nodes(toJSON()).find((n) => n.props.testID === 'bar-0');
-    // Outlined, with a dot above it; an unmarked bar has neither.
-    expect(nodes(marked).some((n) => n.type === 'RNSVGRect' && n.props.strokeWidth === 2)).toBe(true);
-    expect(nodes(marked).some((n) => n.type === 'RNSVGCircle')).toBe(true);
-    expect(nodes(plain).some((n) => n.type === 'RNSVGCircle' || n.props.strokeWidth === 2)).toBe(false);
+describe('a reply is words only', () => {
+  it('draws no chart, even when an old message still carries one', async () => {
+    const old = { ...THREAD[3], chart: { kind: 'line', values: [1, 2] } } as unknown as CoachMessage;
+    await draw({ messages: [old] });
+    expect(nodes(screen.getByTestId('coach-reply-4')).some((n) => ['RNSVGPolyline', 'RNSVGRect', 'RNSVGSvgView'].includes(String(n.type)))).toBe(false);
+    expect(screen.queryByTestId('chart-4')).toBeNull();
   });
 });
 

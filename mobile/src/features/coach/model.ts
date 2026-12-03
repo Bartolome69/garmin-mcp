@@ -1,8 +1,7 @@
 // The Coach's thread (build prompt, sections 5.10 and 16): one continuous
 // conversation, no "New chat". Messages from Today, a run or a session carry a
 // context tag and land in the same thread; older days collapse; replies carry
-// source chips and, where the server sends one, a chart drawn by the app from the
-// server's numbers. Plan changes are proposals that open the shared diff and the
+// source chips. Plan changes are proposals that open the shared diff and the
 // watch confirm. Pure: no React, no network, no clock of its own.
 import { guardKinds, type GuardKind } from '../../domain/replyGuard';
 import { DAYS, parseDate, weekday } from '../../domain/format';
@@ -19,22 +18,8 @@ export type MessageStatus =
 export type ContextKind = 'today' | 'readiness' | 'run' | 'session' | 'proposal';
 /** Where a question was asked from: "About · Wed 25 · 6 × 800 m", "From Today · Back off". */
 export type ContextTag = { kind: ContextKind; id: string | null; label: string };
-
-/**
- * A chart in a reply. Built by the server from the numbers its tools returned (never
- * from the model's words), and drawn by the app; the summary is what a screen reader says.
- */
-export type InlineChart = {
-  kind: 'line' | 'bars';
-  title: string;                 // "HRV, last 7 nights"
-  unit: string;                  // "ms"
-  caption: string | null;        // "range 54–66"
-  labels: string[];              // one per value: "Sat", "Rep 1"
-  values: (number | null)[];
-  band: [number, number] | null; // the runner's own range, shaded
-  highlight: number[];           // indexes drawn as marked points (also said in the summary)
-  summary: string;
-};
+/** A plain link under a reply ("See the run on Tue 1 Dec"): opens Run detail or Session detail. Never a card. */
+export type CoachLink = { kind: 'run' | 'session'; id: string; label: string };
 
 export type CoachMessage = {
   id: string;
@@ -50,7 +35,8 @@ export type CoachMessage = {
   at: number | null;
   context?: ContextTag | null;
   sources?: string[];
-  chart?: InlineChart | null;
+  /** Links under a reply: what the server sent, else (withLinks) the run or session its question was asked about. */
+  links?: CoachLink[];
   feedback?: 'up' | 'down' | null;
   /** A proposed change: the tool the server stored, and how to open the shared diff. */
   tool?: string | null;
@@ -83,7 +69,8 @@ export type ServerMessage = {
   at?: number;                   // seconds
   context?: ContextTag | null;
   sources?: string[];
-  chart?: InlineChart | null;
+  /** TODO(server): typed optional; the run or session a reply talks about, with the words of its link. */
+  links?: CoachLink[];
   proposal?: Proposal | null;
   request?: ProposalRequest | null;
   workout?: WorkoutV1 | null;
@@ -109,7 +96,7 @@ export function mergeThread(local: CoachMessage[], server: ServerMessage[]): Coa
       tool: s.tool ?? mine?.tool ?? null,
       context: s.context ?? mine?.context ?? null,
       sources: s.sources ?? mine?.sources ?? [],
-      chart: s.chart ?? mine?.chart ?? null,
+      links: s.links ?? mine?.links,
       proposal: s.proposal ?? mine?.proposal ?? null,
       request: s.request ?? mine?.request ?? null,
       workout: s.workout ?? mine?.workout ?? null,
@@ -194,43 +181,36 @@ export function threadRows(messages: CoachMessage[], now: number, showEarlier: b
   return rows;
 }
 
-// -- the daily limit ------------------------------------------------------------------------
+// -- links under a reply -------------------------------------------------------------------
 
-/** Messages in the thread known to be sent today (one that never reached the server, or with no time, doesn't count). */
-export function sentToday(messages: CoachMessage[], now: number): number {
-  const today = dayOf(now);
-  return messages.filter((m) => m.role === 'user' && m.status !== 'not_sent' && m.at != null && dayOf(m.at) === today).length;
+/** The link a question's tag stands for: a run or a session it was asked about, else none. */
+export function linkFor(tag: ContextTag | null | undefined): CoachLink | null {
+  if (!tag?.id || (tag.kind !== 'run' && tag.kind !== 'session')) return null;
+  return { kind: tag.kind, id: tag.id, label: tag.kind === 'run' ? 'See the run' : 'See the session' };
 }
 
 /**
- * Today's sends from this phone, counted apart from the thread (kv), so clearing the
- * conversation doesn't hand back the free messages. Cleared only by signing out.
+ * Each finished reply with its links: the server's own (CoachMessage.links) when it sent any, else one
+ * derived from the question it answers (that question's run or session tag). A streaming reply has none yet.
  */
-export type SendCount = { day: string; count: number };
-
-/** One more send counted (the server stored the question: its `start` event). */
-export function countSend(c: SendCount | null, now: number): SendCount {
-  const day = dayOf(now);
-  return { day, count: c && c.day === day ? c.count + 1 : 1 };
+export function withLinks(messages: CoachMessage[]): CoachMessage[] {
+  let asked: ContextTag | null = null;
+  return messages.map((m) => {
+    if (m.role === 'user') { asked = m.context ?? null; return m; }
+    if (m.role !== 'assistant' || m.status === 'streaming') return m;
+    if (m.links?.length) return m;
+    const link = linkFor(asked);
+    if (!link) return m;
+    // The same message and link give back the same object, so a memoised row doesn't redraw while another reply streams.
+    const key = `${link.kind}:${link.id}`;
+    const hit = LINKED.get(m);
+    if (hit?.key === key) return hit.out;
+    const out = { ...m, links: [link] };
+    LINKED.set(m, { key, out });
+    return out;
+  });
 }
-
-export const countToday = (c: SendCount | null, now: number) => (c && c.day === dayOf(now) ? c.count : 0);
-
-export type Limit = { limit: number | null; remaining: number | null; reached: boolean };
-
-/**
- * Free: the daily limit (10 by default, from the server's flags); Plus: none. Used today is
- * the larger of this phone's own count and the thread's dated messages from today (which,
- * once the server sends `at`, include another device's). The server's 429 also counts.
- */
-export function limitFor({ plus, dailyLimit, messages, now, capHit, counted = null }: {
-  plus: boolean; dailyLimit: number; messages: CoachMessage[]; now: number; capHit: boolean; counted?: SendCount | null;
-}): Limit {
-  if (plus) return { limit: null, remaining: null, reached: false };
-  const used = Math.max(sentToday(messages, now), countToday(counted, now));
-  const remaining = Math.max(0, dailyLimit - used);
-  return { limit: dailyLimit, remaining: capHit ? 0 : remaining, reached: capHit || remaining === 0 };
-}
+const LINKED = new WeakMap<CoachMessage, { key: string; out: CoachMessage }>();
 
 // -- search and filter ----------------------------------------------------------------------
 

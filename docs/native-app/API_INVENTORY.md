@@ -214,6 +214,25 @@ pinned by `mobile/src/api/contract.test.ts` and `mobile/src/live.flows.test.tsx`
   accepted; `{"refused": "…"}` is shown in its words and not retried. The new version has a
   new session id: the app fetches the plan again and the session screen follows it there.
 
+## Native v1: one week at a time
+
+| Route | Params | Answer |
+|---|---|---|
+| `GET /app/api/v1/plan/week` | `start=YYYY-MM-DD` (any day: its Monday; anything else is 400 "Choose a week."), `count=1..4` (default 1, clamped), `coach=1` | `{ today, currentWeek, requested: [Monday], weeks: [PlanWeek + status] }` |
+
+- `PlanWeek` is the `/plan` week: `start`, `number` (0 outside the plan), `title` ("Week 19 of 26 · Build", "Week 26 of
+  26 · Race week", "Before your plan", "After your plan"), `summary`, `days[]` of sessions. `status` is `ok`,
+  `outside_plan` (before week 1 or after the race week: `days: []`, `summary: ""`) or `not_read` (the Garmin calendar
+  read never reached it: `days: []`, `summary` is the date range only). `status` is also on the five weeks `/plan`
+  sends, always `ok`. A week outside the plan or never read has no days: no "Rest day" row is invented.
+- No block, trends, summary or fitness: the weeks only, so a call is cheap. A week the window already holds is the same
+  week from either route. The Garmin answer is kept 60 seconds per person, so a swipe through several weeks is one
+  `get_plan`; a pull to refresh (`X-Daash-Fresh: 1`) reads it again.
+- Additive: an old server answers this path 404, which the app reads as "this server doesn't have it" and says so,
+  never drawing another week's sessions under the wrong header. `/plan` is unchanged. `plan.source` (`"garmin"` or
+  `"daash"`) is new on the plan object; without it the app reads `plan.id.startsWith("garmin:")`.
+- The reveal (`POST /app/api/v1/onboarding/plan`) adds `startsNote` when the plan was shortened to 26 weeks.
+
 ## Native v1: Run Detail (`?detail=1`, Dec 1)
 
 `GET /app/api/v1/runs/{id}?detail=1` answers `{"id": "<activity id>", "detail": {...}}`:

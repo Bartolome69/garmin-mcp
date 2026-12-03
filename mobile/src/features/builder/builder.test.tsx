@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { Platform, StyleSheet } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../theme/calm';
 import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { MIN_TOUCH } from '../../ui/Button';
 import { EditorView } from './EditorView';
@@ -17,7 +17,7 @@ const has = (s: string) => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 
 let current: Editor | null = null;
 
-async function draw({ start = 'intervals' as TemplateKey | null, coach = false, scheme = 'dark' as 'dark' | 'light', brand = true, vm = null as typeof PERSONA_PLAN | null, trying = false } = {}) {
+async function draw({ start = 'intervals' as TemplateKey | null, coach = false, brand = true, vm = null as typeof PERSONA_PLAN | null, trying = false } = {}) {
   const onSave = jest.fn();
   const onAskCoach = jest.fn();
   function Harness() {
@@ -25,7 +25,7 @@ async function draw({ start = 'intervals' as TemplateKey | null, coach = false, 
     current = ed;
     return <EditorView ed={ed} coach={coach} onAskCoach={onAskCoach} onSave={() => { ed.save(); onSave(); }} brand={brand} />;
   }
-  const utils = await render(<ThemeProvider initial={scheme}><Harness /></ThemeProvider>);
+  const utils = await render(<ThemeProvider><Harness /></ThemeProvider>);
   return { ...utils, onSave, onAskCoach };
 }
 
@@ -41,14 +41,14 @@ const nodes = (tree: unknown): Node[] => {
   walk(tree);
   return out;
 };
-const brandFills = (tree: unknown, scheme: 'dark' | 'light') =>
-  nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors[scheme].brand).length;
+const primaryFills = (tree: unknown, _scheme: 'dark' | 'light') =>
+  nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors.accent).length;
 const texts = (tree: unknown) => nodes(tree).filter((n) => n.type === 'Text')
   .flatMap((n) => (n.children ?? []).filter((c): c is string => typeof c === 'string' && c.trim() !== ''));
 
-describe.each(['dark', 'light'] as const)(`Editor on ${os}, %s`, (scheme) => {
+describe.each(['dark'] as const)(`Editor on ${os}, %s`, (scheme) => {
   it('opens on a template: the type, totals, steps as chips and the day', async () => {
-    await draw({ scheme });
+    await draw({});
     expect(screen.getByText('5 × 1 km at threshold')).toBeTruthy();
     expect(screen.getByTestId('estimate')).toHaveTextContent(has('9.9 km · about 53 min'));
     const steps = within(screen.getByTestId('editor-steps'));
@@ -63,19 +63,19 @@ describe.each(['dark', 'light'] as const)(`Editor on ${os}, %s`, (scheme) => {
     expect(screen.getByTestId('day-pick')).toHaveTextContent(has('Pick'));
   });
 
-  it('"Save and send" is the one brand fill, and gives it up under a sheet', async () => {
-    const { toJSON } = await draw({ scheme });
-    expect(brandFills(toJSON(), scheme)).toBe(1);
-    expect(StyleSheet.flatten(screen.getByTestId('button-Save and send').props.style).backgroundColor).toBe(colors[scheme].brand);
-    const behind = await draw({ scheme, brand: false });
-    expect(brandFills(behind.toJSON(), scheme)).toBe(0);
+  it('"Save and send" is the one accent fill, and gives it up under a sheet', async () => {
+    const { toJSON } = await draw({});
+    expect(primaryFills(toJSON(), scheme)).toBe(1);
+    expect(StyleSheet.flatten(screen.getByTestId('button-Save and send').props.style).backgroundColor).toBe(colors.accent);
+    const behind = await draw({ brand: false });
+    expect(primaryFills(behind.toJSON(), scheme)).toBe(0);
   });
 
   it('a chip is a pill in a neutral fill; the open one and the chosen day are text fills, never brand', async () => {
-    await draw({ scheme });
+    await draw({});
     await fireEvent.press(screen.getByTestId('chip-reps'));
     const { toJSON } = screen;
-    expect(brandFills(toJSON(), scheme)).toBe(1);
+    expect(primaryFills(toJSON(), scheme)).toBe(1);
     const chosen = screen.getAllByRole('radio', { selected: true }).map((c) => c.props.testID);
     expect(chosen.some((id: string) => id?.startsWith('day-'))).toBe(true);
   });
@@ -227,18 +227,18 @@ describe(`Editor on ${os}: states`, () => {
     for (const k of ['easy', 'tempo', 'intervals', 'long', 'strides', 'hills']) expect(screen.getByTestId(`type-${k}`)).toBeTruthy();
     expect(screen.getByTestId('type-intervals')).toHaveTextContent(has('5 × 1 km at threshold'));
     expect(screen.queryByTestId('button-Save and send')).toBeNull();
-    expect(brandFills(toJSON(), 'dark')).toBe(0);
+    expect(primaryFills(toJSON(), 'dark')).toBe(0);
     await fireEvent.press(screen.getByTestId('type-tempo'));
     expect(screen.getByText('20 min at threshold')).toBeTruthy();
   });
 
-  it('Coach on: "Ask the Coach" opens the Coach; Coach off: a plain line about the connector, no button', async () => {
+  it('Coach on: "Ask the coach" opens the Coach; Coach off: a plain line about the connector, no button', async () => {
     const on = await draw({ start: null, coach: true });
-    await fireEvent.press(screen.getByTestId('button-Ask the Coach'));
+    await fireEvent.press(screen.getByTestId('button-Ask the coach'));
     expect(on.onAskCoach).toHaveBeenCalled();
     const off = await draw({ start: null, coach: false });
-    expect(screen.queryByTestId('button-Ask the Coach')).toBeNull();
-    expect(screen.getByTestId('connector-note')).toHaveTextContent(has('You can also make workouts in Claude or ChatGPT with the Daash connector.'));
+    expect(screen.queryByTestId('button-Ask the coach')).toBeNull();
+    expect(screen.getByTestId('connector-note')).toHaveTextContent(has('You can also make workouts in a chat assistant with the Daash connector.'));
     expect(off.toJSON()).toBeTruthy();
   });
 

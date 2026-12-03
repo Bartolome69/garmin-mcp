@@ -3,40 +3,27 @@
 // time are the ones Today and the onboarding reveal show. The shapes and words follow what
 // the server sends (garmin_mcp/native.py plan_payload). The sample has not edited its plan,
 // so no week is ever over its band and Trends carries no warning.
-import { addDays, DAYS, finishTime, parseDate, shortDate } from '../../domain/format';
+import { addDays, DAYS, finishTime, parseDate } from '../../domain/format';
 import { mondayOf } from '../../data/today';
 import type { BlockVM, LoadWeek, Phase, PlanDay, PlanSession, PlanVM, PlanWeek } from '../plan/model';
-import { peakLine } from '../plan/summary';
+import type { WeekReply } from '../plan/weekStore';
+import { peakText, planModel, weekNumberOf, weekRangeWords, weekTitle } from '../plan/planModel';
 import type { SessionType } from '../today/model';
 import { rowAt, samplePlan, weekAt, type SamplePlan, type SampleWeek } from './plan';
 import { sampleRuns } from './runs';
 import { planSession } from './sessions';
 import { watchFor } from './today';
 
-const FOCUS: Record<string, string> = {
-  Base: 'Easy volume, one quality session a week',
-  Build: 'Threshold and longer long runs',
-  Peak: 'The two longest runs, race-pace work',
-  Taper: 'Volume down, sharpness kept',
-};
-
 const COACH_NOTES: Partial<Record<SessionType, string>> = {
   intervals: 'Short reps keep your speed ticking over while the volume builds. Easy days sit either side.',
   tempo: 'Threshold reps at the pace you can hold for about an hour, with short jogs between.',
 };
 
-/** "23 to 29 Nov", "30 Nov to 6 Dec": a week's days in words. */
-export function rangeWords(monday: string): string {
-  const end = addDays(monday, 6);
-  const a = parseDate(monday), b = parseDate(end);
-  return a.m === b.m ? `${a.d} to ${shortDate(end)}` : `${shortDate(monday)} to ${shortDate(end)}`;
-}
-
 const rest = (date: string, done: boolean): PlanSession => ({
   id: `${date}-rest`, date, type: 'rest', typeLabel: 'Rest', title: 'Rest day', sub: 'Rest · Recovery', distanceKm: null, done, watch: null, detail: null,
 });
 
-function weekView(plan: SamplePlan, monday: string, today: string, coach: boolean, relative: number): PlanWeek {
+function weekView(plan: SamplePlan, monday: string, today: string, coach: boolean): PlanWeek {
   const runs = Object.values(sampleRuns(today));
   const week = weekAt(plan, monday);
   let doneKm = 0, doneN = 0, plannedN = 0;
@@ -61,15 +48,18 @@ function weekView(plan: SamplePlan, monday: string, today: string, coach: boolea
     return { date, dow: DAYS[i].toUpperCase(), day: parseDate(date).d, today: date === today, sessions };
   });
   const n = week?.n ?? 0;
-  const title = n ? `Week ${n} · ${week!.phase}` : relative === 0 ? 'This week' : relative === -1 ? 'Last week' : `Week of ${rangeWords(monday)}`;
+  // The title is the plan model's, as the server's is its plan frame's: "Week 7 of 20 · Build", "Before your plan".
+  const title = weekTitle(planModel(plan.summary, today), monday);
   const plannedKm = Math.max(Math.round(doneKm), week ? Math.round(week.km) : 0);
-  return { start: monday, number: n, title, summary: `${rangeWords(monday)} · ${Math.round(doneKm)} of ${plannedKm} km · ${doneN} of ${plannedN} done`, days };
+  return { start: monday, number: n, title, summary: `${weekRangeWords(monday)} · ${Math.round(doneKm)} of ${plannedKm} km · ${doneN} of ${plannedN} done`, days };
 }
 
 function blockView(plan: SamplePlan, today: string): BlockVM {
   const s = plan.summary;
   const week = weekAt(plan, today);
-  const phases: Phase[] = s.phases.map((p) => ({ ...p, focus: FOCUS[p.name] ?? p.name }));
+  const model = planModel(s, today);
+  // The block as the server writes it: a phase's `focus` is its one line of purpose (never its name again).
+  const phases: Phase[] = model.phases.map((p) => ({ name: p.name, from: p.from, to: p.to, starts: p.starts, ends: p.ends, kmLow: p.kmLow, kmHigh: p.kmHigh, focus: p.purpose ?? '', purpose: p.purpose }));
   return {
     title: `${s.weeks} weeks to ${plan.race.name}`,
     raceDate: s.raceDay ?? '',
@@ -77,7 +67,7 @@ function blockView(plan: SamplePlan, today: string): BlockVM {
     currentWeek: s.currentWeek,
     phases,
     now: s.currentWeek ? `Week ${s.currentWeek} of ${s.weeks} · ${Math.round(week!.km)} km` : `Starts ${s.startLabel}`,
-    peak: peakLine(s),
+    peak: peakText(model) ?? '',
   };
 }
 
@@ -95,7 +85,7 @@ function loadWeeks(plan: SamplePlan, today: string): LoadWeek[] {
   });
 }
 
-/** The prediction trend (Plus): seven points over the last twelve weeks, ending on today's prediction. */
+/** The prediction trend: seven points over the last twelve weeks, ending on today's prediction. */
 function trendOf(plan: SamplePlan, today: string): NonNullable<PlanVM['trends']['trend']> {
   const s = plan.summary;
   const now = s.predictedSeconds ?? 0;
@@ -111,7 +101,7 @@ function trendOf(plan: SamplePlan, today: string): NonNullable<PlanVM['trends'][
   return { points, target: s.targetSeconds, start: `${points[0].label} · ${finishTime(secs[0])}`, projection: `Race day · ${s.target ?? finishTime(now)} if on plan` };
 }
 
-export function samplePlanVM(today: string, coach: boolean, plus: boolean): PlanVM {
+export function samplePlanVM(today: string, coach: boolean): PlanVM {
   const plan = samplePlan(today);
   const this_ = mondayOf(today);
   const s = plan.summary;
@@ -119,7 +109,7 @@ export function samplePlanVM(today: string, coach: boolean, plus: boolean): Plan
     today,
     currentWeek: this_,
     basis: plan.basis,
-    weeks: [-1, 0, 1, 2, 3].map((i) => weekView(plan, addDays(this_, 7 * i), today, coach, i)),
+    weeks: [-1, 0, 1, 2, 3].map((i) => weekView(plan, addDays(this_, 7 * i), today, coach)),
     block: blockView(plan, today),
     trends: {
       load: { weeks: loadWeeks(plan, today), caption: 'Weekly load: what you ran, then what’s planned, against each week’s own band.', warning: null },
@@ -127,9 +117,37 @@ export function samplePlanVM(today: string, coach: boolean, plus: boolean): Plan
         race: plan.race.name, today: finishTime(s.predictedSeconds), todaySeconds: s.predictedSeconds,
         target: s.target, targetSeconds: s.targetSeconds, basis: s.basis ?? '',
       } : null,
-      trend: plus ? trendOf(plan, today) : null,
+      trend: trendOf(plan, today),
     },
     plan: s,
   };
 }
 
+
+/**
+ * GET /plan/week for the sample runner: `count` consecutive weeks from the Monday of `start`, each worked out by the same
+ * function as a week of the window (weekView), so a week fetched on demand is the week the window would have drawn. A
+ * week before week 1 or after the race week has no days, as the server answers.
+ */
+export function sampleWeekReply(today: string, coach: boolean, start: string, count: number): WeekReply {
+  const plan = samplePlan(today);
+  const model = planModel(plan.summary, today);
+  const first = mondayOf(start);
+  const requested = Array.from({ length: Math.max(1, Math.min(4, count)) }, (_, i) => addDays(first, 7 * i));
+  const weeks = requested.map((monday) => {
+    const week = weekView(plan, monday, today, coach);
+    return weekNumberOf(model, monday) === 0 ? { ...week, days: [], summary: '', status: 'outside_plan' as const } : { ...week, status: 'ok' as const };
+  });
+  return { today, currentWeek: mondayOf(today), requested, weeks };
+}
+
+/**
+ * The week the sample's Plan tab opens on, for the browser checks (fixture mode only): `?week=19` is week 19 of the sample plan,
+ * a week outside the window, so the check opens on a week fetched on demand. Null when not asked, or not sample data.
+ */
+export function sampleShownWeek(vm: PlanVM): string | null {
+  const query = (globalThis as { location?: { search?: string } }).location?.search ?? '';
+  const n = Number(new URLSearchParams(query).get('week'));
+  if (!(n >= 1) || !vm.plan) return null;
+  return n <= vm.plan.weeks ? addDays(vm.plan.start, 7 * (n - 1)) : null;
+}

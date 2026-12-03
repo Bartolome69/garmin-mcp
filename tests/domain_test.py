@@ -911,12 +911,12 @@ def generator_checks() -> None:
 def summary_checks() -> None:
     fx = fixtures_script()
     imported, goal, built = fx._sample_built()
-    made = onboarding.reveal(imported["answers"], imported["basis"], fx.TODAY, goal, level="exp")
+    made = onboarding.reveal(imported["answers"], imported["basis"], fx.TODAY, goal, level="exp", starts=fx.SAMPLE_STARTS)
     plan = made["plan"]
     check("the plan object: weeks, phases, start, race day, peak and predicted time",
           (plan["weeks"], plan["start"], plan["startLabel"], plan["raceDate"], plan["raceDay"], plan["startKm"], plan["peakKm"],
            plan["peakWeek"], plan["predicted"], plan["target"], plan["currentWeek"])
-          == (20, "2026-12-07", "Mon 7 Dec", "2027-04-25", "Sun 25 Apr", 48, 77, 10, "3:20", "3:15", 0)
+          == (20, "2026-12-07", "Mon 7 Dec", "2027-04-25", "Sun 25 Apr", 48, 77, 17, "3:20", "3:15", 0)
           and [(p["name"], p["from"], p["to"]) for p in plan["phases"]]
           == [("Base", 1, 6), ("Build", 7, 13), ("Peak", 14, 17), ("Taper", 18, 20)], json.dumps(plan)[:300])
     check("the reveal's own numbers are the plan object's",
@@ -949,7 +949,7 @@ def summary_checks() -> None:
           sat["plan"]["raceDay"] == "Sat 13 Mar" and sat["title"] == "Local 10K, Sat 13 Mar" and sat["plan"]["target"] == "45:00"
           and sat["plan"]["predicted"] == "43:30", json.dumps(sat["plan"])[:200])
     small = onboarding.build({"avg_km": 30, "longest_km": 12, "days": 4, "level": "new"}, imported["basis"], fx.TODAY,
-                             {**goal, "target": None}, level="new")
+                             {**goal, "target": None}, level="new", starts=fx.SAMPLE_STARTS)
     s = onboarding.summary(small, imported["basis"], goal, fx.TODAY)
     race_week = small.weeks[-1]
     check("the peak is a training week, not the race week's distance",

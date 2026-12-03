@@ -63,7 +63,18 @@ export type Compare = {
   name: string;
   /** Said when the earlier session was built differently ("Threshold 3 × 3 km had longer reps, so the two are not like for like."). */
   note?: string;
+  /** What the comparison is between: the reps of each session, or the whole run. */
+  basis?: string;
+  /** The two sides as the server measured them (rep pace "3:50", rep heart rate). */
+  this?: CompareSide;
+  before?: CompareSide;
+  /** Seconds per km, this run less the earlier one (negative: quicker). */
+  pace_delta_s?: number;
+  /** bpm, this run less the earlier one (negative: lower). */
+  hr_delta?: number;
 };
+
+export type CompareSide = { pace?: string; hr?: number; km?: number; reps?: number };
 
 export type EasyTrend = { head: string; text: string; direction: 'better' | 'worse' | 'level' | 'mixed'; tone: string };
 
@@ -87,7 +98,6 @@ export type RunDetail = {
   when?: string;                      // "Tue 1 Dec · 07:10"
   view?: 'steps' | 'easy' | 'plain';
   has_hr?: boolean;
-  unit?: 'km' | 'mi';
   pace_unit?: string;                 // "/km"
   verdict: string;
   stats: Stat[];
@@ -144,4 +154,41 @@ export function chipType(detail: Pick<RunDetail, 'type' | 'colour'>): SessionTyp
     case 'easy': case 'recovery': return 'easy';
   }
   return detail.colour === 'hard' ? 'tempo' : detail.colour === 'long' ? 'long' : detail.colour === 'race' ? 'race' : detail.colour === 'easy' ? 'easy' : 'other';
+}
+
+/** Seconds as "m:ss" (a target band's edges: 225 is "3:45"). */
+export function paceOf(seconds: number): string {
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export type RunStatus = { tone: 'good' | 'warn'; word: string };
+
+/**
+ * The status line over the verdict, read from the step table the server sent (nothing of the app's
+ * own): a rep off its target makes it "Slightly off", every rep run inside its target "On target".
+ * Nothing for a run with no planned reps, and nothing for a session that stopped short with every
+ * rep run in target (its verdict says what was done; "On target" would read as the whole session).
+ */
+export function runStatus(d: Pick<RunDetail, 'planned_and_run' | 'completion' | 'view'>): RunStatus | null {
+  const steps = (d.planned_and_run ?? []).filter((r) => !r.compact && r.target);
+  const run = steps.filter((r) => r.pace);
+  if (!run.length || d.view === 'plain') return null;
+  if (run.some((r) => r.soft)) return { tone: 'warn', word: 'Slightly off' };
+  if (d.completion?.status === 'partial' || run.length < steps.length) return null;
+  return { tone: 'good', word: 'On target' };
+}
+
+/**
+ * "What it shows" as one sentence, worked from the server's two differences: "5 s/km quicker than
+ * on 10 Nov, at 3 bpm lower heart rate." Only when both came and the server added no caveat (a note
+ * that the two sessions are not like for like); otherwise null, and the server's own line is drawn.
+ */
+export function compareSentence(c: Compare): string | null {
+  if (c.note || typeof c.pace_delta_s !== 'number' || typeof c.hr_delta !== 'number'
+    || !Number.isFinite(c.pace_delta_s) || !Number.isFinite(c.hr_delta)) return null;
+  const p = Math.round(c.pace_delta_s), h = Math.round(c.hr_delta);
+  const pace = p === 0 ? `The same pace as on ${c.day_text}` : `${Math.abs(p)} s/km ${p < 0 ? 'quicker' : 'slower'} than on ${c.day_text}`;
+  const hr = h === 0 ? 'at the same heart rate' : `at ${Math.abs(h)} bpm ${h < 0 ? 'lower' : 'higher'} heart rate`;
+  return `${pace}, ${hr}.`;
 }

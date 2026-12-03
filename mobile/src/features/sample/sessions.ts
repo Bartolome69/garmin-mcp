@@ -106,6 +106,8 @@ export function planSession(row: SampleSession, basis: Basis, watch: { state: Wa
   return {
     id, date: row.date, type: row.type, typeLabel: row.typeLabel, title: row.title, sub: row.sub, distanceKm: row.km,
     done, watch: done ? null : watch, detail: done ? null : sampleDetail(row, basis),
+    // The Week row's typed targets (synthetic, from the sample's own row): about how long, and the pace range.
+    minutes: row.minutes ?? null, paceText: paceWords(row)?.replace(' /km', '/km') ?? null,
   };
 }
 
@@ -115,6 +117,6 @@ export function todaySession(row: SampleSession, watch: { state: WatchState; at:
   return {
     id: sessionId(row.date, row.type), date: row.date, type: row.type, typeLabel: row.typeLabel, title: row.title,
     meta: ['Today', kmWords(row.km), `about ${minutesWords(row.minutes)}`, pace].filter(Boolean).join(' · '),
-    structure: row.structure as StructurePart[], legend: row.legend, watch,
+    structure: row.structure as StructurePart[], legend: row.legend, watch, km: row.km, minutes: row.minutes,
   };
 }

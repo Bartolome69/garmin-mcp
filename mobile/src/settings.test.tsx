@@ -1,7 +1,8 @@
-// You's settings (milestone 12): Sign out behind a confirm, the appearance override, the four
+// You's settings (milestone 12): Sign out behind a confirm, the four
 // notification kinds and their copy (Notifications boards; no "Missed"), and the sketched rows.
 import { describe, expect, it } from '@jest/globals';
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { StyleSheet } from 'react-native';
 
 import { headsUp, planUpdated, runSummary, sentToWatch } from './features/settings/notificationCopy';
 import { DEFAULT_PREFS, NOTIFICATION_KINDS, readPrefs } from './features/settings/notifications';
@@ -10,6 +11,7 @@ import { FakeGarmin, type WatchTransport } from './features/watch/transport';
 import type { WatchOp } from './features/watch/queue';
 import { app, openScreen, SCREENS, stagedProposal, watchQueue } from './testing/screens';
 import { SAMPLE_IDS } from './testing/sample';
+import { colors } from './theme/calm';
 
 const open = (name: string) => openScreen(SCREENS.find((c) => c.name === name)!);
 
@@ -58,6 +60,9 @@ describe('Sign out', () => {
     await fireEvent.press(screen.getByTestId('button-Sign out'));
     const sheet = await screen.findByTestId('sign-out-sheet');
     const confirm = within(sheet).getByTestId('button-Sign out');
+    // Secondary (an outline on the background), not the accent and not red: signing out is not the main action.
+    const look = StyleSheet.flatten(confirm.props.style);
+    expect([look.backgroundColor, look.borderColor]).toEqual(['transparent', colors.muted]);
     await fireEvent.press(confirm);
     expect(await screen.findByTestId('welcome', {}, { timeout: 5000 })).toBeTruthy();
   });
@@ -93,21 +98,27 @@ describe('Sign out', () => {
   });
 });
 
-describe('appearance', () => {
-  it('the phone’s setting, light or dark, one selected', async () => {
-    await open('Appearance');
-    expect(screen.getByTestId('appearance-dark').props.accessibilityState).toMatchObject({ selected: true });
-    await fireEvent.press(screen.getByTestId('appearance-light'));
-    expect(screen.getByTestId('appearance-light').props.accessibilityState).toMatchObject({ selected: true });
-    expect(screen.getByTestId('appearance-dark').props.accessibilityState).toMatchObject({ selected: false });
+describe('dark only', () => {
+  it('there is no Appearance setting: the app is always dark', async () => {
+    await open('You');
+    expect(screen.queryByTestId('row-appearance')).toBeNull();
+    expect(screen.queryByText('Appearance')).toBeNull();
   });
 });
 
 describe('You lists every setting', () => {
-  it('Activities, units and zones, notifications, appearance, privacy, help, and the independence line', async () => {
+  it('Activities, Training inline (units and zones), notifications, privacy, help, and the independence line', async () => {
     await open('You');
-    for (const id of ['row-activities', 'row-training', 'row-notifications', 'row-appearance', 'row-privacy', 'row-help']) expect(screen.getByTestId(id)).toBeTruthy();
+    for (const id of ['row-activities', 'you-training', 'row-notifications', 'row-privacy', 'row-help']) expect(screen.getByTestId(id)).toBeTruthy();
     expect(screen.getAllByText('Daash is independent and not endorsed by any watch maker.').length).toBeGreaterThan(0);
+  });
+
+  it('there is no separate Training page: an old /you/training link lands on You, with Training inline', async () => {
+    await open('Training redirects to You');
+    expect(await screen.findByTestId('you')).toBeTruthy();
+    expect(screen.getByTestId('you-training')).toBeTruthy();
+    expect(screen.queryByTestId('training')).toBeNull();
+    expect(screen).toHavePathname('/you');
   });
 
   it('Activities lists runs that open their post-run screen', async () => {

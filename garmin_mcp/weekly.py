@@ -15,6 +15,8 @@ from datetime import date, timedelta
 from typing import Any, Callable
 from urllib.parse import quote
 
+from .domain import plan_frame
+
 DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 # The kinds of session worth naming as the week's key one, most important first.
 KEY_TYPES = ("race", "long", "threshold", "intervals", "sub")
@@ -50,13 +52,21 @@ def _keys(week: dict[str, Any] | None, today: date) -> list[dict[str, Any]]:
     return out
 
 
-def _block(answer: dict[str, Any]) -> dict[str, Any] | None:
-    """The block under way: its short name, which week of how many, and how it's gone so far."""
+def _block(answer: dict[str, Any], monday: date | None = None, frame: Any = None) -> dict[str, Any] | None:
+    """The block under way: its short name, which week of how many, and how it's gone so far.
+
+    The week and the total are the plan frame's, the same the app's Plan, Block and Today and the Coach
+    say (a week's place in the whole plan, not in the block Garmin counts on its own): the leading plan's
+    frame when given, else the Garmin calendar's. Garmin's own block count only when there is no frame."""
     plan = answer.get("current_plan")
     if not isinstance(plan, dict):
         return None
     name = str(plan.get("name") or plan.get("goal") or "").split(":")[0].strip()
     week, total = plan.get("week"), plan.get("weeks_total")
+    if monday:
+        frame = frame or plan_frame.from_garmin(answer, plan_frame.season_of(answer))
+        if frame and frame.number(monday):
+            week, total = frame.number(monday), frame.total
     if not name and not week:
         return None
     return {"name": name or None, "week": week, "weeks": total, "percent": answer.get("completion_percent")}
@@ -192,8 +202,9 @@ def is_empty(answer: Any) -> bool:
                    for k in ("run_km", "ride_km", "runs", "rides"))
 
 
-def summary(answer: Any, today: date) -> dict[str, Any] | None:
-    """What Monday's email says, from a get_plan answer. None when there's nothing to say."""
+def summary(answer: Any, today: date, frame: Any = None) -> dict[str, Any] | None:
+    """What Monday's email says, from a get_plan answer. None when there's nothing to say.
+    `frame` is the leading plan's (native.leading_frame), for a plan made in the app."""
     if not isinstance(answer, dict) or "error" in answer:
         return None
     monday = today - timedelta(days=today.weekday())
@@ -253,7 +264,7 @@ def summary(answer: Any, today: date) -> dict[str, Any] | None:
         "next_race": race,
         "this_week": planned_week and {"sessions": planned_week["sessions"], "km": _km(planned_week["km"])},
         "schedule": schedule or None,
-        "block": None if logged else _block(answer),
+        "block": None if logged else _block(answer, monday, frame),
         "next_week": _keys(following, monday + timedelta(days=7)) if following and not logged else [],
         "no_plan": logged,
         "sport": "riding" if ride else "running",

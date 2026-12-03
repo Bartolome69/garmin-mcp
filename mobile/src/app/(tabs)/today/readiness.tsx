@@ -10,6 +10,12 @@ export default function ReadinessReasons() {
   const router = useRouter();
   const { flags } = useFlags();
   const s = data?.readiness.signals.find((x) => x.key === signal) ?? data?.readiness.signals[0];
-  if (!s) return null;
-  return <ReadinessSheet signal={s} coach={flags.coach_enabled} onDone={() => router.back()} />;
+  if (!data || !s) return null;
+  return (
+    <ReadinessSheet signal={s} coach={flags.coach_enabled} readiness={data.readiness} onDone={() => router.back()}
+      onAskWhy={() => {
+        router.back();
+        router.push({ pathname: '/coach', params: { about: 'readiness', date: data.date, label: data.readiness.word ?? '' } });
+      }} />
+  );
 }

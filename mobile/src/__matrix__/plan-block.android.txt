@@ -1,7 +1,7 @@
 # Plan · Block · android
 # /plan
 
-## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+## dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 0
 sample data strip: shown
 red outside the primary: none
@@ -10,16 +10,67 @@ cut to lines: none
 header "Plan"
 tab "Week"
 tab "Block" [selected]
-tab "Trends"
-text "20 weeks to London Marathon"
-text "Sun 25 Apr"
-image "20 weeks: Base, weeks 1 to 6; Build, weeks 7 to 13; Peak, weeks 14 to 17; Taper, weeks 18 to 20. You're in week 7."
-text "Week 7 of 20 · 70 km"
-text "Peak week 10 · 77 km"
+header "London Marathon · 20 weeks"
+text "This week, Week 7 of 20"
+text "Race day · Sun 25 Apr"
+button "Volume builds to 77 km in week 17, then tapers for London Marathon."
+header "Weekly km"
+text "Tap a week"
+adjustable "Plan timeline, 20 weeks. Base weeks 1 to 6, Build weeks 7 to 13, Peak weeks 14 to 17, Taper weeks 18 to 20. You are in week 7, Build. Peak week is week 17. Race week is week 20. Planned 44 to 77 km a week. This week 40.4 of 70 km so far." = Week 7, 18 to 24 Jan. 40.4 of 70 km. Mon Easy 12 km · Tue 8 km easy + strides · Wed 6 × 800 m · Thu 9 km run club · Fri Intervals 5 × 1 km · Sun Long run 23 km
+text "Base, weeks 1 to 6"
+text "Build, weeks 7 to 13"
+text "Peak, weeks 14 to 17"
+text "Taper, weeks 18 to 20"
 header "Phases"
-group "Base, weeks 1 to 6, from 7 Dec. Easy volume, one quality session a week"
-group "Build, weeks 7 to 13, now. Threshold and longer long runs"
-group "Peak, weeks 14 to 17, from 8 Mar. The two longest runs, race-pace work"
-group "Taper, weeks 18 to 20, from 5 Apr. Volume down, sharpness kept"
-button "Advanced plan styles, Plus. More shapes for your block, beyond the standard one. Coming in an update."
-button "Change the plan"
+button "Base, weeks 1 to 6, 7 Dec to 17 Jan, 44 to 64 km a week. Easy volume, one quality session a week."
+button "Build, weeks 7 to 13, 18 Jan to 7 Mar, 53 to 77 km a week. Threshold and longer long runs. Now." [expanded]
+text "Threshold and longer long runs"
+text "18 Jan to 7 Mar"
+text "53 to 77 km/week"
+button "Peak, weeks 14 to 17, 8 Mar to 4 Apr, 58 to 77 km a week. The two longest runs, race-pace work."
+button "Taper, weeks 18 to 20, 5 to 25 Apr, 46 to 58 km a week. Volume down, sharpness kept. Race week is week 20, Sun 25 Apr."
+header "Week 7 · 18 to 24 Jan"
+text "40.4 of 70 km"
+text "Mon Easy 12 km · Tue 8 km easy + strides · Wed 6 × 800 m · Thu 9 km run club · Fri Intervals 5 × 1 km · Sun Long run 23 km"
+button "Open week 7"
+group "Run so far, 359 km"
+group "Longest run, 22.4 km"
+group "Weeks to race day, 13"
+group "Prediction · Garmin, 3:21"
+
+## dark · 100% · Coach off | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Plan"
+tab "Week"
+tab "Block" [selected]
+header "London Marathon · 20 weeks"
+text "This week, Week 7 of 20"
+text "Race day · Sun 25 Apr"
+group "Volume builds to 77 km in week 17, then tapers for London Marathon."
+header "Weekly km"
+text "Tap a week"
+adjustable "Plan timeline, 20 weeks. Base weeks 1 to 6, Build weeks 7 to 13, Peak weeks 14 to 17, Taper weeks 18 to 20. You are in week 7, Build. Peak week is week 17. Race week is week 20. Planned 44 to 77 km a week. This week 40.4 of 70 km so far." = Week 7, 18 to 24 Jan. 40.4 of 70 km. Mon Easy 12 km · Tue 8 km easy + strides · Wed 6 × 800 m · Thu 9 km run club · Fri Intervals 5 × 1 km · Sun Long run 23 km
+text "Base, weeks 1 to 6"
+text "Build, weeks 7 to 13"
+text "Peak, weeks 14 to 17"
+text "Taper, weeks 18 to 20"
+header "Phases"
+button "Base, weeks 1 to 6, 7 Dec to 17 Jan, 44 to 64 km a week. Easy volume, one quality session a week."
+button "Build, weeks 7 to 13, 18 Jan to 7 Mar, 53 to 77 km a week. Threshold and longer long runs. Now." [expanded]
+text "Threshold and longer long runs"
+text "18 Jan to 7 Mar"
+text "53 to 77 km/week"
+button "Peak, weeks 14 to 17, 8 Mar to 4 Apr, 58 to 77 km a week. The two longest runs, race-pace work."
+button "Taper, weeks 18 to 20, 5 to 25 Apr, 46 to 58 km a week. Volume down, sharpness kept. Race week is week 20, Sun 25 Apr."
+header "Week 7 · 18 to 24 Jan"
+text "40.4 of 70 km"
+text "Mon Easy 12 km · Tue 8 km easy + strides · Wed 6 × 800 m · Thu 9 km run club · Fri Intervals 5 × 1 km · Sun Long run 23 km"
+button "Open week 7"
+group "Run so far, 359 km"
+group "Longest run, 22.4 km"
+group "Weeks to race day, 13"
+group "Prediction · Garmin, 3:21"

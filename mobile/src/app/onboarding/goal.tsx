@@ -25,7 +25,7 @@ export default function GoalScreen() {
           headerLeft: () => (
             <Pressable testID="ob-cancel" accessibilityRole="button" onPress={() => router.back()}
               style={{ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, justifyContent: 'center' }}>
-              <Text variant="body">Cancel</Text>
+              <Text variant="t15">Cancel</Text>
             </Pressable>
           ),
         }} />

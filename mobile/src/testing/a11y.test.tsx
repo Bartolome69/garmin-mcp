@@ -7,38 +7,45 @@ import { Pressable, Switch, Text, View } from 'react-native';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { MIN_TOUCH } from '../ui/Button';
 import { SwitchRow } from '../ui/List';
-import { colors } from '../theme/tokens';
+import { colors, sessionType } from '../theme/calm';
 import { Button } from '../ui/Button';
-import { a11yElements, brandFills, redMarks, sharedNames, smallTargets, unnamed } from './a11y';
+import { a11yElements, accentButtons, brandFills, redMarks, sharedNames, smallTargets, unnamed } from './a11y';
 
-const tree = async (ui: React.ReactElement) => (await render(<ThemeProvider initial="dark">{ui}</ThemeProvider>)).toJSON();
+const tree = async (ui: React.ReactElement) => (await render(<ThemeProvider>{ui}</ThemeProvider>)).toJSON();
 
-describe('red is the primary action and nothing else', () => {
-  const c = colors.dark;
-  it('a primary button is one brand fill and no red mark; tonal and secondary are neither', async () => {
-    const t = await tree(<View><Button label="Send" kind="primary" /><Button label="Make it easier" kind="tonal" /><Button label="Other options" /></View>);
+describe('red is for destructive actions only; the accent is every primary action', () => {
+  const c = colors;
+  it('a danger button is one brand fill and no red mark; accent, tonal and secondary are none', async () => {
+    const t = await tree(<View><Button label="Clear memory" kind="danger" /><Button label="Make it easier" kind="secondary" /><Button label="Other options" /></View>);
     expect(brandFills(t, 'dark')).toBe(1);
+    expect(accentButtons(t, 'dark')).toBe(0);
+    expect(redMarks(t, 'dark')).toEqual([]);
+  });
+
+  it('an accent button is one accent fill, no brand fill and no red mark', async () => {
+    const t = await tree(<View><Button label="Send to watch" kind="primary" /><Button label="Make it easier" kind="secondary" /></View>);
+    expect(accentButtons(t, 'dark')).toBe(1);
+    expect(brandFills(t, 'dark')).toBe(0);
     expect(redMarks(t, 'dark')).toEqual([]);
   });
 
   it('red words, a red icon tint, a red spinner and a red ring round words are all found', async () => {
     const t = await tree(<View>
-      <Text testID="words" style={{ color: c.brandText }}>Clear memory</Text>
-      <View testID="ring" style={{ borderWidth: 1.5, borderColor: c.brandText }}><Text>27</Text></View>
-      <View testID="ring-brand" style={{ borderWidth: 1, borderColor: c.brand }}><Text>26</Text></View>
-      <View testID="tinted" {...{ tintColor: c.brandText }} />
-      <View testID="spinner" {...{ color: c.brand }} />
+      <Text testID="words" style={{ color: c.danger }}>Clear memory</Text>
+      <View testID="ring" style={{ borderWidth: 1.5, borderColor: c.danger }}><Text>27</Text></View>
+      <View testID="ring-brand" style={{ borderWidth: 1, borderColor: c.dangerFill }}><Text>26</Text></View>
+      <View testID="tinted" {...{ tintColor: c.danger }} />
+      <View testID="spinner" {...{ color: c.dangerFill }} />
     </View>);
     expect(redMarks(t, 'dark')).toEqual(['red words: words', 'red outline: ring', 'red outline: ring-brand', 'red icon: tinted', 'red mark: spinner']);
     // The light theme's reds are other values: nothing here is red there.
-    expect(redMarks(t, 'light')).toEqual([]);
   });
 
-  it('a race session’s type colour (the same red as brand-text) is not taken for one: a bar, a square, an edge', async () => {
+  it('the race session’s colour (white, with the flag) is never taken for red: a bar, a square, an edge', async () => {
     const t = await tree(<View>
-      <View testID="bar" style={{ width: 4, height: 16, backgroundColor: c.race }} />
-      <View testID="planned" style={{ width: 24, height: 24, borderWidth: 2, borderColor: c.race }} />
-      <View testID="edge" style={{ borderLeftWidth: 3, borderLeftColor: c.race }}><Text>Race day</Text></View>
+      <View testID="bar" style={{ width: 4, height: 16, backgroundColor: sessionType.race }} />
+      <View testID="planned" style={{ width: 24, height: 24, borderWidth: 2, borderColor: sessionType.race }} />
+      <View testID="edge" style={{ borderLeftWidth: 3, borderLeftColor: sessionType.race }}><Text>Race day</Text></View>
     </View>);
     expect(redMarks(t, 'dark')).toEqual([]);
   });

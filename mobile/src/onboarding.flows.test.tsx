@@ -67,6 +67,7 @@ jest.mock('./features/today/source', () => ({
   },
 }));
 jest.mock('./features/plan/source', () => ({
+  ...(jest.requireActual('./features/plan/source') as object),
   planSource: () => async () => {
     const vm = (require('./testing/persona/plan') as typeof import('./testing/persona/plan')).PERSONA_PLAN;
     return mockEmptyPlan ? { ...vm, weeks: [], block: null } : vm;
@@ -116,7 +117,7 @@ function Probe() { queue = useWatch(); return null; }
 function app(db: Db, garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
   const Root = ({ children }: { children?: ReactNode }) => (
     <DbContext.Provider value={db}>
-      <ThemeProvider initial="dark">
+      <ThemeProvider>
         <FlagsProvider initial={flags}>
           <WatchProvider transport={garmin} store={memoryStore()} auto={false} pollEveryMs={0}>
             <Probe />
@@ -256,7 +257,7 @@ describe('2. Onboarding → first workout lands', () => {
     expect(screen.queryByTestId('button-Save and send')).toBeNull();   // sending needs an account
     const card = within(screen.getByTestId('try-card'));
     expect(card.getByText('Like it? Make a plan that goes to your watch.')).toBeTruthy();
-    await fireEvent.press(card.getByTestId('button-Create free account'));
+    await fireEvent.press(card.getByTestId('button-Create account'));
 
     // Step 1: the goal.
     expect(await screen.findByText('Step 1 of 3')).toBeTruthy();

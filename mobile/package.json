@@ -3,9 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@expo-google-fonts/source-serif-4": "~0.4.2",
     "@expo/metro-runtime": "~58.0.17",
-    "@react-native-segmented-control/segmented-control": "2.5.7",
     "expo": "58.0.24",
     "expo-asset": "~58.0.21",
     "expo-constants": "~58.0.16",
@@ -52,12 +50,14 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "typecheck": "tsc --noEmit",
-    "tokens": "python3 ../scripts/build_tokens.py",
-    "tokens:check": "python3 ../scripts/build_tokens.py --check",
+    "tokens": "node scripts/check-tokens.js",
+    "tokens:check": "node scripts/check-tokens.js",
     "test": "jest",
     "lint:colours": "node scripts/check-colours.js",
     "layout": "node scripts/layout.js",
-    "check": "npm run tokens:check && npm run lint:colours && npm run typecheck && npm test -- --ci"
+    "layout:block": "node scripts/layout.js --only block-check.js",
+    "test:tz": "node scripts/tz-check.js",
+    "check": "npm run tokens:check && npm run lint:colours && npm run typecheck && npm test -- --ci && npm run test:tz"
   },
   "private": true,
   "jest": {

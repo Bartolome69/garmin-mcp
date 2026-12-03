@@ -7,7 +7,7 @@
 import { StyleSheet } from 'react-native';
 
 import { numbersIn } from '../domain/replyGuard';
-import { colors } from '../theme/tokens';
+import { colors } from '../theme/calm';
 import { MIN_TOUCH } from '../ui/Button';
 
 export type Node = { type: string; props: Record<string, any>; children: (Node | string)[] | null };
@@ -84,30 +84,38 @@ export function locate(tree: unknown, id: string): { scope: Node; front: Node; b
   return { scope, front, behind };
 }
 
-export const brandFills = (tree: unknown, scheme: 'dark' | 'light') =>
-  all(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].brand).length;
+/** The red fills (the brand colour behind a button): a destructive action's confirm and nothing else, so a count of danger buttons. */
+export const brandFills = (tree: unknown, _scheme?: 'dark') =>
+  all(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors.dangerFill).length;
 
 /**
- * Red that isn't the primary action (milestone 14: red is a screen's one primary action and
- * nothing else). Found by colour value: words or an icon in brand or brand-text, a spinner in
+ * The accent buttons: pressables with the accent fill, the one primary action of a screen or sheet (the design reference's
+ * one primary). The Block timeline's current week is the accent too, but it is a chart mark and not a button, so it never
+ * counts. A screen has at most one filled primary, accent or danger (brandFills + accentButtons).
+ */
+export const accentButtons = (tree: unknown, _scheme?: 'dark') =>
+  all(tree).filter((n) => n.props?.accessibilityRole === 'button' && StyleSheet.flatten(n.props?.style)?.backgroundColor === colors.accent).length;
+
+/**
+ * Red that isn't a destructive action's fill (red is for destructive actions only: the accent is every primary action). Found by colour value: words or an icon in brand or brand-text, a spinner in
  * it, a fill in brand-text, or an outline in either around words (a ring round a date or a
- * number). The primary's own fill, border and label aren't counted (brandFills counts the fill).
+ * number). The danger fill's own border and label aren't counted (brandFills counts the fill).
  * Session-type colours keep their tokens, and race is the same red as brand-text: a type's
  * bar, dot or square is a fill or an outline with no words inside, so it isn't taken for a
  * ring. The source lint (scripts/check-colours.js) is the other half: the red tokens are
- * named only in ui/Button and ui/Fab.
+ * named only in ui/Button.
  */
-export function redMarks(tree: unknown, scheme: 'dark' | 'light'): string[] {
-  const red = new Set<unknown>([colors[scheme].brand, colors[scheme].brandText]);
+export function redMarks(tree: unknown, _scheme?: 'dark'): string[] {
+  const red = new Set<unknown>([colors.dangerFill, colors.danger]);
   const out: string[] = [];
   const holdsWords = (n: Node) => all(n).some((x) => x !== n && x.type === 'Text');
   for (const n of all(tree)) {
     const s = (StyleSheet.flatten(n.props?.style) ?? {}) as Record<string, unknown>;
-    const primary = s.backgroundColor === colors[scheme].brand;
+    const primary = s.backgroundColor === colors.dangerFill;
     const what = describeNode(n) || n.type;
     if (red.has(s.color) || red.has(n.props?.color)) out.push(`red ${n.type === 'Text' ? 'words' : 'mark'}: ${what}`);
     if (red.has(n.props?.tintColor) || red.has(s.tintColor)) out.push(`red icon: ${what}`);
-    if (s.backgroundColor === colors[scheme].brandText && holdsWords(n)) out.push(`red fill: ${what}`);
+    if (s.backgroundColor === colors.danger && holdsWords(n)) out.push(`red fill: ${what}`);
     const bordered = ['borderWidth', 'borderTopWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderRightWidth'].some((k) => Number(s[k]) > 0);
     const edge = ['borderColor', 'borderTopColor', 'borderBottomColor', 'borderLeftColor', 'borderRightColor'].some((k) => red.has(s[k]));
     if (!primary && bordered && edge && holdsWords(n) && !typeEdge(s)) out.push(`red outline: ${what}`);
@@ -119,15 +127,14 @@ const typeEdge = (s: Record<string, unknown>) => !Number(s.borderWidth) && ['bor
 
 export type A11yElement = { role: string; label: string; value?: string; state?: string[]; live?: string; id?: string };
 
-const FOCUSABLE_TYPES = new Set(['TextInput', 'RCTSwitch', 'AndroidSwitch', 'RNCSegmentedControl']);
+const FOCUSABLE_TYPES = new Set(['TextInput', 'RCTSwitch', 'AndroidSwitch']);
 
 function element(n: Node): A11yElement {
   const p = n.props;
-  const role = p.accessibilityRole ?? (n.type === 'RNCSegmentedControl' ? 'tablist' : n.type === 'TextInput' ? 'textfield' : /Switch$/.test(n.type) ? 'switch' : n.type === 'Text' ? 'text' : 'group');
+  const role = p.accessibilityRole ?? (n.type === 'TextInput' ? 'textfield' : /Switch$/.test(n.type) ? 'switch' : n.type === 'Text' ? 'text' : 'group');
   const label = String(p.accessibilityLabel ?? words(n).join(' ')).replace(/\s+/g, ' ').trim();
   const v = p.accessibilityValue;
   const value = v?.text ?? (typeof v?.now === 'number' ? `${v.now}${typeof v.max === 'number' ? ` of ${v.max}` : ''}` : undefined)
-    ?? (n.type === 'RNCSegmentedControl' && Array.isArray(p.values) ? `${p.values[p.selectedIndex ?? 0]} (${p.values.join(', ')})` : undefined)
     ?? (n.type === 'TextInput' && p.value ? String(p.value) : undefined) ?? (/Switch$/.test(n.type) ? ((p.value ?? p.on) ? 'on' : 'off') : undefined)
     ?? (role === 'switch' && p.accessibilityState ? (p.accessibilityState.checked ? 'on' : 'off') : undefined);
   const st = p.accessibilityState ?? {};
@@ -257,8 +264,8 @@ export function truncated(tree: unknown): string[] {
 
 // The Coach's blocks (absent with the Coach off), and its words.
 export const COACH_SLOTS = new Set(['coach', 'coach-line', 'ask-why', 'coach-note', 'coach-ask', 'diff-coach']);
-// Chrome that's there only with the Coach, not a training number: the paywall's Coach row.
-const COACH_CHROME = new Set(['coach-day', 'coach-remaining', 'plus-item-coach']);
+// Chrome that's there only with the Coach, not a training number.
+const COACH_CHROME = new Set(['coach-day']);
 
 /** Anything of the Coach's on this part of the screen: its blocks, or its name. */
 export function coachSurfaces(tree: unknown): string[] {

@@ -87,19 +87,19 @@ class Snapshot(private val o: JSONObject) {
 }
 
 fun decisionColor(d: String?): ColorProvider = when (d) {
-  "push" -> DaashTokens.success
-  "back_off" -> DaashTokens.warning
+  "push" -> DaashTokens.good
+  "back_off" -> DaashTokens.warn
   else -> DaashTokens.text2
 }
 
 fun typeColor(t: String?): ColorProvider = when (t) {
-  "easy", "recovery" -> DaashTokens.cEasy
-  "tempo" -> DaashTokens.cTempo
-  "intervals" -> DaashTokens.cInt
-  "long" -> DaashTokens.cLong
+  "easy", "recovery" -> DaashTokens.easy
+  "tempo" -> DaashTokens.quality
+  "intervals" -> DaashTokens.quality
+  "long" -> DaashTokens.long
   "race" -> DaashTokens.race
-  "strength" -> DaashTokens.cStr
-  "rest" -> DaashTokens.cRest
+  "strength" -> DaashTokens.strength
+  "rest" -> DaashTokens.muted
   else -> DaashTokens.muted
 }
 

@@ -5,9 +5,10 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
   contentContainerStyle={
     {
       "alignSelf": "center",
-      "gap": 12,
+      "gap": 16,
       "maxWidth": 680,
-      "padding": 16,
+      "paddingHorizontal": 20,
+      "paddingVertical": 16,
       "width": "100%",
     }
   }
@@ -34,48 +35,43 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
       testID="totals"
     >
       <View
+        accessibilityLabel="Intervals"
+        accessibilityRole="text"
+        accessible={true}
         style={
           {
             "alignItems": "center",
             "alignSelf": "flex-start",
-            "backgroundColor": "#2C2B28",
-            "borderRadius": 7,
             "flexDirection": "row",
-            "gap": 6,
-            "minHeight": 24,
-            "paddingLeft": 7,
-            "paddingRight": 9,
+            "gap": 4,
+            "maxWidth": "100%",
           }
         }
+        testID="totals-type"
       >
-        <View
-          style={
-            {
-              "backgroundColor": "#E07AA8",
-              "borderColor": "#9A9993",
-              "borderRadius": 3,
-              "borderWidth": 0,
-              "height": 9,
-              "width": 9,
-            }
-          }
-        />
         <Text
           maxFontSizeMultiplier={2}
           style={
             [
               {
-                "fontSize": 11,
-                "fontWeight": "500",
-                "lineHeight": 16,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
-                "color": "#F4F3EE",
+                "color": "#F2A35E",
               },
-              false,
               {
                 "fontWeight": "600",
               },
+              false,
+              [
+                {
+                  "flexShrink": 1,
+                  "fontWeight": "600",
+                },
+                false,
+              ],
             ]
           }
         >
@@ -87,12 +83,15 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
         style={
           [
             {
-              "fontSize": 22,
-              "lineHeight": 28,
+              "fontSize": 28,
+              "fontWeight": "700",
+              "letterSpacing": -0.56,
+              "lineHeight": 32,
             },
             {
               "color": "#F4F3EE",
             },
+            false,
             {
               "fontVariant": [
                 "tabular-nums",
@@ -109,12 +108,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
         style={
           [
             {
-              "fontSize": 14,
-              "lineHeight": 20,
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
             },
             {
-              "color": "#E2E1DB",
+              "color": "#C4C2BB",
             },
+            false,
             {
               "fontVariant": [
                 "tabular-nums",
@@ -184,7 +185,7 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
           style={
             {
               "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
+              "borderColor": "#9A9892",
               "borderRadius": 999,
               "borderWidth": 1,
               "justifyContent": "center",
@@ -198,12 +199,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -263,7 +266,7 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
           style={
             {
               "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
+              "borderColor": "#9A9892",
               "borderRadius": 999,
               "borderWidth": 1,
               "justifyContent": "center",
@@ -277,12 +280,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -356,12 +361,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#161614",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -421,7 +428,7 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
           style={
             {
               "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
+              "borderColor": "#9A9892",
               "borderRadius": 999,
               "borderWidth": 1,
               "justifyContent": "center",
@@ -435,12 +442,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -500,7 +509,7 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
           style={
             {
               "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
+              "borderColor": "#9A9892",
               "borderRadius": 999,
               "borderWidth": 1,
               "justifyContent": "center",
@@ -514,12 +523,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -579,7 +590,7 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
           style={
             {
               "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
+              "borderColor": "#9A9892",
               "borderRadius": 999,
               "borderWidth": 1,
               "justifyContent": "center",
@@ -593,12 +604,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -620,11 +633,9 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
         [
           {
             "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 8,
-            "padding": 14,
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
           },
           {
             "gap": 0,
@@ -651,14 +662,15 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               undefined,
             ]
@@ -720,8 +732,8 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             <View
               style={
                 {
-                  "backgroundColor": "#2C2B28",
-                  "borderColor": "#A6A59F",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderColor": "#9A9892",
                   "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -736,12 +748,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -801,8 +815,8 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             <View
               style={
                 {
-                  "backgroundColor": "#2C2B28",
-                  "borderColor": "#A6A59F",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderColor": "#9A9892",
                   "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -817,12 +831,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -841,13 +857,15 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#9A9892",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -898,8 +916,8 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 {
                   "alignItems": "center",
                   "backgroundColor": "transparent",
-                  "borderColor": "#A6A59F",
-                  "borderRadius": 999,
+                  "borderColor": "#9A9892",
+                  "borderRadius": 12,
                   "borderWidth": 1,
                   "flexBasis": "auto",
                   "flexDirection": "row",
@@ -920,15 +938,18 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
               style={
                 [
                   {
-                    "fontSize": 14,
-                    "lineHeight": 20,
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
-                  false,
                   {
                     "fontWeight": "600",
+                  },
+                  false,
+                  {
                     "textAlign": "center",
                   },
                 ]
@@ -956,14 +977,15 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               undefined,
             ]
@@ -1025,8 +1047,8 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             <View
               style={
                 {
-                  "backgroundColor": "#2C2B28",
-                  "borderColor": "#A6A59F",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderColor": "#9A9892",
                   "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -1041,12 +1063,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -1081,14 +1105,15 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               undefined,
             ]
@@ -1150,8 +1175,8 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             <View
               style={
                 {
-                  "backgroundColor": "#2C2B28",
-                  "borderColor": "#A6A59F",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderColor": "#9A9892",
                   "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -1166,12 +1191,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -1231,8 +1258,8 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             <View
               style={
                 {
-                  "backgroundColor": "#2C2B28",
-                  "borderColor": "#A6A59F",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderColor": "#9A9892",
                   "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -1247,12 +1274,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -1271,13 +1300,15 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#9A9892",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -1310,14 +1341,15 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               undefined,
             ]
@@ -1379,8 +1411,8 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             <View
               style={
                 {
-                  "backgroundColor": "#2C2B28",
-                  "borderColor": "#A6A59F",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderColor": "#9A9892",
                   "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -1395,12 +1427,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -1435,14 +1469,15 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               undefined,
             ]
@@ -1504,8 +1539,8 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             <View
               style={
                 {
-                  "backgroundColor": "#2C2B28",
-                  "borderColor": "#A6A59F",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderColor": "#9A9892",
                   "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -1520,12 +1555,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -1585,8 +1622,8 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
             <View
               style={
                 {
-                  "backgroundColor": "#2C2B28",
-                  "borderColor": "#A6A59F",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderColor": "#9A9892",
                   "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -1601,12 +1638,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -1625,13 +1664,15 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#9A9892",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -1682,8 +1723,8 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 {
                   "alignItems": "center",
                   "backgroundColor": "transparent",
-                  "borderColor": "#A6A59F",
-                  "borderRadius": 999,
+                  "borderColor": "#9A9892",
+                  "borderRadius": 12,
                   "borderWidth": 1,
                   "flexBasis": "auto",
                   "flexDirection": "row",
@@ -1704,15 +1745,18 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
               style={
                 [
                   {
-                    "fontSize": 14,
-                    "lineHeight": 20,
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
-                  false,
                   {
                     "fontWeight": "600",
+                  },
+                  false,
+                  {
                     "textAlign": "center",
                   },
                 ]
@@ -1730,11 +1774,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
         [
           {
             "fontSize": 12,
+            "fontWeight": "500",
+            "letterSpacing": 0.24,
             "lineHeight": 16,
           },
           {
-            "color": "#A6A59F",
+            "color": "#9A9892",
           },
+          false,
           {
             "fontVariant": [
               "tabular-nums",
@@ -1769,16 +1816,18 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
           style={
             [
               {
-                "fontSize": 14,
-                "lineHeight": 20,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
               },
-              false,
               {
                 "fontWeight": "600",
               },
+              false,
+              undefined,
             ]
           }
         >
@@ -1854,12 +1903,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#161614",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -1919,7 +1970,7 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
               style={
                 {
                   "backgroundColor": "transparent",
-                  "borderColor": "#A6A59F",
+                  "borderColor": "#9A9892",
                   "borderRadius": 999,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -1933,12 +1984,14 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -1992,9 +2045,9 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
         [
           {
             "alignItems": "center",
-            "backgroundColor": "#DD2C25",
-            "borderColor": "#DD2C25",
-            "borderRadius": 999,
+            "backgroundColor": "#FF8A3D",
+            "borderColor": "#FF8A3D",
+            "borderRadius": 12,
             "borderWidth": 1,
             "flexBasis": 0,
             "flexDirection": "row",
@@ -2015,16 +2068,18 @@ exports[`snapshot: the editor on android: editor-android 1`] = `
         style={
           [
             {
-              "fontSize": 16,
-              "fontWeight": "500",
-              "lineHeight": 24,
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
             },
             {
-              "color": "#FFFFFF",
+              "color": "#161614",
+            },
+            {
+              "fontWeight": "600",
             },
             false,
             {
-              "fontWeight": "600",
               "textAlign": "center",
             },
           ]
@@ -2042,9 +2097,10 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
   contentContainerStyle={
     {
       "alignSelf": "center",
-      "gap": 12,
+      "gap": 16,
       "maxWidth": 680,
-      "padding": 16,
+      "paddingHorizontal": 20,
+      "paddingVertical": 16,
       "width": "100%",
     }
   }
@@ -2071,48 +2127,43 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
       testID="totals"
     >
       <View
+        accessibilityLabel="Intervals"
+        accessibilityRole="text"
+        accessible={true}
         style={
           {
             "alignItems": "center",
             "alignSelf": "flex-start",
-            "backgroundColor": "#2C2B28",
-            "borderRadius": 7,
             "flexDirection": "row",
-            "gap": 6,
-            "minHeight": 24,
-            "paddingLeft": 7,
-            "paddingRight": 9,
+            "gap": 4,
+            "maxWidth": "100%",
           }
         }
+        testID="totals-type"
       >
-        <View
-          style={
-            {
-              "backgroundColor": "#E07AA8",
-              "borderColor": "#9A9993",
-              "borderRadius": 3,
-              "borderWidth": 0,
-              "height": 9,
-              "width": 9,
-            }
-          }
-        />
         <Text
           maxFontSizeMultiplier={2}
           style={
             [
               {
-                "fontSize": 11,
-                "fontWeight": "500",
-                "lineHeight": 16,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
-                "color": "#F4F3EE",
+                "color": "#F2A35E",
               },
-              false,
               {
                 "fontWeight": "600",
               },
+              false,
+              [
+                {
+                  "flexShrink": 1,
+                  "fontWeight": "600",
+                },
+                false,
+              ],
             ]
           }
         >
@@ -2124,12 +2175,15 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
         style={
           [
             {
-              "fontSize": 22,
-              "lineHeight": 28,
+              "fontSize": 28,
+              "fontWeight": "700",
+              "letterSpacing": -0.56,
+              "lineHeight": 32,
             },
             {
               "color": "#F4F3EE",
             },
+            false,
             {
               "fontVariant": [
                 "tabular-nums",
@@ -2146,12 +2200,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
         style={
           [
             {
-              "fontSize": 14,
-              "lineHeight": 20,
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
             },
             {
-              "color": "#E2E1DB",
+              "color": "#C4C2BB",
             },
+            false,
             {
               "fontVariant": [
                 "tabular-nums",
@@ -2221,7 +2277,7 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
           style={
             {
               "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
+              "borderColor": "#9A9892",
               "borderRadius": 999,
               "borderWidth": 1,
               "justifyContent": "center",
@@ -2235,12 +2291,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -2300,7 +2358,7 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
           style={
             {
               "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
+              "borderColor": "#9A9892",
               "borderRadius": 999,
               "borderWidth": 1,
               "justifyContent": "center",
@@ -2314,12 +2372,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -2393,12 +2453,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#161614",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -2458,7 +2520,7 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
           style={
             {
               "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
+              "borderColor": "#9A9892",
               "borderRadius": 999,
               "borderWidth": 1,
               "justifyContent": "center",
@@ -2472,12 +2534,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -2537,7 +2601,7 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
           style={
             {
               "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
+              "borderColor": "#9A9892",
               "borderRadius": 999,
               "borderWidth": 1,
               "justifyContent": "center",
@@ -2551,12 +2615,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -2616,7 +2682,7 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
           style={
             {
               "backgroundColor": "transparent",
-              "borderColor": "#A6A59F",
+              "borderColor": "#9A9892",
               "borderRadius": 999,
               "borderWidth": 1,
               "justifyContent": "center",
@@ -2630,12 +2696,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             style={
               [
                 {
-                  "fontSize": 14,
-                  "lineHeight": 20,
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
                 },
                 {
                   "color": "#F4F3EE",
                 },
+                false,
                 {
                   "fontVariant": [
                     "tabular-nums",
@@ -2657,11 +2725,9 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
         [
           {
             "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 8,
-            "padding": 14,
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
           },
           {
             "gap": 0,
@@ -2688,14 +2754,15 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               undefined,
             ]
@@ -2757,8 +2824,8 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             <View
               style={
                 {
-                  "backgroundColor": "#2C2B28",
-                  "borderColor": "#A6A59F",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderColor": "#9A9892",
                   "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -2773,12 +2840,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -2838,8 +2907,8 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             <View
               style={
                 {
-                  "backgroundColor": "#2C2B28",
-                  "borderColor": "#A6A59F",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderColor": "#9A9892",
                   "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -2854,12 +2923,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -2878,13 +2949,15 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 style={
                   [
                     {
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#9A9892",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -2935,8 +3008,8 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 {
                   "alignItems": "center",
                   "backgroundColor": "transparent",
-                  "borderColor": "#A6A59F",
-                  "borderRadius": 999,
+                  "borderColor": "#9A9892",
+                  "borderRadius": 12,
                   "borderWidth": 1,
                   "flexBasis": "auto",
                   "flexDirection": "row",
@@ -2957,15 +3030,18 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
               style={
                 [
                   {
-                    "fontSize": 14,
-                    "lineHeight": 20,
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
-                  false,
                   {
                     "fontWeight": "600",
+                  },
+                  false,
+                  {
                     "textAlign": "center",
                   },
                 ]
@@ -2993,14 +3069,15 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               undefined,
             ]
@@ -3062,8 +3139,8 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             <View
               style={
                 {
-                  "backgroundColor": "#2C2B28",
-                  "borderColor": "#A6A59F",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderColor": "#9A9892",
                   "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -3078,12 +3155,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -3118,14 +3197,15 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               undefined,
             ]
@@ -3187,8 +3267,8 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             <View
               style={
                 {
-                  "backgroundColor": "#2C2B28",
-                  "borderColor": "#A6A59F",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderColor": "#9A9892",
                   "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -3203,12 +3283,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -3268,7 +3350,7 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             <View
               style={
                 {
-                  "backgroundColor": "#4A4844",
+                  "backgroundColor": "#3A3936",
                   "borderColor": "#F4F3EE",
                   "borderRadius": 18,
                   "borderWidth": 1,
@@ -3284,12 +3366,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -3308,13 +3392,15 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 style={
                   [
                     {
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#9A9892",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -3333,10 +3419,10 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
           accessibilityLabel="rep target"
           style={
             {
-              "backgroundColor": "#2C2B28",
-              "borderRadius": 12,
-              "gap": 10,
-              "padding": 12,
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
+              "borderRadius": 16,
+              "gap": 12,
+              "padding": 16,
             }
           }
           testID="picker-rep-target"
@@ -3400,12 +3486,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                   style={
                     [
                       {
-                        "fontSize": 14,
-                        "lineHeight": 20,
+                        "fontSize": 15,
+                        "fontWeight": "400",
+                        "lineHeight": 22,
                       },
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       false,
                       {
                         "fontWeight": "600",
@@ -3421,11 +3509,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                     [
                       {
                         "fontSize": 12,
+                        "fontWeight": "500",
+                        "letterSpacing": 0.24,
                         "lineHeight": 16,
                       },
                       {
-                        "color": "#A6A59F",
+                        "color": "#9A9892",
                       },
+                      false,
                       {
                         "fontVariant": [
                           "tabular-nums",
@@ -3443,7 +3534,7 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                   {
                     "alignItems": "center",
                     "backgroundColor": "transparent",
-                    "borderColor": "#A6A59F",
+                    "borderColor": "#9A9892",
                     "borderRadius": 11,
                     "borderWidth": 2,
                     "height": 22,
@@ -3508,12 +3599,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                   style={
                     [
                       {
-                        "fontSize": 14,
-                        "lineHeight": 20,
+                        "fontSize": 15,
+                        "fontWeight": "400",
+                        "lineHeight": 22,
                       },
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       false,
                       {
                         "fontWeight": "600",
@@ -3529,11 +3622,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                     [
                       {
                         "fontSize": 12,
+                        "fontWeight": "500",
+                        "letterSpacing": 0.24,
                         "lineHeight": 16,
                       },
                       {
-                        "color": "#A6A59F",
+                        "color": "#9A9892",
                       },
+                      false,
                       {
                         "fontVariant": [
                           "tabular-nums",
@@ -3551,7 +3647,7 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                   {
                     "alignItems": "center",
                     "backgroundColor": "transparent",
-                    "borderColor": "#A6A59F",
+                    "borderColor": "#9A9892",
                     "borderRadius": 11,
                     "borderWidth": 2,
                     "height": 22,
@@ -3616,12 +3712,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                   style={
                     [
                       {
-                        "fontSize": 14,
-                        "lineHeight": 20,
+                        "fontSize": 15,
+                        "fontWeight": "400",
+                        "lineHeight": 22,
                       },
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       false,
                       {
                         "fontWeight": "600",
@@ -3637,11 +3735,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                     [
                       {
                         "fontSize": 12,
+                        "fontWeight": "500",
+                        "letterSpacing": 0.24,
                         "lineHeight": 16,
                       },
                       {
-                        "color": "#A6A59F",
+                        "color": "#9A9892",
                       },
+                      false,
                       {
                         "fontVariant": [
                           "tabular-nums",
@@ -3753,12 +3854,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                   style={
                     [
                       {
-                        "fontSize": 14,
-                        "lineHeight": 20,
+                        "fontSize": 15,
+                        "fontWeight": "400",
+                        "lineHeight": 22,
                       },
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       false,
                       {
                         "fontWeight": "600",
@@ -3774,11 +3877,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                     [
                       {
                         "fontSize": 12,
+                        "fontWeight": "500",
+                        "letterSpacing": 0.24,
                         "lineHeight": 16,
                       },
                       {
-                        "color": "#A6A59F",
+                        "color": "#9A9892",
                       },
+                      false,
                       {
                         "fontVariant": [
                           "tabular-nums",
@@ -3796,7 +3902,7 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                   {
                     "alignItems": "center",
                     "backgroundColor": "transparent",
-                    "borderColor": "#A6A59F",
+                    "borderColor": "#9A9892",
                     "borderRadius": 11,
                     "borderWidth": 2,
                     "height": 22,
@@ -3861,12 +3967,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                   style={
                     [
                       {
-                        "fontSize": 14,
-                        "lineHeight": 20,
+                        "fontSize": 15,
+                        "fontWeight": "400",
+                        "lineHeight": 22,
                       },
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       false,
                       {
                         "fontWeight": "600",
@@ -3882,11 +3990,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                     [
                       {
                         "fontSize": 12,
+                        "fontWeight": "500",
+                        "letterSpacing": 0.24,
                         "lineHeight": 16,
                       },
                       {
-                        "color": "#A6A59F",
+                        "color": "#9A9892",
                       },
+                      false,
                       {
                         "fontVariant": [
                           "tabular-nums",
@@ -3904,7 +4015,7 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                   {
                     "alignItems": "center",
                     "backgroundColor": "transparent",
-                    "borderColor": "#A6A59F",
+                    "borderColor": "#9A9892",
                     "borderRadius": 11,
                     "borderWidth": 2,
                     "height": 22,
@@ -3969,12 +4080,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                   style={
                     [
                       {
-                        "fontSize": 14,
-                        "lineHeight": 20,
+                        "fontSize": 15,
+                        "fontWeight": "400",
+                        "lineHeight": 22,
                       },
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       false,
                       {
                         "fontWeight": "600",
@@ -3990,11 +4103,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                     [
                       {
                         "fontSize": 12,
+                        "fontWeight": "500",
+                        "letterSpacing": 0.24,
                         "lineHeight": 16,
                       },
                       {
-                        "color": "#A6A59F",
+                        "color": "#9A9892",
                       },
+                      false,
                       {
                         "fontVariant": [
                           "tabular-nums",
@@ -4012,7 +4128,7 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                   {
                     "alignItems": "center",
                     "backgroundColor": "transparent",
-                    "borderColor": "#A6A59F",
+                    "borderColor": "#9A9892",
                     "borderRadius": 11,
                     "borderWidth": 2,
                     "height": 22,
@@ -4077,12 +4193,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                   style={
                     [
                       {
-                        "fontSize": 14,
-                        "lineHeight": 20,
+                        "fontSize": 15,
+                        "fontWeight": "400",
+                        "lineHeight": 22,
                       },
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       false,
                       {
                         "fontWeight": "600",
@@ -4098,11 +4216,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                     [
                       {
                         "fontSize": 12,
+                        "fontWeight": "500",
+                        "letterSpacing": 0.24,
                         "lineHeight": 16,
                       },
                       {
-                        "color": "#A6A59F",
+                        "color": "#9A9892",
                       },
+                      false,
                       {
                         "fontVariant": [
                           "tabular-nums",
@@ -4120,7 +4241,7 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                   {
                     "alignItems": "center",
                     "backgroundColor": "transparent",
-                    "borderColor": "#A6A59F",
+                    "borderColor": "#9A9892",
                     "borderRadius": 11,
                     "borderWidth": 2,
                     "height": 22,
@@ -4185,12 +4306,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                   style={
                     [
                       {
-                        "fontSize": 14,
-                        "lineHeight": 20,
+                        "fontSize": 15,
+                        "fontWeight": "400",
+                        "lineHeight": 22,
                       },
                       {
                         "color": "#F4F3EE",
                       },
+                      false,
                       false,
                       {
                         "fontWeight": "600",
@@ -4206,11 +4329,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                     [
                       {
                         "fontSize": 12,
+                        "fontWeight": "500",
+                        "letterSpacing": 0.24,
                         "lineHeight": 16,
                       },
                       {
-                        "color": "#A6A59F",
+                        "color": "#9A9892",
                       },
+                      false,
                       {
                         "fontVariant": [
                           "tabular-nums",
@@ -4228,7 +4354,7 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                   {
                     "alignItems": "center",
                     "backgroundColor": "transparent",
-                    "borderColor": "#A6A59F",
+                    "borderColor": "#9A9892",
                     "borderRadius": 11,
                     "borderWidth": 2,
                     "height": 22,
@@ -4245,11 +4371,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
               [
                 {
                   "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
                   "lineHeight": 16,
                 },
                 {
-                  "color": "#A6A59F",
+                  "color": "#9A9892",
                 },
+                false,
                 false,
                 undefined,
               ]
@@ -4276,14 +4405,15 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               undefined,
             ]
@@ -4345,8 +4475,8 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             <View
               style={
                 {
-                  "backgroundColor": "#2C2B28",
-                  "borderColor": "#A6A59F",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderColor": "#9A9892",
                   "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -4361,12 +4491,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -4401,14 +4533,15 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             [
               {
                 "fontSize": 12,
-                "fontWeight": "600",
-                "letterSpacing": 0.6,
+                "fontWeight": "500",
+                "letterSpacing": 1,
                 "lineHeight": 16,
                 "textTransform": "uppercase",
               },
               {
-                "color": "#A6A59F",
+                "color": "#9A9892",
               },
+              false,
               false,
               undefined,
             ]
@@ -4470,8 +4603,8 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             <View
               style={
                 {
-                  "backgroundColor": "#2C2B28",
-                  "borderColor": "#A6A59F",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderColor": "#9A9892",
                   "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -4486,12 +4619,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -4551,8 +4686,8 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
             <View
               style={
                 {
-                  "backgroundColor": "#2C2B28",
-                  "borderColor": "#A6A59F",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderColor": "#9A9892",
                   "borderRadius": 18,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -4567,12 +4702,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -4591,13 +4728,15 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 style={
                   [
                     {
-                      "fontSize": 11,
+                      "fontSize": 12,
                       "fontWeight": "500",
+                      "letterSpacing": 0.24,
                       "lineHeight": 16,
                     },
                     {
-                      "color": "#A6A59F",
+                      "color": "#9A9892",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -4648,8 +4787,8 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 {
                   "alignItems": "center",
                   "backgroundColor": "transparent",
-                  "borderColor": "#A6A59F",
-                  "borderRadius": 999,
+                  "borderColor": "#9A9892",
+                  "borderRadius": 12,
                   "borderWidth": 1,
                   "flexBasis": "auto",
                   "flexDirection": "row",
@@ -4670,15 +4809,18 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
               style={
                 [
                   {
-                    "fontSize": 14,
-                    "lineHeight": 20,
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
                   },
                   {
                     "color": "#F4F3EE",
                   },
-                  false,
                   {
                     "fontWeight": "600",
+                  },
+                  false,
+                  {
                     "textAlign": "center",
                   },
                 ]
@@ -4696,11 +4838,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
         [
           {
             "fontSize": 12,
+            "fontWeight": "500",
+            "letterSpacing": 0.24,
             "lineHeight": 16,
           },
           {
-            "color": "#A6A59F",
+            "color": "#9A9892",
           },
+          false,
           {
             "fontVariant": [
               "tabular-nums",
@@ -4735,16 +4880,18 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
           style={
             [
               {
-                "fontSize": 14,
-                "lineHeight": 20,
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
               },
               {
                 "color": "#F4F3EE",
               },
-              false,
               {
                 "fontWeight": "600",
               },
+              false,
+              undefined,
             ]
           }
         >
@@ -4820,12 +4967,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#161614",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -4885,7 +5034,7 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
               style={
                 {
                   "backgroundColor": "transparent",
-                  "borderColor": "#A6A59F",
+                  "borderColor": "#9A9892",
                   "borderRadius": 999,
                   "borderWidth": 1,
                   "justifyContent": "center",
@@ -4899,12 +5048,14 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
                 style={
                   [
                     {
-                      "fontSize": 14,
-                      "lineHeight": 20,
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
                     },
                     {
                       "color": "#F4F3EE",
                     },
+                    false,
                     {
                       "fontVariant": [
                         "tabular-nums",
@@ -4958,9 +5109,9 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
         [
           {
             "alignItems": "center",
-            "backgroundColor": "#DD2C25",
-            "borderColor": "#DD2C25",
-            "borderRadius": 999,
+            "backgroundColor": "#FF8A3D",
+            "borderColor": "#FF8A3D",
+            "borderRadius": 12,
             "borderWidth": 1,
             "flexBasis": 0,
             "flexDirection": "row",
@@ -4981,16 +5132,18 @@ exports[`snapshot: the editor with the target picker open on android: editor-tar
         style={
           [
             {
-              "fontSize": 16,
-              "fontWeight": "500",
-              "lineHeight": 24,
+              "fontSize": 15,
+              "fontWeight": "400",
+              "lineHeight": 22,
             },
             {
-              "color": "#FFFFFF",
+              "color": "#161614",
+            },
+            {
+              "fontWeight": "600",
             },
             false,
             {
-              "fontWeight": "600",
               "textAlign": "center",
             },
           ]

@@ -11,11 +11,14 @@ import { View } from 'react-native';
 
 import { DAYS, shortDate, weekday } from '../../domain/format';
 import { useTheme } from '../../theme/ThemeProvider';
+import { Card } from '../../ui/Card';
+import { SectionLabel } from '../../ui/SectionLabel';
 import { TYPE_TOKEN } from '../../ui/session/types';
 import { WatchStatus, watchWords } from '../../ui/session/WatchStatus';
 import { Text } from '../../ui/Text';
 import type { SessionType, WatchState } from '../today/model';
 import { opWatch, type WatchOp } from './queue';
+import { tones } from '../../theme/calm';
 
 export type SentRow = {
   id: string;
@@ -54,22 +57,22 @@ export function SentList({ rows, kicker, testID = 'sent-list' }: { rows: SentRow
   const { colors } = useTheme();
   if (!rows.length) return null;
   return (
-    <View testID={testID} style={{ borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, paddingHorizontal: 14, paddingVertical: 6 }}>
-      <Text variant="kicker" accessibilityRole="header" tone="muted" style={{ paddingVertical: 6 }}>{kicker}</Text>
+    <Card testID={testID} style={{ gap: 0, paddingVertical: 10 }}>
+      <View style={{ paddingVertical: 6 }}><SectionLabel>{kicker}</SectionLabel></View>
       {rows.map((r, i) => (
         <View key={r.id} testID={`sent-${r.id}`} accessible accessibilityLabel={rowWords(r)}
-          style={{ flexDirection: 'row', gap: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: colors.hairline }}>
+          style={{ flexDirection: 'row', gap: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
           <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2,
-            backgroundColor: r.type && r.type !== 'rest' ? colors[TYPE_TOKEN[r.type]] : 'transparent',
-            borderWidth: r.type && r.type !== 'rest' ? 0 : 1.5, borderStyle: 'dashed', borderColor: colors.cRest }} />
+            backgroundColor: r.type && r.type !== 'rest' ? tones[TYPE_TOKEN[r.type]] : 'transparent',
+            borderWidth: r.type && r.type !== 'rest' ? 0 : 1.5, borderStyle: 'dashed', borderColor: colors.muted }} />
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text testID={`sent-date-${r.id}`} variant="footnote" tone="muted" numeric>{dayDate(r.date)}</Text>
-            <Text variant="headline" numeric>{r.title}</Text>
-            {r.sub ? <Text variant="footnote" tone="muted" numeric>{r.sub}</Text> : null}
+            <Text testID={`sent-date-${r.id}`} variant="t12" tone="muted" numeric>{dayDate(r.date)}</Text>
+            <Text variant="t15" weight="semibold" numeric>{r.title}</Text>
+            {r.sub ? <Text variant="t12" tone="muted" numeric>{r.sub}</Text> : null}
             <WatchStatus state={r.state} at={r.at} />
           </View>
         </View>
       ))}
-    </View>
+    </Card>
   );
 }

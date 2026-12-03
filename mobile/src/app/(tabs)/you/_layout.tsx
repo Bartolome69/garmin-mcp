@@ -1,6 +1,6 @@
 // You's stack (build prompt, section 4): You, then Connections and Source priority,
 // with the trust sheets, the widgets setup, Coach memory or Training preferences with its sheets,
-// then Activities, settings (units, notifications, appearance), privacy, help and Sign out. Large titles on iOS, the Material 3 app bar on Android;
+// then Activities, settings (units, notifications), privacy, help and Sign out. You itself has no app bar; its screens keep the native header;
 // navigation in the text colour, never brand.
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
@@ -23,11 +23,11 @@ export default function YouLayout() {
         headerShadowVisible: false, headerStyle: { backgroundColor: colors.bg }, headerTintColor: colors.text,
         headerTitleStyle: { color: colors.text }, contentStyle: { backgroundColor: colors.bg },
       }}>
-        <Stack.Screen name="index" options={{ title: 'You', headerLargeTitle: Platform.OS === 'ios', headerLargeTitleShadowVisible: false }} />
+        {/* The restyle: You draws its own header (the runner's initial and name), no app bar. */}
+        <Stack.Screen name="index" options={{ title: 'You', headerShown: false }} />
         <Stack.Screen name="connections" options={{ title: 'Connections', headerBackTitle: 'You' }} />
         <Stack.Screen name="priority" options={{ title: 'Source priority', headerBackTitle: 'Connections' }} />
         <Stack.Screen name="widgets" options={{ title: 'Widgets', headerBackTitle: 'You' }} />
-        <Stack.Screen name="coming" options={{ title: 'Advanced merge rules', headerBackTitle: 'Source priority' }} />
         <Stack.Screen name="see" options={sheet} />
         <Stack.Screen name="trouble" options={sheet} />
         <Stack.Screen name="request" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
@@ -36,13 +36,12 @@ export default function YouLayout() {
         <Stack.Screen name="memory-clear" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
         <Stack.Screen name="activities" options={{ title: 'Activities', headerBackTitle: 'You' }} />
         <Stack.Screen name="run/[id]" options={{ title: 'Run', headerBackTitle: 'Activities' }} />
-        <Stack.Screen name="training" options={{ title: 'Units and zones', headerBackTitle: 'You' }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifications', headerBackTitle: 'You' }} />
-        <Stack.Screen name="appearance" options={{ title: 'Appearance', headerBackTitle: 'You' }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy', headerBackTitle: 'You' }} />
         <Stack.Screen name="help" options={{ title: 'Help', headerBackTitle: 'You' }} />
         <Stack.Screen name="sign-out" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
         <Stack.Screen name="debug" options={{ title: 'Debug', headerBackTitle: 'You' }} />
+        <Stack.Screen name="components" options={{ title: 'Components', headerBackTitle: 'Debug' }} />
       </Stack>
     </ConnectionsProvider>
   );

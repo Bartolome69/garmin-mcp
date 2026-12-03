@@ -1,6 +1,6 @@
 # Plan engine: spec
 
-Draft, November 2026. Built so far: the validator (section 8), in `garmin_mcp/plan_checks.py`, for preview accounts; `scripts/check_plan.py` runs it over a saved plan. And the builder (12 Nov, replacing the first slice of 7 Nov), `garmin_mcp/plan_builder.py` and the app's Build a plan (`#/build`, APP.md): running, a goal race with B and C races around it, an ultra planned as a marathon build, or general fitness; Steady, Balanced and Faster; 3 to 20 weeks, 3 to 6 days; changing or removing the plan running now. Not yet: adaptation (section 7) and recalculating, miles. Preview accounts first; `GARMIN_MCP_BUILDER=1` opens it to everyone.
+Draft, November 2026. Built so far: the validator (section 8), in `garmin_mcp/plan_checks.py`, for preview accounts; `scripts/check_plan.py` runs it over a saved plan. And the builder (12 Nov, replacing the first slice of 7 Nov), `garmin_mcp/plan_builder.py` and the app's Build a plan (`#/build`, APP.md): running, a goal race with B and C races around it, an ultra planned as a marathon build, or general fitness; Steady, Balanced and Faster; 3 to 26 weeks, 3 to 6 days; changing or removing the plan running now. Not yet: adaptation (section 7) and recalculating, miles. Preview accounts first; `GARMIN_MCP_BUILDER=1` opens it to everyone.
 
 ## Summary
 
@@ -10,7 +10,7 @@ A small rule-based engine inside Daash that builds running plans without AI and 
 - **Styles.** One engine and one set of paces, with the hard running spread three ways: Steady, Balanced and Faster (section 4), each borrowing a known method's ideas.
 - **Several races.** One A race per block, with B races that get a short taper and C races run as training (section 5).
 - **Validator.** The same rules over a proposed or existing plan give plain warnings ("The long run jumps from 14 to 20 km in week 6"). It never blocks.
-- **v1:** running only; 5K, 10K, half, marathon and general fitness; 6 to 20 weeks; 3 to 6 days a week.
+- **v1:** running only; 5K, 10K, half, marathon and general fitness; 3 to 26 weeks; 3 to 6 days a week.
 
 The numbers are Daash's own conservative defaults, not taken from any one study. A qualified running coach should review them before launch.
 
@@ -45,7 +45,7 @@ Then a preview: weekly distance as bars with the phases and races marked, each w
 | Style | step 6 |
 | 18 or over | Garmin profile birth date where there is one, else asked |
 
-Plan length runs from this week's Monday (`plan.monday_of`) to the A race. Under 6 weeks: no plan, and a suggestion to run easy and enjoy the race. Over 20: the plan starts 20 weeks out, with a general fitness block offered before it.
+Plan length runs from this week's Monday (`plan.monday_of`) to the A race. Under 3 weeks: no plan, and a suggestion to run easy and enjoy the race. Over 26: the plan starts 26 weeks before the race (`plan_builder.MAX_WEEKS`), and the reveal says so. A plan of more than 20 weeks holds its starting distance for the extra weeks first (`RAMP_WEEKS`), so the top distance is reached in Build or Peak, never in Base; 20 weeks or fewer is built exactly as before. A plan already made keeps the length and start it was made with (`onboarding.build(..., starts=)`, from the stored plan's own start).
 
 **When Garmin knows too little.** A new watch, runs recorded in another app, an account on the official API before its first sync, or Garmin not answering: the engine never needs Garmin to build a plan, only to pre-fill it. Running in fewer than 2 of the last 4 weeks counts as too little (`plan_checks.HISTORY_MIN_WEEKS`), since it's more often a new watch than someone starting from nothing.
 
@@ -236,7 +236,7 @@ The engine returns exactly `create_plan`'s arguments: `goal` ("Half marathon, 1:
 - **Sub-threshold:** `warmup`, `repeat` × [`interval` by time with `hr` [low, high], `recovery` 60 s], `cooldown`.
 - **Race:** one `interval` step at the race distance, no target.
 
-Read back, these are the same `get_plan` sessions (`type`, `phase`, `planned_km`, `status`, `workout_id`, `schedule_id`) and the same `session_card`, `workout_steps` and `session_totals` the app draws today. 20 weeks at 6 days is 120 sessions, inside `MAX_SESSIONS` (150) and `MAX_WEEKS_AHEAD` (30). The engine's inputs ride along as one more line in `describe` ("Built: 4 days, long run Sun, regular, Balanced, build steadily, gentle start"), so a recalculation can read them back and Daash still stores nothing about the plan.
+Read back, these are the same `get_plan` sessions (`type`, `phase`, `planned_km`, `status`, `workout_id`, `schedule_id`) and the same `session_card`, `workout_steps` and `session_totals` the app draws today. 26 weeks at 6 days is 156 sessions, inside `MAX_SESSIONS` (170) and `MAX_WEEKS_AHEAD` (30). The engine's inputs ride along as one more line in `describe` ("Built: 4 days, long run Sun, regular, Balanced, build steadily, gentle start"), so a recalculation can read them back and Daash still stores nothing about the plan.
 
 **Gap:** `MAX_MILESTONES` is 4, and someone with 8 races in a block needs more (open question 8).
 

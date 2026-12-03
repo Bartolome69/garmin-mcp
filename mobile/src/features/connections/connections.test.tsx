@@ -3,12 +3,15 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/tokens';
+import { colors } from '../../theme/calm';
 import { ConnectionsView, PriorityView, SeeSheet, TroubleSheet, YouView, type ConnectionsActions } from './ConnectionsView';
-import { badgeWords, mergeRows, needsReconnect, prioritySummary, sourceName, withChanges, youSummary, type ConnectionsVM, type Provider } from './model';
+import {
+  badgeWords, initial, mergeRows, needsReconnect, paceWords, prioritySummary, sinceWords, sourceName, syncedWords, watchProvider, withChanges, youSummary, zonesWords,
+  type ConnectionsVM, type Provider,
+} from './model';
 import { reconnectUrl } from './reconnect';
 import { fixtureConnections } from './source';
 import { usePersonaWeek } from '../../testing/persona/mocks';
@@ -40,8 +43,8 @@ const nodes = (tree: unknown): Node[] => {
   walk(tree);
   return out;
 };
-const brandFills = (tree: unknown, scheme: 'dark' | 'light') =>
-  nodes(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors[scheme].brand).length;
+const primaryFills = (tree: unknown, _scheme: 'dark' | 'light') =>
+  nodes(tree).filter((n) => StyleSheet.flatten(n.props?.style)?.backgroundColor === colors.accent).length;
 const actions = (): ConnectionsActions => ({ reconnect: jest.fn(), priority: jest.fn(), see: jest.fn(), trouble: jest.fn(), request: jest.fn(), tell: jest.fn() });
 
 describe('the model', () => {
@@ -88,36 +91,36 @@ describe(`reconnects are only for connected providers (${os})`, () => {
   });
 
   it('a provider never linked: its card on Connections, and no Reconnect there, on You or in Trouble', async () => {
-    const you = await render(<ThemeProvider initial="dark"><YouView vm={stranger} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
+    const you = await render(<ThemeProvider><YouView vm={stranger} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
     expect(screen.queryByTestId('trust-polar')).toBeNull();
     expect(screen.queryByTestId('button-Reconnect')).toBeNull();
-    expect(brandFills(you.toJSON(), 'dark')).toBe(0);
+    expect(primaryFills(you.toJSON(), 'dark')).toBe(0);
     await you.unmount();
 
-    const list = await render(<ThemeProvider initial="dark"><ConnectionsView vm={stranger} asked={[]} actions={actions()} os={os} /></ThemeProvider>);
+    const list = await render(<ThemeProvider><ConnectionsView vm={stranger} asked={[]} actions={actions()} os={os} /></ThemeProvider>);
     expect(screen.getByTestId('provider-polar')).toBeTruthy();
     expect(screen.queryByTestId('button-Reconnect')).toBeNull();
     await list.unmount();
 
-    await render(<ThemeProvider initial="dark"><TroubleSheet vm={stranger} onReconnect={jest.fn()} /></ThemeProvider>);
+    await render(<ThemeProvider><TroubleSheet vm={stranger} onReconnect={jest.fn()} /></ThemeProvider>);
     expect(screen.queryByTestId('button-Reconnect Polar')).toBeNull();
   });
 
-  it('two connected providers need one: two cards on You, one brand fill (the first in the runner’s order)', async () => {
+  it('two connected providers need one: the watch card and a trust card on You, one accent fill (the first in the runner’s order)', async () => {
     const two = withBroken(VM, 'intervals', 'garmin');
-    const { toJSON } = await render(<ThemeProvider initial="dark"><YouView vm={two} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
-    expect(screen.getByTestId('trust-garmin')).toBeTruthy();
+    const { toJSON } = await render(<ThemeProvider><YouView vm={two} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
+    expect(screen.getByTestId('watch-garmin')).toBeTruthy(); // the first source: its reconnect is on the watch card
     expect(screen.getByTestId('trust-intervals')).toBeTruthy();
-    expect(brandFills(toJSON(), 'dark')).toBe(1);
+    expect(primaryFills(toJSON(), 'dark')).toBe(1);
     const fill = (id: string) => StyleSheet.flatten(within(screen.getByTestId(id)).getByTestId('button-Reconnect').props.style).backgroundColor;
-    expect(fill('trust-garmin')).toBe(colors.dark.brand);
+    expect(fill('watch-garmin')).toBe(colors.accent);
     expect(fill('trust-intervals')).toBe('transparent');
   });
 });
 
-describe.each(['dark', 'light'] as const)(`Connections on ${os}, %s`, (scheme) => {
+describe.each(['dark'] as const)(`Connections on ${os}, %s`, (scheme) => {
   it('one card per provider: name, badge, state in words, capability chips ticked or struck through', async () => {
-    const { toJSON } = await render(<ThemeProvider initial={scheme}><ConnectionsView vm={VM} asked={[]} actions={actions()} os={os} /></ThemeProvider>);
+    const { toJSON } = await render(<ThemeProvider><ConnectionsView vm={VM} asked={[]} actions={actions()} os={os} /></ThemeProvider>);
     expect(screen.getByLabelText('Garmin, Live, Connected to Garmin · Forerunner 965 · synced 07:02')).toBeTruthy();
     expect(screen.getByLabelText('COROS, Via Intervals.icu, Reconnect needed · last synced Tue')).toBeTruthy();
     const health = VM.providers.find((p) => p.route === 'health')!;
@@ -128,17 +131,17 @@ describe.each(['dark', 'light'] as const)(`Connections on ${os}, %s`, (scheme) =
     expect(coros.getByLabelText('Send workouts, no')).toBeTruthy();
     expect(StyleSheet.flatten(coros.getByText('Send workouts').props.style).textDecorationLine).toBe('line-through');
     // Reconnect needed: icon, words and the button, only where it's needed.
-    expect(StyleSheet.flatten(coros.getByTestId('status-intervals').props.style).color).toBe(colors[scheme].warning);
+    expect(StyleSheet.flatten(coros.getByTestId('status-intervals').props.style).color).toBe(colors.warn);
     expect(coros.getByTestId('button-Reconnect')).toBeTruthy();
     expect(within(screen.getByTestId('provider-garmin')).queryByTestId('button-Reconnect')).toBeNull();
-    expect(brandFills(toJSON(), scheme)).toBe(0);
+    expect(primaryFills(toJSON(), scheme)).toBe(0);
   });
 });
 
 describe(`Connections on ${os}: rows and trust`, () => {
   it('Source priority, coming soon, request, the two links and the independence line', async () => {
     const a = actions();
-    await render(<ThemeProvider initial="dark"><ConnectionsView vm={VM} asked={[]} actions={a} os={os} /></ThemeProvider>);
+    await render(<ThemeProvider><ConnectionsView vm={VM} asked={[]} actions={a} os={os} /></ThemeProvider>);
     expect(screen.getByLabelText('Source priority, Garmin first · 2 duplicate runs merged')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('row-priority'));
     expect(a.priority).toHaveBeenCalled();
@@ -153,11 +156,11 @@ describe(`Connections on ${os}: rows and trust`, () => {
     expect(screen.getByText('“Connected to” means you linked your own account. Daash is independent and not endorsed by any watch maker.')).toBeTruthy();
   });
   it('"Tell me when", once asked, says so', async () => {
-    await render(<ThemeProvider initial="dark"><ConnectionsView vm={VM} asked={['tell:Polar, Suunto']} actions={actions()} os={os} /></ThemeProvider>);
+    await render(<ThemeProvider><ConnectionsView vm={VM} asked={['tell:Polar, Suunto']} actions={actions()} os={os} /></ThemeProvider>);
     expect(screen.getByTestId('button-We’ll tell you')).toBeDisabled();
   });
   it('What Daash can and can\'t see, per source, from its capabilities', async () => {
-    await render(<ThemeProvider initial="dark"><SeeSheet vm={VM} os={os} /></ThemeProvider>);
+    await render(<ThemeProvider><SeeSheet vm={VM} os={os} /></ThemeProvider>);
     const coros = within(screen.getByTestId('see-intervals'));
     expect(coros.getByText('COROS via Intervals.icu')).toBeTruthy();
     expect(coros.getByText('Can: activities.')).toBeTruthy();
@@ -165,58 +168,127 @@ describe(`Connections on ${os}: rows and trust`, () => {
   });
   it('Trouble connecting: the steps, and a reconnect for what needs one', async () => {
     const onReconnect = jest.fn();
-    await render(<ThemeProvider initial="dark"><TroubleSheet vm={VM} onReconnect={onReconnect} /></ThemeProvider>);
+    await render(<ThemeProvider><TroubleSheet vm={VM} onReconnect={onReconnect} /></ThemeProvider>);
     await fireEvent.press(screen.getByTestId('button-Reconnect COROS'));
     expect(onReconnect).toHaveBeenCalledWith(expect.objectContaining({ key: 'intervals' }));
   });
 });
 
 describe(`You on ${os}`, () => {
-  it('a provider needing a reconnect comes first, with the one brand fill; under a sheet it gives it up', async () => {
+  it('a provider needing a reconnect comes first, with the one accent fill; under a sheet it gives it up', async () => {
     const reconnect = jest.fn();
-    const { toJSON } = await render(<ThemeProvider initial="dark"><YouView vm={VM} brand actions={{ connections: jest.fn(), reconnect }} /></ThemeProvider>);
+    const { toJSON } = await render(<ThemeProvider><YouView vm={VM} brand actions={{ connections: jest.fn(), reconnect }} /></ThemeProvider>);
     const card = within(screen.getByTestId('trust-intervals'));
     expect(card.getByText('Reconnect needed · last synced Tue')).toBeTruthy();
     expect(card.getByText('Your plan is safe. Runs from here wait until it’s back.')).toBeTruthy();
-    expect(brandFills(toJSON(), 'dark')).toBe(1);
+    expect(primaryFills(toJSON(), 'dark')).toBe(1);
     await fireEvent.press(card.getByTestId('button-Reconnect'));
     expect(reconnect).toHaveBeenCalled();
     expect(screen.getByLabelText('Watches and apps, Connected to Garmin')).toBeTruthy();
-    const behind = await render(<ThemeProvider initial="dark"><YouView vm={VM} brand={false} actions={{ connections: jest.fn(), reconnect }} /></ThemeProvider>);
-    expect(brandFills(behind.toJSON(), 'dark')).toBe(0);
+    const behind = await render(<ThemeProvider><YouView vm={VM} brand={false} actions={{ connections: jest.fn(), reconnect }} /></ThemeProvider>);
+    expect(primaryFills(behind.toJSON(), 'dark')).toBe(0);
   });
-  it('Plus comes after Connections (the prompt’s order, section 4)', async () => {
-    const { toJSON } = await render(<ThemeProvider initial="dark">
-      <YouView vm={VM} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} plus={<View testID="plus-slot" />} />
-    </ThemeProvider>);
-    const tree = JSON.stringify(toJSON());
-    expect(tree.indexOf('row-connections')).toBeGreaterThan(-1);
-    expect(tree.indexOf('plus-slot')).toBeGreaterThan(tree.indexOf('row-connections'));
-  });
-  it('all connected: no trust card, and no brand fill', async () => {
-    const { toJSON } = await render(<ThemeProvider initial="dark"><YouView vm={withBroken(VM)} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
+  it('all connected: no trust card, and no accent fill', async () => {
+    const { toJSON } = await render(<ThemeProvider><YouView vm={withBroken(VM)} brand actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
     expect(screen.queryByTestId('trust-intervals')).toBeNull();
-    expect(brandFills(toJSON(), 'dark')).toBe(0);
+    expect(primaryFills(toJSON(), 'dark')).toBe(0);
+  });
+
+  // The restyle (N09): the header, the watch card, assistants and Training from typed placeholders.
+  const TODAY = '2026-11-27';
+  const FULL: ConnectionsVM = {
+    ...withBroken(VM),
+    providers: withBroken(VM).providers.map((p) => (p.key === 'garmin' ? { ...p, sync: { device: 'Watch Nine', syncedAt: `${TODAY}T06:41` } } : p)),
+    profile: { name: 'robin', since: '2026-08' },
+    assistants: [{ name: 'Chat assistant', connected: true }, { name: 'Other assistant', connected: false }],
+    training: { units: 'km', weekStarts: 'Monday', zones: [100, 120, 140, 155, 170], thresholdPace: 245, thresholdUpdated: '2026-11-15' },
+  };
+
+  it('the runner, their watch with its last sync and Refresh, assistants and Training', async () => {
+    const refresh = jest.fn();
+    const { toJSON } = await render(<ThemeProvider><YouView vm={FULL} brand today={TODAY} actions={{ connections: jest.fn(), reconnect: jest.fn(), refresh }} /></ThemeProvider>);
+    expect(screen.getByLabelText('robin. On Daash since Aug')).toBeTruthy();
+    expect(screen.getByText('R')).toBeTruthy();
+    const watch = within(screen.getByTestId('watch-garmin'));
+    expect(watch.getByText('Watch Nine')).toBeTruthy();
+    expect(watch.getByLabelText('Synced 06:41 today')).toBeTruthy();
+    expect(watch.getByText('Workouts go to your watch. Runs, sleep and readiness come back from Garmin.')).toBeTruthy();
+    await fireEvent.press(watch.getByTestId('button-Refresh'));
+    expect(refresh).toHaveBeenCalled();
+    expect(screen.getByLabelText('Chat assistant, Connected')).toBeTruthy();
+    expect(screen.getByLabelText('Other assistant, Not connected')).toBeTruthy();
+    expect(screen.getByLabelText('Heart rate zones, From Garmin, Z1 100, Z2 120, Z3 140, Z4 155, Z5 170 bpm')).toBeTruthy();
+    expect(screen.getByLabelText('Threshold pace, 4:05 /km, From Garmin, updated Sun 15 Nov')).toBeTruthy();
+    expect(screen.getByLabelText('Goal race, Set when you make a plan')).toBeTruthy();
+    // Refresh is a secondary: You has no fill when nothing needs a reconnect.
+    expect(primaryFills(toJSON(), 'dark')).toBe(0);
+  });
+
+  it('a server that sends none of it: no header block, no assistants, "From Garmin" and never a number', async () => {
+    const bare: ConnectionsVM = { ...withBroken(VM), profile: null, assistants: null, training: null,
+      providers: withBroken(VM).providers.map((p) => ({ ...p, sync: null })) };
+    await render(<ThemeProvider><YouView vm={bare} brand today={TODAY} actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
+    expect(screen.queryByTestId('you-header')).toBeNull();
+    expect(screen.getByText('You')).toBeTruthy();
+    expect(screen.queryByTestId('you-assistants')).toBeNull();
+    expect(screen.queryByText(/Assistants/i)).toBeNull();
+    // The watch card falls back to the provider's own words; no Refresh without the action.
+    const watch = within(screen.getByTestId('watch-garmin'));
+    expect(watch.getByText('Garmin')).toBeTruthy();
+    expect(watch.getByText('Connected to Garmin · Forerunner 965 · synced 07:02')).toBeTruthy();
+    expect(watch.queryByTestId('button-Refresh')).toBeNull();
+    expect(screen.getByLabelText('Heart rate zones, From Garmin')).toBeTruthy();
+    expect(screen.getByLabelText('Threshold pace, From Garmin')).toBeTruthy();
+    expect(screen.queryByText(/bpm/)).toBeNull();
+  });
+
+  it('no Crew, no chat-assistant brand names: assistant names come from the server only', async () => {
+    await render(<ThemeProvider><YouView vm={FULL} brand today={TODAY} actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
+    expect(screen.queryByText(/crew|claude|chatgpt|plus/i)).toBeNull();
   });
 });
 
-function PriorityHarness({ plus = jest.fn() }: { plus?: () => void }) {
+describe('You words', () => {
+  it('since, sync, zones, pace and the initial', () => {
+    expect(sinceWords('2026-09', '2026-12-02')).toBe('On Daash since Sep');
+    expect(sinceWords('2025-09-14', '2026-12-02')).toBe('On Daash since Sep 2025');
+    expect(sinceWords(null, '2026-12-02')).toBeNull();
+    expect(sinceWords('soon', '2026-12-02')).toBeNull();
+    expect(syncedWords('2026-12-02T07:10', '2026-12-02')).toBe('Synced 07:10 today');
+    expect(syncedWords('2026-12-01T22:05:00', '2026-12-02')).toBe('Synced 22:05 yesterday');
+    expect(syncedWords('2026-11-24T08:00', '2026-12-02')).toBe('Synced Tue 24 Nov');
+    // A timestamp with an offset is read as written: no timezone shift.
+    expect(syncedWords('2026-12-02T23:30:00-08:00', '2026-12-02')).toBe('Synced 23:30 today');
+    expect(syncedWords(undefined, '2026-12-02')).toBeNull();
+    expect(zonesWords([90, 130, 148, 166, 176])).toBe('Z1 90, Z2 130, Z3 148, Z4 166, Z5 176 bpm');
+    expect(zonesWords([90, 130])).toBeNull();
+    expect(paceWords(232)).toBe('3:52 /km');
+    expect(paceWords(0)).toBeNull();
+    expect(initial('  sam ')).toBe('S');
+  });
+  it('the watch is the first of the runner\'s sources', () => {
+    expect(watchProvider(VM)!.key).toBe(VM.priority[0]);
+    expect(watchProvider(null)).toBeNull();
+    expect(watchProvider({ providers: [], priority: [] })).toBeNull();
+  });
+});
+
+function PriorityHarness() {
   const [priority, setPriority] = useState<string[] | null>(null);
   const [apart, setApart] = useState<[string, string][] | null>(null);
   const vm = withChanges(VM, priority, apart);
   return (
-    <PriorityView vm={vm} os={os} plus={false} actions={{
+    <PriorityView vm={vm} os={os} actions={{
       reorder: setPriority,
       keepApart: (id) => setApart([...(apart ?? []), id.split('|') as [string, string]]),
       mergeAgain: (pair) => setApart((apart ?? []).filter((p) => p.join('|') !== pair.join('|'))),
-      plus,
     }} />
   );
 }
 
 describe(`Source priority on ${os}`, () => {
   it('the order, numbered, and this month\'s merges with what was kept and how far apart', async () => {
-    await render(<ThemeProvider initial="dark"><PriorityHarness /></ThemeProvider>);
+    await render(<ThemeProvider><PriorityHarness /></ThemeProvider>);
     expect(screen.getByLabelText('1, Garmin, Activities, sleep, HRV')).toBeTruthy();
     expect(screen.getByLabelText(`2, ${HEALTH}, Activities, sleep`)).toBeTruthy();
     expect(screen.getByLabelText('3, COROS via Intervals.icu, Activities')).toBeTruthy();
@@ -228,7 +300,7 @@ describe(`Source priority on ${os}`, () => {
   });
 
   it('moved with a screen reader: the order changes and the merge keeps the new top source', async () => {
-    await render(<ThemeProvider initial="dark"><PriorityHarness /></ThemeProvider>);
+    await render(<ThemeProvider><PriorityHarness /></ThemeProvider>);
     const first = screen.getByTestId('source-0');
     expect(first.props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['moveDown']);
     await fireEvent(first, 'accessibilityAction', { nativeEvent: { actionName: 'moveDown' } });
@@ -237,7 +309,7 @@ describe(`Source priority on ${os}`, () => {
   });
 
   it('dragged by its handle: a row\'s height down is one place down', async () => {
-    await render(<ThemeProvider initial="dark"><PriorityHarness /></ThemeProvider>);
+    await render(<ThemeProvider><PriorityHarness /></ThemeProvider>);
     const grip = screen.getByTestId('grip-0');
     const touch = (y: number, t: number, prev = 0) => ({ nativeEvent: {}, touchHistory: {
       numberActiveTouches: 1, indexOfSingleActiveTouch: 0, mostRecentTimeStamp: t,
@@ -252,7 +324,7 @@ describe(`Source priority on ${os}`, () => {
   });
 
   it('"These are different runs" takes the merge apart, and it can be merged again', async () => {
-    await render(<ThemeProvider initial="dark"><PriorityHarness /></ThemeProvider>);
+    await render(<ThemeProvider><PriorityHarness /></ThemeProvider>);
     await fireEvent.press(within(screen.getByTestId('merge-g-1126|h-1126')).getByTestId('button-These are different runs'));
     expect(screen.queryByTestId('merge-g-1126|h-1126')).toBeNull();
     const apart = within(screen.getByTestId('apart-g-1126|h-1126'));
@@ -261,23 +333,20 @@ describe(`Source priority on ${os}`, () => {
     expect(screen.getByTestId('merge-g-1126|h-1126')).toBeTruthy();
   });
 
-  it('advanced merge rules are Plus: shown, locked, with today\'s rule in words', async () => {
-    const plus = jest.fn();
-    await render(<ThemeProvider initial="dark"><PriorityHarness plus={plus} /></ThemeProvider>);
-    expect(screen.getByText('Pick the source per metric, tune match windows. Coming in an update. Now: within 1 minute and ±2%.')).toBeTruthy();
-    expect(screen.getByTestId('advanced-plus')).toHaveTextContent('Plus');
-    expect(screen.getByTestId('advanced').props.accessibilityLabel).toMatch(/^Advanced merge rules, Plus\./);
-    await fireEvent.press(screen.getByTestId('advanced'));
-    expect(plus).toHaveBeenCalled();
+  it('says today\'s match rule in words, and there is no locked merge-rules row', async () => {
+    await render(<ThemeProvider><PriorityHarness /></ThemeProvider>);
+    expect(screen.getByTestId('match-window')).toHaveTextContent('Two runs count as the same when they start within 1 minute and their distance is within 2%.');
+    expect(screen.queryByTestId('advanced')).toBeNull();
+    expect(screen.queryByText(/Plus/)).toBeNull();
   });
 });
 
 it(`snapshot: Connections on ${os}`, async () => {
-  const { toJSON } = await render(<ThemeProvider initial="dark"><ConnectionsView vm={VM} asked={[]} actions={actions()} os={os} /></ThemeProvider>);
+  const { toJSON } = await render(<ThemeProvider><ConnectionsView vm={VM} asked={[]} actions={actions()} os={os} /></ThemeProvider>);
   expect(toJSON()).toMatchSnapshot(`connections-${os}`);
 });
 
 it(`snapshot: Source priority on ${os}`, async () => {
-  const { toJSON } = await render(<ThemeProvider initial="dark"><PriorityHarness /></ThemeProvider>);
+  const { toJSON } = await render(<ThemeProvider><PriorityHarness /></ThemeProvider>);
   expect(toJSON()).toMatchSnapshot(`priority-${os}`);
 });

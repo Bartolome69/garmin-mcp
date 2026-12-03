@@ -15,6 +15,7 @@ Modules:
     dedupe      same run from two sources: keep one, hide the other
     takeaways   one observation under each post-run chart
     postrun     a recorded run worked out for the post-run screen
+    plan_frame  the one table of a plan's weeks: numbers, phases, peak, race week and day
 
 The mobile app has TypeScript twins of backtoback and paces (and the text
 parser, which lives only there); fixtures/ holds the cases both must agree on.

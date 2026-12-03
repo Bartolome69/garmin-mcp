@@ -1,9 +1,9 @@
 // Sharing a session as an image (milestone 15), over the real routes, screens and sheet, with
 // the fake sharer standing in for the camera roll of native modules (features/share/io.ts):
-//   1. Session detail "Share" opens the sheet: the card, Include paces, Look, Share, Close
-//   2. Include paces and Look change the card; sharing captures the card and sends its file
+//   1. Session detail "Share" opens the sheet: the card, Include paces, Share, Close
+//   2. Include paces changes the card; sharing captures the card and sends its file
 //   3. Cancel says nothing; a failure says so once, quietly; no share target says so too
-//   4. Today's card, and "Share tomorrow's run" only when tomorrow has a session
+//   4. Today's next-run card: one ghost share icon (the pill and "Share tomorrow's run" are gone)
 //   5. No Share on a rest day, a recorded run or a day that has passed
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { cleanup, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
@@ -20,7 +20,7 @@ import { ThemeProvider } from './theme/ThemeProvider';
 import { all, words, type Node } from './testing/a11y';
 import { app } from './testing/screens';
 import { PINNED_TODAY, SAMPLE_IDS } from './testing/sample';
-import { colors } from './theme/tokens';
+import { colors } from './theme/calm';
 
 const events: [string, EventProps][] = [];
 setAnalyticsSink((e, p) => { events.push([e, p]); });
@@ -40,15 +40,14 @@ const HAS_PACE = /\d:\d\d/;
 const TEMPO = `/plan/session/${SAMPLE_IDS.nextTempo}`;
 
 describe('from the session screen', () => {
-  it('Share opens the sheet over the session: the card, the two choices, Share and Close', async () => {
+  it('Share opens the sheet over the session: the card, the paces choice, Share and Close', async () => {
     await open(TEMPO);
     await press('share-session');
     expect(await screen.findByTestId('share-sheet')).toBeTruthy();
     expect(screen.getByTestId('share-card').props.accessibilityRole).toBe('image');
     expect(screen.getByTestId('share-paces-row').props.accessibilityLabel).toBe('Include paces. Off hides every pace and heart-rate number.');
-    expect(screen.getByTestId('share-look').props.accessibilityRole).toBe('radiogroup');
-    expect(screen.getByTestId('share-look-dark').props.accessibilityState.selected).toBe(true);
-    expect(screen.getByTestId('share-look-light').props.accessibilityRole).toBe('radio');
+    // Dark only: there is no Look choice.
+    expect(screen.queryByTestId('share-look')).toBeNull();
     expect(screen.getByTestId('share-send').props.accessibilityLabel).toBe('Share this run as an image');
     expect(screen.getByTestId('share-close')).toBeTruthy();
   });
@@ -81,15 +80,10 @@ describe('from the session screen', () => {
     expect(card().text).toMatch(HAS_PACE);
   });
 
-  it('Look changes the card to the light one, and back', async () => {
+  it('the card is the dark one', async () => {
     await open(`/plan/share?id=${SAMPLE_IDS.nextTempo}`);
     await screen.findByTestId('share-sheet');
-    expect(card().bg).toBe(colors.dark.bg);
-    await press('share-look-light');
-    expect(card().bg).toBe(colors.light.bg);
-    expect(screen.getByTestId('share-look-light').props.accessibilityState.selected).toBe(true);
-    await press('share-look-dark');
-    expect(card().bg).toBe(colors.dark.bg);
+    expect(card().bg).toBe(colors.bg);
   });
 
   it('Share captures the card, sends its file, and counts it with where and whether paces were on', async () => {
@@ -177,43 +171,28 @@ describe('from the session screen', () => {
 });
 
 describe('from Today', () => {
-  it('the session card has a Share that opens the sheet for today\'s session', async () => {
+  it('the next-run card has a ghost share icon that opens the sheet for that session', async () => {
     await open('/today');
-    expect((await screen.findByTestId('share-today')).props.accessibilityLabel).toBe('Share today’s session as an image');
-    await press('share-today');
+    const icon = await screen.findByTestId('share-run');
+    expect(icon.props.accessibilityLabel).toBe('Share run');
+    expect(icon.props.accessibilityRole).toBe('button');
+    await press('share-run');
     await screen.findByTestId('share-sheet');
     expect(card().text).toContain('TODAY · ');
     expect(card().text).toContain('Intervals 5 × 1 km');
     await press('share-send');
     await screen.findByTestId('share-send');
-    expect(events).toEqual([['share_session', { where: 'today', include_targets: true }]]);
+    // Tapping the icon is counted once, with nothing but where it was; the share itself is counted when the sheet resolves.
+    expect(events).toEqual([['today_share_tapped', { where: 'next_run' }], ['share_session', { where: 'today', include_targets: true }]]);
   });
 
-  it('"Share tomorrow\'s run" is there when tomorrow is planned, and opens tomorrow\'s session', async () => {
-    const io = await open('/today', new FakeShareIO(), addDays(PINNED_TODAY, 3));
-    const b = await screen.findByTestId('share-tomorrow');
-    expect(b.props.accessibilityRole).toBe('button');
-    expect(words(all(screen.toJSON()).find((n) => n.props?.testID === 'share-tomorrow'))).toContain('Share tomorrow’s run');
-    await fireEvent.press(b);
-    await screen.findByTestId('share-sheet');
-    expect(card().text).toContain('TOMORROW · ');
-    expect(card().text).toContain('Easy 8 km');
-    await press('share-send');
-    await screen.findByTestId('share-send');
-    expect(io.shared).toHaveLength(1);
-    expect(events).toEqual([['share_session', { where: 'tomorrow', include_targets: true }]]);
-  });
-
-  it('is not there when tomorrow is a rest day', async () => {
-    await open('/today');
-    await screen.findByTestId('share-today');
+  it('the Share pill and the "Share tomorrow\u2019s run" button are gone', async () => {
+    await open('/today', new FakeShareIO(), addDays(PINNED_TODAY, 3));
+    await screen.findByTestId('share-run');
+    expect(screen.queryByTestId('share-today')).toBeNull();
     expect(screen.queryByTestId('share-tomorrow')).toBeNull();
-  });
-
-  it('is not there on a Sunday: tomorrow is next week, which Today\'s week does not hold', async () => {
-    await open('/today', new FakeShareIO(), addDays(PINNED_TODAY, 2));
-    await screen.findByTestId('share-today');
-    expect(screen.queryByTestId('share-tomorrow')).toBeNull();
+    expect(screen.queryByText('Share tomorrow\u2019s run')).toBeNull();
+    expect(screen.queryByText('Share')).toBeNull();
   });
 });
 
@@ -238,10 +217,10 @@ describe('where there is nothing to share', () => {
     expect(screen.queryByTestId('share-session')).toBeNull();
   });
   it('a session whose day has passed has none either, and one still to come has', async () => {
-    const vm = samplePlanVM(PINNED_TODAY, false, false);
+    const vm = samplePlanVM(PINNED_TODAY, false);
     const planned = findSession(vm, SAMPLE_IDS.nextTempo)!;
     const draw = (date: string) => render(
-      <ThemeProvider initial="dark">
+      <ThemeProvider>
         <SessionDetailView session={{ ...planned, date, watch: null }} basis={vm.basis} coach={false} step={0} onStep={() => {}}
           actions={{ send: () => {}, resend: () => {}, remove: () => {}, trouble: () => {}, move: () => {}, swap: () => {}, skip: () => {}, share: () => {} }} />
       </ThemeProvider>);

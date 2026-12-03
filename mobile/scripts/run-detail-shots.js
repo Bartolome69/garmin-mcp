@@ -56,7 +56,7 @@ function problems(label, text) {
 
 async function pwaShot(browser, base, name, file) {
   const run = answer(name);
-  const ctx = await browser.newContext({ viewport: { width: W, height: H }, serviceWorkers: 'block', deviceScaleFactor: 2, colorScheme: 'light' });
+  const ctx = await browser.newContext({ viewport: { width: W, height: H }, serviceWorkers: 'block', deviceScaleFactor: 2, colorScheme: 'dark' });
   await ctx.addInitScript(() => { localStorage.setItem('daash.access', 'x'); localStorage.setItem('daash.refresh', 'y'); });
   await ctx.route('**/*', async (r) => {
     const u = new URL(r.request().url());
@@ -88,7 +88,7 @@ async function pwaShot(browser, base, name, file) {
 }
 
 async function nativeShot(browser, base, name, file) {
-  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 2, colorScheme: 'light', timezoneId: 'UTC' });
+  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 2, colorScheme: 'dark', timezoneId: 'UTC' });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   // The sample is dated from the device's clock; fix the date to the run's day.

@@ -1,8 +1,9 @@
 # Share session · ios
 # /plan/share?id=2027-02-02-tempo
 
-## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
 brand fills: 0
+accent buttons: 1
 sample data strip: shown
 red outside the primary: none
 clipped: none
@@ -10,6 +11,5 @@ cut to lines: none
 header "Share session"
 image "Tue 2 Feb. Tempo 3 × 10 min. Tempo. 12.1 km. About 1 h 01 min. Warm-up 15 min easy. 3 × 10 min, 4:17–4:37 /km. 2 min jog between. Cool-down 10 min easy."
 switch "Include paces. Off hides every pace and heart-rate number." = on
-radiogroup "Look"
 button "Share this run as an image"
 button "Close"

@@ -5,8 +5,8 @@ import { describe, expect, it } from '@jest/globals';
 import { addDays, dayDate } from '../../domain/format';
 import { PINNED_TODAY as TODAY } from '../../testing/sample';
 import type { PlanSession, SessionDetail, StepItem, StepRow } from '../plan/model';
-import { dateLineOf, hasTargetsIn, noun, shareCardOf, timeOf, titleOf, tomorrowOf } from './model';
-import { distanceWords, mi, milesAmount, milesText, paceRange } from './units';
+import { dateLineOf, hasTargetsIn, noun, shareCardOf, timeOf, titleOf } from './model';
+import { distanceWords, paceRange } from './units';
 
 const TOMORROW = addDays(TODAY, 1);
 const LATER = addDays(TODAY, 5);
@@ -40,7 +40,7 @@ const easy = () => session({
   steps: [row('work', '8 km', 'Easy, conversational', pace(310, 320))],
 });
 
-const opts = (o: Partial<{ today: string; units: 'km' | 'mi'; targets: boolean }> = {}) => ({ today: TODAY, units: 'km' as const, targets: false, ...o });
+const opts = (o: Partial<{ today: string; targets: boolean }> = {}) => ({ today: TODAY, targets: false, ...o });
 const texts = (s: PlanSession, o = opts()) => shareCardOf(s, o).lines.map((l) => l.text);
 
 describe('the date line', () => {
@@ -72,11 +72,10 @@ describe('golden 1: intervals', () => {
   it('paces on: the work line carries its own target, nothing else does', () => {
     expect(texts(intervals(), opts({ targets: true }))).toEqual(['Warm-up 15 min easy', '5 × 1 km hard · 4:05–4:15 /km', '2 min jog between', 'Cool-down 10 min easy']);
   });
-  it('miles: amounts in km and paces per km are converted', () => {
-    const m = shareCardOf(intervals(), opts({ units: 'mi', targets: true }));
-    expect(m.distance).toBe('6.8 mi');
-    expect(m.lines[1].text).toBe('5 × 0.6 mi hard · 6:34–6:50 /mi');
-    expect(texts(intervals(), opts({ units: 'mi' }))[1]).toBe('5 × 0.6 mi hard');
+  it('everything is in km: the distance and the pace per km, never converted', () => {
+    const m = shareCardOf(intervals(), opts({ targets: true }));
+    expect(m.distance).toBe('11 km');
+    expect(m.lines[1].text).toBe('5 × 1 km hard · 4:05–4:15 /km');
   });
   it('the alt text says what the image shows', () => {
     expect(shareCardOf(intervals(), opts()).alt).toBe(
@@ -212,35 +211,11 @@ describe('who gets a share, and who does not', () => {
   });
 });
 
-describe('tomorrow from Today\'s week', () => {
-  const day = (date: string, status: 'planned' | 'rest' | 'done', type: 'easy' | 'rest' = 'easy') =>
-    ({ date, letter: 'M', day: 1, type, label: 'x', status, today: false });
-  const vm = (days: ReturnType<typeof day>[]) => ({ date: TODAY, week: { days } }) as never;
-  it('is tomorrow\'s day when it is planned', () => {
-    expect(tomorrowOf(vm([day(TOMORROW, 'planned')]))?.date).toBe(TOMORROW);
-  });
-  it('is nothing for a rest day, a done day, or a day that is not in the week (a Sunday)', () => {
-    expect(tomorrowOf(vm([day(TOMORROW, 'rest', 'rest')]))).toBeNull();
-    expect(tomorrowOf(vm([day(TOMORROW, 'done')]))).toBeNull();
-    expect(tomorrowOf(vm([day(TODAY, 'planned')]))).toBeNull();
-  });
-});
-
 describe('units', () => {
-  it('converts as the share page does', () => {
-    expect(mi(11)).toBe(6.8);
-    expect(mi(42.2)).toBe(26.2);
-    expect(mi(1)).toBe(0.6);
-    expect(distanceWords(9.5, 'km')).toBe('9.5 km');
-    expect(distanceWords(11, 'km')).toBe('11 km');
-    expect(distanceWords(10, 'mi')).toBe('6.2 mi');
-    expect(paceRange([245, 255], 'km')).toBe('4:05–4:15 /km');
-    expect(paceRange([245, 255], 'mi')).toBe('6:34–6:50 /mi');
-  });
-  it('leaves metres and minutes alone, and converts written lines', () => {
-    expect(milesAmount('400 m')).toBe('400 m');
-    expect(milesAmount('15 min')).toBe('15 min');
-    expect(milesAmount('2 km')).toBe('1.2 mi');
-    expect(milesText('5 × 1 km hard · 4:05–4:15 /km')).toBe('5 × 0.6 mi hard · 6:34–6:50 /mi');
+  it('writes kilometres with one decimal, a trailing .0 dropped, and a pace range per km', () => {
+    expect(distanceWords(9.5)).toBe('9.5 km');
+    expect(distanceWords(11)).toBe('11 km');
+    expect(distanceWords(42.2)).toBe('42.2 km');
+    expect(paceRange([245, 255])).toBe('4:05–4:15 /km');
   });
 });

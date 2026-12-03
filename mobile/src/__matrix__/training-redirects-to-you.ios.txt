@@ -1,0 +1,79 @@
+# Training redirects to You · ios
+# /you/training
+
+## dark · 100% · Coach on | dark · 200% · Coach on
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Sam. On Daash since Nov 2026"
+text "Forerunner 965"
+text "Synced 07:02 today"
+button "Refresh"
+text "Workouts go to your watch. Runs, sleep and readiness come back from Garmin."
+header "Assistants"
+group "Chat assistant, Connected"
+header "Training"
+group "Units, km, From Garmin"
+group "Week starts, Monday"
+group "Heart rate zones, From Garmin, Z1 98, Z2 128, Z3 145, Z4 160, Z5 172 bpm"
+group "Threshold pace, 4:12 /km, From Garmin, updated Sun 10 Jan"
+group "Goal race, Set when you make a plan"
+header "Coach"
+switch "Coach" = on
+button "Coach memory. What the coach keeps in mind"
+header "Connections"
+button "Watches and apps, Connected to Garmin"
+button "Source priority, Which source wins when a run comes twice"
+header "Runs"
+button "Activities, Your recent runs"
+button "Widgets, Readiness, week and countdown"
+header "Settings"
+button "Notifications, 4 of 4 on"
+header "Privacy"
+button "What Daash uses, Runs, sleep and readiness from Garmin"
+button "Help"
+header "Development"
+button "Debug, Only in development builds"
+button "Sign out"
+text "Daash"
+text "Daash is independent and not endorsed by any watch maker."
+
+## dark · 100% · Coach off | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Sam. On Daash since Nov 2026"
+text "Forerunner 965"
+text "Synced 07:02 today"
+button "Refresh"
+text "Workouts go to your watch. Runs, sleep and readiness come back from Garmin."
+header "Assistants"
+group "Chat assistant, Connected"
+header "Training"
+group "Units, km, From Garmin"
+group "Week starts, Monday"
+group "Heart rate zones, From Garmin, Z1 98, Z2 128, Z3 145, Z4 160, Z5 172 bpm"
+group "Threshold pace, 4:12 /km, From Garmin, updated Sun 10 Jan"
+group "Goal race, Set when you make a plan"
+header "Preferences"
+button "Training preferences. What you’ve told Daash"
+header "Connections"
+button "Watches and apps, Connected to Garmin"
+button "Source priority, Which source wins when a run comes twice"
+header "Runs"
+button "Activities, Your recent runs"
+button "Widgets, Readiness, week and countdown"
+header "Settings"
+button "Notifications, 4 of 4 on"
+header "Privacy"
+button "What Daash uses, Runs, sleep and readiness from Garmin"
+button "Help"
+header "Development"
+button "Debug, Only in development builds"
+button "Sign out"
+text "Daash"
+text "Daash is independent and not endorsed by any watch maker."

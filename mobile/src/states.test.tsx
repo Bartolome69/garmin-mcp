@@ -28,6 +28,7 @@ jest.mock('./features/today/source', () => ({
     (v) => ({ ...v, session: null })),
 }));
 jest.mock('./features/plan/source', () => ({
+  ...(jest.requireActual('./features/plan/source') as object),
   planSource: () => mockAnswer(() => (jest.requireActual('./testing/persona/plan') as { PERSONA_PLAN: Record<string, unknown> }).PERSONA_PLAN,
     (v) => ({ ...v, weeks: [], block: null })),
 }));
@@ -68,7 +69,7 @@ function Probe() { queue = useWatch(); return null; }
 
 function app(garmin = new FakeGarmin(), store = memoryStore()) {
   const Root = ({ children }: { children?: ReactNode }) => (
-    <ThemeProvider initial="dark">
+    <ThemeProvider>
       <FlagsProvider initial={DEFAULT_FLAGS}>
         <WatchProvider transport={garmin} store={store} auto={false} pollEveryMs={0}>
           <Probe />

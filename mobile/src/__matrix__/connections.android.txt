@@ -1,7 +1,7 @@
 # Connections · android
 # /you/connections
 
-## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
 brand fills: 0
 sample data strip: shown
 red outside the primary: none
@@ -26,6 +26,6 @@ text "Coming soon"
 button "Tell me when"
 text "Don’t see your device?"
 button "Request it"
-link "What Daash can and can’t see"
-link "Trouble connecting?"
+button "What Daash can and can’t see"
+button "Trouble connecting?"
 text "“Connected to” means you linked your own account. Daash is independent and not endorsed by any watch maker."

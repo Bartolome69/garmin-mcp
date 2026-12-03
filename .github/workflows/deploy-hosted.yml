@@ -99,6 +99,11 @@ jobs:
       - name: Plan builder
         run: python tests/plan_builder_test.py
 
+      # The plan frame: one table of weeks (numbers, phases, peak, race week and day) that the
+      # Week tab, Block, Today, Trends and the Coach all read, so they cannot disagree.
+      - name: Plan model
+        run: python tests/plan_model_test.py
+
       # The checker that reads every plan, and the rest of the app's helpers.
       - name: Plan checks and app helpers
         run: |

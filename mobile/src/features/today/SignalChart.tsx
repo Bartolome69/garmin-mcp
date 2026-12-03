@@ -12,12 +12,12 @@ const H = 90;
 const PAD = 8;
 
 export function SignalChart({ signal }: { signal: Signal }) {
-  const { colors } = useTheme();
+  const { colors, derived } = useTheme();
   const { series, band, line, rangeLabel, lastLabel } = signal.sheet;
   const known = series.filter((v): v is number => v != null);
   const all = [...known, ...(band ?? []), ...(line != null ? [line] : [])];
   if (!known.length) {
-    return <Text variant="footnote" tone="muted">No nights recorded yet.</Text>;
+    return <Text variant="t12" tone="muted">No nights recorded yet.</Text>;
   }
   const lo = Math.min(...all), hi = Math.max(...all);
   const span = hi - lo || 1;
@@ -26,18 +26,18 @@ export function SignalChart({ signal }: { signal: Signal }) {
   const points = series.map((v, i) => (v == null ? null : `${x(i).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean).join(' ');
   const lastIndex = series.length - 1 - [...series].reverse().findIndex((v) => v != null);
   const last = series[lastIndex] as number;
-  const lastTone = signal.status === 'low' ? colors.warning : colors.text;
+  const lastTone = signal.status === 'low' ? colors.warn : colors.text;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={`${signal.label} over the last ${series.length} nights. ${rangeLabel}. ${lastLabel}.`}
       style={{ gap: 4 }}>
-      <Text variant="caption" tone="muted" numeric>{rangeLabel}</Text>
+      <Text variant="t12" tone="muted" numeric>{rangeLabel}</Text>
       <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
-        {band ? <Rect x={0} y={y(band[1])} width={W} height={Math.max(1, y(band[0]) - y(band[1]))} fill={colors.band} /> : null}
+        {band ? <Rect x={0} y={y(band[1])} width={W} height={Math.max(1, y(band[0]) - y(band[1]))} fill={derived.band} /> : null}
         {line != null ? <Line x1={0} x2={W} y1={y(line)} y2={y(line)} stroke={colors.muted} strokeDasharray="4 4" strokeWidth={1} /> : null}
         <Polyline points={points} fill="none" stroke={colors.text} strokeWidth={2} />
         <Circle cx={x(lastIndex)} cy={y(last)} r={4} fill={lastTone} />
       </Svg>
-      <Text variant="caption" tone={signal.status === 'low' ? 'warning' : 'muted'} numeric style={{ alignSelf: 'flex-end' }}>{lastLabel}</Text>
+      <Text variant="t12" tone={signal.status === 'low' ? 'warn' : 'muted'} numeric style={{ alignSelf: 'flex-end' }}>{lastLabel}</Text>
     </View>
   );
 }

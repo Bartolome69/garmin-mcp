@@ -50,6 +50,11 @@ export type PlanSession = {
   done: boolean;                 // recorded: opens the run, can't be moved
   watch: Watch | null;           // planned sessions only
   detail: SessionDetail | null;  // planned sessions with steps
+  /** Typed optional targets for the Week row (design N05); absent from today's server, then `sub` is shown. */
+  minutes?: number | null;       // about how long, whole minutes
+  paceText?: string | null;      // "4:43/km", as the server writes it
+  hrText?: string | null;        // "115–140 bpm"
+  doneKm?: number | null;        // km recorded so far, for "7.9 of 8 km"
 };
 
 export type PlanDay = {
@@ -60,15 +65,24 @@ export type PlanDay = {
   sessions: PlanSession[];       // usually one; a rest day is a session of type rest
 };
 
+/** How a week stands to the plan, from GET /plan/week (additive; every window week is "ok"). */
+export type WeekStatus = 'ok' | 'outside_plan' | 'not_read';
+
 export type PlanWeek = {
   start: string;                 // the Monday
+  /** "ok", "outside_plan" (before week 1 or after the race week: no days) or "not_read" (a Garmin week that was not read: no days). Absent from an older server. */
+  status?: WeekStatus;
   number: number;
-  title: string;                 // "Week 4 · Base"
+  title: string;                 // "Week 4 of 25 · Base" ("Week 4 · Base" from an older server)
   summary: string;               // "23 to 29 Nov · 28 of 54 km · 3 of 6 done"
   days: PlanDay[];
+  /** Typed optional totals for the progress bar (design N05). Absent: done km is the done sessions' distances, planned km the plan model's. */
+  doneKm?: number | null;
+  plannedKm?: number | null;
 };
 
-export type Phase = { name: string; from: number; to: number; starts: string; focus: string };
+/** A phase of the block as the server writes it. `focus` is its one line of purpose (an older server wrote the phase name there); `purpose` is the same line, additive. */
+export type Phase = { name: string; from: number; to: number; starts: string; focus: string; purpose?: string | null; ends?: string; kmLow?: number | null; kmHigh?: number | null };
 
 export type BlockVM = {
   title: string;                 // "21 weeks to London"
@@ -105,7 +119,7 @@ export type TrendsVM = {
     /** The same two times as seconds, from the one plan object. Absent from an older server. */
     todaySeconds?: number | null; targetSeconds?: number | null;
   } | null;
-  /** Plus only: the server leaves it out for Free, and the app shows a locked preview instead. */
+  /** Absent from an older server, or with too few predictions: the card is then left out. */
   trend: { points: { label: string; seconds: number }[]; target: number | null; start: string; projection: string } | null;
 };
 

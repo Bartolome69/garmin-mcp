@@ -39,7 +39,6 @@ import { FakeCoach } from './features/coach/fake';
 import { sampleRace } from './features/sample/race';
 import { defaultTransport, WatchProvider } from './features/watch/WatchProvider';
 import { FakeGarmin } from './features/watch/transport';
-import { EntitlementsProvider } from './features/plus/EntitlementsProvider';
 import { DEFAULT_FLAGS } from './flags/flags';
 import { FlagsProvider } from './flags/FlagsProvider';
 import { ThemeProvider } from './theme/ThemeProvider';
@@ -85,14 +84,12 @@ function server(url: string, init: RequestInit = {}) {
 function routes(db: Db) {
   const Root = ({ children }: { children?: ReactNode }) => (
     <DbContext.Provider value={db}>
-      <ThemeProvider initial="dark">
+      <ThemeProvider>
         <SessionGate>
           <FlagsProvider initial={DEFAULT_FLAGS}>
-            <EntitlementsProvider>
-              <WatchProvider auto={false} pollEveryMs={0}>
-                <AppFrame>{children ?? <Stack screenOptions={{ headerShown: false }} />}</AppFrame>
-              </WatchProvider>
-            </EntitlementsProvider>
+            <WatchProvider auto={false} pollEveryMs={0}>
+              <AppFrame>{children ?? <Stack screenOptions={{ headerShown: false }} />}</AppFrame>
+            </WatchProvider>
           </FlagsProvider>
         </SessionGate>
       </ThemeProvider>
@@ -108,7 +105,7 @@ function routes(db: Db) {
   };
 }
 
-const kvRows = async (db: Db) => (await db.all<{ key: string; value: string }>('SELECT key, value FROM kv')).filter((r) => r.key !== 'appearance' && r.key !== 'cache.schema');
+const kvRows = async (db: Db) => (await db.all<{ key: string; value: string }>('SELECT key, value FROM kv')).filter((r) => r.key !== 'cache.schema');
 /** Every word and label on the screen (the rendered tree itself is circular, so it is walked). */
 function words(node: unknown, out: string[] = []): string[] {
   if (node == null) return out;
@@ -164,14 +161,10 @@ describe('a phone showing the sample signs in', () => {
     await waitFor(() => expect(screen.queryByTestId('sample-banner')).toBeNull());
     expect(screen.queryAllByTestId('sample-data')).toEqual([]);
     await selectPlanTab('Block');
-    await waitFor(() => expect(tree()).toContain('16 weeks to Berlin Marathon'));
-    for (const tab of ['Block', 'Trends', 'Week'] as const) {
+    await waitFor(() => expect(tree()).toContain('Berlin Marathon · 16 weeks'));
+    for (const tab of ['Block', 'Week'] as const) {
       await selectPlanTab(tab);
       for (const marker of SAMPLE_MARKERS) expect(tree()).not.toContain(marker);
-      if (tab === 'Trends') {
-        await waitFor(() => expect(tree()).toContain('3:42'));
-        expect(tree()).not.toContain('3:20');
-      }
     }
 
     // The Coach and the watch are the account's: the server's Coach, the server's transport.

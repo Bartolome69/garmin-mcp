@@ -4,7 +4,7 @@
 // What it does at prebuild:
 //   - gives the app the App Group the widget extension shares (iOS), so the app can
 //     write the snapshot where the widgets read it;
-//   - writes the widgets' colours from the design tokens (src/theme/design-tokens.json)
+//   - writes the widgets' colours from the design tokens (src/theme/widget-colors.json, kept equal to tokens.ts by scripts/check-tokens.js)
 //     as DaashTokens.swift and DaashTokens.kt, so the widgets use exactly the app's
 //     tokens and no colour is typed by hand.
 // The iOS extension target itself comes from @bacons/apple-targets and
@@ -24,18 +24,19 @@ function addAppGroup(entitlements, group = APP_GROUP) {
 const HEX = /^#([0-9a-fA-F]{6})$/;
 const cap = (k) => k[0].toUpperCase() + k.slice(1);
 
-/** Token names with a plain colour in both modes (the band's rgba stays app-only). */
+/** Every colour the widgets may use: the colour tokens, then the session types. The app is dark only, so
+ *  the light and dark value of each is the same. */
 function hexTokens(tokens) {
-  const { dark, light } = tokens.colors;
-  return Object.keys(dark).filter((k) => HEX.test(dark[k]) && HEX.test(light[k] || ''))
-    .map((k) => ({ name: k, light: light[k].slice(1).toUpperCase(), dark: dark[k].slice(1).toUpperCase() }));
+  const all = { ...tokens.colors, ...tokens.sessionType };
+  return Object.keys(all).filter((k) => HEX.test(all[k]))
+    .map((k) => ({ name: k, light: all[k].slice(1).toUpperCase(), dark: all[k].slice(1).toUpperCase() }));
 }
 
 /** DaashTokens.swift: Color.daashText and friends, light and dark. Pure. */
 function swiftTokens(tokens) {
   const lines = hexTokens(tokens).map((t) => `  static let daash${cap(t.name)} = dyn(0x${t.light}, 0x${t.dark})`);
   return [
-    '// Generated at prebuild by native/widgets/plugin from src/theme/design-tokens.json; do not edit.',
+    '// Generated at prebuild by native/widgets/plugin from src/theme/widget-colors.json; do not edit.',
     'import SwiftUI',
     'import UIKit',
     '',
@@ -57,7 +58,7 @@ function swiftTokens(tokens) {
 function kotlinTokens(tokens) {
   const lines = hexTokens(tokens).map((t) => `  val ${t.name} = ColorProvider(day = Color(0xFF${t.light}), night = Color(0xFF${t.dark}))`);
   return [
-    '// Generated at prebuild by native/widgets/plugin from src/theme/design-tokens.json; do not edit.',
+    '// Generated at prebuild by native/widgets/plugin from src/theme/widget-colors.json; do not edit.',
     'package run.daash.widgets',
     '',
     'import androidx.compose.ui.graphics.Color',
@@ -70,7 +71,7 @@ function kotlinTokens(tokens) {
   ].join('\n');
 }
 
-const readTokens = (root) => JSON.parse(fs.readFileSync(path.join(root, 'src', 'theme', 'design-tokens.json'), 'utf8'));
+const readTokens = (root) => JSON.parse(fs.readFileSync(path.join(root, 'src', 'theme', 'widget-colors.json'), 'utf8'));
 
 function withDaashWidgets(config) {
   // Required lazily so the pure helpers above can be tested without Expo's config tooling.

@@ -20,7 +20,7 @@ the app.
 ## Looked at, left as they are
 
 - **Plan · Week** is already a horizontal `FlatList` of weeks (paged), each week 7 rows.
-  **Plan · Block** draws one row per week of the block (about 20) and **Trends** a handful
+  **Plan · Block** draws one row per week of the block (up to 26 bars) and **Progress** (which took over Trends) a handful
   of points; neither is long enough to virtualise.
 - **Post-run laps** are at most a few dozen rows inside the screen's `ScrollView`. A
   virtualised list can't nest inside a vertical `ScrollView` (React Native warns and drops

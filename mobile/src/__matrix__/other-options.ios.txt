@@ -1,13 +1,16 @@
 # Other options · ios
 # /today/options
 
-## light · 100% · Coach on | light · 100% · Coach off | light · 200% · Coach on | light · 200% · Coach off | dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
 brand fills: 0 (behind the sheet: 0 on 1 screen)
+accent buttons: 1
 sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
-header "Other options for today"
+header "Not feeling 100%?"
+button "Make it easier"
+text "An easier session, see the new week first"
 button "Go as planned. Intervals 5 × 1 km, as it is"
 button "Swap a day. Move the intervals, see the new week first"
 button "Rest and recover. Counts toward your active week"

@@ -1,0 +1,36 @@
+# Progress · ios
+# /progress
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Week 7 of 20 · London Marathon 25 Apr"
+header "Progress"
+header "Race estimate · London Marathon, 25 Apr"
+group "Garmin’s estimate 3:21, no race since Sep"
+group "Your target 3:15"
+group "This week, 28.4 of 70 kilometres done of planned"
+group "Sessions, 4 of 6 done of planned"
+group "Longest run this block, 22.1 kilometres, 17 Jan"
+group "Best session this month, 3:41 per kilometre, Intervals 5 × 1 km, 13 Jan"
+button "Month recap · December"
+button "Share the December recap"
+button "Fitness"
+tab "Easy" [selected]
+tab "Quality"
+tab "Long runs"
+header "Easy pace at 142 bpm is 11 s/km quicker than in November."
+image "Easy pace at 142 beats per minute, week by week: 2 Nov 5:52, 9 Nov 5:51, 16 Nov 5:49, 23 Nov 5:50, 30 Nov 5:47, 7 Dec 5:46, 14 Dec 5:44, 21 Dec 5:45, 28 Dec 5:42, 4 Jan 5:41, 11 Jan 5:40, 18 Jan 5:41."
+text "Easy days actually easy: 84% this week"
+image "Easy days actually easy: 84% of easy-day time this week, 80% target."
+button "Weekly volume"
+header "You average 39 km a week. This week is planned at 70 km, 43% up on last week."
+image "Weekly kilometres, 12 weeks: 2 Nov 33; 9 Nov 35.1; 16 Nov 37.1; 23 Nov 30; 30 Nov 39, more than 10% up; 7 Dec 41.1 of 48 planned; 14 Dec 43 of 53 planned; 21 Dec 34 of 58 planned; 28 Dec 45.1 of 44 planned, more than 10% up; 4 Jan 46 of 58 planned; 11 Jan 49 of 64 planned; 18 Jan 28.4 so far of 70 planned, more than 10% up. Average 39 km."
+header "PBs and firsts"
+button "See all 5"
+group "First intervals under 3:45 /km, 3:41 /km, 13 Jan"
+group "Longest run since you connected, 22.1 km, 17 Jan"
+group "Fastest 10 km inside a run, 41:50, 31 Dec"

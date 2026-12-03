@@ -4,6 +4,7 @@ import { getJson, postJson } from '../../api/client';
 import { sampleData } from '../../data/sample';
 import { localToday } from '../../data/today';
 import { rebase } from '../sample/rebase';
+import { sampleYou } from '../sample/you';
 import FIXTURE from './connections.fixture.json';
 import type { ConnectionsVM } from './model';
 
@@ -18,7 +19,7 @@ import type { ConnectionsVM } from './model';
 const RAW = FIXTURE as unknown as { _anchor: string; cases: Record<'ios' | 'android', ConnectionsVM> };
 
 export function fixtureConnections(os: string = Platform.OS, today = localToday()): ConnectionsVM {
-  return rebase(os === 'ios' ? RAW.cases.ios : RAW.cases.android, RAW._anchor, today);
+  return sampleYou(rebase(os === 'ios' ? RAW.cases.ios : RAW.cases.android, RAW._anchor, today), today);
 }
 
 export async function fetchConnections(): Promise<ConnectionsVM> {

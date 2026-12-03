@@ -3,7 +3,7 @@
 //
 //   GET  /app/api/chat            {messages: [{id, role, text, status, feedback?, tool?}], starters}
 //   POST /app/api/chat/send       {text, starter?, context?}: a server-sent event stream (sse.ts);
-//                                 400 {code: "empty"}, 429 {code: "cap"} (the daily limit), 404 off
+//                                 400 {code: "empty"}, 404 off
 //   POST /app/api/chat/action     {id, decision: "decline" | "applied"} (see below)
 //   POST /app/api/chat/feedback   {id, value: "up" | "down"}
 //   POST /app/api/chat/new        the pilot's fresh thread: the app's "Clear conversation"
@@ -41,14 +41,9 @@ export interface CoachApi {
   clear(): Promise<void>;
 }
 
-/** Today's limit is used up (the server's 429). */
-export class CoachLimitReached extends ApiError {
-  constructor(message: string) { super(message, 429, false); }
-}
-
 /** The server says this person has no Coach (the same 404 as an unknown route). */
 export class CoachUnavailable extends ApiError {
-  constructor() { super('The Coach isn’t available on this account.', 404, false); }
+  constructor() { super('The coach isn’t available on this account.', 404, false); }
 }
 
 type StreamBody = { getReader(): { read(): Promise<{ done: boolean; value?: Uint8Array | string }> } };
@@ -108,7 +103,6 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
         if (res.status === 401) throw new NotSignedIn();
         if (!res.ok) {
           const answer = await res.json().catch(() => ({})) as { error?: string; code?: string };
-          if (res.status === 429 || answer.code === 'cap') throw new CoachLimitReached(answer.error ?? 'That’s today’s limit.');
           if (res.status === 404) throw new CoachUnavailable();
           throw new ApiError(answer.error ?? 'Daash didn’t answer. Try again in a moment.', res.status, false);
         }

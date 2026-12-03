@@ -35,7 +35,7 @@ export function WatchCard({ watch, device, error, retrying, adjusted, brand = tr
   onRemove: () => void;
   onTrouble: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, derived } = useTheme();
   const name = device ?? 'your watch';
   const { state, at } = watch;
 
@@ -43,16 +43,16 @@ export function WatchCard({ watch, device, error, retrying, adjusted, brand = tr
     return (
       <View testID="watch-card" style={{ gap: 8 }}>
         <View accessible accessibilityLabel={`${error ?? 'Not sent.'}${at ? ` ${at}` : ''}`}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: colors.sunken }}>
-          <Icon name="warning" tone="warning" />
-          <Text variant="subhead" tone="warning" style={{ flex: 1, fontWeight: '600' }}>{error ?? 'Not sent.'}</Text>
-          {at ? <Text variant="stepTarget" tone="muted" numeric>{at}</Text> : null}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: derived.band }}>
+          <Icon name="warning" tone="warn" />
+          <Text variant="t15" tone="warn" style={{ flex: 1, fontWeight: '600' }}>{error ?? 'Not sent.'}</Text>
+          {at ? <Text variant="t15" tone="muted" numeric>{at}</Text> : null}
         </View>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <Button label="Resend" kind="primary" brand={brand} small onPress={onResend} />
           <Button label="Trouble connecting?" small onPress={onTrouble} />
         </View>
-        <Text variant="footnote" tone="muted">
+        <Text variant="t12" tone="muted">
           {`Nothing changed on your watch.${retrying ? ' Daash retries when Garmin is back.' : ''}`}
         </Text>
       </View>
@@ -65,9 +65,9 @@ export function WatchCard({ watch, device, error, retrying, adjusted, brand = tr
         <View accessible accessibilityLabel={`Sending to ${name}`}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <ActivityIndicator size="small" color={colors.muted} />
-          <Text variant="subhead" tone="muted" style={{ flex: 1 }}>{`Sending to ${name}`}</Text>
+          <Text variant="t15" tone="muted" style={{ flex: 1 }}>{`Sending to ${name}`}</Text>
         </View>
-        <Text variant="stepTarget" tone="muted">now</Text>
+        <Text variant="t15" tone="muted">now</Text>
       </Card>
     );
   }
@@ -78,7 +78,7 @@ export function WatchCard({ watch, device, error, retrying, adjusted, brand = tr
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
         <View style={{ flexShrink: 1, gap: 2 }}>
           <WatchStatus state={state} at={at} />
-          {adjusted && onWatch ? <Text variant="footnote" tone="muted">The watch has the old targets until you send.</Text> : null}
+          {adjusted && onWatch ? <Text variant="t12" tone="muted">The watch has the old targets until you send.</Text> : null}
         </View>
         {!onWatch || adjusted
           ? <Button label={adjusted && onWatch ? 'Send changes' : 'Send to watch'} kind="primary" brand={brand} small onPress={onSend} />

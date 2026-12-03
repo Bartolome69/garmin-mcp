@@ -147,7 +147,7 @@ function Probe() { queue = useWatch(); return null; }
 function app(db: Db) {
   const Root = ({ children }: { children?: ReactNode }) => (
     <DbContext.Provider value={db}>
-      <ThemeProvider initial="dark">
+      <ThemeProvider>
         <FlagsProvider initial={{ ...DEFAULT_FLAGS, session_adjust: true }}>
           <WatchProvider transport={serverTransport({ provider: 'Garmin', device: null, syncedAt: null })} store={memoryStore()} auto={false} pollEveryMs={0}>
             <Probe />

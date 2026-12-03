@@ -1,4 +1,4 @@
-// One plan, four surfaces. The onboarding reveal, Block, Trends and Today show the same weeks,
+// One plan, four surfaces. The onboarding reveal, Block, Progress (its estimate fallback) and Today show the same weeks,
 // phases, peak km and predicted time, in one format (3:20), because they read one object
 // (features/plan/summary.ts). Loaded here from the one sample plan, and from one stored plan the
 // server's engines made (garmin_mcp/domain/fixtures/plan_surfaces.json); and from a server that
@@ -12,9 +12,10 @@ import { daysBetween, mondayOf } from './data/today';
 import { addDays, finishTime } from './domain/format';
 import { BlockView } from './features/plan/BlockView';
 import type { PlanVM } from './features/plan/model';
+import { planModel } from './features/plan/planModel';
 import { hasSummary, predictedText, type PlanSummary } from './features/plan/summary';
-import { TrendsView } from './features/plan/TrendsView';
 import { RevealView } from './features/onboarding/views';
+import { buildProgress } from './features/progress/model';
 import type { Reveal } from './features/onboarding/model';
 import { sampleReveal } from './features/sample/onboarding';
 import { MIN_PLAN_WEEKS, samplePlan, setUpSamplePlan } from './features/sample/plan';
@@ -31,8 +32,8 @@ const FIXTURES = join(__dirname, '..', '..', 'garmin_mcp', 'domain', 'fixtures')
 const fixture = <T,>(name: string) => (JSON.parse(readFileSync(join(FIXTURES, name), 'utf8')) as { cases: T }).cases;
 
 const noop = jest.fn();
-const actions = (): TodayActions => ({ signal: noop, recommended: noop, options: noop, how: noop, askWhy: noop, openSession: noop, refresh: noop });
-const wrap = (children: React.ReactNode) => <ThemeProvider initial="dark"><FlagsProvider initial={DEFAULT_FLAGS}>{children}</FlagsProvider></ThemeProvider>;
+const actions = (): TodayActions => ({ signal: noop, options: noop, how: noop, openSession: noop, refresh: noop });
+const wrap = (children: React.ReactNode) => <ThemeProvider><FlagsProvider initial={DEFAULT_FLAGS}>{children}</FlagsProvider></ThemeProvider>;
 
 /** What each surface says about the plan, read from what it draws. */
 async function said(reveal: Reveal, plan: PlanVM, today: TodayVM) {
@@ -49,22 +50,19 @@ async function said(reveal: Reveal, plan: PlanVM, today: TodayVM) {
   } as Record<string, any>;
   await screen.unmount();
 
-  await render(wrap(<BlockView block={plan.block} plan={plan.plan} onChange={noop} />));
+  await render(wrap(<BlockView block={plan.block} plan={plan.plan} today={plan.today} onChange={noop} />));
   out.block = {
-    bar: screen.getByTestId('phase-bar').props.accessibilityLabel as string,
-    title: screen.getByText(/ weeks (to|of) /).props.children as string,
-    now: screen.getByText(/^(Week \d+ of \d+|Starts )/).props.children as string,
-    peak: screen.queryByText(/^Peak week/)?.props.children as string | undefined,
+    bar: screen.getByTestId('block-timeline').props.accessibilityLabel as string,
+    title: screen.getByTestId('block-title').props.children as string,
+    now: screen.getByTestId('block-now').props.accessibilityLabel as string,
+    // The coach line over the chart: "Volume builds to 77 km in week 22, then tapers for …" (only with a plan object).
+    note: screen.queryByTestId('block-note') ? (within(screen.getByTestId('block-note')).getByText(/^Volume/).props.children as string).replace(/\u00a0/g, ' ') : undefined,
   };
   await screen.unmount();
 
-  await render(wrap(<TrendsView vm={plan.trends} plan={plan.plan} plus={false} onTrim={noop} onPlus={noop} />));
-  const card = screen.queryByTestId('prediction');
-  out.trends = card ? {
-    today: within(card).getByLabelText(/^Today /).props.accessibilityLabel as string,
-    target: within(card).queryByLabelText(/^Your target /)?.props.accessibilityLabel as string | undefined,
-  } : null;
-  await screen.unmount();
+  // Progress: with no estimate from Daash's model, only Garmin's estimate is shown, never the predicted time of a plan Daash made.
+  const est = buildProgress({ plan, runs: [], today: plan.today }).estimate;
+  out.progress = est ? est.kind : null;
 
   await render(wrap(<TodayView vm={today} coach={false} brand fontScale={1} fresh={null} refreshing={false} error={null} actions={actions()} />));
   out.today = { kicker: (screen.getByTestId('kicker').props.children as string).replace(/\u00a0/g, ' '), title: screen.getAllByRole('header')[0].props.children as string };
@@ -72,13 +70,24 @@ async function said(reveal: Reveal, plan: PlanVM, today: TodayVM) {
   return out;
 }
 
+/** ", Build" (and ", race week") after "You are in week 12": the phase whose weeks hold this week, from the plan object's own fields. */
+function held(s: PlanSummary): string {
+  const phase = s.phases.find((p) => s.currentWeek >= p.from && s.currentWeek <= p.to)?.name;
+  const race = s.raceWeek === s.currentWeek;
+  return phase ? `, ${phase}${race ? ', race week' : ''}` : race ? ', race week' : '';
+}
+
 /** The numbers every surface must agree on, written the way a runner reads them. */
-function expected(s: PlanSummary) {
+function expected(s: PlanSummary, today: string) {
   const phases = s.phases.map((p) => ({ name: p.name, weeks: p.to - p.from + 1, from: p.from, to: p.to }));
   return {
     revealPhases: phases.map((p) => `${p.name} ${p.weeks} weeks`).join(', '),
-    blockBar: `${s.weeks} weeks: ${phases.map((p) => `${p.name}, weeks ${p.from} to ${p.to}`).join('; ')}. You're in week ${s.currentWeek}.`,
-    peak: `Peak week ${s.peakWeek} · ${s.peakKm} km`,
+    // The timeline's whole spoken summary, written out here from the plan object's own fields.
+    blockBar: [`Plan timeline, ${s.weeks} weeks.`, `${phases.map((p) => `${p.name} weeks ${p.from} to ${p.to}`).join(', ')}.`,
+      s.currentWeek ? `You are in week ${s.currentWeek}${held(s)}.` : today < s.start ? `The plan starts ${s.startLabel}.` : 'The plan has finished.',
+      s.peakWeek ? `Peak week is week ${s.peakWeek}.` : null, s.raceWeek ? `Race week is week ${s.raceWeek}.` : null].filter(Boolean).join(' '),
+    now: s.currentWeek ? `This week, Week ${s.currentWeek} of ${s.weeks}` : today < s.start ? `This week, Starts ${s.startLabel}` : 'This week, Plan finished',
+    peak: `${s.peakKm} km in week ${s.peakWeek}`,
     volume: `km in week 1 · peak ${s.peakKm}`,
     predicted: finishTime(s.predictedSeconds!),
     target: finishTime(s.targetSeconds!),
@@ -87,24 +96,28 @@ function expected(s: PlanSummary) {
 
 const FORMAT = /^\d{1,2}:\d{2}$/;
 
-function agree(out: Awaited<ReturnType<typeof said>>, s: PlanSummary) {
-  const e = expected(s);
+function agree(out: Awaited<ReturnType<typeof said>>, s: PlanSummary, today: string) {
+  const e = expected(s, today);
   // Weeks and phases: the reveal and Block draw the same ones.
   expect(out.reveal.phases).toBe(e.revealPhases);
   expect(out.reveal.kicker).toBe(`Step 3 of 3 · Your plan · ${s.weeks} weeks`);
-  expect(out.block.bar).toBe(e.blockBar);
+  // The chart's name opens with the timeline's whole summary (then the planned km and this week's distance).
+  expect(out.block.bar.startsWith(e.blockBar)).toBe(true);
+  expect(out.block.now).toBe(e.now);
   expect(out.block.title).toContain(`${s.weeks} weeks`);
   // Peak km: the reveal, Block.
   expect(out.reveal.volume).toBe(`${e.volume}, ${s.startKm}`);
-  expect(out.block.peak).toBe(e.peak);
-  // The predicted time: the same words on all three that say it, in one format.
+  expect(out.block.note).toContain(e.peak);
+  // The predicted time: the same words on both that say it, in one format. Progress does not say it (it is not Garmin's).
   expect(out.reveal.predicted).toBe(`Predicted now, ${e.predicted}`);
   expect(out.reveal.target).toBe(`Target, ${e.target}`);
-  expect(out.trends.today).toBe(`Today ${e.predicted}`);
-  expect(out.trends.target).toBe(`Your target ${e.target}`);
+  expect(out.progress).toBeNull();
   for (const t of [e.predicted, e.target]) expect(t).toMatch(FORMAT);
-  // Today: the week it is.
-  if (s.currentWeek) expect(out.today.kicker).toContain(`Week ${s.currentWeek} of ${s.weeks}`);
+  // Today: the week it is, the same week and phase as Block's timeline says is now.
+  if (s.currentWeek) {
+    const phase = s.phases.find((p) => s.currentWeek >= p.from && s.currentWeek <= p.to)!.name;
+    expect(out.today.kicker).toContain(`Week ${s.currentWeek} of ${s.weeks} · ${s.currentWeek === s.raceWeek ? 'Race week' : phase}`);
+  }
 }
 
 const DAYS = ['2026-11-30', '2026-12-07', '2026-12-31', '2027-01-22', '2027-03-15', '2027-04-19', '2027-04-25'];
@@ -115,13 +128,13 @@ describe('the sample: one plan on all four surfaces', () => {
     // What "Looks right" does in sample mode (onboarding/source.ts): the plan shown is the plan the sample is.
     setUpSamplePlan(day);
     const reveal = sampleReveal({ kind: 'race', ...race }, day, false);
-    const plan = samplePlanVM(day, false, false);
+    const plan = samplePlanVM(day, false);
     const today = sampleToday(day, false);
     expect(hasSummary(plan.plan) && hasSummary(today.plan) && hasSummary(reveal.plan)).toBe(true);
     // One object: the three payloads hold equal plans.
     expect(plan.plan).toEqual(today.plan);
     expect(reveal.plan).toEqual(plan.plan);
-    agree(await said(reveal, plan, today), plan.plan!);
+    agree(await said(reveal, plan, today), plan.plan!, day);
   });
 });
 
@@ -144,11 +157,15 @@ describe('the sample\'s onboarding is dated from the device, on any day', () => 
     expect(reveal.because).toContain(`your ${plan.weeks} weeks`);
     expect(plan.currentWeek).toBe(0);
     expect(plan.peakKm).toBe(77);
+    // The peak lies in Peak, the last of the weeks that build, and the race week is the last.
+    const model = planModel(plan, day);
+    expect(model.phases.find((p) => p.hasPeak)?.name).toBe('Peak');
+    expect(model.raceWeek).toBe(plan.weeks);
     expect(reveal.predicted).toBe('3:20');
   });
   it('a plan that has begun is not what a new runner gets: its remaining weeks, with the first week\'s own distance', () => {
     const day = '2027-01-22';
-    const demo = samplePlanVM(day, false, false).plan!;
+    const demo = samplePlanVM(day, false).plan!;
     const reveal = sampleReveal({ kind: 'race', ...sampleRace(day) }, day, false).plan!;
     expect(demo.currentWeek).toBeGreaterThan(0);
     expect(reveal.weeks).toBeLessThan(demo.weeks);
@@ -175,12 +192,12 @@ describe('one stored plan the server\'s engines made (plan_surfaces.json)', () =
       expect({ ...later.plan, currentWeek: 0 }).toEqual({ ...surfaces.reveal, currentWeek: 0 });
       // The strings an older client would show are deliberately different: the plan object is what is drawn.
       const reveal: Reveal = { ...onboarding.reveal, plan: surfaces.reveal, kicker: 'Your plan · 99 weeks', predicted: '9:99', startKm: 1, peakKm: 2 };
-      const base = samplePlanVM('2026-12-14', false, false);
-      const plan: PlanVM = { ...base, plan: later.plan, block: { ...base.block!, title: 'x weeks to y', peak: 'Peak week 1 · 1 km', totalWeeks: 3 },
+      const base = samplePlanVM('2026-12-14', false);
+      const plan: PlanVM = { ...base, today: later.today, plan: later.plan, block: { ...base.block!, title: 'x weeks to y', peak: 'Peak week 1 · 1 km', totalWeeks: 3 },
         trends: { ...base.trends, prediction: { race: 'London', today: '9:99', target: '9:98', basis: '' } } };
       const today: TodayVM = { ...sampleToday('2026-12-14', false), plan: later.plan };
       const out = await said(reveal, plan, today);
-      agree(out, later.plan);
+      agree(out, later.plan, later.today);
       // A plan that hasn't started has no week to say.
       expect(/Week \d+ of/.test(out.today.kicker)).toBe(later.plan.currentWeek > 0);
     }
@@ -191,7 +208,7 @@ describe('a server that predates the plan object', () => {
   it('each screen shows the words it is given: never the sample\'s', async () => {
     const day = '2027-01-22';
     const reveal = { ...sampleReveal({ kind: 'race', ...sampleRace(day) }, day, false), plan: undefined, kicker: 'Your plan · 12 weeks', predicted: '4:05', phases: [{ label: 'Base', weeks: 12 }] } as Reveal;
-    const base = samplePlanVM(day, false, false);
+    const base = samplePlanVM(day, false);
     const plan: PlanVM = { ...base, plan: undefined, block: { ...base.block!, title: '12 weeks to Berlin', totalWeeks: 12, currentWeek: 3, phases: [{ name: 'Base', from: 1, to: 12, starts: 'now', focus: 'Easy' }],
       now: 'Week 3 of 12 · 40 km', peak: 'Peak week 8 · 55 km' }, trends: { ...base.trends, prediction: { race: 'Berlin', today: '4:05', target: '3:59', basis: 'from your runs' } } };
     const today: TodayVM = { ...sampleToday(day, false), plan: undefined, kicker: ['Fri 22 Jan', 'Week 3 of 12'], title: 'Berlin in 90 days' };
@@ -200,8 +217,10 @@ describe('a server that predates the plan object', () => {
     expect(out.reveal.phases).toBe('Base 12 weeks');
     expect(out.reveal.predicted).toBe('Predicted now, 4:05');
     expect(out.block.title).toBe('12 weeks to Berlin');
-    expect(out.block.peak).toBe('Peak week 8 · 55 km');
-    expect(out.trends.today).toBe('Today 4:05');
+    // An older server: the block's own strings (its peak lies in its one phase, so it is drawn), with no dates.
+    expect(out.block.bar).toContain('Peak week is week 8.');
+    expect(out.block.note).toBeUndefined();
+    expect(out.progress).toBeNull();
     expect(out.today.kicker).toBe('Fri 22 Jan · Week 3 of 12');
     expect(JSON.stringify(out)).not.toContain('London');
     expect(predictedText({ predictedSeconds: null, predicted: '4:05' } as PlanSummary)).toBe('4:05');

@@ -119,21 +119,19 @@ With sample data on:
 - Make it easier, Rest and Swap work on the sample plan; Life happened and Trim need a
   connected account and say so;
 - sending to the watch goes to the stand-in Garmin (`FakeGarmin`): nothing reaches a real
-  watch, but every send state (sending, on the watch, failed and Resend) shows;
-- Plus uses the fake store: the free week starts without paying anything.
+  watch, but every send state (sending, on the watch, failed and Resend) shows.
 
 ## What works in Expo Go, and what needs a development build
 
 | Works in Expo Go | Needs a development build |
 |---|---|
-| Every screen and flow on sample data: Today, Plan, post-run, the builder, the diff and watch confirm, Connections, onboarding, the paywall, the Coach | **Purchases**: no in-app purchase library is installed yet (`features/plus/store.ts`); Expo Go uses `FakeStore` |
-| Light and dark, large text, VoiceOver and TalkBack | **Widgets**: the `DaashWidgets` module and the WidgetKit / Glance targets (`mobile/native/widgets/`); the widget bridge loads it optionally and writes nowhere without it; the setup screen says so |
-| The notification permission and local notifications (the trial reminder) | **Remote push**: Expo Go has none on Android since SDK 53; the app never asks for a push token in Expo Go (`features/settings/push.ts`) |
+| Every screen and flow on sample data: Today, Plan, post-run, the builder, the diff and watch confirm, Connections, onboarding, the Coach | Nothing: everything in the app is free, there are no purchases |
+| Dark (the app has no light mode), large text, VoiceOver and TalkBack | **Widgets**: the `DaashWidgets` module and the WidgetKit / Glance targets (`mobile/native/widgets/`); the widget bridge loads it optionally and writes nowhere without it; the setup screen says so |
+| The notification permission and local notifications | **Remote push**: Expo Go has none on Android since SDK 53; the app never asks for a push token in Expo Go (`features/settings/push.ts`) |
 | The keyboard with the Coach's composer | `softwareKeyboardLayoutMode` and other `app.json` native settings (Expo Go uses its own) |
 
-The next step for purchases and widgets is a development build: add `expo-dev-client`
-(not installed now; `eas.json`'s `development` profile expects it), a purchase library
-behind the `Store` interface, and the widgets module, then
+The next step for widgets is a development build: add `expo-dev-client`
+(not installed now; `eas.json`'s `development` profile expects it) and the widgets module, then
 `npx eas-cli@latest build --profile development`.
 
 ## Checks

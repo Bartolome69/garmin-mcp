@@ -1,5 +1,5 @@
 // Every screen (src/testing/screens.tsx), rendered over the real routes with fixture data, in
-// light and dark, on iOS and Android (this suite runs once per platform). Each must
+// the one (dark) theme, on iOS and Android (this suite runs once per platform). Each must
 // render without an error, and each passes three accessibility checks on what it draws:
 //   names     everything a screen reader can focus has something to say
 //   targets   every control is at least 44 pt (iOS) / 48 dp (Android), hit slop included
@@ -59,7 +59,7 @@ afterEach(() => { (console.error as unknown as { mockRestore: () => void }).mock
 
 const findings: Record<string, ReturnType<typeof audit>> = {};
 
-describe.each(['light', 'dark'] as const)(`every screen on ${Platform.OS}, %s`, (scheme) => {
+describe.each(['dark'] as const)(`every screen on ${Platform.OS}, %s`, (scheme) => {
   it.each(SCREENS.map((c) => [c.name, c] as const))('%s', async (name, c) => {
     expect(await openScreen(c, scheme)).toBeTruthy();
     expect(errors.filter((e) => !/overlapping act|not configured to support act/.test(e))).toEqual([]);
@@ -88,18 +88,17 @@ function payloadFor(url: string): Set<string> {
   const run = /\/run\/([^/?]+)/.exec(url)?.[1];
   if (run) return numbersOfPayload(sampleRunDetail(localToday(), run));
   if (url.startsWith('/today')) return numbersOfPayload(sampleToday(localToday(), true));
-  if (url.startsWith('/plan')) return numbersOfPayload([samplePlanVM(localToday(), true, false), PROPOSALS]);
+  if (url.startsWith('/plan')) return numbersOfPayload([samplePlanVM(localToday(), true), PROPOSALS]);
   if (url.startsWith('/onboarding')) return numbersOfPayload([ONBOARDING, sampleReveal({ kind: 'race', ...sampleRace(localToday()) }, localToday(), true)]);
   return new Set();
 }
 // The Coach tab (drawn on every screen by native tabs) against what its own thread was sent as
-// data: the run the question was about, the plan and its proposals, the thread's charts and tags,
+// data: the run the question was about, the plan and its proposals, the thread's tags,
 // and the runner's own words (questions, memory). Never a reply's words.
-const COACH_TAB_NUMBERS = numbersOfPayload([RUN_CASES[SAMPLE_IDS.runWed], samplePlanVM(localToday(), false, false), PROPOSALS,
-  COACH_MESSAGES().map((m) => (m.role === 'assistant' || m.role === 'action' ? [m.chart, m.context, m.request] : [m.text, m.context]))]);
+const COACH_TAB_NUMBERS = numbersOfPayload([RUN_CASES[SAMPLE_IDS.runWed], samplePlanVM(localToday(), false), PROPOSALS,
+  COACH_MESSAGES().map((m) => (m.role === 'assistant' || m.role === 'action' ? [m.context, m.request] : [m.text, m.context]))]);
 // The Coach thread's own chrome, not training numbers: a day separator's clock time, and how many free messages are left today.
-// The paywall's Coach row ("Free has 10 messages a day") is there only with the Coach, like the tab: a feature's line, not a number that changes.
-const CHROME = new Set(['coach-day', 'coach-remaining', 'plus-item-coach']);
+const CHROME = new Set(['coach-day']);
 type Where = 'plain' | 'slot' | 'tab';
 function numbersSplit(tree: unknown) {
   const out: Record<Where, string[]> = { plain: [], slot: [], tab: [] };
@@ -164,11 +163,11 @@ describe(`Coach on and off on ${Platform.OS}: every screen's numbers are the sam
   it('the check fails a Coach block with a number that isn’t in its data', () => {
     const tree = { type: 'View', props: {}, children: [
       { type: 'Text', props: { testID: 'coach-line' }, children: ['HRV 87 ms, under your range.'] },
-      { type: 'View', props: { testID: 'coach' }, children: [{ type: 'Text', props: {}, children: ['Your resting heart rate was 41.'] }] },
+      { type: 'View', props: { testID: 'coach' }, children: [{ type: 'Text', props: {}, children: ['Your resting heart rate was 233.'] }] },
     ] };
     const split = numbersSplit(tree);
     expect(split.slot.filter((x) => !payloadFor('/today').has(x))).toEqual(['87']);
-    expect(split.tab.filter((x) => !COACH_TAB_NUMBERS.has(x))).toEqual(['41']);
+    expect(split.tab.filter((x) => !COACH_TAB_NUMBERS.has(x))).toEqual(['233']);
   });
 });
 
@@ -181,7 +180,7 @@ describe(`accessibility on ${Platform.OS}`, () => {
     expect(Object.fromEntries(Object.entries(findings).filter(([, f]) => f.targets.length).map(([k, f]) => [k, f.targets]))).toEqual({});
   });
   it('every chart has a spoken summary', () => {
-    expect(drawings).toBeGreaterThan(10); // the check saw the charts it checks
+    expect(drawings).toBeGreaterThan(4); // the check saw the charts it checks (Coach replies draw none since the restyle)
     expect(Object.fromEntries(Object.entries(findings).filter(([, f]) => f.charts.length).map(([k, f]) => [k, f.charts]))).toEqual({});
   });
   it('no text sits in a fixed-height box', () => {

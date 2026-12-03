@@ -47,7 +47,7 @@ export default function SessionScreen() {
     && fromWorkout(session.detail.workout, basis ? efforts(basis.raceKm, basis.raceSeconds) : defaultEfforts(), session.type) != null;
 
   if (!session) {
-    return <Screen testID="session-missing"><Text variant="body" tone="muted">This session isn’t in your plan any more.</Text></Screen>;
+    return <Screen testID="session-missing"><Text variant="t15" tone="muted">This session isn’t in your plan any more.</Text></Screen>;
   }
   return (
     <>
@@ -55,7 +55,7 @@ export default function SessionScreen() {
       <Stack.Screen options={{ headerRight: editable ? () => (
         <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/plan/builder', params: { id: sid } })}
           style={{ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' }}>
-          <Text variant="body">Edit</Text>
+          <Text variant="t15">Edit</Text>
         </Pressable>
       ) : undefined }} />
       <SessionDetailView

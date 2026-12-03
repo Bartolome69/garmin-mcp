@@ -1,5 +1,5 @@
 // The Coach's state (build prompt, section 5.10): the one thread, cached on the phone
-// so it opens offline; sending, with the reply streaming in; the daily limit; the
+// so it opens offline; sending, with the reply streaming in; the
 // context a question carries from Today, a run or a session; search and filter.
 // Lives over the tabs, so the thread and a reply being written survive switching tabs.
 // Does nothing while coach_enabled is off: no request, nothing drawn.
@@ -11,19 +11,16 @@ import { guardKinds } from '../../domain/replyGuard';
 import { kv } from '../../db/kv';
 import { failureKind, failureProvider, type FailureKind } from '../../data/resource';
 import { useFlags } from '../../flags/FlagsProvider';
-import { useEntitlement } from '../plus/EntitlementsProvider';
-import { CoachLimitReached, CoachUnavailable, type CoachApi } from './api';
+import { CoachUnavailable, type CoachApi } from './api';
 import { useMemory } from './MemoryProvider';
 import type { MemoryKind } from './memory';
-import { countSend, dayOf, limitFor, mergeThread, retain, type CoachMessage, type ContextTag, type Limit, type SendCount } from './model';
+import { mergeThread, retain, type CoachMessage, type ContextTag } from './model';
 import { CoachApiContext, defaultCoachApi } from './source';
 import { applyEvent, ERROR_WORDS, type Turn } from './sse';
 
 export const THREAD_KEY = 'coach:thread';
 /** What a reply the runner stopped says under what it had written. */
 export const STOPPED = 'You stopped this reply.';
-/** Today's sends from this phone, apart from the thread: Clear conversation keeps it; signing out clears it (kv). */
-export const SENT_KEY = 'coach:sent';
 type Cached = { messages: CoachMessage[]; starters: string[] };
 
 export type CoachContext = {
@@ -36,7 +33,6 @@ export type CoachContext = {
   provider: string | null;
   error: string | null;
   streaming: boolean;
-  limit: Limit;
   /** The tag the next message carries ("About · Wed 25 · 6 × 800 m"), until sent or removed. */
   context: ContextTag | null;
   setContext: (c: ContextTag | null) => void;
@@ -72,7 +68,6 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
   const db = useDb();
   const memory = useMemory();
   const { flags } = useFlags();
-  const entitlement = useEntitlement();
   const on = flags.coach_enabled;
 
   const [messages, setMessages] = useState<CoachMessage[]>([]);
@@ -83,9 +78,6 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
   const [provider, setProvider] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [streaming, setStreaming] = useState(false);
-  const [capHit, setCapHit] = useState<string | null>(null);
-  const [counted, setCounted] = useState<SendCount | null>(null);
-  const countedRef = useRef<SendCount | null>(null);
   const [context, setContext] = useState<ContextTag | null>(null);
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -125,13 +117,6 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
     if (!on) return;
     let live = true;
     (async () => {
-      const sent = db ? await kv(db).get<SendCount>(SENT_KEY).catch(() => null) : null;
-      if (live && sent) {
-        const mine = countedRef.current;
-        const next = mine && mine.day === sent.day ? { day: sent.day, count: Math.max(mine.count, sent.count) } : mine ?? sent;
-        countedRef.current = next;
-        setCounted(next);
-      }
       const cached = db ? await kv(db).get<Cached>(THREAD_KEY).catch(() => null) : null;
       if (live && cached && !ref.current.length) {
         const kept = retain(cached.messages ?? [], clock());
@@ -147,22 +132,9 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
 
   useEffect(() => () => abort.current?.abort(), []);
 
-  // Plus or a running free week: no daily limit (build prompt, sections 1 and 5.10).
-  // Until the cached entitlement is read none is applied either, so a Plus runner never
-  // sees the limit flash up; the server's 429 still stops a free runner's eleventh.
-  const limit = limitFor({ plus: entitlement.plus || !entitlement.ready, dailyLimit: flags.coach_daily_limit, messages, now: clock(), capHit: capHit === dayOf(clock()), counted });
-
-  /** The server stored a question from this phone: one more of today's messages, kept through Clear conversation. */
-  const countOne = useCallback(() => {
-    const next = countSend(countedRef.current, clock());
-    countedRef.current = next;
-    setCounted(next);
-    if (db) kv(db).set(SENT_KEY, next).catch(() => {});
-  }, [clock, db]);
-
   const send = useCallback(async (text: string, opts?: { starter?: boolean; context?: ContextTag | null }) => {
     const words = text.trim();
-    if (!words || streaming || limit.reached || failure === 'offline') return;
+    if (!words || streaming || failure === 'offline') return;
     const tag = opts && 'context' in opts ? opts.context ?? null : context;
     const now = clock();
     const n = local.current++;
@@ -184,7 +156,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
         const r = applyEvent(ref.current, turn, e, clock());
         turn = r.turn;
         commit(r.thread, false);
-        if (e.type === 'start') { started = true; countOne(); }
+        if (e.type === 'start') started = true;
         if (e.type === 'memory') memory.add((e.kind as MemoryKind) || 'note', e.text, 'chat', e.id).catch(() => {});
       }, controller.signal), stopped]);
       // A stream that ended without "done" or "error": what was written stays, marked cut off.
@@ -210,26 +182,24 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
         if (err instanceof Offline) setFailure('offline');
       } else {
         // Nothing reached the Coach (or it said no): the question stays, marked, with Send again. No retry here.
-        const why = err instanceof CoachLimitReached ? err.message : kind === 'offline' ? 'No connection.'
-          : err instanceof Error ? err.message : '';
+        const why = kind === 'offline' ? 'No connection.' : err instanceof Error ? err.message : '';
         commit(ref.current.filter((m) => m.id !== turn.replyId)
           .map((m) => (m.id === turn.userId ? { ...m, status: 'not_sent', error: why } : m)));
-        if (err instanceof CoachLimitReached) setCapHit(dayOf(clock()));
-        else if (kind === 'offline' || kind === 'signedOut' || kind === 'reconnect') { setFailure(kind); setProvider(failureProvider(err)); }
+        if (kind === 'offline' || kind === 'signedOut' || kind === 'reconnect') { setFailure(kind); setProvider(failureProvider(err)); }
       }
     } finally {
       setStreaming(false);
       abort.current = null;
     }
-  }, [api, clock, commit, context, countOne, failure, limit.reached, memory, streaming]);
+  }, [api, clock, commit, context, failure, memory, streaming]);
 
   const value = useMemo<CoachContext>(() => ({
-    messages, starters, loaded, failure, provider, error, streaming, limit, context, setContext, refresh,
+    messages, starters, loaded, failure, provider, error, streaming, context, setContext, refresh,
     send: (text, opts) => send(text, opts),
     stop: () => { abort.current?.abort(); },
     sendAgain: async (id) => {
       const m = ref.current.find((x) => x.id === id && x.status === 'not_sent');
-      if (!m || streaming || limit.reached) return;
+      if (!m || streaming) return;
       commit(ref.current.filter((x) => x.id !== id));
       await send(m.text, { context: m.context ?? null });
     },
@@ -249,7 +219,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
     },
     clear: async () => {
       // Clear conversation: the thread goes once the server's has (else the next load brings it back);
-      // memory, the plan and today's message count stay.
+      // memory and the plan stay.
       try { await api.clear(); } catch (err) {
         if (failureKind(err) === 'offline') setFailure('offline');
         return false;
@@ -264,7 +234,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       commit(ref.current.map((m) => (m.id === messageId ? { ...m, proposalId } : m)));
     },
     searching, setSearching, query, setQuery, filter, setFilter, showEarlier, setShowEarlier,
-  }), [messages, starters, loaded, failure, provider, error, streaming, limit, context, refresh, send, commit, api, searching, query, filter, showEarlier]);
+  }), [messages, starters, loaded, failure, provider, error, streaming, context, refresh, send, commit, api, searching, query, filter, showEarlier]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

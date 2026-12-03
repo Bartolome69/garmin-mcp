@@ -20,6 +20,7 @@ import type { RunDetail } from '../run/model';
 import DETAILS from '../run/runDetail.fixture.json';
 import FIXTURE from '../run/runs.fixture.json';
 import type { SessionType } from '../today/model';
+import { dayDate } from '../../domain/format';
 import { rebase } from './rebase';
 
 /** A run as the post-run engine's fixture lists it: what the week strip, Plan, Activities and the sample Coach read. */
@@ -76,6 +77,23 @@ const swap = (v: unknown, from: string, to: string): unknown => {
 /** "Tue 1 Dec" from "Tue 1 Dec · 07:10". */
 const dayOf = (when?: string): string => (when ?? '').split(' · ')[0];
 
+// This morning's run, on an easy day of the sample plan (Today's Done today card): the easy run's analysis,
+// moved to today at this time. Sample data only; the week strip marks today done with it. Known gap: the
+// Plan tab and Activities don't list it (they read the week's runs above), so Plan still shows today planned.
+const MORNING_TIME = '06:40';
+export const morningId = (today: string): string => `${today}-morning`;
+
+/** Today's Done today card for the sample's morning run: the analysis's own name and numbers. */
+export function sampleMorningRun(today: string): { runId: string; time: string; title: string; summary: string; km: number } {
+  const easy = ANALYSES.cases.easy_run;
+  const pace = easy.stats.find((s) => s.l === '/km avg')?.v;
+  const km = easy.km ?? 0;
+  return {
+    runId: morningId(today), time: MORNING_TIME, title: easy.name, km,
+    summary: pace ? `${km.toFixed(1)} km at ${pace}\u00a0/km` : `${km.toFixed(1)} km`,
+  };
+}
+
 const details = new Map<string, RunDetail | null>();
 
 /**
@@ -90,6 +108,11 @@ export function sampleRunDetail(today: string, id: string): RunDetail | null {
   let detail: RunDetail | null = null;
   if (named && ANALYSES.cases[named]) {
     detail = ANALYSES.cases[named];
+  } else if (id === morningId(today)) {
+    // This morning's easy run (Today's Done today card): the easy run's analysis, on today.
+    const moved = rebase(ANALYSES.cases.easy_run, ANALYSES._anchor, today);
+    const when = `${dayDate(today)} · ${MORNING_TIME}`;
+    detail = { ...(swap(moved, dayOf(moved.when), dayDate(today)) as RunDetail), when, date: today };
   } else {
     const row = sampleRuns(today)[id];
     const key = row ? OPENS_AS[row.type] : undefined;

@@ -3,7 +3,7 @@
 // re-made on the device by the de-dupe twin (domain/dedupe.ts) when the runner
 // reorders sources or keeps a pair apart, so the screen answers at once; the server
 // stores the change and re-merges with the same rule.
-import { DAYS, weekday } from '../../domain/format';
+import { addDays, DAYS, dayDate, weekday } from '../../domain/format';
 import { merge, type Activity, type Match } from '../../domain/dedupe';
 
 export type Route = 'direct' | 'intervals' | 'health';
@@ -16,6 +16,25 @@ export type Provider = {
   caps: { label: string; on: boolean }[];
   reads: string;                 // "Activities, sleep, HRV"
   reconnectUrl: string | null;
+  /**
+   * Typed placeholder (the restyle, N09): the watch and its last sync, as fields so the app
+   * never parses `status`. syncedAt is the device's local time, "2026-12-02T07:02" (no offset).
+   * Absent from today's server: the You watch card shows the provider's name and `status`.
+   */
+  sync?: { device?: string | null; syncedAt?: string | null } | null;
+};
+/** Typed placeholder: who is signed in. since is "YYYY-MM". Absent: You's header is hidden. */
+export type YouProfile = { name: string; since?: string | null };
+/** Typed placeholder: a chat assistant linked through the Daash connector; the name is the server's. */
+export type Assistant = { name: string; connected: boolean };
+/**
+ * Typed placeholder: training settings as Garmin has them. zones are the five zones' lower
+ * bounds in bpm; thresholdPace is seconds per km; thresholdUpdated an ISO date. Each absent
+ * field reads "From Garmin" (or its row is hidden), never an invented number.
+ */
+export type TrainingSettings = {
+  units?: 'km' | null; weekStarts?: string | null;
+  zones?: number[] | null; thresholdPace?: number | null; thresholdUpdated?: string | null;
 };
 export type MergeRow = {
   id: string; kept: string; hidden: string; keptProvider: string; hiddenProvider: string;
@@ -29,6 +48,9 @@ export type ConnectionsVM = {
   merges: MergeRow[];
   coming: string[];
   match: Match;
+  profile?: YouProfile | null;
+  assistants?: Assistant[] | null;
+  training?: TrainingSettings | null;
 };
 
 /** The phone's health store has the phone's name for it. */
@@ -113,4 +135,51 @@ export function mergeTitle(id: string, vm: ConnectionsVM): string {
   if (!a) return id;
   const date = a.start.slice(0, 10);
   return `${DAYS[weekday(date)]} ${Number(date.slice(8, 10))} · ${(a.distanceM / 1000).toFixed(1)} km`;
+}
+
+// -- You (the restyle, N09) -------------------------------------------------------------------
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "On Daash since Sep" (this year) or "On Daash since Sep 2025"; null when unknown. */
+export function sinceWords(since: string | null | undefined, today: string): string | null {
+  const m = /^(\d{4})-(\d{2})/.exec(since ?? '');
+  if (!m) return null;
+  const month = MONTHS[Number(m[2]) - 1];
+  if (!month) return null;
+  return `On Daash since ${month}${m[1] === today.slice(0, 4) ? '' : ` ${m[1]}`}`;
+}
+
+/** The avatar's letter: the name's first letter, upper case. */
+export function initial(name: string): string {
+  return (name.trim()[0] ?? '').toUpperCase();
+}
+
+/** The watch You shows: the first of the runner's own sources (their order), else the first listed. */
+export function watchProvider(vm: Pick<ConnectionsVM, 'providers' | 'priority'> | null): Provider | null {
+  if (!vm || !vm.providers.length) return null;
+  return vm.providers.find((p) => p.key === vm.priority[0]) ?? vm.providers[0];
+}
+
+/** "Synced 07:02 today", "Synced 22:10 yesterday", "Synced Tue 1 Dec"; null without a time. Strings only: no timezone shift. */
+export function syncedWords(syncedAt: string | null | undefined, today: string): string | null {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(syncedAt ?? '');
+  if (!m) return null;
+  const [, day, time] = m;
+  if (day === today) return `Synced ${time} today`;
+  if (day === addDays(today, -1)) return `Synced ${time} yesterday`;
+  return `Synced ${dayDate(day)}`;
+}
+
+/** "Z1 98, Z2 128, Z3 145, Z4 160, Z5 172 bpm"; null unless all five are there. */
+export function zonesWords(zones: number[] | null | undefined): string | null {
+  if (!zones || zones.length !== 5 || zones.some((z) => !Number.isFinite(z))) return null;
+  return `${zones.map((z, i) => `Z${i + 1} ${Math.round(z)}`).join(', ')} bpm`;
+}
+
+/** 252 -> "4:12 /km". */
+export function paceWords(secondsPerKm: number | null | undefined): string | null {
+  if (secondsPerKm == null || !Number.isFinite(secondsPerKm) || secondsPerKm <= 0) return null;
+  const s = Math.round(secondsPerKm);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} /km`;
 }
