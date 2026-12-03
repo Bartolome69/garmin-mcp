@@ -24,7 +24,7 @@ import { Segmented } from '../../ui/Segmented';
 import { Mark, Status } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
-import { ChartKey, EasyChart, LongChart, QualityChart } from './FitnessCharts';
+import { ChartKey, EasyChart, EasyShareChart, LongChart, QualityChart } from './FitnessCharts';
 import { GoalBar } from './GoalBar';
 import {
   driftLine, easyHeadline, peakKmWords, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, longHeadline, qualityHeadline,
@@ -233,6 +233,7 @@ function FitnessCard({ f, first, open }: { f: Fitness; first: boolean; open: Pro
             <Status testID="easy-share" size={15} tone={f.easy.easyShare >= 80 ? 'good' : 'warn'} mark={f.easy.easyShare >= 80 ? 'check' : 'up'}
               word={`Easy days actually easy: ${Math.round(f.easy.easyShare)}% this week`} />
           ) : null}
+          {f.easy.easyShare != null ? <EasyShareChart share={f.easy.easyShare} /> : null}
         </>
       ) : null}
       {tab === 'quality' && k ? (

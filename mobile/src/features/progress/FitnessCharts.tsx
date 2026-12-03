@@ -4,13 +4,13 @@
 //   - Long runs: the longest run each plan week (filled) against the plan (outlined), the peak weeks shaded.
 // Each is one image for a screen reader, labelled with its numbers.
 import { View } from 'react-native';
-import { G, Polyline } from 'react-native-svg';
+import { G, Line, Polyline, Rect } from 'react-native-svg';
 
 import { mmss } from '../../domain/format';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AxisText, Bar, ChartFrame, chartTop, Dot, Gridlines, gridSteps } from '../../ui/chart';
 import { Text } from '../../ui/Text';
-import { easySpoken, longSpoken, peakKmWords, qualitySpoken, type EasyFitness, type LongFitness, type QualityKind } from './model';
+import { EASY_SHARE_TARGET, easyShareSpoken, easySpoken, longSpoken, peakKmWords, qualitySpoken, type EasyFitness, type LongFitness, type QualityKind } from './model';
 import { shortDate } from '../../domain/format';
 
 const LEFT = 40;
@@ -42,6 +42,34 @@ export function EasyChart({ e }: { e: EasyFitness }) {
             <Dot x={x(last)} y={y(paces[last])} r={5} kind="now" />
             <AxisText x={LEFT} y={H - 4} anchor="start">{shortDate(e.points[0].date)}</AxisText>
             <AxisText x={w} y={H - 4} anchor="end">This week</AxisText>
+          </>
+        );
+      }}
+    </ChartFrame>
+  );
+}
+
+/**
+ * Easy days actually easy: the week's share as a bar (the track in line, the share in text) with the 80% target as a
+ * subtle dashed line in muted, labelled "80% target" (the owner's answer, 3 Dec). Never the accent or red: the target
+ * is a reference, not a judgement. One image for a screen reader, named with the share and the target.
+ */
+export function EasyShareChart({ share }: { share: number }) {
+  const { colors } = useTheme();
+  const H = 44, BAR_Y = 24, BAR_H = 10;
+  const pct = Math.max(0, Math.min(100, share));
+  return (
+    <ChartFrame testID="easy-share-chart" label={easyShareSpoken(share)} height={H}>
+      {(w) => {
+        const x = (p: number) => (p / 100) * w;
+        const tx = x(EASY_SHARE_TARGET);
+        return (
+          <>
+            <Rect testID="easy-share-track" x={0} y={BAR_Y} width={w} height={BAR_H} rx={BAR_H / 2} fill={colors.line} />
+            <Rect testID="easy-share-fill" x={0} y={BAR_Y} width={x(pct)} height={BAR_H} rx={BAR_H / 2} fill={colors.text} />
+            <Line testID="easy-share-target" x1={tx} x2={tx} y1={BAR_Y - 6} y2={BAR_Y + BAR_H + 6}
+              stroke={colors.muted} strokeWidth={1.5} strokeDasharray="3 3" />
+            <AxisText x={tx} y={12}>{`${EASY_SHARE_TARGET}% target`}</AxisText>
           </>
         );
       }}

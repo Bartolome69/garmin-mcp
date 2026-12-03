@@ -5,6 +5,7 @@
 // Rendered on iOS and on Android (this suite runs once per platform).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { processColor } from 'react-native';
 
 import { setTodayForTests } from '../../data/today';
 import { addDays } from '../../domain/format';
@@ -12,6 +13,7 @@ import { PINNED_TODAY } from '../../testing/sample';
 /** The sample's Monday before week 1 (scripts/pin-day.js PLAN_STARTS_LATER). */
 const PLAN_STARTS_LATER = '2026-11-30';
 import { ThemeProvider } from '../../theme/ThemeProvider';
+import { colors } from '../../theme/calm';
 import { MIN_TOUCH } from '../../ui/Button';
 import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { samplePlanVM } from '../sample/planVM';
@@ -200,6 +202,20 @@ describe('Progress with sample data', () => {
     expect(screen.getByTestId('goal-bar').props.accessibilityLabel).toMatch(/^Estimate 3:13, likely range 3:08 to 3:20, goal 3:15\.$/);
     expect(screen.getByTestId('volume-chart').props.accessibilityLabel).toMatch(/^Weekly kilometres, 12 weeks: .+ Average \d+ km\.$/);
     expect(screen.getByTestId('easy-chart').props.accessibilityLabel).toMatch(/^Easy pace at 142 beats per minute/);
+  });
+  it('easy days actually easy: a bar with a subtle dashed 80% target line, in line and muted only, named with the target', async () => {
+    await draw(sample());
+    const chart = screen.getByTestId('easy-share-chart');
+    expect(chart.props.accessibilityLabel).toBe('Easy days actually easy: 84% of easy-day time this week, 80% target.');
+    const hidden = { includeHiddenElements: true };
+    const pay = (v: any) => v?.payload ?? v;
+    const target = screen.getByTestId('easy-share-target', hidden);
+    expect([pay(target.props.stroke), target.props.strokeDasharray]).toEqual([processColor(colors.muted), ['3', '3']]);
+    const track = pay(screen.getByTestId('easy-share-track', hidden).props.fill);
+    const fill = pay(screen.getByTestId('easy-share-fill', hidden).props.fill);
+    expect([track, fill]).toEqual([processColor(colors.line), processColor(colors.text)]);
+    expect(JSON.stringify(screen.toJSON())).toContain('80% target');
+    for (const c of [colors.accent, colors.danger]) expect([pay(target.props.stroke), track, fill]).not.toContain(processColor(c));
   });
   it('the race estimate opens to the longer signal lines, what would sharpen it and the footnote', async () => {
     await draw(sample(PINNED_TODAY, true));

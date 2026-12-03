@@ -2838,3 +2838,8 @@ The owner answered the PR's open questions. Each change below supersedes what th
   45 / 36 px in the 1080 x 1350 image, read from the theme's scale. A long title steps 28, 20, 15 to fit two lines, a long step
   line 15, 12 to fit one (nothing cut, as before). The token lint's exception for `ShareCard.tsx` is gone: it holds to the same
   four sizes as every screen.
+- **Easy days actually easy has a target line** (answer 10). Under the status line, a bar shows the week's share of easy-day time
+  in the easy zone (track in `line`, share in `text`) with a subtle dashed line at 80% in `muted`, labelled *"80% target"* in
+  axis text. Never the accent or red: the target is a reference, not a judgement. The chart is one image for a screen reader,
+  named with both numbers (*"Easy days actually easy: 84% of easy-day time this week, 80% target."*). Shown only when
+  `easyShare` is sent, like the status line.

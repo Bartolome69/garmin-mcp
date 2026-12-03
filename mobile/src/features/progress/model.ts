@@ -306,6 +306,14 @@ export function easySpoken(e: EasyFitness): string {
   return `Easy pace at ${e.hr} beats per minute, week by week: ${e.points.map((p) => `${shortDate(p.date)} ${mmss(p.paceSeconds)}`).join(', ')}.`;
 }
 
+/** The easy-days share's target (the owner's answer, 3 Dec): drawn as a dashed line, never a colour. */
+export const EASY_SHARE_TARGET = 80;
+
+/** "Easy days actually easy: 84% of easy-day time this week, 80% target." */
+export function easyShareSpoken(share: number): string {
+  return `Easy days actually easy: ${Math.round(share)}% of easy-day time this week, ${EASY_SHARE_TARGET}% target.`;
+}
+
 /** "Threshold reps got 4 s/km quicker since October while heart rate fell 3 bpm." */
 export function qualityHeadline(k: QualityKind): string {
   const a = k.points[0], b = k.points[k.points.length - 1];
