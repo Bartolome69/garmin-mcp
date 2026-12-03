@@ -2818,3 +2818,9 @@ The owner answered the PR's open questions. Each change below supersedes what th
   predicts from the runner's own race, which is not Garmin's, so with no `garminPrediction` the section is hidden (the old "Estimate
   range not available yet." fallback is gone; Block's *"Prediction"* tile still shows that time). The model's typed fields stay; the
   sample sends them only in tests (`sampleProgress(..., { withModel: true })`), so the sample app shows what the app shows today.
+- **Block's phase strip shows initials where the name does not fit** (answer 4; the owner's decision replaces the restyle's "no
+  initials" rule for this one place). Each segment shows the phase's full name where it fits, else its initial (E, B, P, T, R...)
+  where that fits, else nothing; never a cut word (`stripLabel`). Each segment is also its own element for a screen reader, always
+  named with the full name and its weeks ("Taper, weeks 18 to 20"; `stripSpoken`), laid over the strip with touch passing through,
+  so a tap still picks the week. No layout check forbade initials before; `planCoherence.test.tsx` and `block-chart-check.js` now
+  assert the new rule (name or initial, inside its segment, spoken name and weeks).

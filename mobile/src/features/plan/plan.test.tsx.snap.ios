@@ -1885,6 +1885,57 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                         x={281.7}
                         y={164}
                       />
+                      <RNSVGText
+                        content={null}
+                        dx={[]}
+                        dy={[]}
+                        fill={
+                          {
+                            "payload": 4291084987,
+                            "type": 0,
+                          }
+                        }
+                        font={
+                          {
+                            "fontFeatureSettings": "tnum",
+                            "fontSize": 12,
+                            "fontWeight": "500",
+                            "textAnchor": "middle",
+                          }
+                        }
+                        propList={
+                          [
+                            "fill",
+                          ]
+                        }
+                        rotate={[]}
+                        x={
+                          [
+                            298.59999999999997,
+                          ]
+                        }
+                        y={
+                          [
+                            176,
+                          ]
+                        }
+                      >
+                        <RNSVGTSpan
+                          content="T"
+                          dx={[]}
+                          dy={[]}
+                          fill={
+                            {
+                              "payload": 4278190080,
+                              "type": 0,
+                            }
+                          }
+                          font={{}}
+                          rotate={[]}
+                          x={[]}
+                          y={[]}
+                        />
+                      </RNSVGText>
                     </RNSVGGroup>
                     <RNSVGText
                       content={null}
@@ -2195,6 +2246,70 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
                   </RNSVGGroup>
                 </RNSVGSvgView>
               </View>
+              <View
+                accessibilityLabel="Base, weeks 1 to 8"
+                accessibilityRole="text"
+                accessible={true}
+                pointerEvents="none"
+                style={
+                  {
+                    "height": 16,
+                    "left": 26.5,
+                    "position": "absolute",
+                    "top": 164,
+                    "width": 91.8,
+                  }
+                }
+                testID="strip-Base"
+              />
+              <View
+                accessibilityLabel="Build, weeks 9 to 17"
+                accessibilityRole="text"
+                accessible={true}
+                pointerEvents="none"
+                style={
+                  {
+                    "height": 16,
+                    "left": 119.3,
+                    "position": "absolute",
+                    "top": 164,
+                    "width": 103.39999999999999,
+                  }
+                }
+                testID="strip-Build"
+              />
+              <View
+                accessibilityLabel="Peak, weeks 18 to 22"
+                accessibilityRole="text"
+                accessible={true}
+                pointerEvents="none"
+                style={
+                  {
+                    "height": 16,
+                    "left": 223.7,
+                    "position": "absolute",
+                    "top": 164,
+                    "width": 57,
+                  }
+                }
+                testID="strip-Peak"
+              />
+              <View
+                accessibilityLabel="Taper, weeks 23 to 25"
+                accessibilityRole="text"
+                accessible={true}
+                pointerEvents="none"
+                style={
+                  {
+                    "height": 16,
+                    "left": 281.7,
+                    "position": "absolute",
+                    "top": 164,
+                    "width": 33.8,
+                  }
+                }
+                testID="strip-Taper"
+              />
               <View
                 accessibilityElementsHidden={true}
                 importantForAccessibility="no-hide-descendants"

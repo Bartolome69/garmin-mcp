@@ -114,7 +114,7 @@ export function chartSpoken(m: PlanModel, weeks: BlockWeek[]): string {
 export const CHART = { flags: 26, bars: 130, gap: 8, strip: 16, axis: 20, yAxis: 26, bar: 0.64 } as const;
 export const CHART_HEIGHT = CHART.flags + CHART.bars + CHART.gap + CHART.strip + CHART.axis;
 
-/** A rough width of a 12 pt label: it is drawn only where its whole name fits, never cut or replaced by an initial. */
+/** A rough width of a 12 pt label: a strip or flag name is drawn only where the whole of it fits, never cut. */
 export const labelWidth = (s: string): number => Math.ceil(s.length * 6.9);
 
 /** The week numbers under the chart: 1, every 5th and the last, leaving out any that would sit on another. */
@@ -135,6 +135,20 @@ export function stripSegments(m: PlanModel): StripSegment[] {
   const one = singlePhase(m);
   return one ? [{ key: 'plan', label: one.title, from: 1, to: m.weeks, index: 0, spokenName: one.title }] : [];
 }
+
+/**
+ * What a strip segment `width` points wide shows (the owner's answer, 3 Dec): the phase's full name where it fits, else its initial
+ * ("E", "B", "P", "T", "R") where that fits, else nothing. Never a cut word.
+ */
+export function stripLabel(name: string, width: number): string | null {
+  if (labelWidth(name) + 8 <= width) return name;
+  const initial = name.trim().charAt(0).toUpperCase();
+  return initial && labelWidth(initial) + 8 <= width ? initial : null;
+}
+
+/** A strip segment as a screen reader says it, whatever is drawn on it: always the full name and its weeks. */
+export const stripSpoken = (s: Pick<StripSegment, 'spokenName' | 'from' | 'to'>): string =>
+  `${s.spokenName}, ${s.from === s.to ? `week ${s.from}` : `weeks ${s.from} to ${s.to}`}`;
 
 /** A race flag over its week: the goal race (the plan's own) and any other race the server names. */
 export type RaceFlag = { week: number; label: string; goal: boolean };
