@@ -69,6 +69,11 @@ export type PlanSummary = {
   races?: PlanRace[] | null;
   /** Typed optional (no server sends it yet): Garmin's own race prediction ("3:24:10"), shown on Block as "Prediction · Garmin". */
   garminPrediction?: string | null;
+  /**
+   * Typed optional (no server sends it yet): why Garmin's prediction may be out of date, as the server words it ("no race since
+   * Sep"). Progress shows it under "Garmin's estimate" only when present; the app never works it out.
+   */
+  garminNote?: string | null;
   /** Typed optional (no server sends it yet): the longest run inside the plan so far, in km. */
   longestRunKm?: number | null;
 };

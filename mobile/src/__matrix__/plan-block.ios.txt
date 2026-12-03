@@ -17,6 +17,10 @@ button "Volume builds to 77 km in week 17, then tapers for London Marathon."
 header "Weekly km"
 text "Tap a week"
 adjustable "Plan timeline, 20 weeks. Base weeks 1 to 6, Build weeks 7 to 13, Peak weeks 14 to 17, Taper weeks 18 to 20. You are in week 7, Build. Peak week is week 17. Race week is week 20. Planned 44 to 77 km a week. This week 40.4 of 70 km so far." = Week 7, 18 to 24 Jan. 40.4 of 70 km. Mon Easy 12 km · Tue 8 km easy + strides · Wed 6 × 800 m · Thu 9 km run club · Fri Intervals 5 × 1 km · Sun Long run 23 km
+text "Base, weeks 1 to 6"
+text "Build, weeks 7 to 13"
+text "Peak, weeks 14 to 17"
+text "Taper, weeks 18 to 20"
 header "Phases"
 button "Base, weeks 1 to 6, 7 Dec to 17 Jan, 44 to 64 km a week. Easy volume, one quality session a week."
 button "Build, weeks 7 to 13, 18 Jan to 7 Mar, 53 to 77 km a week. Threshold and longer long runs. Now." [expanded]
@@ -50,6 +54,10 @@ group "Volume builds to 77 km in week 17, then tapers for London Marathon."
 header "Weekly km"
 text "Tap a week"
 adjustable "Plan timeline, 20 weeks. Base weeks 1 to 6, Build weeks 7 to 13, Peak weeks 14 to 17, Taper weeks 18 to 20. You are in week 7, Build. Peak week is week 17. Race week is week 20. Planned 44 to 77 km a week. This week 40.4 of 70 km so far." = Week 7, 18 to 24 Jan. 40.4 of 70 km. Mon Easy 12 km · Tue 8 km easy + strides · Wed 6 × 800 m · Thu 9 km run club · Fri Intervals 5 × 1 km · Sun Long run 23 km
+text "Base, weeks 1 to 6"
+text "Build, weeks 7 to 13"
+text "Peak, weeks 14 to 17"
+text "Taper, weeks 18 to 20"
 header "Phases"
 button "Base, weeks 1 to 6, 7 Dec to 17 Jan, 44 to 64 km a week. Easy volume, one quality session a week."
 button "Build, weeks 7 to 13, 18 Jan to 7 Mar, 53 to 77 km a week. Threshold and longer long runs. Now." [expanded]

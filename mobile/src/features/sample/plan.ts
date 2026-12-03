@@ -4,7 +4,7 @@
 // week is the week of the sample race. Everything the sample shows about the plan (Today,
 // Plan, Block, Trends, the onboarding reveal) is read from this one object, so the weeks,
 // phases, peak and predicted time can't differ between screens.
-import { addDays, dayDate, DAYS, finishTime, parseDate } from '../../domain/format';
+import { addDays, dayDate, DAYS, finishTime, parseDate, shortDate } from '../../domain/format';
 import { daysBetween, mondayOf } from '../../data/today';
 import type { Basis } from '../plan/model';
 import { buildFrame } from '../plan/planModel';
@@ -163,7 +163,8 @@ const RUN_SHARE = [0.94, 1, 0.9, 1.04];
 /**
  * The typed optional fields Plan · Block draws that no server sends yet (plan/summary.ts), filled with invented values so the
  * sample shows them: km run in the weeks before the window the app holds (the window's own weeks are summed from their
- * sessions), one week that was planned higher before it changed, a tune-up race, a Garmin prediction and the longest run.
+ * sessions), one week that was planned higher before it changed, a tune-up race, a Garmin prediction (with a note on its age) and
+ * the longest run.
  * The plan frame (weeks, phases, km, peak, race week) is untouched.
  */
 export function blockExtras(s: PlanSummary): PlanSummary {
@@ -178,7 +179,9 @@ export function blockExtras(s: PlanSummary): PlanSummary {
       ...(w.n === window - 1 && w.km != null ? { plannedWas: w.km + 6 } : {}),
     })),
     ...(tuneUp ? { races: [{ name: 'Half', date: addDays(tuneUp.start, 5) }] } : {}),
-    ...(s.currentWeek > 0 && s.predictedSeconds != null ? { garminPrediction: finishTime(s.predictedSeconds + 90) } : {}),
+    // Garmin's prediction, and its (invented) reason for being out of date: no race in the ten weeks before the plan began.
+    ...(s.currentWeek > 0 && s.predictedSeconds != null
+      ? { garminPrediction: finishTime(s.predictedSeconds + 90), garminNote: `no race since ${shortDate(addDays(s.start, -70)).split(' ')[1]}` } : {}),
     ...(s.currentWeek > 1 ? { longestRunKm: Math.round(Math.max(...s.calendar.slice(0, s.currentWeek).map((w) => w.km ?? 0)) * 3.2) / 10 } : {}),
   };
 }

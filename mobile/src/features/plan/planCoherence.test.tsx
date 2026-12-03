@@ -18,7 +18,7 @@ import { MIN_TOUCH } from '../../ui/Button';
 import { FRAME_PLANS, GARMIN_PLANS, LENGTHS, mondayOfWeek, oldBlock, planAt, planVM, withoutFrame, withoutPhases } from '../../testing/plans';
 import { PINNED_TODAY } from '../../testing/sample';
 import { BlockView, glue } from './BlockView';
-import { blockStats, blockWeeks, chartSpoken, CHART, coachNote, labelWidth, raceFlags, weekPanel, xLabels } from './blockModel';
+import { blockStats, blockWeeks, chartSpoken, CHART, coachNote, labelWidth, raceFlags, stripLabel, stripSpoken, weekPanel, xLabels } from './blockModel';
 import { flagGlyph, flagLabels, kmChartLayout } from './WeeklyKmChart';
 import { phaseLine, planModel, timelineSpoken, PURPOSE, weekRangeWords } from './planModel';
 import { PlanView, type PlanActions } from './PlanView';
@@ -71,12 +71,17 @@ describe.each(LENGTHS)(`the Block weekly km chart of a %i-week plan on ${os}`, (
         expect(b.x + b.w).toBeLessThanOrEqual(width + 0.01);
         if (i) expect(b.x).toBeGreaterThan(L.bars[i - 1].x + L.bars[i - 1].w);
       });
-      // The phase strip tiles the weeks: one segment per phase, in order, none on another; a name only where it fits whole.
+      // The phase strip tiles the weeks: one segment per phase, in order, none on another. On it: the full name where it fits,
+      // else the initial where that fits (the owner's answer, 3 Dec), else nothing; never a cut word. A screen reader always
+      // hears the full name and its weeks.
       expect(L.strip.map((s) => s.key)).toEqual(model.phases.map((p) => p.name));
       L.strip.forEach((s, i) => {
+        const p = model.phases[i];
         if (i) expect(s.x).toBeGreaterThanOrEqual(L.strip[i - 1].x + L.strip[i - 1].w);
         if (s.label) expect(labelWidth(s.label) + 8).toBeLessThanOrEqual(s.w);
-        expect(s.label === null || s.label === s.key).toBe(true);
+        const full = labelWidth(s.key) + 8 <= s.w;
+        expect(s.label).toBe(full ? s.key : labelWidth(s.key[0]) + 8 <= s.w ? s.key[0] : null);
+        expect(s.spoken).toBe(`${p.name}, ${p.from === p.to ? `week ${p.from}` : `weeks ${p.from} to ${p.to}`}`);
       });
       // Week numbers 1, every 5th and the last, never two closer than 20 pt.
       expect(L.labels[0]).toBe(1);
@@ -128,6 +133,31 @@ describe.each(LENGTHS)(`the Block weekly km chart of a %i-week plan on ${os}`, (
   it('is a still drawing: it imports no animation', () => {
     const source = readFileSync(join(__dirname, 'WeeklyKmChart.tsx'), 'utf8');
     expect(source).not.toMatch(/Animated|reanimated|useSharedValue|withTiming|LayoutAnimation|useReduceMotion/);
+  });
+
+  it('gives every strip segment its own spoken name and weeks, touch passing through to the chart', async () => {
+    await drawBlock(plan, planVM(plan).block);
+    for (const p of model.phases) {
+      const seg = screen.getByTestId(`strip-${p.name}`);
+      expect(seg.props.accessible).toBe(true);
+      expect(seg.props.pointerEvents).toBe('none');
+      expect(seg.props.accessibilityLabel).toBe(`${p.name}, ${p.from === p.to ? `week ${p.from}` : `weeks ${p.from} to ${p.to}`}`);
+    }
+  });
+});
+
+describe('the phase strip label (the owner\'s answer, 3 Dec): full name, else the initial, else nothing', () => {
+  it('steps down by the room the segment has', () => {
+    expect(stripLabel('Taper', 200)).toBe('Taper');
+    expect(stripLabel('Taper', labelWidth('Taper') + 8)).toBe('Taper');
+    expect(stripLabel('Taper', labelWidth('Taper') + 7)).toBe('T');
+    expect(stripLabel('Race week', 20)).toBe('R');
+    expect(stripLabel('Endurance', labelWidth('E') + 8)).toBe('E');
+    expect(stripLabel('Base', labelWidth('B') + 7)).toBeNull();
+  });
+  it('says the full name and its weeks, one week or several', () => {
+    expect(stripSpoken({ spokenName: 'Race week', from: 25, to: 25 })).toBe('Race week, week 25');
+    expect(stripSpoken({ spokenName: 'Base', from: 1, to: 8 })).toBe('Base, weeks 1 to 8');
   });
 });
 

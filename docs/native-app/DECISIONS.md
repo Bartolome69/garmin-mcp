@@ -2808,6 +2808,48 @@ so those marks look empty in the web shots; on a phone they draw.
 - CI (`.github/workflows/mobile.yml`) runs the native tokens check again (the native theme against the widgets' colours, and nothing
   importing the old generated tokens), and its header and layout step name say what `npm run layout` now checks.
 
+### Native restyle: the owner's answers (3 Dec)
+
+The owner answered the PR's open questions. Each change below supersedes what the sections above say on that point.
+
+- **Dark only, confirmed by the owner** (answer 1). The app ships dark only: no Appearance setting, no light theme
+  (`settings.test.tsx` checks there is no Appearance row). The restyle's dark-only theme (`theme/calm.ts`) stands as built.
+- **Plus is removed** (answer 2), in a separate PR, "Remove Plus": the Plus code comes out of the server and the app stops sending
+  `plus=1`. Nothing about Plus changes in this PR (OPEN_QUESTIONS 14).
+
+- **Progress's race estimate is Garmin's until Daash's model exists** (answer 3). With no `progress.raceEstimate` (no server sends
+  one: the owner defines the model, OPEN_QUESTIONS 28), Progress shows Garmin's prediction labelled *"Garmin's estimate"*, the
+  target beside it, and under it the server's reason when the prediction is stale (`PlanSummary.garminNote`, e.g. "no race since
+  Sep"; shown only when sent, never worked out by the app). No range, goal bar or signals. Garmin's prediction is the typed optional
+  `garminPrediction`, or a Garmin-led plan's predicted time (the server reads it from Garmin's race predictor). A plan Daash made
+  predicts from the runner's own race, which is not Garmin's, so with no `garminPrediction` the section is hidden (the old "Estimate
+  range not available yet." fallback is gone; Block's *"Prediction"* tile still shows that time). The model's typed fields stay; the
+  sample sends them only in tests (`sampleProgress(..., { withModel: true })`), so the sample app shows what the app shows today.
+- **Block's phase strip shows initials where the name does not fit** (answer 4; the owner's decision replaces the restyle's "no
+  initials" rule for this one place). Each segment shows the phase's full name where it fits, else its initial (E, B, P, T, R...)
+  where that fits, else nothing; never a cut word (`stripLabel`). Each segment is also its own element for a screen reader, always
+  named with the full name and its weeks ("Taper, weeks 18 to 20"; `stripSpoken`), laid over the strip with touch passing through,
+  so a tap still picks the week. No layout check forbade initials before; `planCoherence.test.tsx` and `block-chart-check.js` now
+  assert the new rule (name or initial, inside its segment, spoken name and weeks).
+- **Plan · Week's link reads *"Change this plan"*** (answer 5). Remove is hidden until the app has a remove-plan endpoint (a
+  separate small PR, "Remove plan endpoint", which also brings Remove back in the app); the link opens Life happened as before.
+- **No "Usual run time"** (answer 6). The native app never built the mockup's row (it was for the crew page, and Crew is removed);
+  it is dropped for now, not designed. It can come back with post-run notifications. The server's PWA endpoint
+  (`POST /app/api/you/times`) is untouched.
+- **No separate Training page** (answer 7). `TrainingView` and its stack screen are removed; Training stays inline on You. The
+  `/you/training` route remains only so an old deep link still lands: it dismisses to You (the stack's anchor, so You is not stacked
+  on You). Its matrix case is *"Training redirects to You"* (the *"Units and zones"* files are gone); `settings.test.tsx` checks it.
+- **The Sign out sheet's confirm is a secondary button** (answer 8): an outline, not the accent and not red, since signing out is
+  not the main action. The sheet has no primary fill (its matrix case says so).
+- **The shared image uses the app's four type sizes** (answer 9): 28 / 20 / 15 / 12 pt on the 360 x 450 pt card, so 84 / 60 /
+  45 / 36 px in the 1080 x 1350 image, read from the theme's scale. A long title steps 28, 20, 15 to fit two lines, a long step
+  line 15, 12 to fit one (nothing cut, as before). The token lint's exception for `ShareCard.tsx` is gone: it holds to the same
+  four sizes as every screen.
+- **Easy days actually easy has a target line** (answer 10). Under the status line, a bar shows the week's share of easy-day time
+  in the easy zone (track in `line`, share in `text`) with a subtle dashed line at 80% in `muted`, labelled *"80% target"* in
+  axis text. Never the accent or red: the target is a reference, not a judgement. The chart is one image for a screen reader,
+  named with both numbers (*"Easy days actually easy: 84% of easy-day time this week, 80% target."*). Shown only when
+  `easyShare` is sent, like the status line.
 
 ## Plus removed (the owner's answer 2, 3 Dec 2026)
 
@@ -2837,4 +2879,3 @@ everyone, with nothing to buy. The rule for the removal: nothing may lock for an
 - **Not Plus, so kept:** the Coach pilot's own daily message cap on the server (`CHAT_DAILY_MESSAGE_CAP`, default 500, a cost guard for the pilot's people,
   answered as an ordinary failed send since the restyle), and Web Push subscriptions (`push_subs`, notifications, not billing).
 - `docs/billing-readiness.md` is marked superseded; OPEN_QUESTIONS 14 is answered.
-

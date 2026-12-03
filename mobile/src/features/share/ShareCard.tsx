@@ -1,6 +1,7 @@
 // The shared session image, drawn as a view (milestone 15) and captured to a PNG by
 // react-native-view-shot (io.ts). Fixed size: 360 x 450 pt, the 1080 x 1350 spec at a third,
-// so every number below is the spec's pixel value times K.
+// so every number below is the spec's pixel value times K; the type is the app's own four sizes (84 / 60 /
+// 45 / 36 px in the image).
 //
 // Deliberately not the app's own text and theme:
 //   - plain react-native Text with allowFontScaling off, so the image never reflows at 200%
@@ -17,7 +18,7 @@ import type { ComponentRef, Ref } from 'react';
 import { Text as RNText, useWindowDimensions, View, type TextProps } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
-import { layout, tones } from '../../theme/calm';
+import { layout, tones, type as scale } from '../../theme/calm';
 import { TABULAR } from '../../theme/typography';
 import type { SessionType } from '../today/model';
 import type { Role, ShareCardModel } from './model';
@@ -57,15 +58,21 @@ const COLUMN = CARD.width - 2 * px(84);
 const perLine = (size: number, width = COLUMN) => Math.floor(width / (size * 0.56));
 
 /**
+ * The card's type is the app's four sizes, 28 / 20 / 15 / 12 pt at the card's size: 84 / 60 / 45 / 36 px in the
+ * 1080 x 1350 image (the owner's answer, 3 Dec), so the shared image is consistent with the screens.
+ */
+const T28 = scale.t28.fontSize, T20 = scale.t20.fontSize, T15 = scale.t15.fontSize, T12 = scale.t12.fontSize;
+
+/**
  * Nothing on the card is cut with an ellipsis (the restyle: nothing truncated). The image has a fixed
- * size, so a long title steps down in size until it fits in two lines, and a long step line in one;
- * the longest still wrap rather than lose words.
+ * size, so a long title steps down the scale (28, 20, 15) until it fits in two lines, and a long step
+ * line (15, 12) in one; the longest still wrap rather than lose words.
  */
 export function titleSize(title: string): number {
-  return [80, 64, 52, 44].map(px).find((f) => Math.ceil(title.length / perLine(f)) <= 2) ?? px(44);
+  return [T28, T20, T15].find((f) => Math.ceil(title.length / perLine(f)) <= 2) ?? T15;
 }
 export function lineSize(text: string): number {
-  return [36, 30, 26].map(px).find((f) => text.length <= perLine(f, COLUMN - 2 * px(36) - px(32))) ?? px(26);
+  return [T15, T12].find((f) => text.length <= perLine(f, COLUMN - 2 * px(36) - px(32))) ?? T12;
 }
 
 function T({ style, ...rest }: TextProps) {
@@ -78,7 +85,7 @@ export function ShareCard({ model, cardRef }: { model: ShareCardModel; cardRef?:
   return (
     <View ref={cardRef} collapsable={false} testID="share-card" accessible accessibilityRole="image" accessibilityLabel={model.alt}
       style={{ width: CARD.width, height: CARD.height, backgroundColor: c.bg, overflow: 'hidden', paddingHorizontal: px(84), paddingTop: px(120) }}>
-      <T style={{ color: c.muted, fontSize: px(30), lineHeight: px(36), fontWeight: '600', letterSpacing: px(3) }}>{model.dateLine}</T>
+      <T style={{ color: c.muted, fontSize: T12, lineHeight: scale.t12.lineHeight, fontWeight: '600', letterSpacing: px(3) }}>{model.dateLine}</T>
       <T testID="share-title"
         style={{ color: c.text, fontSize: titleSize(model.title), lineHeight: titleSize(model.title) * 1.05, fontWeight: '700', letterSpacing: -titleSize(model.title) * 0.035, marginTop: px(26) }}>
         {model.title}
@@ -86,12 +93,12 @@ export function ShareCard({ model, cardRef }: { model: ShareCardModel; cardRef?:
       <View style={{ marginTop: px(16), alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', height: px(60), gap: px(12),
         paddingLeft: px(22), paddingRight: px(26), borderRadius: px(20), backgroundColor: c.line }}>
         <View style={{ width: px(24), height: px(24), borderRadius: px(8), backgroundColor: typeColour(c, model.chip.type) }} />
-        <T style={{ color: c.text, fontSize: px(30), lineHeight: px(36), fontWeight: '600' }}>{model.chip.label}</T>
+        <T style={{ color: c.text, fontSize: T12, lineHeight: scale.t12.lineHeight, fontWeight: '600' }}>{model.chip.label}</T>
       </View>
       {model.distance || model.time ? (
         <View style={{ marginTop: px(10), flexDirection: 'row', alignItems: 'baseline', gap: px(24) }}>
-          {model.distance ? <T style={{ ...TABULAR, color: c.text, fontSize: px(72), lineHeight: px(84), fontWeight: '700' }}>{model.distance}</T> : null}
-          {model.time ? <T style={{ ...TABULAR, color: c.muted, fontSize: px(36), lineHeight: px(44), fontWeight: '500' }}>{model.time}</T> : null}
+          {model.distance ? <T style={{ ...TABULAR, color: c.text, fontSize: T28, lineHeight: scale.t28.lineHeight, fontWeight: '700' }}>{model.distance}</T> : null}
+          {model.time ? <T style={{ ...TABULAR, color: c.muted, fontSize: T12, lineHeight: scale.t12.lineHeight, fontWeight: '500' }}>{model.time}</T> : null}
         </View>
       ) : null}
       {model.bar.length ? (
@@ -115,7 +122,7 @@ export function ShareCard({ model, cardRef }: { model: ShareCardModel; cardRef?:
           ))}
         </View>
       ) : null}
-      <T style={{ position: 'absolute', left: px(84), top: px(1266) - px(36), color: c.muted, fontSize: px(44), lineHeight: px(52), fontWeight: '800', fontStyle: 'italic' }}>Daash</T>
+      <T style={{ position: 'absolute', left: px(84), top: px(1266) - px(36), color: c.muted, fontSize: T15, lineHeight: scale.t15.lineHeight, fontWeight: '800', fontStyle: 'italic' }}>Daash</T>
     </View>
   );
 }

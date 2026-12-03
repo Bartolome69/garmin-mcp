@@ -78,8 +78,8 @@ function serve() {
     tabs = await read();
     const prog = tabs.find((t) => t.text === 'Progress');
     check(!!prog && prog.colour === TEXT && tabs.filter((t) => t.text !== 'Progress').every((t) => t.colour === MUTED), `${where}: Progress is selected after opening it (${tabs.map((t) => `${t.text} ${t.colour}`).join(' | ')})`);
-    // The restyled Progress (N07) with the sample's synthetic extras: the race estimate and the weekly volume are drawn.
-    const drawn = await Promise.all(['race-estimate', 'volume'].map((id) => page.locator(`[data-testid="${id}"]`).count()));
+    // The restyled Progress (N07) with the sample's synthetic extras: Garmin's race estimate and the weekly volume are drawn.
+    const drawn = await Promise.all(['garmin-estimate', 'volume'].map((id) => page.locator(`[data-testid="${id}"]`).count()));
     check(drawn.every((n) => n > 0), `${where}: Progress draws its race estimate and weekly volume`);
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     check(!sideways, `${where}: the page does not scroll sideways`);

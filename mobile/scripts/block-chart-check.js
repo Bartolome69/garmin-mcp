@@ -8,7 +8,9 @@
 //   - every button in Block (phase rows, Open week N, the chart's whole-area target) is at least 44 pt tall;
 //   - no two stat tiles overlap;
 //   - no race flag's name touches another flag's pole or pennant, or another name;
-//   - one phase row (or the one plan row) per phase of the plan model; the current one is open.
+//   - one phase row (or the one plan row) per phase of the plan model; the current one is open;
+//   - each phase strip segment shows its full name, else its initial, else nothing, inside the segment, and is named for a
+//     screen reader with the full name and its weeks (the owner's answer, 3 Dec: initials where the name does not fit).
 // The sample's length is the page's `?weeks=`, its owner `?plan=garmin` (features/sample/plan.ts); the date is pinned.
 //
 //   EXPO_PUBLIC_DAASH_FIXTURE=1 npx expo export --platform web --output-dir /tmp/web
@@ -95,6 +97,23 @@ function measure() {
     for (const t of names) {
       if (glyphs.some((g) => hit(t.b, g))) problems.push(`flag name "${t.el.textContent.trim()}" touches a flag`);
       if (names.some((o) => o !== t && hit(t.b, o.b))) problems.push(`flag name "${t.el.textContent.trim()}" overlaps another`);
+    }
+  }
+  // The phase strip (the owner's answer, 3 Dec): on each segment its full name where it fits, else its initial where that fits,
+  // else nothing, and the word inside its segment; a screen reader hears every segment's full name and weeks.
+  const strips = Array.from(root.querySelectorAll('[data-testid^="strip-"]'));
+  if (svg) {
+    const texts = Array.from(svg.querySelectorAll('text')).map((el) => ({ word: el.textContent.trim(), b: el.getBoundingClientRect() }));
+    for (const s of strips) {
+      const spoken = s.getAttribute('aria-label') || '';
+      const name = spoken.replace(/, weeks? \d+( to \d+)?$/, '');
+      if (!/, weeks? \d+( to \d+)?$/.test(spoken) || !name) problems.push(`strip segment ${s.dataset.testid} says "${spoken}", not its name and weeks`);
+      const box = s.getBoundingClientRect();
+      const on = texts.filter((t) => t.b.width > 0 && t.b.top >= box.top - 2 && t.b.bottom <= box.bottom + 2 && t.b.left < box.right && t.b.right > box.left);
+      for (const t of on) {
+        if (t.word !== name && t.word !== name.charAt(0).toUpperCase()) problems.push(`strip segment ${name} shows "${t.word}", neither its name nor its initial`);
+        if (t.b.left < box.left - 0.5 || t.b.right > box.right + 0.5) problems.push(`strip label "${t.word}" runs outside its segment`);
+      }
     }
   }
   const rows = root.querySelectorAll('[data-testid^="phase-"][data-testid$="-toggle"]');

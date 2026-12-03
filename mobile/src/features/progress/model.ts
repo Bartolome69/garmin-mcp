@@ -7,8 +7,8 @@
 import { addDays, dayDate, finishTime, mmss, parseDate, shortDate } from '../../domain/format';
 import { mondayOf } from '../../data/today';
 import { trimWeek, type PlanVM } from '../plan/model';
-import { planModel, type PlanModel } from '../plan/planModel';
-import { predictionWords } from '../plan/summary';
+import { planModel, planSourceOf, type PlanModel } from '../plan/planModel';
+import { predictedText, targetText } from '../plan/summary';
 import { hasDate, lastMondays, weeklyDoneKm, type DatedRun } from './volume';
 
 // -- the extras (all optional; what a server would send as `progress` on GET /plan) --------------------------------
@@ -81,7 +81,11 @@ export type EstimateVM = {
   footnote: string | null;
 };
 
-export type PredictedVM = { kind: 'predicted'; race: string; today: string; target: string | null; note: string };
+/**
+ * Until Daash's own race model exists (the owner defines it; see OPEN_QUESTIONS 28): Garmin's prediction, labelled "Garmin's
+ * estimate", with the server's reason when it is out of date ("no race since Sep"), and no range and no signals.
+ */
+export type GarminEstimateVM = { kind: 'garmin'; value: string; target: string | null; note: string | null };
 
 export type VolumeWeek = { start: string; done: number; planned: number | null; current: boolean; up: boolean };
 export type VolumeVM = {
@@ -98,7 +102,7 @@ export type ProgressVM = {
   label: string | null;
   sync: string | null;
   raceLabel: string;
-  estimate: EstimateVM | PredictedVM | null;
+  estimate: EstimateVM | GarminEstimateVM | null;
   tiles: Tile[];
   recap: Recap | null;
   fitness: Fitness | null;
@@ -155,7 +159,7 @@ export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly
 
 // -- race estimate --------------------------------------------------------------------------------------------------
 
-function estimateOf(plan: PlanWithProgress | null, m: PlanModel | null, extras: ProgressExtras | null, before: boolean): EstimateVM | PredictedVM | null {
+function estimateOf(plan: PlanWithProgress | null, m: PlanModel | null, extras: ProgressExtras | null, before: boolean): EstimateVM | GarminEstimateVM | null {
   const summary = plan?.plan ?? null;
   const e = extras?.raceEstimate;
   const goal = summary?.targetSeconds ?? null;
@@ -196,13 +200,12 @@ function estimateOf(plan: PlanWithProgress | null, m: PlanModel | null, extras: 
       gap, garmin, signals: e.signals ?? [], sharpen: e.sharpen ?? null, footnote: e.footnote ?? null,
     };
   }
-  // No estimate from the server: the plan's own predicted time against the target, as Trends showed it.
-  const p = plan?.trends?.prediction;
-  if (p) {
-    const t = predictionWords(p, summary);
-    return { kind: 'predicted', race: p.race, today: t.today, target: t.target, note: 'Estimate range not available yet.' };
-  }
-  return null;
+  // No estimate from Daash's model (today's server sends none): Garmin's own prediction, when the app has it. That is the
+  // typed optional `garminPrediction`, or a Garmin-led plan's predicted time (the server reads it from Garmin's race
+  // predictor). A plan Daash made predicts from the runner's own race, which is not Garmin's: then nothing is shown.
+  const garmin = summary?.garminPrediction ?? (summary && planSourceOf(summary) === 'garmin' ? predictedText(summary) : null);
+  if (!garmin) return null;
+  return { kind: 'garmin', value: garmin, target: summary ? targetText(summary) : null, note: summary?.garminNote?.trim() || null };
 }
 
 /** The race estimate in words for a screen reader's reading of the goal bar. */
@@ -301,6 +304,14 @@ export function easyHeadline(e: EasyFitness, first = false): string {
 
 export function easySpoken(e: EasyFitness): string {
   return `Easy pace at ${e.hr} beats per minute, week by week: ${e.points.map((p) => `${shortDate(p.date)} ${mmss(p.paceSeconds)}`).join(', ')}.`;
+}
+
+/** The easy-days share's target (the owner's answer, 3 Dec): drawn as a dashed line, never a colour. */
+export const EASY_SHARE_TARGET = 80;
+
+/** "Easy days actually easy: 84% of easy-day time this week, 80% target." */
+export function easyShareSpoken(share: number): string {
+  return `Easy days actually easy: ${Math.round(share)}% of easy-day time this week, ${EASY_SHARE_TARGET}% target.`;
 }
 
 /** "Threshold reps got 4 s/km quicker since October while heart rate fell 3 bpm." */

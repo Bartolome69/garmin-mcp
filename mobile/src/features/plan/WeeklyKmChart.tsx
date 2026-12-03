@@ -2,8 +2,9 @@
 // plan model. Planned km is a muted outline, km run fills it in the text colour, and this week is
 // shaded with its "so far" bar in the accent. A "was planned" tick marks a week that changed (typed
 // optional, only when the server sends it), a flag stands over the race week (and any other race the
-// server names), a dot over the peak week. Under the bars, the phase strip (a phase's name drawn only
-// where it fits whole: never cut, never an initial) and the week numbers.
+// server names), a dot over the peak week. Under the bars, the phase strip (a phase's full name where it
+// fits, else its initial where that fits, else nothing; never cut) and the week numbers. Each strip segment
+// is also its own element for a screen reader, named with the phase's full name and weeks.
 //
 // Touch: the whole chart is one target; a tap picks the nearest week (the bars are narrower than
 // 44 pt). A screen reader gets one adjustable element named by the chart's numbers, swiped up or down
@@ -15,7 +16,7 @@ import Svg, { G, Line, Path, Rect } from 'react-native-svg';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AxisText, Bar, chartTop, CHART_FALLBACK_WIDTH, Dot, Gridlines, gridSteps } from '../../ui/chart';
 import { Text } from '../../ui/Text';
-import { CHART, CHART_HEIGHT, labelWidth, stripSegments, xLabels, type BlockWeek, type RaceFlag } from './blockModel';
+import { CHART, CHART_HEIGHT, labelWidth, stripLabel, stripSegments, stripSpoken, xLabels, type BlockWeek, type RaceFlag } from './blockModel';
 import type { PlanModel } from './planModel';
 
 export type KmChartLayout = {
@@ -28,7 +29,8 @@ export type KmChartLayout = {
   base: number;
   grid: number[];
   labels: number[];
-  strip: { key: string; label: string | null; x: number; w: number; index: number }[];
+  /** label: what is drawn (the full name, its initial, or nothing); spoken: the full name and weeks, always. */
+  strip: { key: string; label: string | null; spoken: string; x: number; w: number; index: number }[];
 };
 
 /** Where everything sits on a chart `width` points wide: pure, so its invariants are tested without a renderer. */
@@ -45,7 +47,7 @@ export function kmChartLayout(model: PlanModel, weeks: BlockWeek[], width: numbe
   const strip = stripSegments(model).map((s) => {
     const sx = x0 + slot * (s.from - 1) + 0.5;
     const sw = Math.max(0, slot * (s.to - s.from + 1) - 1);
-    return { key: s.key, label: labelWidth(s.label) + 8 <= sw ? s.label : null, x: sx, w: sw, index: s.index };
+    return { key: s.key, label: stripLabel(s.label, sw), spoken: stripSpoken(s), x: sx, w: sw, index: s.index };
   });
   return { width, slot, x0, bars, y, base, grid: gridSteps(max).filter((v) => v <= top), labels: xLabels(M, slot), strip };
 }
@@ -155,6 +157,12 @@ export function WeeklyKmChart({ model, weeks, flags, selected, onSelect, label, 
           {L.labels.map((n) => <AxisText key={`x${n}`} x={L.bars[n - 1].x + L.bars[n - 1].w / 2} y={stripTop + CHART.strip + 15}>{`${n}`}</AxisText>)}
         </Svg>
       </Pressable>
+      {/* Each strip segment for a screen reader: its full name and weeks, whatever fits on it. Over the strip, touch-through
+          (a tap still picks the week under it). */}
+      {L.strip.map((s) => (
+        <View key={`a11y-${s.key}`} testID={`strip-${s.key}`} pointerEvents="none" accessible accessibilityRole="text" accessibilityLabel={s.spoken}
+          style={{ position: 'absolute', left: s.x, top: stripTop, width: s.w, height: CHART.strip }} />
+      ))}
       <View testID="block-legend" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
         style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 8 }}>
         {anyRun ? <Key label="Run"><View style={{ width: 10, height: 8, borderRadius: 2, backgroundColor: colors.text }} /></Key> : null}

@@ -1,7 +1,8 @@
 // Progress (design brief, N07): at most four sections, each a card, and at most three charts in view:
 //   1. Race estimate (collapsible): the headline, the estimate with its range and status, the goal bar,
 //      Garmin's own line and three signals; open, the longer signal lines, what would sharpen it and how
-//      it is worked out. With no estimate from the server: the plan's predicted time against the target.
+//      it is worked out. Until Daash's model exists (no estimate from the server): Garmin's estimate, with its reason
+//      when stale, and no range or signals.
 //   2. Snapshot: four number tiles, then the month recap link and its share icon.
 //   3. Fitness (collapsible): Easy / Quality / Long runs, one headline and one chart per tab.
 //   4. Weekly volume (collapsible): 12 weeks of bars; open, the week-on-week changes. Then PBs and firsts.
@@ -23,11 +24,11 @@ import { Segmented } from '../../ui/Segmented';
 import { Mark, Status } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
-import { ChartKey, EasyChart, LongChart, QualityChart } from './FitnessCharts';
+import { ChartKey, EasyChart, EasyShareChart, LongChart, QualityChart } from './FitnessCharts';
 import { GoalBar } from './GoalBar';
 import {
   driftLine, easyHeadline, peakKmWords, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, longHeadline, qualityHeadline,
-  type EstimateVM, type Fitness, type FitnessTab, type PredictedVM, type ProgressVM, type RecordRow, type Tile, type VolumeVM,
+  type EstimateVM, type Fitness, type FitnessTab, type GarminEstimateVM, type ProgressVM, type RecordRow, type Tile, type VolumeVM,
 } from './model';
 import { VolumeChart, VolumeLegend } from './VolumeChart';
 
@@ -66,7 +67,7 @@ export function ProgressView({ vm, open = null, actions = {} }: { vm: ProgressVM
       ) : null}
 
       {vm.estimate?.kind === 'estimate' ? <EstimateCard e={vm.estimate} label={vm.raceLabel} open={!!open} /> : null}
-      {vm.estimate?.kind === 'predicted' ? <PredictedCard p={vm.estimate} label={vm.raceLabel} /> : null}
+      {vm.estimate?.kind === 'garmin' ? <GarminEstimateCard g={vm.estimate} label={vm.raceLabel} /> : null}
 
       {vm.tiles.length ? <Tiles tiles={vm.tiles} /> : null}
       {vm.recap ? <RecapRow recap={vm.recap} onShare={actions.shareRecap} /> : null}
@@ -134,24 +135,28 @@ function MutedDot() {
   return <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.muted }} />;
 }
 
-function PredictedCard({ p, label }: { p: PredictedVM; label: string }) {
+/** Until Daash's model exists: Garmin's prediction, its reason when stale, the target. No range, no signals, no goal bar. */
+function GarminEstimateCard({ g, label }: { g: GarminEstimateVM; label: string }) {
   return (
-    <Card testID="prediction">
+    <Card testID="garmin-estimate">
       <SectionLabel>{label}</SectionLabel>
-      <Text variant="t20" accessibilityRole="header">{`Predicted ${p.race} time`}</Text>
-      <View style={{ flexDirection: 'row', gap: 40, flexWrap: 'wrap' }}>
-        <View accessible accessibilityLabel={`Today ${p.today}`}>
-          <Text variant="t28" numeric>{p.today}</Text>
-          <Text variant="t12" tone="muted">Today</Text>
+      <View style={{ flexDirection: 'row', columnGap: 40, rowGap: 12, flexWrap: 'wrap' }}>
+        <View testID="garmin-estimate-value" accessible accessibilityLabel={`Garmin’s estimate ${g.value}${g.note ? `, ${g.note}` : ''}`} style={{ gap: 2 }}>
+          <Text variant="t28" numeric>{g.value}</Text>
+          <Text variant="t12" tone="text2">Garmin’s estimate</Text>
         </View>
-        {p.target ? (
-          <View accessible accessibilityLabel={`Your target ${p.target}`}>
-            <Text variant="t28" numeric>{p.target}</Text>
-            <Text variant="t12" tone="muted">Your target</Text>
+        {g.target ? (
+          <View accessible accessibilityLabel={`Your target ${g.target}`} style={{ gap: 2 }}>
+            <Text variant="t28" numeric>{g.target}</Text>
+            <Text variant="t12" tone="text2">Your target</Text>
           </View>
         ) : null}
       </View>
-      <Text variant="t12" tone="muted">{p.note}</Text>
+      {g.note ? (
+        <Text testID="garmin-estimate-note" variant="t12" tone="muted" numeric importantForAccessibility="no" accessibilityElementsHidden>
+          {g.note.charAt(0).toUpperCase() + g.note.slice(1)}
+        </Text>
+      ) : null}
     </Card>
   );
 }
@@ -228,6 +233,7 @@ function FitnessCard({ f, first, open }: { f: Fitness; first: boolean; open: Pro
             <Status testID="easy-share" size={15} tone={f.easy.easyShare >= 80 ? 'good' : 'warn'} mark={f.easy.easyShare >= 80 ? 'check' : 'up'}
               word={`Easy days actually easy: ${Math.round(f.easy.easyShare)}% this week`} />
           ) : null}
+          {f.easy.easyShare != null ? <EasyShareChart share={f.easy.easyShare} /> : null}
         </>
       ) : null}
       {tab === 'quality' && k ? (

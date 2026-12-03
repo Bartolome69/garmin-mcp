@@ -1,5 +1,5 @@
 {
-  "_about": "Synthetic Progress extras for sample data only (invented numbers, no real runner). Dates are written as week offsets from the sample's this week (w: 0 is this week, -1 last week) and day offsets inside it (d: 0 Monday to 6 Sunday); source.ts turns them into dates from the device's day. 'during' is used while the sample plan has begun, 'first' before week 1 (a runner who just connected, with 12 weeks imported).",
+  "_about": "Synthetic Progress extras for sample data only (invented numbers, no real runner). raceEstimate is the shape of Daash's own race model, which does not exist yet: only the tests send it (sampleProgress withModel); the sample shows Garmin's estimate. Dates are written as week offsets from the sample's this week (w: 0 is this week, -1 last week) and day offsets inside it (d: 0 Monday to 6 Sunday); source.ts turns them into dates from the device's day. 'during' is used while the sample plan has begun, 'first' before week 1 (a runner who just connected, with 12 weeks imported).",
   "historyKm": [33, 35, 37, 30, 39, 41, 43, 34, 45, 46, 49],
   "during": {
     "raceEstimate": {

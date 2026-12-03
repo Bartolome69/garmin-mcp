@@ -152,7 +152,7 @@ async function drag(page, id, rows) {
   await shot(page, 'privacy');
   await page.close();
 
-  // The Sign out sheet (accent: signing out is not destructive) and the Coach's Clear conversation (red: it cannot be undone).
+  // The Sign out sheet (secondary since 3 Dec: signing out is not the main action) and the Coach's Clear conversation (red).
   page = await open('/you/sign-out', MID_PLAN, 'sign-out-sheet');
   await shot(page, 'sign-out');
   await page.close();

@@ -40,7 +40,8 @@ Full table: [API_INVENTORY.md](API_INVENTORY.md). The short version:
   computed in the app.
 - **Writes** are small POSTs: move, easier, undo, resend, Not feeling 100%
   (with an undo list in the answer), match, partial, plan remove, build/send
-  (a background job, polled), usual times, delete account, push settings.
+  (a background job, polled), usual times (dropped from the app, 3 Dec: may come back with post-run notifications), delete
+  account, push settings.
 - **No AI anywhere** in these answers. The chat pilot (#22) is the only model
   call, behind its own flag.
 
@@ -447,7 +448,8 @@ Phase 1 below, with:
 - Move and Not feeling 100%, through the server-enforced confirm, with the send
   states.
 - Crew, read-only, with the WhatsApp invite.
-- You: notifications, usual times, delete account, sign out.
+- You: notifications, delete account, sign out. (Usual run times: dropped by the owner on 3 Dec; they can come back with
+  post-run notifications.)
 - Push for the three kinds.
 - One home-screen widget: today's session.
 - Light and dark mode.
