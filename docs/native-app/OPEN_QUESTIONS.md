@@ -127,6 +127,8 @@ should cover.
     a plan. Should there be one?
     **Answered (3 Dec): yes, in a separate small PR** ("Remove plan endpoint", which also brings Remove back in the app). Until
     then the link reads *"Change this plan"* and Remove is hidden. See DECISIONS, "Native restyle: the owner's answers".
+    **Built (3 Dec):** `GET`/`POST /app/api/v1/plan/remove`; the link reads *"Change or remove this plan"* when the server has it.
+    See DECISIONS, "Remove this plan".
 24. **"Usual run time".** The mockup's You row says it is used on the crew page; Crew is removed and the app has no such setting.
     New copy and a purpose, or drop it?
     **Answered (3 Dec): dropped for now.** It can come back with post-run notifications.

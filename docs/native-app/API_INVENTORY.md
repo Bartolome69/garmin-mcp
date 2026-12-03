@@ -233,6 +233,33 @@ pinned by `mobile/src/api/contract.test.ts` and `mobile/src/live.flows.test.tsx`
   `"daash"`) is new on the plan object; without it the app reads `plan.id.startsWith("garmin:")`.
 - The reveal (`POST /app/api/v1/onboarding/plan`) adds `startsNote` when the plan was shortened to 26 weeks.
 
+## Native v1: Remove this plan (Dec 3, the owner's answer 5)
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /app/api/v1/plan/remove` | none | `RemovalPreview`: `{ removable, reason, calendarSessions, from, to, plannedSessions, keptPast, notFromDaash }` |
+| `POST /app/api/v1/plan/remove` | `{"confirm": "remove"}` | `RemovalPreview` + `{ removed, partial, failedSessions, failedWorkouts, message }` |
+
+- What goes: the MCP tool `remove_plan` for every plan Daash made that is on the runner's Garmin calendar from today on
+  (each session unscheduled, its workout deleted unless a kept past date still uses it), and the plan the app keeps
+  (`native_plans`, with its changed-weeks note). What stays: recorded runs, past sessions, and every session Daash didn't
+  make (no Daash plan code in its name: a workout the runner added, a Garmin Coach plan). Only the signed-in person's
+  calendar and plan: the body names nothing else, and anything else in it is ignored.
+- `GET` reads only (remove_plan's own read, `server.plan_sessions_ahead`, through the calendar memory): `calendarSessions`
+  from `from` to `to`, `plannedSessions` of the app's plan not on Garmin yet, `keptPast`, `notFromDaash`. `removable` is
+  false with `reason` `"none"` (nothing at all) or `"not_daash"` (only sessions Daash didn't make). It is not counted as a
+  screen opened (`app_viewed`).
+- `POST` without the confirm is 400 *"Confirm to remove the plan."*; a second POST while one is with Garmin is 409. Not
+  removable: 200 `removed: false` with the reason and *"There's no plan from Daash to remove."* or *"The sessions on your Garmin
+  calendar weren't made by Daash, so Daash can't remove them. Change them in Garmin Connect."*: nothing touched, so asking again
+  is safe. Garmin failing before anything came off: the usual 502 (or 409 `reconnect_needed`). Garmin taking only part of it:
+  200 `removed: true, partial: true` with `failedSessions` (still on the calendar: asking again takes them) and
+  `failedWorkouts` (off the calendar, left in the workout library, as remove_plan leaves them); the app's plan is kept until
+  Garmin's part is whole, so a retry still finds it. One event, `native_plan_removed`, with counts only
+  (`sessions`, `planned`, `partial`, `failed`).
+- Additive: an older server answers both 404 (the catch-all), which the app reads as "this server can't remove plans" and keeps
+  *"Change this plan"* with no Remove.
+
 ## Native v1: Run Detail (`?detail=1`, Dec 1)
 
 `GET /app/api/v1/runs/{id}?detail=1` answers `{"id": "<activity id>", "detail": {...}}`:
