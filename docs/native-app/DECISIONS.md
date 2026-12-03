@@ -2810,6 +2810,11 @@ so those marks look empty in the web shots; on a phone they draw.
 
 The owner answered the PR's open questions. Each change below supersedes what the sections above say on that point.
 
+- **Dark only, confirmed by the owner** (answer 1). The app ships dark only: no Appearance setting, no light theme
+  (`settings.test.tsx` checks there is no Appearance row). The restyle's dark-only theme (`theme/calm.ts`) stands as built.
+- **Plus is removed** (answer 2), in a separate PR, "Remove Plus": the Plus code comes out of the server and the app stops sending
+  `plus=1`. Nothing about Plus changes in this PR (OPEN_QUESTIONS 14).
+
 - **Progress's race estimate is Garmin's until Daash's model exists** (answer 3). With no `progress.raceEstimate` (no server sends
   one: the owner defines the model, OPEN_QUESTIONS 28), Progress shows Garmin's prediction labelled *"Garmin's estimate"*, the
   target beside it, and under it the server's reason when the prediction is stale (`PlanSummary.garminNote`, e.g. "no race since

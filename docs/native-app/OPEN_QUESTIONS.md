@@ -23,6 +23,9 @@ should cover.
    nothing is built for it now. Payments would go through StoreKit and Play
    Billing (both stores require it for digital features), probably via
    RevenueCat.
+   **Answered (3 Dec 2026): Plus is removed.** The Plus code comes out of the
+   server in a separate PR ("Remove Plus"), which also stops the app sending
+   `plus=1`.
 18. **Should the PWA move to the server-enforced confirm too,** once it exists?
    That would make the rule hold everywhere, not just in the app. The plan
    leaves the PWA's routes alone until you decide.
@@ -118,15 +121,23 @@ should cover.
       would sharpen it, footnotes, easy-days share, quality chips (threshold, intervals, MP), cardiac drift rows, best session, month
       recap, PBs and firsts. Weekly volume needs dated runs from GET /runs.
     - You: a profile (name, joined month), assistant names, threshold pace with its date.
+    **Answered (3 Dec):** the race estimate and its signals wait for the owner's model (item 28); until then Progress shows
+    Garmin's estimate, with the server's optional `garminNote` when it is stale. The other fields stay as listed.
 23. **Remove a plan.** Plan · Week's *"Change or remove this plan"* opens Life happened, because there is no app endpoint to remove
     a plan. Should there be one?
+    **Answered (3 Dec): yes, in a separate small PR** ("Remove plan endpoint", which also brings Remove back in the app). Until
+    then the link reads *"Change this plan"* and Remove is hidden. See DECISIONS, "Native restyle: the owner's answers".
 24. **"Usual run time".** The mockup's You row says it is used on the crew page; Crew is removed and the app has no such setting.
     New copy and a purpose, or drop it?
+    **Answered (3 Dec): dropped for now.** It can come back with post-run notifications.
 25. **Units and zones route.** Training is now inline on You, so `/you/training` is no longer linked. Keep it as a deep link or remove?
+    **Answered (3 Dec): removed.** The separate Training page is gone; `/you/training` redirects to You.
 26. **Sign out sheet.** Its confirm keeps the accent; the design note suggested secondary. Which?
+    **Answered (3 Dec): secondary**, since signing out is not the main action.
 27. **The share image's type sizes.** The shared session image (1080 x 1350 px) keeps its own type sizes (sized for the image, stepping
     down so nothing is cut) rather than the screens' 28/20/15/12 scale times three; the share sheet's preview shows it at a third of
     its size. Keep it as an exception, or map it onto the scale (84/60/45/36 px)?
+    **Answered (3 Dec): the scale, 84/60/45/36 px**, so the share image stays consistent. The lint's exception is gone.
 28. **The race-estimate model (the owner's proposed rules, 3 Dec 2026: the follow-up spec, not built).** The owner defines the
     model; until it exists Progress shows Garmin's prediction labelled *"Garmin's estimate"*, with its reason when it is stale
     (`PlanSummary.garminNote`, e.g. "no race since Sep", shown only when the server sends it), and hides the range and the three
