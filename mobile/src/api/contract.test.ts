@@ -19,6 +19,7 @@ import { fetchConnections, sendChanges } from '../features/connections/source';
 import { importRuns, makePlan, CASES as ONBOARDING } from '../features/onboarding/source';
 import { PERSONA_PLAN } from '../testing/persona/plan';
 import { planSource, weekSource } from '../features/plan/source';
+import { fetchRemovalPreview, postRemovePlan, type RemovalPreview } from '../features/plan/removePlan';
 import { runListSource, runSource } from '../features/run/source';
 import { analysedRuns } from '../features/sample/runs';
 import { PERSONA_TODAY } from '../testing/persona/today';
@@ -340,5 +341,35 @@ describe('connections changes', () => {
     ]);
     reply({ error: 'Not found' }, 404);
     await expect(sendChanges({ priority: ['garmin'] })).resolves.toBe(false);
+  });
+});
+
+describe('Remove this plan', () => {
+  const preview: RemovalPreview = { removable: true, reason: null, calendarSessions: 5, from: '2027-01-22', to: '2027-01-31',
+    plannedSessions: 40, keptPast: 18, notFromDaash: 1 };
+  it('what it would take off: GET /app/api/v1/plan/remove, signed in, the answer as it comes', async () => {
+    reply(preview);
+    await expect(fetchRemovalPreview()).resolves.toEqual(preview);
+    expect(last()).toMatchObject({ path: '/app/api/v1/plan/remove', method: 'GET', body: undefined,
+      headers: { Authorization: 'Bearer tok', 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday() } });
+  });
+  it('an older server answers 404: null (no Remove offered), never an error', async () => {
+    reply({ error: 'Not available yet.' }, 404);
+    await expect(fetchRemovalPreview()).resolves.toBeNull();
+  });
+  it('a preview the server fails is an error (the app then offers no Remove)', async () => {
+    reply({ error: 'Garmin didn\'t answer just now. Try again in a moment.' }, 502);
+    await expect(fetchRemovalPreview()).rejects.toMatchObject({ status: 502 });
+  });
+  it('removing: POST /app/api/v1/plan/remove {"confirm": "remove"}, once, never retried by the client', async () => {
+    const done = { ...preview, removed: true, partial: false, failedSessions: 0, failedWorkouts: 0, message: 'Plan removed.' };
+    reply(done);
+    await expect(postRemovePlan()).resolves.toEqual(done);
+    expect(last()).toMatchObject({ path: '/app/api/v1/plan/remove', method: 'POST', body: { confirm: 'remove' },
+      headers: { Authorization: 'Bearer tok', 'Content-Type': 'application/json' } });
+    calls = [];
+    reply({ error: 'Daash couldn\'t load this just now. Try again in a moment.' }, 500);
+    await expect(postRemovePlan()).rejects.toMatchObject({ status: 500 });
+    expect(calls).toHaveLength(1);
   });
 });

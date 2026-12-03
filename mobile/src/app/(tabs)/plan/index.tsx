@@ -8,6 +8,7 @@ import { sampleShownWeek } from '../../../features/sample/planVM';
 import { EmptyPlan } from '../../../features/plan/EmptyPlan';
 import { findSession } from '../../../features/plan/model';
 import { proposalWords } from '../../../features/plan/moves';
+import { changeLinkLabel } from '../../../features/plan/removePlan';
 import { usePlan } from '../../../features/plan/PlanProvider';
 import type { PlanTab } from '../../../features/plan/PlanTabs';
 import { PlanView } from '../../../features/plan/PlanView';
@@ -77,7 +78,9 @@ export default function PlanScreen() {
         // Week's primary and Block's coach line; only with the coach on.
         askCoach: flags.coach_enabled ? () => router.push({ pathname: '/coach', params: { draft: 'About my plan this week: ' } }) : undefined,
         refresh: plan.refresh,
+        // "Change or remove this plan" only when this server can remove it (GET /plan/remove answered); the sheet holds both.
         change: () => router.push('/plan/life'),
+        changeLabel: changeLinkLabel(plan.removal.support),
       }}
     />
     </>

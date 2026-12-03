@@ -4,7 +4,7 @@
 //   - no gradient and no shadow or elevation;
 //   - no type size but 12, 15, 20 and 28 (the shared image too: since 3 Dec it uses the four sizes, 84/60/45/36 px);
 //   - red (colors.danger, dangerFill, onDanger) only for destructive actions: named in ui/Button (its danger kind)
-//     and on the lines of the destructive labels listed below;
+//     and on the lines of the destructive labels listed below (Remove this plan since the remove-plan endpoint);
 //   - the accent (colors.accent, onAccent) only for primary actions (ui/Button), the "now" dot and the "this week so
 //     far" bar of a chart, and the week strip's today underline: the files listed in ACCENT_ALLOWED;
 //   - a primary action is kind="primary" (the accent), and kind="danger" only for the destructive labels.
@@ -37,7 +37,7 @@ const RULES = [
 
 // Red is for destructive actions only. The red tokens may be named in the button (its danger kind) and the theme, and
 // elsewhere only on a line that says one of the destructive labels.
-const DANGER_LABELS = ['Remove from watch', 'Clear memory', 'Clear conversation'];
+const DANGER_LABELS = ['Remove from watch', 'Clear memory', 'Clear conversation', 'Remove this plan', 'Remove plan'];
 const RED_ALLOWED = [path.join(SRC, 'ui', 'Button.tsx'), THEME, TESTING];
 const RED_RULES = [
   { name: `a red token outside ui/Button and the destructive labels (${DANGER_LABELS.join(', ')})`, re: /\bcolors\.(danger|dangerFill|onDanger)\b|tone=\{?['"`](danger|dangerFill|onDanger)['"`]|['"`](danger|dangerFill|onDanger)['"`]\s*[:,)\]}]/ },
@@ -94,8 +94,12 @@ function scanAccent(text, file) {
   return scanLines(text, file, ACCENT_RULES);
 }
 
+// The web's stand-in for the system alert draws the destructive button of whatever it is asked (a confirm's "Remove plan"):
+// its label is the spec's, so the line can't name it.
+const DANGER_FILES = [path.join(SRC, 'ui', 'Button.tsx'), path.join(SRC, 'ui', 'ConfirmDialog.tsx')];
+
 function scanButtons(text, file) {
-  if (file === path.join(SRC, 'ui', 'Button.tsx')) return [];
+  if (DANGER_FILES.includes(file)) return [];
   const found = scanLines(text, file, KIND_RULES);
   stripComments(text).split('\n').forEach((line, i) => {
     // Any 'danger' literal on a kind expression, literal or conditional (kind={x ? 'danger' : 'secondary'}).

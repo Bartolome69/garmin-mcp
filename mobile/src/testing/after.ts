@@ -2,6 +2,8 @@
 // leaves the plan it was given on every screen; the next test starts from the sample's own).
 import { afterEach } from '@jest/globals';
 
+import { resetSampleRemoval } from '../features/plan/sampleRemoval';
 import { clearSamplePlan } from '../features/sample/plan';
 
-afterEach(() => { clearSamplePlan(); });
+// And a sample plan removed (Remove this plan, fixture mode) comes back.
+afterEach(() => { clearSamplePlan(); resetSampleRemoval(); });

@@ -4,6 +4,7 @@ import { sampleData } from '../../data/sample';
 import { localToday } from '../../data/today';
 import { sampleWeekReply, samplePlanVM } from '../sample/planVM';
 import type { PlanVM } from './model';
+import { sampleIsRemoved } from './sampleRemoval';
 import type { WeekFetcher } from './useWeeks';
 
 /**
@@ -15,10 +16,16 @@ import type { WeekFetcher } from './useWeeks';
  */
 export function planSource(coach: boolean): () => Promise<PlanVM> {
   return async () => {
-    if (sampleData()) return samplePlanVM(localToday(), coach);
+    if (sampleData()) return sampleIsRemoved() ? noPlanVM(localToday()) : samplePlanVM(localToday(), coach);
     // Everything is free: the full payload, with the prediction trend, is always asked for (the server's own flag is `plus`).
     return getJson<PlanVM>(`/app/api/v1/plan?${coach ? 'coach=1&' : ''}plus=1`);
   };
+}
+
+/** The sample runner after Remove this plan (fixture mode): no weeks, so Plan shows its no-plan state. */
+function noPlanVM(today: string): PlanVM {
+  return { today, currentWeek: today, weeks: [], block: null, basis: null, plan: null,
+    trends: { load: { weeks: [], caption: '', warning: null }, prediction: null, trend: null } };
 }
 
 /** A week asked for gives up after this long, so a skeleton is never held for the client's default 15 seconds a try. */

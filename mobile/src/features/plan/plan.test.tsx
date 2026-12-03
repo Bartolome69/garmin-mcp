@@ -169,13 +169,16 @@ describe(`Plan on ${os}: the controls`, () => {
     expect(StyleSheet.flatten(screen.getByTestId('button-Ask the coach').props.style)).toMatchObject({ backgroundColor: 'transparent' });
   });
 
-  it('"Change this plan" opens the change sheet, and nothing offers to remove the plan (no endpoint yet)', async () => {
+  it('"Change this plan" opens the change sheet; it says "Change or remove this plan" only when the server can remove it', async () => {
     const change = jest.fn();
     await draw(PERSONA_PLAN, { a: { ...actions(), change } });
     expect(screen.getByTestId('plan-change').props.accessibilityLabel).toBe('Change this plan');
     expect(screen.queryByText(/remove/i)).toBeNull();
     await fireEvent.press(screen.getByTestId('plan-change'));
     expect(change).toHaveBeenCalled();
+    await draw(PERSONA_PLAN, { a: { ...actions(), change, changeLabel: 'Change or remove this plan' } });
+    expect(screen.getByTestId('plan-change').props.accessibilityLabel).toBe('Change or remove this plan');
+    expect(screen.getByTestId('plan-change')).toHaveTextContent('Change or remove this plan');
   });
 
   it('the chevrons, and "Back to this week" from another week', async () => {
