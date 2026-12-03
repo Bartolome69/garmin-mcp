@@ -104,7 +104,8 @@ export function SignOutSheet({ onSignOut, onKeep, busy = false }: { onSignOut: (
       <Text variant="t20" accessibilityRole="header">Sign out?</Text>
       <Text variant="t15" tone="muted">Daash takes your plan, runs and the watch queue off this phone. They’re still on your account; sign in again to get them back.</Text>
       <Text variant="t12" tone="muted">Nothing changes on your watch.</Text>
-      <Button label="Sign out" kind="primary" disabled={busy} onPress={onSignOut} />
+      {/* Secondary, not the accent and not red: signing out is not the main action (the owner's answer, 3 Dec). */}
+      <Button label="Sign out" kind="secondary" disabled={busy} onPress={onSignOut} />
       <Button label="Stay signed in" onPress={onKeep} />
     </View>
   );

@@ -2832,3 +2832,5 @@ The owner answered the PR's open questions. Each change below supersedes what th
 - **No separate Training page** (answer 7). `TrainingView` and its stack screen are removed; Training stays inline on You. The
   `/you/training` route remains only so an old deep link still lands: it dismisses to You (the stack's anchor, so You is not stacked
   on You). Its matrix case is *"Training redirects to You"* (the *"Units and zones"* files are gone); `settings.test.tsx` checks it.
+- **The Sign out sheet's confirm is a secondary button** (answer 8): an outline, not the accent and not red, since signing out is
+  not the main action. The sheet has no primary fill (its matrix case says so).

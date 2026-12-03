@@ -200,7 +200,8 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Notifications', route: '(tabs)/you/notifications', url: '/you/notifications', id: 'notifications' },
   { name: 'Privacy', route: '(tabs)/you/privacy', url: '/you/privacy', id: 'privacy' },
   { name: 'Help', route: '(tabs)/you/help', url: '/you/help', id: 'help' },
-  { name: 'Sign out', route: '(tabs)/you/sign-out', url: '/you/sign-out', id: 'sign-out-sheet', sheet: true, primary: 'accent' },
+  // Its confirm is secondary (not the main action, and not red): no primary fill (the owner's answer, 3 Dec).
+  { name: 'Sign out', route: '(tabs)/you/sign-out', url: '/you/sign-out', id: 'sign-out-sheet', sheet: true },
   // Development builds only (Jest is one): Try onboarding and Reset to new user.
   { name: 'Debug', route: '(tabs)/you/debug', url: '/you/debug', id: 'debug' },
   { name: 'Components', route: '(tabs)/you/components', url: '/you/components', id: 'catalogue', primary: 'accent' },
