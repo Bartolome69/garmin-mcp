@@ -244,13 +244,21 @@ def send_alert(subject: str, text: str) -> bool:
 
 
 def send_weekly(to: str, subject: str, text: str, page: str, unsubscribe: str, kind: str = "weekly") -> None:
-    """Send one Monday email (or another update, by `kind`). Raises OSError if Resend couldn't take it."""
+    """Send one Monday email (or another update, by `kind`). Raises OSError if Resend couldn't take it.
+
+    Resend's click tracking, which rewrites a link to its own address first, is a setting of the
+    sending domain, not of one message: the send call has no switch for it. The Monday email's
+    app links go through /email/open, which counts the click itself, so the domain's click
+    tracking should be off for them to open straight from the email.
+    """
     message = {
         "from": CODE_FROM,
         "to": [to],
         "subject": subject,
         "text": text,
         "html": page,
+        # Resend's own tag, so a kind of email can be told apart in its dashboard and webhooks.
+        "tags": [{"name": "kind", "value": kind}],
         # Mail apps show their own unsubscribe button from these.
         "headers": {"List-Unsubscribe": f"<{unsubscribe}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"},
     }

@@ -295,6 +295,68 @@ def test_session_not_found() -> None:
     check("a 404 isn't asked again", calls == [5], calls)
 
 
+def test_session_retry_errors() -> None:
+    """Dec 2: 99 of 115 tool errors in an evening were one person's delete_workout calls, 76 of them
+    'could not reach Garmin' with no way to tell the HTTP status. The library raises one connection
+    error for every status but 404."""
+    from garminconnect import GarminConnectConnectionError
+
+    def make(client):
+        s = session_mod.GarminSession.__new__(session_mod.GarminSession)
+        s.client = lambda: client
+        s._view = lambda c: c
+        return s
+
+    seen: list[str] = []
+
+    class Refuses:
+        def delete_workout(self, wid):
+            seen.append("try")
+            raise GarminConnectConnectionError("API Error 500 - Internal Server Error")
+
+    try:
+        make(Refuses())._call(lambda c: c.delete_workout(1))
+        check("a refusal twice is an error", False)
+    except session_mod.GarminError as exc:
+        text = str(exc)
+        check("a refusal twice says could not reach Garmin, and which HTTP status it was",
+              "Could not reach Garmin Connect" in text and "HTTP 500" in text and "GarminConnectConnectionError" in text, text)
+        check("the category stays garmin_unreachable, and the status reads back as a number",
+              hosted.error_category(text) == "garmin_unreachable" and hosted.error_http_status(text) == 500, text)
+    check("tried twice and no more", seen == ["try", "try"], seen)
+
+    calls = []
+
+    class GoneOnRetry:
+        def delete_workout(self, wid):
+            calls.append(wid)
+            if len(calls) == 1:
+                raise GarminConnectConnectionError("API Error 502")
+            raise GarminConnectNotFoundError("API Error 404")
+
+    try:
+        make(GoneOnRetry())._call(lambda c: c.delete_workout(7))
+        check("a retry that finds nothing is an error", False)
+    except session_mod.GarminNotFound as exc:
+        check("a retry that finds nothing is 'already removed', not 'could not reach Garmin'",
+              "already removed" in str(exc) and "reach" not in str(exc), str(exc))
+    check("the call was tried twice before giving up on it", calls == [7, 7], calls)
+
+    class Hiccup:
+        def __init__(self):
+            self.n = 0
+
+        def read(self):
+            self.n += 1
+            if self.n == 1:
+                raise GarminConnectConnectionError("API Error 503")
+            return {"ok": True}
+
+    check("a hiccup that clears on the retry still answers", make(Hiccup())._call(lambda c: c.read()) == {"ok": True})
+    check("no status in the text means no http_status", hosted.error_http_status("Garmin has nothing with that id (NotFound)") is None
+          and hosted.error_http_status(None) is None and hosted.error_http_status("Could not reach (X, HTTP 99)") is None)
+
+
 def test_create_plan_inputs_and_questions() -> None:
     soon = date.today() + timedelta(days=200)  # past the demo account's running plans
     loose = soon.strftime("%a %-d %b")
@@ -643,7 +705,7 @@ def test_range_edge_cases() -> None:
 
 
 if __name__ == "__main__":
-    for test in (test_days_between, test_range_equals_per_day, test_args_shape, test_loop_guard, test_burst_guard, test_day_budget,
+    for test in (test_days_between, test_range_equals_per_day, test_args_shape, test_loop_guard, test_burst_guard, test_day_budget, test_session_retry_errors,
                  test_session_not_found, test_remove_plan_twice, test_remove_plan_after_garmin_app_delete,
                  test_unschedule, test_create_plan_inputs_and_questions, test_strength_and_update,
                  test_previous_failures_now_answer, test_create_plan_speed, test_activity_answer_kept,
