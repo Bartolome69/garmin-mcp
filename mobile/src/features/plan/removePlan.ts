@@ -56,9 +56,12 @@ const PATH = '/app/api/v1/plan/remove';
 
 export { resetSampleRemoval, sampleIsRemoved } from './sampleRemoval';
 
+// The page's switches as it opened: the sheet's own address no longer carries them, and the removal is asked from there.
+let launchQuery: string | null = null;
 function fixtureSwitch(name: string): boolean {
-  const query = new URLSearchParams((globalThis as { location?: { search?: string } }).location?.search ?? '');
-  return !!query.get(name);
+  const now = (globalThis as { location?: { search?: string } }).location?.search ?? '';
+  if (launchQuery === null && now) launchQuery = now;
+  return !!new URLSearchParams(now || launchQuery || '').get(name);
 }
 
 function samplePreview(today: string): RemovalPreview {
