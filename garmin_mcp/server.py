@@ -4759,6 +4759,19 @@ async def _training_log(today: date_cls) -> dict[str, Any]:
     return summary
 
 
+async def plan_sessions_ahead(label: str) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]]]:
+    """remove_plan's read: the plan code, its sessions on the calendar, and those it would take off
+    (today onward, or from plan_remove_from). Reads only; the native app's Remove preview asks the same."""
+    code = training_plan.normalise_label(label, "")
+    today = clock.today()
+    items = await _plan_calendar(today - PLAN_SCAN_BACK, today + PLAN_SCAN_AHEAD)
+    sessions = training_plan.plans_in(items).get(code) or [
+        i for i in items if training_plan.label_of(i.get("title")) == code
+    ]
+    since = max(today, plan_remove_from.get() or today)
+    return code, sessions, [i for i in sessions if i["date"][:10] >= since.isoformat()]
+
+
 @mcp.tool()
 @tool_errors
 async def remove_plan(label: str, confirm: str = "") -> dict[str, Any]:
@@ -4774,14 +4787,7 @@ async def remove_plan(label: str, confirm: str = "") -> dict[str, Any]:
         label: The plan code, e.g. "HM".
         confirm: The plan code again, to go ahead.
     """
-    code = training_plan.normalise_label(label, "")
-    today = clock.today()
-    items = await _plan_calendar(today - PLAN_SCAN_BACK, today + PLAN_SCAN_AHEAD)
-    sessions = training_plan.plans_in(items).get(code) or [
-        i for i in items if training_plan.label_of(i.get("title")) == code
-    ]
-    since = max(today, plan_remove_from.get() or today)
-    ahead = [i for i in sessions if i["date"][:10] >= since.isoformat()]
+    code, sessions, ahead = await plan_sessions_ahead(label)
     if not ahead:
         return {"label": code, "removed": 0, "note": "Nothing from today onward carries that plan code."}
 

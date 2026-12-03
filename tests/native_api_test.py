@@ -93,8 +93,9 @@ TODAY = date.today()
 MONDAY = TODAY - timedelta(days=TODAY.weekday())
 EMAIL = "phone@example.test"
 NATIVE = oauth.NATIVE_CALLBACK
-ROUTES_GET = ("today", "plan", "plan/week?start=2027-01-04", "runs", "runs/880001", "connections", "entitlements")
-ROUTES_POST = ("plan/propose", "watch/ops", "watch/synced", "onboarding/import", "onboarding/plan",
+ROUTES_GET = ("today", "plan", "plan/week?start=2027-01-04", "plan/remove", "runs", "runs/880001", "connections",
+              "entitlements")
+ROUTES_POST = ("plan/propose", "plan/remove", "watch/ops", "watch/synced", "onboarding/import", "onboarding/plan",
                "connections/priority", "connections/keep-apart", "connections/request")
 
 
@@ -1527,6 +1528,182 @@ def plan_truth_checks(client: TestClient, auth: dict) -> None:
         forget_garmin()
 
 
+def remove_plan_checks(client: TestClient, auth: dict) -> None:
+    """Remove this plan (GET/POST /plan/remove): remove_plan for every plan Daash made, from today on, and the
+    plan the app keeps; never a recorded run, a session Daash didn't make, or anyone else's plan. Idempotent,
+    honest about a calendar Daash can't change, and about a removal Garmin only half took."""
+    from garmin_mcp import garmin_cache, training_plan
+
+    subject = store.load_oauth_token(auth["Authorization"][7:], "access")["subject"]
+    person = native_person()
+
+    def forget_garmin() -> None:
+        garmin_cache.forget(subject)
+        for held in list(hosted._SESSIONS.values()):
+            held.forget()
+
+    def coded(items: list) -> list:
+        # Every plan Daash made: the demo's HM and MAR, and the weeks the app's own plans sent earlier.
+        return [s for s in items if training_plan.label_of(s.get("title"))]
+
+    today_iso = TODAY.isoformat()
+    kept_scheduled, kept_uploaded = [dict(s) for s in DEMO.scheduled], dict(DEMO.uploaded)
+    kept_activities, kept_stored = dict(DEMO.demo_activities), store.native_plan(person)
+    kept_prefs = store.native_prefs(person)
+    real_unschedule = DEMO.unschedule_workout
+    SENT.clear()
+    try:
+        # The calendar as it stands: the demo's two plans (HM running now, the marathon after it), a stored
+        # plan made in the app, a workout the runner made themselves tomorrow, and someone else's stored plan.
+        found = client.post("/app/api/v1/onboarding/import", headers=auth, json={}).json()
+        goal = {"kind": "race", "name": "Spring half", "date": (MONDAY + timedelta(weeks=18, days=6)).isoformat(),
+                "km": 21.1, "target": "1:45:00"}
+        made = client.post("/app/api/v1/onboarding/plan", headers=auth,
+                           json={"answers": found["answers"], "basis": found["basis"], "goal": goal})
+        stored = store.native_plan(person)
+        check("remove: the app keeps a plan of its own to remove", made.status_code == 200 and stored is not None,
+              made.text[:120])
+        own_id = DEMO.upload_workout({"workoutName": "My hill reps", "sportType": {"sportTypeKey": "running"}})["workoutId"]
+        DEMO.schedule_workout(own_id, (TODAY + timedelta(days=1)).isoformat())
+        store.save_native_plan("someone-else", {**stored, "label": "ZZ"})
+        forget_garmin()
+
+        ahead = [s for s in coded(DEMO.scheduled) if s["date"] >= today_iso]
+        past = [s for s in coded(DEMO.scheduled) if s["date"] < today_iso]
+        others = len([s for s in DEMO.scheduled if s["date"] >= today_iso and not training_plan.label_of(s.get("title"))])
+        before = [dict(s) for s in DEMO.scheduled]
+        unscheduled, deleted = len(DEMO.unscheduled), len(DEMO.deleted)
+        r = client.get("/app/api/v1/plan/remove", headers=auth)
+        preview = r.json()
+        check("remove: the preview says exactly what would go, and that the runner's own workout stays",
+              r.status_code == 200 and preview.get("removable") is True and preview.get("reason") is None
+              and preview.get("calendarSessions") == len(ahead) and preview.get("notFromDaash") == others >= 1
+              and preview.get("keptPast") == len(past) and preview.get("plannedSessions", 0) > 0
+              and preview.get("from") == min(s["date"][:10] for s in ahead)
+              and preview.get("to") == max(s["date"][:10] for s in ahead),
+              f"{len(ahead)} {len(past)} {others} {json.dumps(preview)[:300]}")
+        check("remove: the preview writes nothing and keeps nothing private in the answer",
+              DEMO.scheduled == before and len(DEMO.unscheduled) == unscheduled and len(DEMO.deleted) == deleted
+              and not [k for k in preview if k.startswith("_")])
+        check("remove: a preview read isn't counted as Plan opened",
+              not [e for e in posted("app_viewed") if e["properties"].get("screen") == "plan"])
+
+        r = client.post("/app/api/v1/plan/remove", headers=auth, json={})
+        check("remove: without the confirm nothing is removed", r.status_code == 400 and DEMO.scheduled == before
+              and store.native_plan(person) is not None, f"{r.status_code} {r.text[:120]}")
+        native._REMOVING[person] = time.time()
+        r = client.post("/app/api/v1/plan/remove", headers=auth, json={"confirm": "remove"})
+        native._REMOVING.pop(person, None)
+        check("remove: a second removal while one is with Garmin is refused, not run twice",
+              r.status_code == 409 and DEMO.scheduled == before, f"{r.status_code} {r.text[:120]}")
+
+        # -- Garmin takes only part of it: said, and the plan the app keeps stays for the retry --------------
+        refuse = {s["id"] for s in ahead[-3:]}
+
+        def flaky(sid: int) -> dict:
+            if int(sid) in refuse:
+                raise RuntimeError("Garmin hiccup")
+            return real_unschedule(sid)
+
+        DEMO.unschedule_workout = flaky
+        r = client.post("/app/api/v1/plan/remove", headers=auth,
+                        json={"confirm": "remove", "label": "ZZ", "person": "someone-else"})
+        half = r.json()
+        left = [s for s in coded(DEMO.scheduled) if s["date"] >= today_iso]
+        check("remove: a partial Garmin failure is a 200 that says what didn't come off",
+              r.status_code == 200 and half.get("removed") is True and half.get("partial") is True
+              and half.get("failedSessions") == len(refuse) and half.get("calendarSessions") == len(ahead) - len(refuse)
+              and f"Garmin didn't remove {len(refuse)} sessions of {len(ahead)}" in half.get("message", ""),
+              f"{len(ahead)} {json.dumps(half)[:400]}")
+        check("remove: what Garmin refused is still on the calendar, and the plan the app keeps is kept for the retry",
+              {s["id"] for s in left} == refuse and store.native_plan(person) is not None)
+        DEMO.unschedule_workout = real_unschedule
+
+        r = client.post("/app/api/v1/plan/remove", headers=auth, json={"confirm": "remove"})
+        done = r.json()
+        check("remove: trying again takes off the rest and the plan the app keeps",
+              r.status_code == 200 and done.get("removed") is True and done.get("partial") is False
+              and done.get("calendarSessions") == len(refuse) and done.get("plannedSessions", 0) > 0
+              and done.get("message", "").startswith("Plan removed.") and "!" not in done.get("message", "")
+              and store.native_plan(person) is None, json.dumps(done)[:300])
+        check("remove: every Daash session from today on is off the calendar, and every past one stays",
+              not [s for s in coded(DEMO.scheduled) if s["date"] >= today_iso]
+              and [s["id"] for s in coded(DEMO.scheduled)] == [s["id"] for s in past])
+        check("remove: recorded runs are untouched", DEMO.demo_activities == kept_activities)
+        check("remove: the runner's own workout stays, scheduled and in the library",
+              any(s["workoutId"] == own_id for s in DEMO.scheduled) and own_id in DEMO.uploaded and own_id not in DEMO.deleted)
+        check("remove: only the caller's own plan: someone else's stored plan is untouched, whatever the body says",
+              (store.native_plan("someone-else") or {}).get("label") == "ZZ")
+        events = posted("native_plan_removed")
+        check("remove: each removal is one native_plan_removed event, counts only",
+              len(events) == 2 and all({k for k in e["properties"] if not k.startswith("$") and k != "account"}
+                                       <= {"sessions", "planned", "partial", "failed"} for e in events) and events[0]["properties"].get("partial") is True,
+              str([e["properties"] for e in events]))
+        plan = client.get("/app/api/v1/plan", headers=auth).json()
+        check("remove: Plan then has no plan", not plan.get("plan") and not (plan.get("block") or {}).get("totalWeeks"),
+              json.dumps(plan.get("block"))[:200])
+
+        # -- idempotent, and honest when what is left isn't Daash's -------------------------------------------
+        unscheduled, deleted = len(DEMO.unscheduled), len(DEMO.deleted)
+        r = client.post("/app/api/v1/plan/remove", headers=auth, json={"confirm": "remove"})
+        again = r.json()
+        check("remove: asked again, nothing is removed and it says the sessions left aren't Daash's (a Garmin Coach plan)",
+              r.status_code == 200 and again.get("removed") is False and again.get("reason") == "not_daash"
+              and again.get("message") == native.NOT_FROM_DAASH and len(DEMO.unscheduled) == unscheduled
+              and len(DEMO.deleted) == deleted, json.dumps(again)[:300])
+        preview = client.get("/app/api/v1/plan/remove", headers=auth).json()
+        check("remove: and the preview says Remove isn't offered", preview.get("removable") is False
+              and preview.get("reason") == "not_daash" and preview.get("notFromDaash") == others, json.dumps(preview)[:200])
+        DEMO.scheduled = [s for s in DEMO.scheduled if s["date"] < today_iso]
+        forget_garmin()
+        r = client.post("/app/api/v1/plan/remove", headers=auth, json={"confirm": "remove"})
+        check("remove: with nothing left at all, an honest nothing to remove",
+              r.status_code == 200 and r.json().get("removed") is False and r.json().get("reason") == "none"
+              and r.json().get("message") == native.NOTHING_TO_REMOVE, r.text[:200])
+
+        # -- a Garmin-led calendar Daash didn't make: nothing removed, said ----------------------------------
+        DEMO.scheduled = [{**s, "title": training_plan.strip_tag(s["title"]).strip()} for s in kept_scheduled]
+        before = [dict(s) for s in DEMO.scheduled]
+        forget_garmin()
+        r = client.post("/app/api/v1/plan/remove", headers=auth, json={"confirm": "remove"})
+        check("remove: a plan Daash didn't make (Garmin Coach) is never removed, and the answer says so",
+              r.status_code == 200 and r.json().get("removed") is False and r.json().get("reason") == "not_daash"
+              and DEMO.scheduled == before, r.text[:200])
+
+        # -- Garmin failing before anything came off: the usual retryable error; signed out: reconnect -------
+        DEMO.scheduled = [dict(s) for s in kept_scheduled]
+        before = [dict(s) for s in DEMO.scheduled]
+        forget_garmin()
+
+        def down(sid: int) -> dict:
+            raise session_mod.GarminError("Garmin 503")
+
+        DEMO.unschedule_workout = down
+        r = client.post("/app/api/v1/plan/remove", headers=auth, json={"confirm": "remove"})
+        check("remove: Garmin down before anything came off is a 502 worth retrying, nothing changed",
+              r.status_code == 502 and DEMO.scheduled == before, f"{r.status_code} {r.text[:120]}")
+
+        def signed_out(sid: int) -> dict:
+            raise session_mod.GarminAuthError(hosted.RECONNECT_HINT)
+
+        DEMO.unschedule_workout = signed_out
+        forget_garmin()
+        r = client.post("/app/api/v1/plan/remove", headers=auth, json={"confirm": "remove"})
+        check("remove: Garmin's sign-in gone is 409 reconnect_needed",
+              r.status_code == 409 and r.json().get("code") == "reconnect_needed", f"{r.status_code} {r.text[:120]}")
+    finally:
+        DEMO.unschedule_workout = real_unschedule
+        native._REMOVING.pop(person, None)
+        DEMO.scheduled, DEMO.uploaded, DEMO.demo_activities = kept_scheduled, kept_uploaded, kept_activities
+        if kept_stored:
+            store.save_native_plan(person, kept_stored)
+        else:
+            store.delete_native_plan(person)
+        store.save_native_prefs(person, kept_prefs)
+        store.delete_native_plan("someone-else")
+        forget_garmin()
+
+
 def main() -> int:
     client = TestClient(hosted.build_app(), base_url="http://localhost")
     for path in ROUTES_GET:
@@ -1561,6 +1738,7 @@ def main() -> int:
     reconnect_checks(client, auth)
     new_runner_checks(client, auth)
     plan_truth_checks(client, auth)
+    remove_plan_checks(client, auth)
     no_history_checks(client, auth)
 
     web = client.get("/app/api/today", headers=auth)

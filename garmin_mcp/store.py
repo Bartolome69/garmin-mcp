@@ -2473,6 +2473,13 @@ def save_native_plan(person: str, data: dict[str, Any]) -> None:
                      (person, json.dumps(data, separators=(",", ":")), int(time.time())))
 
 
+def delete_native_plan(person: str) -> bool:
+    """The person's onboarding plan forgotten (the app's Remove this plan). True when there was one."""
+    with _connect() as conn:
+        gone = conn.execute("DELETE FROM native_plans WHERE person = ?", (person,)).rowcount
+    return bool(gone)
+
+
 def native_plan(person: str) -> dict[str, Any] | None:
     with _connect() as conn:
         row = conn.execute("SELECT data FROM native_plans WHERE person = ?", (person,)).fetchone()
