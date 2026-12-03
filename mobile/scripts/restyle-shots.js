@@ -115,6 +115,8 @@ const SCREENS = [
     step: async (page) => { if (!(await exists(page, 'button-Send to watch'))) return 'no Send to watch'; await tap(page, 'button-Send to watch'); await page.waitForTimeout(500); return null; },
   },
   { name: 'sheet-sign-out', url: '/you/sign-out', day: MID_PLAN, wait: ['sign-out-sheet'], grow: false },
+  // The share sheet and its image preview (the image's type on the app's four sizes, the owner's answer 9).
+  { name: 'sheet-share', url: '/plan/share?id=2027-02-02-tempo', day: MID_PLAN, wait: ['share-sheet'] },
 ];
 
 function serve() {
