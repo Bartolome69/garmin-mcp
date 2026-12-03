@@ -2824,3 +2824,5 @@ The owner answered the PR's open questions. Each change below supersedes what th
   named with the full name and its weeks ("Taper, weeks 18 to 20"; `stripSpoken`), laid over the strip with touch passing through,
   so a tap still picks the week. No layout check forbade initials before; `planCoherence.test.tsx` and `block-chart-check.js` now
   assert the new rule (name or initial, inside its segment, spoken name and weeks).
+- **Plan · Week's link reads *"Change this plan"*** (answer 5). Remove is hidden until the app has a remove-plan endpoint (a
+  separate small PR, "Remove plan endpoint", which also brings Remove back in the app); the link opens Life happened as before.

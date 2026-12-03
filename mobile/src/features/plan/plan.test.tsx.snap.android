@@ -11780,7 +11780,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
               </View>
             </View>
             <View
-              accessibilityLabel="Change or remove this plan"
+              accessibilityLabel="Change this plan"
               accessibilityRole="button"
               accessibilityState={
                 {
@@ -11853,7 +11853,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                   ]
                 }
               >
-                Change or remove this plan
+                Change this plan
               </Text>
             </View>
           </View>

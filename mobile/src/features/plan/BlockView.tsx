@@ -104,7 +104,7 @@ export function BlockView({ block = null, plan = null, today, weeks: given = [],
   onOpenWeek?: (monday: string) => void;
   /** The coach line opens the Coach (absent with the coach off: the line is plain text). */
   onAsk?: () => void;
-  /** No longer drawn: "Change or remove this plan" moved to the Week tab. Accepted so older callers still type-check. */
+  /** No longer drawn: "Change this plan" moved to the Week tab. Accepted so older callers still type-check. */
   onChange?: () => void;
 }) {
   const { fontScale } = useWindowDimensions();

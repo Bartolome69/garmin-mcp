@@ -11450,7 +11450,7 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
               </View>
             </View>
             <View
-              accessibilityLabel="Change or remove this plan"
+              accessibilityLabel="Change this plan"
               accessibilityRole="button"
               accessibilityState={
                 {
@@ -11523,7 +11523,7 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                   ]
                 }
               >
-                Change or remove this plan
+                Change this plan
               </Text>
             </View>
           </View>

@@ -4,7 +4,7 @@
 // ("19 of 60 km", "1 of 2 hard"), the drag hint, the days in one card (a horizontal swipe between
 // weeks across the whole block, hold and drag to move a session, with the back-to-back warning before
 // anything changes), then "Ask the coach" (the one primary), "New workout" and "Life happened", the
-// Next week card and "Change or remove this plan".
+// Next week card and "Change this plan".
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, Pressable, View } from 'react-native';
 
@@ -41,7 +41,7 @@ export type WeekActions = {
   newWorkout: () => void;
   /** "Ask the coach" (the Coach tab with a draft); absent, or with the coach off, "New workout" is the primary. */
   askCoach?: () => void;
-  /** "Change or remove this plan" (the Life happened sheet: removing has no app endpoint yet). */
+  /** "Change this plan" (the Life happened sheet). Removing a plan waits for its endpoint (the owner's answer, 3 Dec). */
   change?: () => void;
 };
 
@@ -428,7 +428,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
             week={nextHeld && nextHeld.days.length ? nextHeld : null}
             state={nextState} onSee={() => go(nextMonday)} />
         ) : null}
-        {actions.change ? <TextLink testID="plan-change" label="Change or remove this plan" chevron={false} onPress={actions.change} /> : null}
+        {actions.change ? <TextLink testID="plan-change" label="Change this plan" chevron={false} onPress={actions.change} /> : null}
       </View>
     </View>
   );
