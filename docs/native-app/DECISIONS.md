@@ -2826,3 +2826,6 @@ The owner answered the PR's open questions. Each change below supersedes what th
   assert the new rule (name or initial, inside its segment, spoken name and weeks).
 - **Plan · Week's link reads *"Change this plan"*** (answer 5). Remove is hidden until the app has a remove-plan endpoint (a
   separate small PR, "Remove plan endpoint", which also brings Remove back in the app); the link opens Life happened as before.
+- **No "Usual run time"** (answer 6). The native app never built the mockup's row (it was for the crew page, and Crew is removed);
+  it is dropped for now, not designed. It can come back with post-run notifications. The server's PWA endpoint
+  (`POST /app/api/you/times`) is untouched.
