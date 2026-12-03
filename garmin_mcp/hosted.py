@@ -1371,6 +1371,16 @@ _ERROR_CATEGORIES = (
 )
 
 
+_HTTP_IN_ERROR = re.compile(r", HTTP ([1-5]\d\d)\)")
+
+
+def error_http_status(error: Any) -> int | None:
+    """The HTTP status Garmin answered with, when the error says it (session.py puts it in the
+    message as ", HTTP 500"): the number only, never the message, which can name a workout."""
+    found = _HTTP_IN_ERROR.search(error if isinstance(error, str) else str(error or ""))
+    return int(found.group(1)) if found else None
+
+
 def error_category(error: Any) -> str | None:
     """A failed call's category, never its words: None when the call worked."""
     if not error:
@@ -1645,7 +1655,8 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
         analytics.capture("tool_called", person, drop_empty({
             "tool": name, "ok": not error, "success": not error, "error_kind": kind,
             "card_refresh": auto or None,
-            "error_category": error_category(error), "held": held or None,
+            "error_category": error_category(error), "http_status": error_http_status(error),
+            "held": held or None,
             "error_check": (strength_check(error) if name == "create_strength_workout"
                             else write_check(name, error)),
             # How the dates were asked for (Nov 26): a range, or one day at a time.
@@ -2128,6 +2139,10 @@ def weekly_room(now: float | None = None) -> int:
     ))
 
 
+# The one-time note to someone connected with no plan and no runs.
+WEEKLY_EMPTY_NOTICE = "weekly_empty"
+
+
 def weekly_priority(standing: tuple[int, str, str, int], now: float) -> tuple[int, int]:
     """Sort key: connected in the last two weeks first, then the most recently active."""
     last_seen, _sent, _clicked, joined = standing
@@ -2177,21 +2192,26 @@ def weekly_email_once(today: date | None = None, send: Callable[..., None] | Non
             said = weekly.summary(answer, today, _plan_frame(user_token, answer, today))
         except Exception as exc:  # noqa: BLE001 - one person's Garmin never stops the rest
             log.info("weekly email: no plan for one person (%s)", type(exc).__name__)
-            said = None
+            answer, said = None, None
         time.sleep(spacing)
-        if not said:
+        # Dec 2: connected with no plan and no runs, they get one note, once, not silence.
+        empty = not said and weekly.is_empty(answer) and not store.has_notice(WEEKLY_EMPTY_NOTICE, fingerprint)
+        if not said and not empty:
             nothing.add(fingerprint)
             counts["nothing_to_say"] += 1
             continue
         if not store.claim_weekly(fingerprint, monday):
             continue
-        subject, text, page_html = weekly_message(base, user_token, fingerprint, said, monday)
+        if empty and not store.claim_notice(WEEKLY_EMPTY_NOTICE, fingerprint):
+            continue
+        subject, text, page_html = weekly_message(base, user_token, fingerprint, None if empty else said, monday)
         try:
             send(email, subject, text, page_html, unsubscribe_url(base, fingerprint))
             counts["sent"] += 1
             failures = 0
             analytics.capture("weekly_email_sent", fingerprint, {
-                "key_sessions": len(said.get("key_sessions") or []), "no_plan": bool(said.get("no_plan")),
+                "variant": weekly.EMPTY_VARIANT if empty else weekly.VARIANT,
+                "key_sessions": len((said or {}).get("key_sessions") or []), "no_plan": bool((said or {}).get("no_plan")),
                 "priority": "new" if rank[0] == 0 else "active", "week": monday,
                 "day": today.isoformat(), "$process_person_profile": False})
         except OSError:
@@ -2222,32 +2242,38 @@ def weekly_email_once(today: date | None = None, send: Callable[..., None] | Non
     return counts
 
 
+# Dec 2: a week. At midnight on the send day, most clicks that came the next day or later
+# met a sign-in first.
+WEEKLY_LINK_SECONDS = 7 * 86400
+
+
 def weekly_link_lifetime(now: float | None = None) -> int:
-    """Seconds from now to midnight in London: how long a weekly email's
-    sign-in link works. An hour at least, should one go out just before."""
-    here = datetime.fromtimestamp(now if now is not None else time.time(), ZoneInfo("Europe/London"))
-    midnight = datetime.combine(here.date() + timedelta(days=1), datetime.min.time(), ZoneInfo("Europe/London"))
-    return max(3600, int((midnight - here).total_seconds()))
+    """Seconds a weekly email's sign-in link works: seven days from when it is sent."""
+    return WEEKLY_LINK_SECONDS
 
 
-def weekly_message(base: str, user_token: str, fingerprint: str, said: dict[str, Any],
+def weekly_message(base: str, user_token: str, fingerprint: str, said: dict[str, Any] | None,
                    monday: str) -> tuple[str, str, str]:
     """(subject, text, html) for one person's weekly email, its links into the app and a chat.
 
-    The app links carry one single-use sign-in code, made now: a click before
-    midnight (UK time) that day opens the app signed in; a later one, its
-    sign-in first (Nov 17: at 15 minutes, 2 of the first 3 clicks came too late).
+    The app links carry one single-use sign-in code, made now, good for seven days
+    (Nov 17: at 15 minutes, 2 of the first 3 clicks came too late); after that the
+    app asks to sign in first, then goes where the link was going.
     """
     unsubscribe = unsubscribe_url(base, fingerprint)
     if base:
         into_app, ask = weekly.email_links(base, fingerprint, store.unsubscribe_signature(fingerprint),
-                                           monday, store.new_handoff(user_token, weekly_link_lifetime()))
+                                           monday, store.new_handoff(user_token, weekly_link_lifetime()),
+                                           weekly.EMPTY_VARIANT if said is None else weekly.VARIANT)
     else:
         into_app, ask = None, weekly.ask_link
     try:
         crewed = crews.in_crew(crews.member_key(user_token, fingerprint))
     except Exception:  # noqa: BLE001 - no line rather than no email
         crewed = True
+    if said is None:
+        # Connected, with no plan and no runs: the one note for that (Dec 2).
+        return weekly.compose_empty(unsubscribe, into_app)
     return weekly.compose(said, unsubscribe, oauth.app_for_user(user_token), ask, in_crew=crewed,
                           into_app=into_app)
 
@@ -4442,10 +4468,9 @@ async def email_open(request: Request) -> Response:
     """The weekly email's way into the Daash app (Nov 16): count the click, then open the app.
 
     The week (or the day's session) in the app, with the email's single-use
-    sign-in code if it carried one: until midnight (UK time) on the day it was
-    sent it signs the app in; after that the app asks to sign in and then
-    opens the same place. A
-    link that isn't genuine opens the app's front screen, uncounted.
+    sign-in code if it carried one: for seven days after it was sent it signs the
+    app in; after that the app asks to sign in and then opens the same place.
+    A link that isn't genuine opens the app's front screen, uncounted.
     """
     query = request.query_params
     fingerprint, signature = query.get("u", ""), query.get("s", "")
@@ -4459,8 +4484,9 @@ async def email_open(request: Request) -> Response:
     day = day if dated.fullmatch(day) else ""
     if week:
         store.mark_weekly_clicked(fingerprint, week)
+    variant = query.get("var") if query.get("var") in weekly.VARIANTS else "v1"
     analytics.capture("weekly_email_clicked", fingerprint, drop_empty({
-        "link": link, "utm_source": "weekly_email", "week": week or None, "day": day or None,
+        "variant": variant, "link": link, "utm_source": "weekly_email", "week": week or None, "day": day or None,
         "device": _device(request).get("device"), "$process_person_profile": False}))
     code = query.get("c", "")
     login = f"login={code}&" if re.fullmatch(r"[\w-]{16,64}", code) else ""
@@ -4491,6 +4517,7 @@ async def email_ask(request: Request) -> Response:
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", week):
             store.mark_weekly_clicked(fingerprint, week)
         analytics.capture("weekly_email_clicked", fingerprint, drop_empty({
+            "variant": query.get("var") if query.get("var") in weekly.VARIANTS else "v1",
             "app": None if choose else app, "question": kind,
             "week": week if re.fullmatch(r"\d{4}-\d{2}-\d{2}", week) else None, "device": device,
             # Nov 16: which link, and that it came from the weekly email.

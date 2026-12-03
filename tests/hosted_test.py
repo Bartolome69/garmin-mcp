@@ -2285,12 +2285,12 @@ async def main() -> int:
               and said["this_week"] == {"sessions": 3, "km": "45.2"}, str(said))
         subject, text, page_html = weekly.compose(said, "https://example.test/stop")
         check("its subject is the week's key sessions, and it ends with a way to stop",
-              subject == "This week: Sub-T 3 × 3 km Wed, Long 19 km Sun" and "key session" not in text
+              subject == "Sub-T 3 × 3 km on Wednesday" and "key session of the week" in text
               and "<li" not in page_html and "<strong>Sub-T 3 × 3 km</strong>" in page_html and "Ask Daash" in text and "Claude or ChatGPT" not in text and "https://example.test/stop" in text
               and "How's my training going this week?" in text and "Stop these emails" in page_html, subject)
         check("it lays out the whole week, rest days too, without repeating a distance the name says",
               "Mon  Rest" in text and "Tue  11 km easy\n" in text and "Wed  Sub-T 3 × 3 km (15.4 km)" in text
-              and "3 sessions, 45.2 km" in text, text)
+              and "This week · 45.2 km" in text and "Your week:" not in text, text)
         _s, lone_text, lone_page = weekly.compose(said, "x", "Claude", in_crew=False)
         check("someone in no crew is asked to start one, by a link that asks Daash for them",
               "Start a Daash crew" in lone_text and "Start a crew</a>" in lone_page
@@ -2304,19 +2304,19 @@ async def main() -> int:
         block_said = weekly.summary({**plan_answer, "completion_percent": 90, "current_plan": {
             "goal": "Base block (Norwegian singles style): 4 weeks", "week": 3, "weeks_total": 4}}, monday)
         block_subject, block_text, _p = weekly.compose(block_said, "x")
-        check("with a block running it says where in the block, in the subject and at the top",
-              block_subject.startswith("Week 3 of 4: ")
-              and block_text.startswith("Based in part on data from your Garmin.\n\n"
-                                        "Base block (Norwegian singles style) · week 3 of 4 · 90% of sessions done so far"),
-              block_subject)
+        check("with a block running it says where in the block, under the opening sentence",
+              block_subject == "Sub-T 3 × 3 km on Wednesday"
+              and "\n\nBase block (Norwegian singles style) · week 3 of 4 · 90% of sessions done so far\n\n" in block_text
+              and not block_text.startswith("Based in part"), block_text[:300])
         # Nov 10: Garmin's API brand guidelines ask for its credit on insights
         # drawn from its data; the plan's answer carries the watch.
         credited = weekly.summary({**plan_answer, "credit": "Garmin Forerunner 265"}, monday)
         _cs, credited_text, credited_page = weekly.compose(credited, "x")
-        check("the Monday email opens with Garmin's credit, naming the watch, in text and html",
-              credited_text.startswith("Based in part on data from your Garmin Forerunner 265.")
-              and "Based in part on data from your Garmin Forerunner 265." in credited_page
-              and credited_page.index("Garmin Forerunner 265") < credited_page.index("Ask Daash"))
+        check("the Monday email's Garmin credit, naming the watch, sits in the footer in text and html, unchanged",
+              not credited_text.startswith("Based in part")
+              and "Based in part on data from your Garmin Forerunner 265.\nYou get this because" in credited_text
+              and "Based in part on data from your Garmin Forerunner 265.<br>You get this because" in credited_page
+              and credited_page.index("Garmin Forerunner 265") > credited_page.index("Ask Daash"))
         # One thing last week showed, from the card's own numbers.
         def _run(day, name, kind, pace, bpm, km, reps=0):
             return {"date": day, "name": name, "type": kind, "kind": "run", "status": "done", "actual_pace": pace,
@@ -2353,8 +2353,8 @@ async def main() -> int:
                                           _run("2026-10-23", "9km easy", "easy", "5:08 /km", 130, 9.0), km=40), monday)
         check("and when nothing stands out, no insight at all", quiet["insight"] is None, str(quiet["insight"]))
         _s, insight_text, insight_page = weekly.compose(more_reps, "x")
-        check("the insight sits right under last week",
-              "61.8 km run. Thursday's Sub-T 8 × 1 km" in insight_text and "border-left:3px solid" in insight_page)
+        check("the insight is appended to the last-week sentence",
+              "Last week you did 3 of 3, 61.8 km. Thursday's Sub-T 8 × 1 km" in insight_text and "Thursday&#x27;s Sub-T 8 × 1 km" in insight_page)
         log_answer = {"source": "log", "primary": "run", "weeks": [
             {"starts": "2026-10-19", "run_km": 32.5, "runs": 4}, {"starts": "2026-10-26", "run_km": 0, "runs": 0}]}
         said_log = weekly.summary(log_answer, monday)
@@ -2364,6 +2364,91 @@ async def main() -> int:
         check("and with nothing done and nothing planned it says nothing",
               weekly.summary({"source": "log", "weeks": [{"starts": "2026-10-19", "run_km": 0, "runs": 0}]}, monday) is None
               and weekly.summary({"error": "nothing"}, monday) is None)
+
+        # Dec 2: the reworked email. Subject and preheader by what is coming.
+        def _sess(day, name, kind, km, status="ahead"):
+            return {"date": day, "name": name, "type": kind, "status": status, "planned_km": km}
+        def _answer(this, following=(), last=None):
+            return {"source": "calendar", "weeks": [
+                last or {"starts": "2026-10-19", "planned": 4, "done": 3, "run_km": 40.2, "sessions": []},
+                {"starts": "2026-10-26", "sessions": list(this)},
+                {"starts": "2026-11-02", "sessions": list(following)}]}
+        key_said = weekly.summary(_answer([_sess("2026-10-27", "11km easy", "easy", 11),
+                                           _sess("2026-11-01", "Long 18km easy", "long", 18)]), monday)
+        check("with a key session: the subject names it and its day, the preheader the week and the next session",
+              weekly.subject_for(key_said) == "Long 18 km easy on Sunday"
+              and weekly.preheader_for(key_said) == "2 sessions, 29 km. 11 km easy on Tuesday."
+              and key_said["next_session"]["name"] == "11 km easy" and key_said["next_key"]["day"] == "Sunday"
+              and key_said["next_race"] is None, str(key_said))
+        race_week = weekly.summary(_answer([_sess("2026-10-27", "8km easy", "easy", 8)],
+                                           [_sess("2026-11-08", "Berlin Marathon", "race", 42.2)]), monday)
+        check("a race next week and no key session left: the subject is the race, the preheader the next session first",
+              weekly.subject_for(race_week) == "Berlin Marathon is on next Sunday"
+              and weekly.preheader_for(race_week) == "8 km easy first. Berlin Marathon is next Sunday."
+              and race_week["next_race"]["next_week"] is True, str(race_week))
+        race_now = weekly.summary(_answer([_sess("2026-10-27", "8km easy", "easy", 8),
+                                           _sess("2026-11-01", "Berlin Marathon", "race", 42.2)]), monday)
+        check("a race this week is the key session, and the preheader still names it",
+              weekly.subject_for(race_now) == "Berlin Marathon on Sunday"
+              and weekly.preheader_for(race_now) == "8 km easy first. Berlin Marathon is Sunday."
+              and race_now["next_race"]["next_week"] is False, str(race_now))
+        neither = weekly.summary(_answer([_sess("2026-10-27", "8km easy", "easy", 8),
+                                          _sess("2026-10-29", "6km easy", "easy", 6)]), monday)
+        check("neither: the next session names the subject, and the preheader says how big the week is",
+              weekly.subject_for(neither) == "8 km easy on Tuesday"
+              and weekly.preheader_for(neither) == "2 sessions, 14 km. 8 km easy on Tuesday."
+              and neither["next_key"] is None and neither["next_race"] is None, str(neither))
+        check("the preheader is hidden in the html and not in the text",
+              weekly.preheader_for(neither) in weekly.compose(neither, "x")[2] and "display:none" in weekly.compose(neither, "x")[2]
+              and "2 sessions, 14 km. 8 km easy" not in weekly.compose(neither, "x")[1])
+        # Only the days still to come.
+        wednesday = weekly.summary(_answer([_sess("2026-10-27", "11km easy", "easy", 11, "done"),
+                                            _sess("2026-10-28", "Sub-T 3x3km", "threshold", 15.4, "today"),
+                                            _sess("2026-11-01", "Long 18km easy", "long", 18)]), _day(2026, 10, 28))
+        check("the table starts today: no days that have passed, rest days still to come kept, km is what's left",
+              [d["day"] for d in wednesday["schedule"]] == ["Wed", "Thu", "Fri", "Sat", "Sun"]
+              and wednesday["this_week"] == {"sessions": 2, "km": "33.4"}
+              and weekly.compose(wednesday, "x")[1].count("Rest") == 3
+              and "Mon" not in weekly.compose(wednesday, "x")[1] and "This week · 33.4 km" in weekly.compose(wednesday, "x")[1],
+              str(wednesday["schedule"]))
+        check("key sessions are bold, others not",
+              "<strong>Sub-T 3 × 3 km</strong>" in weekly.compose(wednesday, "x")[2]
+              and "<strong>11 km easy" not in weekly.compose(key_said, "x")[2]
+              and "<strong>Long 18 km easy</strong>" in weekly.compose(key_said, "x")[2])
+        check("the summary carries the next session, the race, last week's km and how many were done",
+              (key_said["last_week_km"], key_said["done"], key_said["planned"]) == ("40.2", 3, 4), str(key_said))
+        race_text = weekly.compose(race_week, "x")[1]
+        check("last week is one sentence, a race next week is mentioned after it, and there are no lists of next week",
+              "Last week you did 3 of 4, 40.2 km. Berlin Marathon is next week, on Sunday." in race_text
+              and "Next week:" not in race_text and "Next up is 8 km easy on Tuesday." in race_text, race_text[:400])
+        check("with no key session the opening names the next session alone",
+              weekly.opening(neither) == "Next up is 8 km easy on Tuesday.", weekly.opening(neither))
+        check("the Garmin credit is in the footer, and an old email's wording is gone",
+              weekly.compose(neither, "x")[1].rstrip().endswith("Stop these emails: x")
+              and "Based in part on data from your Garmin." in weekly.compose(neither, "x")[1]
+              and "Your week:" not in weekly.compose(neither, "x")[2])
+        empty_answer = {"source": "log", "primary": "run", "weeks": [
+            {"starts": "2026-10-19", "run_km": 0, "runs": 0}, {"starts": "2026-10-26", "run_km": 0, "runs": 0}]}
+        check("someone with no plan and no runs is empty, anyone else or an unread answer is not",
+              weekly.is_empty(empty_answer) and not weekly.is_empty(log_answer) and not weekly.is_empty({"error": "x"})
+              and not weekly.is_empty(plan_answer) and not weekly.is_empty(None))
+        from garmin_mcp import support_mail as _sm
+        _posted: list[dict] = []
+        _real_request, _real_counted = _sm._request, _sm._counted
+        _sm._request, _sm._counted = (lambda method, path, body=None, *a, **k: _posted.append(body)), (lambda kind: None)
+        try:
+            _sm.send_weekly("a@example.com", "s", "t", "<p>h</p>", "https://x/stop")
+            _sm.send_weekly("a@example.com", "s", "t", "<p>h</p>", "https://x/stop", kind="lifecycle")
+        finally:
+            _sm._request, _sm._counted = _real_request, _real_counted
+        check("every weekly send to Resend is tagged with its kind",
+              [m["tags"] for m in _posted] == [[{"name": "kind", "value": "weekly"}], [{"name": "kind", "value": "lifecycle"}]],
+              str(_posted)[:200])
+        e_subject, e_text, e_page = weekly.compose_empty("https://example.test/stop", lambda *a, **k: "https://x/open")
+        check("their one email: Your first week in Daash, one button, no Garmin credit",
+              e_subject == "Your first week in Daash" and "Get a plan on your watch: https://x/open" in e_text
+              and e_page.count("border-radius:10px") == 1 and ">Get a plan on your watch</a>" in e_page
+              and "Based in part" not in e_text + e_page and "https://example.test/stop" in e_page, e_text)
 
         # The workout card: one session, its totals from its steps.
         from garmin_mcp import training_plan as tp
@@ -2500,6 +2585,30 @@ async def main() -> int:
                                                 now=now), out
             finally:
                 hosted._plan_answer = real_answer
+
+        # Dec 2: the event says which email it was; connected with nothing yet gets one note, once.
+        before_v = len(SENT)
+        weekly_again(100)
+        sent_v = [e for e in SENT[before_v:] if e["event"] == "weekly_email_sent"]
+        check("weekly_email_sent says it was the reworked email",
+              sent_v and all(e["properties"].get("variant") == "v2" for e in sent_v), str(sent_v[:1])[:200])
+        before_e = len(SENT)
+        empty_answer_job = {"source": "log", "primary": "run", "weeks": [
+            {"starts": "2026-10-19", "run_km": 0, "runs": 0}, {"starts": "2026-10-26", "run_km": 0, "runs": 0}]}
+        got_empty, out_empty = weekly_again(100, lambda token: empty_answer_job)
+        sent_e = [e for e in SENT[before_e:] if e["event"] == "weekly_email_sent"]
+        check("people connected with no plan and no runs get Your first week in Daash, sent as the empty variant",
+              got_empty["sent"] >= 1 and got_empty["sent"] == len(out_empty) and got_empty["nothing_to_say"] == 0
+              and all(m[1] == "Your first week in Daash" and "Based in part" not in m[2] + m[3] for m in out_empty)
+              and sent_e and all(e["properties"].get("variant") == "empty" for e in sent_e), str(got_empty))
+        got_again, out_again = weekly_again(100, lambda token: empty_answer_job)
+        check("and never again: the next week they are left alone",
+              got_again["sent"] == 0 and not out_again and got_again["nothing_to_say"] >= 1, str(got_again))
+        got_unread, out_unread = weekly_again(100, lambda token: {"error": "Garmin is busy"})
+        check("an answer that couldn't be read is not an empty one",
+              got_unread["sent"] == 0 and not out_unread, str(got_unread))
+        with store._connect() as _conn:
+            _conn.execute("DELETE FROM notices WHERE kind = ?", (hosted.WEEKLY_EMPTY_NOTICE,))
 
         def click(path: str) -> int:
             import http.client
@@ -2720,12 +2829,12 @@ async def main() -> int:
         app_links = [u for u in links16 if "/email/open?" in u]
         ask_links = [u for u in links16 if "/email/ask?" in u]
         button16 = next((u for u in app_links if "link=primary_button" in u), "")
-        check("the button reads See or edit your week, and opens the app's week",
-              ">See or edit your week</a>" in page16 and button16
-              and "See or edit your week: " + button16 in text16, page16[-900:])
+        check("the one button reads See this week in the app, and opens the app's week",
+              ">See this week in the app</a>" in page16 and button16 and page16.count("border-radius:10px") == 1
+              and "See this week in the app: " + button16 in text16, page16[-900:])
         app_named = oauth.app_for_user(other_token)
         check("the chat is a smaller link under it, named for their app, or 'your AI' when not known",
-              (f"Ask about your week in {app_named}" if app_named else "Ask about your week in your AI") in page16
+              (f"Ask about it in {app_named}" if app_named else "Ask about it in your AI") in page16
               and ask_links and "link=ai_link" in ask_links[0]
               and ("a=choose" in ask_links[0]) == (app_named is None), f"{app_named} {ask_links[:1]}")
         day_links = [u for u in app_links if "link=day_row" in u]
@@ -2745,23 +2854,15 @@ async def main() -> int:
         with store._connect() as _conn:
             expires16 = _conn.execute("SELECT expires_at FROM app_handoffs WHERE code_hash = ?",
                                       (store.token_hash(next(iter(codes16))),)).fetchone()[0]
-        check("the email's sign-in link lasts until midnight in London, at least an hour",
-              abs(expires16 - (time.time() + hosted.weekly_link_lifetime())) < 30 and expires16 - time.time() >= 3600,
-              f"{(expires16 - time.time()) / 3600:.1f} h")
-        from zoneinfo import ZoneInfo as _Zone
-        at_7 = datetime(2026, 11, 17, 7, 8, tzinfo=_Zone("Europe/London")).timestamp()
-        at_2330 = datetime(2026, 11, 17, 23, 30, tzinfo=_Zone("Europe/London")).timestamp()
-        clocks_change = datetime(2026, 3, 29, 7, 0, tzinfo=_Zone("Europe/London")).timestamp()
-        check("sent at 7:08 it works almost 17 hours; at 23:30, an hour; on the day the clocks change, to midnight",
-              round(hosted.weekly_link_lifetime(at_7) / 60) == 16 * 60 + 52
-              and hosted.weekly_link_lifetime(at_2330) == 3600
-              and hosted.weekly_link_lifetime(clocks_change) == 17 * 3600,
-              str([hosted.weekly_link_lifetime(t) for t in (at_7, at_2330, clocks_change)]))
+        check("the email's sign-in link lasts seven days, however late in the day it goes",
+              abs(expires16 - (time.time() + 7 * 86400)) < 30 and hosted.weekly_link_lifetime() == 7 * 86400
+              and hosted.weekly_link_lifetime(datetime(2026, 11, 17, 23, 30).timestamp()) == 7 * 86400,
+              f"{(expires16 - time.time()) / 86400:.2f} days")
         _ns, no_plan_text, no_plan_page = weekly.compose(said_log, "x", "Claude", into_app=lambda *a, **k: "https://x/open",
                                                          ask=lambda a, k: "https://x/ask")
         check("with nothing planned, the button builds a plan in the app and the chat asks for one",
               ">Build a plan in the app</a>" in no_plan_page and "Ask for a plan in Claude" in no_plan_page, no_plan_page[-600:])
-        check("the plan and summary read as before", "Last week:" in page16 and "Your week:" in page16
+        check("the plan and summary read as before", "Last week you did 2 of 2, 61.8 km." in page16 and "This week · 45.2 km" in page16
               and subject16 == weekly.compose(said, "x")[0], subject16)
 
         before = len(SENT)
