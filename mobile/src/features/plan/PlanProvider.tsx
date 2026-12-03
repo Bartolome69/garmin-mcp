@@ -13,6 +13,7 @@ import { useWatch } from '../watch/WatchProvider';
 import type { PlanVM } from './model';
 import { drop, withProposal, type DropResult, type Proposal } from './moves';
 import { planSource, weekSource } from './source';
+import { clearPlanCaches, removalFetchers, type RemovalFetchers, type RemovalResult, type RemoveSupport } from './removePlan';
 import { mergeWeeks, planKey, useWeekSlots, type WeekFetcher, type WeekSlots, type WeekStore } from './useWeeks';
 
 /** A drop that needs a decision: the back-to-back warning, or a refusal to say. */
@@ -35,11 +36,21 @@ export type PlanState = Resource<PlanVM> & {
   clearProposal: () => void;
   /** The weeks outside the plan's window, fetched as the Week tab swipes to them (GET /plan/week). */
   weekSlots: WeekSlots;
+  /** Remove this plan: whether this server can (GET /plan/remove, asked with the plan; a 404 is an older server) and doing it. */
+  removal: {
+    support: RemoveSupport;
+    /** POST /plan/remove. Fully removed: the phone's copies of the plan go and Plan and Today fetch again (the no-plan state). */
+    remove: () => Promise<RemovalResult>;
+    /** The route went away (a 404 to the POST): Remove is no longer offered. */
+    unsupported: () => void;
+  };
 };
 
 const PlanContext = createContext<PlanState | null>(null);
 
-export function PlanProvider({ children, fetcher, weekFetcher }: { children: ReactNode; fetcher?: () => Promise<PlanVM>; weekFetcher?: WeekFetcher }) {
+export function PlanProvider({ children, fetcher, weekFetcher, removal = removalFetchers }: {
+  children: ReactNode; fetcher?: () => Promise<PlanVM>; weekFetcher?: WeekFetcher; removal?: RemovalFetchers;
+}) {
   const db = useDb();
   const { flags } = useFlags();
   const coach = flags.coach_enabled;
@@ -81,6 +92,33 @@ export function PlanProvider({ children, fetcher, weekFetcher }: { children: Rea
     }
     if (fresh) planChanged();
   }, [watch.ops]);
+  // Asked whenever the plan was fetched: what Remove would take off changes with the plan. A failure to ask (offline,
+  // Garmin busy) keeps what was known, or offers no Remove: never an action that can't work.
+  const [support, setSupport] = useState<RemoveSupport>({ state: 'unknown' });
+  const removalRef = useRef(removal);
+  removalRef.current = removal;
+  const hasPlan = !!resource.data?.weeks.length;
+  useEffect(() => {
+    if (!hasPlan) return;
+    let live = true;
+    removalRef.current.preview().then(
+      (preview) => { if (live) setSupport(preview ? { state: 'ready', preview } : { state: 'unsupported' }); },
+      () => {},
+    );
+    return () => { live = false; };
+  }, [hasPlan, resource.fetchedAt]);
+  const remove = useCallback(async (): Promise<RemovalResult> => {
+    const result = await removalRef.current.remove();
+    // Removed in full, or nothing of Daash's was left: the plan the phone holds is gone. A partial removal keeps
+    // it, so the plan still shows what Garmin didn't take off and Remove is still there to try again.
+    if ((result.removed && !result.partial) || (!result.removed && result.reason === 'none')) {
+      await clearPlanCaches(db).catch(() => {});
+      setSupport({ state: 'unknown' });
+      planChanged();
+    }
+    return result;
+  }, [db]);
+  const unsupported = useCallback(() => setSupport({ state: 'unsupported' }), []);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [warned, setWarned] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -115,7 +153,8 @@ export function PlanProvider({ children, fetcher, weekFetcher }: { children: Rea
     clearPending: () => setPending(null),
     clearProposal: () => { setProposal(null); setWarned(false); },
     weekSlots,
-  }), [resource, base, proposal, warned, pending, move, weekSlots]);
+    removal: { support, remove, unsupported },
+  }), [resource, base, proposal, warned, pending, move, weekSlots, support, remove, unsupported]);
 
   return <PlanContext.Provider value={value}>{children}</PlanContext.Provider>;
 }

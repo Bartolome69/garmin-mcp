@@ -26,7 +26,9 @@ What is kept here, and why:
 
 The only writes to the watch are POST /app/api/v1/watch/ops, each one an
 operation the person confirmed on the app's confirm sheet, carrying only what
-it names. Everything else reads.
+it names, and POST /app/api/v1/plan/remove {"confirm": "remove"}, the plan
+removed after the app's destructive confirm (remove_plan for every Daash plan
+from today on). Everything else reads.
 
 Errors the app understands: 401 signed out (SessionBinding), 409 with
 code "reconnect_needed" when Garmin needs signing in again, a readable
@@ -2377,6 +2379,140 @@ def _save_prefs(change: Mapping[str, Any]) -> None:
         raise Refused("That's more than Daash keeps. Remove some first.")
 
 
+# -- removing the plan --------------------------------------------------------------------------
+#
+# GET /plan/remove says what Remove this plan would take off; POST /plan/remove {"confirm": "remove"} takes it off.
+# It is the MCP tool remove_plan, run for every plan Daash made that is still on the person's Garmin calendar
+# (sessions from today on unscheduled, their workouts deleted, past sessions kept), and the plan the app keeps
+# (native_plans) forgotten. Nothing else is touched: recorded runs never, and a session Daash didn't make (one
+# the runner added in Garmin Connect, a Garmin Coach plan: no Daash plan code in its name) never, so a calendar
+# with only those is "nothing Daash can remove", said, with nothing removed.
+
+REMOVE_CONFIRM = "remove"
+NOTHING_TO_REMOVE = "There's no plan from Daash to remove."
+NOT_FROM_DAASH = ("The sessions on your Garmin calendar weren't made by Daash, so Daash can't remove them. "
+                  "Change them in Garmin Connect.")
+# One removal at a time a person: a second tap while the first is still with Garmin is refused, not run twice.
+REMOVING_STALE = 300
+_REMOVING: dict[str, float] = BoundedDict(1000)
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def _coded(item: Mapping[str, Any]) -> str | None:
+    return training_plan.label_of(item.get("title") or item.get("workoutName"))
+
+
+async def removal_preview(today: date) -> dict[str, Any]:
+    """What Remove this plan would take off, read only: remove_plan's own read for each Daash plan code."""
+    person = _person()
+    stored = store.native_plan(person)
+    sessions, kept, days, codes = 0, 0, [], []
+    try:
+        items = await server_mod._plan_calendar(today, today + server_mod.PLAN_SCAN_AHEAD)
+        ahead = [i for i in items if str(i.get("date") or "")[:10] >= today.isoformat()]
+        labels = sorted({code for i in ahead if (code := _coded(i))})
+        if stored and stored.get("label") and stored["label"] not in labels:
+            labels.append(str(stored["label"]))
+        for label in labels:
+            # remove_plan's own read (the calendar months are the ones just read, from memory).
+            code, plan_sessions, going = await server_mod.plan_sessions_ahead(label)
+            if not going:
+                continue
+            codes.append(code)
+            sessions += len(going)
+            kept += len(plan_sessions) - len(going)
+            days += [str(i["date"])[:10] for i in going]
+    except (Reconnect, Refused, GarminFailed):
+        raise
+    except Exception as exc:  # noqa: BLE001 - Garmin's answer, typed for the app
+        _raise_for(exc)
+    # The stored plan's sessions from today on that aren't on Garmin yet (known there by day and name).
+    on_garmin = {(str(i.get("date"))[:10], app_mod._display(training_plan.strip_tag(str(i.get("title") or ""))))
+                 for i in ahead}
+    planned = sum(1 for s in _stored_sessions(person, stored) if s["date"] >= today
+                  and (s["date"].isoformat(), app_mod._display(s["title"])) not in on_garmin)
+    others = sum(1 for i in ahead if not _coded(i))
+    removable = bool(sessions or stored)
+    return {
+        "removable": removable,
+        "reason": None if removable else ("not_daash" if others else "none"),
+        "calendarSessions": sessions, "from": min(days) if days else None, "to": max(days) if days else None,
+        "plannedSessions": planned, "keptPast": kept, "notFromDaash": others,
+        "_labels": codes, "_stored": bool(stored),
+    }
+
+
+async def remove_plan(body: Mapping[str, Any], today: date) -> dict[str, Any]:
+    """Remove this plan, confirmed: every Daash plan from today on, and the plan the app keeps. Idempotent."""
+    if str(body.get("confirm") or "") != REMOVE_CONFIRM:
+        raise Refused("Confirm to remove the plan.")
+    person = _person()
+    started = _REMOVING.get(person)
+    if started and time.time() - started < REMOVING_STALE:
+        raise Refused("Daash is already removing your plan.", 409)
+    _REMOVING[person] = time.time()
+    try:
+        return await _remove(person, today)
+    finally:
+        _REMOVING.pop(person, None)
+
+
+async def _remove(person: str, today: date) -> dict[str, Any]:
+    found = await removal_preview(today)
+    shown = {k: v for k, v in found.items() if not k.startswith("_")}
+    if not found["removable"]:
+        return {**shown, "removed": False,
+                "message": NOT_FROM_DAASH if found["reason"] == "not_daash" else NOTHING_TO_REMOVE}
+    removed, failed_sessions, failed_workouts, stopped = 0, 0, 0, False
+    for label in found["_labels"]:
+        try:
+            gone = _checked(await server_mod.remove_plan(label, confirm=label))
+        except (GarminFailed, Reconnect):
+            if not removed:
+                raise  # nothing came off: the app's usual error, worth trying again
+            stopped = True
+            break
+        removed += int(gone.get("removed") or 0)
+        for f in gone.get("failed") or []:
+            if "workout_id" in f:
+                failed_workouts += 1
+            else:
+                failed_sessions += 1
+    if stopped:
+        failed_sessions = max(found["calendarSessions"] - removed, failed_sessions)
+    # The plan the app keeps goes only once Garmin's part is done, so a retry still finds what is left.
+    if found["_stored"] and not failed_sessions:
+        store.delete_native_plan(person)
+        prefs = store.native_prefs(person)
+        if prefs.get("edited"):
+            store.save_native_prefs(person, {k: v for k, v in prefs.items() if k != "edited"})
+    planned = found["plannedSessions"] if not failed_sessions else 0
+    partial = bool(failed_sessions or failed_workouts)
+    # Counts only: no plan name, no dates, nothing about the person's training.
+    app_mod._track("native_plan_removed", {k: v for k, v in {
+        "sessions": removed, "planned": planned, "partial": partial or None,
+        "failed": (failed_sessions + failed_workouts) or None}.items() if v is not None})
+    return {**shown, "removed": True, "partial": partial, "calendarSessions": removed, "plannedSessions": planned,
+            "failedSessions": failed_sessions, "failedWorkouts": failed_workouts,
+            "message": _removed_words(removed, planned, failed_sessions, failed_workouts)}
+
+
+def _removed_words(removed: int, planned: int, failed_sessions: int, failed_workouts: int) -> str:
+    if failed_sessions:
+        return (f"Garmin didn't remove {_plural(failed_sessions, 'session')} of {removed + failed_sessions}. "
+                "Try again to remove the rest.")
+    said = ["Plan removed."]
+    if removed:
+        said.append(f"{_plural(removed, 'session')} came off your Garmin calendar from today on.")
+    if failed_workouts:
+        said.append(f"{_plural(failed_workouts, 'workout')} stayed in your Garmin workout library.")
+    said.append("Your runs and past sessions stay.")
+    return " ".join(said)
+
+
 # -- routes ---------------------------------------------------------------------------------
 
 TODAY_HEADER = "x-daash-today"
@@ -2434,6 +2570,20 @@ async def api_plan_week(request: Request) -> Response:
 async def api_propose(request: Request) -> Response:
     body = await _body(request)
     return _json(await propose(body, _today(request), _coach_on(request, body)))
+
+
+@mcp.custom_route(V1 + "plan/remove", methods=["GET"])
+@app_mod._safe
+@_typed
+async def api_plan_remove_preview(request: Request) -> Response:
+    return _json({k: v for k, v in (await removal_preview(_today(request))).items() if not k.startswith("_")})
+
+
+@mcp.custom_route(V1 + "plan/remove", methods=["POST"])
+@app_mod._safe
+@_typed
+async def api_plan_remove(request: Request) -> Response:
+    return _json(await remove_plan(await _body(request), _today(request)))
 
 
 @mcp.custom_route(V1 + "watch/ops", methods=["POST"])

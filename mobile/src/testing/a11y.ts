@@ -105,6 +105,10 @@ export const accentButtons = (tree: unknown, _scheme?: 'dark') =>
  * ring. The source lint (scripts/check-colours.js) is the other half: the red tokens are
  * named only in ui/Button.
  */
+// A destructive action drawn as red words, not a fill, where the screen's one fill is already its primary (the Life
+// happened sheet's Remove this plan, the owner's answer 5): its own words may be red, nothing else.
+const RED_WORD_ACTIONS = ['Remove this plan', 'Removing…'];
+
 export function redMarks(tree: unknown, _scheme?: 'dark'): string[] {
   const red = new Set<unknown>([colors.dangerFill, colors.danger]);
   const out: string[] = [];
@@ -113,7 +117,8 @@ export function redMarks(tree: unknown, _scheme?: 'dark'): string[] {
     const s = (StyleSheet.flatten(n.props?.style) ?? {}) as Record<string, unknown>;
     const primary = s.backgroundColor === colors.dangerFill;
     const what = describeNode(n) || n.type;
-    if (red.has(s.color) || red.has(n.props?.color)) out.push(`red ${n.type === 'Text' ? 'words' : 'mark'}: ${what}`);
+    const action = n.type === 'Text' && RED_WORD_ACTIONS.includes(words(n).join(' ').trim());
+    if ((red.has(s.color) || red.has(n.props?.color)) && !action) out.push(`red ${n.type === 'Text' ? 'words' : 'mark'}: ${what}`);
     if (red.has(n.props?.tintColor) || red.has(s.tintColor)) out.push(`red icon: ${what}`);
     if (s.backgroundColor === colors.danger && holdsWords(n)) out.push(`red fill: ${what}`);
     const bordered = ['borderWidth', 'borderTopWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderRightWidth'].some((k) => Number(s[k]) > 0);

@@ -2833,6 +2833,7 @@ The owner answered the PR's open questions. Each change below supersedes what th
   assert the new rule (name or initial, inside its segment, spoken name and weeks).
 - **Plan · Week's link reads *"Change this plan"*** (answer 5). Remove is hidden until the app has a remove-plan endpoint (a
   separate small PR, "Remove plan endpoint", which also brings Remove back in the app); the link opens Life happened as before.
+  With that endpoint (see "Remove this plan" below) the link reads *"Change or remove this plan"* when the server has it.
 - **No "Usual run time"** (answer 6). The native app never built the mockup's row (it was for the crew page, and Crew is removed);
   it is dropped for now, not designed. It can come back with post-run notifications. The server's PWA endpoint
   (`POST /app/api/you/times`) is untouched.
@@ -2879,3 +2880,38 @@ everyone, with nothing to buy. The rule for the removal: nothing may lock for an
 - **Not Plus, so kept:** the Coach pilot's own daily message cap on the server (`CHAT_DAILY_MESSAGE_CAP`, default 500, a cost guard for the pilot's people,
   answered as an ordinary failed send since the restyle), and Web Push subscriptions (`push_subs`, notifications, not billing).
 - `docs/billing-readiness.md` is marked superseded; OPEN_QUESTIONS 14 is answered.
+
+## Remove this plan (the owner's answer 5, its own PR)
+
+- **One route, two methods, as the web app's own remove.** `GET /app/api/v1/plan/remove` says what would go; `POST` with
+  `{"confirm": "remove"}` removes it (the house style of the native writes: POST with a confirm, like the web app's
+  `POST /app/api/plan/remove` and `remove_plan`'s own `confirm`). The removal is `remove_plan` itself, run for every Daash plan
+  code on the calendar from today on, so the native app, the web app and a chat remove exactly the same things: sessions from
+  today on and their workouts; never a past session, a recorded run or a session Daash didn't make. The plan the app keeps
+  (`native_plans`) goes with it, and only once Garmin's part is whole.
+- **Every Daash plan, not only the one shown.** The block running now and a block planned after it (and the app's own plan,
+  even when a newer plan from a chat leads) all go, as the web app's remove does: removing only the plan shown would leave Plan
+  showing the next one, not the no-plan state the runner asked for. The confirm counts them all.
+- **A plan Daash didn't make is never removed.** What the app calls a Garmin-led plan today is a Daash-labelled block read from
+  the calendar (made in a chat), and Daash can remove it. A genuine Garmin Coach calendar (no Daash plan code) makes no plan in the
+  app, and Remove answers it honestly: `reason: "not_daash"`, nothing removed, *"Change them in Garmin Connect."* The sheet says the
+  same instead of offering Remove.
+- **Partial failures as remove_plan has them.** Sessions Garmin refused stay on the calendar and are counted (asking again takes
+  them); workouts left in the library after their dates came off are counted too (remove_plan can't find them again). The app
+  says *"Not all of the plan was removed"* with Try again, and keeps drawing the plan.
+- **App: feature-detected, never a broken action.** The plan screen asks `GET /plan/remove` whenever the plan was fetched; the
+  link reads *"Change or remove this plan"* only when the answer says the plan can be removed. An older server's 404, a preview
+  that fails (offline, Garmin busy) or a plan Daash didn't make keep *"Change this plan"* and no Remove. A 404 at the POST (the
+  route went away) says *"This server can't remove plans yet."* and stops offering it.
+- **Where Remove lives.** At the foot of the Life happened sheet the link opens, as red words (*"Remove this plan"*), not a red
+  fill: the sheet's one fill stays its primary (*"See the new week"*). Red is allowed there because it is destructive; the token
+  lint's destructive labels and the matrix's red check name it (and the confirm's *"Remove plan"*).
+- **The system's destructive confirm.** `Alert.alert` with *"Keep plan"* (cancel) and *"Remove plan"* (destructive), its message
+  built from the preview's numbers: what comes off the Garmin calendar and between which days, the planned sessions not on the
+  watch yet, what stays (recorded runs, past sessions, sessions Daash didn't make) and *"This can't be undone."* The web build has
+  no system alert (react-native-web's `Alert` does nothing), so there the same words and buttons are drawn over the screen
+  (`ui/ConfirmDialog.tsx`, one description for both); the PR's screenshots show that web stand-in.
+- **After a removal.** The phone's copies of the plan (`plan:*`, its held weeks, `today:*`, `progress:*`) are deleted, Plan and
+  Today fetch again (`planChanged`), the sheet closes and *"Plan removed. Your recorded runs stay."* is announced; Plan shows
+  *"No plan yet"*. Fixture mode removes the sample plan for the session (`?removeold=1`, `?removegarmin=1`, `?removefail=1`,
+  `?removepartial=1` and `?removeoffline=1` are the browser checks' switches; real data never reads them).

@@ -4,6 +4,7 @@ import { sampleData } from '../../data/sample';
 import { localToday } from '../../data/today';
 import { sampleWeekReply, samplePlanVM } from '../sample/planVM';
 import type { PlanVM } from './model';
+import { sampleIsRemoved } from './sampleRemoval';
 import type { WeekFetcher } from './useWeeks';
 
 /**
@@ -15,10 +16,16 @@ import type { WeekFetcher } from './useWeeks';
  */
 export function planSource(coach: boolean): () => Promise<PlanVM> {
   return async () => {
-    if (sampleData()) return samplePlanVM(localToday(), coach);
+    if (sampleData()) return sampleIsRemoved() ? noPlanVM(localToday()) : samplePlanVM(localToday(), coach);
     // Everything is free: the server sends everyone the same full plan, so there is nothing to ask for beyond the Coach.
     return getJson<PlanVM>(`/app/api/v1/plan${coach ? '?coach=1' : ''}`);
   };
+}
+
+/** The sample runner after Remove this plan (fixture mode): no weeks, so Plan shows its no-plan state. */
+function noPlanVM(today: string): PlanVM {
+  return { today, currentWeek: today, weeks: [], block: null, basis: null, plan: null,
+    trends: { load: { weeks: [], caption: '', warning: null }, prediction: null, trend: null } };
 }
 
 /** A week asked for gives up after this long, so a skeleton is never held for the client's default 15 seconds a try. */
@@ -40,7 +47,10 @@ export function weekSource(coach: boolean): WeekFetcher {
       if (query.get('weekoffline')) throw new Offline();
       if (query.get('weekold')) throw new ApiError('Not found', 404, false);
       if (query.get('weekfail')) throw new ApiError(SERVER_TROUBLE, 500, true);
-      return sampleWeekReply(localToday(), coach, start, count);
+      const reply = sampleWeekReply(localToday(), coach, start, count);
+      // After Remove this plan every week is outside the (now absent) plan, as the server's would be.
+      if (sampleIsRemoved()) return { ...reply, weeks: reply.weeks.map((w) => ({ ...w, days: [], summary: '', status: 'outside_plan' as const })) };
+      return reply;
     }
     const q = `start=${start}&count=${count}${coach ? '&coach=1' : ''}`;
     return getJson(`/app/api/v1/plan/week?${q}`, { timeoutMs: WEEK_TIMEOUT_MS, tries: 2 });

@@ -210,7 +210,16 @@ export function ConfirmSheet({ p, connection, onConfirm, onBack, problem = null 
 }
 
 /** Life happened: what changed, and since when. Nothing changes until you confirm. */
-export function LifeSheet({ today, busy, onSee }: { today: string; busy: boolean; onSee: (reason: Reason, since: string) => void }) {
+export function LifeSheet({ today, busy, onSee, onRemove, removing = false, removeNote = null, brand = true }: {
+  today: string; busy: boolean; onSee: (reason: Reason, since: string) => void;
+  /** Remove this plan (destructive, after a confirm): only when the server can remove the plan. */
+  onRemove?: () => void;
+  removing?: boolean;
+  /** Why the plan can't be removed here (a plan Daash didn't make), said instead of the action. */
+  removeNote?: string | null;
+  /** false while a confirm is open over the sheet: its primary loses its fill. */
+  brand?: boolean;
+}) {
   const { colors, derived } = useTheme();
   const [reason, setReason] = useState<Reason>('unwell');
   const [since, setSince] = useState(today);
@@ -265,8 +274,25 @@ export function LifeSheet({ today, busy, onSee }: { today: string; busy: boolean
           )}
         </View>
       </View>
-      <Button label={busy ? 'Working it out…' : 'See the new week'} kind="primary" disabled={busy} onPress={() => onSee(reason, since)} />
+      <Button label={busy ? 'Working it out…' : 'See the new week'} kind="primary" brand={brand} disabled={busy || removing} onPress={() => onSee(reason, since)} />
       <Text variant="t12" tone="muted">{MEDICAL}</Text>
+      {onRemove ? <RemovePlanRow onPress={onRemove} removing={removing} /> : null}
+      {removeNote ? <Text testID="remove-note" variant="t12" tone="muted">{removeNote}</Text> : null}
+    </View>
+  );
+}
+
+/** Remove this plan: red words (destructive, the one place on the sheet), no fill: the sheet's one fill is its primary. */
+function RemovePlanRow({ onPress, removing }: { onPress: () => void; removing: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 4 }}>
+      <Pressable testID="plan-remove" accessibilityRole="button" accessibilityLabel="Remove this plan"
+        accessibilityHint="Asks first. Your recorded runs stay." accessibilityState={removing ? { disabled: true, busy: true } : undefined}
+        disabled={removing} onPress={onPress}
+        style={({ pressed }) => ({ minHeight: MIN_TOUCH, justifyContent: 'center', alignSelf: 'flex-start', opacity: removing ? 0.4 : pressed ? 0.6 : 1 })}>
+        <Text variant="t15" weight="semibold" tone="danger">{removing ? 'Removing…' : 'Remove this plan'}</Text>
+      </Pressable>
     </View>
   );
 }
