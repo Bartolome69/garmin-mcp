@@ -17,9 +17,7 @@ import { MEDICAL } from '../watch/proposals';
 import { NOTIFICATION_KINDS, type NotificationKind, type NotificationPrefs } from './notifications';
 import { READABLE } from '../../ui/Screen';
 import { SectionLabel } from '../../ui/SectionLabel';
-import { localToday } from '../../data/today';
-import { useConnections } from '../connections/ConnectionsProvider';
-import { Row, RowsCard, TrainingRows } from '../connections/YouView';
+import { Row, RowsCard } from '../connections/YouView';
 
 export const INDEPENDENT = 'Daash is independent and not endorsed by any watch maker.';
 export const APP_VERSION = `Daash ${Constants.expoConfig?.version ?? ''}`.trim();
@@ -165,17 +163,6 @@ export function HelpView({ actions }: { actions: { trouble: () => void; see: () 
       <Text testID="help-medical" variant="t12" tone="muted">{MEDICAL}</Text>
       <Text variant="t12" tone="muted">{APP_VERSION}</Text>
       <Text variant="t12" tone="muted">{INDEPENDENT}</Text>
-    </Page>
-  );
-}
-
-/** Units, the week and heart rate zones: read from Garmin, not set here. */
-export function TrainingView() {
-  const vm = useConnections().vm;
-  return (
-    <Page testID="training">
-      <TrainingRows training={vm?.training} today={localToday()} />
-      <Text variant="t12" tone="muted">Change units and zones in Garmin Connect; Daash picks them up at the next sync.</Text>
     </Page>
   );
 }

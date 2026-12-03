@@ -2829,3 +2829,6 @@ The owner answered the PR's open questions. Each change below supersedes what th
 - **No "Usual run time"** (answer 6). The native app never built the mockup's row (it was for the crew page, and Crew is removed);
   it is dropped for now, not designed. It can come back with post-run notifications. The server's PWA endpoint
   (`POST /app/api/you/times`) is untouched.
+- **No separate Training page** (answer 7). `TrainingView` and its stack screen are removed; Training stays inline on You. The
+  `/you/training` route remains only so an old deep link still lands: it dismisses to You (the stack's anchor, so You is not stacked
+  on You). Its matrix case is *"Training redirects to You"* (the *"Units and zones"* files are gone); `settings.test.tsx` checks it.

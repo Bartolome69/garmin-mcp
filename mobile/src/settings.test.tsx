@@ -108,6 +108,14 @@ describe('You lists every setting', () => {
     expect(screen.getAllByText('Daash is independent and not endorsed by any watch maker.').length).toBeGreaterThan(0);
   });
 
+  it('there is no separate Training page: an old /you/training link lands on You, with Training inline', async () => {
+    await open('Training redirects to You');
+    expect(await screen.findByTestId('you')).toBeTruthy();
+    expect(screen.getByTestId('you-training')).toBeTruthy();
+    expect(screen.queryByTestId('training')).toBeNull();
+    expect(screen).toHavePathname('/you');
+  });
+
   it('Activities lists runs that open their post-run screen', async () => {
     await open('Activities');
     await fireEvent.press(screen.getByTestId(`activity-${SAMPLE_IDS.runWed}`));

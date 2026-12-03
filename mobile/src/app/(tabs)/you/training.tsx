@@ -1,8 +1,11 @@
-// SKETCH: You-ios (Training) — units, week start, heart rate zones and the goal race are the
-// runner's own, read from Garmin by the server (TODO(server): GET /app/api/v1/profile). Until then
-// the rows say where each comes from, never the board's sample values.
-import { TrainingView } from '../../../features/settings/SettingsViews';
+// The old Training settings page (units, week start, zones, threshold pace) is gone: those rows are on You itself (the owner's
+// answer, 3 Dec). The route stays so an old deep link to /you/training still lands somewhere: it goes back to You, the
+// stack's anchor (dismissTo, not a replace, so You is not stacked on top of You).
+import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
 
 export default function YouTraining() {
-  return <TrainingView />;
+  const router = useRouter();
+  useEffect(() => { router.dismissTo('/you'); }, [router]);
+  return null;
 }

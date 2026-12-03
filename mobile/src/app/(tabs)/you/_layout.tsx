@@ -36,7 +36,6 @@ export default function YouLayout() {
         <Stack.Screen name="memory-clear" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
         <Stack.Screen name="activities" options={{ title: 'Activities', headerBackTitle: 'You' }} />
         <Stack.Screen name="run/[id]" options={{ title: 'Run', headerBackTitle: 'Activities' }} />
-        <Stack.Screen name="training" options={{ title: 'Units and zones', headerBackTitle: 'You' }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifications', headerBackTitle: 'You' }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy', headerBackTitle: 'You' }} />
         <Stack.Screen name="help" options={{ title: 'Help', headerBackTitle: 'You' }} />

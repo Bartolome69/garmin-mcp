@@ -195,7 +195,8 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Widgets setup', route: '(tabs)/you/widgets', url: '/you/widgets', id: 'widgets' },
   { name: 'Activities', route: '(tabs)/you/activities', url: '/you/activities', id: 'activities' },
   { name: 'Post-run (You)', route: '(tabs)/you/run/[id]', url: `/you/run/${SAMPLE_IDS.runTue}`, id: 'run', primary: 'accent', primaryWithCoach: true },
-  { name: 'Units and zones', route: '(tabs)/you/training', url: '/you/training', id: 'training' },
+  // The old Training page's route: it redirects to You (an old deep link still lands; the owner's answer, 3 Dec).
+  { name: 'Training redirects to You', route: '(tabs)/you/training', url: '/you/training', id: 'you' },
   { name: 'Notifications', route: '(tabs)/you/notifications', url: '/you/notifications', id: 'notifications' },
   { name: 'Privacy', route: '(tabs)/you/privacy', url: '/you/privacy', id: 'privacy' },
   { name: 'Help', route: '(tabs)/you/help', url: '/you/help', id: 'help' },
