@@ -97,6 +97,14 @@ PRICES = {
 }
 
 
+def length_bucket(chars: int) -> str:
+    """How long a message was, as a bucket: the length of what someone wrote is all that is sent."""
+    for limit, name in ((20, "xs"), (60, "s"), (160, "m"), (400, "l")):
+        if chars <= limit:
+            return name
+    return "xl"
+
+
 def _int(name: str, default: int) -> int:
     try:
         return int(os.environ.get(name, "").strip() or default)
@@ -144,6 +152,8 @@ def env() -> dict[str, Any]:
     }
 
 
+# What a thumbs-down can say was wrong, at most.
+REASON_MAX = 1000
 # How long a proposed change can wait for Confirm: after a day the plan may have moved on.
 ACTION_TTL = 24 * 3600
 STARTERS = (
@@ -1595,6 +1605,8 @@ class Turn:
         self.guard = reply_guard.StreamGuard(lambda: frozenset(self.proposed_tools))
         self.assistant_id: int | None = None
         self.closed = False
+        # Where the message came from (ios, android, pwa), for the Coach and app baseline (Dec 5).
+        self.platform: str | None = None
         self.queue: asyncio.Queue[bytes | None] = asyncio.Queue()
 
     def left(self) -> float:
@@ -1648,6 +1660,15 @@ class Turn:
         _track("chat_response", {"latency_ms": latency, "input_tokens": total_in, "output_tokens": self.output_tokens,
                                  "est_cost_usd": cost, "model": self.cfg["model"], "provider": self.cfg["provider"],
                                  "status": status, "tool_calls": self.tool_calls})
+        # The Coach and app baseline (Dec 5): numbers and known words only, never what was said or answered.
+        lang = store.language_of(self.user_token)
+        _track("coach_message_sent", {
+            "length_bucket": length_bucket(len(self.text)),
+            "source": "ask" if self.ask else "starter" if self.starter else "typed",
+            "platform": self.platform, "lang": lang})
+        _track("coach_reply_shown", {
+            "latency_ms": latency, "input_tokens": total_in, "output_tokens": self.output_tokens,
+            "error": status != "done", "status": status, "platform": self.platform, "lang": lang})
 
     async def run(self) -> None:
         try:
@@ -2335,6 +2356,8 @@ async def api_chat_send(request: Request) -> Response:
     start_of_day = int(datetime.now(clock.zone() or LONDON).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
     if store.chat_sent_since(person, start_of_day) >= cfg["daily_cap"]:
         _track("chat_cap_reached", {"cap": cfg["daily_cap"]})
+        _track("coach_capped", {"cap": cfg["daily_cap"], "platform": app_routes._platform(request),
+                                "lang": store.language_of(token)})
         return app_routes._json({"error": f"That's today's limit of {cfg['daily_cap']} messages. "
                                           "It resets at midnight.", "code": "cap"}, 429)
     busy = _take_turn(person, cfg)
@@ -2347,6 +2370,7 @@ async def api_chat_send(request: Request) -> Response:
         where = str(body.get("where") or "")
         ask = {"where": where if WHERE.fullmatch(where) else None, "context": ask_context(body.get("context"))}
     turn = Turn(token, person, text, starter, ask)
+    turn.platform = app_routes._platform(request)
     return StreamingResponse(_stream(turn), media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no",
                                       "X-Daash-Build": app_routes.APP_BUILD})
@@ -2441,6 +2465,16 @@ async def api_chat_feedback(request: Request) -> Response:
     if value is None or not store.chat_feedback(message_id, person, value):
         return app_routes._json({"error": "That message isn't there."}, 404)
     _track("chat_feedback", {"value": "up" if value > 0 else "down"})
+    # A thumbs-down can say what was wrong (Dec 5): kept against that reply, emailed to support, and
+    # PostHog hears only that feedback was sent. Sent again, it replaces the earlier words.
+    reason = str(body.get("reason") or "").strip()[:REASON_MAX]
+    if reason and value < 0:
+        token, _ = gate
+        platform = app_routes._platform(request)
+        saved = store.add_feedback(person, "coach_reply", reason, platform=platform,
+                                   app_version=app_routes._app_version(request), screen="coach", message_id=message_id)
+        await asyncio.to_thread(app_routes.deliver_feedback, saved, None)
+        _track("feedback_sent", {"type": "coach_reply", "platform": platform, "lang": store.language_of(token)})
     return app_routes._json({"ok": True})
 
 

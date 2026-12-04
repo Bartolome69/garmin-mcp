@@ -113,6 +113,28 @@ CREATE TABLE IF NOT EXISTS plans_made (
 );
 """
 
+# What people tell us from the app (Dec 5): the Send feedback form (type, text, whether we may
+# reply) and a thumbs-down reason on a Coach reply (kind 'coach_reply', linked to the reply's id).
+# The text is encrypted like a chat message. No Garmin data goes in; `screen` and `app_version`
+# are short words. One reason per reply (message_id is unique where it is set).
+FEEDBACK_SCHEMA = """
+CREATE TABLE IF NOT EXISTS feedback (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    person      TEXT NOT NULL,
+    kind        TEXT NOT NULL,
+    text_enc    BLOB NOT NULL,
+    contact_ok  INTEGER NOT NULL DEFAULT 0,
+    platform    TEXT,
+    app_version TEXT,
+    screen      TEXT,
+    message_id  INTEGER,
+    emailed_at  INTEGER,
+    created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS feedback_person ON feedback (person, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS feedback_reply ON feedback (message_id) WHERE message_id IS NOT NULL;
+"""
+
 # Bart's friends using Daash, named from a chat (garmin_official's friends
 # actions): their PostHog profile is marked friend, so a cohort of them fills
 # itself. Fingerprints only, the way sign-in recognises a returning person,
@@ -551,6 +573,7 @@ def _connect() -> sqlite3.Connection:
     conn.executescript(NATIVE_SCHEMA)
     conn.executescript(HEARD_SCHEMA)
     conn.executescript(WELCOME_SCHEMA)
+    conn.executescript(FEEDBACK_SCHEMA)
     for statement in MIGRATIONS:
         try:
             conn.execute(statement)
@@ -2628,6 +2651,54 @@ def chat_feedback(message_id: int, person: str, value: int) -> bool:
                             (value, message_id, person)).rowcount > 0
 
 
+FEEDBACK_TYPES = ("app", "coach", "bug", "idea", "coach_reply")
+
+
+def add_feedback(person: str, kind: str, text: str, *, contact_ok: bool = False, platform: str | None = None,
+                 app_version: str | None = None, screen: str | None = None, message_id: int | None = None,
+                 now: float | None = None) -> int:
+    """Keep one piece of feedback and return its id. A thumbs-down reason (message_id) replaces the one
+    already kept for that reply, so sending it again edits it."""
+    blob = _cipher().encrypt(text.encode())
+    at = int(now if now is not None else time.time())
+    with _connect() as conn:
+        if message_id is not None:
+            row = conn.execute("SELECT id FROM feedback WHERE message_id = ?", (message_id,)).fetchone()
+            if row:
+                conn.execute("UPDATE feedback SET text_enc = ?, platform = ?, app_version = ?, emailed_at = NULL "
+                             "WHERE id = ?", (blob, platform, app_version, row[0]))
+                return row[0]
+        return conn.execute(
+            "INSERT INTO feedback (person, kind, text_enc, contact_ok, platform, app_version, screen, message_id, "
+            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (person, kind, blob, 1 if contact_ok else 0, platform, app_version, screen, message_id, at)).lastrowid
+
+
+def feedback_sent_since(person: str, since: int) -> int:
+    with _connect() as conn:
+        return conn.execute("SELECT COUNT(*) FROM feedback WHERE person = ? AND created_at >= ? AND message_id IS NULL",
+                            (person, since)).fetchone()[0]
+
+
+def get_feedback(feedback_id: int) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT id, person, kind, text_enc, contact_ok, platform, app_version, screen, message_id, "
+                           "created_at FROM feedback WHERE id = ?", (feedback_id,)).fetchone()
+    if not row:
+        return None
+    try:
+        text = _cipher().decrypt(row[3]).decode()
+    except InvalidToken:
+        text = ""
+    return {"id": row[0], "person": row[1], "kind": row[2], "text": text, "contact_ok": bool(row[4]),
+            "platform": row[5], "app_version": row[6], "screen": row[7], "message_id": row[8], "created_at": row[9]}
+
+
+def mark_feedback_emailed(feedback_id: int, now: float | None = None) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE feedback SET emailed_at = ? WHERE id = ?", (int(now if now is not None else time.time()), feedback_id))
+
+
 def forget_chat(*people: str | None) -> None:
     """Everything the chat pilot kept for someone, when they delete their account."""
     people_ = [p for p in people if p]
@@ -2637,6 +2708,7 @@ def forget_chat(*people: str | None) -> None:
     with _connect() as conn:
         conn.execute(f"DELETE FROM chat_messages WHERE person IN ({marks})", people_)
         conn.execute(f"DELETE FROM chat_threads WHERE person IN ({marks})", people_)
+        conn.execute(f"DELETE FROM feedback WHERE person IN ({marks})", people_)
 
 
 # -- the native app (native.py) -------------------------------------------------

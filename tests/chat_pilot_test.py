@@ -1163,6 +1163,10 @@ def main() -> int:
           "!" not in r.json()["error"] and not re.search(r"\bAI\b", r.json()["error"]) and r.json()["error"][0].isupper())
     check("hitting the cap is counted, as a number only", posted("chat_cap_reached")[-1]["properties"].get("cap")
           == int(os.environ["CHAT_DAILY_MESSAGE_CAP"]))
+    capped = posted("coach_capped")[-1]["properties"]
+    check("coach_capped says the cap, the platform and the language, and nothing else",
+          capped.get("cap") == int(os.environ["CHAT_DAILY_MESSAGE_CAP"]) and capped.get("platform") == "pwa"
+          and capped.get("lang") == "en" and not ({"text", "message"} & set(capped)), str(capped))
     os.environ.pop("CHAT_DAILY_MESSAGE_CAP")
     check("the cap defaults to 30 a day", chat_pilot.env()["daily_cap"] == 30)
     os.environ["CHAT_DAILY_MESSAGE_CAP"] = "250"
@@ -1177,6 +1181,7 @@ def main() -> int:
     check("thumbs down is kept", r.status_code == 200 and any(
         m.get("feedback") == "down" for m in client.get("/app/api/chat", headers=bart).json()["messages"]))
     check("chat_feedback is counted", posted("chat_feedback")[-1]["properties"].get("value") == "down")
+    coach_feedback_checks(client, bart, answer["id"])
     check("nothing personal goes to PostHog: no message text on any chat event",
           not any("Four runs" in json.dumps(e) or "Delete old tempo" in json.dumps(e) for e in SENT))
     with store._connect() as conn:
@@ -1199,6 +1204,104 @@ def main() -> int:
         return 1
     print("all checks passed")
     return 0
+
+
+def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None:
+    """The Coach and app baseline (Dec 5): its events, the feedback form, the thumbs-down reason."""
+    # -- the events a send and a reply make ------------------------------------------------------
+    sent = posted("coach_message_sent")
+    shown = posted("coach_reply_shown")
+    check("every reply makes coach_message_sent and coach_reply_shown", bool(sent) and bool(shown))
+    p = sent[-1]["properties"]
+    check("coach_message_sent has a length bucket, a source, a platform and a language, and no words",
+          p.get("length_bucket") in ("xs", "s", "m", "l", "xl") and p.get("source") in ("typed", "ask", "starter")
+          and p.get("platform") == "pwa" and p.get("lang") == "en" and not ({"text", "message", "content"} & set(p)), str(p))
+    q = shown[-1]["properties"]
+    check("coach_reply_shown has latency, tokens in and out, and whether it failed",
+          isinstance(q.get("latency_ms"), int) and "input_tokens" in q and "output_tokens" in q
+          and isinstance(q.get("error"), bool) and q.get("platform") == "pwa", str(q))
+    check("a reply that was cut off says error true", any(e["properties"].get("error") is True for e in shown))
+    check("the buckets", [chat_pilot.length_bucket(n) for n in (1, 20, 21, 60, 61, 160, 161, 400, 401)]
+          == ["xs", "xs", "s", "s", "m", "m", "l", "l", "xl"])
+    use_script([{"text": "Fine."}])
+    ios = {**bart, "X-Daash-Platform": "ios", "X-Daash-Layout": "native", "X-Daash-App-Version": "1.4.0"}
+    client.post("/app/api/chat/send", headers=ios, json={"text": "A message sent from the iPhone app"})
+    check("the native app's header makes the platform ios", posted("coach_message_sent")[-1]["properties"].get("platform") == "ios")
+    check("no event carries what was typed or answered", not any("sent from the iPhone" in json.dumps(e) for e in SENT))
+
+    # -- coach_opened and app_opened -------------------------------------------------------------
+    r = client.post("/app/api/event", headers=ios, json={"name": "coach_opened", "properties": {"entry": "today"}})
+    o = posted("coach_opened")[-1]["properties"]
+    check("coach_opened says where it was opened from, the platform and the language",
+          r.status_code == 200 and o.get("entry") == "today" and o.get("platform") == "ios" and o.get("lang") == "en", str(o))
+    client.post("/app/api/event", headers=bart, json={"name": "coach_opened", "properties": {"entry": "a message I typed"}})
+    check("an entry that is not a known word is dropped, not kept",
+          "entry" not in posted("coach_opened")[-1]["properties"], str(posted("coach_opened")[-1]["properties"]))
+    client.post("/app/api/event", headers=ios, json={"name": "app_opened", "properties": {"source": "native"}})
+    a = posted("app_opened")[-1]["properties"]
+    check("app_opened from the native app says source native and the platform", a.get("source") == "native" and a.get("platform") == "ios", str(a))
+    client.post("/app/api/event", headers=bart, json={"name": "app_opened", "properties": {"source": "pwa", "standalone": True}})
+    check("and from the web app says pwa", posted("app_opened")[-1]["properties"].get("platform") == "pwa")
+
+    # -- Send feedback ---------------------------------------------------------------------------
+    from garmin_mcp import support_mail
+
+    mails: list[dict] = []
+    real_send = support_mail.send_feedback
+    support_mail.send_feedback = lambda subject, text, reply_to=None: mails.append(
+        {"subject": subject, "text": text, "reply_to": reply_to}) or True
+    try:
+        r = client.post("/app/api/feedback", json={"type": "idea", "text": "hello"})
+        check("feedback needs sign-in", r.status_code == 401, str(r.status_code))
+        r = client.post("/app/api/feedback", headers=ios, json={"type": "nonsense", "text": "x"})
+        check("an unknown type is refused", r.status_code == 400)
+        r = client.post("/app/api/feedback", headers=ios, json={"type": "app", "text": "   "})
+        check("empty words are refused", r.status_code == 400)
+        r = client.post("/app/api/feedback", headers=ios, json={
+            "type": "bug", "text": "The Plan tab froze when I moved Thursday", "contact_ok": False,
+            "screen": "plan", "app_version": "1.4.0"})
+        check("feedback is kept and emailed to support, with the type, platform, version and screen",
+              r.status_code == 200 and len(mails) == 1 and "bug" in mails[0]["subject"] and "ios" in mails[0]["subject"]
+              and "froze when I moved Thursday" in mails[0]["text"] and "Screen: plan" in mails[0]["text"]
+              and "App version: 1.4.0" in mails[0]["text"], str(mails))
+        check("without OK to contact me there is no reply-to, and the email says not to write back",
+              mails[0]["reply_to"] is None and "don't write back" in mails[0]["text"])
+        f = posted("feedback_sent")[-1]["properties"]
+        check("PostHog hears only the type, the platform and the language, never the words",
+              f.get("type") == "bug" and f.get("platform") == "ios" and f.get("lang") == "en"
+              and not any("froze when I moved" in json.dumps(e) for e in SENT), str(f))
+        r = client.post("/app/api/feedback", headers=bart, json={"type": "coach", "text": "Great answers", "contact_ok": True})
+        check("with OK to contact me the person's address is the reply-to",
+              r.status_code == 200 and mails[-1]["reply_to"] == "bart@example.com" and "Reply to: bart@example.com" in mails[-1]["text"],
+              str(mails[-1]))
+        with store._connect() as conn:
+            raw = conn.execute("SELECT text_enc FROM feedback WHERE kind = 'bug'").fetchone()[0]
+        check("feedback is encrypted at rest", b"froze when I moved" not in raw)
+        for i in range(3):
+            client.post("/app/api/feedback", headers=ios, json={"type": "app", "text": f"more {i}"})
+        r = client.post("/app/api/feedback", headers=ios, json={"type": "app", "text": "one too many"})
+        check("five feedback messages a day, then a kind 429", r.status_code == 429 and "Thank you" in r.json()["error"], r.text)
+
+        # -- a thumbs-down reason ----------------------------------------------------------------
+        before = len(mails)
+        r = client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "down", "reason": "It ignored my knee"})
+        check("a thumbs-down reason is kept against the reply and emailed",
+              r.status_code == 200 and len(mails) == before + 1 and "ignored my knee" in mails[-1]["text"]
+              and "Coach reply" in mails[-1]["subject"] and mails[-1]["reply_to"] is None, str(mails[-1:]))
+        with store._connect() as conn:
+            rows = conn.execute("SELECT message_id, kind FROM feedback WHERE kind = 'coach_reply'").fetchall()
+        check("linked to that reply's id, once", rows == [(reply_id, "coach_reply")], str(rows))
+        client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "down", "reason": "Actually, wrong pace"})
+        with store._connect() as conn:
+            n = conn.execute("SELECT COUNT(*) FROM feedback WHERE kind = 'coach_reply'").fetchone()[0]
+        check("sending it again replaces it, not adds", n == 1, str(n))
+        r = client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "up", "reason": "ignored"})
+        check("a reason with a thumbs-up is not kept", len(mails) == before + 2 and r.status_code == 200)
+        check("the thumbs-down reason is counted as feedback_sent, type coach_reply, with no words",
+              posted("feedback_sent")[-1]["properties"].get("type") == "coach_reply"
+              and not any("ignored my knee" in json.dumps(e) or "wrong pace" in json.dumps(e) for e in SENT))
+    finally:
+        support_mail.send_feedback = real_send
 
 
 def SENT_KINDS(event: str) -> list[dict]:  # noqa: N802 - read as a constant-ish helper in checks
