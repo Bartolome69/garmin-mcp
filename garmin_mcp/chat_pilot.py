@@ -1,10 +1,19 @@
-"""The in-app chat pilot: a private, flag-gated chat view in the companion app.
+"""The in-app coach (chat): a chat view in the companion app, for every signed-in person.
 
-A deliberate, temporary exception to "the app makes no model calls" (APP.md),
-for the people listed in CHAT_PILOT_USER_IDS only (Bart), to see whether a
-chat view is worth having before any iPhone work. Off for everyone
-else: no Chat tab, and every chat route answers the same 404 an unknown app
-route does. With the variable unset it is off for everyone.
+A deliberate exception to "the app makes no model calls" (APP.md). It began as a
+pilot for the people listed in CHAT_PILOT_USER_IDS; since Dec 4 it is on for
+everyone signed in (never for a self-hosted "local" runner). CHAT_PILOT_OPEN=0
+is the kill switch: it takes the coach back to the allowlist only, without a
+code change, and with CHAT_PILOT_USER_IDS also unset it is off for everyone.
+Off for someone: no Chat tab, and every chat route answers the same 404 an
+unknown app route does.
+
+What keeps an open coach's cost and memory bounded (all from the environment, see env()):
+a daily cap on messages per person (CHAT_DAILY_MESSAGE_CAP, counted from the
+chat_messages rows, so nothing per person is held in memory), one reply in
+flight per person and a ceiling on replies in flight for the whole server
+(CHAT_MAX_CONCURRENT_TURNS), and per reply a cap on tool calls, output tokens
+and total tokens.
 
 How it fits what's already here:
 
@@ -49,6 +58,7 @@ from . import clock
 from . import coach_review, crews, reply_guard
 from . import server as server_mod
 from . import store
+from .bounded import BoundedDict
 from .domain import plan_frame
 from .domain import workout as workout_rules
 from .formatting import parse_date
@@ -116,7 +126,10 @@ def env() -> dict[str, Any]:
         "base_url": (os.environ.get("CHAT_BASE_URL", "").strip() or DEFAULT_BASE[provider]).rstrip("/"),
         # Claude only: how hard it thinks. "low" keeps a chat reply cheap and quick; "" sends none.
         "effort": os.environ.get("CHAT_EFFORT", "low").strip(),
-        "daily_cap": _int("CHAT_DAILY_MESSAGE_CAP", 500),
+        # Messages a person can send in a day. 500 suited one pilot; open to everyone it is 30 (Dec 4).
+        "daily_cap": _int("CHAT_DAILY_MESSAGE_CAP", 30),
+        # Replies being written at once, across everyone: past it a send is turned away, not queued.
+        "max_turns": max(1, _int("CHAT_MAX_CONCURRENT_TURNS", 24)),
         "context_messages": _int("CHAT_CONTEXT_MESSAGES", 20),
         "max_tool_calls": _int("CHAT_MAX_TOOL_CALLS", 8),
         "max_output_tokens": _int("CHAT_MAX_OUTPUT_TOKENS", 1024),
@@ -144,21 +157,36 @@ STARTERS = (
 
 # -- the flag --------------------------------------------------------------------
 
+OFF_WORDS = ("0", "false", "no", "off")
+
+
 def _allowlist() -> set[str]:
     return {i.strip() for i in os.environ.get("CHAT_PILOT_USER_IDS", "").split(",") if i.strip()}
 
 
+def open_to_all() -> bool:
+    """Whether the coach is on for every signed-in person (the default). CHAT_PILOT_OPEN=0 (or
+    false, no, off) is the kill switch: back to the people in CHAT_PILOT_USER_IDS only."""
+    return os.environ.get("CHAT_PILOT_OPEN", "").strip().lower() not in OFF_WORDS
+
+
 def enabled_for(user_token: str | None) -> bool:
-    """Whether this person has the pilot: their PostHog id or email fingerprint is in
-    CHAT_PILOT_USER_IDS. Off when the variable is missing or empty."""
+    """Whether this person has the coach: anyone signed in to the hosted server, unless the kill
+    switch is on (CHAT_PILOT_OPEN=0); then only someone whose PostHog id or email fingerprint is in
+    CHAT_PILOT_USER_IDS. Never a self-hosted "local" runner, never someone with no account."""
     from . import analytics
 
-    allowed = _allowlist()
-    if not allowed or not user_token or user_token == "local":
+    if not user_token or user_token == "local":
+        return False
+    open_ = open_to_all()
+    allowed = set() if open_ else _allowlist()
+    if not open_ and not allowed:
         return False
     user = store.get_user(user_token)
     if user is None:
         return False
+    if open_:
+        return True
     ids = {analytics.distinct_id(user.email_hash or user_token)}
     if user.email_hash:
         ids.add(user.email_hash)
@@ -1792,8 +1820,38 @@ class Turn:
                                         "Decline. Tell them briefly what you proposed."}), False
 
 
+# Replies being written now: person -> when theirs started. One a person, and at most
+# env()["max_turns"] in all, so the map never holds more than that many small entries. A slot is
+# freed when its stream ends; one whose stream never started (the phone went before the first
+# byte) is taken back once it is older than any turn can run. A BoundedDict like every per-person
+# map in memory (bounded.py), so even a ceiling set far too high can't make it grow for ever.
+_TURNS: BoundedDict = BoundedDict(1000)
+BUSY_PERSON = "Your last message is still being answered. Send this one when it's finished."
+BUSY_SERVER = "Coach is busy right now. Try again in a minute."
+
+
+def _take_turn(person: str, cfg: Mapping[str, Any]) -> str | None:
+    """Reserve this person's one reply slot: None when it's theirs, else why not ("person" or "server")."""
+    now = time.monotonic()
+    stale = now - (cfg["turn_timeout"] + 30)
+    for who in [w for w, at in list(_TURNS.items()) if at < stale]:
+        _TURNS.pop(who, None)
+    if person in _TURNS:
+        return "person"
+    if len(_TURNS) >= cfg["max_turns"]:
+        return "server"
+    _TURNS[person] = now
+    return None
+
+
+def _free_turn(person: str, started: float) -> None:
+    if _TURNS.get(person) == started:
+        _TURNS.pop(person, None)
+
+
 async def _stream(turn: Turn) -> AsyncIterator[bytes]:
     """The answer as it's written. If the phone goes, the turn stops and what was said is saved."""
+    started = _TURNS.get(turn.person)
     task = asyncio.create_task(turn.run())
     try:
         while True:
@@ -1802,12 +1860,16 @@ async def _stream(turn: Turn) -> AsyncIterator[bytes]:
                 break
             yield chunk
     finally:
-        if not task.done():
-            task.cancel()
-            try:
-                await task
-            except BaseException:  # noqa: BLE001 - cancelled on purpose; the turn saved itself
-                pass
+        try:
+            if not task.done():
+                task.cancel()
+                try:
+                    await task
+                except BaseException:  # noqa: BLE001 - cancelled on purpose; the turn saved itself
+                    pass
+        finally:
+            if started is not None:
+                _free_turn(turn.person, started)
 
 
 # -- running a confirmed change ------------------------------------------------------
@@ -2221,12 +2283,14 @@ LEGACY_UNLOCKED: dict[str, Any] = {"plus": True}
 
 @mcp.custom_route(app_routes.API_PREFIX + "features", methods=["GET"])
 async def api_features(request: Request) -> Response:
-    """What this person's app shows beyond the usual: chat for a pilot's people only, and the
-    deprecated `plus` for everyone (LEGACY_UNLOCKED)."""
+    """What this person's app shows beyond the usual: the coach (chat) for everyone who has it
+    (enabled_for), with coach_enabled always a plain true or false, and the deprecated `plus` for
+    everyone (LEGACY_UNLOCKED)."""
     if not enabled_for(_who()):
-        return app_routes._json(dict(LEGACY_UNLOCKED))
+        return app_routes._json({"coach_enabled": False, **LEGACY_UNLOCKED})
     # coach: the top bar's Ask the coach question, worded with the other asks (app.py).
-    return app_routes._json({"chat": True, "coach": {"text": app_routes.TRAINING_COACH}, **LEGACY_UNLOCKED})
+    return app_routes._json({"chat": True, "coach_enabled": True, "coach": {"text": app_routes.TRAINING_COACH},
+                             **LEGACY_UNLOCKED})
 
 
 @mcp.custom_route(PREFIX, methods=["GET"])
@@ -2262,6 +2326,10 @@ async def api_chat_send(request: Request) -> Response:
         _track("chat_cap_reached", {"cap": cfg["daily_cap"]})
         return app_routes._json({"error": f"That's today's limit of {cfg['daily_cap']} messages. "
                                           "It resets at midnight.", "code": "cap"}, 429)
+    busy = _take_turn(person, cfg)
+    if busy:
+        _track("chat_busy", {"reason": busy})
+        return app_routes._json({"error": BUSY_PERSON if busy == "person" else BUSY_SERVER, "code": "busy"}, 429)
     starter = body.get("starter") is True and text in STARTERS
     ask = None
     if body.get("source") == "ask" and not starter:

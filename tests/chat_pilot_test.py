@@ -1,11 +1,14 @@
 """The in-app chat pilot (chat_pilot.py), against the demo Garmin account and a scripted model.
 
 What has to hold:
-- the flag: only a person in CHAT_PILOT_USER_IDS gets chat; everyone else gets
-  the same 404 an unknown app route gives, and with the variable unset nobody has it;
+- the flag: everyone signed in has the coach by default (coach_enabled true in features,
+  native Coach lines too); with the kill switch (CHAT_PILOT_OPEN=0) only a person in
+  CHAT_PILOT_USER_IDS does, everyone else gets the same 404 an unknown app route gives,
+  and with the variable unset too nobody has it;
 - confirm before write: a change the model asks for doesn't run until Confirm,
   Decline never runs it, and Confirm runs that exact stored call exactly once;
-- the guards: the daily cap, the tool-call cap per message, a stream that dies saved as partial.
+- the guards: the daily cap (30 by default), one reply in flight a person and a ceiling for the
+  server, the tool-call cap per message, a stream that dies saved as partial.
 
 No model is called: chat_pilot.make_provider is replaced by a script.
 
@@ -38,8 +41,12 @@ os.environ["GARMIN_MCP_BASE_URL"] = "http://localhost"
 os.environ["GARMIN_MCP_POSTHOG_KEY"] = "phc_test_key"
 os.environ["CHAT_API_KEY"] = "test-key"
 os.environ.pop("CHAT_PILOT_USER_IDS", None)
-for name in ("CHAT_PROVIDER", "CHAT_MODEL", "CHAT_DAILY_MESSAGE_CAP", "CHAT_MAX_TOOL_CALLS"):
+for name in ("CHAT_PROVIDER", "CHAT_MODEL", "CHAT_DAILY_MESSAGE_CAP", "CHAT_MAX_TOOL_CALLS", "CHAT_PILOT_OPEN",
+             "CHAT_MAX_CONCURRENT_TURNS"):
     os.environ.pop(name, None)
+# Room for every message this script sends; the cap's own checks set it and check its default.
+ROOMY_CAP = "1000"
+os.environ["CHAT_DAILY_MESSAGE_CAP"] = ROOMY_CAP
 
 from garmin_mcp import session as session_mod  # noqa: E402
 from tests.demo_garmin import DemoGarmin  # noqa: E402
@@ -834,6 +841,59 @@ def in_their_words(text: str) -> bool:
     return bool(text) and "Use Daash" not in text and not re.search(r"\d{5,}|\d{4}-\d{2}-\d{2}", text)
 
 
+def native_checks(user_token: str) -> None:
+    """The native app's Coach lines follow the same flag (native._coach_on)."""
+    from garmin_mcp import native, official
+    from starlette.requests import Request
+
+    def asked(query: bytes) -> Request:
+        return Request({"type": "http", "method": "GET", "path": "/", "query_string": query, "headers": []})
+
+    reset = official._user.set(user_token)
+    try:
+        check("native Coach lines are on for anyone signed in who asks", native._coach_on(asked(b"coach=1")))
+        check("and in a request body", native._coach_on(asked(b""), {"coach": True}))
+        check("not when the app didn't ask", not native._coach_on(asked(b"")))
+        key = os.environ.pop("CHAT_API_KEY")
+        check("nor with no provider key", not native._coach_on(asked(b"coach=1")))
+        os.environ["CHAT_API_KEY"] = key
+        os.environ["CHAT_PILOT_OPEN"] = "0"
+        check("the kill switch turns them off too", not native._coach_on(asked(b"coach=1")))
+        os.environ.pop("CHAT_PILOT_OPEN")
+    finally:
+        official._user.reset(reset)
+
+
+def turn_checks(client: TestClient, headers: dict) -> None:
+    """One reply in flight a person, and a ceiling across the server: a second send is turned away."""
+    person = "turn-test-person"
+    cfg = chat_pilot.env()
+    check("a person's first reply takes their slot", chat_pilot._take_turn(person, cfg) is None)
+    check("a second while it's running is turned away", chat_pilot._take_turn(person, cfg) == "person")
+    who = store.email_fingerprint("bart@example.com")
+    chat_pilot._TURNS[who] = time.monotonic()
+    use_script([{"text": "never"}])
+    r = client.post("/app/api/chat/send", headers=headers, json={"text": "Again"})
+    check("over HTTP: 429, code busy, a plain message",
+          r.status_code == 429 and r.json()["code"] == "busy" and "!" not in r.json()["error"], r.text)
+    chat_pilot._TURNS[who] = time.monotonic() - cfg["turn_timeout"] - 60
+    use_script([{"text": "Back again."}])
+    r = client.post("/app/api/chat/send", headers=headers, json={"text": "Again"})
+    check("a slot older than any turn can run is taken back", r.status_code == 200 and "Back again." in r.text, r.text[:200])
+    check("and a finished reply frees its slot", who not in chat_pilot._TURNS)
+    chat_pilot._TURNS.clear()
+    os.environ["CHAT_MAX_CONCURRENT_TURNS"] = "2"
+    cfg = chat_pilot.env()
+    chat_pilot._take_turn("a", cfg)
+    chat_pilot._take_turn("b", cfg)
+    check("past the server's ceiling, anyone new is turned away", chat_pilot._take_turn("c", cfg) == "server")
+    check("so the map never holds more than the ceiling", len(chat_pilot._TURNS) == 2)
+    check("busy is counted, with its reason", posted("chat_busy")[-1]["properties"].get("reason") == "person")
+    os.environ.pop("CHAT_MAX_CONCURRENT_TURNS")
+    check("the ceiling defaults to 24", chat_pilot.env()["max_turns"] == 24)
+    chat_pilot._TURNS.clear()
+
+
 def main() -> int:
     adapter_checks()
     context_checks()
@@ -862,19 +922,39 @@ def main() -> int:
                 return False
         return True
 
-    check("with CHAT_PILOT_USER_IDS unset, nobody has chat: the same 404 as an unknown route",
+    # Open by default: everyone signed in has the coach, with no allowlist at all.
+    check("open by default", chat_pilot.open_to_all() and chat_pilot.enabled_for(other_token))
+    feats = client.get("/app/api/features", headers=other).json()
+    check("anyone signed in is told the coach is on, as a plain boolean, with chat and the ask",
+          feats.get("coach_enabled") is True and feats.get("chat") is True and feats.get("plus") is True
+          and set(feats) == {"chat", "coach_enabled", "coach", "plus"}, str(feats))
+    check("their chat opens: no 404", client.get("/app/api/chat", headers=other).status_code == 200)
+    check("a self-hosted local runner never has it, open or not", not chat_pilot.enabled_for("local"))
+    check("nor a token with no account", not chat_pilot.enabled_for("no-such-token") and not chat_pilot.enabled_for(None))
+    check("signed out, features says 401 like every app route", client.get("/app/api/features").status_code == 401)
+    native_checks(other_token)
+
+    # The kill switch: back to the allowlist only.
+    for word in ("0", "false", "off", "No"):
+        os.environ["CHAT_PILOT_OPEN"] = word
+        check(f"CHAT_PILOT_OPEN={word} is the kill switch", not chat_pilot.open_to_all())
+    os.environ["CHAT_PILOT_OPEN"] = "1"
+    check("CHAT_PILOT_OPEN=1 keeps it open", chat_pilot.open_to_all())
+    os.environ["CHAT_PILOT_OPEN"] = "0"
+    check("switched off with CHAT_PILOT_USER_IDS unset, nobody has chat: the same 404 as an unknown route",
           unknown.status_code == 404 and all_hidden(bart))
-    check("and features says nothing but the deprecated plus (Plus is gone; older native builds read it to unlock)",
-          client.get("/app/api/features", headers=bart).json() == {"plus": True})
+    check("and features says the coach is off, with only the deprecated plus beside it (older native builds read it)",
+          client.get("/app/api/features", headers=bart).json() == {"coach_enabled": False, "plus": True})
 
     os.environ["CHAT_PILOT_USER_IDS"] = f"{bart_id}, {store.email_fingerprint('third@example.com')}"
     feats = client.get("/app/api/features", headers=bart).json()
     check("the allowlisted person's app is told chat is on", feats.get("chat") is True, str(feats))
     check("with the top bar's Ask the coach question, in their words",
-          set(feats) == {"chat", "coach", "plus"} and feats["coach"]["text"].startswith("How is my training going")
+          set(feats) == {"chat", "coach_enabled", "coach", "plus"} and feats["coach_enabled"] is True and feats["coach"]["text"].startswith("How is my training going")
           and in_their_words(feats["coach"]["text"]) and "context" not in feats["coach"], str(feats))
     check("by email fingerprint too", client.get("/app/api/features", headers=third).json().get("chat") is True)
-    check("anyone else's features say nothing about chat", client.get("/app/api/features", headers=other).json() == {"plus": True})
+    check("anyone else's features say the coach is off",
+          client.get("/app/api/features", headers=other).json() == {"coach_enabled": False, "plus": True})
     check("and every chat route gives them the plain 404", all_hidden(other))
     use_script([{"text": "never"}])
     r = client.post("/app/api/chat/send", headers=other, json={"text": "hi"})
@@ -883,7 +963,7 @@ def main() -> int:
     check("the allowlisted person opens the thread, with the starter chips",
           opened.status_code == 200 and opened.json()["messages"] == [] and len(opened.json()["starters"]) >= 4,
           opened.text[:200])
-    check("chat_opened is counted", len(posted("chat_opened")) == 1)
+    check("chat_opened is counted", len(posted("chat_opened")) == 2)
 
     # -- a plain read and the system prompt ----------------------------------------------
     server.get_activities = counted_get_activities
@@ -1079,8 +1159,16 @@ def main() -> int:
     r = client.post("/app/api/chat/send", headers=bart, json={"text": "One more"})
     check("past the daily cap: 429 with a clear message", r.status_code == 429 and r.json()["code"] == "cap"
           and "today's limit" in r.json()["error"], r.text)
+    check("the cap reply is plain: sentence case, no exclamation mark, no AI wording",
+          "!" not in r.json()["error"] and not re.search(r"\bAI\b", r.json()["error"]) and r.json()["error"][0].isupper())
+    check("hitting the cap is counted, as a number only", posted("chat_cap_reached")[-1]["properties"].get("cap")
+          == int(os.environ["CHAT_DAILY_MESSAGE_CAP"]))
     os.environ.pop("CHAT_DAILY_MESSAGE_CAP")
-    check("the cap defaults to 500", chat_pilot.env()["daily_cap"] == 500)
+    check("the cap defaults to 30 a day", chat_pilot.env()["daily_cap"] == 30)
+    os.environ["CHAT_DAILY_MESSAGE_CAP"] = "250"
+    check("and CHAT_DAILY_MESSAGE_CAP changes it", chat_pilot.env()["daily_cap"] == 250)
+    os.environ["CHAT_DAILY_MESSAGE_CAP"] = ROOMY_CAP
+    turn_checks(client, bart)
 
     # -- feedback, a new thread, privacy ---------------------------------------------------
     answer = next(m for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m["role"] == "assistant"

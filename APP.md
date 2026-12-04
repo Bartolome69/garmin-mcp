@@ -3,9 +3,10 @@
 The calendar is the home, the watch is the output, and the AI is a door. The
 app is the daily place to see, check and lightly adjust the plan that Claude
 or ChatGPT built. It has no chatbot and makes no model calls: "Ask Claude"
-opens Claude with the context filled in. One deliberate, temporary exception:
-the chat pilot below, for the people in `CHAT_PILOT_USER_IDS` only, and for
-the same people the native app's Coach lines (`coach_lines.py`).
+opens Claude with the context filled in. One deliberate exception: the coach
+(chat) below, for every signed-in person since Dec 4 (the kill switch
+`CHAT_PILOT_OPEN=0` takes it back to `CHAT_PILOT_USER_IDS` only), and for the
+same people the native app's Coach lines (`coach_lines.py`).
 
 Designs: `design_handoff_daash_mvp_v2` (pass 2, with the desktop screens
 3a to 3c). This file says how the app plugs into what the server already does.
@@ -320,16 +321,19 @@ the crew's page link, or its invite code when the link is off.
 
 ## The chat pilot (Nov 27)
 
-A private, flag-gated Chat tab, to see whether a chat view is useful before
-any Plus or iPhone work. For the people listed in `CHAT_PILOT_USER_IDS` only
-(Bart); off for everyone else and off for everyone when the variable is unset.
-Code in `garmin_mcp/chat_pilot.py`; the tab in `app.js` under "Chat (pilot)".
+A Chat tab that began as a private pilot. Since Dec 4 it is on for every
+signed-in person (never a self-hosted `local` runner). Code in
+`garmin_mcp/chat_pilot.py`; the tab in `app.js` under "Chat (pilot)".
 
-- **The flag** is server-side. `CHAT_PILOT_USER_IDS` is a comma list of
-  PostHog distinct ids (the same ids `ANALYTICS_INTERNAL_IDS` takes) or email
-  fingerprints. `GET /app/api/features` answers `{"chat": true}` for them and
-  `{}` for everyone else; every chat route answers anyone else with the same
-  404 an unknown `/app/api/` path gives.
+- **The flag** is server-side. Open to everyone signed in by default.
+  `CHAT_PILOT_OPEN=0` (or `false`, `no`, `off`) is the kill switch: back to
+  the people in `CHAT_PILOT_USER_IDS` only, a comma list of PostHog distinct
+  ids (the same ids `ANALYTICS_INTERNAL_IDS` takes) or email fingerprints, and
+  off for everyone when that is unset too. `GET /app/api/features` answers
+  `{"chat": true, "coach_enabled": true, "coach": {...}}` for someone who has
+  it and `{"coach_enabled": false}` for anyone else (both with the deprecated
+  `plus`); every chat route answers anyone else with the same 404 an unknown
+  `/app/api/` path gives.
 - **Routes** (signed in like the rest of `/app/api/`): `GET /app/api/chat`
   (the thread and the starter chips), `POST /app/api/chat/send` (the answer as
   server-sent events: `start`, `tool`, `delta`, `pending`, then `done` or
@@ -384,7 +388,9 @@ Code in `garmin_mcp/chat_pilot.py`; the tab in `app.js` under "Chat (pilot)".
   one active thread a person, text and a change's arguments encrypted like the
   Garmin tokens. Deleted with the account. The model sees the last
   `CHAT_CONTEXT_MESSAGES` (20) as plain text.
-- **Guards**: `CHAT_DAILY_MESSAGE_CAP` (500, a 429 with a clear message),
+- **Guards**: `CHAT_DAILY_MESSAGE_CAP` (30 a day, counted from the stored
+  messages; a 429 with a clear message), one reply in flight a person and
+  `CHAT_MAX_CONCURRENT_TURNS` (24) across the server (a 429, code `busy`),
   `CHAT_MAX_OUTPUT_TOKENS` per model call (1,024), `CHAT_MAX_REQUEST_TOKENS`
   per message across its tool loop (60,000), `CHAT_MAX_TOOL_CALLS` per message
   (8; the same call twice in a message is refused, as the MCP loop guard does

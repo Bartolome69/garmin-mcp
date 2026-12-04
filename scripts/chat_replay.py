@@ -129,7 +129,7 @@ def main() -> int:
     base = args.base.rstrip("/")
     try:
         if not json.loads(call(base, args.token, "features").read()).get("chat"):
-            print("Chat isn't on for this account (CHAT_PILOT_USER_IDS).", file=sys.stderr)
+            print("Chat isn't on for this account (CHAT_PILOT_OPEN=0 limits it to CHAT_PILOT_USER_IDS).", file=sys.stderr)
             return 2
     except urllib.error.HTTPError as exc:
         print(f"Couldn't reach {base}: {exc.code}", file=sys.stderr)
