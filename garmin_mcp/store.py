@@ -94,6 +94,8 @@ MIGRATIONS = (
     "ALTER TABLE oauth_tokens ADD COLUMN used_at INTEGER",
     "ALTER TABLE oauth_tokens ADD COLUMN retired TEXT",
     "CREATE INDEX IF NOT EXISTS oauth_tokens_parent ON oauth_tokens (parent_hash)",
+    # Dec 5: a thumbs-down's chips (known words only, comma separated) beside its note.
+    "ALTER TABLE feedback ADD COLUMN tags TEXT",
 )
 
 # Dec 3: the welcome series (garmin_mcp/welcome.py). One row a person and email, so each email
@@ -133,6 +135,23 @@ CREATE TABLE IF NOT EXISTS feedback (
 );
 CREATE INDEX IF NOT EXISTS feedback_person ON feedback (person, created_at);
 CREATE UNIQUE INDEX IF NOT EXISTS feedback_reply ON feedback (message_id) WHERE message_id IS NOT NULL;
+"""
+
+# What the coach knows about someone (Dec 5, coach_memory.py): a few short lines the runner agreed
+# to keep, from the in-app coach (each through its Confirm card) or from Claude and other assistants
+# on the connector. At most 12 a person, each at most 140 characters; the text is encrypted like a
+# chat message. Keyed like chat_messages: the email fingerprint, or the token without one. Deleted
+# with the account (forget_chat).
+COACH_NOTES_SCHEMA = """
+CREATE TABLE IF NOT EXISTS coach_notes (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    person      TEXT NOT NULL,
+    text_enc    BLOB NOT NULL,
+    source      TEXT NOT NULL,
+    created_at  INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS coach_notes_person ON coach_notes (person, id);
 """
 
 # Bart's friends using Daash, named from a chat (garmin_official's friends
@@ -574,6 +593,7 @@ def _connect() -> sqlite3.Connection:
     conn.executescript(HEARD_SCHEMA)
     conn.executescript(WELCOME_SCHEMA)
     conn.executescript(FEEDBACK_SCHEMA)
+    conn.executescript(COACH_NOTES_SCHEMA)
     for statement in MIGRATIONS:
         try:
             conn.execute(statement)
@@ -2656,22 +2676,24 @@ FEEDBACK_TYPES = ("app", "coach", "bug", "idea", "coach_reply")
 
 def add_feedback(person: str, kind: str, text: str, *, contact_ok: bool = False, platform: str | None = None,
                  app_version: str | None = None, screen: str | None = None, message_id: int | None = None,
-                 now: float | None = None) -> int:
+                 tags: list[str] | None = None, now: float | None = None) -> int:
     """Keep one piece of feedback and return its id. A thumbs-down reason (message_id) replaces the one
-    already kept for that reply, so sending it again edits it."""
+    already kept for that reply, so sending it again edits it. `tags`: a thumbs-down's chips, known
+    words the caller has already checked (chat_pilot.FEEDBACK_TAGS)."""
     blob = _cipher().encrypt(text.encode())
     at = int(now if now is not None else time.time())
+    tag_text = ",".join(tags) if tags else None
     with _connect() as conn:
         if message_id is not None:
             row = conn.execute("SELECT id FROM feedback WHERE message_id = ?", (message_id,)).fetchone()
             if row:
-                conn.execute("UPDATE feedback SET text_enc = ?, platform = ?, app_version = ?, emailed_at = NULL "
-                             "WHERE id = ?", (blob, platform, app_version, row[0]))
+                conn.execute("UPDATE feedback SET text_enc = ?, tags = ?, platform = ?, app_version = ?, emailed_at = NULL "
+                             "WHERE id = ?", (blob, tag_text, platform, app_version, row[0]))
                 return row[0]
         return conn.execute(
             "INSERT INTO feedback (person, kind, text_enc, contact_ok, platform, app_version, screen, message_id, "
-            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (person, kind, blob, 1 if contact_ok else 0, platform, app_version, screen, message_id, at)).lastrowid
+            "tags, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (person, kind, blob, 1 if contact_ok else 0, platform, app_version, screen, message_id, tag_text, at)).lastrowid
 
 
 def feedback_sent_since(person: str, since: int) -> int:
@@ -2683,7 +2705,7 @@ def feedback_sent_since(person: str, since: int) -> int:
 def get_feedback(feedback_id: int) -> dict[str, Any] | None:
     with _connect() as conn:
         row = conn.execute("SELECT id, person, kind, text_enc, contact_ok, platform, app_version, screen, message_id, "
-                           "created_at FROM feedback WHERE id = ?", (feedback_id,)).fetchone()
+                           "created_at, tags FROM feedback WHERE id = ?", (feedback_id,)).fetchone()
     if not row:
         return None
     try:
@@ -2691,7 +2713,8 @@ def get_feedback(feedback_id: int) -> dict[str, Any] | None:
     except InvalidToken:
         text = ""
     return {"id": row[0], "person": row[1], "kind": row[2], "text": text, "contact_ok": bool(row[4]),
-            "platform": row[5], "app_version": row[6], "screen": row[7], "message_id": row[8], "created_at": row[9]}
+            "platform": row[5], "app_version": row[6], "screen": row[7], "message_id": row[8], "created_at": row[9],
+            "tags": [t for t in (row[10] or "").split(",") if t]}
 
 
 def mark_feedback_emailed(feedback_id: int, now: float | None = None) -> None:
@@ -2709,6 +2732,45 @@ def forget_chat(*people: str | None) -> None:
         conn.execute(f"DELETE FROM chat_messages WHERE person IN ({marks})", people_)
         conn.execute(f"DELETE FROM chat_threads WHERE person IN ({marks})", people_)
         conn.execute(f"DELETE FROM feedback WHERE person IN ({marks})", people_)
+        conn.execute(f"DELETE FROM coach_notes WHERE person IN ({marks})", people_)
+
+
+# -- what the coach knows (Dec 5, coach_memory.py) ---------------------------------
+
+def coach_notes(person: str) -> list[dict[str, Any]]:
+    """The person's lines, oldest first: {id, text, source, created_at, updated_at}. A line the key can't open is left out."""
+    with _connect() as conn:
+        rows = conn.execute("SELECT id, text_enc, source, created_at, updated_at FROM coach_notes WHERE person = ? "
+                            "ORDER BY id", (person,)).fetchall()
+    out = []
+    for row in rows:
+        text = _open(row[1])
+        if text is not None:
+            out.append({"id": row[0], "text": text, "source": row[2], "created_at": row[3], "updated_at": row[4]})
+    return out
+
+
+def add_coach_note(person: str, text: str, source: str, cap: int) -> int | None:
+    """Keep one line and return its id, or None when the person already has `cap` lines. Counted and
+    written in one transaction, so two writes at once can't pass the cap."""
+    now = int(time.time())
+    with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("SELECT COUNT(*) FROM coach_notes WHERE person = ?", (person,)).fetchone()[0] >= cap:
+            return None
+        return int(conn.execute("INSERT INTO coach_notes (person, text_enc, source, created_at, updated_at) "
+                                "VALUES (?, ?, ?, ?, ?)", (person, _seal(text), source, now, now)).lastrowid)
+
+
+def change_coach_note(person: str, note_id: int, text: str, source: str) -> bool:
+    with _connect() as conn:
+        return conn.execute("UPDATE coach_notes SET text_enc = ?, source = ?, updated_at = ? WHERE id = ? AND person = ?",
+                            (_seal(text), source, int(time.time()), note_id, person)).rowcount > 0
+
+
+def delete_coach_note(person: str, note_id: int) -> bool:
+    with _connect() as conn:
+        return conn.execute("DELETE FROM coach_notes WHERE id = ? AND person = ?", (note_id, person)).rowcount > 0
 
 
 # -- the native app (native.py) -------------------------------------------------
