@@ -41,12 +41,14 @@ function LineRow({ id, text, label, first, muted, onForget }: {
   );
 }
 
-export function MemoryView({ lines, failed, left, coach, actions }: {
+export function MemoryView({ lines, failed, left, coach, actions, bottomInset = 0 }: {
   lines: KnownLine[] | null;
   failed: boolean;
   left: LeftItem[];
   coach: boolean;
   actions: { forget: (id: string) => void; forgetLeft: (id: string) => void; add: () => void; clear: () => void };
+  /** Android: the gesture bar's height, so the last row clears it. */
+  bottomInset?: number;
 }) {
   const { colors } = useTheme();
   const groups = lines ? groupLines(lines, coach) : [];
@@ -54,7 +56,7 @@ export function MemoryView({ lines, failed, left, coach, actions }: {
   const leftBy = (reason: LeftReason) => left.filter((l) => reason === l.reason && kindLabel(l.item.kind, coach) != null);
   return (
     <ScrollView testID="memory" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingVertical: 16, gap: layout.cardGap }}>
+      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: 16, paddingBottom: 16 + bottomInset, gap: layout.cardGap }}>
       <Text variant="t15" tone="muted">
         {coach ? 'The coach reads these before every answer, ahead of Garmin’s estimates. Forget anything; nothing here changes your numbers.'
           : 'Kept with your account. Forget anything; nothing here changes your numbers.'}
@@ -94,7 +96,7 @@ export function MemoryView({ lines, failed, left, coach, actions }: {
       })}
       {lines && !full ? <Button label={coach ? 'Add something to remember' : 'Add a preference'} onPress={actions.add} /> : null}
       {full ? <Text variant="t12" tone="muted" testID="memory-full">{`That’s ${MAX_LINES} lines, the most kept. Forget one to add another.`}</Text> : null}
-      {coach && lines ? (
+      {coach && lines && (lines.length || left.length) ? (
         <List>
           <Pressable testID="memory-clear" accessibilityRole="button" accessibilityLabel="Clear memory. Plan, runs and conversation stay" onPress={actions.clear}
             style={{ minHeight: 60, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 }}>
