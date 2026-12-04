@@ -38,17 +38,17 @@ describe('coach note before the run', () => {
 });
 
 describe('coach note after the run (from the server’s analysis)', () => {
-  it('an interval session: every rep on target, with the rep pace and band the server measured, then what’s next', () => {
+  it('an interval session: every rep on target, with the rep pace and band the server measured', () => {
     const d = RUNS.sharpener_4x1km;
     const t = afterText(d)!;
-    expect(t).toBe('All 4 reps on target, averaging 3:50 /km against 3:45–3:55. Next: Thursday, Easy run 8 km.');
+    expect(t).toBe('All 4 reps on target, averaging 3:50 /km against 3:45–3:55.');
     expect(fromRun(t, d)).toBe(true);
     expect(coachNote('intervals', {}, d, true)).toEqual({ when: 'after', text: t });
   });
   it('an easy run: distance, pace and heart rate against the easy range', () => {
     const d = RUNS.easy_run;
     const t = afterText(d)!;
-    expect(t).toBe('8.0 km at 5:20 /km, heart rate 137 on average, inside your easy range. Next: Monday, Easy run 8 km.');
+    expect(t).toBe('8.0 km at 5:20 /km, heart rate 137 on average, inside your easy range.');
     expect(fromRun(t, d)).toBe(true);
     const high = { ...d, stats: d.stats.map((s) => (s.l === 'bpm avg' ? { ...s, v: '151' } : s)) };
     expect(afterText(high)).toMatch(/a little above your easy range of 120–145/);
@@ -59,7 +59,7 @@ describe('coach note after the run (from the server’s analysis)', () => {
   it('a rep off its target is said with the server’s own words for it', () => {
     const d = RUNS.sharpener_4x1km;
     const rows = d.planned_and_run!.map((r) => (r.label === 'Rep 4' ? { ...r, soft: true as const, miss: 'slow' as const, miss_text: '3 s/km slower than range' } : r));
-    expect(afterText({ ...d, planned_and_run: rows, effect: undefined })).toBe('3 of 4 reps on target; rep 4 was 3 s/km slower than range. One session doesn’t change the plan.');
+    expect(afterText({ ...d, planned_and_run: rows })).toBe('3 of 4 reps on target; rep 4 was 3 s/km slower than range. One session doesn’t change the plan.');
   });
   it('with no figures in the analysis it falls back to the purpose alone, never a number of its own', () => {
     const bare = { ...RUNS.easy_run, stats: [], km: undefined, planned_and_run: undefined } as RunDetail;

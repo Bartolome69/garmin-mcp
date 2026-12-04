@@ -22,7 +22,7 @@ header "Against your recent easy runs"
 group "Easy running is getting quicker.. Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate."
 button "Splits, 8 km, 8 rows"
 group "Counts as done. The rest of the week stays as planned. Next: Monday, Easy run 8 km."
-button "Ask the coach"
+button "Ask the coach about this run"
 button "Share this run"
 
 ## dark · 100% · Coach off | dark · 200% · Coach off

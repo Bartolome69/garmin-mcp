@@ -78,8 +78,8 @@ const swap = (v: unknown, from: string, to: string): unknown => {
 const dayOf = (when?: string): string => (when ?? '').split(' · ')[0];
 
 // This morning's run, on an easy day of the sample plan (Today's Done today card): the easy run's analysis,
-// moved to today at this time. Sample data only; the week strip marks today done with it. Known gap: the
-// Plan tab and Activities don't list it (they read the week's runs above), so Plan still shows today planned.
+// moved to today at this time. Sample data only; the week strip and the Plan tab mark today done with it.
+// Known gap: Activities doesn't list it (it reads the week's runs above).
 const MORNING_TIME = '06:40';
 export const morningId = (today: string): string => `${today}-morning`;
 

@@ -128,14 +128,14 @@ function howItWent(d: RunDetail): string | null {
   return km && time ? `${km} in ${time.v}.` : null;
 }
 
-/** After the run: how it went, then what's next on the plan when the server named it. Null when the analysis holds nothing to say. */
+/**
+ * After the run: how it went, and with a rep off its target a word that the plan stands. Null when the
+ * analysis holds nothing to say. (What's next is Today's own session card, right under the note.)
+ */
 export function afterText(d: RunDetail): string | null {
   const went = howItWent(d);
   if (!went) return null;
-  const status = runStatus(d);
-  const next = d.effect?.next;
-  const then = next ? `Next: ${next.when}, ${next.name}.` : status?.tone === 'warn' ? 'One session doesn’t change the plan.' : null;
-  return then ? `${went} ${then}` : went;
+  return runStatus(d)?.tone === 'warn' ? `${went} One session doesn’t change the plan.` : went;
 }
 
 /**
