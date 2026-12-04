@@ -208,6 +208,9 @@ for name, (exc, kw) in cases.items():
           (re.findall(r'href="[^"]+"', en_html), re.findall(r'href="[^"]+"', ko_html)))
 check("the wrong-password message says which password, in Korean", "Garmin Connect 비밀번호" in render(
     hosted._signin_error, "ko", exc=GarminConnectAuthenticationError("401"), flow=""))
+check("a wrong password also says to check the keyboard (English letters, Caps Lock), in both languages",
+      "키보드가 영어 입력" in render(hosted._signin_error, "ko", exc=GarminConnectAuthenticationError("401"), flow="")
+      and "keyboard is typing English letters" in render(hosted._signin_error, "en", exc=GarminConnectAuthenticationError("401"), flow=""))
 check("the reset button is Korean when it is a button", "Garmin 비밀번호 재설정" in render(
     hosted._signin_error, "ko", exc=GarminConnectAuthenticationError("401"), flow="", failures=2))
 check("the address tried is shown back", "a@b.co" in render(

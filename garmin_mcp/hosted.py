@@ -3997,6 +3997,9 @@ def _signin_error(
         warning = T(
             "It&rsquo;s your Garmin Connect password (the one for the Garmin app), not your email password. {reset}.",
             reset=_reset_link(T('Reset it here'), 'after_failure', failures))
+        # Dec 4: in Korea 48 people had a wrong password in three days, about 1.5 tries each. A keyboard
+        # left on another language's input is one likely cause, so it's said once, in every language.
+        warning += " " + T("Check that your keyboard is typing English letters and that Caps Lock is off.")
         if again:
             warning += (
                 T(" Garmin locks accounts after several wrong tries. If you&rsquo;re not sure, reset it rather than guessing.")
