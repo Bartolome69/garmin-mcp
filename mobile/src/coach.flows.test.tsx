@@ -186,7 +186,7 @@ describe('2. From a run', () => {
     await renderRouter(app(fake), { initialUrl: '/plan' });
     await screen.findByTestId('week-title');
     await act(async () => { router.push({ pathname: '/plan/run/[id]', params: { id: '2026-11-25-intervals' } }); });
-    await fireEvent.press(within(await screen.findByTestId('coach-ask')).getByTestId('button-Ask the coach'));
+    await fireEvent.press(within(await screen.findByTestId('coach-ask')).getByTestId('button-Ask the coach about this run'));
     await screen.findByTestId('coach');
     expect(screen.getByTestId('context-tag').props.accessibilityLabel).toBe('About · Wed 25 · Sharpener 4 × 1 km');
     // The run's question is started in the composer, for the runner to send or change.
@@ -203,7 +203,7 @@ describe('2. From a run', () => {
     await screen.findByTestId('week-title');
     await act(async () => { router.push({ pathname: '/plan/run/[id]', params: { id: '2026-11-24-easy' } }); });
     await screen.findByTestId('run');
-    await fireEvent.press(within(screen.getByTestId('coach-ask')).getByTestId('button-Ask the coach'));
+    await fireEvent.press(within(screen.getByTestId('coach-ask')).getByTestId('button-Ask the coach about this run'));
     expect((await screen.findByTestId('context-tag')).props.accessibilityLabel).toMatch(/^About · Tue 24 · /);
     await act(async () => { router.push({ pathname: '/plan/session/[id]', params: { id: '2026-11-29-long' } }); });
     await screen.findByTestId('coach-ask');

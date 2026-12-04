@@ -12,7 +12,7 @@ import { usePersonaWeek } from '../../testing/persona/mocks';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/calm';
 import { analysedRuns, sampleRunDetail } from '../sample/runs';
-import { compareSentence, numbersOf, paceOf, runStatus, type Row, type RunDetail, type RunResponse } from './model';
+import { compareSentence, numbersOf, paceOf, runQuestion, runStatus, type Row, type RunDetail, type RunResponse } from './model';
 import { CHART_HEIGHT, chartWords, paceScale } from './PlannedChart';
 import { ShareRunButton, shareContent } from './RunScreen';
 import { legendMarks, rowMark, rowWords } from './StepTable';
@@ -34,7 +34,7 @@ const of = (d: RunDetail, coach = false): RunResponse => ({ id: 'x', detail: coa
 
 async function draw(r: RunResponse, { coach = false, } = {}) {
   const onAsk = jest.fn();
-  const utils = await render(<ThemeProvider><RunView res={r} coach={coach && !!r.detail?.coach} onAsk={onAsk} /></ThemeProvider>);
+  const utils = await render(<ThemeProvider><RunView res={r} coach={coach && !!r.detail} onAsk={onAsk} /></ThemeProvider>);
   return { ...utils, onAsk };
 }
 
@@ -290,15 +290,18 @@ describe(`Run Detail on ${os}: splits`, () => {
     await draw(res('sharpener_4x1km'));
     const toggle = screen.getByTestId('splits-toggle');
     expect(toggle.props.accessibilityState).toEqual({ expanded: false });
-    const n = CASES.sharpener_4x1km.splits!.length;
+    // The kilometres only: the recovery jogs are a line under the table, not a row.
+    const n = CASES.sharpener_4x1km.splits!.filter((s) => !s.rest).length;
     expect(toggle.props.accessibilityLabel).toBe(`Splits, 8.8 km, ${n} rows`);
     expect(within(toggle).getByText(`Show ${n} rows`)).toBeTruthy();
     expect(screen.queryByTestId('splits-table')).toBeNull();
     await fireEvent.press(toggle);
     expect(screen.getByTestId('splits-toggle').props.accessibilityState).toEqual({ expanded: true });
     const table = within(screen.getByTestId('splits-table'));
-    expect(table.getByLabelText('Km 1, 5:21, 125 bpm')).toBeTruthy();
-    expect(table.getByLabelText('Jogs, 6:00 for 0.8 km, 150 bpm')).toBeTruthy();
+    expect(table.getByLabelText('Km 1, 5:21 per km, 125 bpm')).toBeTruthy();
+    expect(table.getByLabelText('Km 3, 3:51 per km, 156 bpm, Rep 1, in target')).toBeTruthy();
+    expect(table.getByTestId('split-group-Reps · 4 × 1 km')).toBeTruthy();
+    expect(table.getByLabelText('Recovery jogs, 6:00 for 0.8 km, 150 bpm')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('splits-toggle'));
     expect(screen.queryByTestId('splits-table')).toBeNull();
   });
@@ -315,7 +318,7 @@ describe(`Run Detail on ${os}: splits`, () => {
     const d = CASES.sharpener_4x1km;
     await draw(of({ ...d, splits: d.splits!.map((s, i) => (i === 2 ? { ...s, hr: undefined } : s)) }));
     await fireEvent.press(screen.getByTestId('splits-toggle'));
-    expect(within(screen.getByTestId('splits-table')).getByLabelText('Km 3, 3:51')).toBeTruthy();
+    expect(within(screen.getByTestId('splits-table')).getByLabelText('Km 3, 3:51 per km, Rep 1, in target')).toBeTruthy();
     expect(within(screen.getByTestId('splits-table')).getAllByText('—')).toHaveLength(1);
   });
 });
@@ -334,13 +337,13 @@ describe(`Run Detail on ${os}: the Coach`, () => {
   it('off: no Ask the coach, nothing of the Coach\'s, even when the server sent the question', async () => {
     const { toJSON } = await draw(res('sharpener_4x1km', true), { coach: false });
     expect(screen.queryByTestId('coach-ask')).toBeNull();
-    expect(screen.queryByText('Ask the coach')).toBeNull();
+    expect(screen.queryByText('Ask the coach about this run')).toBeNull();
     expect(texts(toJSON()).join(' ')).not.toMatch(/coach/i);
   });
 
   it('on: Ask the coach is the screen\'s one primary, the accent fill, at the bottom; no Share button in the body', async () => {
     const { toJSON, onAsk } = await draw(res('sharpener_4x1km', true), { coach: true });
-    const ask = within(screen.getByTestId('coach-ask')).getByTestId('button-Ask the coach');
+    const ask = within(screen.getByTestId('coach-ask')).getByTestId('button-Ask the coach about this run');
     expect(style(ask as unknown as Node).backgroundColor).toBe(colors.accent);
     expect(accentButtons(toJSON(), 'dark')).toBe(1);
     expect(ids(toJSON()).slice(-3)).toContain('coach-ask');
@@ -349,10 +352,13 @@ describe(`Run Detail on ${os}: the Coach`, () => {
     expect(onAsk).toHaveBeenCalledTimes(1);
   });
 
-  it('on but the server sent no question (its Coach is off): no button, so no primary', async () => {
+  it('on but the server sent no question: the button is still there, with the question in the app\'s words', async () => {
     const { toJSON } = await draw(res('sharpener_4x1km'), { coach: true });
-    expect(screen.queryByTestId('coach-ask')).toBeNull();
-    expect(accentButtons(toJSON(), 'dark')).toBe(0);
+    expect(screen.getByTestId('coach-ask')).toBeTruthy();
+    expect(accentButtons(toJSON(), 'dark')).toBe(1);
+    const d = res('sharpener_4x1km').detail!;
+    expect(runQuestion({ ...d, coach: undefined })).toBe(`How did my run on ${d.when!.split(' · ')[0]} (Sharpener 4 × 1 km) go against the plan?`);
+    expect(runQuestion(res('sharpener_4x1km', true).detail!)).toBe(res('sharpener_4x1km', true).detail!.coach!.text);
   });
 
   it('on and off: every number is the same, and on adds only the button', async () => {
@@ -363,7 +369,7 @@ describe(`Run Detail on ${os}: the Coach`, () => {
       await off.unmount();
       const on = await draw(res(name, true), { coach: true });
       expect([name, plainNumbers(on.toJSON())]).toEqual([name, offNumbers]);
-      expect([name, texts(on.toJSON()).filter((t) => t !== 'Ask the coach')]).toEqual([name, offTexts]);
+      expect([name, texts(on.toJSON()).filter((t) => t !== 'Ask the coach about this run')]).toEqual([name, offTexts]);
       await on.unmount();
     }
   });

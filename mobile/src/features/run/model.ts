@@ -78,7 +78,8 @@ export type CompareSide = { pace?: string; hr?: number; km?: number; reps?: numb
 
 export type EasyTrend = { head: string; text: string; direction: 'better' | 'worse' | 'level' | 'mixed'; tone: string };
 
-export type Split = { km: string; time: string; pace: string; hr?: number; rest?: true; partial?: true };
+/** A km split; rest is the recovery jogs as one row ("6:00 for 0.8 km"), strides the strides as one, partial the last part-km. */
+export type Split = { km: string; time: string; pace: string; hr?: number; rest?: true; partial?: true; strides?: true };
 
 export type Effect = { head: string; sub: string; next?: { date: string; name: string; when: string } };
 
@@ -154,6 +155,17 @@ export function chipType(detail: Pick<RunDetail, 'type' | 'colour'>): SessionTyp
     case 'easy': case 'recovery': return 'easy';
   }
   return detail.colour === 'hard' ? 'tempo' : detail.colour === 'long' ? 'long' : detail.colour === 'race' ? 'race' : detail.colour === 'easy' ? 'easy' : 'other';
+}
+
+/**
+ * The question "Ask the coach about this run" starts: the server's, when its Coach wrote one for the
+ * run, else the same question in the app's words from the run's own day and name, so the way in is
+ * there for everyone with the Coach on (a server that keeps the run's question for some people).
+ */
+export function runQuestion(d: Pick<RunDetail, 'coach' | 'when' | 'name'>): string {
+  if (d.coach?.text) return d.coach.text;
+  const day = (d.when ?? '').split(' · ')[0];
+  return day ? `How did my run on ${day} (${d.name}) go against the plan?` : `How did my run (${d.name}) go against the plan?`;
 }
 
 /** Seconds as "m:ss" (a target band's edges: 225 is "3:45"). */

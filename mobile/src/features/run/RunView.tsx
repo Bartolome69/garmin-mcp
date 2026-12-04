@@ -27,6 +27,8 @@ import { PlannedChart } from './PlannedChart';
 import { Splits } from './Splits';
 import { StepTable } from './StepTable';
 
+export const ASK_ABOUT_RUN = 'Ask the coach about this run';
+
 // From here the four stat tiles go two by two: a pace and its planned range need the room.
 const WRAP_AT = 1.5;
 
@@ -109,7 +111,7 @@ function Detail({ d, coach, onAsk }: { d: RunDetail; coach: boolean; onAsk: () =
       {coach ? (
         // The screen's one primary, and only with the Coach on and the server's question for the run.
         <View testID="coach-ask">
-          <Button kind="primary" full label="Ask the coach" onPress={onAsk} />
+          <Button kind="primary" full label={ASK_ABOUT_RUN} onPress={onAsk} />
         </View>
       ) : null}
     </>
@@ -135,7 +137,7 @@ function Older({ res }: { res: RunResponse }) {
   );
 }
 
-/** `coach`: the Coach is on and the server sent the run's question (the screen decides; with it off nothing of the Coach's is drawn). */
+/** `coach`: the Coach is on (the screen decides; with it off nothing of the Coach's is drawn). */
 export function RunView({ res, coach, onAsk }: { res: RunResponse; coach: boolean; onAsk: () => void }) {
   const { colors } = useTheme();
   return (
