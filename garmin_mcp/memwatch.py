@@ -15,6 +15,8 @@ the memory goes:
 - an email once the data volume is DISK_WARN_PCT (70%) full (DiskWatch, Dec 4: the
   1 GB volume filled on 4 Dec and every write failed for over an hour, unseen),
   then every 12 hours while it stays full;
+- an email when the database can't take a write for two minutes running (WriteWatch,
+  Dec 4: /health said ok all through the disk-full outage);
 - at GUARD_MB (1,400) a graceful restart, before the machine runs out
   (server_started then says memory_guard).
 """
@@ -62,6 +64,28 @@ class DiskWatch:
         now = self.clock() if now is None else now
         if used_pct is None or used_pct < self.warn_pct:
             self.warned_at = None
+            return False
+        if self.warned_at is None or now - self.warned_at >= self.warn_every:
+            self.warned_at = now
+            return True
+        return False
+
+
+class WriteWatch:
+    """True on the second failed database write in a row (two minutes), then every 2 hours."""
+
+    def __init__(self, warn_every: float = WARN_EVERY_S, clock: Callable[[], float] = time.time) -> None:
+        self.warn_every, self.clock = warn_every, clock
+        self.failed_in_a_row = 0
+        self.warned_at: float | None = None
+
+    def should_warn(self, ok: bool, now: float | None = None) -> bool:
+        now = self.clock() if now is None else now
+        if ok:
+            self.failed_in_a_row, self.warned_at = 0, None
+            return False
+        self.failed_in_a_row += 1
+        if self.failed_in_a_row < 2:
             return False
         if self.warned_at is None or now - self.warned_at >= self.warn_every:
             self.warned_at = now

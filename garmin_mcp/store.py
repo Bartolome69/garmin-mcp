@@ -2298,6 +2298,18 @@ def set_setting(name: str, value: str) -> None:
                      (name, value.encode()))
 
 
+def write_probe() -> bool:
+    """Can the database take a write right now? Not when the disk is full (4 Dec).
+
+    One small row, replaced each time, so it costs nothing and fills nothing.
+    """
+    try:
+        set_setting("health_probe", str(int(time.time())))
+        return True
+    except (sqlite3.Error, OSError):
+        return False
+
+
 def push_owner(user_token: str) -> str:
     """Who a phone's notifications belong to: the email fingerprint, else the token."""
     return email_hash_for(user_token) or user_token
