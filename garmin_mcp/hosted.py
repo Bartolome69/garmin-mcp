@@ -42,7 +42,7 @@ from starlette.background import BackgroundTask
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
 from . import analytics, clock, backfill, crews, geo, hooks, i18n, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly, welcome
-from . import memwatch
+from . import memwatch, uptime
 from . import heard as heard_mod
 from . import day_ranges, tools_v2
 from . import app as app_routes
@@ -6664,6 +6664,8 @@ def vitals_once(now: float | None = None, figures: Mapping[str, Any] | None = No
         with contextlib.suppress(Exception):
             support_mail.send_alert(*write_alert(now))
     figures["db_write_ok"] = wrote
+    if wrote:
+        uptime.ping("web")  # only when the server is well: silence is what the outside monitor alerts on
     with contextlib.suppress(Exception):
         top = _WATCH.profile(rss, now)
         if top:

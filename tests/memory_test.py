@@ -293,6 +293,51 @@ check("/health/deep is 200 when the database takes a write and 503 when it can't
       r_ok.status_code == 200 and r_bad.status_code == 503 and client_deep.get("/health").status_code == 200,
       f"{r_ok.status_code} {r_bad.status_code}")
 
+print("\nheartbeat pings to the outside monitor")
+from garmin_mcp import uptime, worker  # noqa: E402
+sent_urls: list[str] = []
+real_urlopen = uptime.urllib.request.urlopen
+
+
+class _Ok:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+uptime.urllib.request.urlopen = lambda req, timeout=None: sent_urls.append(req.full_url) or _Ok()
+for k in uptime.ENV.values():
+    os.environ.pop(k, None)
+check("no URL set: nothing is sent", uptime.ping("web", wait=True) is False and not sent_urls)
+os.environ[uptime.ENV["web"]] = "https://uptime.example/api/v1/heartbeat/secret-token"
+check("a URL set: one ping, to that URL", uptime.ping("web", wait=True) is True and sent_urls == [os.environ[uptime.ENV["web"]]])
+os.environ[uptime.ENV["worker"]] = "http://insecure.example/x"
+check("a URL that isn't https is ignored", uptime.ping("worker", wait=True) is False)
+sent_urls.clear()
+hosted._WRITES = memwatch.WriteWatch(warn_every=7200)
+hosted.store.write_probe = lambda: True
+hosted.vitals_once(now=20000, figures={"rss_mb": 300})
+import threading as _t  # noqa: E402
+for th in [t for t in _t.enumerate() if t.name == "uptime-ping"]:
+    th.join(2)
+check("the web process pings when its write check passes", len(sent_urls) == 1, str(sent_urls))
+sent_urls.clear()
+hosted.store.write_probe = lambda: False
+hosted.vitals_once(now=20060, figures={"rss_mb": 300})
+for th in [t for t in _t.enumerate() if t.name == "uptime-ping"]:
+    th.join(2)
+check("and says nothing when the write fails: silence is the alarm", not sent_urls, str(sent_urls))
+hosted.store.write_probe = real_probe
+uptime.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(OSError("down"))
+check("a ping that fails is dropped without a word of the URL", uptime.ping("web", wait=True) is True)
+uptime.urllib.request.urlopen = real_urlopen
+for k in uptime.ENV.values():
+    os.environ.pop(k, None)
+check("the worker's pings stop when its dispatcher hasn't got through a pass for 90 seconds",
+      time.time() - worker._last_dispatch_ok[0] >= worker.DISPATCH_STALE_S)
+
 print()
 if failures:
     print(f"{len(failures)} check(s) failed: {', '.join(failures)}")

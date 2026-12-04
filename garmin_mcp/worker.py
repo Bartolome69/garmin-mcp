@@ -35,6 +35,10 @@ from . import jobs
 log = logging.getLogger("garmin_mcp.worker")
 
 POLL_S = 1.0
+# When the dispatcher last got through a pass without an error: the worker's pings to the
+# outside uptime monitor only go while this is recent (garmin_mcp/uptime.py).
+_last_dispatch_ok = [0.0]
+DISPATCH_STALE_S = 90
 RUNNERS = 8
 BACKFILL_IDLE_S = 15
 BACKFILL_BUSY_RETRY_S = 30
@@ -219,6 +223,9 @@ def _heartbeat_forever() -> None:
         try:
             beat = heartbeat_once()
             guard_check(beat.get("rss_mb"))
+            if time.time() - _last_dispatch_ok[0] < DISPATCH_STALE_S:
+                from . import uptime
+                uptime.ping("worker")
         except Exception:  # noqa: BLE001
             log.exception("worker heartbeat failed")
 
@@ -266,6 +273,7 @@ def main() -> None:
         while not _stop.is_set():
             try:
                 started = _dispatch(every, pool)
+                _last_dispatch_ok[0] = time.time()
             except Exception:  # noqa: BLE001 - a locked database for a moment, say
                 log.exception("worker: dispatch failed")
                 started = False
