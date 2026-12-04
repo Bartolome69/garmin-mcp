@@ -2932,6 +2932,16 @@ everyone, with nothing to buy. The rule for the removal: nothing may lock for an
 - **When it shows.** Only when the server offers it: `v1/today`'s session carries `not100 {prominent}` and `scheduleId` for a
   session on Garmin's calendar, today or later, not run, not a race (`app.not_100_offer`). On a back-off day the button stands
   out (the warning colour and its icon, never a fill); it never acts by itself. A stored session not yet on Garmin gets no button.
+- **On a Plan session's screen too (4 Dec 2026).** The web app's session screen has it between Move and Ask; the native one now
+  has *"Not feeling 100%"* in a row of its own under Move, Swap and Skip (three buttons already fill 411 dp, and the row holds
+  at 200% text), and Ask the coach stays in the Coach card. It shows when the server offers it for that session
+  (`v1/plan` and `v1/plan/week` sessions carry `scheduleId` and `not100`, from the same `app.not_100_offer`; a past, recorded,
+  rest or race session, or one not on Garmin's calendar, has neither) and opens the same sheet, provider and `not100.ts` at
+  `/plan/not100?id=` in the Plan stack, counted `from=session`. The Not feeling 100% provider and its toast now sit at the app's
+  root, so a change made from Plan or Today toasts wherever you are; after a change or Undo Plan and Today both fetch again, and
+  the sheet closes back to the week. Sample data: `features/sample/planVM.ts` gives every on-watch session from today on the
+  offer, and `sample/not100.ts` words it. The session screen is `plan/session/[id]`, so it is in the matrix as *Session detail
+  · on the watch* beside *Not feeling 100% · from a session*.
 - **Garmin refuses.** A `502 {watch_failed}` changed nothing: the card says *"Couldn't update your watch"* with Retry and Dismiss,
   kept on the phone for 24 hours as the web app keeps it (not with sample data). Retry posts the same choice with `retry: true`.
 - **Counted by the server.** `app_not_100_opened` and `app_edit {action: not_100, choice}`, as for the web app, with

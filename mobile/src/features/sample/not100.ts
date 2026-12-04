@@ -11,6 +11,7 @@ import type { PlanSession, PlanWeek } from '../plan/model';
 import type { Not100Body, Not100Option, Not100Result, Not100Sheet, Not100Span } from '../today/not100';
 import { samplePlan } from './plan';
 import { samplePlanVM } from './planVM';
+import { sampleScheduleId } from './sessions';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -149,9 +150,6 @@ export function sampleNot100(day: string, coach: boolean): Not100Sheet {
   return { date: day, name: s.title, schedule_id: sampleScheduleId(day), day: dayWord(day, t), title: 'Not feeling 100%?',
     sub: 'Busy, tired or a bit flat? Pick what fits. Nothing changes until you confirm.', options };
 }
-
-/** A made-up schedule id for a sample day (the sample has no Garmin calendar). */
-export const sampleScheduleId = (day: string): number => Number(day.replace(/-/g, ''));
 
 let refusals = process.env.EXPO_PUBLIC_DAASH_WATCH === 'fail' ? 1 : 0;
 /** Tests only: how many changes are refused before one goes through. */

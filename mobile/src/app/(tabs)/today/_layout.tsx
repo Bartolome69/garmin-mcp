@@ -1,10 +1,10 @@
 // Today's stack: the screen, its sheets (platform form sheets with a grabber)
 // and the steps that open from it. Navigation uses the text colour, never brand.
-// Not feeling 100%'s toast and a change Garmin refused live here, over the stack.
+// Not feeling 100%'s toast and a change Garmin refused live over both this stack and Plan's (the app's root; Not100Scope).
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 
-import { Not100Provider, Not100Toast } from '../../../features/today/Not100Provider';
+import { Not100Scope } from '../../../features/today/Not100Provider';
 import { TodayProvider } from '../../../features/today/TodayProvider';
 import { WidgetSync } from '../../../features/widgets/WidgetSync';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -24,7 +24,7 @@ export default function TodayLayout() {
   };
   return (
     <TodayProvider>
-      <Not100Provider>
+      <Not100Scope>
         {/* The widgets read what Today draws. */}
         <WidgetSync />
         <Stack screenOptions={{
@@ -40,8 +40,7 @@ export default function TodayLayout() {
           <Stack.Screen name="new-week" options={{ title: 'New week', headerShown: true, headerBackTitle: 'Today' }} />
           <Stack.Screen name="run/[id]" options={{ title: '', headerShown: true, headerBackTitle: 'Today' }} />
         </Stack>
-        <Not100Toast />
-      </Not100Provider>
+      </Not100Scope>
     </TodayProvider>
   );
 }

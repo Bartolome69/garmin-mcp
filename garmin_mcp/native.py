@@ -1165,8 +1165,7 @@ async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[s
         # Not feeling 100% (the web app's, Nov 21): offered as the web app offers it (app.not_100_offer: today's or a
         # later session, not run, not a race), for a session on Garmin's calendar, whose schedule id its routes take
         # (GET/POST /app/api/not100/{day}). It stands out on a back-off day; it never acts by itself.
-        offer = app_mod.not_100_offer(s["date"].isoformat(), (s.get("garmin") or {}).get("type"), s.get("status"), today,
-                                      {"low": ready.get("decision") == "back_off"}) if s["source"] == "garmin" and s.get("schedule_id") else None
+        offer = _not100_offer(s, today, {"low": ready.get("decision") == "back_off"})
         if offer is not None:
             session["scheduleId"] = s["schedule_id"]
             session["not100"] = offer
@@ -1227,6 +1226,16 @@ def _zones(plan: Plan) -> tuple[dict[str, tuple[int, int]] | None, dict[str, Any
             {"raceKm": basis["raceKm"], "raceSeconds": basis["raceSeconds"], "raceDate": basis.get("raceDate")})
 
 
+def _not100_offer(s: Mapping[str, Any], today: date, ready: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
+    """Not feeling 100% for a session, as the web app offers it (app.not_100_offer: today's or a later session, not run,
+    not a race), and only for one on Garmin's calendar, whose schedule id its routes take (GET/POST /app/api/not100/{day}).
+    `today` is the person's own day (clock.person_today), so a runner on the other side of midnight from the server is
+    offered the session the sheet will accept. It stands out only when `ready` is low (Today's own session); it never acts."""
+    if s.get("source") != "garmin" or not s.get("schedule_id") or s.get("done"):
+        return None
+    return app_mod.not_100_offer(s["date"].isoformat(), (s.get("garmin") or {}).get("type"), s.get("status"), today, ready)
+
+
 async def _session_view(plan: Plan, s: Mapping[str, Any], zones: Any, synced: datetime | None, today: date) -> dict[str, Any]:
     parts = await _workout_parts(plan, s) if not s["done"] and s["date"] >= today else None
     label = TYPE_LABELS[s["type"]]
@@ -1248,6 +1257,11 @@ async def _session_view(plan: Plan, s: Mapping[str, Any], zones: Any, synced: da
     if s["done"] and s.get("activity_id"):
         # The recorded run, which the app's Run detail opens by (GET runs/{activity id}); the session id is the plan's.
         view["runId"] = str(s["activity_id"])
+    # Not feeling 100% on the session's screen (the web app's has it between Move and Ask): the same offer as Today's card.
+    offer = _not100_offer(s, today)
+    if offer is not None:
+        view["scheduleId"] = s["schedule_id"]
+        view["not100"] = offer
     return view
 
 

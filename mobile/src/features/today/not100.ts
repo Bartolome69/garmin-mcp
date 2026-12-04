@@ -1,6 +1,6 @@
 // Not feeling 100% (the web app's, Nov 21; ported to the native Today card on 4 Dec 2026). The server does the work, by
 // the rules in garmin_mcp/feeling.py, and says every line; the app only draws its answer and sends the choice back:
-//   GET  /app/api/not100/{day}?from=today&schedule_id=&prominent=1   the choices for that session, worded for its own day
+//   GET  /app/api/not100/{day}?from=today|session&schedule_id=&prominent=1   the choices for that session, worded for its own day
 //   POST /app/api/not100/{day} {choice, schedule_id, days?, retry?}  the change, written to Garmin: what changed, the
 //        watch's words, and the steps that put it back; 502 {watch_failed} when Garmin refused it (nothing changed)
 //   POST /app/api/not100-undo {undo}                                 those steps, run: the week as it was
@@ -65,9 +65,9 @@ export class WatchFailed extends Error {
   constructor(message = 'Couldn’t update your watch.', public detail = 'Nothing changed. Try again in a moment.') { super(message); }
 }
 
-export function loadNot100(day: string, scheduleId: number | null, opts: { prominent?: boolean; coach?: boolean } = {}): Promise<Not100Sheet> {
+export function loadNot100(day: string, scheduleId: number | null, opts: { prominent?: boolean; coach?: boolean; from?: 'today' | 'session' } = {}): Promise<Not100Sheet> {
   if (sampleData()) return Promise.resolve(sampleNot100(day, !!opts.coach));
-  const q = new URLSearchParams({ from: 'today' });
+  const q = new URLSearchParams({ from: opts.from ?? 'today' });
   if (scheduleId) q.set('schedule_id', String(scheduleId));
   if (opts.prominent) q.set('prominent', '1');
   return getJson<Not100Sheet>(`/app/api/not100/${day}?${q.toString()}`, { tries: 1 });

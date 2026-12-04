@@ -175,6 +175,10 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Plan · Week', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', primary: 'accent' },
   { name: 'Plan · Block', route: '(tabs)/plan/index', url: '/plan', id: 'block', tab: 'Block' },
   { name: 'Session detail', route: '(tabs)/plan/session/[id]', url: `/plan/session/${SAMPLE_IDS.nextTempo}`, id: 'session', primary: 'accent' },
+  // A session on the watch's calendar, today's intervals: Move, Swap and Skip, then Not feeling 100% (offered by the server for it).
+  { name: 'Session detail · on the watch', route: '(tabs)/plan/session/[id]', url: `/plan/session/${SAMPLE_IDS.today}`, id: 'session' },
+  // The same sheet from that session's screen: the server's choices for it.
+  { name: 'Not feeling 100% · from a session', route: '(tabs)/plan/not100', url: `/plan/not100?id=${SAMPLE_IDS.today}`, id: 'not100-choices', sheet: true },
   // Today's week strip opens a planned day by its date: the plan stack finds the session and hands over to its detail.
   { name: 'Session detail (a planned day)', route: '(tabs)/plan/day', url: `/plan/day?date=${addDays(PINNED_TODAY, 11)}`, id: 'session', primary: 'accent' },
   // Share a session as an image (milestone 15): the card, Include paces, Look, Share (the sheet's one accent) and Close.

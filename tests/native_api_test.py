@@ -172,6 +172,20 @@ def shape_checks(client: TestClient, auth: dict) -> None:
     check("counted as the web app counts it, from Today, on the native layout",
           bool(opened) and opened[-1]["properties"].get("from") == "today" and opened[-1]["properties"].get("layout") == "native",
           json.dumps(opened[-1:])[:300])
+    # The same offer on the Plan session's screen (the web app's has it between Move and Ask): the plan's Garmin sessions that
+    # are today's or later and not run carry it with their schedule id; never a past or recorded one, a rest day or a race.
+    plan_all = client.get("/app/api/v1/plan", headers=auth).json()
+    every = [s for w in plan_all.get("weeks") or [] for d in w.get("days") or [] for s in d.get("sessions") or []]
+    offered = [s for s in every if s.get("not100")]
+    check("the plan's upcoming Garmin sessions offer Not feeling 100%, with the schedule id its routes take",
+          offered and all(s["id"] == f"g{s['scheduleId']}" and s["date"] >= TODAY.isoformat() and not s["done"]
+                          and s["type"] not in ("rest", "race") and s["not100"] == {"prominent": False} for s in offered),
+          json.dumps(offered[:2])[:300])
+    check("and a session that is past, run, a rest day or a race never does",
+          not [s for s in every if s.get("not100") and (s["date"] < TODAY.isoformat() or s["done"] or s["type"] in ("rest", "race"))]
+          and any(s["done"] or s["date"] < TODAY.isoformat() for s in every), str([(s["id"], s.get("not100")) for s in every if s["done"]][:3]))
+    check("Today's own session is one of them: the same schedule id on both screens",
+          session.get("scheduleId") in {s.get("scheduleId") for s in offered}, str(session.get("scheduleId")))
     week = today.get("week") or {}
     check("the week is Monday to Sunday", [d["date"] for d in week.get("days") or []] ==
           [(MONDAY + timedelta(days=i)).isoformat() for i in range(7)])

@@ -67,6 +67,11 @@ Claude/ChatGPT connectors (`_finish` keeps one identity per email).
 | GET | `/app/api/not100/{date}` | `?schedule_id&from=today\|session&prominent=1` | `date`, `name`, `schedule_id`, `type`, `type_label`, `colour`, `day`, `title`, `sub`, `options[]` (each: `choice`, `label`, `said` or `unavailable`, `spans[]` for days off, `ask`) — **what each choice would change, before anything changes** | Not feeling 100% sheet |
 | POST | `/app/api/not100/{date}` | `{choice: original\|lighter\|easy\|swap\|skip\|days_off, days?, schedule_id?, retry?}` | `{message, watch, watch_said, sessions, undo[]}`; `502 {error, watch_failed:true, detail}` (nothing changed) | Not feeling 100% |
 | POST | `/app/api/not100-undo` | `{undo: [{remove?, delete?, put?: {workout_id, date}}]}` (the steps the change answered with; at most 30) | `{message, watch_said}` | Undo toast |
+
+`GET /app/api/v1/plan` and `v1/plan/week`: a Garmin session that is today's or later, not run, not a race
+carries `scheduleId` (the id its not100 routes take) and `not100: {prominent}` (`prominent` is false there; only Today's own
+session stands out on a back-off day). Plan's session screen shows *Not feeling 100%* from it; the routes above are the same,
+with `from=session`.
 | POST | `/app/api/match` | `{action: session\|extra\|undo, activity_id, schedule_id?}` | `{message, watch_said?}`; `404` when match-v2 is off for the person | Run counted as… |
 | POST | `/app/api/partial` | `{choice: leave\|add\|skip\|reopen, schedule_id}` | `{message, watch_said?, undo?}` | After a partial run |
 | GET | `/app/api/race-prompt` | — | `{}` or a card: `key`, `case` (no_plan\|close\|after), `weeks_out`, `name`, `when`, `title`, `sub`, `facts[]`, `cta`, `row_sub`, `mode` (card\|row) | Today's race card |

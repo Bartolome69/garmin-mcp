@@ -6,11 +6,10 @@ import { addDays, dayDate, DAYS, parseDate } from '../../domain/format';
 import { daysBetween, mondayOf } from '../../data/today';
 import { planModel, weekOf } from '../plan/planModel';
 import type { SessionType, TodayVM, WatchState, WeekDay } from '../today/model';
-import { sampleScheduleId } from './not100';
 import { rowAt, samplePlan, sampleFill, weekAt, type SamplePlan } from './plan';
 import { SAMPLE_COACH_LINE, SAMPLE_READINESS } from './readiness';
 import { sampleMorningRun, sampleRuns } from './runs';
-import { todaySession } from './sessions';
+import { sampleScheduleId, todaySession } from './sessions';
 
 const SHORT: Record<SessionType, string> = {
   easy: 'Easy', recovery: 'Rec', tempo: 'Tempo', intervals: 'Int', long: 'Long', race: 'Race', strength: 'Str', rest: 'Rest', other: 'Other',

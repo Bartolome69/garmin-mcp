@@ -1,6 +1,6 @@
-// Not feeling 100% after the sheet (the web app's notApply and notUndo, ported 4 Dec 2026): the change goes to the
-// server, which writes it to Garmin; its answer's words and the watch's ("Updated on your watch. Arrives at next sync.")
-// show in the app's toast with Undo, and Today and the Plan week fetch again. When Garmin refuses it, nothing changed:
+// Not feeling 100% after the sheet (the web app's notApply and notUndo, ported 4 Dec 2026), from Today's card or a Plan
+// session's screen: the change goes to the server, which writes it to Garmin; its answer's words and the watch's
+// ("Updated on your watch. Arrives at next sync.") show in the app's toast with Undo, and Today and the Plan week fetch again. When Garmin refuses it, nothing changed:
 // Today's card says "Couldn't update your watch" with Retry and Dismiss, kept on the phone for a day (as the web app
 // keeps it) where the phone keeps anything (never with sample data).
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -104,6 +104,15 @@ export function useNot100(): Ctx {
   const c = useContext(Not100Context);
   if (!c) throw new Error('useNot100 outside Not100Provider');
   return c;
+}
+
+/**
+ * Today's and Plan's stacks both open the sheet, so one provider (and its one toast) sits over both: the app's root has
+ * it. A stack rendered without one above it (a test of one tab) makes its own, so neither needs the other to be there.
+ */
+export function Not100Scope({ children }: { children: ReactNode }) {
+  if (useContext(Not100Context)) return <>{children}</>;
+  return <Not100Provider>{children}<Not100Toast /></Not100Provider>;
 }
 
 /** The change's words and the watch's, with Undo, in the app's toast. Goes by itself after 8 seconds, except with a screen reader on. */
