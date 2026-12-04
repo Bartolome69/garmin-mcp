@@ -146,6 +146,7 @@ export function samplePlan(today: string, opts: Partial<SetUp> = {}): SamplePlan
     ...frame,
     id: flavour === 'daash' ? `sample-${race.date}` : 'garmin:LM',
     name: race.name,
+    raceKm: Math.round(race.km * 10) / 10,
     raceDate: race.date,
     raceDay: dayDate(race.date),
     start,

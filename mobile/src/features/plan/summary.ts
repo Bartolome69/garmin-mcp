@@ -74,6 +74,8 @@ export type PlanSummary = {
    * Sep"). Progress shows it under "Garmin's estimate" only when present; the app never works it out.
    */
   garminNote?: string | null;
+  /** Additive: the goal race's distance in km (the race the predicted and target times are for). Absent from an older server and from a plan Daash made. */
+  raceKm?: number | null;
   /** Typed optional (no server sends it yet): the longest run inside the plan so far, in km. */
   longestRunKm?: number | null;
 };
