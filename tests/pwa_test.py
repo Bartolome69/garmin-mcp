@@ -60,6 +60,8 @@ check("192 and 512 icons, and maskable ones", {("192x192", "any"), ("512x512", "
 check("every icon it names is there",
       all((Path(app.APP_DIR) / i["src"].replace("/app/", "")).is_file() for i in manifest["icons"]))
 check("its id stays /app/, so phones that have it keep it", manifest["id"] == "/app/")
+check("links into the app ask to open in the installed app, in the open window",
+      manifest.get("handle_links") == "preferred" and manifest.get("launch_handler") == {"client_mode": "navigate-existing"})
 
 print("\nwhat someone wants")
 store.save_user("b***@example.com", "blob", "tok-bart-0123456789", email_hash="fp-bart")
