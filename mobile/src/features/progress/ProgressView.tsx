@@ -73,7 +73,7 @@ export function ProgressView({ vm, open = null, actions = {} }: { vm: ProgressVM
       {vm.estimate?.kind === 'estimate' ? <EstimateCard e={vm.estimate} label={vm.raceLabel} open={!!open} /> : null}
       {vm.estimate?.kind === 'garmin' ? <GarminEstimateCard g={vm.estimate} label={vm.raceLabel} /> : null}
 
-      {vm.plan ? <Card testID="plan"><SectionLabel>Your plan</SectionLabel><PlanStrip p={vm.plan} /></Card> : null}
+      {vm.plan ? <Card testID="progress-plan"><SectionLabel>Your plan</SectionLabel><PlanStrip p={vm.plan} /></Card> : null}
 
       {vm.tiles.length ? <Tiles tiles={vm.tiles} /> : null}
       {vm.recap ? <RecapRow recap={vm.recap} onShare={actions.shareRecap} /> : null}

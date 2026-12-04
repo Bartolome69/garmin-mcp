@@ -112,3 +112,25 @@ export function predictionWords(
   const target = (plan && targetText(plan)) ?? (p.targetSeconds != null ? finishTime(p.targetSeconds) : p.target);
   return { today, target };
 }
+
+/**
+ * The goal race's distance in km: the server's `raceKm`, else read from the race's name ("London Marathon", "Big Half",
+ * "Park 10K"); null when neither says (never guessed from a time).
+ */
+export function raceKmOf(s: Pick<PlanSummary, 'name'> & { raceKm?: number | null }): number | null {
+  if (typeof s.raceKm === 'number' && s.raceKm > 0) return s.raceKm;
+  const name = (s.name ?? '').toLowerCase();
+  const n = /(?<![\d.])(\d+(?:\.\d+)?)\s*(km|k)\b/.exec(name);
+  if (n) return Number(n[1]);
+  if (/\bhalf\b/.test(name)) return 21.1;
+  if (/marathon/.test(name)) return 42.2;
+  return null;
+}
+
+/** "Marathon", "Half marathon", else the distance itself ("10 km", "15 km"). */
+export function distanceWords(km: number): string {
+  if (Math.abs(km - 42.2) <= 0.5) return 'Marathon';
+  if (Math.abs(km - 21.1) <= 0.3) return 'Half marathon';
+  const r = Math.round(km * 10) / 10;
+  return `${Number.isInteger(r) ? r : r.toFixed(1)} km`;
+}

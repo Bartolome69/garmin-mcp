@@ -51,6 +51,7 @@ const ACCENT_ALLOWED = [
   path.join(SRC, 'features', 'today', 'WeekStrip.tsx'),
   path.join(SRC, 'features', 'plan', 'PlanTimeline.tsx'), path.join(SRC, 'features', 'plan', 'WeeklyKmChart.tsx'),
   path.join(SRC, 'features', 'progress', 'VolumeChart.tsx'), path.join(SRC, 'features', 'progress', 'GoalBar.tsx'),
+  path.join(SRC, 'features', 'progress', 'LoadChart.tsx'),
   THEME, TESTING,
 ];
 const ACCENT_RULES = [

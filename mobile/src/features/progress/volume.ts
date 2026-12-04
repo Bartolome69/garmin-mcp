@@ -2,7 +2,7 @@
 // Sunday), summed on the phone from real runs. A run without an ISO date (an older server's list
 // carries only its printed "when" and no date it can be read from) cannot be placed in a week: then
 // nothing is summed and the caller hides what it would have drawn. Never an estimate.
-import { addDays, DAYS } from '../../domain/format';
+import { addDays, DAYS, weekday } from '../../domain/format';
 import { mondayOf } from '../../data/today';
 
 /** A run as Progress reads it: the runs list's row, with its date when the server sends one (additive). */
@@ -51,9 +51,9 @@ export function dateFromWhen(when: string | null | undefined, today: string): st
   const month = MONTHS.indexOf(m[3]) + 1, day = Number(m[2]);
   for (const year of [y, y - 1]) {
     const iso = `${year}-${pad(month)}-${pad(day)}`;
-    const t = new Date(`${iso}T00:00:00Z`);
-    if (Number.isNaN(t.getTime()) || t.getUTCDate() !== day || iso > today) continue;
-    return DAYS[(t.getUTCDay() + 6) % 7] === m[1] ? iso : null;
+    // A day the month does not have (31 Nov) rolls over: not a day.
+    if (addDays(iso, 0) !== iso || iso > today) continue;
+    return DAYS[weekday(iso)] === m[1] ? iso : null;
   }
   return null;
 }
