@@ -1266,10 +1266,29 @@ def _goal_km(plan: Plan) -> tuple[float, str | None, str | None] | None:
     if plan.leading == "stored":
         goal = plan.lead.get("goal")
         return (float(goal["km"]), goal.get("name"), goal.get("target")) if goal else None
-    race = next((r for r in plan.garmin.get("races") or [] if r.get("distance_km")), None)
-    if race:
-        return float(race["distance_km"]), race.get("name"), race.get("target")
-    return None
+    # The race the whole plan builds to, never simply the first race listed: the races come by date, so a
+    # half-marathon check early in a marathon block would otherwise lend the marathon its distance and target.
+    races = [r for r in plan.garmin.get("races") or [] if isinstance(r, Mapping)]
+    goal = (plan.season or {}).get("goal") or plan_frame._goal_race(plan.garmin) or {}
+    race = next((r for r in races if r.get("tier") == "goal"), None)
+    if race is None and goal.get("date"):
+        race = next((r for r in races if _near_day(r.get("date"), goal["date"])), None)
+    if race is None and not goal:
+        # Nothing names the goal: the plan builds to its last race.
+        race = max((r for r in races if r.get("date")), key=lambda r: str(r["date"]), default=None)
+    found = race or goal
+    km = found.get("distance_km") or training_plan.km_from_name(found.get("name"))
+    if not km:
+        return None
+    return float(km), goal.get("name") or found.get("name"), found.get("target") or goal.get("target")
+
+
+def _near_day(a: Any, b: Any) -> bool:
+    """Two race dates a day or less apart (the same race, as training_plan.races counts it)."""
+    try:
+        return abs((date.fromisoformat(str(a)[:10]) - date.fromisoformat(str(b)[:10])).days) <= 1
+    except ValueError:
+        return False
 
 
 async def _garmin_prediction(km: float) -> int | None:
@@ -1330,6 +1349,8 @@ async def _summary(plan: Plan, today: date) -> dict[str, Any] | None:
         # One format for a target too; one Garmin holds in words Daash can't read stays as written.
         "target": finish_time(target_secs) if target_secs else target, "targetSeconds": target_secs,
         "basis": "Garmin's race prediction" if predicted else None,
+        # Additive: the goal race's distance (the predicted and target times are for it).
+        "raceKm": round(found[0], 1) if found else None,
     }
 
 
