@@ -312,8 +312,9 @@ describe(`Plan · Block on ${os}`, () => {
     expect(screen.getByTestId('block-title').props.children).toMatch(/ · 25 weeks$/);
     expect(screen.getByTestId('block-race')).toHaveTextContent('Race day · Sun 25 Apr');
     expect(screen.getByTestId('block-timeline').props.accessibilityLabel).toMatch(/^Plan timeline, 25 weeks\. Base weeks 1 to 8, Build weeks 9 to 17, Peak weeks 18 to 22, Taper weeks 23 to 25\. You are in week 4, Base\. Peak week is week 22\. Race week is week 25\./);
-    expect(screen.getByLabelText(/^Base, weeks 1 to 8, 2 Nov to 27 Dec, 34 to 57 km a week\. Easy volume, one quality session a week\. Now\.$/)).toBeTruthy();
-    expect(screen.getByLabelText(/^Build, weeks 9 to 17, 28 Dec to 28 Feb, /)).toBeTruthy();
+    // Each phase explains itself from the plan's numbers (phaseCopy.ts): its goal, typical week, signs it is working, progress and what is next.
+    expect(screen.getByLabelText(/^Base, weeks 1 to 8, 2 Nov to 27 Dec\. Build the aerobic engine\. .*Typical week: .*34 to 57 km a week\. Signs it is working: .* Week 4 of 8.* Next: Build starts Mon 28 Dec: threshold work and longer long runs\. Now\.$/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Build, weeks 9 to 17, 28 Dec to 28 Feb\. /)).toBeTruthy();
     // Neutral: bars in the text colour (filled run, muted outline planned), never a session colour.
     const pay = (v: any) => v?.payload ?? v;
     const fills = new Set(nodes(toJSON()).filter((n) => n.type === 'RNSVGRect').map((n) => pay(n.props.fill)).filter((f) => f != null));

@@ -20,7 +20,8 @@ import { PINNED_TODAY } from '../../testing/sample';
 import { BlockView, glue } from './BlockView';
 import { blockStats, blockWeeks, chartSpoken, CHART, coachNote, labelWidth, raceFlags, stripLabel, stripSpoken, weekPanel, xLabels } from './blockModel';
 import { flagGlyph, flagLabels, kmChartLayout } from './WeeklyKmChart';
-import { phaseLine, planModel, timelineSpoken, PURPOSE, weekRangeWords } from './planModel';
+import { phaseCopy } from './phaseCopy';
+import { planModel, timelineSpoken, weekRangeWords } from './planModel';
 import { PlanView, type PlanActions } from './PlanView';
 import type { PlanSummary } from './summary';
 
@@ -177,23 +178,29 @@ describe.each(LENGTHS)(`Block of a %i-week plan on ${os}`, (M) => {
     expect(screen.getByTestId('block-timeline').props.accessibilityLabel).toContain(`Peak week is week ${plan.peakWeek}.`);
   });
 
-  it('lists one accordion row per phase, in order, the current one open with its purpose, days and weekly km; the rest closed', async () => {
+  it('lists one accordion row per phase, in order, the current one open with its goal, days, typical week and progress; the rest closed', async () => {
     await drawBlock(plan, vm.block);
     expect(screen.getByText('Phases')).toBeTruthy();
     const toggles = screen.getAllByTestId(/^phase-[A-Za-z]+-toggle$/);
     expect(toggles.map((t) => t.props.testID)).toEqual(model.phases.map((p) => `phase-${p.name}-toggle`));
+    const weeks = blockWeeks(model);
     for (const p of model.phases) {
-      const line = phaseLine(p, model);
+      const line = phaseCopy(p, model, plan, weeks, PINNED_TODAY);
       const t = screen.getByTestId(`phase-${p.name}-toggle`);
       expect(t.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: line.spoken, accessibilityState: { expanded: p.current } });
+      // Closed, the row still says what the phase is for, in one line.
+      if (!p.current && line.goalLine) expect(within(t).getByText(line.goalLine)).toBeTruthy();
       expect(within(t).getByText(p.current ? `${p.name} · now` : p.name)).toBeTruthy();
       expect(within(t).getByText(`Weeks ${p.from} to ${p.to}`)).toBeTruthy();
       expect(!!screen.queryByTestId(`phase-${p.name}-detail`)).toBe(p.current);
     }
     const now = model.phases.find((p) => p.current)!;
     const detail = within(screen.getByTestId(`phase-${now.name}-detail`));
-    expect(detail.getByText(PURPOSE[now.name])).toBeTruthy();
-    expect(detail.getByText(glue(phaseLine(now, model).km!))).toBeTruthy();
+    const copy = phaseCopy(now, model, plan, weeks, PINNED_TODAY);
+    expect(detail.getByText(copy.dates!)).toBeTruthy();
+    expect(detail.getByText(`Typical week: ${copy.typical}`)).toBeTruthy();
+    expect(detail.getByText(copy.progress!)).toBeTruthy();
+    expect(detail.getByText(copy.next!)).toBeTruthy();
     // Opening the Taper row says the race week once.
     await fireEvent.press(screen.getByTestId('phase-Taper-toggle'));
     expect(within(screen.getByTestId('phase-Taper-detail')).getByText(`Race week is week ${M}, Sun 25 Apr.`)).toBeTruthy();
@@ -360,7 +367,7 @@ describe(`an older server on Block, on ${os}`, () => {
     expect(kmChartLayout(model, blockWeeks(model), 288).bars).toHaveLength(20);
     // No planned km: no planned range in the chart's name.
     expect(screen.getByTestId('block-timeline').props.accessibilityLabel).not.toMatch(/Planned \d/);
-    for (const p of model.phases) expect(screen.getByTestId(`phase-${p.name}-toggle`).props.accessibilityLabel).toBe(phaseLine(p, model).spoken);
+    for (const p of model.phases) expect(screen.getByTestId(`phase-${p.name}-toggle`).props.accessibilityLabel).toBe(phaseCopy(p, model, old, blockWeeks(model), PINNED_TODAY).spoken);
     const now = model.phases.find((p) => p.current)!;
     expect(within(screen.getByTestId(`phase-${now.name}-detail`)).queryByText(/km\/week/)).toBeNull();
     expect(screen.getByTestId('block-timeline').props.accessibilityLabel).toContain('Peak week is week 17.');
@@ -382,7 +389,10 @@ describe(`an older server on Block, on ${os}`, () => {
     for (const p of block.phases) expect(within(screen.getByTestId(`phase-${p.name}-toggle`)).getByText(`Weeks ${p.from} to ${p.to}`)).toBeTruthy();
     const now = block.phases.find((p) => 7 >= p.from && 7 <= p.to)!;
     const detail = within(screen.getByTestId(`phase-${now.name}-detail`));
-    expect(detail.getByText(PURPOSE[now.name])).toBeTruthy();
+    // With no numbers to fill the phase's template, its goal is the phase type's own words: no figures, never the focus again.
+    const sub = screen.getByTestId(`phase-${now.name}-sub`);
+    expect(sub).toHaveTextContent(/^Get faster at race effort\./);
+    expect(sub).not.toHaveTextContent(/\d/);
     expect(detail.queryByText(/ Jan| Feb| Mar| Apr|km\/week/)).toBeNull();
     // No dates: the panel names the week with no days and offers no "Open week".
     expect(screen.getByTestId('block-week-title')).toHaveTextContent('Week 7');
