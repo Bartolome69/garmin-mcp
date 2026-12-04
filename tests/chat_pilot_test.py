@@ -1243,6 +1243,16 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
     client.post("/app/api/event", headers=bart, json={"name": "app_opened", "properties": {"source": "pwa", "standalone": True}})
     check("and from the web app says pwa", posted("app_opened")[-1]["properties"].get("platform") == "pwa")
 
+    # -- not_feeling_100_used (Dec 4): the feeling picked on Today, one known word ------------------
+    for reason in ("tired", "sore", "sick", "stressed"):
+        r = client.post("/app/api/event", headers=ios, json={"name": "not_feeling_100_used", "properties": {"reason": reason}})
+        n = posted("not_feeling_100_used")[-1]["properties"]
+        check(f"not_feeling_100_used is allowed and carries reason {reason}, the platform and the language",
+              r.status_code == 200 and n.get("reason") == reason and n.get("platform") == "ios" and n.get("lang") == "en", str(n))
+    client.post("/app/api/event", headers=ios, json={"name": "not_feeling_100_used", "properties": {"reason": "my knee hurts", "text": "x"}})
+    n = posted("not_feeling_100_used")[-1]["properties"]
+    check("a reason that is not a known word is dropped, and nothing else is kept", "reason" not in n and "text" not in n, str(n))
+
     # -- Send feedback ---------------------------------------------------------------------------
     from garmin_mcp import support_mail
 

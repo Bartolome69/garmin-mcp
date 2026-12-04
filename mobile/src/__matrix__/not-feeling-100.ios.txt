@@ -1,0 +1,17 @@
+# Not feeling 100% · ios
+# /today/feeling
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0 (behind the sheet: 0 on 1 screen)
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Not feeling 100%?"
+text "How are you feeling? Daash suggests a lighter day or week for it."
+button "Tired. Heavy legs, low on energy"
+button "Sore. Stiff or aching from training"
+button "A bit sick. A cold or run down"
+button "Stressed or poor sleep. A long day or a short night"
+text "Any change to the watch is confirmed first."
+button "Cancel"

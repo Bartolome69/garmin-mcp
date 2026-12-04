@@ -45,7 +45,8 @@ export default function TodayScreen() {
   const actions = useStableActions<TodayActions>({
     signal: (key) => router.push({ pathname: '/today/readiness', params: { signal: key } }),
     how: () => router.push({ pathname: '/today/readiness', params: { signal: data!.readiness.signals.find((s) => s.status === 'low')?.key ?? 'sleep' } }),
-    options: () => router.push('/today/options'),
+    // Not feeling 100%: how the runner feels first (feeling.tsx), then that feeling's choices.
+    options: () => router.push('/today/feeling'),
     share: () => data?.session && router.push({ pathname: '/plan/share', params: { id: data.session.id, where: 'today' } }),
     openSession: () => data?.session && router.push({ pathname: '/plan/session/[id]', params: { id: data!.session.id } }),
     // The Move sheet the Plan tab opens, for the next session.

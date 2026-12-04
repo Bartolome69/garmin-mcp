@@ -4,6 +4,7 @@
 //    (Coach on only), then the signal that was tapped, its 14 nights and how readiness is worked out.
 //  - Not feeling 100%: the other ways to spend the day. The server's recommended action is the sheet's one
 //    primary ("Make it easier" on a back-off day, else "Go as planned"); Swap a day and Rest and recover are rows.
+//  - Not feeling 100% from the next session (feeling.ts): how the runner feels, then two or three choices for it.
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
@@ -11,6 +12,8 @@ import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
 import { coachText } from '../coach/lines';
+import { MEDICAL } from '../watch/proposals';
+import { FEELING_LINES, FEELINGS, feelingTitle, type Feeling, type FeelingChoice } from './feeling';
 import type { Readiness, Signal, TodayOption } from './model';
 import { ReadinessRing } from './ReadinessStrip';
 import { SignalChart } from './SignalChart';
@@ -132,6 +135,65 @@ export function OptionsSheet({ options, recommended = null, onChoose, onCancel }
       ) : null}
       <Text variant="t12" tone="muted">Any change to the watch is confirmed first.</Text>
       <Button label="Cancel" onPress={onCancel} />
+    </SheetBody>
+  );
+}
+
+/** A list of tappable rows in a bordered box: a title and the line under it. */
+function Rows<T extends { key: string; title: string; sub: string }>({ items, onPress, testID }: {
+  items: T[]; onPress: (item: T) => void; testID: (item: T) => string;
+}) {
+  const { colors, derived } = useTheme();
+  return (
+    <View style={{ backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: 12, overflow: 'hidden' }}>
+      {items.map((o, i) => (
+        <Pressable key={o.key} accessibilityRole="button" accessibilityLabel={`${o.title}. ${o.sub}`} testID={testID(o)}
+          onPress={() => onPress(o)}
+          style={({ pressed }) => ({ minHeight: Math.max(56, MIN_TOUCH), paddingHorizontal: 14, paddingVertical: 12,
+            justifyContent: 'center', borderTopWidth: i ? 1 : 0, borderTopColor: colors.line,
+            backgroundColor: pressed ? derived.pressed : 'transparent' })}>
+          <Text variant="t15" weight="semibold">{o.title}</Text>
+          <Text variant="t15" tone="muted">{o.sub}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Not feeling 100%: how the runner feels. Each one opens its own choices; nothing changes from here. */
+export function FeelingSheet({ onChoose, onCancel }: { onChoose: (f: Feeling) => void; onCancel: () => void }) {
+  return (
+    <SheetBody testID="feeling-sheet">
+      <Text variant="t20" accessibilityRole="header">Not feeling 100%?</Text>
+      <Text variant="t15" tone="text2">How are you feeling? Daash suggests a lighter day or week for it.</Text>
+      <Rows items={FEELINGS} onPress={(f) => onChoose(f.key)} testID={(f) => `feeling-${f.key}`} />
+      <Text variant="t12" tone="muted">Any change to the watch is confirmed first.</Text>
+      <Button label="Cancel" onPress={onCancel} />
+    </SheetBody>
+  );
+}
+
+/** The choices for one feeling: the first is the sheet's one primary, the others rows. "A bit sick" and "Sore" carry the medical line. */
+export function FeelingOptionsSheet({ feeling, choices, busy = false, onChoose, onBack }: {
+  feeling: Feeling; choices: FeelingChoice[]; busy?: boolean;
+  onChoose: (c: FeelingChoice) => void; onBack: () => void;
+}) {
+  const [first, ...rest] = choices;
+  return (
+    <SheetBody testID="feeling-options">
+      <Text variant="t12" tone="muted">Not feeling 100%</Text>
+      <Text variant="t20" accessibilityRole="header" testID="feeling-title">{feelingTitle(feeling)}</Text>
+      <Text variant="t15" tone="text2">{FEELING_LINES[feeling]}</Text>
+      {first ? (
+        <View style={{ gap: 4 }}>
+          <Button label={busy ? 'Working it out…' : first.title} kind="primary" disabled={busy} testID={`feeling-choice-${first.key}`}
+            onPress={() => onChoose(first)} />
+          <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>{first.sub}</Text>
+        </View>
+      ) : null}
+      {rest.length ? <Rows items={rest} onPress={(c) => { if (!busy) onChoose(c); }} testID={(c) => `feeling-choice-${c.key}`} /> : null}
+      {feeling === 'sick' || feeling === 'sore' ? <Text variant="t12" tone="muted" testID="feeling-medical">{MEDICAL}</Text> : null}
+      <Button label="Back" onPress={onBack} />
     </SheetBody>
   );
 }
