@@ -38,7 +38,7 @@ const SERVER_STARTERS = ['How did this week go?', 'I’m short on time tomorrow,
 
 function draw({ messages = THREAD, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS,
   showEarlier = false, authFailure = null as 'signedOut' | 'reconnect' | null, cards = { 6: { proposal: EASIER, canReview: true, batch: null } } as Record<string, CardState> } = {}) {
-  const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'review', 'decline', 'inPlan', 'resend', 'showEarlier',
+  const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'whyDown', 'review', 'decline', 'inPlan', 'resend', 'showEarlier',
     'editMemory', 'retryLoad', 'endSearch', 'clearFilter', 'openLink', 'newConversation', 'more', 'stop'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
   return render(
     <ThemeProvider>
@@ -127,41 +127,28 @@ describe(`Messages are words only on ${os}`, () => {
   });
 });
 
-// Dec 4: a thumbs-down offers "What was wrong?", which can be skipped; the words go with the reply's id.
+// Dec 4: thumbs on every reply; a thumbs-down is sent at once, then opens the small "What was wrong?" sheet (chips and a note).
 describe(`A thumbs-down on ${os}`, () => {
   const reply = () => within(screen.getByTestId('coach-reply-4'));
-  it('sends the thumb at once, then offers the box; there is no box before it', async () => {
+  it('sends the thumb at once, then asks what was wrong in its sheet; no box under the reply', async () => {
     const { actions } = await draw({ showEarlier: true });
-    expect(screen.queryByTestId('reason-input')).toBeNull();
     await fireEvent.press(reply().getByTestId('thumb-down'));
     expect(actions.feedback).toHaveBeenCalledWith('4', 'down');
-    expect(reply().getByText('What was wrong?')).toBeTruthy();
-    expect(screen.getByTestId('reason-input').props.maxLength).toBe(1000);
-  });
-  it('Skip closes it and sends nothing more', async () => {
-    const { actions } = await draw({ showEarlier: true });
-    await fireEvent.press(reply().getByTestId('thumb-down'));
-    await fireEvent.press(screen.getByTestId('reason-skip'));
+    expect(actions.whyDown).toHaveBeenCalledWith('4');
     expect(screen.queryByTestId('reason-input')).toBeNull();
-    expect(actions.feedback).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('What was wrong?')).toBeNull();
   });
-  it('Send needs words, then sends them with the reply, and says thanks', async () => {
+  it('a thumbs-up is sent and opens nothing', async () => {
     const { actions } = await draw({ showEarlier: true });
-    await fireEvent.press(reply().getByTestId('thumb-down'));
-    const send = screen.getByTestId('reason-send');
-    expect(send.props.accessibilityState?.disabled ?? send.props.disabled).toBeTruthy();
-    await fireEvent.changeText(screen.getByTestId('reason-input'), '  It ignored my knee  ');
-    await fireEvent.press(screen.getByTestId('reason-send'));
-    expect(actions.feedback).toHaveBeenLastCalledWith('4', 'down', 'It ignored my knee');
-    expect(screen.queryByTestId('reason-input')).toBeNull();
-    expect(screen.getByTestId('reason-thanks')).toBeTruthy();
-  });
-  it('a thumbs-up closes an open box', async () => {
-    const { actions } = await draw({ showEarlier: true });
-    await fireEvent.press(reply().getByTestId('thumb-down'));
     await fireEvent.press(reply().getByTestId('thumb-up'));
-    expect(screen.queryByTestId('reason-input')).toBeNull();
     expect(actions.feedback).toHaveBeenLastCalledWith('4', 'up');
+    expect(actions.whyDown).not.toHaveBeenCalled();
+  });
+  it('the chosen thumb is the lit one, from the message (kept with the thread, or the server’s rating)', async () => {
+    const msgs: CoachMessage[] = [THREAD[0], { ...THREAD[1], id: '4', feedback: 'down' }];
+    await draw({ messages: msgs, showEarlier: true, cards: {} });
+    expect(reply().getByTestId('thumb-down').props.accessibilityState).toEqual({ selected: true });
+    expect(reply().getByTestId('thumb-up').props.accessibilityState).toEqual({ selected: false });
   });
 });
 

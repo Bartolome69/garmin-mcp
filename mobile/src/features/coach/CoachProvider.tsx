@@ -45,8 +45,12 @@ export type CoachContext = {
   decline: (id: string) => Promise<void>;
   /** A workout the Coach proposed was sent from the app: settle its card, and tell the server so the thread says so. */
   applied: (id: string) => Promise<void>;
-  /** A thumb on a reply; a thumbs-down may carry the runner's words for what was wrong (sent a second time, same thumb). */
-  feedback: (id: string, value: 'up' | 'down', reason?: string) => Promise<void>;
+  /** A thumb on a reply; a thumbs-down may carry the runner's words and tags for what was wrong (sent a second time, same thumb). */
+  feedback: (id: string, value: 'up' | 'down', reason?: string, tags?: string[]) => Promise<void>;
+  /** The quiet toast over the conversation ("Thanks. That helps." after a thumbs-down's reasons), until it goes. */
+  toast: string | null;
+  showToast: (words: string) => void;
+  dismissToast: () => void;
   /** Clears the thread once the server has; false (and the thread kept) if it couldn't. */
   clear: () => Promise<boolean>;
   /** A proposal card's staged proposal, so the card can follow it through the watch queue. */
@@ -84,6 +88,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
   const [searching, setSearching] = useState(false);
   const [filter, setFilter] = useState<ContextTag | null>(null);
   const [showEarlier, setShowEarlier] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const local = useRef(0);
   const abort = useRef<AbortController | null>(null);
 
@@ -214,10 +219,14 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       // An older server answers 404 for this: the card is settled on the phone either way.
       try { await api.decide(id, 'applied'); } catch { /* nothing to undo */ }
     },
-    feedback: async (id, value, reason) => {
+    feedback: async (id, value, reason, tags) => {
+      // Kept on the phone with the thread, so the chosen thumb stays lit after a reload even when the server sends no rating back.
       commit(ref.current.map((m) => (m.id === id ? { ...m, feedback: value } : m)));
-      await api.feedback(id, value, reason).catch(() => {});
+      await api.feedback(id, value, reason, tags).catch(() => {});
     },
+    toast,
+    showToast: (words) => setToast(words),
+    dismissToast: () => setToast(null),
     clear: async () => {
       // Clear conversation: the thread goes once the server's has (else the next load brings it back);
       // memory and the plan stay.
@@ -235,7 +244,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       commit(ref.current.map((m) => (m.id === messageId ? { ...m, proposalId } : m)));
     },
     searching, setSearching, query, setQuery, filter, setFilter, showEarlier, setShowEarlier,
-  }), [messages, starters, loaded, failure, provider, error, streaming, context, refresh, send, commit, api, searching, query, filter, showEarlier]);
+  }), [messages, starters, loaded, failure, provider, error, streaming, context, refresh, send, commit, api, searching, query, filter, showEarlier, toast]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

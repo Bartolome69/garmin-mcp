@@ -1,0 +1,27 @@
+// After a thumbs-down (Dec 4): what was wrong with the reply, as chips and an optional note. The thumb itself was sent when
+// it was pressed; Send adds the tags and the note to the same reply (POST /app/api/chat/feedback), then a quiet toast thanks
+// the runner. Skip sends nothing more.
+import { useLocalSearchParams, useRouter } from 'expo-router';
+
+import { useCoach } from '../../../features/coach/CoachProvider';
+import { WhySheet } from '../../../features/coach/Sheets';
+import { announce } from '../../../ui/motion';
+
+export const THANKS = 'Thanks. That helps.';
+
+export default function CoachWhy() {
+  const coach = useCoach();
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  return (
+    <WhySheet
+      onSkip={() => router.back()}
+      onSend={(tags, note) => {
+        if (id) coach.feedback(id, 'down', note || undefined, tags);
+        router.back();
+        coach.showToast(THANKS);
+        announce(THANKS);
+      }}
+    />
+  );
+}

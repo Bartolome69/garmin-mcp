@@ -38,8 +38,8 @@ export interface CoachApi {
   /** One try. Events arrive as the reply is written; resolves when the stream ends. */
   send(body: SendBody, onEvent: (e: CoachEvent) => void, signal?: AbortSignal): Promise<void>;
   decide(id: string, decision: Decision): Promise<{ status: string; message?: string }>;
-  /** A thumb; a thumbs-down may carry the runner's own words for what was wrong (the server stores them with the reply's id). */
-  feedback(id: string, value: 'up' | 'down', reason?: string): Promise<void>;
+  /** A thumb; a thumbs-down may carry the runner's own words and tags for what was wrong (the server stores them with the reply's id). */
+  feedback(id: string, value: 'up' | 'down', reason?: string, tags?: string[]): Promise<void>;
   clear(): Promise<void>;
 }
 
@@ -115,9 +115,10 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
       }
     },
     decide: (id, decision) => postJson(`${CHAT}/action`, { id: Number(id), decision }),
-    feedback: async (id, value, reason) => {
+    feedback: async (id, value, reason, tags) => {
       const why = value === 'down' && reason ? reason.trim().slice(0, 1000) : '';
-      await postJson(`${CHAT}/feedback`, { id: Number(id), value, ...(why ? { reason: why } : {}) });
+      const what = value === 'down' && tags?.length ? tags : null;
+      await postJson(`${CHAT}/feedback`, { id: Number(id), value, ...(why ? { reason: why } : {}), ...(what ? { tags: what } : {}) });
     },
     clear: async () => { await postJson(`${CHAT}/new`, {}); },
   };

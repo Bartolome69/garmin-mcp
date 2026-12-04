@@ -26,6 +26,7 @@ import CoachIndex from './app/(tabs)/coach/index';
 import CoachLayout from './app/(tabs)/coach/_layout';
 import CoachMenu from './app/(tabs)/coach/menu';
 import CoachNewWeek from './app/(tabs)/coach/new-week';
+import CoachWhy, { THANKS } from './app/(tabs)/coach/why';
 import PlanLayout from './app/(tabs)/plan/_layout';
 import PlanIndex from './app/(tabs)/plan/index';
 import PlanBuilder from './app/(tabs)/plan/builder';
@@ -93,7 +94,7 @@ function app(coach: CoachApi, garmin = new FakeGarmin(), flags: Flags = ON) {
     '(tabs)/plan/_layout': PlanLayout, '(tabs)/plan/index': PlanIndex, '(tabs)/plan/builder': PlanBuilder,
     '(tabs)/plan/run/[id]': PlanRun, '(tabs)/plan/session/[id]': PlanSession,
     '(tabs)/coach/_layout': CoachLayout, '(tabs)/coach/index': CoachIndex, '(tabs)/coach/menu': CoachMenu,
-    '(tabs)/coach/filter': CoachFilter, '(tabs)/coach/clear': CoachClear,
+    '(tabs)/coach/filter': CoachFilter, '(tabs)/coach/clear': CoachClear, '(tabs)/coach/why': CoachWhy,
     '(tabs)/coach/new-week': CoachNewWeek,
     '(tabs)/you/_layout': YouLayout, '(tabs)/you/index': YouIndex, '(tabs)/you/memory': YouMemory,
     '(tabs)/you/memory-edit': YouMemoryEdit, '(tabs)/you/memory-clear': YouMemoryClear,
@@ -655,25 +656,48 @@ describe('14. Measuring and feedback (Dec 4)', () => {
   const seen: [string, Record<string, string | number | boolean>][] = [];
   const record = () => { seen.length = 0; setAnalyticsSink((e, p) => { seen.push([e, p]); }); };
 
-  it('a thumbs-down reaches the server first, then the runner’s words with the same reply', async () => {
+  it('a thumbs-down reaches the server first, then its sheet sends the chips as tags and the note as reason, then a quiet thanks', async () => {
     const fake = new FakeCoach();
     await openCoach(fake);
     await ask('How’s my week?');
     await fireEvent.press(within(lastReply()).getByTestId('thumb-down'));
     expect(fake.feedbacks).toEqual([[expect.any(String), 'down']]);
-    await fireEvent.changeText(screen.getByTestId('reason-input'), 'It ignored my knee');
-    await fireEvent.press(screen.getByTestId('reason-send'));
+    const sheet = within(await screen.findByTestId('why-sheet'));
+    expect(['wrong', 'too_generic', 'too_long', 'didnt_answer'].map((t) => sheet.getByTestId(`why-${t}`).props.accessibilityLabel))
+      .toEqual(['Wrong', 'Too generic', 'Too long', 'Didn’t answer']);
+    // Send is off until a chip or a word is given.
+    expect(sheet.getByTestId('why-send').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(sheet.getByTestId('why-wrong'));
+    await fireEvent.press(sheet.getByTestId('why-too_long'));
+    await fireEvent.press(sheet.getByTestId('why-too_long')); // pressed again: off
+    await fireEvent.press(sheet.getByTestId('why-didnt_answer'));
+    expect(sheet.getByTestId('why-wrong').props.accessibilityState).toEqual({ checked: true });
+    expect(sheet.getByTestId('why-too_long').props.accessibilityState).toEqual({ checked: false });
+    await fireEvent.changeText(sheet.getByTestId('why-note'), '  It ignored my knee  ');
+    await fireEvent.press(sheet.getByTestId('why-send'));
     const id = fake.feedbacks[0][0];
     expect(fake.feedbacks).toEqual([[id, 'down'], [id, 'down']]);
     expect(fake.reasons).toEqual([[id, 'It ignored my knee']]);
+    expect(fake.tags).toEqual([[id, ['wrong', 'didnt_answer']]]);
+    expect(await screen.findByTestId('coach-toast')).toHaveTextContent(THANKS);
+    expect(screen.queryByTestId('why-sheet')).toBeNull();
+    // The chosen thumb stays lit.
     expect(within(lastReply()).getByTestId('thumb-down').props.accessibilityState).toEqual({ selected: true });
   });
-  it('Skip sends no words', async () => {
+  it('chips alone are enough; Skip sends nothing more and shows no toast', async () => {
     const fake = new FakeCoach();
     await openCoach(fake);
     await ask('How’s my week?');
     await fireEvent.press(within(lastReply()).getByTestId('thumb-down'));
-    await fireEvent.press(screen.getByTestId('reason-skip'));
+    await fireEvent.press(await screen.findByTestId('why-skip'));
+    expect(fake.reasons).toEqual([]);
+    expect(fake.tags).toEqual([]);
+    expect(screen.queryByTestId('coach-toast')).toBeNull();
+    expect(within(lastReply()).getByTestId('thumb-down').props.accessibilityState).toEqual({ selected: true });
+    await fireEvent.press(within(lastReply()).getByTestId('thumb-down'));
+    await fireEvent.press(await screen.findByTestId('why-too_generic'));
+    await fireEvent.press(screen.getByTestId('why-send'));
+    expect(fake.tags).toEqual([[fake.feedbacks[0][0], ['too_generic']]]);
     expect(fake.reasons).toEqual([]);
   });
   it('coach_opened from the tab says tab, and carries nothing else', async () => {

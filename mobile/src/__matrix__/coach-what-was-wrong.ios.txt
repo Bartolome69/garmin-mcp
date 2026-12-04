@@ -1,0 +1,18 @@
+# Coach · what was wrong · ios
+# /coach/why?id=4
+
+## dark · 100% · Coach on | dark · 200% · Coach on
+brand fills: 0 (behind the sheet: 0 on 1 screen)
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "What was wrong?"
+text "Pick any that fit. It goes with this reply, to help the coach get better."
+checkbox "Wrong"
+checkbox "Too generic"
+checkbox "Too long"
+checkbox "Didn’t answer"
+textfield "Anything else about this reply? Optional"
+button "Send" [disabled]
+button "Skip"

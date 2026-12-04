@@ -1,7 +1,9 @@
 // The Coach's sheets (board P3-Coach-menu): the ⋯ menu, filter by run
 // or session, and the confirm before clearing the conversation. No
-// chevrons: none of these rows opens a screen of its own.
-import { Pressable, View } from 'react-native';
+// chevrons: none of these rows opens a screen of its own. Also (Dec 4) the small sheet a
+// thumbs-down opens: what was wrong, as chips (any number), and an optional note.
+import { useState } from 'react';
+import { Pressable, TextInput, View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
@@ -85,6 +87,51 @@ export function ClearSheet({ onClear, onKeep, error = null, busy = false, offlin
       ) : null}
       <Button label={busy ? 'Clearing…' : 'Clear conversation'} kind="danger" onPress={onClear} disabled={busy || offline} />
       <Button label="Keep it" onPress={onKeep} />
+    </View>
+  );
+}
+
+/** What a thumbs-down can say was wrong, as the server stores it (POST /app/api/chat/feedback tags). */
+export const WHY_TAGS = [
+  { key: 'wrong', label: 'Wrong' },
+  { key: 'too_generic', label: 'Too generic' },
+  { key: 'too_long', label: 'Too long' },
+  { key: 'didnt_answer', label: 'Didn’t answer' },
+] as const;
+export type WhyTag = typeof WHY_TAGS[number]['key'];
+export const WHY_NOTE_MAX = 1000;
+
+/** After a thumbs-down: chips for what was wrong (any number) and an optional note. Send needs one or the other; Skip sends nothing more. */
+export function WhySheet({ onSend, onSkip }: { onSend: (tags: WhyTag[], note: string) => void; onSkip: () => void }) {
+  const { colors } = useTheme();
+  const [tags, setTags] = useState<WhyTag[]>([]);
+  const [note, setNote] = useState('');
+  const toggle = (t: WhyTag) => setTags((was) => (was.includes(t) ? was.filter((x) => x !== t) : [...was, t]));
+  const ready = tags.length > 0 || !!note.trim();
+  return (
+    <View testID="why-sheet" style={{ padding: 20, gap: 12 }}>
+      <Text variant="t20" accessibilityRole="header">What was wrong?</Text>
+      <Text variant="t12" tone="muted">Pick any that fit. It goes with this reply, to help the coach get better.</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
+        {WHY_TAGS.map((t) => {
+          const on = tags.includes(t.key);
+          return (
+            <Pressable key={t.key} testID={`why-${t.key}`} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={t.label}
+              onPress={() => toggle(t.key)} style={{ minHeight: MIN_TOUCH, justifyContent: 'center' }}>
+              <View style={{ minHeight: 32, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center',
+                backgroundColor: on ? colors.text : 'transparent', borderWidth: 1, borderColor: on ? colors.text : colors.muted }}>
+                <Text variant="t15" tone={on ? 'bg' : 'text'} style={{ fontWeight: '600' }}>{t.label}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+      <TextInput testID="why-note" accessibilityLabel="Anything else about this reply? Optional" value={note} onChangeText={setNote}
+        multiline maxLength={WHY_NOTE_MAX} placeholder="Anything else? Optional" placeholderTextColor={colors.muted}
+        style={{ color: colors.text, fontSize: 15, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: MIN_TOUCH + 4, maxHeight: 120,
+          borderRadius: 16, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line }} />
+      <Button label="Send" kind="primary" testID="why-send" disabled={!ready} onPress={() => onSend(tags, note.trim())} />
+      <Button label="Skip" testID="why-skip" onPress={onSkip} />
     </View>
   );
 }

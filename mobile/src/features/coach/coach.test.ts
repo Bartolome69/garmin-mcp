@@ -394,3 +394,46 @@ describe('links under a reply (design N08: plain links to Run detail or Session 
     expect(mergeThread([], [{ id: 1, role: 'assistant', text: 'x', status: 'done', links }])[0].links).toEqual(links);
   });
 });
+
+// Dec 4: a thumbs-down's sheet sends its chips as tags and its note as reason, with the reply's id. A server without tags
+// (before the coach-memory PR) ignores the field: chat_pilot.api_chat_feedback reads only id, value and reason.
+describe('the thumbs body (POST /app/api/chat/feedback)', () => {
+  it('sends tags and the note only with "down", and tags only when there are some', async () => {
+    mockStore.set(ACCESS_KEY, 'tok');
+    forgetTokenCache();
+    const realFetch = global.fetch;
+    const sent: { url: string; body: unknown }[] = [];
+    global.fetch = jest.fn(async (url: string, init: { body: string }) => {
+      sent.push({ url, body: JSON.parse(init.body) });
+      return { ok: true, status: 200, json: async () => ({ ok: true }), text: async () => '{"ok":true}' };
+    }) as unknown as typeof fetch;
+    try {
+      const api = serverCoachApi();
+      await api.feedback('7', 'down', '  It missed my long run  ', ['wrong', 'too_generic']);
+      await api.feedback('7', 'down', undefined, ['didnt_answer']);
+      await api.feedback('7', 'down', '', []);
+      await api.feedback('7', 'up', 'ignored', ['wrong']);
+      expect(sent.map((s) => s.url.replace(/^.*(\/app\/)/, '$1'))).toEqual(Array(4).fill('/app/api/chat/feedback'));
+      expect(sent.map((s) => s.body)).toEqual([
+        { id: 7, value: 'down', reason: 'It missed my long run', tags: ['wrong', 'too_generic'] },
+        { id: 7, value: 'down', tags: ['didnt_answer'] },
+        { id: 7, value: 'down' },
+        { id: 7, value: 'up' },
+      ]);
+    } finally {
+      global.fetch = realFetch;
+      mockStore.delete(ACCESS_KEY);
+    }
+  });
+  it('the stand-in keeps the tags with the reply, and the thumb on the message', async () => {
+    const fake = new FakeCoach({ messages: [{ id: 3, role: 'assistant', text: 'Fine.', status: 'done' }] });
+    await fake.feedback('3', 'down', 'Too vague', ['too_generic']);
+    expect([fake.feedbacks, fake.reasons, fake.tags]).toEqual([[['3', 'down']], [['3', 'Too vague']], [['3', ['too_generic']]]]);
+    expect((await fake.thread()).messages[0].feedback).toBe('down');
+  });
+  it('after a reload the server’s rating lights the thumb; without one, the phone’s own stays', () => {
+    const local = [{ id: '2', role: 'assistant' as const, text: 'x', status: 'done' as const, at: null, feedback: 'down' as const }];
+    expect(mergeThread(local, [{ id: 2, role: 'assistant', text: 'x', status: 'done' }])[0].feedback).toBe('down');
+    expect(mergeThread(local, [{ id: 2, role: 'assistant', text: 'x', status: 'done', feedback: 'up' }])[0].feedback).toBe('up');
+  });
+});

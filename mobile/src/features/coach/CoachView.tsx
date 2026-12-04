@@ -51,8 +51,10 @@ export type CoachActions = {
   stop: () => void;
   retry: (replyId: string) => void;
   removeContext: () => void;
-  /** A thumb; a thumbs-down may carry the runner's words (the "What was wrong?" box). */
-  feedback: (id: string, value: 'up' | 'down', reason?: string) => void;
+  /** A thumb, sent as soon as it is pressed (the chosen one stays lit). */
+  feedback: (id: string, value: 'up' | 'down', reason?: string, tags?: string[]) => void;
+  /** After a thumbs-down: the small sheet asking what was wrong (chips and an optional note). */
+  whyDown?: (id: string) => void;
   review: (m: CoachMessage) => void;
   decline: (id: string) => void;
   /** Finish a proposal in Plan (inPlanFor says where and what to do there). */
@@ -104,9 +106,6 @@ function Thumb({ up, on, onPress }: { up: boolean; on: boolean; onPress: () => v
 
 const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: CoachActions }) {
   const { colors } = useTheme();
-  // The "What was wrong?" box under a thumbs-down: closed, open, or thanked once sent.
-  const [why, setWhy] = useState<'closed' | 'open' | 'sent'>('closed');
-  const [reason, setReason] = useState('');
   const streaming = m.status === 'streaming';
   const note = flagWords(m.flags ?? []);
   const links = streaming ? [] : m.links ?? [];
@@ -146,28 +145,11 @@ const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: Co
         </View>
       ) : null}
       {(m.status === 'done' || m.status === 'partial') && !/^local:/.test(m.id) ? (
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', gap: 8, marginLeft: -10 }}>
-            <Thumb up on={m.feedback === 'up'} onPress={() => { setWhy('closed'); actions.feedback(m.id, 'up'); }} />
-            <Thumb up={false} on={m.feedback === 'down'} onPress={() => { actions.feedback(m.id, 'down'); setWhy('open'); }} />
-          </View>
-          {/* A thumbs-down offers a way to say why, and can be skipped: the words go to the server with the reply's id, never anywhere else. */}
-          {why === 'open' ? (
-            <View testID={`reason-${m.id}`} style={{ gap: 8 }}>
-              <Text variant="t12" tone="muted">What was wrong?</Text>
-              <TextInput testID="reason-input" accessibilityLabel="What was wrong with this reply?" value={reason} onChangeText={setReason}
-                multiline maxLength={1000} placeholder="A few words help" placeholderTextColor={colors.muted}
-                style={{ color: colors.text, fontSize: 15, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: MIN_TOUCH + 4, maxHeight: 120,
-                  borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }} />
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Button label="Send" small disabled={!reason.trim()} testID="reason-send"
-                  onPress={() => { actions.feedback(m.id, 'down', reason.trim()); setWhy('sent'); setReason(''); }} />
-                <Button label="Skip" small testID="reason-skip" onPress={() => { setWhy('closed'); setReason(''); }} />
-              </View>
-            </View>
-          ) : why === 'sent' ? (
-            <Text testID="reason-thanks" variant="t12" tone="muted">Thanks. That helps.</Text>
-          ) : null}
+        // Thumbs on every reply. The chosen one stays lit (kept with the thread, and the server's rating wins once it sends one).
+        // A thumbs-down is sent at once, then asks what was wrong in a small sheet (chips and a note), which can be skipped.
+        <View style={{ flexDirection: 'row', gap: 8, marginLeft: -10 }}>
+          <Thumb up on={m.feedback === 'up'} onPress={() => actions.feedback(m.id, 'up')} />
+          <Thumb up={false} on={m.feedback === 'down'} onPress={() => { actions.feedback(m.id, 'down'); actions.whyDown?.(m.id); }} />
         </View>
       ) : null}
     </View>
