@@ -33,12 +33,12 @@ export function AccordionRow({ label, value, sub, expanded, onToggle, children, 
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
           minHeight: MIN_TOUCH, backgroundColor: pressed ? derived.pressed : 'transparent' })}>
         {sub ? (
-          <View style={{ flexShrink: 1, gap: 2, paddingVertical: 8 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2, paddingVertical: 8 }}>
             <Text variant={caps ? 'label' : 't15'} weight={caps ? undefined : 'semibold'} numeric>{label}</Text>
             <Text testID={testID ? `${testID}-sub` : undefined} variant="t12" tone="text2" numeric>{sub}</Text>
           </View>
         ) : <Text variant={caps ? 'label' : 't15'} weight={caps ? undefined : 'semibold'} numeric style={{ flexShrink: 1 }}>{label}</Text>}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, ...(sub ? { alignSelf: 'flex-start' as const, paddingTop: 8 } : null) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, ...(sub ? { alignSelf: 'flex-start' as const, paddingTop: 8, flexShrink: 0, maxWidth: '50%' as const } : null) }}>
           {value ? <Text variant={caps ? 't12' : 't15'} tone="muted" numeric style={{ flexShrink: 1, textAlign: 'right' }}>{value}</Text> : null}
           <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={18} tone="muted" />
         </View>

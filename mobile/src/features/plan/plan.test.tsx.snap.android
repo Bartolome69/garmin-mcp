@@ -2547,8 +2547,9 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                     <View
                       style={
                         {
-                          "flexShrink": 1,
+                          "flex": 1,
                           "gap": 2,
+                          "minWidth": 0,
                           "paddingVertical": 8,
                         }
                       }
@@ -2612,8 +2613,9 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                           "alignItems": "center",
                           "alignSelf": "flex-start",
                           "flexDirection": "row",
-                          "flexShrink": 1,
+                          "flexShrink": 0,
                           "gap": 4,
+                          "maxWidth": "50%",
                           "paddingTop": 8,
                         }
                       }
@@ -2871,8 +2873,9 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                     <View
                       style={
                         {
-                          "flexShrink": 1,
+                          "flex": 1,
                           "gap": 2,
+                          "minWidth": 0,
                           "paddingVertical": 8,
                         }
                       }
@@ -2936,8 +2939,9 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                           "alignItems": "center",
                           "alignSelf": "flex-start",
                           "flexDirection": "row",
-                          "flexShrink": 1,
+                          "flexShrink": 0,
                           "gap": 4,
+                          "maxWidth": "50%",
                           "paddingTop": 8,
                         }
                       }
@@ -3060,8 +3064,9 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                     <View
                       style={
                         {
-                          "flexShrink": 1,
+                          "flex": 1,
                           "gap": 2,
+                          "minWidth": 0,
                           "paddingVertical": 8,
                         }
                       }
@@ -3125,8 +3130,9 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                           "alignItems": "center",
                           "alignSelf": "flex-start",
                           "flexDirection": "row",
-                          "flexShrink": 1,
+                          "flexShrink": 0,
                           "gap": 4,
+                          "maxWidth": "50%",
                           "paddingTop": 8,
                         }
                       }
@@ -3249,8 +3255,9 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                     <View
                       style={
                         {
-                          "flexShrink": 1,
+                          "flex": 1,
                           "gap": 2,
+                          "minWidth": 0,
                           "paddingVertical": 8,
                         }
                       }
@@ -3314,8 +3321,9 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
                           "alignItems": "center",
                           "alignSelf": "flex-start",
                           "flexDirection": "row",
-                          "flexShrink": 1,
+                          "flexShrink": 0,
                           "gap": 4,
+                          "maxWidth": "50%",
                           "paddingTop": 8,
                         }
                       }
