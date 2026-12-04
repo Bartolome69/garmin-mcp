@@ -17,13 +17,6 @@ jobs:
     steps:
       - uses: superfly/flyctl-actions/setup-flyctl@master
 
-      - name: Extend data volume to 3 GB (disk full, 4 Dec)
-        env:
-          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-        run: |
-          flyctl volumes extend vol_40ox2y7wlo0575m4 --size 3 --app "$FLY_APP" --yes || flyctl volumes extend vol_40ox2y7wlo0575m4 --size 3 --app "$FLY_APP"
-          flyctl volumes list --app "$FLY_APP"
-
       - name: Machine size
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
