@@ -1,9 +1,9 @@
 // One day of the week (design N05): the day (caps weekday, the date, TODAY under it), then the
 // session: its type tag (a done disc with a check, or the white ring on the next one), the title, a
-// targets line, "On your watch" and the workout bar, with a grip on a day that can move. Today is a
-// 2 pt white outline, never red or accent. No chevron: the row opens its session. Hold and drag moves
-// it (a long press lifts the row, then React Native's PanResponder takes the moves that follow);
-// VoiceOver and TalkBack get the same move as "a day earlier" / "a day later".
+// targets line, "On your watch" and the workout bar, with a grip on a day that can move. Today has a
+// 1 pt border in the divider colour and TODAY under the date: quiet, never a bright outline, red or
+// accent. No chevron: the row opens its session. Hold and drag moves it (a long press lifts the row,
+// then React Native's PanResponder takes the moves that follow); VoiceOver and TalkBack get the same move as "a day earlier" / "a day later".
 import { useMemo, useRef } from 'react';
 import { ActivityIndicator, Animated, PanResponder, Pressable, View, type LayoutChangeEvent } from 'react-native';
 
@@ -112,7 +112,7 @@ export function DayRow({ day, session, first, next = false, onOpen, onAction, dr
       style={[{
         flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 64, paddingVertical: 16, paddingHorizontal: 16,
         borderTopWidth: first ? 0 : 1, borderTopColor: colors.line,
-      }, today && { borderTopWidth: 0, borderWidth: 2, borderColor: colors.text, borderRadius: layout.cardRadius, paddingVertical: 14, paddingHorizontal: 14 },
+      }, today && { borderWidth: 1, borderColor: colors.line, borderRadius: layout.cardRadius, paddingVertical: 15, paddingHorizontal: 15 },
       target && !lifted && { backgroundColor: derived.band, borderRadius: layout.cardRadius },
       lifted && {
         backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.text, borderRadius: layout.cardRadius, zIndex: 10,

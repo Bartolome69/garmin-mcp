@@ -1,7 +1,8 @@
-// Plan · Week (design N05, keeping #54): the title of the week shown ("Week 7 of 20 · Build", from the
-// plan model, the same words Block says for the same dates) with round previous and next buttons, the
-// days ("Next week · 30 Nov to 6 Dec"), "Back to this week" away from this week, the progress bar
-// ("19 of 60 km", "1 of 2 hard"), the drag hint, the days in one card (a horizontal swipe between
+// Plan · Week (design N05, keeping #54): the header Block shares (PlanHeader: the title of the week shown,
+// "Week 7 of 20 · Build", from the plan model, the same words Block says for the same dates, with round
+// previous and next buttons, the days "Next week · 30 Nov to 6 Dec", "Back to this week" away from this
+// week), the progress bar ("19 of 60 km", "1 of 2 hard"), the drag hint until it has been used or seen on a
+// few launches (dragHint.ts), the days in one card (a horizontal swipe between
 // weeks across the whole block, hold and drag to move a session, with the back-to-back warning before
 // anything changes), then "Ask the coach" (the one primary), "New workout" and "Life happened", the
 // Next week card and "Change this plan" ("Change or remove this plan" when the server can remove it).
@@ -22,6 +23,8 @@ import { DayRow } from './DayRow';
 import type { PlanSession, PlanVM, PlanWeek } from './model';
 import { canMove } from './moves';
 import { NextWeekCard } from './NextWeekCard';
+import { PlanHeader } from './PlanHeader';
+import { useDragHint } from './dragHint';
 import { BACK_TO_THIS_WEEK, planModel, spoken, THIS_WEEK, weekHeading, weekRangeWords, weekTitle, type PlanModel } from './planModel';
 import { hardWords, nextSessionId, plannedKmOf, progressKmWords, progressShare, weekProgress } from './weekProgress';
 import type { Pending } from './PlanProvider';
@@ -268,7 +271,8 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
   // The week shown and the ones beside it are asked for as soon as they are shown, and a week that failed is looked at again.
   useEffect(() => { slots?.want(monday, true); }, [monday, slots?.want]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const setDrag = (on: boolean) => { setDragging(on); onDragging(on); };
+  const dragHint = useDragHint();
+  const setDrag = (on: boolean) => { setDragging(on); onDragging(on); if (on) dragHint.dragged(); };
   // The pages redraw when a week's sessions or a slot's state changed, not only when the week shown did.
   const drawn = useRef({ n: 0, weeks: vm.weeks, slots });
   if (drawn.current.weeks !== vm.weeks || drawn.current.slots !== slots) drawn.current = { n: drawn.current.n + 1, weeks: vm.weeks, slots };
@@ -312,21 +316,19 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
     if (parts.length) announce(parts.join(' '));
   }, [monday, kind, headerWords]);
   if (!head.title && !week) return null;
+  // The drag hint: until the runner has moved a session, or seen it on a few launches (dragHint.ts).
+  const hint = dragHint.shown && !deciding && pending?.kind !== 'refused' && !!week;
   return (
     <View testID="week" style={{ gap: 16 }}>
-      <View style={{ paddingHorizontal: layout.screenMargin, gap: 12 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <View style={{ flexShrink: 1, gap: 2 }}>
-            {/* Wraps, never cut: "Week 12 of 25 · Race week" is two lines at 200% text. */}
-            <Text variant="t20" accessibilityRole="header" testID="week-title" accessibilityLabel={spoken(head.title)} style={{ flexShrink: 1 }}>{head.title}</Text>
-            <Text variant="t15" tone="text2" numeric testID="week-summary">{secondLine}</Text>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <PlanHeader
+        title={head.title} titleLabel={spoken(head.title)} titleID="week-title" subtitle={secondLine} subtitleID="week-summary"
+        right={(
+          <>
             <IconButton testID="week-prev" variant="round" icon="chevronLeft" label="Previous week" disabled={index === 0} onPress={() => go(mondays[index - 1])} />
             <IconButton testID="week-next" variant="round" icon="chevronRight" label="Next week" disabled={index === last} onPress={() => go(mondays[index + 1])} />
-          </View>
-        </View>
-        {current < 0 ? null : head.isCurrent ? (
+          </>
+        )}
+        meta={current < 0 ? null : head.isCurrent ? (
           // This week: nothing to go back to. A quiet caps label (so the header says where it is), inert, and said as disabled.
           <View testID="week-this" accessible accessibilityRole="button" accessibilityLabel={THIS_WEEK} accessibilityState={{ disabled: true }} aria-disabled
             style={{ alignSelf: 'flex-start', minHeight: MIN_TOUCH, justifyContent: 'center', marginVertical: -8 }}>
@@ -335,26 +337,30 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
         ) : (
           <TextLink testID="week-this" label={BACK_TO_THIS_WEEK} onPress={() => go(vm.currentWeek)} style={{ marginVertical: -8 }} />
         )}
-        {kmLine || hardLine ? (
-          <View testID="week-progress" accessible accessibilityLabel={[kmLine, hardLine].filter(Boolean).join(', ')} style={{ gap: 8 }}>
-            {share != null ? (
-              <View testID="week-progress-bar" style={{ height: 8, borderRadius: 4, backgroundColor: colors.line, overflow: 'hidden' }}>
-                <View style={{ width: `${Math.round(share * 1000) / 10}%`, height: 8, borderRadius: 4, backgroundColor: colors.text }} />
+      />
+      {kmLine || hardLine || hint ? (
+        <View style={{ paddingHorizontal: layout.screenMargin, gap: 12 }}>
+          {kmLine || hardLine ? (
+            <View testID="week-progress" accessible accessibilityLabel={[kmLine, hardLine].filter(Boolean).join(', ')} style={{ gap: 8 }}>
+              {share != null ? (
+                <View testID="week-progress-bar" style={{ height: 8, borderRadius: 4, backgroundColor: colors.line, overflow: 'hidden' }}>
+                  <View style={{ width: `${Math.round(share * 1000) / 10}%`, height: 8, borderRadius: 4, backgroundColor: colors.text }} />
+                </View>
+              ) : null}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 12 }}>
+                {kmLine ? <Text testID="week-km" variant="t15" tone="text2" numeric>{boldFirst(kmLine)}</Text> : <View />}
+                {hardLine ? <Text testID="week-hard" variant="t15" tone="text2" numeric>{boldFirst(hardLine)}</Text> : null}
               </View>
-            ) : null}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 12 }}>
-              {kmLine ? <Text testID="week-km" variant="t15" tone="text2" numeric>{boldFirst(kmLine)}</Text> : <View />}
-              {hardLine ? <Text testID="week-hard" variant="t15" tone="text2" numeric>{boldFirst(hardLine)}</Text> : null}
             </View>
-          </View>
-        ) : null}
-        {!deciding && pending?.kind !== 'refused' && week ? (
-          <View testID="drag-hint" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Icon name="grip" size={14} tone="muted" />
-            <Text variant="t12" tone="muted" style={{ flexShrink: 1 }}>Hold a session, then drag it to another day.</Text>
-          </View>
-        ) : null}
-      </View>
+          ) : null}
+          {hint ? (
+            <View testID="drag-hint" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Icon name="grip" size={14} tone="muted" />
+              <Text variant="t12" tone="muted" style={{ flexShrink: 1 }}>Hold a session, then drag it to another day.</Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
 
       <FlatList
         ref={list}
