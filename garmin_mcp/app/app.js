@@ -2856,7 +2856,8 @@ function youView(d) {
           : `<span class="meta">Sync time not available</span>`}</span>
       <button class="pill" id="refresh" style="flex-shrink:0;padding:0 14px">Refresh</button></div>
       <span class="meta" style="font-size:13.5px;line-height:1.45;padding-top:10px;border-top:1px solid var(--hairline)">${esc(d.watch.line)}</span></div>
-    ${d.groups.map((g) => g.title === "Assistants" && onComputer() && d.assistant !== "ChatGPT" ? { ...g, rows: [...g.rows,
+    ${d.groups.map((g) => g.title === "Account" && homeScreen() ? { ...g, rows: g.rows.filter((r) => r.action !== "pair") } : g)
+      .map((g) => g.title === "Assistants" && onComputer() && d.assistant !== "ChatGPT" ? { ...g, rows: [...g.rows,
       { l: "Ask Claude opens in", v: store.get(OPENS) === "web" ? "The browser" : "The Claude app", sub: "Tap to switch", action: "opens" }] } : g)
       // Notifications sit just above Account (Nov 11), for everyone.
       .map((g) => `${g.title === "Account" ? appearanceRow() + pushRow(d) : ""}<section class="stack-8"><span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">${esc(g.title.toUpperCase())}</span>
@@ -2931,6 +2932,18 @@ function deleteSheet() {
 }
 
 // Sign out asks first (Nov 13): one tap on a row was enough to land on the sign-in screen.
+// A code to type into the home-screen app (Dec 4): on an iPhone it keeps its own
+// sign-in, apart from Safari's, and a link opened from a chat can't reach it.
+function pairSheet() {
+  sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Sign in the home-screen app</span>
+      <span class="meta" style="line-height:1.5">Open Daash from your home screen, tap "Have a code from your browser?" and type this. It works once, for 10 minutes.</span></div>
+    <div class="card pad" style="text-align:center"><span id="pair-code" class="strong" style="font-size:30px;letter-spacing:0.12em;font-variant-numeric:tabular-nums">…</span></div>
+    <div class="pills"><button type="button" class="pill tall" data-close>Done</button></div>`, (holder, close) => {
+    holder.querySelector("[data-close]").focus();
+    api("you/pair", { method: "POST", body: "{}" }).then((r) => { $("pair-code").textContent = r.code; },
+      (e) => { close(); toast(e.message); });
+  });
+}
 function signOutSheet() {
   sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Sign out of the Daash app?</span>
       <span class="meta" style="line-height:1.5">Only this device signs out. Your plan, the workouts on your watch, and Daash in Claude and ChatGPT carry on as they are. You can sign back in any time.</span></div>
@@ -2966,6 +2979,7 @@ async function showYou() {
             toast(store.get(OPENS) === "web" ? "Ask Claude opens in the browser." : "Ask Claude opens the Claude app, or the browser without it.");
             return showYou();
           }
+          if (b.dataset.you === "pair") return pairSheet();
           if (b.dataset.you === "push") {
             if (PWA && !pushIsOn()) return pushAsk("you");
             return (pushIsOn() ? turnOffPush() : turnOnPush("you")).then(() => { cache.drop((k) => k === "you"); showYou(); });
@@ -3448,6 +3462,26 @@ function signInView(message, step = "start", email = "") {
   const foot = `<p class="small">Daash is independent and not made or endorsed by Garmin.</p>`;
   // Sent here to build a plan (daash.run's "Just the app"): say that, not the chat.
   const building = location.hash.startsWith("#/build");
+  if (step === "pair") {
+    $("screen").innerHTML = `<div class="signin">${head}<h1 class="headline">Type the code from your browser</h1>
+      <p class="why">In the browser you're signed in on, open You, then Account, then Home screen app, and tap Get a code.</p>${note}
+      <form id="pair-form" class="stack"><label class="field-label" for="pair">Code</label>
+        <input id="pair" class="field" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="9" required>
+        <button class="pill red tall" type="submit">Sign in</button></form>
+      <div class="pills"><button class="pill" id="other">Back</button></div>${foot}</div>`;
+    $("pair").focus();
+    $("pair-form").onsubmit = async (e) => {
+      e.preventDefault();
+      e.target.querySelector("button").disabled = true;
+      try {
+        token.save(await signInPost("pair", { code: $("pair").value }));
+        if (!/^#\/\w/.test(location.hash)) history.replaceState(null, "", "/app/#/today");
+        route();
+      } catch (err) { signInView(err.message, "pair"); }
+    };
+    $("other").onclick = () => signInView(null, "start");
+    return;
+  }
   if (step === "code") {
     $("screen").innerHTML = `<div class="signin">${head}<h1 class="headline">Check your email</h1>
       <p class="why">If ${esc(email)} has a Daash account, a 6-digit code is on its way to it. It works for 10 minutes.</p>${note}
@@ -3486,6 +3520,7 @@ function signInView(message, step = "start", email = "") {
       <input id="email" class="field" type="email" autocomplete="email" value="${esc(email)}" required>
       <button class="pill ${building ? "" : "red "}tall" type="submit">Email me a code</button></form>
     <p class="small">The email your Daash account is under, usually your Garmin one. Your plan, crew and settings are waiting.</p>
+    ${homeScreen() ? `<button class="pill" id="have-code">Have a code from your browser?</button>` : ""}
     ${building ? "" : `<div class="or"><span>New to Daash?</span></div>
     <button class="pill tall" id="garmin">Sign in with Garmin Connect™</button>
     <p class="small">Connects your Garmin account. The next page is either Daash’s, where you type your Garmin email and password and they are sent to Garmin, or Garmin’s own sign-in page, where Daash never sees the password. You can add Claude or ChatGPT later.</p>`}${foot}</div>`;
@@ -3496,6 +3531,7 @@ function signInView(message, step = "start", email = "") {
     try { await signInPost("email", { email: address }); signInView(null, "code", address); }
     catch (err) { signInView(err.message, "start", address); }
   };
+  if ($("have-code")) $("have-code").onclick = () => signInView(null, "pair");
   $("garmin").onclick = async () => {
     $("garmin").disabled = true;
     try { await signIn(); } catch (err) { signInView(err.message); }

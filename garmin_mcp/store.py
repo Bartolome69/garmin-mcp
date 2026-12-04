@@ -1304,6 +1304,28 @@ def new_handoff(subject: str, lifetime: int = HANDOFF_LIFETIME) -> str:
     return code
 
 
+# A code to type on another device (Dec 4): the home-screen app on an iPhone keeps
+# its own sign-in, so a link opened in Safari can't sign it in. Eight characters
+# with nothing easy to misread, good for 10 minutes, spent once like any handoff.
+PAIR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+PAIR_LIFETIME = 10 * 60
+
+
+def pair_code_clean(code: str) -> str:
+    return "".join(c for c in str(code).upper() if c in PAIR_ALPHABET)
+
+
+def new_pair_code(subject: str) -> str:
+    """A short code to type into the installed app, signing it in as this person."""
+    code = "".join(secrets.choice(PAIR_ALPHABET) for _ in range(8))
+    now = int(time.time())
+    with _connect() as conn:
+        conn.execute("DELETE FROM app_handoffs WHERE expires_at < ?", (now - HANDOFF_KEPT,))
+        conn.execute("INSERT INTO app_handoffs (code_hash, subject, expires_at) VALUES (?, ?, ?)",
+                     (token_hash(code), subject, now + PAIR_LIFETIME))
+    return f"{code[:4]}-{code[4:]}"
+
+
 def take_handoff(code: str) -> str | None:
     """Whose sign-in a code carries, spending it. None if unknown, used or expired."""
     subject, result = redeem_handoff(code)
