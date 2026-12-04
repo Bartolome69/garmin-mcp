@@ -1,9 +1,12 @@
 import { useIsFocused, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
 import { freshness } from '../../../data/freshness';
+import { coachNote, noteContext } from '../../../features/today/coachNote';
+import { doneFromRun, todayRunId, todayType } from '../../../features/today/todayRun';
 import { useToday } from '../../../features/today/TodayProvider';
+import { useTodayRun } from '../../../features/today/useTodayRun';
 import { TodayEmpty, TodayView, type TodayActions } from '../../../features/today/TodayView';
 import { fillProposal } from '../../../features/onboarding/week1';
 import { applyToToday } from '../../../features/watch/apply';
@@ -24,8 +27,13 @@ export default function TodayScreen() {
   const { fetchedAt, refreshing, error, refresh } = today;
   // Confirmed changes and the watch queue's state, over the server's last answer.
   // Kept the same object while what it draws is the same (a queue tick for another day doesn't redraw Today).
-  const data = useStable(today.data ? applyToToday(today.data, watch.applied, watch.ops) : null);
+  const applied = useStable(today.data ? applyToToday(today.data, watch.applied, watch.ops) : null);
   const { flags } = useFlags();
+  // Today's run once it's recorded (the server's match): read back, it fills Done today with its own numbers.
+  const runId = applied ? todayRunId(applied) : null;
+  const run = useTodayRun(runId, flags.coach_enabled);
+  const data = useMemo(() => (applied && run && runId && !applied.done ? { ...applied, done: doneFromRun(run, runId) } : applied), [applied, run, runId]);
+  const note = useMemo(() => (data ? coachNote(todayType(data), noteContext(data.plan, data.date), run, !!runId) : null), [data, run, runId]);
   const insets = useScreenInsets();
   const router = useRouter();
   // A screen behind an open sheet loses its accent fill (build prompt, section 2).
@@ -50,6 +58,18 @@ export default function TodayScreen() {
       router.push({ pathname: '/today/new-week', params: { id: p.id } });
     },
     openRun: (id) => router.push({ pathname: '/today/run/[id]', params: { id } }),
+    // The coach card: today's run as the question's context once it's recorded, else today's session, else the Coach as it is.
+    askCoach: () => {
+      const id = data ? todayRunId(data) : null;
+      if (id) {
+        const label = ['Today', run?.name ?? data?.done?.title].filter(Boolean).join(' · ');
+        router.push({ pathname: '/coach', params: { run: id, label, draft: run?.coach?.text ?? `How did today's run (${run?.name ?? data?.done?.title ?? 'my run'}) go against the plan?` } });
+      } else if (data?.session && data.session.date === data.date) {
+        router.push({ pathname: '/coach', params: { session: data.session.id, label: `Today · ${data.session.title}` } });
+      } else {
+        router.push('/coach');
+      }
+    },
     // The same screen the Plan tab opens. The next session's id is known here; any other day is found by its date in the plan stack.
     openPlanned: (date) => data?.session?.date === date
       ? router.push({ pathname: '/plan/session/[id]', params: { id: data.session.id } })
@@ -63,6 +83,7 @@ export default function TodayScreen() {
       <TodayView
         vm={data}
         coach={flags.coach_enabled}
+        note={note}
         brand={focused}
         fontScale={fontScale}
         fresh={fresh}

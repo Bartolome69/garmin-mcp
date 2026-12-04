@@ -48,6 +48,8 @@ export type PlanSession = {
   sub: string;                   // "Tempo · 10 km · 4:23–4:28 /km"
   distanceKm: number | null;     // for the back-to-back check (a long run over 25 km is hard)
   done: boolean;                 // recorded: opens the run, can't be moved
+  /** The Garmin activity recorded for it (the server's match), which Run detail opens by. Absent from an older server (open.ts). */
+  runId?: string | null;
   watch: Watch | null;           // planned sessions only
   detail: SessionDetail | null;  // planned sessions with steps
   /** Typed optional targets for the Week row (design N05); absent from today's server, then `sub` is shown. */

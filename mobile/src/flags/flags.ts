@@ -26,6 +26,7 @@ export type Flags = {
   merge: MergeConfig;
 };
 
+// coach_enabled is off only until the server answers (signed out, or the first launch offline): see parseFlags.
 // TODO(sports-science): readiness thresholds are the build prompt's placeholders
 // (section 6), pending sign-off. They live here and on the server, never in code paths.
 export const DEFAULT_FLAGS: Flags = {
@@ -47,21 +48,26 @@ export const DEFAULT_FLAGS: Flags = {
 const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 
 /**
- * The server's answer, read leniently: unknown keys are ignored, missing or
- * malformed ones keep the default. Today's server (#22) answers {"chat": true}
- * for the pilot; the v1 endpoint answers {"coach": true, ...}. Both mean coach_enabled.
+ * The server's answer, read leniently: unknown keys are ignored, missing or malformed ones keep
+ * the default.
+ *
+ * The Coach is on for every signed-in person (4 Dec 2026): any answer from /app/api/features means
+ * someone is signed in, so it turns the Coach on, whatever else it says. Only an explicit
+ * `coach_enabled: false` (a server-side off switch, which no server sends today) turns it off. The
+ * runner's own switch in You still hides it (FlagsProvider). Before this the Coach followed the
+ * pilot's answer, and an allowlisted person's answer, {"chat": true, "coach": {"text": ...}}, read
+ * as off: `coach` (an object, the top bar's question) was taken ahead of `chat` and is not a boolean.
  */
 export function parseFlags(raw: unknown, base: Flags = DEFAULT_FLAGS): Flags {
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Record<string, unknown>;
-  const coach = r.coach_enabled ?? r.coach ?? r.chat;
   const readiness = (r.readiness && typeof r.readiness === 'object' ? r.readiness : {}) as Record<string, unknown>;
   const merge = (r.merge && typeof r.merge === 'object' ? r.merge : {}) as Record<string, unknown>;
   const providers = r.providers && typeof r.providers === 'object'
     ? Object.fromEntries(Object.entries(r.providers as Record<string, unknown>).map(([k, v]) => [k, v === true]))
     : base.providers;
   return {
-    coach_enabled: typeof coach === 'boolean' ? coach : base.coach_enabled,
+    coach_enabled: r.coach_enabled !== false,
     session_adjust: r.session_adjust === true,
     providers,
     readiness: Object.fromEntries(Object.entries(base.readiness).map(([k, v]) => [k, num(readiness[k], v)])) as ReadinessConfig,
@@ -73,8 +79,8 @@ export function parseFlags(raw: unknown, base: Flags = DEFAULT_FLAGS): Flags {
 export type TabName = 'today' | 'plan' | 'progress' | 'coach' | 'you';
 
 /**
- * Today · Plan · Progress · (Coach) · You: five tabs, four with the Coach off. The Coach tab exists
- * only with coach_enabled (its pilot flag is kept, so a person without the Coach sees four).
+ * Today · Plan · Progress · (Coach) · You: five tabs, four with the Coach off (signed out, or the
+ * runner switched it off in You).
  */
 export function tabsFor(flags: Pick<Flags, 'coach_enabled'>): TabName[] {
   return flags.coach_enabled ? ['today', 'plan', 'progress', 'coach', 'you'] : ['today', 'plan', 'progress', 'you'];

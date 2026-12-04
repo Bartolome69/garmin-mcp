@@ -25,9 +25,9 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 const FLAGS_KEY = 'flags';
 const COACH_OFF_KEY = 'coach:off';
 
-// The server's flags for this person: GET /app/api/features (the chat pilot's, on main:
-// {"chat": true} for the Coach's people, {} for everyone else). Null when signed out or
-// offline, so the cached answer stands. A development build can force the Coach on.
+// The server's flags for this person: GET /app/api/features. Any answer turns the Coach on (it is
+// on for every signed-in person, flags/flags.ts parseFlags). Null when signed out or offline, so
+// the cached answer stands. A development build can force the Coach on.
 // Sample data (data/sample.ts) is the persona's, who has the Coach (the runner can switch it off in You).
 const flagsFetcher: FlagsFetcher = () => (sampleData() || (__DEV__ && process.env.EXPO_PUBLIC_DAASH_COACH === '1')
   ? Promise.resolve({ coach_enabled: true })

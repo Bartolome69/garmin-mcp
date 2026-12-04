@@ -1234,8 +1234,12 @@ async def _session_view(plan: Plan, s: Mapping[str, Any], zones: Any, synced: da
             # The session as daash.workout.v1, in the form the watch gets: for the structured editor,
             # the confirm sheet's step list and the guardrail. Left out when its steps don't read.
             detail["workout"] = workout
-    return {"id": s["id"], "date": s["date"].isoformat(), "type": s["type"], "typeLabel": label, "title": s["title"],
+    view = {"id": s["id"], "date": s["date"].isoformat(), "type": s["type"], "typeLabel": label, "title": s["title"],
             "sub": sub, "distanceKm": s["km"], "done": bool(s["done"]), "watch": _watch(s, synced, today), "detail": detail}
+    if s["done"] and s.get("activity_id"):
+        # The recorded run, which the app's Run detail opens by (GET runs/{activity id}); the session id is the plan's.
+        view["runId"] = str(s["activity_id"])
+    return view
 
 
 def _session_workout(s: Mapping[str, Any], parts: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -1446,8 +1450,13 @@ def _note_edit(person: str, plan: Plan, pid: str, day: str, today: date) -> None
     store.save_native_prefs(person, {**prefs, "edited": edited})
 
 
-async def _week_view(plan: Plan, monday: date, today: date, zones: Any, synced: datetime | None) -> dict[str, Any]:
+async def _week_view(plan: Plan, monday: date, today: date, zones: Any, synced: datetime | None,
+                     ran: Mapping[date, Sequence[Mapping[str, Any]]] | None = None) -> dict[str, Any]:
     """One week of the Plan tab, as the window of five and an on-demand week both draw it.
+
+    `ran`: the runs recorded each day, where the caller has them. A past session with no run of its own
+    (a stored session, which is never marked done) gets that day's run as its runId, the way Today's week
+    strip matches a day to its run (today_payload), so the row opens it.
 
     "status" says how to read it: "ok" is a week as the plan has it (a normal rest week too); the other two
     are left to week_payload, which knows what lies outside the plan and what was never read.
@@ -1459,6 +1468,11 @@ async def _week_view(plan: Plan, monday: date, today: date, zones: Any, synced: 
         d = monday + timedelta(days=k)
         here = [s for s in plan.on(d) if s["type"] != "rest"]
         views = await asyncio.gather(*(_session_view(plan, s, zones, synced, today) for s in here))
+        day_runs = (ran or {}).get(d) or []
+        if day_runs and d < today and views and not any(v.get("runId") for v in views):
+            first = next((v for v in views if v["done"]), views[0])
+            if day_runs[0].get("activityId"):
+                first["runId"] = str(day_runs[0]["activityId"])
         for s in here:
             planned_n += 1
             if s["done"]:
@@ -1489,7 +1503,12 @@ async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
     synced = _synced_at(device if isinstance(device, dict) else {})
     zones, basis = _zones(plan)
     this = _monday(today)
-    weeks = [await _week_view(plan, this + timedelta(weeks=i), today, zones, synced) for i in range(-1, 4)]
+    ran: dict[date, list[Mapping[str, Any]]] = {}
+    for a in runs:
+        start = _start_of(a)
+        if start:
+            ran.setdefault(start.date(), []).append(a)
+    weeks = [await _week_view(plan, this + timedelta(weeks=i), today, zones, synced, ran) for i in range(-1, 4)]
     # Load: done from the runs, planned from the plan, against the band of the plan of record.
     # A week is "over" (and offered a trim) only when the runner changed it and it now sits above that band.
     rows = _load_rows(plan, today, runs, plan.person)

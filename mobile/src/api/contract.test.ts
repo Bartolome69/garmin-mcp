@@ -143,7 +143,8 @@ describe('reads', () => {
     const raw = await getJson<unknown>('/app/api/features');
     expect(last().path).toBe('/app/api/features');
     expect(parseFlags(raw).coach_enabled).toBe(true);
-    expect(parseFlags({}).coach_enabled).toBe(false);
+    // The Coach is on for every signed-in person: an answer without chat turns it on too.
+    expect(parseFlags({}).coach_enabled).toBe(true);
   });
   it('Garmin\'s session gone: 409 {code: "reconnect_needed", provider} is ReconnectNeeded, on any route', async () => {
     reply({ error: 'Garmin needs you to sign in again.', code: 'reconnect_needed', provider: 'Garmin' }, 409);
