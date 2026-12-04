@@ -35,7 +35,7 @@ function weekView(plan: SamplePlan, monday: string, today: string, coach: boolea
     let sessions: PlanSession[];
     if (run) {
       sessions = [{ id: run.id, date, type: run.type, typeLabel: run.typeLabel, title: run.title, sub: `${run.typeLabel} · ${run.totalKm} km`,
-        distanceKm: run.totalKm, done: true, watch: null, detail: null }];
+        distanceKm: run.totalKm, done: true, runId: run.id, watch: null, detail: null }];
       doneKm += run.totalKm; doneN += 1; plannedN += 1;
     } else if (row) {
       const s = planSession(row, plan.basis, watchFor(plan, date), past);

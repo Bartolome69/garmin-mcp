@@ -17,6 +17,7 @@ import { structureSegments, WorkoutBar } from '../../ui/session/WorkoutBar';
 import { Mark } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import type { PlanDay, PlanSession } from './model';
+import { opens as rowOpens } from './open';
 import { targetsLine } from './weekProgress';
 
 /** How long a press must last before the row lifts. */
@@ -150,7 +151,7 @@ export function DayRow({ day, session, first, next = false, onOpen, onAction, dr
   );
 
   if (!s) return <View accessible accessibilityLabel={label}>{body}</View>;
-  const opens = !rest && (s.done || !!s.detail);
+  const opens = rowOpens(s);
   return (
     <View {...(drag ? responder.panHandlers : {})}>
       <Pressable
