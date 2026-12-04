@@ -28,7 +28,7 @@ export function PlanStrip({ p }: { p: PlanStripVM }) {
         <Text testID="plan-strip-title" variant="t15" weight="semibold" numeric>{p.title}</Text>
         {p.next ? <Text testID="plan-strip-next" variant="t12" tone="text2" numeric>{p.next}</Text> : null}
       </View>
-      {/* Segments sit in a row with a minimum height (text may grow with the font size, never clipped); the tick spans the row. */}
+      {/* Segments sit in a row with a minimum height (text may grow with the font size, never clipped); the tick sits above them and just into the strip's top edge, clear of the phase name. */}
       <View onLayout={onLayout} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
         style={{ width: '100%', paddingTop: TICK + 2, flexDirection: 'row' }}>
         {p.segments.map((s) => {
@@ -44,7 +44,7 @@ export function PlanStrip({ p }: { p: PlanStripVM }) {
           );
         })}
         {p.current > 0 ? (
-          <View testID="plan-strip-now" style={{ position: 'absolute', top: 0, bottom: 0, left: Math.max(0, Math.min(w - 2, (p.current - 0.5) * slot - 1)), width: 2, backgroundColor: colors.text }} />
+          <View testID="plan-strip-now" style={{ position: 'absolute', top: 0, height: TICK + 6, left: Math.max(0, Math.min(w - 2, (p.current - 0.5) * slot - 1)), width: 2, backgroundColor: colors.text }} />
         ) : null}
       </View>
     </View>
