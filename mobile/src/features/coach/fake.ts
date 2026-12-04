@@ -14,10 +14,11 @@ import { setLength, setReps, template, toWorkout } from '../builder/editor';
 import { planModel, spoken, weekLabel } from '../plan/planModel';
 import { SAMPLE_READINESS } from '../sample/readiness';
 import { sampleProposal } from '../sample/proposals';
+import { sampleRace } from '../sample/race';
 import { rawRuns, sampleRunOf } from '../sample/runs';
 import { sampleToday } from '../sample/today';
 import type { SessionType } from '../today/model';
-import { type CoachApi, type SendBody, type ThreadAnswer } from './api';
+import { type CoachApi, type FeedbackTag, type KnownAnswer, type KnownLine, type SendBody, type ThreadAnswer } from './api';
 import type { ServerMessage } from './model';
 import { ERROR_WORDS, type CoachEvent } from './sse';
 
@@ -90,6 +91,18 @@ export function scriptFor(body: SendBody, found: Efforts = defaultEfforts()): Sc
       text: 'Threshold is the next step in your block, so I’ve built 3 × 2 km at threshold with 2 min jog between. Review the steps, change anything, then send it or leave it.',
       pending: { tool: 'create_workout', text: `Add ${workout.name} to your plan.`, workout, date: addDays(localToday(), 1) } };
   }
+  if (/\b(remember|keep in mind|save that)\b/.test(t)) {
+    const line = 'Half marathon pace agreed: 4:00 to 4:05 per km';
+    return { tools: [],
+      text: 'That’s worth keeping for every answer. I’ve proposed saving it to what I know about you; it waits for your Save.',
+      pending: { tool: 'update_coach_notes', text: `Save to what the coach knows: “${line}”` } };
+  }
+  if (/\btarget\b/.test(t)) {
+    const race = sampleRace(localToday());
+    return { tools: [['get_plan', 'Reading your plan']],
+      text: `Your recent tempo runs back a faster finish than the plan’s ${race.target}. I’ve proposed 3:10 to 3:15 as your target; it waits for your Save.`,
+      pending: { tool: 'set_race_target', text: `Set your target for ${race.name} (${shortDate(race.date)}) to 3:10 to 3:15. It replaces ${race.target}.` } };
+  }
   if (/travel/.test(t)) {
     const days = travelWords(localToday());
     return { tools: [], memory: { kind: 'travel', text: `Travelling ${days}` },
@@ -124,7 +137,15 @@ export type FakeCoachOptions = {
   clearFails?: boolean;
   /** The paces the Coach builds workouts with: the runner's, as the server would. Default: a 10K of 45:00. */
   efforts?: Efforts;
+  /** What the coach knows at the start (You's list). */
+  known?: KnownLine[];
 };
+
+/** What the sample's coach knows: synthetic lines, as a runner might have saved them. */
+export const SAMPLE_KNOWN: KnownLine[] = [
+  { id: 'k1', text: 'Goal for the spring: a marathon around 3:15' },
+  { id: 'k2', text: 'Left calf gets tight after back-to-back hard days' },
+];
 
 type Failure = 'offline' | 'error' | 'drop';
 
@@ -136,6 +157,11 @@ export class FakeCoach implements CoachApi {
   feedbacks: [string, string][] = [];
   /** The words a runner gave for a thumbs-down: [reply id, text]. */
   reasons: [string, string][] = [];
+  /** The chips a runner picked for a thumbs-down: [reply id, tags]. */
+  tags: [string, FeedbackTag[]][] = [];
+  /** What the coach knows (You), and the proposals saved from their card. */
+  known: KnownLine[];
+  kept: string[] = [];
   cleared = 0;
   private failures: Failure[];
   private nextId: number;
@@ -153,6 +179,7 @@ export class FakeCoach implements CoachApi {
     this.offlineThread = !!o.offlineThread;
     this.clearFails = !!o.clearFails;
     this.found = o.efforts ?? defaultEfforts();
+    this.known = [...(o.known ?? [])];
     this.nextId = 100 + this.messages.length;
   }
 
@@ -207,11 +234,31 @@ export class FakeCoach implements CoachApi {
     return decision === 'applied' ? { status: 'done', message: 'Sent from the app.' } : { status: 'declined', message: 'Cancelled. Nothing changed.' };
   }
 
-  async feedback(id: string, value: 'up' | 'down', reason?: string) {
+  async feedback(id: string, value: 'up' | 'down', reason?: string, tags?: FeedbackTag[]) {
     this.feedbacks.push([id, value]);
     if (reason) this.reasons.push([id, reason]);
+    if (tags?.length) this.tags.push([id, tags]);
     const m = this.messages.find((x) => String(x.id) === id);
     if (m) m.feedback = value;
+  }
+
+  async knows(): Promise<KnownAnswer> {
+    return { lines: this.known.map((l) => ({ ...l })), maxLines: 12 };
+  }
+
+  async forgetLine(id: string): Promise<KnownAnswer> {
+    this.known = this.known.filter((l) => l.id !== id);
+    return this.knows();
+  }
+
+  async keep(id: string) {
+    const m = this.messages.find((x) => String(x.id) === id);
+    if (!m || m.status !== 'pending') return { status: 'failed', message: 'That change isn’t there.' };
+    this.kept.push(id);
+    m.status = 'done';
+    const said = /“(.+)”/.exec(m.text)?.[1];
+    if (m.tool === 'update_coach_notes' && said) this.known.push({ id: `k${this.nextId++}`, text: said });
+    return { status: 'done', message: 'Done, and I checked it.' };
   }
 
   async clear() {

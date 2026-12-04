@@ -6,7 +6,7 @@
 import { createContext } from 'react';
 
 import { serverCoachApi, type CoachApi } from './api';
-import { devThread, FakeCoach } from './fake';
+import { devThread, FakeCoach, SAMPLE_KNOWN } from './fake';
 import { sampleData } from '../../data/sample';
 
 /** Tests hand the provider their own Coach here. */
@@ -16,7 +16,7 @@ let shared: CoachApi | null = null;
 let sample: CoachApi | null = null;
 
 export function defaultCoachApi(): CoachApi {
-  if (sampleData()) return (sample ??= new FakeCoach({ messages: devThread(Date.now()) }));
+  if (sampleData()) return (sample ??= new FakeCoach({ messages: devThread(Date.now()), known: SAMPLE_KNOWN }));
   return (shared ??= serverCoachApi());
 }
 

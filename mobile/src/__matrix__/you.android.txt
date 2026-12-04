@@ -23,6 +23,8 @@ group "Goal race, Set when you make a plan"
 header "Coach"
 switch "Coach" = on
 button "Coach memory. What the coach keeps in mind"
+header "What the coach knows"
+text "Nothing yet. When you tell the coach something worth keeping, like a goal time or a pace you trust, it asks before saving it here."
 header "Connections"
 button "Watches and apps, Connected to Garmin"
 button "Source priority, Which source wins when a run comes twice"
