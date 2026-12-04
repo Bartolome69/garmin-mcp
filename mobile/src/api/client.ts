@@ -89,7 +89,7 @@ async function once<T>(path: string, opts: Opts, retried = false): Promise<T> {
     if (answer.code === 'reconnect_needed') throw new ReconnectNeeded(answer.provider ?? 'Garmin');
     if (res.status === 429) throw new ApiError('Daash is busy. Trying again shortly.', 429, true);
     if (res.status >= 500) throw new ApiError(SERVER_TROUBLE, res.status, true);
-    if (!res.ok || answer.error) throw new ApiError(answer.error ?? SERVER_TROUBLE, res.status, false);
+    if (!res.ok || answer.error) throw new ApiError(answer.error ?? SERVER_TROUBLE, res.status, false, answer.code);
     return answer as T;
   } finally {
     clearTimeout(timer);

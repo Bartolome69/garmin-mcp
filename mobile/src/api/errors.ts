@@ -20,7 +20,8 @@ export class Offline extends Error {
 }
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number, public retryable: boolean) { super(message); }
+  /** `code`: the server's word for why, when it says one (a refused memory line: "duplicate", "full", …). */
+  constructor(message: string, public status: number, public retryable: boolean, public code?: string) { super(message); }
 }
 
 export const SERVER_TROUBLE = 'Daash didn’t answer. Try again in a moment.';

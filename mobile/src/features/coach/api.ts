@@ -9,8 +9,13 @@
 //                                 runner's note, at most 1000 characters; tags any of "wrong", "too_generic",
 //                                 "too_long", "didnt_answer", other words dropped by the server)
 //   POST /app/api/chat/new        the pilot's fresh thread: the app's "Clear conversation"
-//   GET  /app/api/chat/memory     what the coach knows: {lines: [{id, text, source, updated_at}], max_lines, max_chars}
+//   GET  /app/api/chat/memory     what the coach knows: {lines: [{id, text, kind, source, updated_at}], max_lines, max_chars}
+//                                 (kind: goal, days, injury, preferences, travel, tone, note, or null). The list,
+//                                 Add, Forget and Clear answer with the Coach off too (Training preferences).
+//   POST /app/api/chat/memory/add {text, kind?, moved?}: a line the runner typed (or the phone's older memory
+//                                 moved up); refused 400/409 with {code: empty | too_long | duplicate | full | kind}
 //   DELETE /app/api/chat/memory/{id}   forget one line (You); answers the lines left
+//   DELETE /app/api/chat/memory   Clear memory: every line goes
 //   POST /app/api/chat/memory/save     {id}: Save a proposed line or race target (tool update_coach_notes or
 //                                 set_race_target). Daash keeps these itself, nothing goes to Garmin, so their card
 //                                 saves them here rather than opening the watch confirm; the server refuses any other.
@@ -31,6 +36,8 @@ import { ApiError, API_BASE, deleteJson, getJson, NotSignedIn, Offline, postJson
 import { identityHeaders } from '../../api/identity';
 import { getFreshToken, recoverFrom401 } from '../../api/tokens';
 import { localToday } from '../../data/today';
+import type { MemoryKind } from './memory';
+import { MEMORY_KINDS } from './memory';
 import type { ContextTag, ServerMessage } from './model';
 import { createSseParser, toEvent, type CoachEvent } from './sse';
 
@@ -42,9 +49,11 @@ export type Decision = 'decline' | 'applied';
 /** The chips a thumbs-down can carry beside its note: the server keeps only these words. */
 export const FEEDBACK_TAGS = ['wrong', 'too_generic', 'too_long', 'didnt_answer'] as const;
 export type FeedbackTag = (typeof FEEDBACK_TAGS)[number];
-/** One line of what the coach knows. */
-export type KnownLine = { id: string; text: string };
+/** One line of what the coach knows, with what it's about when it says (the coach's own lines have no kind). */
+export type KnownLine = { id: string; text: string; kind?: MemoryKind | null };
 export type KnownAnswer = { lines: KnownLine[]; maxLines: number };
+/** Why the server refused a line (POST /memory/add). */
+export type LineRefusal = 'empty' | 'too_long' | 'duplicate' | 'full' | 'kind';
 
 export interface CoachApi {
   thread(): Promise<ThreadAnswer>;
@@ -61,13 +70,21 @@ export interface CoachApi {
   knows?(): Promise<KnownAnswer>;
   /** Forget one line (You); answers what is left. */
   forgetLine?(id: string): Promise<KnownAnswer>;
+  /**
+   * Keep a line the runner typed (`moved`: the phone's older memory moved up). Answers the lines with the new one;
+   * a refusal throws an ApiError whose `code` is a LineRefusal.
+   */
+  addLine?(text: string, kind: MemoryKind | null, moved?: boolean): Promise<KnownAnswer>;
+  /** Clear memory: every line goes. */
+  clearLines?(): Promise<KnownAnswer>;
   /** Save a proposed line or race target (isNoteTool): Daash keeps it, nothing goes to the watch. */
   keep?(id: string): Promise<{ status: string; message?: string }>;
 }
 
-type ServerLines = { lines?: { id: number | string; text: string }[]; max_lines?: number };
+type ServerLines = { lines?: { id: number | string; text: string; kind?: string | null }[]; max_lines?: number };
+const kindOf = (k: unknown): MemoryKind | null => (MEMORY_KINDS as string[]).includes(k as string) ? k as MemoryKind : null;
 const known = (a: ServerLines): KnownAnswer => ({
-  lines: (a.lines ?? []).filter((l) => typeof l.text === 'string').map((l) => ({ id: String(l.id), text: l.text })),
+  lines: (a.lines ?? []).filter((l) => typeof l.text === 'string').map((l) => ({ id: String(l.id), text: l.text, kind: kindOf(l.kind) })),
   maxLines: a.max_lines ?? 12,
 });
 
@@ -151,6 +168,8 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
     clear: async () => { await postJson(`${CHAT}/new`, {}); },
     knows: async () => known(await getJson<ServerLines>(`${CHAT}/memory`)),
     forgetLine: async (id) => known(await deleteJson<ServerLines>(`${CHAT}/memory/${encodeURIComponent(id)}`)),
+    addLine: async (text, kind, moved) => known(await postJson<ServerLines>(`${CHAT}/memory/add`, { text, ...(kind ? { kind } : {}), ...(moved ? { moved: true } : {}) })),
+    clearLines: async () => known(await deleteJson<ServerLines>(`${CHAT}/memory`)),
     keep: (id) => postJson(`${CHAT}/memory/save`, { id: Number(id) }),
   };
 }

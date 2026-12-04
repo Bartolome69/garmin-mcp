@@ -187,9 +187,9 @@ export function CoachRows({ available, coach, onToggle, onOpen }: {
               sub="Answers questions about your plan and runs. Off hides it everywhere; no number changes." />
           </View>
         ) : null}
-        <Row testID="row-memory" title={coach ? 'Coach memory' : 'Training preferences'}
-          sub={coach ? 'What the coach keeps in mind' : 'What you’ve told Daash'}
-          label={coach ? 'Coach memory. What the coach keeps in mind' : 'Training preferences. What you’ve told Daash'} onPress={onOpen} />
+        <Row testID="row-memory" title={coach ? 'What the coach knows' : 'Training preferences'}
+          sub={coach ? 'Read before every answer' : 'What you’ve told Daash'}
+          label={coach ? 'What the coach knows. Read before every answer' : 'Training preferences. What you’ve told Daash'} onPress={onOpen} />
       </RowsCard>
     </Section>
   );

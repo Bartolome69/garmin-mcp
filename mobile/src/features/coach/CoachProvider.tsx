@@ -13,7 +13,7 @@ import { failureKind, failureProvider, type FailureKind } from '../../data/resou
 import { useFlags } from '../../flags/FlagsProvider';
 import { CoachUnavailable, type CoachApi, type FeedbackTag } from './api';
 import { useMemory } from './MemoryProvider';
-import type { MemoryKind } from './memory';
+import { MEMORY_KINDS, type MemoryKind } from './memory';
 import { mergeThread, retain, type CoachMessage, type ContextTag } from './model';
 import { CoachApiContext, defaultCoachApi } from './source';
 import { applyEvent, ERROR_WORDS, type Turn } from './sse';
@@ -160,7 +160,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
         turn = r.turn;
         commit(r.thread, false);
         if (e.type === 'start') started = true;
-        if (e.type === 'memory') memory.add((e.kind as MemoryKind) || 'note', e.text, 'chat', e.id).catch(() => {});
+        if (e.type === 'memory') memory.add(MEMORY_KINDS.includes(e.kind as MemoryKind) ? e.kind as MemoryKind : 'note', e.text).catch(() => {});
       }, controller.signal), stopped]);
       // A stream that ended without "done" or "error": what was written stays, marked cut off.
       commit(ref.current.map((m) => (m.id === turn.replyId && m.status === 'streaming'

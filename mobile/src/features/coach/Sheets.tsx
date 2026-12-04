@@ -42,7 +42,7 @@ export function MenuSheet({ memoryCount, actions }: {
       <List>
         <Row first testID="menu-search" icon="search" title="Search the conversation" sub="Find anything you asked" onPress={actions.search} />
         <Row first={false} testID="menu-filter" icon="link" title="Filter by run or session" sub="Questions tagged to a run or session" onPress={actions.filter} />
-        <Row first={false} testID="menu-memory" icon="info" title="Memory" sub={`${memoryCount} thing${memoryCount === 1 ? '' : 's'} the coach keeps in mind`} onPress={actions.memory} />
+        <Row first={false} testID="menu-memory" icon="info" title="What the coach knows" sub={`${memoryCount} thing${memoryCount === 1 ? '' : 's'} the coach keeps in mind`} onPress={actions.memory} />
         <Row first={false} testID="menu-clear" icon="close" title="Clear conversation" sub="Memory and your plan stay" onPress={actions.clear} />
       </List>
       <Button label="Close" onPress={actions.close} />
