@@ -5,7 +5,9 @@
 //      when stale, and no range or signals.
 //   2. Snapshot: four number tiles, then the month recap link and its share icon.
 //   3. Fitness (collapsible): Easy / Quality / Long runs, one headline and one chart per tab.
-//   4. Weekly volume (collapsible): 12 weeks of bars; open, the week-on-week changes. Then PBs and firsts.
+//   4. Weekly volume (collapsible): 12 weeks of bars, each planned week's 80% target as a dashed mark and how many
+//      weeks reached it; open, the week-on-week changes. Then training load against each week's band, and PBs and firsts.
+// With a plan, a strip of its phases (Block's, initials where a name does not fit) sits under the race estimate.
 // Every number is the server's or computed from its numbers (model.ts); a section without data is left
 // out, and the screen with nothing says so in one line. No primary action here: nothing takes the accent
 // but the chart's "now" marks.
@@ -26,9 +28,11 @@ import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
 import { ChartKey, EasyChart, EasyShareChart, LongChart, QualityChart } from './FitnessCharts';
 import { GoalBar } from './GoalBar';
+import { LoadChart, LoadLegend } from './LoadChart';
+import { PlanStrip } from './PlanStrip';
 import {
   driftLine, easyHeadline, peakKmWords, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, longHeadline, qualityHeadline,
-  type EstimateVM, type Fitness, type FitnessTab, type GarminEstimateVM, type ProgressVM, type RecordRow, type Tile, type VolumeVM,
+  type EstimateVM, type Fitness, type FitnessTab, type GarminEstimateVM, type LoadVM, type ProgressVM, type RecordRow, type Tile, type VolumeVM,
 } from './model';
 import { VolumeChart, VolumeLegend } from './VolumeChart';
 
@@ -69,11 +73,14 @@ export function ProgressView({ vm, open = null, actions = {} }: { vm: ProgressVM
       {vm.estimate?.kind === 'estimate' ? <EstimateCard e={vm.estimate} label={vm.raceLabel} open={!!open} /> : null}
       {vm.estimate?.kind === 'garmin' ? <GarminEstimateCard g={vm.estimate} label={vm.raceLabel} /> : null}
 
+      {vm.plan ? <Card testID="progress-plan"><SectionLabel>Your plan</SectionLabel><PlanStrip p={vm.plan} /></Card> : null}
+
       {vm.tiles.length ? <Tiles tiles={vm.tiles} /> : null}
       {vm.recap ? <RecapRow recap={vm.recap} onShare={actions.shareRecap} /> : null}
 
       {vm.fitness ? <FitnessCard f={vm.fitness} first={first} open={open} /> : null}
       {vm.volume ? <VolumeCard v={vm.volume} open={!!open} onTrim={actions.trim} /> : null}
+      {vm.load ? <LoadCard l={vm.load} /> : null}
       {vm.records.length ? <Records rows={vm.records} /> : null}
     </Screen>
   );
@@ -140,13 +147,14 @@ function GarminEstimateCard({ g, label }: { g: GarminEstimateVM; label: string }
   return (
     <Card testID="garmin-estimate">
       <SectionLabel>{label}</SectionLabel>
+      {g.distance ? <Text testID="garmin-estimate-distance" variant="t15" tone="text2">{g.distance}</Text> : null}
       <View style={{ flexDirection: 'row', columnGap: 40, rowGap: 12, flexWrap: 'wrap' }}>
-        <View testID="garmin-estimate-value" accessible accessibilityLabel={`Garmin’s estimate ${g.value}${g.note ? `, ${g.note}` : ''}`} style={{ gap: 2 }}>
+        <View testID="garmin-estimate-value" accessible accessibilityLabel={`Garmin’s ${g.distance ? `${g.distance.toLowerCase()} ` : ''}estimate ${g.value}${g.note ? `, ${g.note}` : ''}`} style={{ gap: 2 }}>
           <Text variant="t28" numeric>{g.value}</Text>
           <Text variant="t12" tone="text2">Garmin’s estimate</Text>
         </View>
         {g.target ? (
-          <View accessible accessibilityLabel={`Your target ${g.target}`} style={{ gap: 2 }}>
+          <View accessible accessibilityLabel={`Your ${g.distance ? `${g.distance.toLowerCase()} ` : ''}target ${g.target}`} style={{ gap: 2 }}>
             <Text variant="t28" numeric>{g.target}</Text>
             <Text variant="t12" tone="text2">Your target</Text>
           </View>
@@ -288,6 +296,7 @@ function VolumeCard({ v, open, onTrim }: { v: VolumeVM; open: boolean; onTrim?: 
       <Text variant="t20" accessibilityRole="header" numeric>{v.headline}</Text>
       <VolumeChart v={v} />
       <VolumeLegend v={v} />
+      {v.consistency ? <Text testID="volume-consistency" variant="t15" numeric>{v.consistency}</Text> : null}
       {v.warning ? (
         <View testID="load-warning" style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ paddingTop: 3 }}><Mark mark="bang" tone="warn" /></View>
@@ -297,6 +306,18 @@ function VolumeCard({ v, open, onTrim }: { v: VolumeVM; open: boolean; onTrim?: 
           </View>
         </View>
       ) : null}
+    </Card>
+  );
+}
+
+function LoadCard({ l }: { l: LoadVM }) {
+  return (
+    <Card testID="load">
+      <SectionLabel>Training load</SectionLabel>
+      <Text variant="t15" numeric>{l.headline}</Text>
+      <LoadChart l={l} />
+      <LoadLegend l={l} />
+      <Text variant="t12" tone="muted">Each week’s load against the band its plan allows. An observation to watch, not a rule.</Text>
     </Card>
   );
 }

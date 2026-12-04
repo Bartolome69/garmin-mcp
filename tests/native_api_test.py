@@ -18,6 +18,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import sys
 import time
@@ -1139,6 +1140,9 @@ def runs_checks(client: TestClient, auth: dict) -> None:
     check("the activities list is a bare array, newest first", r.status_code == 200 and isinstance(runs, list) and runs
           and runs == sorted(runs, key=lambda x: x["id"], reverse=True), r.text[:200])
     check("runs only", all(x["type"] != "strength" for x in runs))
+    check("each run carries its own ISO day, the same day its 'when' prints (Progress puts runs in weeks by it)",
+          all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(x.get("date"))) and x["when"].split(" · ")[0].split(" ", 1)[1]
+              == f"{int(x['date'][8:])} {native.MONTHS[int(x['date'][5:7]) - 1]}" for x in runs), str(runs[:2]))
     first = runs[0]["id"]
     r = client.get(f"/app/api/v1/runs/{first}", headers=auth)
     run = r.json()

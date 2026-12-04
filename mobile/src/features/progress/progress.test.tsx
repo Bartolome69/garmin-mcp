@@ -18,11 +18,12 @@ import { MIN_TOUCH } from '../../ui/Button';
 import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { samplePlanVM } from '../sample/planVM';
 import {
-  buildProgress, driftLine, easyHeadline, longHeadline, qualityHeadline, type PlanWithProgress, type ProgressVM, type RaceEstimate,
+  buildProgress, distanceWords, driftLine, easyHeadline, longHeadline, plausibleFinish, qualityHeadline, raceKmOf,
+  type PlanWithProgress, type ProgressVM, type RaceEstimate,
 } from './model';
 import { ProgressView } from './ProgressView';
 import { sampleHistory, sampleProgress } from './source';
-import { lastMondays, weeklyDoneKm, type DatedRun } from './volume';
+import { dateFromWhen, lastMondays, weeklyDoneKm, type DatedRun } from './volume';
 
 beforeEach(() => { setTodayForTests(PINNED_TODAY); });
 afterEach(() => { setTodayForTests(null); });
@@ -57,7 +58,8 @@ describe('a real server with no extras and no run dates: honest states, nothing 
   // Today's server: no `progress` field, and for a plan Daash made no Garmin prediction (the sample's typed extras taken off).
   const sampled = samplePlanVM(PINNED_TODAY, false);
   const plan = { ...sampled, plan: { ...sampled.plan!, garminPrediction: undefined, garminNote: undefined } } as PlanWithProgress;
-  const runs: DatedRun[] = [{ id: '1', totalKm: 18.2, when: 'Sun 17 Jan · 08:00' }, { id: '2', totalKm: 8, when: 'Tue 19 Jan · 07:00' }];
+  // Neither a `date` nor a `when` that reads as a day (an older server's printed "Sun 17 Jan" is read: see dateFromWhen).
+  const runs: DatedRun[] = [{ id: '1', totalKm: 18.2, when: 'Morning run' }, { id: '2', totalKm: 8 }];
   const vm = buildProgress({ plan, runs, today: PINNED_TODAY });
 
   it('shows no race estimate for a plan Daash made: its predicted time is not Garmin’s, and Daash’s model does not exist yet', async () => {
@@ -125,7 +127,7 @@ describe('Garmin’s estimate, until Daash’s model exists', () => {
 
   it('the typed garminPrediction, with the server’s reason when it is stale, and the target', async () => {
     const g = withPlan({ garminPrediction: '3:16:40', garminNote: 'no race since Sep' });
-    expect(g).toEqual({ kind: 'garmin', value: '3:16:40', target: '3:15', note: 'no race since Sep' });
+    expect(g).toEqual({ kind: 'garmin', value: '3:16:40', target: '3:15', note: 'no race since Sep', distance: 'Marathon' });
   });
   it('no reason is invented: without garminNote there is no note', async () => {
     const g = withPlan({ garminPrediction: '3:16:40' });
@@ -142,7 +144,8 @@ describe('Garmin’s estimate, until Daash’s model exists', () => {
     expect(screen.getByTestId('garmin-estimate')).toBeTruthy();
     expect(screen.getByText('Garmin’s estimate')).toBeTruthy();
     expect(screen.getByTestId('garmin-estimate-note', { includeHiddenElements: true }).props.children).toMatch(/^No race since [A-Z][a-z]{2}$/);
-    expect(screen.getByTestId('garmin-estimate-value').props.accessibilityLabel).toMatch(/^Garmin’s estimate \d:\d\d(:\d\d)?, no race since [A-Z][a-z]{2}$/);
+    expect(screen.getByTestId('garmin-estimate-value').props.accessibilityLabel).toMatch(/^Garmin’s marathon estimate \d:\d\d(:\d\d)?, no race since [A-Z][a-z]{2}$/);
+    expect(screen.getByTestId('garmin-estimate-distance')).toHaveTextContent('Marathon');
     for (const id of ['race-estimate', 'goal-bar', 'estimate-status', 'signal-0', 'estimate-garmin']) expect(screen.queryByTestId(id)).toBeNull();
     expect(screen.queryByText(/likely range|Shaded/)).toBeNull();
   });
@@ -200,7 +203,7 @@ describe('Progress with sample data', () => {
   it('labels every chart with its numbers', async () => {
     await draw(sample(PINNED_TODAY, true));
     expect(screen.getByTestId('goal-bar').props.accessibilityLabel).toMatch(/^Estimate 3:13, likely range 3:08 to 3:20, goal 3:15\.$/);
-    expect(screen.getByTestId('volume-chart').props.accessibilityLabel).toMatch(/^Weekly kilometres, 12 weeks: .+ Average \d+ km\.$/);
+    expect(screen.getByTestId('volume-chart').props.accessibilityLabel).toMatch(/^Weekly kilometres, 12 weeks: .+ Average \d+ km\. \d+ of \d+ finished weeks reached 80% of their planned km\.$/);
     expect(screen.getByTestId('easy-chart').props.accessibilityLabel).toMatch(/^Easy pace at 142 beats per minute/);
   });
   it('easy days actually easy: a bar with a subtle dashed 80% target line, in line and muted only, named with the target', async () => {
@@ -334,5 +337,100 @@ describe('"Trim week N" is for the runner\'s own changes', () => {
       expect(v?.warning ?? null).toBeNull();
       expect(v?.trim ?? null).toBeNull();
     }
+  });
+});
+
+describe('runs with no ISO date: the day read from the printed "when"', () => {
+  it('reads "Tue 19 Jan · 07:00" as the day on or before today whose weekday agrees', async () => {
+    expect(dateFromWhen('Tue 19 Jan · 07:00', '2027-01-22')).toBe('2027-01-19');
+    // Across the new year: December is last year's.
+    expect(dateFromWhen('Mon 28 Dec · 18:10', '2027-01-04')).toBe('2026-12-28');
+  });
+  it('never guesses: a weekday that does not agree, a day in the future or words that are not a day give null', async () => {
+    expect(dateFromWhen('Wed 19 Jan · 07:00', '2027-01-22')).toBeNull();
+    expect(dateFromWhen('Morning run', '2027-01-22')).toBeNull();
+    expect(dateFromWhen(undefined, '2027-01-22')).toBeNull();
+    expect(dateFromWhen('Fri 30 Feb · 07:00', '2027-03-22')).toBeNull();
+  });
+  it('an older server that prints only "when": the weekly volume draws from those days', async () => {
+    const sampled = samplePlanVM(PINNED_TODAY, false);
+    const runs: DatedRun[] = [{ id: '1', totalKm: 18.2, when: 'Sun 17 Jan · 08:00' }, { id: '2', totalKm: 8, when: 'Tue 19 Jan · 07:00' }];
+    const vm = buildProgress({ plan: sampled as PlanWithProgress, runs, today: PINNED_TODAY });
+    expect(vm.volume?.weeks.map((w) => [w.start, w.done])).toEqual([['2027-01-11', 18.2], ['2027-01-18', 8]]);
+  });
+});
+
+describe('the race estimate names the goal race’s distance', () => {
+  const base = samplePlanVM(PINNED_TODAY, false);
+  const garminPlan = (p: Partial<NonNullable<PlanWithProgress['plan']>>) => buildProgress({
+    plan: { ...base, plan: { ...base.plan!, source: 'garmin', garminPrediction: undefined, garminNote: undefined, ...p } } as PlanWithProgress,
+    runs: [], today: PINNED_TODAY,
+  }).estimate;
+  it('the distance from the server’s raceKm, else from the race’s name, never from a time', async () => {
+    expect(raceKmOf({ name: 'London', raceKm: 42.2 })).toBe(42.2);
+    expect(raceKmOf({ name: 'London Marathon' })).toBe(42.2);
+    expect(raceKmOf({ name: 'Big Half' })).toBe(21.1);
+    expect(raceKmOf({ name: 'Park 10K' })).toBe(10);
+    expect(raceKmOf({ name: 'London' })).toBeNull();
+    expect([42.195, 21.1, 10, 5, 15].map(distanceWords)).toEqual(['Marathon', 'Half marathon', '10 km', '5 km', '15 km']);
+  });
+  it('a marathon plan shows the marathon’s prediction and target, labelled "Marathon"', async () => {
+    const g = garminPlan({ name: 'London', raceKm: 42.2, predicted: '2:52', predictedSeconds: 10320, target: '2:45', targetSeconds: 9900 });
+    expect(g).toEqual({ kind: 'garmin', value: '2:52', target: '2:45', note: null, distance: 'Marathon' });
+  });
+  it('a half-marathon plan: the half’s times, labelled "Half marathon"', async () => {
+    const g = garminPlan({ name: 'Spring Half', raceKm: 21.1, predicted: '1:24', predictedSeconds: 5040, target: '1:21', targetSeconds: 4860 });
+    expect(g).toMatchObject({ value: '1:24', target: '1:21', distance: 'Half marathon' });
+  });
+  it('a half’s times sent for a marathon (an older server reading the wrong race) are left out, never shown as the marathon’s', async () => {
+    expect(plausibleFinish(5040, 42.2)).toBe(false);
+    expect(plausibleFinish(10320, 42.2)).toBe(true);
+    expect(garminPlan({ name: 'London', raceKm: 42.2, predicted: '1:24', predictedSeconds: 5040, target: '1:21', targetSeconds: 4860 })).toBeNull();
+    // A believable prediction with an unbelievable target: the prediction stays, the target goes.
+    expect(garminPlan({ name: 'London', raceKm: 42.2, predicted: '2:52', predictedSeconds: 10320, target: '1:21', targetSeconds: 4860 }))
+      .toMatchObject({ value: '2:52', target: null });
+  });
+  it('with no distance known, no label and no check (nothing guessed)', async () => {
+    const g = garminPlan({ name: 'London', raceKm: undefined, predicted: '2:52', predictedSeconds: 10320 });
+    expect(g).toMatchObject({ value: '2:52', distance: null });
+  });
+});
+
+describe('weekly volume consistency, the plan strip and training load', () => {
+  it('each planned week carries its 80% target; the line counts the finished weeks that reached it', async () => {
+    const v = sample().volume!;
+    for (const w of v.weeks) expect(w.target).toBe(w.planned != null ? Math.round(w.planned * 8) / 10 : null);
+    const finished = v.weeks.filter((w) => !w.current && w.target != null);
+    const hit = finished.filter((w) => w.done >= w.target!).length;
+    expect(v.consistency).toBe(`${hit} of ${finished.length} finished weeks reached 80% of their planned km.`);
+  });
+  it('no week with a plan: no target and no consistency line', async () => {
+    const runs: DatedRun[] = [{ id: '1', totalKm: 10, date: '2027-01-12' }, { id: '2', totalKm: 12, date: '2027-01-19' }];
+    const v = buildProgress({ plan: null, runs, today: PINNED_TODAY }).volume!;
+    expect(v.weeks.every((w) => w.target == null)).toBe(true);
+    expect(v.consistency).toBeNull();
+  });
+  it('the plan strip: the plan’s phases, this week and the next phase, from the plan model', async () => {
+    const p = sample().plan!;
+    expect(p.segments.map((s) => s.label)).toEqual(['Base', 'Build', 'Peak', 'Taper']);
+    expect(p.title).toMatch(/^Week \d+ of \d+ · Build$/);
+    expect(p.next).toMatch(/^Peak starts [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}\.$/);
+    await draw(sample());
+    expect(screen.getByTestId('plan-strip').props.accessibilityLabel).toBe(p.spoken);
+    expect(p.spoken).toContain(`Base weeks 1 to ${p.segments[0].to}`);
+  });
+  it('training load: each week against its band, the count said in words', async () => {
+    const vm = sample();
+    const l = vm.load!;
+    const done = l.weeks.filter((w) => w.state === 'done' && w.low != null);
+    expect(done.length).toBeGreaterThan(0);
+    expect(l.headline).toMatch(/load band/);
+    await draw(vm);
+    expect(screen.getByTestId('load-chart').props.accessibilityLabel).toBe(l.spoken);
+  });
+  it('no band anywhere: no load card', async () => {
+    const sampled = samplePlanVM(PINNED_TODAY, false);
+    const plan = { ...sampled, trends: { ...sampled.trends, load: { ...sampled.trends.load, weeks: sampled.trends.load.weeks.map((w) => ({ ...w, low: null, high: null })) } } };
+    expect(buildProgress({ plan: plan as PlanWithProgress, runs: [], today: PINNED_TODAY }).load).toBeNull();
   });
 });

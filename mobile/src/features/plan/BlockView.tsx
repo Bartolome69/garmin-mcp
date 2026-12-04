@@ -19,8 +19,9 @@ import { SectionLabel } from '../../ui/SectionLabel';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
 import { blockStats, blockTitle, blockWeeks, chartSpoken, coachNote, defaultWeek, raceFlags, weekPanel, type BlockWeek } from './blockModel';
+import { phaseCopy, weekShapes } from './phaseCopy';
 import type { BlockVM, PlanWeek } from './model';
-import { nowValue, phaseLine, planFromBlock, planModel, singlePhase, weekLabel, type PlanModel } from './planModel';
+import { nowValue, planFromBlock, planModel, singlePhase, weekLabel, type PlanModel } from './planModel';
 import type { PlanSummary } from './summary';
 import type { WeekSlots } from './useWeeks';
 import { PlanHeader } from './PlanHeader';
@@ -31,9 +32,6 @@ export const glue = (words: string): string => words.replace(/ (?=km\b)/g, ' ')
 
 /** From this text size the stat tiles stack: two across leave a tile about 120 pt for its words at 360. */
 const STACK_FROM = 1.3;
-
-/** "Weeks 1 to 8", "Week 25": the value at the right of a phase row. */
-const weeksWords = (from: number, to: number) => (from === to ? `Week ${from}` : `Weeks ${from} to ${to}`);
 
 function Rule() {
   const { colors } = useTheme();
@@ -48,22 +46,31 @@ function Detail({ lines, testID }: { lines: (string | null)[]; testID?: string }
   );
 }
 
-function Phases({ model }: { model: PlanModel }) {
+function Phases({ model, plan, weeks, today }: { model: PlanModel; plan: PlanSummary | null; weeks: BlockWeek[]; today: string }) {
   const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries(model.phases.map((p) => [p.name, p.current])));
   const one = singlePhase(model);
   const [oneOpen, setOneOpen] = useState(!!one?.current);
+  const shapes = useMemo(() => weekShapes(weeks, plan), [weeks, plan]);
   return (
     <View testID="block-phases">
       <SectionLabel>Phases</SectionLabel>
       {model.phases.length ? model.phases.map((p, i) => {
-        const line = phaseLine(p, model);
-        const days = line.dates.split(' · ')[1] ?? null;
+        // Each phase explains itself (phaseCopy.ts): closed, its name, weeks and one-line goal; open, its whole goal, days,
+        // typical week, signs it is working and, for the phase you are in, how far through it you are and what comes next.
+        const c = phaseCopy(p, model, plan, weeks, today, shapes);
+        const isOpen = !!open[p.name];
         return (
           <View key={p.name}>
             {i ? <Rule /> : null}
-            <AccordionRow testID={`phase-${p.name}`} label={p.current ? `${p.name} · now` : p.name} value={weeksWords(p.from, p.to)}
-              spoken={line.spoken} expanded={!!open[p.name]} onToggle={() => setOpen((o) => ({ ...o, [p.name]: !o[p.name] }))}>
-              <Detail testID={`phase-${p.name}-detail`} lines={[line.purpose, days, line.km, line.raceNote]} />
+            <AccordionRow testID={`phase-${p.name}`} label={p.current ? `${p.name} · now` : p.name} value={c.weeks}
+              sub={isOpen ? c.goal : c.goalLine}
+              spoken={c.spoken} expanded={isOpen} onToggle={() => setOpen((o) => ({ ...o, [p.name]: !o[p.name] }))}>
+              <Detail testID={`phase-${p.name}-detail`} lines={[
+                c.dates,
+                c.typical ? `Typical week: ${c.typical}` : null,
+                c.success ? `Signs it’s working: ${c.success}` : null,
+                c.progress, c.next, c.raceNote,
+              ]} />
             </AccordionRow>
           </View>
         );
@@ -150,7 +157,7 @@ export function BlockView({ block = null, plan = null, today, weeks: given = [],
         <WeeklyKmChart model={model} weeks={weeks} flags={raceFlags(model, plan)} selected={week.n} onSelect={setSelected}
           label={chartSpoken(model, weeks)} value={panel.spoken} />
         <Rule />
-        <Phases model={model} />
+        <Phases model={model} plan={plan} weeks={weeks} today={today ?? localToday()} />
         <Rule />
         <WeekPanel week={week} onOpen={onOpenWeek} />
       </Card>
