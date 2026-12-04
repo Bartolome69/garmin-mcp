@@ -14,7 +14,7 @@ import { PERSONA_TODAY, PERSONA_TODAY_COACH, PERSONA_TODAY_FULL, PERSONA_TODAY_O
 import { sampleFill, samplePlan } from '../sample/plan';
 import { sampleToday, weekSummary } from '../sample/today';
 import { columnSignals, kickerText, nextLabel, numbersOf, type TodayVM } from './model';
-import { OptionsSheet, optionsFor, ReadinessSheet, SAME_EITHER_WAY, FIXED_RULES } from './Sheets';
+import { ReadinessSheet, SAME_EITHER_WAY, FIXED_RULES } from './Sheets';
 import { TodayView, type TodayActions } from './TodayView';
 
 const os = Platform.OS;
@@ -373,32 +373,6 @@ describe(`Today's sheets on ${os}`, () => {
   it('"Done" is a secondary button: no accent fill in the sheet', async () => {
     const { toJSON } = await render(<ThemeProvider><ReadinessSheet signal={hrv} onDone={jest.fn()} /></ThemeProvider>);
     expect(accentFills(toJSON())).toBe(0);
-  });
-
-  it('Not feeling 100%: on a back-off day "Make it easier" is the one primary, then swap a day and rest and recover (which counts)', async () => {
-    const choose = jest.fn();
-    const { toJSON } = await render(<ThemeProvider><OptionsSheet options={PERSONA_TODAY.options} recommended={PERSONA_TODAY.readiness.recommended}
-      onChoose={choose} onCancel={jest.fn()} /></ThemeProvider>);
-    expect(screen.getByText('Not feeling 100%?')).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByTestId('button-Make it easier').props.style).backgroundColor).toBe(colors.accent);
-    expect(accentButtons(toJSON())).toBe(1);
-    expect(screen.getByText('Go as planned')).toBeTruthy();
-    expect(screen.getByText('Swap a day')).toBeTruthy();
-    expect(screen.getByText('Counts toward your active week')).toBeTruthy();
-    expect(screen.getByText('Any change to the watch is confirmed first.')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('button-Make it easier'));
-    expect(choose).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'easier' }));
-    await fireEvent.press(screen.getByTestId('option-rest'));
-    expect(choose).toHaveBeenLastCalledWith(PERSONA_TODAY.options[2]);
-  });
-
-  it('on a push day "Go as planned" is the primary and nothing offers an easier day; with nothing planned, no primary', () => {
-    const push = optionsFor(PUSH_DAY.options, PUSH_DAY.readiness.recommended);
-    expect(push.primary?.kind).toBe('as_planned');
-    expect(push.rest.map((o) => o.kind)).toEqual(['swap', 'rest']);
-    const back = optionsFor(PERSONA_TODAY.options, PERSONA_TODAY.readiness.recommended);
-    expect([back.primary?.kind, ...back.rest.map((o) => o.kind)]).toEqual(['easier', 'as_planned', 'swap', 'rest']);
-    expect(optionsFor(PERSONA_TODAY.options, null).primary).toBeNull();
   });
 });
 

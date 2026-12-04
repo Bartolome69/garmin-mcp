@@ -91,8 +91,6 @@ export type WeekDay = {
   runId?: string | null;
 };
 
-export type TodayOption = { kind: 'as_planned' | 'easier' | 'swap' | 'rest'; title: string; sub: string };
-
 export type TodayVM = {
   date: string;
   kicker: string[];              // phrases: ["Fri 27 Nov", "Week 4 of 21"]; wrapped only between them
@@ -102,7 +100,6 @@ export type TodayVM = {
   week: { doneKm: number; plannedKm: number; activeWeeks: number; days: WeekDay[];
     /** Typed placeholder: one line about the week's shape, under the strip (hidden when absent). */
     summary?: string | null };
-  options: TodayOption[];
   /** Typed placeholder: a run recorded today (the Done today card). */
   done?: DoneToday | null;
   /** Typed placeholder: the watch's name, under the title (hidden when unknown, never invented). */

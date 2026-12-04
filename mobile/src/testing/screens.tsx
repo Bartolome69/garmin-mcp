@@ -161,7 +161,6 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Today · plan starts later', route: '(tabs)/today/index', url: '/today', id: 'plan-start', day: '2026-11-30' },   // nothing is planned that Monday: no session, so no primary
   { name: 'Readiness sheet', route: '(tabs)/today/readiness', url: '/today/readiness?signal=sleep', id: 'readiness-sheet', sheet: true },
   // The other ways to spend the day (by their link): on the sample's back-off day "Make it easier" is the sheet's one primary.
-  { name: 'Other options', route: '(tabs)/today/options', url: '/today/options', id: 'options-sheet', sheet: true, primary: 'accent' },
   // Not feeling 100% from the next session (the web app's, ported Dec 4): the server's choices for the sample's intervals,
   // then its days off. "Change my week" has no fill until a choice is picked, so no primary.
   { name: 'Not feeling 100%', route: '(tabs)/today/not100', url: '/today/not100', id: 'not100-choices', sheet: true },

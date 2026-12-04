@@ -55,11 +55,6 @@ export const PERSONA_TODAY: TodayVM = {
   },
   // The persona's plan in one object (week 4 of 25, London on Sun 25 Apr), as the server sends it with the day.
   plan: PERSONA_PLAN_OBJECT,
-  options: [
-    { kind: 'as_planned', title: 'Go as planned', sub: '3 × 2 km at 4:23–4:28 /km, as it is' },
-    { kind: 'swap', title: 'Swap a day', sub: 'Move the tempo, see the new week first' },
-    { kind: 'rest', title: 'Rest and recover', sub: 'Counts toward your active week' },
-  ],
 };
 
 /** The same morning with the Coach on: one observation line, and nothing else changes. */

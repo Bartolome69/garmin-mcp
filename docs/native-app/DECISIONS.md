@@ -2723,7 +2723,7 @@ the data layer, API calls and business logic are unchanged; where a mockup confl
 **Today.**
 - The one primary is *"See the session"* (it replaces #55/#56's *"Go as planned"*). *"Go as planned"*, *"Make it easier"*, Swap and
   Rest are in the *"Not feeling 100%"* sheet; on a back-off day *"Make it easier"* is listed first and is the sheet's one primary.
-  (Superseded on 4 Dec 2026: the card's *"Not feeling 100%"* opens the web app's sheet, below; that sheet is `/today/options`.)
+  (Superseded on 4 Dec 2026: the card's *"Not feeling 100%"* opens the web app's sheet, below; the native "other ways" sheet is deleted.)
 - The above-the-fold rule changed: at 390x844 the next session's primary must be visible (with and without Done today); This week
   may scroll (`layout-check.js`).
 - Today no longer shows the Coach line or *"Ask why"*; they are in the readiness sheet with *"How it works"*.
@@ -2936,9 +2936,17 @@ everyone, with nothing to buy. The rule for the removal: nothing may lock for an
   kept on the phone for 24 hours as the web app keeps it (not with sample data). Retry posts the same choice with `retry: true`.
 - **Counted by the server.** `app_not_100_opened` and `app_edit {action: not_100, choice}`, as for the web app, with
   `layout: native`. The feeling-first sheet tried on this branch (and its `not_feeling_100_used` event) is gone.
-- **The other ways to spend the day** (Make it easier, Swap a day, Rest and recover, through the watch queue's confirm) are no
-  longer on the card; the sheet stays at `/today/options`, which the send-flow tests, e2e flow 1 and the send-toast text check
-  open by link. Whether it keeps a place in the app is open.
+- **The other ways to spend the day are gone (4 Dec 2026, owner's call).** The native sheet (`/today/options`: Go as planned,
+  Make it easier, Swap a day, Rest and recover through the watch queue's confirm), `OptionsSheet`, `optionsFor`, `TodayOption`,
+  the Today model's `options` and the sample's, its matrix files and its tests are deleted, after a dependency check that left
+  these in place because something else uses them: the proposal kinds `life` and `trim` (Life happened, Progress trim); the
+  `easier`, `rest` and `swap` request kinds and their generators (the Coach's pending actions open them through
+  `watch.propose`, and the contract and queue tests hold them); NewWeekScreen and its three routes (Today's plan-start offer,
+  Plan, Coach); the confirm sheet, `LifeSheet` and the send toast; the Plan session's Swap and Skip and Plan's move sheet.
+  The server still sends `options` and `readiness.recommended` on `v1/today`; nothing in the app reads them now, and removing them
+  is a server change left for a later clean-up. The send flow that used the sheet (flow tests 1 and 5, e2e flow 1, the send-toast
+  text check) now goes through a session's Swap: Plan session, Swap, a day, the new week, the watch confirm, the send. Today's
+  Not feeling 100% needs no watch confirm (the server applies it and the toast says so), so it keeps its own tests.
 - **Sample data.** `features/sample/not100.ts` answers as the server does from the sample's week (synthetic); nothing is written,
   so the week looks the same after a change. `EXPO_PUBLIC_DAASH_WATCH=fail` makes the first change a refusal.
 

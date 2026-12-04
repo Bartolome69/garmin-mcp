@@ -11,7 +11,7 @@
 //   - Today (mid-plan, and the day before week 1): the readiness card, the Coach line and the
 //     week strip;
 //   - onboarding's result (the import) and the plan reveal;
-//   - the send toast, the one the Make it easier send ends on;
+//   - the send toast, the one a Swap from a session's screen ends on;
 //   - Not feeling 100% from Today's card (its days off open) and the toast its change ends on.
 //
 // On every screen: no word is broken across lines (a word wider than its box), nothing is
@@ -123,12 +123,14 @@ async function toReveal(page, base) {
   await page.waitForSelector(pick('ob-reveal'), { timeout: 20000 });
 }
 
-/** Today, Not feeling 100%, Make it easier, the watch confirm, Confirm and send: the toast the send ends on. */
+/** A session's Swap, a day picked, the new week, the watch confirm, Confirm and send: the toast the send ends on. */
 async function toToast(page, base) {
-  // The other ways to spend the day, by their link (Today's card opens Not feeling 100%, below).
-  await page.goto(`${base}/today/options`);
-  await page.waitForSelector(pick('options-sheet'), { timeout: 20000 });
-  await tapId(page, 'button-Make it easier');
+  await page.goto(`${base}/plan/session/2027-01-27-tempo`);
+  await page.waitForSelector(pick('session'), { timeout: 20000 });
+  await tapId(page, 'button-Swap');
+  await page.waitForSelector(pick('move-sheet'), { timeout: 20000 });
+  // The first day that has a session to trade with (the others are disabled).
+  await page.locator('[data-testid^="button-"][data-testid*=" · "]:not([aria-disabled="true"])').first().dispatchEvent('click', undefined, { timeout: 20000 });
   await tapId(page, 'button-Review watch changes');
   await tapStarting(page, 'button-Confirm and send');
   await page.waitForSelector(pick('send-toast'), { timeout: 30000 });

@@ -5,7 +5,7 @@
 import { addDays, dayDate, DAYS, parseDate } from '../../domain/format';
 import { daysBetween, mondayOf } from '../../data/today';
 import { planModel, weekOf } from '../plan/planModel';
-import type { SessionType, TodayOption, TodayVM, WatchState, WeekDay } from '../today/model';
+import type { SessionType, TodayVM, WatchState, WeekDay } from '../today/model';
 import { sampleScheduleId } from './not100';
 import { rowAt, samplePlan, sampleFill, weekAt, type SamplePlan } from './plan';
 import { SAMPLE_COACH_LINE, SAMPLE_READINESS } from './readiness';
@@ -101,11 +101,6 @@ export function sampleToday(today: string, coach: boolean): TodayVM {
     session.not100 = { prominent: row.date === today && SAMPLE_READINESS.decision === 'back_off' };
   }
   const hard = !!row && HARD.includes(row.type);
-  const options: TodayOption[] = row ? [
-    { kind: 'as_planned', title: 'Go as planned', sub: `${row.title}, as it is` },
-    { kind: 'swap', title: 'Swap a day', sub: `Move the ${row.typeLabel.toLowerCase()}, see the new week first` },
-    { kind: 'rest', title: 'Rest and recover', sub: 'Counts toward your active week' },
-  ] : [{ kind: 'rest', title: 'Rest and recover', sub: 'Counts toward your active week' }];
   // The server's phrases: the day and "Week n of M" (Today draws the week from the plan model, kickerFor).
   const kicker = [dayDate(today), ...[weekOf(planModel(s, today))].filter((w): w is string => !!w)];
   const vm: TodayVM = {
@@ -119,7 +114,6 @@ export function sampleToday(today: string, coach: boolean): TodayVM {
     },
     session,
     week: sampleWeek(plan, today, morning),
-    options,
     plan: s,
     watch: { name: SAMPLE_WATCH },
     ...(morning ? { done: { runId: morning.runId, time: morning.time, title: morning.title, summary: morning.summary, status: 'on_target' as const } } : {}),
