@@ -18,6 +18,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import sys
 import time
@@ -188,6 +189,13 @@ def shape_checks(client: TestClient, auth: dict) -> None:
     check("pace targets are seconds per km, fast first", bool(paced) and all(
         st["target"]["range"][0] <= st["target"]["range"][1] for st in paced))
     check("done sessions don't claim a watch state", all(s["watch"] is None for s in sessions if s["done"]))
+    # 4 Dec: a done row opens Run detail by the recorded activity's id (runId), never by the plan's session id.
+    done = [s for s in sessions if s["done"] and s["type"] != "rest"]
+    run_ids = {x["id"] for x in client.get("/app/api/v1/runs", headers=auth).json()}
+    check("done sessions name the run recorded for them, an id the run screen opens",
+          bool(done) and all(str(s.get("runId") or "").isdigit() for s in done) and any(s["runId"] in run_ids for s in done),
+          json.dumps([(s["id"], s.get("runId")) for s in done])[:300])
+    check("sessions still to run name no run", all("runId" not in s for s in sessions if s["date"] >= TODAY.isoformat() and not s["done"]))
     check("rest days are sessions of type rest", any(s["type"] == "rest" for s in sessions))
     loads = (plan.get("trends") or {}).get("load") or {}
     check("the load chart comes from the engine", len(loads.get("weeks") or []) == 10
@@ -1136,6 +1144,9 @@ def runs_checks(client: TestClient, auth: dict) -> None:
     check("the activities list is a bare array, newest first", r.status_code == 200 and isinstance(runs, list) and runs
           and runs == sorted(runs, key=lambda x: x["id"], reverse=True), r.text[:200])
     check("runs only", all(x["type"] != "strength" for x in runs))
+    check("each run carries its own ISO day, the same day its 'when' prints (Progress puts runs in weeks by it)",
+          all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(x.get("date"))) and x["when"].split(" · ")[0].split(" ", 1)[1]
+              == f"{int(x['date'][8:])} {native.MONTHS[int(x['date'][5:7]) - 1]}" for x in runs), str(runs[:2]))
     first = runs[0]["id"]
     r = client.get(f"/app/api/v1/runs/{first}", headers=auth)
     run = r.json()

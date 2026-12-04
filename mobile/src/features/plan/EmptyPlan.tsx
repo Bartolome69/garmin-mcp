@@ -7,12 +7,15 @@ import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
+import { useScreenInsets } from '../../ui/safeArea';
 import { Text } from '../../ui/Text';
 
 export function EmptyPlan({ brand, onCreate, onWeekByWeek }: { brand: boolean; onCreate?: () => void; onWeekByWeek: () => void }) {
   const { colors } = useTheme();
+  const insets = useScreenInsets();
   return (
-    <ScrollView testID="plan-empty" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal: layout.screenMargin, paddingVertical: 16 }}>
+    <ScrollView testID="plan-empty" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ paddingHorizontal: layout.screenMargin, paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom }}>
       <Card style={{ alignItems: 'center', paddingVertical: 32 }}>
         <Text variant="t20" accessibilityRole="header" style={{ textAlign: 'center' }}>No plan yet</Text>
         <Text variant="t15" tone="muted" style={{ textAlign: 'center' }}>

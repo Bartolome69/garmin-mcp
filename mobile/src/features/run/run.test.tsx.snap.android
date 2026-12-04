@@ -1055,7 +1055,7 @@ exports[`snapshot: Run Detail easy_run on android dark: run-easy_run-dark-androi
             undefined,
           ]
         }
-        testID="button-Ask the coach"
+        testID="button-Ask the coach about this run"
       >
         <Text
           maxFontSizeMultiplier={2}
@@ -1079,7 +1079,7 @@ exports[`snapshot: Run Detail easy_run on android dark: run-easy_run-dark-androi
             ]
           }
         >
-          Ask the coach
+          Ask the coach about this run
         </Text>
       </View>
     </View>
@@ -3903,7 +3903,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
         testID="splits"
       >
         <View
-          accessibilityLabel="Splits, 5.4 km, 6 rows"
+          accessibilityLabel="Splits, 5.4 km, 5 rows"
           accessibilityRole="button"
           accessibilityState={
             {
@@ -4010,7 +4010,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                 ]
               }
             >
-              Show 6 rows
+              Show 5 rows
             </Text>
             <View
               accessible={false}
@@ -4376,7 +4376,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
             undefined,
           ]
         }
-        testID="button-Ask the coach"
+        testID="button-Ask the coach about this run"
       >
         <Text
           maxFontSizeMultiplier={2}
@@ -4400,7 +4400,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
             ]
           }
         >
-          Ask the coach
+          Ask the coach about this run
         </Text>
       </View>
     </View>
@@ -7341,7 +7341,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
         testID="splits"
       >
         <View
-          accessibilityLabel="Splits, 8.8 km, 9 rows"
+          accessibilityLabel="Splits, 8.8 km, 8 rows"
           accessibilityRole="button"
           accessibilityState={
             {
@@ -7448,7 +7448,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 ]
               }
             >
-              Show 9 rows
+              Show 8 rows
             </Text>
             <View
               accessible={false}
@@ -8056,7 +8056,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
             undefined,
           ]
         }
-        testID="button-Ask the coach"
+        testID="button-Ask the coach about this run"
       >
         <Text
           maxFontSizeMultiplier={2}
@@ -8080,7 +8080,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
             ]
           }
         >
-          Ask the coach
+          Ask the coach about this run
         </Text>
       </View>
     </View>
@@ -11272,7 +11272,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
         testID="splits"
       >
         <View
-          accessibilityLabel="Splits, 8.8 km, 9 rows"
+          accessibilityLabel="Splits, 8.8 km, 8 rows"
           accessibilityRole="button"
           accessibilityState={
             {
@@ -11379,7 +11379,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 ]
               }
             >
-              Show 9 rows
+              Show 8 rows
             </Text>
             <View
               accessible={false}
@@ -12156,7 +12156,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
             undefined,
           ]
         }
-        testID="button-Ask the coach"
+        testID="button-Ask the coach about this run"
       >
         <Text
           maxFontSizeMultiplier={2}
@@ -12180,7 +12180,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
             ]
           }
         >
-          Ask the coach
+          Ask the coach about this run
         </Text>
       </View>
     </View>
@@ -14954,7 +14954,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
         testID="splits"
       >
         <View
-          accessibilityLabel="Splits, 13.6 km, 14 rows"
+          accessibilityLabel="Splits, 13.6 km, 13 rows"
           accessibilityRole="button"
           accessibilityState={
             {
@@ -15061,7 +15061,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                 ]
               }
             >
-              Show 14 rows
+              Show 13 rows
             </Text>
             <View
               accessible={false}
@@ -15444,7 +15444,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
             undefined,
           ]
         }
-        testID="button-Ask the coach"
+        testID="button-Ask the coach about this run"
       >
         <Text
           maxFontSizeMultiplier={2}
@@ -15468,7 +15468,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
             ]
           }
         >
-          Ask the coach
+          Ask the coach about this run
         </Text>
       </View>
     </View>

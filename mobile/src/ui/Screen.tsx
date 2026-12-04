@@ -3,6 +3,7 @@ import { ScrollView } from 'react-native';
 
 import { layout } from '../theme/calm';
 import { useTheme } from '../theme/ThemeProvider';
+import { useScreenInsets } from './safeArea';
 
 /**
  * Content keeps a readable width on a wide window (a tablet, a foldable, Android in landscape):
@@ -11,15 +12,16 @@ import { useTheme } from '../theme/ThemeProvider';
 export const MAX_CONTENT_WIDTH = 680;
 export const READABLE = { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' } as const;
 
-/** A tab's scrolling body under its large title. */
+/** A tab's scrolling body, its own title first: under the status bar and clear of the gesture bar (ui/safeArea). */
 export function Screen({ children, testID }: { children?: ReactNode; testID?: string }) {
   const { colors } = useTheme();
+  const insets = useScreenInsets();
   return (
     <ScrollView
       testID={testID}
       contentInsetAdjustmentBehavior="automatic"
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingVertical: 16, gap: layout.cardGap }}
+      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom, gap: layout.cardGap }}
     >
       {children}
     </ScrollView>

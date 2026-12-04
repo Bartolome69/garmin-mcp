@@ -195,7 +195,7 @@ export function CoachRows({ available, coach, onToggle, onOpen }: {
   );
 }
 
-export function YouView({ vm, brand, today = localToday(), actions, children, settings, refreshing = false, topInset = 0, os = Platform.OS }: {
+export function YouView({ vm, brand, today = localToday(), actions, children, settings, refreshing = false, topInset = 0, bottomInset = 0, os = Platform.OS }: {
   vm: ConnectionsVM | null; brand: boolean;
   /** The device's day, "YYYY-MM-DD": "Synced 07:02 today", "since Sep". */
   today?: string;
@@ -207,6 +207,8 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
   refreshing?: boolean;
   /** Android draws no app bar over You: the status bar's height, so the header starts under it. */
   topInset?: number;
+  /** Android: the gesture bar's height, so the last row clears it. */
+  bottomInset?: number;
   os?: string;
 }) {
   const { colors } = useTheme();
@@ -217,7 +219,7 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
   const assistants = (vm?.assistants ?? []).filter((a) => a.name?.trim());
   return (
     <ScrollView testID="you" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: (os === 'ios' ? 8 : 16) + topInset, paddingBottom: 24, gap: layout.cardGap }}>
+      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: (os === 'ios' ? 8 : 16) + topInset, paddingBottom: 24 + bottomInset, gap: layout.cardGap }}>
       {profile ? <Header name={profile.name.trim()} since={sinceWords(profile.since, today)} />
         : <Text variant="t28" accessibilityRole="header" style={{ paddingTop: 8 }}>You</Text>}
       {watch ? (

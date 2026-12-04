@@ -10,10 +10,11 @@
 //                of the sample to clear; a copy an earlier build made is cleared once
 //                (purgeLegacySample).
 //   AppFrame     the "Sample data" strip, on every screen while the sample shows, and nowhere
-//                once a token is on the phone.
+//                once a token is on the phone. The screenshot harness's Pixel insets (ui/simInsets.ts,
+//                web and sample data only) draw without the strip, as a signed-in phone does.
 import { Fragment, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaFrameContext, SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clearRunnerData } from '../api/session';
 import { useSampleData } from '../data/sample';
@@ -22,6 +23,7 @@ import { kv } from '../db/kv';
 import type { Db } from '../db/types';
 import { resetCoachApi } from '../features/coach/source';
 import { useTheme } from '../theme/ThemeProvider';
+import { simulatedInsets } from './simInsets';
 import { SampleDataLabel } from './StateViews';
 
 /** The version of what the phone caches: a cache an older build wrote (sample answers under the runner's keys) is dropped once. */
@@ -86,6 +88,14 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { colors } = useTheme();
+  const simulated = simulatedInsets(sample);
+  if (simulated) {
+    return (
+      <SafeAreaFrameContext.Provider value={{ x: 0, y: 0, width, height }}>
+        <SafeAreaInsetsContext.Provider value={simulated}>{children}</SafeAreaInsetsContext.Provider>
+      </SafeAreaFrameContext.Provider>
+    );
+  }
   if (!sample) return <>{children}</>;
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

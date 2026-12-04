@@ -6,7 +6,7 @@
 //     slop, which the web build does not apply: Jest asserts it);
 //   - no two words overlap;
 //   - Run Detail: the caps line, the status and verdict, the stats card, "Planned and run" with its chart and table,
-//     the splits closed, "What it shows" and "Counts as done" are drawn; with the Coach on (the sample's), Ask the coach
+//     the splits closed, "What it shows" and "Counts as done" are drawn; with the Coach on (the sample's), "Ask the coach about this run"
 //     is the one accent button;
 //   - the page throws no errors.
 // 200% text: as text-check.js, each word is zoomed by the text size up to its cap (ui/Text.tsx writes data-maxscale).
@@ -118,7 +118,7 @@ async function grow(page, rootId) {
           check(want.every((t) => r.ids.includes(t)) && !r.ids.includes('splits-table'), `${where}: every section is drawn, the splits closed`);
           const accents = await page.evaluate(() => [...document.querySelectorAll('[data-testid="run"] [role="button"]')]
             .filter((el) => getComputedStyle(el).backgroundColor === 'rgb(255, 138, 61)').map((el) => el.textContent.trim()));
-          check(accents.length === 1 && accents[0] === 'Ask the coach', `${where}: Ask the coach is the one accent button (${accents.join(', ') || 'none'})`);
+          check(accents.length === 1 && accents[0] === 'Ask the coach about this run', `${where}: "Ask the coach about this run" is the one accent button (${accents.join(', ') || 'none'})`);
         }
         check(!errors.length, `${where}: no page errors${errors.length ? `: ${errors.join('; ')}` : ''}`);
         if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${name}-${width}-${size * 100}.png`) }); }

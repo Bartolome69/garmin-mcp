@@ -2,8 +2,8 @@
 // a Material 3 navigation bar on Android. 24 px outline icon + 12 px label; the selected tab is
 // text, the others muted; Android's pill indicator is `line`. Every tab shows its label, selected
 // or not (Android's bar would hide the labels of unselected tabs once there are four, so it's told
-// 'labeled'). With coach_enabled off the Coach tab is hidden, which also makes it unreachable, and
-// the bar reflows to four. The bar hides while the software keyboard is up.
+// 'labeled'). With coach_enabled off (signed out, or the runner switched the Coach off in You)
+// the Coach tab is hidden, which also makes it unreachable, and the bar reflows to four. The bar hides while the software keyboard is up.
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { CoachProvider } from '../../features/coach/CoachProvider';

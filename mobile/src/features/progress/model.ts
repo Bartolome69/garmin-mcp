@@ -6,10 +6,13 @@
 // sends synthetic ones (progress.fixture.json).
 import { addDays, dayDate, finishTime, mmss, parseDate, shortDate } from '../../domain/format';
 import { mondayOf } from '../../data/today';
-import { trimWeek, type PlanVM } from '../plan/model';
-import { planModel, planSourceOf, type PlanModel } from '../plan/planModel';
-import { predictedText, targetText } from '../plan/summary';
-import { hasDate, lastMondays, weeklyDoneKm, type DatedRun } from './volume';
+import { stripSegments, type StripSegment } from '../plan/blockModel';
+import { trimWeek, type LoadWeek, type PlanVM } from '../plan/model';
+import { phaseOfWeek, planModel, planSourceOf, weekLabel, type PlanModel } from '../plan/planModel';
+import { distanceWords, predictedText, raceKmOf, targetText } from '../plan/summary';
+
+export { distanceWords, raceKmOf };
+import { hasDate, lastMondays, weeklyDoneKm, withDates, type DatedRun } from './volume';
 
 // -- the extras (all optional; what a server would send as `progress` on GET /plan) --------------------------------
 
@@ -85,9 +88,17 @@ export type EstimateVM = {
  * Until Daash's own race model exists (the owner defines it; see OPEN_QUESTIONS 28): Garmin's prediction, labelled "Garmin's
  * estimate", with the server's reason when it is out of date ("no race since Sep"), and no range and no signals.
  */
-export type GarminEstimateVM = { kind: 'garmin'; value: string; target: string | null; note: string | null };
+export type GarminEstimateVM = {
+  kind: 'garmin'; value: string; target: string | null; note: string | null;
+  /** The goal race's distance in words ("Marathon", "Half marathon", "10 km"), so the times say which race they are for; null when not known. */
+  distance: string | null;
+};
 
-export type VolumeWeek = { start: string; done: number; planned: number | null; current: boolean; up: boolean };
+export type VolumeWeek = {
+  start: string; done: number; planned: number | null; current: boolean; up: boolean;
+  /** 80% of the week's planned km (the consistency target, drawn as a dashed mark); null for a week with no plan. */
+  target: number | null;
+};
 export type VolumeVM = {
   headline: string;
   weeks: VolumeWeek[];
@@ -96,7 +107,23 @@ export type VolumeVM = {
   /** The load warning and its "Trim week N" (from the plan's trends), when the runner changed a week over its band. */
   warning: string | null;
   trim: string | null;
+  /** "6 of 8 finished weeks reached 80% of their planned km." Null with no finished week that had a plan. */
+  consistency: string | null;
 };
+
+/** The plan's phases as a strip (Block's, with initials where a name does not fit) and where this week sits in it. */
+export type PlanStripVM = {
+  weeks: number;
+  current: number;
+  segments: StripSegment[];
+  /** "Week 5 of 25 · Base". */
+  title: string;
+  /** "Endurance starts Mon 4 Jan." when the next phase is known; null otherwise. */
+  next: string | null;
+  spoken: string;
+};
+
+export type LoadVM = { weeks: LoadWeek[]; headline: string; spoken: string };
 
 export type ProgressVM = {
   label: string | null;
@@ -107,6 +134,10 @@ export type ProgressVM = {
   recap: Recap | null;
   fitness: Fitness | null;
   volume: VolumeVM | null;
+  /** The plan's phase strip; null with no plan or a plan with no weeks. */
+  plan: PlanStripVM | null;
+  /** Weekly training load against each week's band (the plan payload's trends.load); null when no week has a band. */
+  load: LoadVM | null;
   records: RecordRow[];
   empty: boolean;
 };
@@ -129,7 +160,9 @@ function raceWords(m: PlanModel | null, name: string | null): string | null {
 }
 
 export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly DatedRun[]; today: string }): ProgressVM {
-  const { plan, runs, today } = i;
+  const { plan, today } = i;
+  // A run with no ISO date from the server has its day read from its printed "when" (an older server), never guessed.
+  const runs = withDates(i.runs, today);
   const summary = plan?.plan ?? null;
   const extras = plan?.progress ?? null;
   const m = summary ? planModel(summary, today) : null;
@@ -150,10 +183,12 @@ export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly
     recap: extras?.recap ?? null,
     fitness: fitnessOf(extras?.fitness, ranThisWeek(runs, today)),
     volume: volumeOf(plan, m, runs, today, before),
+    plan: m ? stripOf(m) : null,
+    load: loadOf(plan),
     records: extras?.records ?? [],
     empty: false,
   };
-  vm.empty = !vm.estimate && !vm.tiles.length && !vm.fitness && !vm.volume && !vm.records.length;
+  vm.empty = !vm.estimate && !vm.tiles.length && !vm.fitness && !vm.volume && !vm.load && !vm.records.length;
   return vm;
 }
 
@@ -203,9 +238,56 @@ function estimateOf(plan: PlanWithProgress | null, m: PlanModel | null, extras: 
   // No estimate from Daash's model (today's server sends none): Garmin's own prediction, when the app has it. That is the
   // typed optional `garminPrediction`, or a Garmin-led plan's predicted time (the server reads it from Garmin's race
   // predictor). A plan Daash made predicts from the runner's own race, which is not Garmin's: then nothing is shown.
-  const garmin = summary?.garminPrediction ?? (summary && planSourceOf(summary) === 'garmin' ? predictedText(summary) : null);
-  if (!garmin) return null;
-  return { kind: 'garmin', value: garmin, target: summary ? targetText(summary) : null, note: summary?.garminNote?.trim() || null };
+  if (!summary) return null;
+  const km = raceKmOf(summary);
+  // A time that cannot be a finish time for the goal race's distance (a half's time for a marathon, from an older server
+  // that read the wrong race) is left out rather than shown under the marathon's name.
+  const fits = (secs: number | null) => secs == null || km == null || plausibleFinish(secs, km);
+  const predictedSecs = summary.garminPrediction ? secondsOf(summary.garminPrediction) : summary.predictedSeconds;
+  const garmin = summary.garminPrediction ?? (planSourceOf(summary) === 'garmin' ? predictedText(summary) : null);
+  if (!garmin || !fits(predictedSecs)) return null;
+  const target = fits(summary.targetSeconds) ? targetText(summary) : null;
+  return { kind: 'garmin', value: garmin, target, note: summary.garminNote?.trim() || null, distance: km != null ? distanceWords(km) : null };
+}
+
+// -- the goal race's distance ---------------------------------------------------------------------------------------
+
+/** Quicker than 2:50 /km for the whole race is not a finish time (faster than any world record): it is another race's time. */
+export const plausibleFinish = (seconds: number, km: number): boolean => seconds / km >= 170;
+
+/** "3:21" or "3:21:10" (hours first for these race times), "42:30" under an hour, as seconds; null when it does not read. */
+function secondsOf(t: string): number | null {
+  const p = t.trim().split(':').map(Number);
+  if (p.some((x) => !Number.isFinite(x))) return null;
+  if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
+  if (p.length === 2) return p[0] < 10 ? p[0] * 3600 + p[1] * 60 : p[0] * 60 + p[1];
+  return null;
+}
+
+// -- the plan strip and the training load ---------------------------------------------------------------------------
+
+function stripOf(m: PlanModel): PlanStripVM | null {
+  const segments = stripSegments(m);
+  if (!segments.length || m.weeks < 1) return null;
+  const now = m.currentWeek > 0 ? phaseOfWeek(m, m.currentWeek) : null;
+  const after = now ? m.phases.find((p) => p.from === now.to + 1) ?? null : m.state === 'before' ? m.phases[0] ?? null : null;
+  const title = m.currentWeek > 0 ? weekLabel(m, m.currentWeek) : m.state === 'before' && m.start ? `Plan starts ${dayDate(m.start)}` : 'Plan finished';
+  const next = after && after.starts ? `${after.name} starts ${dayDate(after.starts)}.` : null;
+  const spoken = [`${title.replace(/ · /g, ', ')}.`, `Phases: ${segments.map((s) => `${s.spokenName} ${s.from === s.to ? `week ${s.from}` : `weeks ${s.from} to ${s.to}`}`).join(', ')}.`, next].filter(Boolean).join(' ');
+  return { weeks: m.weeks, current: m.currentWeek, segments, title, next, spoken };
+}
+
+function loadOf(plan: PlanWithProgress | null): LoadVM | null {
+  const weeks = (plan?.trends?.load?.weeks ?? []).filter((w) => w && typeof w.load === 'number');
+  if (!weeks.some((w) => w.low != null && w.high != null)) return null;
+  const done = weeks.filter((w) => w.state === 'done' && w.low != null && w.high != null);
+  const inside = done.filter((w) => w.load >= (w.low as number) && w.load <= (w.high as number)).length;
+  const over = done.filter((w) => w.load > (w.high as number)).length;
+  const headline = done.length
+    ? `${inside === done.length ? (done.length === 1 ? 'Last week' : `All ${done.length} finished weeks`) : `${inside} of ${plural(done.length, 'finished week')}`} sat inside ${done.length === 1 ? 'its' : 'their'} load band${over ? `, ${over} above it` : ''}.`
+    : 'Your weekly load against each week’s band, from what is planned.';
+  const spoken = `Weekly training load: ${weeks.map((w) => `${shortDate(w.starts)} ${Math.round(w.load)}${w.low != null && w.high != null ? `, band ${Math.round(w.low)} to ${Math.round(w.high)}` : ''}${w.state === 'planned' ? ' planned' : w.state === 'current' ? ' this week' : ''}`).join('; ')}.`;
+  return { weeks, headline, spoken };
 }
 
 /** The race estimate in words for a screen reader's reading of the goal bar. */
@@ -371,8 +453,9 @@ function volumeOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: read
   const from = Math.max(0, mondays.findIndex((d) => d >= mondayOf(firstRun)));
   const plannedAt = (monday: string): number | null => m?.weekList.find((w) => w.start === monday)?.km ?? null;
   const weeks: VolumeWeek[] = mondays.slice(from).map((start, i) => ({
-    start, done: done[from + i], planned: plannedAt(start), current: start === mondayOf(today), up: false,
+    start, done: done[from + i], planned: plannedAt(start), current: start === mondayOf(today), up: false, target: null,
   }));
+  for (const w of weeks) w.target = w.planned != null && w.planned > 0 ? Math.round(w.planned * CONSISTENCY * 10) / 10 : null;
   // ↑: a finished week more than 10% up on the week before it; this week by its plan when it has one.
   const size = (w: VolumeWeek) => (w.current ? w.planned ?? null : w.done);
   weeks.forEach((w, i) => {
@@ -416,12 +499,18 @@ function volumeOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: read
   const load = plan?.trends?.load;
   const over = load ? trimWeek(load.weeks) : null;
   const warning = load?.warning && (over || !load.weeks.some((w) => w.over)) ? load.warning : null;
-  return { headline, weeks, average, changes, warning, trim: warning ? over?.trim ?? null : null };
+  const planned = finished.filter((w) => w.target != null);
+  const hit = planned.filter((w) => w.done >= (w.target as number)).length;
+  const consistency = planned.length ? `${hit} of ${plural(planned.length, 'finished week')} reached ${Math.round(CONSISTENCY * 100)}% of ${planned.length === 1 ? 'its' : 'their'} planned km.` : null;
+  return { headline, weeks, average, changes, warning, trim: warning ? over?.trim ?? null : null, consistency };
 }
+
+/** A week counts as consistent at this share of its planned km (the dashed "80% target" mark). */
+export const CONSISTENCY = 0.8;
 
 export function volumeSpoken(v: VolumeVM): string {
   const rows = v.weeks.map((w) => `${shortDate(w.start)} ${km1(w.done)}${w.current ? ' so far' : ''}${w.planned != null ? ` of ${km1(w.planned)} planned` : ''}${w.up ? ', more than 10% up' : ''}`);
-  return `Weekly kilometres, ${plural(v.weeks.length, 'week')}: ${rows.join('; ')}. Average ${v.average} km.`;
+  return `Weekly kilometres, ${plural(v.weeks.length, 'week')}: ${rows.join('; ')}. Average ${v.average} km.${v.consistency ? ` ${v.consistency}` : ''}`;
 }
 
 /** The x-axis labels a volume chart writes: the first week, then every fourth, and this week ("14 Sep", "12 Oct", …). */

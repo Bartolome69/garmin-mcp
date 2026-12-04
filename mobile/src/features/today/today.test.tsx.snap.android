@@ -22,6 +22,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
         ]
       }
       onRefresh={[MockFunction]}
+      progressViewOffset={0}
       refreshing={false}
       tintColor="#9A9892"
     />
@@ -929,7 +930,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
           <View
             style={
               {
-                "backgroundColor": "#8CC08F",
+                "backgroundColor": "#7FA8E0",
                 "borderRadius": 4,
                 "flexBasis": 0,
                 "flexGrow": 1,

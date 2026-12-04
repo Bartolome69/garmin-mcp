@@ -7,6 +7,7 @@ import { sampleData } from '../../../data/sample';
 import { sampleShownWeek } from '../../../features/sample/planVM';
 import { EmptyPlan } from '../../../features/plan/EmptyPlan';
 import { findSession } from '../../../features/plan/model';
+import { openTarget } from '../../../features/plan/open';
 import { proposalWords } from '../../../features/plan/moves';
 import { changeLinkLabel } from '../../../features/plan/removePlan';
 import { usePlan } from '../../../features/plan/PlanProvider';
@@ -60,7 +61,8 @@ export default function PlanScreen() {
       width={width}
       coach={flags.coach_enabled}
       actions={{
-        open: (s) => router.push(s.done ? { pathname: '/plan/run/[id]', params: { id: s.id } } : { pathname: '/plan/session/[id]', params: { id: s.id } }),
+        // A recorded run opens by its activity id (features/plan/open.ts), never the session's own id.
+        open: (s) => { const to = openTarget(s); if (to) router.push(to); },
         move: (id, to) => { plan.move(id, to); },
         moveAnyway: plan.confirmPending,
         keep: plan.clearPending,
