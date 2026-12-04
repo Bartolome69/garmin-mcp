@@ -7,7 +7,8 @@
 // "Ask the coach". Share is the small icon in the header (RunScreen). Every word and number is the
 // server's (model.ts); the status word and the comparison sentence are read from its numbers there.
 // A section whose data the server left out is not drawn, and a value the run lacks is "—".
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { useRef } from 'react';
+import { ScrollView, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -138,10 +139,20 @@ function Older({ res }: { res: RunResponse }) {
 }
 
 /** `coach`: the Coach is on (the screen decides; with it off nothing of the Coach's is drawn). */
-export function RunView({ res, coach, onAsk }: { res: RunResponse; coach: boolean; onAsk: () => void }) {
+export function RunView({ res, coach, onAsk, onScrolled }: {
+  res: RunResponse; coach: boolean; onAsk: () => void;
+  /** Whether the content has scrolled under the header (the screen draws the header's edge then: RunScreen). */
+  onScrolled?: (scrolled: boolean) => void;
+}) {
   const { colors } = useTheme();
+  const under = useRef(false);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const now = e.nativeEvent.contentOffset.y > 0;
+    if (now !== under.current) { under.current = now; onScrolled?.(now); }
+  };
   return (
     <ScrollView testID="run" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
+      onScroll={onScrolled ? onScroll : undefined} scrollEventThrottle={onScrolled ? 32 : undefined}
       contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: 4, paddingBottom: 24, gap: layout.cardGap }}>
       {res.detail ? <Detail d={res.detail} coach={coach} onAsk={onAsk} /> : <Older res={res} />}
     </ScrollView>

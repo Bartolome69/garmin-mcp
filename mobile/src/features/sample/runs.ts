@@ -83,9 +83,27 @@ const dayOf = (when?: string): string => (when ?? '').split(' · ')[0];
 const MORNING_TIME = '06:40';
 export const morningId = (today: string): string => `${today}-morning`;
 
+/**
+ * The morning run's analysis: the easy run's, run on for a last part-kilometre (synthetic, sample data
+ * only), so the splits drawer shows a part-km the way the server writes one (analysis.py: "0.7", its time,
+ * its pace, partial). Its totals say the same: 8.7 km in 46:16, 5:19 /km on average.
+ */
+export function morningAnalysis(): RunDetail {
+  const easy = ANALYSES.cases.easy_run;
+  const extra = { km: '0.7', time: '3:36', seconds: 216, pace: '5:08', hr: 143, partial: true as const };
+  const seconds = ((easy as RunDetail & { seconds?: number }).seconds ?? 2560) + extra.seconds;
+  const km = 8.7;
+  const pace = Math.round(seconds / km);
+  const stat = (l: string, v: string) => easy.stats.map((x) => (x.l === l ? { ...x, v } : x));
+  let stats = stat('km', km.toFixed(1));
+  stats = stats.map((x) => (x.l === 'time' ? { ...x, v: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` } : x));
+  stats = stats.map((x) => (x.l === '/km avg' ? { ...x, v: `${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, '0')}` } : x));
+  return { ...easy, km, stats, splits: [...(easy.splits ?? []), extra], ...({ seconds } as object) } as RunDetail;
+}
+
 /** Today's Done today card for the sample's morning run: the analysis's own name and numbers. */
 export function sampleMorningRun(today: string): { runId: string; time: string; title: string; summary: string; km: number } {
-  const easy = ANALYSES.cases.easy_run;
+  const easy = morningAnalysis();
   const pace = easy.stats.find((s) => s.l === '/km avg')?.v;
   const km = easy.km ?? 0;
   return {
@@ -110,7 +128,7 @@ export function sampleRunDetail(today: string, id: string): RunDetail | null {
     detail = ANALYSES.cases[named];
   } else if (id === morningId(today)) {
     // This morning's easy run (Today's Done today card): the easy run's analysis, on today.
-    const moved = rebase(ANALYSES.cases.easy_run, ANALYSES._anchor, today);
+    const moved = rebase(morningAnalysis(), ANALYSES._anchor, today);
     const when = `${dayDate(today)} · ${MORNING_TIME}`;
     detail = { ...(swap(moved, dayOf(moved.when), dayDate(today)) as RunDetail), when, date: today };
   } else {

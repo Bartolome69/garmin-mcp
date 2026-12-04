@@ -4,6 +4,7 @@
 // about this run", the screen's one primary, is there whenever the Coach is on and opens the Coach
 // with the run's question started (the server's, else the app's words for it) and the run as its context.
 import { Stack, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Platform, Share } from 'react-native';
 
 import { useFlags } from '../../flags/FlagsProvider';
@@ -30,6 +31,9 @@ export function RunScreen({ id, fetcher }: { id: string; fetcher?: Parameters<ty
   const { flags } = useFlags();
   const router = useRouter();
   const run = useRun(id, fetcher, flags.coach_enabled);
+  // The header shows its edge once the run scrolls under it (owner's list, item 10): the header is the
+  // screen's own colour with no shadow, so a card passing under it read as cut off, not scrolled.
+  const [scrolled, setScrolled] = useState(false);
   const res = run.data;
   const detail = res?.detail;
   // The Coach button needs the Coach switch on; the question is the server's for this run, else the app's words for it.
@@ -46,8 +50,8 @@ export function RunScreen({ id, fetcher }: { id: string; fetcher?: Parameters<ty
   };
   return (
     <>
-      <Stack.Screen options={{ title: '', headerRight: detail && (detail.share_text || detail.share_url) ? () => <ShareRunButton detail={detail} onShare={share} /> : undefined }} />
-      {res ? <RunView res={res} coach={!!ask} onAsk={onAsk} />
+      <Stack.Screen options={{ title: '', headerShadowVisible: scrolled, headerRight: detail && (detail.share_text || detail.share_url) ? () => <ShareRunButton detail={detail} onShare={share} /> : undefined }} />
+      {res ? <RunView res={res} coach={!!ask} onAsk={onAsk} onScrolled={setScrolled} />
         : <LoadState what="this run" failure={run.failure} provider={run.provider} error={run.error} onRetry={run.refresh} testID="run-missing" />}
     </>
   );
