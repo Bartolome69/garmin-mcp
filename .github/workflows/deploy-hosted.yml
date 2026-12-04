@@ -154,6 +154,11 @@ jobs:
       - name: Welcome series
         run: python tests/welcome_test.py
 
+      # The sign-in pages in Korean (garmin_mcp/i18n.py): which language a request gets, every
+      # sentence has a Korean version with the same links, none left in English, English unchanged.
+      - name: Sign-in languages
+        run: python tests/signin_lang_test.py
+
       # The run screen's analysis, one run at a time, against five synthetic
       # worlds (tests/fixtures/run_detail): the rep insights, "compared with last
       # time", the missing-data cases, miles and the Coach on and off. The phone
