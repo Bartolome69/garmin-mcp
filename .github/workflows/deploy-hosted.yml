@@ -149,6 +149,11 @@ jobs:
           pip install --only-binary :all: time-machine==2.16.0
           python tests/app_test.py
 
+      # The welcome series (garmin_mcp/welcome.py): each email goes to the right people at the
+      # right time, once, and nothing goes with the flag off or in a dry run.
+      - name: Welcome series
+        run: python tests/welcome_test.py
+
       # The run screen's analysis, one run at a time, against five synthetic
       # worlds (tests/fixtures/run_detail): the rep insights, "compared with last
       # time", the missing-data cases, miles and the Coach on and off. The phone

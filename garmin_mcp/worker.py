@@ -109,6 +109,8 @@ def recurring() -> dict[str, tuple[float, Callable[[Any], Any], float]]:
     }
     if hosted.WEEKLY_EMAIL and support_mail.can_send():
         every["weekly_email"] = (hosted.WEEKLY_EVERY, lambda _p: hosted.weekly_email_pass(), 0)
+    if hosted.welcome_enabled():
+        every["welcome_email"] = (hosted.WELCOME_EVERY, lambda _p: hosted.welcome_email_pass(), 0)
     if analytics.enabled():
         every["signin_check"] = (hosted.SIGNIN_CHECK_EVERY, _signin_check, hosted.SIGNIN_CHECK_FIRST)
     if official.configured() and backfill.ENABLED:

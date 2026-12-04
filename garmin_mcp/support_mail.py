@@ -243,7 +243,12 @@ def send_alert(subject: str, text: str) -> bool:
     return True
 
 
-def send_weekly(to: str, subject: str, text: str, page: str, unsubscribe: str, kind: str = "weekly") -> None:
+# The welcome series comes from the support address, so a reply reaches Bart (SUPPORT_FORWARD_TO).
+WELCOME_FROM = os.environ.get("WELCOME_FROM", "Bart from Daash <support@daash.run>")
+
+
+def send_weekly(to: str, subject: str, text: str, page: str, unsubscribe: str, kind: str = "weekly",
+                sender: str | None = None, email_key: str | None = None) -> None:
     """Send one Monday email (or another update, by `kind`). Raises OSError if Resend couldn't take it.
 
     Resend's click tracking, which rewrites a link to its own address first, is a setting of the
@@ -252,13 +257,13 @@ def send_weekly(to: str, subject: str, text: str, page: str, unsubscribe: str, k
     tracking should be off for them to open straight from the email.
     """
     message = {
-        "from": CODE_FROM,
+        "from": sender or CODE_FROM,
         "to": [to],
         "subject": subject,
         "text": text,
         "html": page,
         # Resend's own tag, so a kind of email can be told apart in its dashboard and webhooks.
-        "tags": [{"name": "kind", "value": kind}],
+        "tags": [{"name": "kind", "value": kind}] + ([{"name": "email_key", "value": email_key}] if email_key else []),
         # Mail apps show their own unsubscribe button from these.
         "headers": {"List-Unsubscribe": f"<{unsubscribe}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"},
     }
