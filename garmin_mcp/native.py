@@ -2342,7 +2342,9 @@ async def run_list(today: date) -> list[dict[str, Any]]:
         if not start or not a.get("activityId"):
             continue
         kind = _run_type(a)
-        out.append({"id": str(a["activityId"]), "when": f"{DAYS[start.weekday()]} {short_date(start.date())} · {start:%H:%M}",
+        # "date" (additive): the run's own day, so the app can put it in its week (Progress's weekly volume).
+        out.append({"id": str(a["activityId"]), "date": start.date().isoformat(),
+                    "when": f"{DAYS[start.weekday()]} {short_date(start.date())} · {start:%H:%M}",
                     "typeLabel": postrun.TYPE_LABELS.get(kind, "Run"), "type": kind,
                     "title": app_mod._display(a.get("activityName") or "Run"),
                     "totalKm": round(float(a.get("distance") or 0) / 1000, 1),
