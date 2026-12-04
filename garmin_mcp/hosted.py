@@ -5483,7 +5483,8 @@ async def health_deep(request: Request) -> Response:
     /health stays as it is: it answers for the watchdog, and a full disk is not
     something a restart fixes, so the watchdog must not act on this one.
     """
-    ok = await anyio.to_thread.run_sync(store.write_probe)
+    # ?fail=1 answers as a failed write would: for proving an uptime monitor alerts (Dec 4).
+    ok = request.query_params.get("fail") != "1" and await anyio.to_thread.run_sync(store.write_probe)
     return Response("ok" if ok else "database cannot write", status_code=200 if ok else 503, media_type="text/plain",
                     headers={"Cache-Control": "no-store"})
 
