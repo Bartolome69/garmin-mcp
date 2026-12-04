@@ -1,4 +1,4 @@
-// The sink the app installs (Dec 4): three events go (not_feeling_100_used added the same day) to Daash's own server, POST /app/api/event, which
+// The sink the app installs (Dec 4): two events go to Daash's own server, POST /app/api/event, which
 // sends them to PostHog with the person's id, platform and language (the same server-side capture the
 // connector's events use). Everything else the app tracks stays on the phone, as before.
 //
@@ -11,7 +11,6 @@ import type { EventName, EventProps } from './analytics';
 const ALLOWED: Partial<Record<EventName, Record<string, readonly string[]>>> = {
   app_opened: { source: ['native'] },
   coach_opened: { entry: ['today', 'plan', 'run', 'tab'] },
-  not_feeling_100_used: { reason: ['tired', 'sore', 'sick', 'stressed'] },
 };
 
 /** The payload for the server, or null when the event isn't one that goes or says something it shouldn't. */

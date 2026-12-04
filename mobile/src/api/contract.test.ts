@@ -25,6 +25,7 @@ import { runListSource, runSource } from '../features/run/source';
 import { analysedRuns } from '../features/sample/runs';
 import { PERSONA_TODAY } from '../testing/persona/today';
 import { todaySource } from '../features/today/source';
+import { applyNot100, loadNot100, undoNot100, WatchFailed } from '../features/today/not100';
 import { findSession, numbersOf as planNumbers, type PlanVM } from '../features/plan/model';
 import { numbersOf as runNumbers, type RunResponse } from '../features/run/model';
 import { numbersOf as todayNumbers, type TodayVM } from '../features/today/model';
@@ -388,5 +389,37 @@ describe('Remove this plan', () => {
     reply({ error: 'Daash couldn\'t load this just now. Try again in a moment.' }, 500);
     await expect(postRemovePlan()).rejects.toMatchObject({ status: 500 });
     expect(calls).toHaveLength(1);
+  });
+});
+
+// Not feeling 100% (the web app's routes, ported to Today's card on 4 Dec 2026): the server words the choices and makes the change.
+describe('Not feeling 100%', () => {
+  const sheet = { date: '2026-12-06', name: 'Long run 12 km', schedule_id: 77, day: 'Sunday', title: 'Not feeling 100%?',
+    sub: 'Busy, tired or a bit flat? Pick what fits. Nothing changes until you confirm.',
+    options: [{ choice: 'lighter', label: 'Lighter run', said: "Sunday's 12 km becomes 9.6 km, at the same pace." }] };
+  it('the choices: GET /app/api/not100/{day}?from=today&schedule_id=&prominent=1, signed in, the answer as it comes', async () => {
+    reply(sheet);
+    await expect(loadNot100('2026-12-06', 77, { prominent: true })).resolves.toEqual(sheet);
+    expect(last()).toMatchObject({ path: '/app/api/not100/2026-12-06?from=today&schedule_id=77&prominent=1', method: 'GET',
+      headers: { Authorization: 'Bearer tok', 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday() } });
+  });
+  it('the change: POST /app/api/not100/{day} {choice, schedule_id, days}, once; 502 {watch_failed} is WatchFailed, nothing changed', async () => {
+    const done = { message: '3 sessions off for 3 days.', watch: [], watch_said: 'Removed from your watch.', undo: [{ put: { workout_id: 1, date: '2026-12-06' } }], sessions: 3 };
+    reply(done);
+    await expect(applyNot100('2026-12-06', { choice: 'days_off', schedule_id: 77, days: 3 })).resolves.toEqual(done);
+    expect(last()).toMatchObject({ path: '/app/api/not100/2026-12-06', method: 'POST', body: { choice: 'days_off', schedule_id: 77, days: 3 } });
+    calls = [];
+    reply({ error: "Couldn't update your watch.", watch_failed: true, detail: 'Nothing changed. Try again in a moment.' }, 502);
+    const err = await applyNot100('2026-12-06', { choice: 'lighter', schedule_id: 77 }).catch((e) => e);
+    expect(err).toBeInstanceOf(WatchFailed);
+    expect([err.message, err.detail]).toEqual(["Couldn't update your watch.", 'Nothing changed. Try again in a moment.']);
+    expect(calls).toHaveLength(1);
+    reply({ error: 'Already changed. Back to the original first.' }, 409);
+    await expect(applyNot100('2026-12-06', { choice: 'lighter', schedule_id: 77 })).rejects.toMatchObject({ status: 409, message: 'Already changed. Back to the original first.' });
+  });
+  it('Undo: POST /app/api/not100-undo {undo}, the steps the change answered with', async () => {
+    reply({ message: 'Back as it was.', watch_said: 'Updated on your watch. Arrives at next sync.' });
+    await expect(undoNot100([{ put: { workout_id: 1, date: '2026-12-06' } }])).resolves.toMatchObject({ message: 'Back as it was.' });
+    expect(last()).toMatchObject({ path: '/app/api/not100-undo', method: 'POST', body: { undo: [{ put: { workout_id: 1, date: '2026-12-06' } }] } });
   });
 });

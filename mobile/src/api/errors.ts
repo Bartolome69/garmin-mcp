@@ -20,7 +20,8 @@ export class Offline extends Error {
 }
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number, public retryable: boolean) { super(message); }
+  /** body: the rest of the server's answer, for a route that says more than an error (Not feeling 100%'s watch_failed). */
+  constructor(message: string, public status: number, public retryable: boolean, public body: Record<string, unknown> = {}) { super(message); }
 }
 
 export const SERVER_TROUBLE = 'Daash didn’t answer. Try again in a moment.';

@@ -6,6 +6,7 @@ import { addDays, dayDate, DAYS, parseDate } from '../../domain/format';
 import { daysBetween, mondayOf } from '../../data/today';
 import { planModel, weekOf } from '../plan/planModel';
 import type { SessionType, TodayOption, TodayVM, WatchState, WeekDay } from '../today/model';
+import { sampleScheduleId } from './not100';
 import { rowAt, samplePlan, sampleFill, weekAt, type SamplePlan } from './plan';
 import { SAMPLE_COACH_LINE, SAMPLE_READINESS } from './readiness';
 import { sampleMorningRun, sampleRuns } from './runs';
@@ -94,6 +95,11 @@ export function sampleToday(today: string, coach: boolean): TodayVM {
   const morning = todayRow && s.currentWeek > 0 && todayRow.type === 'easy' ? sampleMorningRun(today) : null;
   const row = morning ? nextRow(plan, today) : todayRow;
   const session = row ? todaySession(row, watchFor(plan, row.date)) : null;
+  // Not feeling 100%, as the server offers it: a session on the watch's calendar, not a race; it stands out on a back-off day.
+  if (session && row && row.type !== 'race' && session.watch.state === 'on_watch') {
+    session.scheduleId = sampleScheduleId(row.date);
+    session.not100 = { prominent: row.date === today && SAMPLE_READINESS.decision === 'back_off' };
+  }
   const hard = !!row && HARD.includes(row.type);
   const options: TodayOption[] = row ? [
     { kind: 'as_planned', title: 'Go as planned', sub: `${row.title}, as it is` },

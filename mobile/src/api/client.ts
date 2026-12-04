@@ -79,7 +79,7 @@ async function once<T>(path: string, opts: Opts, retried = false): Promise<T> {
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     }).catch(() => { throw controller.signal.aborted ? new TimedOut() : new Offline(); });
-    const answer = await res.json().catch(() => ({})) as { error?: string; code?: string; provider?: string };
+    const answer = await res.json().catch(() => ({})) as { error?: string; code?: string; provider?: string } & Record<string, unknown>;
     if (res.status === 401) {
       // Once: refresh (or pick up tokens another request just refreshed), then try again.
       if (!retried && await recoverFrom401(token)) return await once<T>(path, opts, true);
@@ -88,8 +88,8 @@ async function once<T>(path: string, opts: Opts, retried = false): Promise<T> {
     // An expired Garmin login answers 409 {code: "reconnect_needed", provider}.
     if (answer.code === 'reconnect_needed') throw new ReconnectNeeded(answer.provider ?? 'Garmin');
     if (res.status === 429) throw new ApiError('Daash is busy. Trying again shortly.', 429, true);
-    if (res.status >= 500) throw new ApiError(SERVER_TROUBLE, res.status, true);
-    if (!res.ok || answer.error) throw new ApiError(answer.error ?? SERVER_TROUBLE, res.status, false);
+    if (res.status >= 500) throw new ApiError(SERVER_TROUBLE, res.status, true, answer);
+    if (!res.ok || answer.error) throw new ApiError(answer.error ?? SERVER_TROUBLE, res.status, false, answer);
     return answer as T;
   } finally {
     clearTimeout(timer);

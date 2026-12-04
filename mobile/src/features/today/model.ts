@@ -56,6 +56,13 @@ export type TodaySession = {
   /** Typed placeholders: the session's distance and time, for the card's two numbers (hidden when absent; meta is never parsed). */
   km?: number | null;
   minutes?: number | null;
+  /** The Garmin calendar's id for it, which Not feeling 100%'s routes take (sent with not100). */
+  scheduleId?: number | null;
+  /**
+   * Not feeling 100%, when the server offers it (today's or a later session, on Garmin, not run, not a race): the card's
+   * button and its sheet (not100.ts). prominent: it stands out, on a back-off day. Absent: no button.
+   */
+  not100?: { prominent: boolean } | null;
 };
 
 /**

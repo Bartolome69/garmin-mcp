@@ -160,12 +160,12 @@ export const SCREENS: ScreenCase[] = [
   // Week 1 of the plan is next week: Today says so and offers this week's sessions (the sample on Mon 30 Nov 2026).
   { name: 'Today · plan starts later', route: '(tabs)/today/index', url: '/today', id: 'plan-start', day: '2026-11-30' },   // nothing is planned that Monday: no session, so no primary
   { name: 'Readiness sheet', route: '(tabs)/today/readiness', url: '/today/readiness?signal=sleep', id: 'readiness-sheet', sheet: true },
-  // Not feeling 100%: on the sample's back-off day "Make it easier" is the sheet's one primary.
+  // The other ways to spend the day (by their link): on the sample's back-off day "Make it easier" is the sheet's one primary.
   { name: 'Other options', route: '(tabs)/today/options', url: '/today/options', id: 'options-sheet', sheet: true, primary: 'accent' },
-  // Not feeling 100% from the next session (restored Dec 4): how the runner feels (no primary: each feeling is a row), then a feeling's choices.
-  { name: 'Not feeling 100%', route: '(tabs)/today/feeling', url: '/today/feeling', id: 'feeling-sheet', sheet: true },
-  { name: 'Not feeling 100% · tired', route: '(tabs)/today/options', url: '/today/options?feeling=tired', id: 'feeling-options', sheet: true, primary: 'accent' },
-  { name: 'Not feeling 100% · a bit sick', route: '(tabs)/today/options', url: '/today/options?feeling=sick', id: 'feeling-options', sheet: true, primary: 'accent' },
+  // Not feeling 100% from the next session (the web app's, ported Dec 4): the server's choices for the sample's intervals,
+  // then its days off. "Change my week" has no fill until a choice is picked, so no primary.
+  { name: 'Not feeling 100%', route: '(tabs)/today/not100', url: '/today/not100', id: 'not100-choices', sheet: true },
+  { name: 'Not feeling 100% · days off', route: '(tabs)/today/not100', url: '/today/not100?off=1', id: 'not100-days-off', sheet: true },
   // Progress (N07): the race estimate, snapshot, fitness and weekly volume from the sample's synthetic extras; no primary action.
   { name: 'Progress', route: '(tabs)/progress/index', url: '/progress', id: 'progress-screen' },
   // First connect: the sample before week 1 (week 1 is next week), 12 weeks of runs imported.

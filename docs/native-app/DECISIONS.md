@@ -2721,6 +2721,7 @@ the data layer, API calls and business logic are unchanged; where a mockup confl
 **Today.**
 - The one primary is *"See the session"* (it replaces #55/#56's *"Go as planned"*). *"Go as planned"*, *"Make it easier"*, Swap and
   Rest are in the *"Not feeling 100%"* sheet; on a back-off day *"Make it easier"* is listed first and is the sheet's one primary.
+  (Superseded on 4 Dec 2026: the card's *"Not feeling 100%"* opens the web app's sheet, below; that sheet is `/today/options`.)
 - The above-the-fold rule changed: at 390x844 the next session's primary must be visible (with and without Done today); This week
   may scroll (`layout-check.js`).
 - Today no longer shows the Coach line or *"Ask why"*; they are in the readiness sheet with *"How it works"*.
@@ -2915,3 +2916,26 @@ everyone, with nothing to buy. The rule for the removal: nothing may lock for an
   Today fetch again (`planChanged`), the sheet closes and *"Plan removed. Your recorded runs stay."* is announced; Plan shows
   *"No plan yet"*. Fixture mode removes the sample plan for the session (`?removeold=1`, `?removegarmin=1`, `?removefail=1`,
   `?removepartial=1` and `?removeoffline=1` are the browser checks' switches; real data never reads them).
+
+## Today's Not feeling 100%: the web app's, ported (4 Dec 2026)
+
+- **What it is.** The web app's Not feeling 100% (fe01b96, 31685cd, e65c161, 164c56d, 32d9215; APP.md), which the Today
+  restyle (db273de) dropped by pointing the card's button at the native *"other ways to spend the day"* sheet. The card's
+  *"Not feeling 100%"* now opens the server's sheet: `GET /app/api/not100/{date}?from=today&schedule_id=` words every choice
+  for the session's own day, by its kind (a hard session: Make it easy, Lighter run, Swap, Skip; an easy or long run: Lighter
+  run, Swap, Skip; *"Back to the original"* first for a session already changed), with the 2, 3 or 5 days off behind a quieter
+  *"Need a few days off?"* link and, for the Coach's people, *"Ask the coach"*. *"Change my week"* posts the one picked; the
+  answer's words and the watch's go in the toast with Undo (`POST /app/api/not100-undo`), and Today and Plan fetch again. The
+  app works nothing out: `garmin_mcp/feeling.py` and `app.py` do, as for the web app.
+- **When it shows.** Only when the server offers it: `v1/today`'s session carries `not100 {prominent}` and `scheduleId` for a
+  session on Garmin's calendar, today or later, not run, not a race (`app.not_100_offer`). On a back-off day the button stands
+  out (the warning colour and its icon, never a fill); it never acts by itself. A stored session not yet on Garmin gets no button.
+- **Garmin refuses.** A `502 {watch_failed}` changed nothing: the card says *"Couldn't update your watch"* with Retry and Dismiss,
+  kept on the phone for 24 hours as the web app keeps it (not with sample data). Retry posts the same choice with `retry: true`.
+- **Counted by the server.** `app_not_100_opened` and `app_edit {action: not_100, choice}`, as for the web app, with
+  `layout: native`. The feeling-first sheet tried on this branch (and its `not_feeling_100_used` event) is gone.
+- **The other ways to spend the day** (Make it easier, Swap a day, Rest and recover, through the watch queue's confirm) are no
+  longer on the card; the sheet stays at `/today/options`, which the send-flow tests, e2e flow 1 and the send-toast text check
+  open by link. Whether it keeps a place in the app is open.
+- **Sample data.** `features/sample/not100.ts` answers as the server does from the sample's week (synthetic); nothing is written,
+  so the week looks the same after a change. `EXPO_PUBLIC_DAASH_WATCH=fail` makes the first change a refusal.

@@ -4,12 +4,11 @@
 appId: run.daash.app
 ---
 - launchApp
-# Past onboarding (5-onboarding.yaml covers it): straight to the tabs.
-- openLink: "daash://today"
-- tapOn: { id: "button-Not feeling 100%" }
-- tapOn: { id: "feeling-tired" }
-- tapOn: { id: "feeling-choice-easier" }
-- assertVisible: "Tired · Make it easier · today"
+# Past onboarding (5-onboarding.yaml covers it): straight to the other ways to spend the day, by their link (Today's
+# card opens Not feeling 100%, the server's choices).
+- openLink: "daash://today/options"
+- tapOn: { id: "button-Make it easier" }
+- assertVisible: "Make it easier · today"
 - assertVisible: "1 session changes"
 - tapOn: { id: "button-Review watch changes" }
 - assertVisible: "1 change on your watch"

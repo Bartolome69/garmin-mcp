@@ -155,6 +155,23 @@ def shape_checks(client: TestClient, auth: dict) -> None:
     check("with its words, structure and legend",
           session.get("meta", "").startswith("Today · ") and session.get("structure") and session.get("legend"),
           json.dumps(session)[:300])
+    # Not feeling 100% (the web app's, ported Dec 4): offered on a Garmin session today or later, with the schedule id its
+    # routes take; it stands out on a back-off day only. The phone reaches the routes with its own token.
+    check("today's session offers Not feeling 100%, with its schedule id",
+          session.get("scheduleId") and f"g{session['scheduleId']}" == session.get("id")
+          and session.get("not100") == {"prominent": ready.get("decision") == "back_off" and session.get("date") == TODAY.isoformat()},
+          json.dumps({k: session.get(k) for k in ("id", "scheduleId", "not100")}))
+    n = client.get(f"/app/api/not100/{session.get('date')}?from=today&schedule_id={session.get('scheduleId')}", headers=auth)
+    sheet = n.json() if n.status_code == 200 else {}
+    check("and the phone's token opens its choices, worded for the session's own day",
+          sheet.get("title") == "Not feeling 100%?" and sheet.get("schedule_id") == session.get("scheduleId")
+          and any(o.get("choice") == "skip" for o in sheet.get("options") or [])
+          and any(o.get("choice") == "days_off" and len(o.get("spans") or []) == 3 for o in sheet.get("options") or []),
+          n.text[:300])
+    opened = posted("app_not_100_opened")
+    check("counted as the web app counts it, from Today, on the native layout",
+          bool(opened) and opened[-1]["properties"].get("from") == "today" and opened[-1]["properties"].get("layout") == "native",
+          json.dumps(opened[-1:])[:300])
     week = today.get("week") or {}
     check("the week is Monday to Sunday", [d["date"] for d in week.get("days") or []] ==
           [(MONDAY + timedelta(days=i)).isoformat() for i in range(7)])

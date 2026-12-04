@@ -1162,6 +1162,14 @@ async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[s
         session = {"id": s["id"], "date": s["date"].isoformat(), "type": s["type"], "typeLabel": TYPE_LABELS[s["type"]],
                    "title": s["title"], "meta": _meta(s, parts, _when(s["date"], today)), "structure": _structure(parts),
                    "legend": _legend(parts), "watch": _watch(s, synced, today) or {"state": "not_sent", "at": None}}
+        # Not feeling 100% (the web app's, Nov 21): offered as the web app offers it (app.not_100_offer: today's or a
+        # later session, not run, not a race), for a session on Garmin's calendar, whose schedule id its routes take
+        # (GET/POST /app/api/not100/{day}). It stands out on a back-off day; it never acts by itself.
+        offer = app_mod.not_100_offer(s["date"].isoformat(), (s.get("garmin") or {}).get("type"), s.get("status"), today,
+                                      {"low": ready.get("decision") == "back_off"}) if s["source"] == "garmin" and s.get("schedule_id") else None
+        if offer is not None:
+            session["scheduleId"] = s["schedule_id"]
+            session["not100"] = offer
     by_day: dict[date, list[Mapping[str, Any]]] = {}
     for a in runs:
         start = _start_of(a)

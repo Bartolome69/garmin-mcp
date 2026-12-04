@@ -149,7 +149,8 @@ it. `mobile/src/api/auth.ts` opens `/authorize` in an `expo-web-browser` auth se
 PKCE (S256), swaps the code at `/token`, keeps both tokens in expo-secure-store, refreshes
 before expiry and once on a `401` (one refresh in flight), and revokes on sign out. Every
 native route the app calls is under `/app/api/v1/`, plus the existing `/app/api/features`,
-`/app/api/chat*` and `/app/api/you/delete`. The list below is the analysis that led there
+`/app/api/chat*`, `/app/api/you/delete` and (Dec 4, Today's Not feeling 100%) `/app/api/not100/{date}` and
+`/app/api/not100-undo`. The list below is the analysis that led there
 (it proposed a private-use `run.daash.app:` scheme; the existing `daash` scheme was kept).
 
 **What native needs.**

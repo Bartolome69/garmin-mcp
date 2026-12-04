@@ -1,8 +1,10 @@
-// Today's stack: the screen, its two sheets (platform form sheets with a grabber)
+// Today's stack: the screen, its sheets (platform form sheets with a grabber)
 // and the steps that open from it. Navigation uses the text colour, never brand.
+// Not feeling 100%'s toast and a change Garmin refused live here, over the stack.
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 
+import { Not100Provider, Not100Toast } from '../../../features/today/Not100Provider';
 import { TodayProvider } from '../../../features/today/TodayProvider';
 import { WidgetSync } from '../../../features/widgets/WidgetSync';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -22,22 +24,25 @@ export default function TodayLayout() {
   };
   return (
     <TodayProvider>
-      {/* The widgets read what Today draws. */}
-      <WidgetSync />
-      <Stack screenOptions={{
-        headerShadowVisible: false,
-        headerStyle: { backgroundColor: colors.bg },
-        headerTintColor: colors.text,
-        headerTitleStyle: { color: colors.text },
-        contentStyle: { backgroundColor: colors.bg },
-      }}>
-        <Stack.Screen name="index" options={{ title: 'Today', headerShown: false }} />
-        <Stack.Screen name="readiness" options={sheet} />
-        <Stack.Screen name="feeling" options={sheet} />
-        <Stack.Screen name="options" options={sheet} />
-        <Stack.Screen name="new-week" options={{ title: 'New week', headerShown: true, headerBackTitle: 'Today' }} />
-        <Stack.Screen name="run/[id]" options={{ title: '', headerShown: true, headerBackTitle: 'Today' }} />
-      </Stack>
+      <Not100Provider>
+        {/* The widgets read what Today draws. */}
+        <WidgetSync />
+        <Stack screenOptions={{
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: colors.bg },
+          headerTintColor: colors.text,
+          headerTitleStyle: { color: colors.text },
+          contentStyle: { backgroundColor: colors.bg },
+        }}>
+          <Stack.Screen name="index" options={{ title: 'Today', headerShown: false }} />
+          <Stack.Screen name="readiness" options={sheet} />
+          <Stack.Screen name="options" options={sheet} />
+          <Stack.Screen name="not100" options={sheet} />
+          <Stack.Screen name="new-week" options={{ title: 'New week', headerShown: true, headerBackTitle: 'Today' }} />
+          <Stack.Screen name="run/[id]" options={{ title: '', headerShown: true, headerBackTitle: 'Today' }} />
+        </Stack>
+        <Not100Toast />
+      </Not100Provider>
     </TodayProvider>
   );
 }

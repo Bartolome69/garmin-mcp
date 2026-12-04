@@ -1,17 +1,35 @@
 # Not feeling 100% · ios
-# /today/feeling
+# /today/not100
 
-## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+## dark · 100% · Coach on | dark · 200% · Coach on
 brand fills: 0 (behind the sheet: 0 on 1 screen)
 sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
 header "Not feeling 100%?"
-text "How are you feeling? Daash suggests a lighter day or week for it."
-button "Tired. Heavy legs, low on energy"
-button "Sore. Stiff or aching from training"
-button "A bit sick. A cold or run down"
-button "Stressed or poor sleep. A long day or a short night"
-text "Any change to the watch is confirmed first."
+text "Intervals 5 × 1 km · Busy, tired or a bit flat? Pick what fits. Nothing changes until you confirm."
+radio "Make it easy. Today's Intervals 5 × 1 km becomes an easy 56 min run at 5:10–5:20/km."
+radio "Lighter run. Today's 11 km becomes 8.8 km, at the same pace."
+radio "Swap with a later day. No later day this week keeps hard days apart." [disabled]
+radio "Skip this run. Today's 11 km comes off. This week: 74 km → 63 km."
+button "Need a few days off?"
+button "Ask the coach. Talk it through in Coach. Your question is ready to edit and send."
 button "Cancel"
+button "Change my week" [disabled]
+
+## dark · 100% · Coach off | dark · 200% · Coach off
+brand fills: 0 (behind the sheet: 0 on 1 screen)
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Not feeling 100%?"
+text "Intervals 5 × 1 km · Busy, tired or a bit flat? Pick what fits. Nothing changes until you confirm."
+radio "Make it easy. Today's Intervals 5 × 1 km becomes an easy 56 min run at 5:10–5:20/km."
+radio "Lighter run. Today's 11 km becomes 8.8 km, at the same pace."
+radio "Swap with a later day. No later day this week keeps hard days apart." [disabled]
+radio "Skip this run. Today's 11 km comes off. This week: 74 km → 63 km."
+button "Need a few days off?"
+button "Cancel"
+button "Change my week" [disabled]

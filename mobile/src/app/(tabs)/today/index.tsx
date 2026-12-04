@@ -5,6 +5,7 @@ import { useWindowDimensions } from 'react-native';
 import { freshness } from '../../../data/freshness';
 import { coachNote, noteContext } from '../../../features/today/coachNote';
 import { doneFromRun, todayRunId, todayType } from '../../../features/today/todayRun';
+import { useNot100 } from '../../../features/today/Not100Provider';
 import { useToday } from '../../../features/today/TodayProvider';
 import { useTodayRun } from '../../../features/today/useTodayRun';
 import { TodayEmpty, TodayView, type TodayActions } from '../../../features/today/TodayView';
@@ -24,6 +25,7 @@ function useNow(everyMs = 60000) {
 export default function TodayScreen() {
   const today = useToday();
   const watch = useWatch();
+  const n100 = useNot100();
   const { fetchedAt, refreshing, error, refresh } = today;
   // Confirmed changes and the watch queue's state, over the server's last answer.
   // Kept the same object while what it draws is the same (a queue tick for another day doesn't redraw Today).
@@ -45,8 +47,10 @@ export default function TodayScreen() {
   const actions = useStableActions<TodayActions>({
     signal: (key) => router.push({ pathname: '/today/readiness', params: { signal: key } }),
     how: () => router.push({ pathname: '/today/readiness', params: { signal: data!.readiness.signals.find((s) => s.status === 'low')?.key ?? 'sleep' } }),
-    // Not feeling 100%: how the runner feels first (feeling.tsx), then that feeling's choices.
-    options: () => router.push('/today/feeling'),
+    // Not feeling 100% (the web app's, ported): the server's choices for the next session, worded for its own day.
+    options: () => router.push('/today/not100'),
+    retryNot100: () => { if (data?.session) n100.retry(data.session.date).catch(() => {}); },
+    dismissNot100: () => { if (data?.session) n100.dismissFailed(data.session.date); },
     share: () => data?.session && router.push({ pathname: '/plan/share', params: { id: data.session.id, where: 'today' } }),
     openSession: () => data?.session && router.push({ pathname: '/plan/session/[id]', params: { id: data!.session.id } }),
     // The Move sheet the Plan tab opens, for the next session.
@@ -78,6 +82,10 @@ export default function TodayScreen() {
     refresh,
   });
 
+  // A Not feeling 100% change Garmin refused, for the next session's day: its card says so, with Retry and Dismiss.
+  const failedLabel = data?.session ? n100.failed.find((f) => f.day === data.session!.date)?.label ?? null : null;
+  const not100Failed = useMemo(() => (failedLabel ? { label: failedLabel } : null), [failedLabel]);
+
   if (!data) return <TodayEmpty error={error} failure={today.failure} provider={today.provider} onRetry={refresh} />;
   return (
     <>
@@ -92,6 +100,7 @@ export default function TodayScreen() {
         error={error}
         actions={actions}
         failure={today.failure}
+        not100Failed={not100Failed}
         provider={today.provider}
         topInset={insets.top}
         bottomInset={insets.bottom}

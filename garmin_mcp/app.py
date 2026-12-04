@@ -2528,11 +2528,9 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
     "push_clicked": {"type": _PUSH_TYPES},
     # Dec 5: the Coach and app baseline. Where the Coach was opened from, as a known word.
     "coach_opened": {"entry": ("today", "plan", "run", "tab")},
-    # Dec 4: Not feeling 100% on the native app's Today, with the feeling picked, as a known word.
-    "not_feeling_100_used": {"reason": ("tired", "sore", "sick", "stressed")},
 }
-# These also carry where it came from and the person's language (never anything they wrote).
-PLATFORM_EVENTS = ("app_opened", "coach_opened", "not_feeling_100_used")
+# These two also carry where it came from and the person's language (never anything they wrote).
+PLATFORM_EVENTS = ("app_opened", "coach_opened")
 # The screens a view can name: the app's own GET routes.
 APP_SCREENS = {"today", "session", "run", "plan", "crew", "you", "build"}
 

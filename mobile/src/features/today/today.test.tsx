@@ -104,12 +104,41 @@ describe(`Today on ${os}`, () => {
   });
 
   it('"Not feeling 100%" and "Move" are secondary outlines, side by side', async () => {
-    await draw(PERSONA_TODAY);
+    const quiet = { ...PERSONA_TODAY, session: { ...PERSONA_TODAY.session!, not100: { prominent: false } } };
+    await draw(quiet);
     for (const label of ['Not feeling 100%', 'Move']) {
       const s = StyleSheet.flatten(screen.getByTestId(`button-${label}`).props.style);
       expect(s.backgroundColor).toBe('transparent');
       expect(s.borderColor).toBe(colors.muted);
     }
+  });
+
+  // The web app's Not feeling 100% (ported): only when the server offers it; it stands out on a back-off day (the warning
+  // colour and its icon, never a fill), and a change Garmin refused stays on the card with Retry and Dismiss.
+  it('"Not feeling 100%" stands out on a back-off day without a fill, and is absent when the server does not offer it', async () => {
+    await draw(PERSONA_TODAY);
+    const b = screen.getByTestId('button-Not feeling 100%');
+    expect(StyleSheet.flatten(b.props.style).borderColor).toBe(colors.warn);
+    expect(StyleSheet.flatten(b.props.style).backgroundColor).toBe('transparent');
+    expect(b.props.accessibilityHint).toBe('Readiness says back off today');
+    await screen.unmount();
+    await draw({ ...PERSONA_TODAY, session: { ...PERSONA_TODAY.session!, not100: null } });
+    expect(screen.queryByTestId('button-Not feeling 100%')).toBeNull();
+    expect(screen.getByTestId('button-Move')).toBeTruthy();
+  });
+
+  it('a change Garmin refused: "Couldn’t update your watch" on the card, with Retry and Dismiss', async () => {
+    const retry = jest.fn();
+    const dismiss = jest.fn();
+    await render(<ThemeProvider><TodayView vm={PERSONA_TODAY} brand fontScale={1} fresh={null} refreshing={false} error={null}
+      not100Failed={{ label: 'Lighter run' }}
+      actions={{ signal: jest.fn(), options: jest.fn(), how: jest.fn(), openSession: jest.fn(), refresh: jest.fn(), retryNot100: retry, dismissNot100: dismiss }} /></ThemeProvider>);
+    const line = within(screen.getByTestId('not100-failed'));
+    expect(line.getByText('Couldn’t update your watch')).toBeTruthy();
+    expect(line.getByText('Lighter run didn’t reach Garmin, so nothing changed yet.')).toBeTruthy();
+    await fireEvent.press(line.getByTestId('button-Retry'));
+    await fireEvent.press(line.getByTestId('button-Dismiss'));
+    expect([retry.mock.calls.length, dismiss.mock.calls.length]).toEqual([1, 1]);
   });
 
   it('each control does what it says: the title and See the session open it, Not feeling 100% the options, Move the move sheet', async () => {

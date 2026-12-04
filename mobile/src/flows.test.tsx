@@ -23,7 +23,6 @@ import PlanMove from './app/(tabs)/plan/move';
 import PlanNewWeek from './app/(tabs)/plan/new-week';
 import PlanSession from './app/(tabs)/plan/session/[id]';
 import TodayLayout from './app/(tabs)/today/_layout';
-import TodayFeeling from './app/(tabs)/today/feeling';
 import TodayIndex from './app/(tabs)/today/index';
 import TodayNewWeek from './app/(tabs)/today/new-week';
 import TodayOptions from './app/(tabs)/today/options';
@@ -67,7 +66,6 @@ function app(garmin: FakeGarmin, clock?: () => number) {
     '(tabs)/today/_layout': TodayLayout,
     '(tabs)/today/index': TodayIndex,
     '(tabs)/today/readiness': TodayReadiness,
-    '(tabs)/today/feeling': TodayFeeling,
     '(tabs)/today/options': TodayOptions,
     '(tabs)/today/new-week': TodayNewWeek,
     '(tabs)/plan/_layout': PlanLayout,
@@ -97,13 +95,14 @@ async function openSession(g: FakeGarmin, id: string) {
 describe('1. Today "Make it easier" → confirm → on your watch', () => {
   it('proposes the easier day, lists exactly what changes, sends it, and follows it to the watch', async () => {
     const g = garmin();
+    // The other ways to spend the day (Today's card opens Not feeling 100%, notFeeling.flows.test.tsx; this sheet is
+    // reached by its link); on a back-off day Make it easier is its primary.
     await renderRouter(app(g), { initialUrl: '/today' });
-    // Not feeling 100% asks how the runner feels; tired on a hard day leads with Make it easier.
-    await press('button-Not feeling 100%');
-    await press('feeling-tired');
-    await press('feeling-choice-easier');
+    await screen.findByTestId('session-card');
+    await act(async () => { router.push('/today/options'); });
+    await press('button-Make it easier');
 
-    expect(await screen.findByTestId('diff-kicker')).toHaveTextContent('Tired · Make it easier · today');
+    expect(await screen.findByTestId('diff-kicker')).toHaveTextContent('Make it easier · today');
     expect(screen.getByTestId('diff-title')).toHaveTextContent('1 session changes');
     expect(screen.getByTestId('diff-subtitle')).toHaveTextContent('54 → 50 km this week. Next week unchanged.');
     expect(screen.getByLabelText('FRI 27: 3 × 2 km at threshold, becomes Easy 6 km, Easy · 6 km')).toBeTruthy();
@@ -275,9 +274,9 @@ describe('5. Each change of a send is said once', () => {
     await renderRouter(app(g), { initialUrl: '/today' });
     const a = said();
     try {
-      await press('button-Not feeling 100%');
-      await press('feeling-tired');
-      await press('feeling-choice-easier');
+      await screen.findByTestId('session-card');
+      await act(async () => { router.push('/today/options'); });
+      await press('button-Make it easier');
       await press('button-Review watch changes');
       await press('button-Confirm and send 1 change');
       await within(screen.getByTestId('session-card')).findByLabelText('Sending');
