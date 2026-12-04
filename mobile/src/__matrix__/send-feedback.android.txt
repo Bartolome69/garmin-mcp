@@ -1,0 +1,33 @@
+# Send feedback · android
+# /you/feedback
+
+## dark · 100% · Coach on | dark · 200% · Coach on
+brand fills: 0 (behind the sheet: 0 on 1 screen)
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Send feedback"
+tab "App" [selected]
+tab "Coach"
+tab "Bug"
+tab "Idea"
+textfield "Your feedback"
+switch "OK to contact me. Only if we have a question about this note" = off
+button "Send" [disabled]
+text "Sends your note with the app version and the screen you’re on. No Garmin data."
+
+## dark · 100% · Coach off | dark · 200% · Coach off
+brand fills: 0 (behind the sheet: 0 on 1 screen)
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Send feedback"
+tab "App" [selected]
+tab "Bug"
+tab "Idea"
+textfield "Your feedback"
+switch "OK to contact me. Only if we have a question about this note" = off
+button "Send" [disabled]
+text "Sends your note with the app version and the screen you’re on. No Garmin data."

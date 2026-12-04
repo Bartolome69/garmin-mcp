@@ -78,7 +78,7 @@ export default function SessionScreen() {
           resend: () => watch.ops.filter((o) => o.sessionId === sid && o.state === 'failed').forEach((o) => watch.resend(o.id)),
           remove: () => confirm(unwatchProposal([session])),
           trouble: () => router.push('/you/trouble'),
-          ask: () => router.push({ pathname: '/coach', params: { session: sid, label: `${dayLabel(session.date)} · ${session.title}` } }),
+          ask: () => router.push({ pathname: '/coach', params: { session: sid, label: `${dayLabel(session.date)} · ${session.title}`, entry: 'plan' } }),
           share: () => router.push({ pathname: '/plan/share', params: { id: sid, where: 'session' } }),
           move: () => router.push({ pathname: '/plan/move', params: { id: sid } }),
           swap: () => router.push({ pathname: '/plan/move', params: { id: sid, mode: 'swap' } }),

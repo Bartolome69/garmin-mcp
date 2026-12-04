@@ -31,6 +31,7 @@ export default function YouLayout() {
         <Stack.Screen name="see" options={sheet} />
         <Stack.Screen name="trouble" options={sheet} />
         <Stack.Screen name="request" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
+        <Stack.Screen name="feedback" options={{ ...sheet, sheetAllowedDetents: [0.85, 1] }} />
         <Stack.Screen name="memory" options={{ title: 'Coach memory', headerBackTitle: 'You' }} />
         <Stack.Screen name="memory-edit" options={{ ...sheet, sheetAllowedDetents: [0.7, 1] }} />
         <Stack.Screen name="memory-clear" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />

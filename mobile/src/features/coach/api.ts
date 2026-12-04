@@ -5,7 +5,7 @@
 //   POST /app/api/chat/send       {text, starter?, context?}: a server-sent event stream (sse.ts);
 //                                 400 {code: "empty"}, 404 off
 //   POST /app/api/chat/action     {id, decision: "decline" | "applied"} (see below)
-//   POST /app/api/chat/feedback   {id, value: "up" | "down"}
+//   POST /app/api/chat/feedback   {id, value: "up" | "down", reason?}  (reason: only with "down", at most 1000 characters)
 //   POST /app/api/chat/new        the pilot's fresh thread: the app's "Clear conversation"
 //
 // The conventions are api/client.ts's: the same token, the same typed errors. Reads retry
@@ -21,6 +21,7 @@
 // the proposal as done without running it and the thread records "Sent from the app" (an older
 // server answers 404, which the app ignores).
 import { ApiError, API_BASE, getJson, NotSignedIn, Offline, postJson, TimedOut } from '../../api/client';
+import { identityHeaders } from '../../api/identity';
 import { getFreshToken, recoverFrom401 } from '../../api/tokens';
 import { localToday } from '../../data/today';
 import type { ContextTag, ServerMessage } from './model';
@@ -37,7 +38,8 @@ export interface CoachApi {
   /** One try. Events arrive as the reply is written; resolves when the stream ends. */
   send(body: SendBody, onEvent: (e: CoachEvent) => void, signal?: AbortSignal): Promise<void>;
   decide(id: string, decision: Decision): Promise<{ status: string; message?: string }>;
-  feedback(id: string, value: 'up' | 'down'): Promise<void>;
+  /** A thumb; a thumbs-down may carry the runner's own words for what was wrong (the server stores them with the reply's id). */
+  feedback(id: string, value: 'up' | 'down', reason?: string): Promise<void>;
   clear(): Promise<void>;
 }
 
@@ -83,7 +85,7 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
       // never read the message, so one more try after a refresh can't ask the model twice.
       const post = async (token: string, controller: AbortController) => fetch(`${base}${CHAT}/send`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday() },
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday(), ...identityHeaders() },
         body: JSON.stringify(body),
         signal: controller.signal,
       }).catch(() => { throw controller.signal.aborted ? new TimedOut() : new Offline(); });
@@ -113,7 +115,10 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
       }
     },
     decide: (id, decision) => postJson(`${CHAT}/action`, { id: Number(id), decision }),
-    feedback: async (id, value) => { await postJson(`${CHAT}/feedback`, { id: Number(id), value }); },
+    feedback: async (id, value, reason) => {
+      const why = value === 'down' && reason ? reason.trim().slice(0, 1000) : '';
+      await postJson(`${CHAT}/feedback`, { id: Number(id), value, ...(why ? { reason: why } : {}) });
+    },
     clear: async () => { await postJson(`${CHAT}/new`, {}); },
   };
 }

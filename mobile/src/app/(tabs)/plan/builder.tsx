@@ -75,7 +75,7 @@ export default function BuilderScreen() {
       <EditorView
         ed={ed}
         coach={flags.coach_enabled}
-        onAskCoach={() => router.push({ pathname: '/coach', params: { draft: 'Make me a workout: ' } })}
+        onAskCoach={() => router.push({ pathname: '/coach', params: { draft: 'Make me a workout: ', entry: 'plan' } })}
         onSave={save}
         brand={focused}
       />

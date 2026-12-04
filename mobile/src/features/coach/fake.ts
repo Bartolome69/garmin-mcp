@@ -134,6 +134,8 @@ export class FakeCoach implements CoachApi {
   sent: SendBody[] = [];
   decisions: [string, string][] = [];
   feedbacks: [string, string][] = [];
+  /** The words a runner gave for a thumbs-down: [reply id, text]. */
+  reasons: [string, string][] = [];
   cleared = 0;
   private failures: Failure[];
   private nextId: number;
@@ -205,8 +207,9 @@ export class FakeCoach implements CoachApi {
     return decision === 'applied' ? { status: 'done', message: 'Sent from the app.' } : { status: 'declined', message: 'Cancelled. Nothing changed.' };
   }
 
-  async feedback(id: string, value: 'up' | 'down') {
+  async feedback(id: string, value: 'up' | 'down', reason?: string) {
     this.feedbacks.push([id, value]);
+    if (reason) this.reasons.push([id, reason]);
     const m = this.messages.find((x) => String(x.id) === id);
     if (m) m.feedback = value;
   }

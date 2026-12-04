@@ -35,6 +35,8 @@ function Page({ testID, children }: { testID: string; children: React.ReactNode 
 export type SettingsActions = {
   widgets: () => void; activities: () => void; notifications: () => void;
   privacy: () => void; help: () => void; signOut: () => void;
+  /** Send feedback: the form that emails the note to support. */
+  feedback?: () => void;
   /** The debug menu: development builds only (the route passes it only then). */
   debug?: () => void;
 };
@@ -60,6 +62,7 @@ export function SettingsSection({ notificationsOn, actions }: {
       </Group>
       <Group label="Settings">
         <Row testID="row-notifications" title="Notifications" value={notificationsOn ? `${notificationsOn} of 4 on` : 'Off'} onPress={actions.notifications} />
+        {actions.feedback ? <Row testID="row-feedback" title="Send feedback" sub="What’s working, what isn’t, what’s missing" onPress={actions.feedback} /> : null}
       </Group>
       <Group label="Privacy">
         <Row testID="row-privacy" title="What Daash uses" sub="Runs, sleep and readiness from Garmin" onPress={actions.privacy} />

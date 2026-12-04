@@ -78,7 +78,7 @@ describe.each(['dark'] as const)(`The Coach on ${os}, %s`, (scheme) => {
   });
   it('the header: the pilot label, the 28 title, "New conversation" (a secondary pill) and More, each a full target', async () => {
     const { actions } = await draw({});
-    expect(screen.getByTestId('coach-pilot')).toHaveTextContent('Pilot · only you can see this');
+    expect(screen.getByTestId('coach-pilot')).toHaveTextContent('Your training, in plain words');
     expect(screen.getByRole('header', { name: 'Coach' })).toBeTruthy();
     const pill = StyleSheet.flatten(screen.getByTestId('coach-new').props.style);
     expect([pill.backgroundColor, pill.borderRadius, pill.minHeight >= MIN_TOUCH]).toEqual(['transparent', 999, true]);
@@ -124,6 +124,44 @@ describe(`Messages are words only on ${os}`, () => {
     const s = StyleSheet.flatten(up.props.style);
     expect([s.width >= MIN_TOUCH, s.height >= MIN_TOUCH, s.borderWidth]).toEqual([true, true, undefined]);
     expect(up.props.accessibilityState).toEqual({ selected: true });
+  });
+});
+
+// Dec 4: a thumbs-down offers "What was wrong?", which can be skipped; the words go with the reply's id.
+describe(`A thumbs-down on ${os}`, () => {
+  const reply = () => within(screen.getByTestId('coach-reply-4'));
+  it('sends the thumb at once, then offers the box; there is no box before it', async () => {
+    const { actions } = await draw({ showEarlier: true });
+    expect(screen.queryByTestId('reason-input')).toBeNull();
+    await fireEvent.press(reply().getByTestId('thumb-down'));
+    expect(actions.feedback).toHaveBeenCalledWith('4', 'down');
+    expect(reply().getByText('What was wrong?')).toBeTruthy();
+    expect(screen.getByTestId('reason-input').props.maxLength).toBe(1000);
+  });
+  it('Skip closes it and sends nothing more', async () => {
+    const { actions } = await draw({ showEarlier: true });
+    await fireEvent.press(reply().getByTestId('thumb-down'));
+    await fireEvent.press(screen.getByTestId('reason-skip'));
+    expect(screen.queryByTestId('reason-input')).toBeNull();
+    expect(actions.feedback).toHaveBeenCalledTimes(1);
+  });
+  it('Send needs words, then sends them with the reply, and says thanks', async () => {
+    const { actions } = await draw({ showEarlier: true });
+    await fireEvent.press(reply().getByTestId('thumb-down'));
+    const send = screen.getByTestId('reason-send');
+    expect(send.props.accessibilityState?.disabled ?? send.props.disabled).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('reason-input'), '  It ignored my knee  ');
+    await fireEvent.press(screen.getByTestId('reason-send'));
+    expect(actions.feedback).toHaveBeenLastCalledWith('4', 'down', 'It ignored my knee');
+    expect(screen.queryByTestId('reason-input')).toBeNull();
+    expect(screen.getByTestId('reason-thanks')).toBeTruthy();
+  });
+  it('a thumbs-up closes an open box', async () => {
+    const { actions } = await draw({ showEarlier: true });
+    await fireEvent.press(reply().getByTestId('thumb-down'));
+    await fireEvent.press(reply().getByTestId('thumb-up'));
+    expect(screen.queryByTestId('reason-input')).toBeNull();
+    expect(actions.feedback).toHaveBeenLastCalledWith('4', 'up');
   });
 });
 

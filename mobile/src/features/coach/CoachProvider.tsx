@@ -45,7 +45,8 @@ export type CoachContext = {
   decline: (id: string) => Promise<void>;
   /** A workout the Coach proposed was sent from the app: settle its card, and tell the server so the thread says so. */
   applied: (id: string) => Promise<void>;
-  feedback: (id: string, value: 'up' | 'down') => Promise<void>;
+  /** A thumb on a reply; a thumbs-down may carry the runner's words for what was wrong (sent a second time, same thumb). */
+  feedback: (id: string, value: 'up' | 'down', reason?: string) => Promise<void>;
   /** Clears the thread once the server has; false (and the thread kept) if it couldn't. */
   clear: () => Promise<boolean>;
   /** A proposal card's staged proposal, so the card can follow it through the watch queue. */
@@ -213,9 +214,9 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       // An older server answers 404 for this: the card is settled on the phone either way.
       try { await api.decide(id, 'applied'); } catch { /* nothing to undo */ }
     },
-    feedback: async (id, value) => {
+    feedback: async (id, value, reason) => {
       commit(ref.current.map((m) => (m.id === id ? { ...m, feedback: value } : m)));
-      await api.feedback(id, value).catch(() => {});
+      await api.feedback(id, value, reason).catch(() => {});
     },
     clear: async () => {
       // Clear conversation: the thread goes once the server's has (else the next load brings it back);

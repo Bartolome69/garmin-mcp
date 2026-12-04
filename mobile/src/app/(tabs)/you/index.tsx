@@ -43,6 +43,7 @@ export default function YouScreen() {
           notifications: () => router.push('/you/notifications'),
           privacy: () => router.push('/you/privacy'),
           help: () => router.push('/you/help'),
+          feedback: () => router.push({ pathname: '/you/feedback', params: { from: 'you' } }),
           signOut: () => router.push('/you/sign-out'),
           debug: devBuild() ? () => router.push('/you/debug') : undefined,
         }} />

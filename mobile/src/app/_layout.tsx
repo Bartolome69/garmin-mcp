@@ -8,6 +8,9 @@ import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { getJson } from '../api/client';
+import { setAnalyticsSink } from '../analytics/analytics';
+import { useAppOpened } from '../analytics/appOpened';
+import { serverSink } from '../analytics/serverSink';
 import { resolveSampleData, sampleData, useSampleData } from '../data/sample';
 import { openDb } from '../db/expo';
 import { DbContext } from '../db/DbContext';
@@ -79,6 +82,15 @@ export default function RootLayout() {
 
 function Root() {
   const { colors } = useTheme();
+  // Opens and Coach visits go to Daash's server (analytics/serverSink.ts), for the real app only:
+  // sample data is nobody's use. Both stop with this screen; nothing runs in the background.
+  const sample = useSampleData();
+  useEffect(() => {
+    if (sample) return undefined;
+    setAnalyticsSink(serverSink());
+    return () => setAnalyticsSink(null);
+  }, [sample]);
+  useAppOpened(!sample);
   return (
     <AppFrame>
       <StatusBar style="light" />

@@ -78,7 +78,7 @@ export default function PlanScreen() {
         life: () => router.push('/plan/life'),
         newWorkout: () => router.push('/plan/builder'),
         // Week's primary and Block's coach line; only with the coach on.
-        askCoach: flags.coach_enabled ? () => router.push({ pathname: '/coach', params: { draft: 'About my plan this week: ' } }) : undefined,
+        askCoach: flags.coach_enabled ? () => router.push({ pathname: '/coach', params: { draft: 'About my plan this week: ', entry: 'plan' } }) : undefined,
         refresh: plan.refresh,
         // "Change or remove this plan" only when this server can remove it (GET /plan/remove answered); the sheet holds both.
         change: () => router.push('/plan/life'),
