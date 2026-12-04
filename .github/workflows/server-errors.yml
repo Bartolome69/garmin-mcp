@@ -17,6 +17,12 @@ jobs:
     steps:
       - uses: superfly/flyctl-actions/setup-flyctl@master
 
+      - name: Cache breakdown (read-only, no row contents)
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          flyctl ssh console --app "$FLY_APP" -C "sh -c 'echo aW1wb3J0IHNxbGl0ZTMsIHRpbWUsIGRhdGV0aW1lCmMgPSBzcWxpdGUzLmNvbm5lY3QoImZpbGU6L2RhdGEvZ2FybWluLW1jcC5zcWxpdGUzP21vZGU9cm8iLCB1cmk9VHJ1ZSkKcHJpbnQoImJ5IGtpbmQgKHJvd3MsIE1CIHBheWxvYWQsIGZvcmV2ZXIgcm93cykiKQpmb3IgaywgbiwgYiwgZiBpbiBjLmV4ZWN1dGUoInNlbGVjdCBraW5kLCBjb3VudCgqKSwgc3VtKGxlbmd0aChwYXlsb2FkKSksIHN1bShleHBpcmVzX2F0IGlzIG51bGwpIGZyb20gZ2FybWluX2NhY2hlIGdyb3VwIGJ5IGtpbmQgb3JkZXIgYnkgMyBkZXNjIGxpbWl0IDEyIik6CiAgICBwcmludChrLCBuLCByb3VuZChiIC8gMWU2LCAxKSwgZikKcHJpbnQoImJ5IGZldGNoZWQgZGF5IChyb3dzLCBNQikiKQpmb3IgZCwgbiwgYiBpbiBjLmV4ZWN1dGUoInNlbGVjdCBkYXRlKGZldGNoZWRfYXQsJ3VuaXhlcG9jaCcpLCBjb3VudCgqKSwgc3VtKGxlbmd0aChwYXlsb2FkKSkgZnJvbSBnYXJtaW5fY2FjaGUgZ3JvdXAgYnkgMSBvcmRlciBieSAxIGRlc2MgbGltaXQgMTAiKToKICAgIHByaW50KGQsIG4sIHJvdW5kKGIgLyAxZTYsIDEpKQpwcmludCgidXNlcnMiLCBjLmV4ZWN1dGUoInNlbGVjdCBjb3VudChkaXN0aW5jdCB1c2VyX2lkKSBmcm9tIGdhcm1pbl9jYWNoZSIpLmZldGNob25lKCkpCnByaW50KCJ0b3AgMyB1c2VycyBNQiIsIFtyb3VuZChyWzBdLzFlNiwxKSBmb3IgciBpbiBjLmV4ZWN1dGUoInNlbGVjdCBzdW0obGVuZ3RoKHBheWxvYWQpKSBzIGZyb20gZ2FybWluX2NhY2hlIGdyb3VwIGJ5IHVzZXJfaWQgb3JkZXIgYnkgcyBkZXNjIGxpbWl0IDMiKV0pCnByaW50KCJzdW1tYXJpZXMgcm93cywgYnkgZGF5IikKZm9yIGQsIG4gaW4gYy5leGVjdXRlKCJzZWxlY3QgZGF0ZShzdWJzdHIoc3RhcnRfdGltZSwxLDEwKSksIGNvdW50KCopIGZyb20gb2ZmaWNpYWxfc3VtbWFyaWVzIGdyb3VwIGJ5IDEgb3JkZXIgYnkgMSBkZXNjIGxpbWl0IDMiKTogcHJpbnQoZCwgbikK | base64 -d > /tmp/q2.py && python3 /tmp/q2.py'" || true
+
       - name: Machine size
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
