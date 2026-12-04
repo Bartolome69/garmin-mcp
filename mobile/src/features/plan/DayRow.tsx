@@ -1,0 +1,174 @@
+// One day of the week (design N05): the day (caps weekday, the date, TODAY under it), then the
+// session: its type tag (a done disc with a check, or the white ring on the next one), the title, a
+// targets line, "On your watch" and the workout bar, with a grip on a day that can move. Today is a
+// 2 pt white outline, never red or accent. No chevron: the row opens its session. Hold and drag moves
+// it (a long press lifts the row, then React Native's PanResponder takes the moves that follow);
+// VoiceOver and TalkBack get the same move as "a day earlier" / "a day later".
+import { useMemo, useRef } from 'react';
+import { ActivityIndicator, Animated, PanResponder, Pressable, View, type LayoutChangeEvent } from 'react-native';
+
+import { layout } from '../../theme/calm';
+import { useTheme } from '../../theme/ThemeProvider';
+import { Icon } from '../../ui/Icon';
+import { TYPE_TOKEN } from '../../ui/session/types';
+import { TypeTag } from '../../ui/session/TypeTag';
+import { watchWords } from '../../ui/session/WatchStatus';
+import { structureSegments, WorkoutBar } from '../../ui/session/WorkoutBar';
+import { Mark } from '../../ui/Status';
+import { Text } from '../../ui/Text';
+import type { PlanDay, PlanSession } from './model';
+import { targetsLine } from './weekProgress';
+
+/** How long a press must last before the row lifts. */
+export const LIFT_AFTER_MS = 350;
+
+export function statusWords(s: PlanSession): string | null {
+  if (s.done) return 'Done';
+  if (!s.watch || s.watch.state === 'not_sent') return null;
+  return s.watch.state === 'on_watch' ? 'On your watch' : watchWords(s.watch.state, s.watch.at);
+}
+
+/** The watch line under a planned session: "On your watch" with the watch, or the send state in words. Done sessions say it with the disc. */
+function WatchLine({ s }: { s: PlanSession }) {
+  const { colors } = useTheme();
+  if (s.done || !s.watch || s.watch.state === 'not_sent') return null;
+  const words = statusWords(s)!;
+  const state = s.watch.state;
+  return (
+    <View testID={`status-${s.id}`} accessible accessibilityRole="text" accessibilityLabel={words}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
+      {state === 'sending' ? <ActivityIndicator size="small" color={colors.muted} />
+        : <Icon name={state === 'on_watch' ? 'onWatch' : state === 'failed' ? 'error' : 'sync'} size={14}
+            tone={state === 'on_watch' ? 'text2' : state === 'failed' || state === 'changed_pending_sync' ? 'warn' : 'muted'} />}
+      <Text variant="t12" tone={state === 'failed' || state === 'changed_pending_sync' ? 'warn' : 'text2'} style={{ flexShrink: 1 }}>{words}</Text>
+    </View>
+  );
+}
+
+/** The mark before the type word: a disc with a check for done (in the type's colour), a white ring for the next session. */
+function Lead({ s, next }: { s: PlanSession; next: boolean }) {
+  const { colors } = useTheme();
+  if (s.done) return <Mark testID={`status-${s.id}`} mark="check" tone={TYPE_TOKEN[s.type]} label="Done" />;
+  if (next) return <View testID={`next-${s.id}`} style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: colors.text }} />;
+  return null;
+}
+
+export type DragHandlers = {
+  onStart: (id: string) => void;
+  onMove: (dy: number) => void;
+  onEnd: () => void;
+};
+
+export function DayRow({ day, session, first, next = false, onOpen, onAction, drag, lifted = false, dropping, target = false, translate, onLayout }: {
+  day: PlanDay;
+  session: PlanSession | null;
+  first: boolean;
+  /** The next session to run: the white ring before its type. */
+  next?: boolean;
+  onOpen?: (s: PlanSession) => void;
+  /** The accessibility moves: -1 a day earlier, +1 a day later. */
+  onAction?: (s: PlanSession, by: -1 | 1) => void;
+  drag?: DragHandlers;
+  lifted?: boolean;
+  /** "dropping on Thu", while this row is being dragged. */
+  dropping?: string | null;
+  target?: boolean;
+  translate?: Animated.Value;
+  onLayout?: (e: LayoutChangeEvent) => void;
+}) {
+  const { colors, derived } = useTheme();
+  const started = useRef(false);   // lifted by the long press
+  const panning = useRef(false);   // the pan responder has taken the touch
+  const today = day.today;
+  const s = session;
+  const rest = s?.type === 'rest';
+  const status = s ? statusWords(s) : null;
+  const label = s
+    ? [`${day.dow.charAt(0)}${day.dow.slice(1).toLowerCase()} ${day.day}${today ? ', today' : ''}`, s.title, s.sub.replace(/\/km/g, 'per km'),
+      next ? 'next session' : null, status ?? (s.watch ? 'Not on your watch' : null)].filter(Boolean).join(', ')
+    : `${day.dow} ${day.day}, nothing planned`;
+
+  // The latest handlers, for the responder made once below.
+  const latest = useRef({ drag, id: s?.id });
+  latest.current = { drag, id: s?.id };
+  const end = () => { panning.current = false; if (started.current) { started.current = false; latest.current.drag?.onEnd(); } };
+  const responder = useMemo(() => PanResponder.create({
+    // Only once the long press has lifted the row: before that, a press is a tap and a swipe scrolls.
+    onMoveShouldSetPanResponderCapture: () => started.current,
+    onPanResponderGrant: () => { panning.current = true; },
+    onPanResponderMove: (_, g) => latest.current.drag?.onMove(g.dy),
+    onPanResponderRelease: end,
+    onPanResponderTerminate: end,
+    onPanResponderTerminationRequest: () => false,
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const movable = !!onAction && !!drag;
+  const detail = s && !rest ? s.detail : null;
+  const segments = detail ? structureSegments(detail.structure, s!.type) : [];
+  const body = (
+    <Animated.View
+      onLayout={onLayout}
+      testID={s ? `row-${s.id}` : `row-empty-${day.date}`}
+      style={[{
+        flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 64, paddingVertical: 16, paddingHorizontal: 16,
+        borderTopWidth: first ? 0 : 1, borderTopColor: colors.line,
+      }, today && { borderTopWidth: 0, borderWidth: 2, borderColor: colors.text, borderRadius: layout.cardRadius, paddingVertical: 14, paddingHorizontal: 14 },
+      target && !lifted && { backgroundColor: derived.band, borderRadius: layout.cardRadius },
+      lifted && {
+        backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.text, borderRadius: layout.cardRadius, zIndex: 10,
+        paddingVertical: 14, paddingHorizontal: 14,
+        transform: [{ translateY: translate ?? 0 }],
+      }]}
+    >
+      <View style={{ width: 52, alignItems: 'center' }}>
+        <Text variant="label" tone="muted" maxFontSizeMultiplier={1.5}>{day.dow}</Text>
+        <Text variant="t20" tone="text" numeric maxFontSizeMultiplier={1.5}>{day.day}</Text>
+        {today ? <Text variant="label" tone="text" maxFontSizeMultiplier={1.5} style={{ fontWeight: '700', marginTop: 4 }}>Today</Text> : null}
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        {!s || rest ? (
+          <Text variant="t15" tone="muted">{s ? s.title : 'Nothing planned'}</Text>
+        ) : (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Lead s={s} next={next} />
+              <TypeTag type={s.type} testID={`type-${s.id}`} />
+            </View>
+            <Text variant="t15" weight="semibold">{s.title}</Text>
+            <Text variant="t12" tone="text2" numeric>{dropping ? `${s.typeLabel} · ${dropping}` : targetsLine(s)}</Text>
+            <WatchLine s={s} />
+            {segments.length ? (
+              <View style={{ marginTop: 4 }}>
+                <WorkoutBar testID={`bar-${s.id}`} segments={segments} label={detail!.legend.length ? detail!.legend.join(', ') : s.title} />
+              </View>
+            ) : null}
+          </>
+        )}
+      </View>
+      {movable ? <View style={{ alignSelf: 'center', paddingLeft: 4 }}><Icon name="grip" size={18} tone="muted" /></View> : null}
+    </Animated.View>
+  );
+
+  if (!s) return <View accessible accessibilityLabel={label}>{body}</View>;
+  const opens = !rest && (s.done || !!s.detail);
+  return (
+    <View {...(drag ? responder.panHandlers : {})}>
+      <Pressable
+        accessibilityRole={opens ? 'button' : undefined}
+        accessibilityLabel={label}
+        accessibilityHint={movable ? 'Hold and drag to move, or use the actions' : undefined}
+        accessibilityActions={movable ? [{ name: 'earlier', label: 'Move a day earlier' }, { name: 'later', label: 'Move a day later' }] : undefined}
+        onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'earlier') onAction?.(s, -1); if (e.nativeEvent.actionName === 'later') onAction?.(s, 1); }}
+        onPress={opens ? () => onOpen?.(s) : undefined}
+        onLongPress={drag ? () => { started.current = true; drag.onStart(s.id); } : undefined}
+        // A long press let go without moving puts the row back down. When the pan
+        // takes the touch, the press ends too; then the pan's release ends the drag.
+        onPressOut={() => { if (started.current) setTimeout(() => { if (started.current && !panning.current) end(); }, 0); }}
+        delayLongPress={LIFT_AFTER_MS}
+        testID={`open-${s.id}`}
+      >
+        {body}
+      </Pressable>
+    </View>
+  );
+}

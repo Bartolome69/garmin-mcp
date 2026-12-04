@@ -1,0 +1,129 @@
+// Session detail (build prompt, section 5.6; design brief N04: not designed, so the current screen
+// with the tokens and shared components only). A 10-rep session fits without scrolling. The type
+// tag, the title (28) and the small share icon; the workout bar; one line per step, repeats grouped
+// in a "10 ×" block, the target pace range per km (or heart rate / power); "Based on your 10K of
+// 43:30 (12 Oct)" with Easier / Harder (the shared pace engine, 2% a step, the server's twin); the
+// watch row with every send state (watch/WatchCard.tsx: "Send to watch" is the screen's one
+// primary); Move / Swap / Skip. With the Coach on, "Coach · why this session" and "Ask the coach"
+// follow them, below the fold. Changing targets or the day reaches the watch only through the
+// confirm sheet.
+import { ScrollView, View } from 'react-native';
+
+import { localToday } from '../../data/today';
+import { paces } from '../../domain/paces';
+import { layout } from '../../theme/calm';
+import { useTheme } from '../../theme/ThemeProvider';
+import { Button } from '../../ui/Button';
+import { Card } from '../../ui/Card';
+import { IconButton } from '../../ui/IconButton';
+import { SectionLabel } from '../../ui/SectionLabel';
+import { TypeTag } from '../../ui/session/TypeTag';
+import { structureSegments, WorkoutBar } from '../../ui/session/WorkoutBar';
+import { Text } from '../../ui/Text';
+import { WatchCard } from '../watch/WatchCard';
+import type { Basis, PlanSession } from './model';
+import { StepsCard } from './StepsCard';
+import { READABLE } from '../../ui/Screen';
+import { coachText } from '../coach/lines';
+import { isUpcoming, noun } from '../share/model';
+
+export { targetWords } from './StepsCard';
+
+export function stepLabel(step: number): string | null {
+  if (!step) return null;
+  const n = Math.abs(step);
+  return `${step < 0 ? 'Easier' : 'Harder'} by ${2 * n}%`;
+}
+
+export const MAX_STEP = 3;
+
+export type SessionActions = {
+  send: () => void; resend: () => void; remove: () => void; trouble: () => void;
+  move: () => void; swap: () => void; skip: () => void;
+  /** Coach on: ask the Coach about this session (the question carries its tag). */
+  ask?: () => void;
+  /** A session still to come: share it as an image (the share sheet). Not a recorded run, not a rest day. */
+  share?: () => void;
+};
+
+export function SessionDetailView({ session, basis, coach, step, onStep, adjust = false, adjusting = false, device = null, error = null, retrying = false, brand = true, actions }: {
+  session: PlanSession;
+  basis: Basis | null;
+  coach: boolean;
+  step: number;
+  onStep: (step: number) => void;
+  /** The flag session_adjust: the Easier / Harder row is out of the screen unless it is on. */
+  adjust?: boolean;
+  /** New targets for this session are on their way, or through and the plan hasn't caught up:
+   *  no Easier / Harder until then, so a second change can't follow the first. */
+  adjusting?: boolean;
+  /** The watch by name, when Garmin says which: "Forerunner 965". */
+  device?: string | null;
+  /** The last send's failure in words, from the watch queue. */
+  error?: string | null;
+  retrying?: boolean;
+  /** false while a sheet is open over the screen. */
+  brand?: boolean;
+  actions: SessionActions;
+}) {
+  const { colors } = useTheme();
+  const d = session.detail;
+  const adjusted = stepLabel(step);
+  const coachNote = coach ? coachText(d?.coachNote) : null;
+  const watch = session.watch;
+  const shareable = !!actions.share && !session.done && session.type !== 'rest' && isUpcoming(session.date, localToday());
+  return (
+    <ScrollView testID="session" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: 4, paddingBottom: 24, gap: layout.cardGap }}>
+      <View style={{ gap: 4 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 36 }}>
+          <TypeTag type={session.type} label={session.typeLabel} />
+          {shareable ? (
+            <IconButton testID="share-session" variant="small" icon="share" onPress={actions.share!}
+              label={`Share this ${noun(session.type)} as an image`} />
+          ) : null}
+        </View>
+        <Text variant="t28" accessibilityRole="header" numeric>{session.title}</Text>
+        <Text variant="t12" tone="muted" numeric>{d?.meta ?? session.sub}</Text>
+      </View>
+      {d ? <WorkoutBar segments={structureSegments(d.structure, session.type)} label={`Session structure: ${d.legend.join(', ') || session.title}`} /> : null}
+      {d ? <StepsCard steps={d.steps} type={session.type} basis={basis} step={step} /> : null}
+      {adjust && d?.adjustable && basis && !adjusting ? (
+        <Card testID="adjust" style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+          <Text variant="t12" tone="text2" style={{ flex: 1, minWidth: 160 }} numeric>
+            {paces(basis.raceKm, basis.raceSeconds, { raceDate: basis.raceDate }).basis}{adjusted ? ` · ${adjusted}` : ''}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button label="Easier" small disabled={step <= -MAX_STEP} onPress={() => onStep(step - 1)} />
+            <Button label="Harder" small disabled={step >= MAX_STEP} onPress={() => onStep(step + 1)} />
+          </View>
+        </Card>
+      ) : null}
+      {watch ? (
+        <WatchCard watch={watch} device={device} error={error} retrying={retrying} adjusted={!!adjusted} brand={brand}
+          onSend={actions.send} onResend={actions.resend} onRemove={actions.remove} onTrouble={actions.trouble} />
+      ) : null}
+      {!session.done && session.type !== 'rest' ? (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button label="Move" small full onPress={actions.move} />
+          <Button label="Swap" small full onPress={actions.swap} />
+          <Button label="Skip" small full onPress={actions.skip} />
+        </View>
+      ) : null}
+      {/* The Coach comes last (milestone 12 review): turning it on adds this block and moves
+          nothing above it, so the 10-rep session still fits on one screen with the Coach on. */}
+      {coachNote ? (
+        <Card testID="coach-note">
+          <SectionLabel>Coach · why this session</SectionLabel>
+          <Text variant="t15">{coachNote}</Text>
+          {actions.ask ? <Button label="Ask the coach" small onPress={actions.ask} style={{ alignSelf: 'flex-start' }} /> : null}
+        </Card>
+      ) : coach && actions.ask ? (
+        // No note from the server for this session: the way into the Coach is still here.
+        <View testID="coach-ask" style={{ alignSelf: 'flex-start' }}>
+          <Button label="Ask the coach" small onPress={actions.ask} />
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+}

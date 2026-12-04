@@ -128,15 +128,24 @@ def app_callback() -> str | None:
 # one else can register this one: a sign-in for it, sent to the app's own
 # callback, is Daash signing in to Daash and needs no consent screen.
 APP_CLIENT_ID = store.APP_CLIENT_ID
+# Where the native app (iOS and Android) collects its sign-in: its own URL
+# scheme, opened by the system browser sheet the app signs in through. The
+# same client id as the web app, so everything that asks "has this person
+# used the app" counts the phone app too. Reserved: no other client may
+# register it (see register_client), so a code with no consent screen can
+# only ever go back to Daash.
+NATIVE_SCHEME = "daash"
+NATIVE_CALLBACK = f"{NATIVE_SCHEME}://oauth/callback"
 
 
 def ensure_app_client() -> None:
-    """Register the companion app as a client of this server, pointing at its callback."""
+    """Register the companion app as a client of this server, pointing at its callbacks:
+    the web app's page on this server, and the native app's own scheme."""
     callback = app_callback()
     if not callback:
         return
     client = OAuthClientInformationFull(
-        client_id=APP_CLIENT_ID, client_name="Daash app", redirect_uris=[callback],
+        client_id=APP_CLIENT_ID, client_name="Daash app", redirect_uris=[callback, NATIVE_CALLBACK],
         grant_types=["authorization_code", "refresh_token"], response_types=["code"],
         token_endpoint_auth_method="none",
     )
@@ -144,10 +153,22 @@ def ensure_app_client() -> None:
 
 
 def first_party(parked: dict[str, Any] | None) -> bool:
-    """Whether a waiting sign-in is the companion app's own, back to its own callback."""
+    """Whether a waiting sign-in is the companion app's own, back to its own callback
+    (the web app's page, or the native app's scheme)."""
     if not parked or parked.get("client_id") != APP_CLIENT_ID:
         return False
-    return str(parked["params"].redirect_uri) == app_callback()
+    return str(parked["params"].redirect_uri) in {app_callback(), NATIVE_CALLBACK}
+
+
+def native_app(parked: dict[str, Any] | None) -> bool:
+    """Whether a waiting sign-in is the native app's, back to its own scheme."""
+    return first_party(parked) and str(parked["params"].redirect_uri) == NATIVE_CALLBACK  # type: ignore[index]
+
+
+def _native_scheme(uri: str) -> bool:
+    from urllib.parse import urlparse
+
+    return urlparse(str(uri)).scheme.lower() == NATIVE_SCHEME
 
 
 def app_for_redirect(uri: str) -> str:
@@ -161,7 +182,7 @@ def app_for_redirect(uri: str) -> str:
 
     parsed = urlparse(str(uri))
     host = (parsed.hostname or "").lower()
-    if str(uri) == app_callback():
+    if str(uri) in (app_callback(), NATIVE_CALLBACK):
         return "Daash app"
     if parsed.scheme == "http" and host in LOOPBACK_HOSTS:
         return "Desktop or command line"
@@ -250,7 +271,7 @@ def recognised_redirect(uri: str) -> bool:
     uri = str(uri)
     if uri == CLAUDE_CALLBACK or CHATGPT_CALLBACK.fullmatch(uri) or uri in _extra_redirects():
         return True
-    if uri == app_callback():
+    if uri in (app_callback(), NATIVE_CALLBACK):
         return True
     parsed = urlparse(uri)
     if (parsed.scheme == "https" and parsed.hostname in FIRST_PARTY_HOSTS and not parsed.query
@@ -346,6 +367,14 @@ class GarminOAuthProvider(OAuthAuthorizationServerProvider):
         return OAuthClientInformationFull.model_validate_json(raw) if raw else None
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
+        # The native app's scheme belongs to Daash's own client, whatever
+        # strict_redirects() says: a sign-in for it skips the consent screen.
+        for uri in client_info.redirect_uris or []:
+            if _native_scheme(str(uri)):
+                raise RegistrationError(
+                    error="invalid_redirect_uri",
+                    error_description=f"{uri} is reserved for the Daash app.",
+                )
         if strict_redirects():
             for uri in client_info.redirect_uris or []:
                 if not recognised_redirect(str(uri)):

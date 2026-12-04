@@ -631,6 +631,8 @@
       m: d.members.map(function (m) { return { n: m.name, d: m.days.map(function (runs) {
         return runs.filter(function (r) { return !r.done; }).slice(0, 2).map(function (r) { return r.km ? [r.kind, Math.round(r.km * 10) / 10] : [r.kind]; }); }) }; }),
       t: d.together.map(function (t) { return { d: dow(t.date), k: t.kind, who: t.who, when: t.when || "" }; }),
+      // A Garmin set to miles (Nov 29): the share page draws the numbers in miles.
+      mi: MI ? 1 : undefined,
     };
   }
   var SLOT_ENDS = { morning: 12, afternoon: 18, evening: 24 };

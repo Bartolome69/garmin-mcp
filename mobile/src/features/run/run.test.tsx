@@ -1,0 +1,551 @@
+// Run Detail, rendered from the server's run analysis on iOS and Android (this suite runs once per
+// platform), dark and light, Coach off and on. The five fixtures are synthetic runs the server's
+// analysis wrote (runDetail.fixture.json, written by scripts/run_detail_fixtures.py from the
+// analysis's own answers): a Tue 1 Dec Sharpener 4 × 1 km, a 25 Nov threshold 3 × 3 km, an easy
+// run, a session that stopped after three reps, and a run with no heart rate.
+import { describe, expect, it, jest } from '@jest/globals';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Platform, processColor, StyleSheet } from 'react-native';
+
+import { a11yElements, all, accentButtons, plainNumbers, redMarks, sharedNames, smallTargets, unnamed, type Node } from '../../testing/a11y';
+import { usePersonaWeek } from '../../testing/persona/mocks';
+import { ThemeProvider } from '../../theme/ThemeProvider';
+import { colors } from '../../theme/calm';
+import { analysedRuns, sampleRunDetail } from '../sample/runs';
+import { compareSentence, numbersOf, paceOf, runStatus, type Row, type RunDetail, type RunResponse } from './model';
+import { CHART_HEIGHT, chartWords, paceScale } from './PlannedChart';
+import { ShareRunButton, shareContent } from './RunScreen';
+import { legendMarks, rowMark, rowWords } from './StepTable';
+import { RunView } from './RunView';
+import { fixtureRun } from './source';
+
+// The persona's day, the one the engines' fixtures (runs, connections) are dated from.
+usePersonaWeek();
+
+const os = Platform.OS;
+const CASES = analysedRuns();
+const NAMES = ['sharpener_4x1km', 'threshold_3x3km', 'easy_run', 'missed_session', 'no_hr_run'] as const;
+type Name = (typeof NAMES)[number];
+
+const COACH = (d: RunDetail) => ({ text: `How did my run on ${(d.when ?? '').split(' · ')[0]} (${d.name}) go against the plan?`, context: { activity_id: d.activity_id, date: d.date } });
+/** A fixture as the app gets it; with the Coach on the server adds the run's question. */
+const res = (name: Name, coach = false): RunResponse => ({ id: `fixture-${name}`, detail: coach ? { ...CASES[name], coach: COACH(CASES[name]) } : CASES[name] });
+const of = (d: RunDetail, coach = false): RunResponse => ({ id: 'x', detail: coach ? { ...d, coach: COACH(d) } : d });
+
+async function draw(r: RunResponse, { coach = false, } = {}) {
+  const onAsk = jest.fn();
+  const utils = await render(<ThemeProvider><RunView res={r} coach={coach && !!r.detail?.coach} onAsk={onAsk} /></ThemeProvider>);
+  return { ...utils, onAsk };
+}
+
+const ids = (tree: unknown) => all(tree).map((n) => n.props?.testID).filter(Boolean) as string[];
+const style = (n: Node) => StyleSheet.flatten(n.props.style) ?? {};
+// Words only: Android's symbols draw as glyph text, which isn't something a runner reads.
+const texts = (tree: unknown) => all(tree).filter((n) => n.type === 'Text')
+  .flatMap((n) => (n.children ?? []).filter((c): c is string => typeof c === 'string' && /[A-Za-z0-9—]/.test(c) && !/^[a-z_]+$/.test(c)));
+const textNode = (tree: unknown, t: string) => all(tree).find((n) => n.type === 'Text' && (n.children ?? []).includes(t));
+
+/** Rep 3 of the threshold session run 11 s/km slower than its range, and the chart's third bar missed. */
+const slowRep = (): RunDetail => {
+  const d = CASES.threshold_3x3km;
+  let work = 0;
+  return {
+    ...d,
+    planned_and_run: d.planned_and_run!.map((r) => (r.label === 'Rep 3' ? { ...r, pace: '4:09', soft: true as const, miss: 'slow' as const, miss_text: '11 s/km slower than range' } : r)),
+    chart: { ...d.chart!, parts: d.chart!.parts!.map((p) => (p.k === 'work' && ++work === 3 ? { ...p, on: false, pace: '4:09' } : p)) },
+  };
+};
+/** Rep 2's heart rate ran over its range: the heart-rate cell is the amber one, the pace is not. */
+const highRep = (): RunDetail => {
+  const d = CASES.threshold_3x3km;
+  return { ...d, planned_and_run: d.planned_and_run!.map((r) => (r.label === 'Rep 2' ? { ...r, soft: true as const, miss: 'high' as const, miss_text: 'HR 6 over range' } : r)) };
+};
+
+describe.each(['dark'] as const)(`Run Detail on ${os}, %s`, (scheme) => {
+  it('the 1 Dec Sharpener, top to bottom: caps line and name, status and verdict, stats card, planned and run, splits, what it shows, counts as done, Ask the coach', async () => {
+    const { toJSON } = await draw(res('sharpener_4x1km', true), { coach: true });
+    const order = ids(toJSON()).filter((t) => ['run-header', 'run-status', 'verdict', 'stats-card', 'planned-and-run', 'planned-chart', 'steps', 'splits', 'what-it-shows', 'compare', 'insights', 'effect', 'coach-ask'].includes(t));
+    expect(order).toEqual(['run-header', 'run-status', 'verdict', 'stats-card', 'planned-and-run', 'planned-chart', 'steps', 'splits', 'what-it-shows', 'compare', 'insights', 'effect', 'coach-ask']);
+    expect(screen.getAllByRole('header')[0]).toHaveTextContent('Sharpener 4 × 1 km');
+    expect(screen.getByText('Quality')).toBeTruthy();
+    expect(screen.getByText('Tue 1 Dec · 07:10 · ')).toBeTruthy();
+    // Garmin's attribution stays on the screen, under the stats.
+    expect(screen.getByTestId('credit')).toHaveTextContent('Garmin Forerunner 265');
+    expect(screen.getByTestId('run-status')).toHaveTextContent('On target');
+    expect(screen.getByTestId('verdict')).toHaveTextContent('Hit all four reps on target. The last one drifted 7 bpm higher.');
+    // The server added a caveat (not like for like), so its own line is drawn, not the app's sentence.
+    expect(screen.getByTestId('compare')).toHaveTextContent(/^3:50 at 160 bpm vs 3:52 at 166 on 25 Nov: quicker for a lower heart rate/);
+    expect(screen.getByText('Counts as done')).toBeTruthy();
+    expect(screen.getByText('The rest of the week stays as planned. Next: Thursday, Easy run 8 km.')).toBeTruthy();
+  });
+
+  it('the stats card: distance, time, rep pace and rep heart rate, then "Rep plan" from the target band', async () => {
+    await draw(res('sharpener_4x1km'), {});
+    const tiles = within(screen.getByTestId('stats'));
+    expect(tiles.getByLabelText('8.8 km')).toBeTruthy();
+    expect(tiles.getByLabelText('42:49 time')).toBeTruthy();
+    expect(tiles.getByLabelText('3:50 /km reps, 3:45–3:55 planned')).toBeTruthy();
+    expect(tiles.getByLabelText('160 bpm reps')).toBeTruthy();
+    // The card's plan line replaces the tile's own, so it is said once.
+    expect(tiles.queryByText('3:45–3:55 planned')).toBeNull();
+    expect(screen.getByTestId('rep-plan')).toHaveTextContent('Rep plan 3:45–3:55 /km');
+    expect(screen.getByText('target 3:45–3:55 /km')).toBeTruthy();
+  });
+
+  it('an easy run has no target band: its tile keeps the easy range, and no Rep plan line', async () => {
+    await draw(res('easy_run'), {});
+    expect(within(screen.getByTestId('stats')).getByText('120–145 easy range')).toBeTruthy();
+    expect(screen.queryByTestId('rep-plan')).toBeNull();
+  });
+
+  it('the step table: every step, recoveries as small rows, a check on each rep in its target and none on the warm-up', async () => {
+    const { toJSON } = await draw(res('sharpener_4x1km'), {});
+    const rows = CASES.sharpener_4x1km.planned_and_run!;
+    expect(rows).toHaveLength(10);
+    for (const r of rows) expect(screen.getAllByLabelText(rowWords(r, '/km', true)).length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId('step-recovery')).toHaveLength(4);
+    expect(screen.getByLabelText('Rep 1, 1 km, target 3:45–3:55, pace 3:52 per km, 156 bpm')).toBeTruthy();
+    expect(screen.getAllByLabelText('Recovery, 90 s, 1:30, 7:54 per km, 148 bpm')).toHaveLength(1);
+    for (const n of [1, 2, 3, 4]) expect(screen.getByTestId(`mark-Rep ${n}`)).toBeTruthy();
+    expect(screen.queryByTestId('mark-Warm up')).toBeNull();
+    expect(screen.queryByTestId('mark-Cool down')).toBeNull();
+    // The key names the marks, so colour is never the only signal.
+    expect(within(screen.getByTestId('steps-legend')).getByText('in target')).toBeTruthy();
+    expect(within(screen.getByTestId('steps-legend')).getByText('off target')).toBeTruthy();
+    // Never red: the table has nothing in the brand colours.
+    expect(redMarks(toJSON(), scheme)).toEqual([]);
+  });
+
+  it('on target: no amber words or figures, and the status says On target', async () => {
+    const { toJSON } = await draw(res('sharpener_4x1km'), {});
+    expect(all(toJSON()).filter((n) => style(n).color === colors.warn)).toHaveLength(0);
+    expect(texts(toJSON()).join(' ')).not.toMatch(/slower than range|Slightly off/);
+    expect(screen.getByTestId('run-status')).toHaveTextContent('On target');
+  });
+
+  it('an off-target rep: amber pace, an arrow mark, "Slightly off" over the verdict, the miss in its spoken words, never red', async () => {
+    const { toJSON } = await draw(of(slowRep()), {});
+    const pace = all(toJSON()).filter((n) => n.type === 'Text' && (n.children ?? []).includes('4:09'));
+    expect(pace.length).toBeGreaterThan(0);
+    for (const n of pace) expect(style(n).color).toBe(colors.warn);
+    expect(screen.getByTestId('mark-Rep 3')).toBeTruthy();
+    expect(screen.getByTestId('run-status')).toHaveTextContent('Slightly off');
+    expect(screen.getByLabelText('Rep 3, 3 km, target 3:48–3:58, pace 4:09 per km, 168 bpm, off target: 11 s/km slower than range')).toBeTruthy();
+    // The other reps keep the ordinary text colour.
+    expect(style(textNode(toJSON(), '3:52')!).color).not.toBe(colors.warn);
+    expect(redMarks(toJSON(), scheme)).toEqual([]);
+    // No accent with the Coach off: the one primary is Ask the coach.
+    expect(accentButtons(toJSON(), scheme)).toBe(0);
+  });
+
+  it('a heart rate over its range is the amber cell, the pace is not, with the "!" mark in the key', async () => {
+    const { toJSON } = await draw(of(highRep()), {});
+    expect(screen.getByLabelText(/^Rep 2, .*off target: HR 6 over range$/)).toBeTruthy();
+    const cells = all(toJSON()).filter((n) => n.type === 'Text' && style(n).color === colors.warn).flatMap((n) => n.children ?? []);
+    expect(cells).toContain(String(CASES.threshold_3x3km.planned_and_run!.find((r) => r.label === 'Rep 2')!.hr));
+    expect(cells).not.toContain(CASES.threshold_3x3km.planned_and_run!.find((r) => r.label === 'Rep 2')!.pace);
+    expect(within(screen.getByTestId('steps-legend')).getByText('heart rate high')).toBeTruthy();
+  });
+
+  it('Ask the coach is the screen\'s only accent fill with the Coach on, there is none with it off, and nothing is red', async () => {
+    for (const name of NAMES) {
+      const on = await draw(res(name, true), { coach: true });
+      expect([name, accentButtons(on.toJSON(), scheme)]).toEqual([name, 1]);
+      expect([name, redMarks(on.toJSON(), scheme)]).toEqual([name, []]);
+      await on.unmount();
+      const off = await draw(res(name), {});
+      expect([name, accentButtons(off.toJSON(), scheme)]).toEqual([name, 0]);
+      await off.unmount();
+    }
+  });
+});
+
+describe(`Run Detail on ${os}: status and comparison words`, () => {
+  it('the status is read from the step table: slow rep -> Slightly off, all in target -> On target, a session that stopped short or a run with no reps -> none', () => {
+    expect(runStatus(slowRep())).toEqual({ tone: 'warn', word: 'Slightly off' });
+    expect(runStatus(highRep())).toEqual({ tone: 'warn', word: 'Slightly off' });
+    expect(runStatus(CASES.sharpener_4x1km)).toEqual({ tone: 'good', word: 'On target' });
+    expect(runStatus(CASES.missed_session)).toBeNull();
+    expect(runStatus({ ...CASES.sharpener_4x1km, planned_and_run: undefined })).toBeNull();
+    expect(runStatus({ ...CASES.sharpener_4x1km, view: 'plain' })).toBeNull();
+  });
+
+  it('the comparison sentence is put together from the two differences only when the server added no caveat', () => {
+    const c = CASES.sharpener_4x1km.compare!;
+    expect(compareSentence(c)).toBeNull();
+    expect(compareSentence({ ...c, note: undefined })).toBe('2 s/km quicker than on 25 Nov, at 6 bpm lower heart rate.');
+    expect(compareSentence({ ...c, note: undefined, pace_delta_s: 3, hr_delta: 0 })).toBe('3 s/km slower than on 25 Nov, at the same heart rate.');
+    expect(compareSentence({ ...c, note: undefined, pace_delta_s: 0, hr_delta: 4 })).toBe('The same pace as on 25 Nov, at 4 bpm higher heart rate.');
+    // No heart rate on the run: no sentence of the app's, the server's line stands.
+    expect(compareSentence({ ...CASES.no_hr_run.compare!, note: undefined })).toBeNull();
+  });
+
+  it('drawn: the sentence (20) and the table, the earlier day against today', async () => {
+    await draw(of({ ...CASES.sharpener_4x1km, compare: { ...CASES.sharpener_4x1km.compare!, note: undefined } }));
+    expect(screen.getByText('2 s/km quicker than on 25 Nov, at 6 bpm lower heart rate.')).toBeTruthy();
+    const table = within(screen.getByTestId('compare-table'));
+    expect(table.getByLabelText('Rep pace: 25 Nov 3:52 /km, today 3:50 /km')).toBeTruthy();
+    expect(table.getByLabelText('Rep HR: 25 Nov 166 bpm, today 160 bpm')).toBeTruthy();
+  });
+
+  it('m:ss for a band edge', () => {
+    expect(paceOf(225)).toBe('3:45');
+    expect(paceOf(605)).toBe('10:05');
+  });
+});
+
+describe(`Run Detail on ${os}: the header share`, () => {
+  it('a small icon button named "Share this run", only when the server sent something to share', async () => {
+    const onShare = jest.fn();
+    await render(<ThemeProvider><ShareRunButton detail={CASES.sharpener_4x1km} onShare={onShare} /></ThemeProvider>);
+    const button = screen.getByTestId('run-share');
+    expect(button.props.accessibilityLabel).toBe('Share this run');
+    await fireEvent.press(button);
+    expect(onShare).toHaveBeenCalledTimes(1);
+    await render(<ThemeProvider><ShareRunButton detail={{ ...CASES.sharpener_4x1km, share_text: undefined, share_url: undefined }} onShare={onShare} /></ThemeProvider>);
+    expect(screen.queryByTestId('run-share')).toBeNull();
+  });
+
+  it('what is shared: the server\'s line, and its link (apart on iOS, in the message elsewhere)', () => {
+    const d = { ...CASES.sharpener_4x1km, share_url: 'https://example.invalid/r/1' };
+    expect(shareContent(d, 'ios')).toEqual({ message: d.share_text, url: d.share_url });
+    expect(shareContent(d, 'android')).toEqual({ message: `${d.share_text} ${d.share_url}` });
+    expect(shareContent({ ...d, share_text: undefined, share_url: undefined }, 'android')).toEqual({ message: d.name });
+  });
+});
+
+describe(`Run Detail on ${os}: the five runs`, () => {
+  it.each(NAMES)('%s: no NaN, undefined or 0:00, every control named and at least a touch target', async (name) => {
+    const { toJSON } = await draw(res(name, true), { coach: true });
+    const said = [JSON.stringify(texts(toJSON())), JSON.stringify(a11yElements(toJSON()))].join(' ');
+    expect(said).not.toMatch(/NaN|undefined|null|0:00/);
+    const els = a11yElements(toJSON());
+    expect(unnamed(els)).toEqual([]);
+    expect(sharedNames(els)).toEqual([]);
+    expect(smallTargets(toJSON())).toEqual([]);
+  });
+
+  it('the verdict is the server\'s sentence, word for word', async () => {
+    const verdicts: Record<Name, string> = {
+      sharpener_4x1km: 'Hit all four reps on target. The last one drifted 7 bpm higher.',
+      threshold_3x3km: 'Hit all three reps on target. Heart rate held steady across them.',
+      easy_run: 'Easy effort held all the way. HR 130⁠–⁠142, inside your easy range.',
+      missed_session: 'Ran three of four reps, all on target. The last one drifted 5 bpm higher.',
+      no_hr_run: 'Hit all four reps on target.',
+    };
+    for (const name of NAMES) {
+      const { unmount } = await draw(res(name));
+      expect([name, screen.getByTestId('verdict').props.children]).toEqual([name, verdicts[name]]);
+      await unmount();
+    }
+  });
+
+  it('the 25 Nov threshold: three reps, even pacing, no drift, nothing to compare with', async () => {
+    await draw(res('threshold_3x3km'));
+    expect(screen.getByTestId('insight-evenness')).toBeTruthy();
+    expect(screen.queryByTestId('insight-drift')).toBeNull();
+    expect(screen.queryByTestId('compare')).toBeNull();
+    expect(screen.getByLabelText('Rep 1, 3 km, target 3:48–3:58, pace 3:53 per km, 164 bpm')).toBeTruthy();
+  });
+
+  it('an easy run: verdict, stats, pace at heart rate against recent easy runs, splits. No chart, no step table', async () => {
+    const { toJSON } = await draw(res('easy_run'));
+    const order = ids(toJSON()).filter((t) => ['verdict', 'stats', 'easy-trend', 'splits', 'effect'].includes(t));
+    expect(order).toEqual(['verdict', 'stats', 'easy-trend', 'splits', 'effect']);
+    for (const gone of ['planned-and-run', 'planned-chart', 'steps', 'insights', 'compare']) expect(screen.queryByTestId(gone)).toBeNull();
+    expect(screen.getByText('Against your recent easy runs')).toBeTruthy();
+    expect(screen.getByText('Easy running is getting quicker.')).toBeTruthy();
+    expect(screen.getByText(/^Today's 8 km: 5:20 at 137 bpm\. Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm/)).toBeTruthy();
+    expect(screen.getByLabelText('137 bpm avg, 120–145 easy range')).toBeTruthy();
+  });
+
+  it('a session that stopped after three reps: what was done of what was planned, Not run rows, part of the session, amber and no red', async () => {
+    const { toJSON } = await draw(res('missed_session'));
+    expect(screen.getByTestId('verdict').props.children).toMatch(/^Ran three of four reps, all on target\./);
+    expect(screen.getByLabelText('Rep 4, Not run, target 3:45–3:55')).toBeTruthy();
+    expect(screen.getByLabelText('Cool down, Not run, target 120–145 bpm')).toBeTruthy();
+    expect(screen.getByText('Part of the session')).toBeTruthy();
+    expect(screen.getByText('Covered 5.4 of 9.2 km of Sharpener 4 × 1 km. The plan still shows it as not done.')).toBeTruthy();
+    expect(screen.queryByTestId('compare')).toBeNull();
+    expect(screen.queryByTestId('easy-trend')).toBeNull();
+    expect(redMarks(toJSON(), 'dark')).toEqual([]);
+  });
+
+  it('a run with no heart rate: no HR tile, no HR column, no HR in any row, and the compare line without it', async () => {
+    const { toJSON } = await draw(res('no_hr_run'));
+    expect(within(screen.getByTestId('stats')).queryByText('bpm reps')).toBeNull();
+    expect(CASES.no_hr_run.stats).toHaveLength(3);
+    expect(texts(toJSON())).not.toContain('HR');
+    // Only the plan's own heart-rate targets (the warm-up's 120–145 bpm) are left; no measured one.
+    expect(a11yElements(toJSON()).map((e) => e.label).join(' | ')).not.toMatch(/per km, \d+ bpm/);
+    expect(screen.getByLabelText('Rep 1, 1 km, target 3:45–3:55, pace 3:52 per km')).toBeTruthy();
+    expect(screen.getByTestId('compare')).toHaveTextContent(/3:50 vs 3:52 on 25 Nov: quicker/);
+    await fireEvent.press(screen.getByTestId('splits-toggle'));
+    expect(within(screen.getByTestId('splits-table')).queryByText('HR')).toBeNull();
+  });
+});
+
+describe(`Run Detail on ${os}: splits`, () => {
+  it('collapsed until opened, then the table, and shut again', async () => {
+    await draw(res('sharpener_4x1km'));
+    const toggle = screen.getByTestId('splits-toggle');
+    expect(toggle.props.accessibilityState).toEqual({ expanded: false });
+    const n = CASES.sharpener_4x1km.splits!.length;
+    expect(toggle.props.accessibilityLabel).toBe(`Splits, 8.8 km, ${n} rows`);
+    expect(within(toggle).getByText(`Show ${n} rows`)).toBeTruthy();
+    expect(screen.queryByTestId('splits-table')).toBeNull();
+    await fireEvent.press(toggle);
+    expect(screen.getByTestId('splits-toggle').props.accessibilityState).toEqual({ expanded: true });
+    const table = within(screen.getByTestId('splits-table'));
+    expect(table.getByLabelText('Km 1, 5:21, 125 bpm')).toBeTruthy();
+    expect(table.getByLabelText('Jogs, 6:00 for 0.8 km, 150 bpm')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('splits-toggle'));
+    expect(screen.queryByTestId('splits-table')).toBeNull();
+  });
+
+  it('is collapsed by default on every run that has splits', async () => {
+    for (const name of NAMES) {
+      const { unmount } = await draw(res(name));
+      expect([name, screen.queryByTestId('splits-table')]).toEqual([name, null]);
+      await unmount();
+    }
+  });
+
+  it('a split with no heart rate says "—"', async () => {
+    const d = CASES.sharpener_4x1km;
+    await draw(of({ ...d, splits: d.splits!.map((s, i) => (i === 2 ? { ...s, hr: undefined } : s)) }));
+    await fireEvent.press(screen.getByTestId('splits-toggle'));
+    expect(within(screen.getByTestId('splits-table')).getByLabelText('Km 3, 3:51')).toBeTruthy();
+    expect(within(screen.getByTestId('splits-table')).getAllByText('—')).toHaveLength(1);
+  });
+});
+
+describe(`Run Detail on ${os}: what was removed is gone`, () => {
+  it.each(NAMES)('%s: no map, no chart tabs or scrub, no zones, no cadence or elevation, no "Planned vs actual", no debrief', async (name) => {
+    const { toJSON } = await draw(res(name, true), { coach: true });
+    const gone = ['route-map', 'charts', 'scrub-area', 'zones', 'planned', 'debrief', 'debrief-text', 'debrief-toggle', 'thumb-up', 'thumb-down', 'ask-run', 'share',
+      'metric-paceHr', 'metric-cadence', 'metric-elevation', 'chart-pace', 'chart-hr', 'chart-cadence', 'chart-elevation', 'takeaway-pace', 'takeaway-hr', 'takeaway-cadence'];
+    expect(ids(toJSON()).filter((t) => gone.includes(t) || /^(planned-|takeaway-|scrub-|metric-)/.test(t) && t !== 'planned-and-run' && t !== 'planned-chart')).toEqual([]);
+    expect(texts(toJSON()).join(' | ')).not.toMatch(/Route map|Cadence|Elev|Zone|Planned vs actual|Pace \+ HR|Coach debrief|Ask about this run/i);
+  });
+});
+
+describe(`Run Detail on ${os}: the Coach`, () => {
+  it('off: no Ask the coach, nothing of the Coach\'s, even when the server sent the question', async () => {
+    const { toJSON } = await draw(res('sharpener_4x1km', true), { coach: false });
+    expect(screen.queryByTestId('coach-ask')).toBeNull();
+    expect(screen.queryByText('Ask the coach')).toBeNull();
+    expect(texts(toJSON()).join(' ')).not.toMatch(/coach/i);
+  });
+
+  it('on: Ask the coach is the screen\'s one primary, the accent fill, at the bottom; no Share button in the body', async () => {
+    const { toJSON, onAsk } = await draw(res('sharpener_4x1km', true), { coach: true });
+    const ask = within(screen.getByTestId('coach-ask')).getByTestId('button-Ask the coach');
+    expect(style(ask as unknown as Node).backgroundColor).toBe(colors.accent);
+    expect(accentButtons(toJSON(), 'dark')).toBe(1);
+    expect(ids(toJSON()).slice(-3)).toContain('coach-ask');
+    expect(screen.queryByTestId('button-Share this run')).toBeNull();
+    await fireEvent.press(ask);
+    expect(onAsk).toHaveBeenCalledTimes(1);
+  });
+
+  it('on but the server sent no question (its Coach is off): no button, so no primary', async () => {
+    const { toJSON } = await draw(res('sharpener_4x1km'), { coach: true });
+    expect(screen.queryByTestId('coach-ask')).toBeNull();
+    expect(accentButtons(toJSON(), 'dark')).toBe(0);
+  });
+
+  it('on and off: every number is the same, and on adds only the button', async () => {
+    for (const name of NAMES) {
+      expect([name, numbersOf(res(name, true))]).toEqual([name, numbersOf(res(name))]);
+      const off = await draw(res(name), { coach: false });
+      const offNumbers = plainNumbers(off.toJSON()), offTexts = texts(off.toJSON());
+      await off.unmount();
+      const on = await draw(res(name, true), { coach: true });
+      expect([name, plainNumbers(on.toJSON())]).toEqual([name, offNumbers]);
+      expect([name, texts(on.toJSON()).filter((t) => t !== 'Ask the coach')]).toEqual([name, offTexts]);
+      await on.unmount();
+    }
+  });
+});
+
+describe(`Run Detail on ${os}: the chart`, () => {
+  it('one bar per rep against the shaded target band with dashed edges; the server\'s caption names it for a screen reader', async () => {
+    const { toJSON } = await draw(res('sharpener_4x1km'));
+    const chart = screen.getByTestId('planned-chart');
+    expect(chart.props.accessibilityRole).toBe('image');
+    expect(chart.props.accessibilityLabel).toBe('All four reps inside the target: 3:52, 3:50, 3:49 and 3:48.');
+    const parts = CASES.sharpener_4x1km.chart!.parts!;
+    expect(parts).toHaveLength(10);
+    const rects = all(toJSON()).filter((n) => /^RNSVGRect$/.test(n.type));
+    // The band, then the four rep bars: no bars for warm-up, recoveries or cool-down.
+    expect(rects).toHaveLength(1 + 4);
+    expect(rects.slice(1).every((n) => n.props.fill?.payload === processColor(colors.good))).toBe(true);
+    const dashed = all(toJSON()).filter((n) => /^RNSVGLine$/.test(n.type) && n.props.strokeDasharray);
+    expect(dashed).toHaveLength(2);
+    // The band's edges (from Band lo/hi), each rep's pace over its bar and its name under it.
+    const words = all(toJSON()).filter((n) => /^RNSVGTSpan$|^RNSVGText$/.test(n.type)).flatMap((n) => n.props.content ?? n.children ?? []);
+    for (const w of ['3:45', '3:55', '3:52', '3:50', '3:49', '3:48', 'Rep 1', 'Rep 4']) expect(JSON.stringify(words)).toContain(w);
+  });
+
+  it('quicker is taller: a rep\'s top follows its pace, the band edges sit 44 apart, and nothing leaves the frame', () => {
+    const y = paceScale(225, 235);
+    expect(y(235) - y(225)).toBe(44);
+    expect(y(228)).toBeLessThan(y(232));
+    expect(y(150)).toBeGreaterThanOrEqual(20);
+    expect(y(400)).toBeLessThan(CHART_HEIGHT);
+  });
+
+  it('a chart with no caption is named by the rep paces and the target', () => {
+    const c = { ...CASES.sharpener_4x1km.chart!, caption: undefined };
+    expect(chartWords(c)).toBe('Rep paces, target 3:45 to 3:55: 3:52, 3:50, 3:49, 3:48.');
+  });
+
+  it('a rep that missed its target is drawn in amber, not green', async () => {
+    const { toJSON } = await draw(of(slowRep()), {});
+    const fills = all(toJSON()).filter((n) => /^RNSVGRect$/.test(n.type)).map((n) => n.props.fill?.payload);
+    expect(fills.filter((f) => f === processColor(colors.warn))).toHaveLength(1);
+    await draw(res('threshold_3x3km'), {});
+    expect(all(screen.toJSON()).filter((n) => /^RNSVGRect$/.test(n.type)).filter((n) => n.props.fill?.payload === processColor(colors.warn))).toHaveLength(0);
+  });
+
+  it('the row marks and the key: check for a rep in target, arrows for slow and quick, "!" for a high heart rate', () => {
+    const rep = CASES.sharpener_4x1km.planned_and_run!.find((r) => r.label === 'Rep 1')!;
+    const warm = CASES.sharpener_4x1km.planned_and_run!.find((r) => r.label === 'Warm up')!;
+    expect(rowMark(rep)).toBe('check');
+    expect(rowMark(warm)).toBeNull();
+    expect(rowMark({ ...rep, soft: true, miss: 'slow' })).toBe('up');
+    expect(rowMark({ ...rep, soft: true, miss: 'quick' })).toBe('down');
+    expect(rowMark({ ...rep, soft: true, miss: 'high' })).toBe('bang');
+    expect(rowMark({ ...rep, pace: undefined })).toBeNull();
+    expect(legendMarks(CASES.sharpener_4x1km.planned_and_run!)).toEqual(['check', 'up']);
+    expect(legendMarks(highRep().planned_and_run!)).toEqual(['check', 'bang']);
+    expect(legendMarks([warm])).toEqual([]);
+  });
+
+  it('drawn only for a structured session: not on an easy run, and not when the server sent no bars', async () => {
+    const easy = await draw(res('easy_run'));
+    expect(screen.queryByTestId('planned-chart')).toBeNull();
+    await easy.unmount();
+    await draw(of({ ...CASES.sharpener_4x1km, chart: undefined }));
+    expect(screen.queryByTestId('planned-chart')).toBeNull();
+    expect(screen.getByTestId('steps')).toBeTruthy();
+  });
+});
+
+describe(`Run Detail on ${os}: missing data`, () => {
+  it('no plan match: header, verdict, stats and splits, "Not on the plan"; no chart, no table, no insights', async () => {
+    const d: RunDetail = { ...CASES.easy_run, view: 'plain', planned_and_run: undefined, chart: undefined, easy_trend: undefined, alignment: undefined,
+      type: 'run', type_label: 'Run', colour: 'easy', effect: { head: 'Not on the plan', sub: 'This run was not part of your plan.' } };
+    const { toJSON } = await draw(of(d));
+    expect(screen.getByText('Not on the plan')).toBeTruthy();
+    for (const gone of ['planned-and-run', 'steps', 'insights', 'compare', 'easy-trend']) expect(screen.queryByTestId(gone)).toBeNull();
+    expect(screen.getByTestId('splits-toggle')).toBeTruthy();
+    expect(screen.getByTestId('stats')).toBeTruthy();
+    expect(texts(toJSON()).join(' ')).not.toMatch(/NaN|undefined/);
+  });
+
+  it('an unplanned run Garmin reads as easy: the easy sections, and "Not on the plan" is a plain note with no completion tick', async () => {
+    const d: RunDetail = { ...CASES.easy_run, effect: { head: 'Not on the plan', sub: 'It counts toward this week’s distance. Nothing on the plan changes.' } };
+    await draw(of(d));
+    expect(d.view).toBe('easy');
+    expect(screen.getByTestId('easy-trend')).toBeTruthy();
+    expect(screen.getByText('Not on the plan')).toBeTruthy();
+    expect(screen.queryByTestId('effect-tick')).toBeNull();
+  });
+
+  it('the tick is only for a run that counts as done: the easy fixture has it, the part of a session and the no-plan notes do not', async () => {
+    const first = await draw(res('easy_run'));
+    expect(screen.getByText('Counts as done')).toBeTruthy();
+    expect(screen.getByTestId('effect-tick')).toBeTruthy();
+    await first.unmount();
+    await draw(res('missed_session'));
+    expect(screen.getByText('Part of the session')).toBeTruthy();
+    expect(screen.queryByTestId('effect-tick')).toBeNull();
+  });
+
+  it('compared with last time: when the earlier session was built differently the server says so, under the sentence', async () => {
+    const first = await draw(res('sharpener_4x1km'));
+    expect(screen.getByTestId('compare-note')).toHaveTextContent('Threshold 3 × 3 km had longer reps, so the two are not like for like.');
+    await first.unmount();
+    const same: RunDetail = { ...CASES.sharpener_4x1km, compare: { ...CASES.sharpener_4x1km.compare!, note: undefined } };
+    await draw(of(same));
+    expect(screen.queryByTestId('compare-note')).toBeNull();
+    expect(screen.getByTestId('compare')).toBeTruthy();
+  });
+
+  it('laps that did not line up: the run is shown as recorded, with the server\'s note and no table', async () => {
+    const d: RunDetail = { ...CASES.sharpener_4x1km, view: 'plain', planned_and_run: undefined, chart: undefined, insights: undefined, compare: undefined,
+      alignment: { status: 'none', extra_laps: 0, joined: 0, note: 'The laps didn’t line up with the planned steps, so this run is shown as it was recorded.' } };
+    await draw(of(d));
+    expect(screen.getByTestId('alignment-note')).toHaveTextContent('The laps didn’t line up with the planned steps, so this run is shown as it was recorded.');
+    expect(screen.queryByTestId('steps')).toBeNull();
+  });
+
+  it('a hand-pressed lap: the extra lap is a small row where it was run, and the note says so', async () => {
+    const rows: Row[] = [...CASES.sharpener_4x1km.planned_and_run!];
+    rows.splice(3, 0, { label: 'Extra lap', kind: 'extra', compact: true, note: 'Not part of the plan', duration: '0:20', pace: '5:00', hr: 150, colour: 'easy' });
+    await draw(of({ ...CASES.sharpener_4x1km, planned_and_run: rows, alignment: { status: 'loose', extra_laps: 1, joined: 0, note: '1 extra lap isn’t part of the plan.' } }));
+    expect(screen.getByLabelText('Extra lap, Not part of the plan, 0:20, 5:00 per km, 150 bpm')).toBeTruthy();
+    expect(screen.getByTestId('alignment-note')).toHaveTextContent('1 extra lap isn’t part of the plan.');
+  });
+
+  it('a row with no pace or heart rate reads "—", not a number; with no target it says "no target"', async () => {
+    const rows = CASES.sharpener_4x1km.planned_and_run!.map((r) => (r.label === 'Rep 2' ? { ...r, pace: undefined, hr: undefined, target: undefined } : r));
+    const { toJSON } = await draw(of({ ...CASES.sharpener_4x1km, planned_and_run: rows }));
+    const row = within(screen.getByLabelText('Rep 2, 1 km'));
+    expect(row.getAllByText('—')).toHaveLength(2);
+    expect(row.getByText('no target')).toBeTruthy();
+    expect(texts(toJSON()).join(' ')).not.toMatch(/NaN|undefined|0:00/);
+  });
+
+  it('a stat with no value reads "—"', async () => {
+    await draw(of({ ...CASES.sharpener_4x1km, stats: [{ v: '', l: 'km' }, { v: '42:49', l: 'time' }] }));
+    expect(within(screen.getByTestId('stats')).getByLabelText('— km')).toBeTruthy();
+  });
+
+  it('an older server (no analysis): the title, the type, distance and time, and a plain line. No numbers of our own', async () => {
+    const older: RunResponse = { id: '1', title: '6 × 800 m', when: 'Wed 25 Nov · 06:30', typeLabel: 'Intervals', type: 'intervals', totalKm: 11.2, duration: '57:04' };
+    const { toJSON } = await draw(older);
+    expect(screen.getByText('6 × 800 m')).toBeTruthy();
+    expect(screen.getByLabelText('11.2 km')).toBeTruthy();
+    expect(screen.getByLabelText('57:04 time')).toBeTruthy();
+    expect(screen.getByText('The full run analysis isn’t available yet.')).toBeTruthy();
+    for (const gone of ['planned-and-run', 'insights', 'compare', 'splits', 'effect', 'verdict', 'button-Share this run']) expect(screen.queryByTestId(gone)).toBeNull();
+    expect(accentButtons(toJSON(), 'dark')).toBe(0);
+  });
+
+  it('an older server with nothing at all: dashes, never "undefined"', async () => {
+    const { toJSON } = await draw({ id: '1' });
+    expect(texts(toJSON()).join(' ')).not.toMatch(/NaN|undefined/);
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0);
+  });
+});
+
+describe(`Run Detail on ${os}: the sample`, () => {
+  it('a sample week\'s intervals run opens as the Sharpener, on the day and at the time the list says', () => {
+    const r = fixtureRun('2026-11-25-intervals')!.detail!;
+    expect(r.name).toBe('Sharpener 4 × 1 km');
+    expect(r.when).toBe('Wed 25 Nov · 06:30');
+    expect(r.share_text).toMatch(/^Sharpener 4 × 1 km, Wed 25 Nov: Hit all four reps on target/);
+    expect(r.coach?.text).toBe('How did my run on Wed 25 Nov (Sharpener 4 × 1 km) go against the plan?');
+    expect(r.verdict).toBe(CASES.sharpener_4x1km.verdict);
+  });
+  it('an easy sample run opens as the easy run; an unknown id is not in the sample', () => {
+    expect(fixtureRun('2026-11-24-easy')!.detail!.view).toBe('easy');
+    expect(fixtureRun('2026-11-24-easy')!.detail!.when).toBe('Tue 24 Nov · 07:10');
+    expect(fixtureRun('nope')).toBeNull();
+    expect(sampleRunDetail('2026-11-27', 'fixture-nope')).toBeNull();
+  });
+  it('fixture-<name> opens a fixture with its own dates', () => {
+    expect(fixtureRun('fixture-sharpener_4x1km')!.detail!.when).toBe('Tue 1 Dec · 07:10');
+    expect(fixtureRun('fixture-sharpener_4x1km')!.detail!.compare!.day_text).toBe('25 Nov');
+  });
+});
+
+describe.each(NAMES)(`snapshot: Run Detail %s on ${os}`, (name) => {
+  it('dark', async () => {
+    const { toJSON } = await draw(res(name, true), { coach: true });
+    expect(toJSON()).toMatchSnapshot(`run-${name}-dark-${os}`);
+  });
+});

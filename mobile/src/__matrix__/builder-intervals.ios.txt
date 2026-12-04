@@ -1,0 +1,34 @@
+# Builder · intervals · ios
+# /plan/builder?start=intervals
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "New workout"
+group "5 × 1 km at threshold. 10.1 km · about 52 min" (live polite)
+radiogroup "Type"
+header "Warm-up"
+button "Warm-up length: 10 min"
+button "Warm-up target: Easy, 5:27 to 6:10 per km"
+button "Remove warm-up"
+header "Reps"
+button "Reps: 5 ×"
+header "Each rep"
+button "Rep length: 1 km"
+button "Rep target: Threshold, 4:23 to 4:28 per km"
+header "Recovery"
+button "Recovery: 2 min jog"
+header "Cool-down"
+button "Cool-down length: 10 min"
+button "Cool-down target: Easy, 5:27 to 6:10 per km"
+button "Remove cool-down"
+text "Paces from your 10K of 43:30 (7 Dec)"
+text "Day"
+radiogroup "Day"
+text "Intervals 5 × 1 km is already planned that day. This adds a second session."
+button "Save and send"
+button "Cancel"

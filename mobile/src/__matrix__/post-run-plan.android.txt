@@ -1,0 +1,89 @@
+# Post-run (Plan) · android
+# /plan/run/2027-01-20-intervals
+
+## dark · 100% · Coach on | dark · 200% · Coach on
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Wed 20 Jan · 06:30 ·"
+text "Quality"
+header "Sharpener 4 × 1 km"
+text "On target"
+text "Hit all four reps on target. The last one drifted 7 bpm higher."
+group "8.8 km"
+group "42:49 time"
+group "3:50 /km reps, 3:45–3:55 planned"
+group "160 bpm reps"
+text "Rep plan 3:45–3:55 /km"
+text "Garmin Forerunner 265"
+header "Planned and run"
+text "target 3:45–3:55 /km"
+image "All four reps inside the target: 3:52, 3:50, 3:49 and 3:48."
+group "Warm up, 2 km, target 120–145 bpm, pace 5:20 per km, 126 bpm"
+group "Rep 1, 1 km, target 3:45–3:55, pace 3:52 per km, 156 bpm"
+group "Recovery, 90 s, 1:30, 7:54 per km, 148 bpm"
+group "Rep 2, 1 km, target 3:45–3:55, pace 3:50 per km, 158 bpm"
+group "Recovery, 90 s, 1:30, 7:54 per km, 150 bpm"
+group "Rep 3, 1 km, target 3:45–3:55, pace 3:49 per km, 161 bpm"
+group "Recovery, 90 s, 1:30, 7:54 per km, 152 bpm"
+group "Rep 4, 1 km, target 3:45–3:55, pace 3:48 per km, 165 bpm"
+group "Recovery, 90 s, 1:30, 7:54 per km, 150 bpm"
+group "Cool down, 2 km, target 120–145 bpm, pace 5:25 per km, 138 bpm"
+group "Key: in target, off target"
+button "Splits, 8.8 km, 9 rows"
+header "What it shows"
+text "3:50 at 160 bpm vs 3:52 at 166 on 13 Jan: quicker for a lower heart rate"
+text "Threshold 3 × 3 km had longer reps, so the two are not like for like."
+group "Rep pace: 13 Jan 3:52 /km, today 3:50 /km"
+group "Rep HR: 13 Jan 166 bpm, today 160 bpm"
+group "Heart rate. Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it."
+group "Even pacing. Rep paces within 4 s/km of each other (3:48 to 3:52)."
+group "Counts as done. The rest of the week stays as planned. Next: Thursday, Easy run 8 km."
+button "Ask the coach"
+button "Share this run"
+
+## dark · 100% · Coach off | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Wed 20 Jan · 06:30 ·"
+text "Quality"
+header "Sharpener 4 × 1 km"
+text "On target"
+text "Hit all four reps on target. The last one drifted 7 bpm higher."
+group "8.8 km"
+group "42:49 time"
+group "3:50 /km reps, 3:45–3:55 planned"
+group "160 bpm reps"
+text "Rep plan 3:45–3:55 /km"
+text "Garmin Forerunner 265"
+header "Planned and run"
+text "target 3:45–3:55 /km"
+image "All four reps inside the target: 3:52, 3:50, 3:49 and 3:48."
+group "Warm up, 2 km, target 120–145 bpm, pace 5:20 per km, 126 bpm"
+group "Rep 1, 1 km, target 3:45–3:55, pace 3:52 per km, 156 bpm"
+group "Recovery, 90 s, 1:30, 7:54 per km, 148 bpm"
+group "Rep 2, 1 km, target 3:45–3:55, pace 3:50 per km, 158 bpm"
+group "Recovery, 90 s, 1:30, 7:54 per km, 150 bpm"
+group "Rep 3, 1 km, target 3:45–3:55, pace 3:49 per km, 161 bpm"
+group "Recovery, 90 s, 1:30, 7:54 per km, 152 bpm"
+group "Rep 4, 1 km, target 3:45–3:55, pace 3:48 per km, 165 bpm"
+group "Recovery, 90 s, 1:30, 7:54 per km, 150 bpm"
+group "Cool down, 2 km, target 120–145 bpm, pace 5:25 per km, 138 bpm"
+group "Key: in target, off target"
+button "Splits, 8.8 km, 9 rows"
+header "What it shows"
+text "3:50 at 160 bpm vs 3:52 at 166 on 13 Jan: quicker for a lower heart rate"
+text "Threshold 3 × 3 km had longer reps, so the two are not like for like."
+group "Rep pace: 13 Jan 3:52 /km, today 3:50 /km"
+group "Rep HR: 13 Jan 166 bpm, today 160 bpm"
+group "Heart rate. Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it."
+group "Even pacing. Rep paces within 4 s/km of each other (3:48 to 3:52)."
+group "Counts as done. The rest of the week stays as planned. Next: Thursday, Easy run 8 km."
+button "Share this run"

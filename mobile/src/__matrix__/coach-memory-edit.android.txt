@@ -1,0 +1,15 @@
+# Coach memory · edit · android
+# /you/memory-edit?id=persona-goal
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0 (behind the sheet: 0 on 1 screen)
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Edit goal"
+textfield "Goal" = London Marathon · Sun 25 Apr · 3:15
+button "Save"
+button "Delete"
+button "Cancel"

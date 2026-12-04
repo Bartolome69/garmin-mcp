@@ -53,6 +53,12 @@ MAX_PAYLOAD = 256 * 1024
 # Kept-for-good entries nobody has read for this long go, so the table only
 # holds what people come back to.
 UNREAD_DAYS = 30
+# Dec 4: recordings are the biggest entries (about 95 KB each, 264 MB of the
+# 558 MB the cache had reached when the disk filled), so they go sooner.
+UNREAD_DAYS_BY_KIND = {"activity_recording": 7}
+# The whole cache stays under this (payload bytes). Past it, the entries read
+# longest ago go first, down to 90% of it. A cache can always be refetched.
+MAX_BYTES = int(float(os.environ.get("GARMIN_CACHE_MAX_MB", "400")) * 1024 * 1024)
 PRUNE_EVERY_S = 3600
 
 SCHEMA = """
@@ -87,12 +93,22 @@ _ONE_DAY = {
     "get_body_battery_events": "body_battery_events",
     "get_stats": "stats",
     "get_user_summary": "stats",
+    # Nov 30: the grouped tools for the password route (extended_tools.py). Not the ones other
+    # tools already read uncached for something that must be current (get_training_status names
+    # the primary watch, get_max_metrics and the scores are read over ranges ending today).
+    "get_stress_data": "stress",
+    "get_spo2_data": "spo2",
+    "get_respiration_data": "respiration",
+    "get_heart_rates": "heart_rates",
+    "get_hydration_data": "hydration",
 }
 _RANGE = {
     "get_activities_by_date": "activities",
     "get_body_battery": "body_battery",
     "get_hrv_data_range": "hrv_range",
     "get_sleep_daily": "sleep_range",
+    "get_weigh_ins": "weigh_ins",
+    "get_body_composition": "body_composition",
 }
 # Kinds a write can change: dropped for the person after any write, and the
 # activity ones after update_activity.
@@ -275,11 +291,32 @@ def _maybe_prune(now: int) -> None:
         return
     _pruned[0] = now
     with _conn() as conn:
+        cases = "".join(f"WHEN '{k}' THEN {d} " for k, d in UNREAD_DAYS_BY_KIND.items())
         gone = conn.execute(
             "DELETE FROM garmin_cache WHERE (expires_at IS NOT NULL AND expires_at <= ?) "
-            "OR (expires_at IS NULL AND read_at < ?)", (now, now - UNREAD_DAYS * 86400)).rowcount
-    if gone:
-        log.info("Garmin cache: pruned %d entries", gone)
+            "OR (expires_at IS NULL AND read_at < ? - 86400 * CASE kind " + cases + "ELSE ? END)",
+            (now, now, UNREAD_DAYS)).rowcount
+        capped = _trim_to_cap(conn)
+    if gone or capped:
+        log.info("Garmin cache: pruned %d entries, %d more to stay under the size cap", gone, capped)
+
+
+def _trim_to_cap(conn: Any, cap: int | None = None) -> int:
+    """Drop the entries read longest ago until the payloads fit in 90% of the cap."""
+    cap = MAX_BYTES if cap is None else cap
+    total = conn.execute("SELECT COALESCE(SUM(LENGTH(payload)), 0) FROM garmin_cache").fetchone()[0]
+    if total <= cap:
+        return 0
+    excess, freed, ids = total - int(cap * 0.9), 0, []
+    for rowid, size in conn.execute("SELECT rowid, LENGTH(payload) FROM garmin_cache ORDER BY read_at ASC, fetched_at ASC"):
+        ids.append(rowid)
+        freed += size
+        if freed >= excess:
+            break
+    for i in range(0, len(ids), 500):
+        batch = ids[i:i + 500]
+        conn.execute(f"DELETE FROM garmin_cache WHERE rowid IN ({','.join('?' * len(batch))})", batch)
+    return len(ids)
 
 
 def stats() -> dict[str, int]:

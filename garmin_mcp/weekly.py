@@ -15,6 +15,8 @@ from datetime import date, timedelta
 from typing import Any, Callable
 from urllib.parse import quote
 
+from .domain import plan_frame
+
 DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 # The kinds of session worth naming as the week's key one, most important first.
 KEY_TYPES = ("race", "long", "threshold", "intervals", "sub")
@@ -50,13 +52,21 @@ def _keys(week: dict[str, Any] | None, today: date) -> list[dict[str, Any]]:
     return out
 
 
-def _block(answer: dict[str, Any]) -> dict[str, Any] | None:
-    """The block under way: its short name, which week of how many, and how it's gone so far."""
+def _block(answer: dict[str, Any], monday: date | None = None, frame: Any = None) -> dict[str, Any] | None:
+    """The block under way: its short name, which week of how many, and how it's gone so far.
+
+    The week and the total are the plan frame's, the same the app's Plan, Block and Today and the Coach
+    say (a week's place in the whole plan, not in the block Garmin counts on its own): the leading plan's
+    frame when given, else the Garmin calendar's. Garmin's own block count only when there is no frame."""
     plan = answer.get("current_plan")
     if not isinstance(plan, dict):
         return None
     name = str(plan.get("name") or plan.get("goal") or "").split(":")[0].strip()
     week, total = plan.get("week"), plan.get("weeks_total")
+    if monday:
+        frame = frame or plan_frame.from_garmin(answer, plan_frame.season_of(answer))
+        if frame and frame.number(monday):
+            week, total = frame.number(monday), frame.total
     if not name and not week:
         return None
     return {"name": name or None, "week": week, "weeks": total, "percent": answer.get("completion_percent")}
@@ -169,8 +179,32 @@ def _insight(answer: dict[str, Any], monday: date, ride: bool) -> str | None:
     return None
 
 
-def summary(answer: Any, today: date) -> dict[str, Any] | None:
-    """What Monday's email says, from a get_plan answer. None when there's nothing to say."""
+def _ref(x: dict[str, Any]) -> dict[str, Any]:
+    """A session as the email names it: its date, day, name and distance."""
+    day = date.fromisoformat(x["date"])
+    return {"date": x["date"], "day": DAY_NAMES[day.weekday()], "name": _name(x),
+            "km": _km(x["planned_km"]) if x.get("planned_km") else None}
+
+
+def _remaining(week: dict[str, Any] | None, today: date) -> list[dict[str, Any]]:
+    """A week's sessions still to come (today's included), in date order."""
+    return sorted((x for x in (week or {}).get("sessions") or [] if isinstance(x, dict)
+                   and x.get("status") in ("ahead", "today") and x.get("date", "") >= today.isoformat()),
+                  key=lambda x: x["date"])
+
+
+def is_empty(answer: Any) -> bool:
+    """A real answer with no plan and no runs or rides in any week it shows: someone connected
+    with nothing yet to say. An error or an answer that isn't one is not empty, just unread."""
+    if not isinstance(answer, dict) or "error" in answer or answer.get("source") != "log":
+        return False
+    return not any(float(w.get(k) or 0) for w in answer.get("weeks") or [] if isinstance(w, dict)
+                   for k in ("run_km", "ride_km", "runs", "rides"))
+
+
+def summary(answer: Any, today: date, frame: Any = None) -> dict[str, Any] | None:
+    """What Monday's email says, from a get_plan answer. None when there's nothing to say.
+    `frame` is the leading plan's (native.leading_frame), for a plan made in the app."""
     if not isinstance(answer, dict) or "error" in answer:
         return None
     monday = today - timedelta(days=today.weekday())
@@ -179,12 +213,13 @@ def summary(answer: Any, today: date) -> dict[str, Any] | None:
     logged = answer.get("source") == "log"
     ride = answer.get("primary") == "ride"
 
-    last_line = None
+    last_line, last_km, done, planned = None, None, None, None
     if last:
         km = last.get("ride_km" if ride else "run_km") or 0
         count = last.get("rides" if ride else "runs")
-        planned, done = last.get("planned") or 0, last.get("done") or 0
-        if not logged and planned:
+        last_km = _km(km) if km else None
+        if not logged and last.get("planned"):
+            planned, done = last.get("planned") or 0, last.get("done") or 0
             last_line = f"{done} of {planned} planned sessions done" + (f", {_km(km)} km {'ridden' if ride else 'run'}" if km else "")
             if done == planned:
                 last_line = f"Every planned session done" + (f", {_km(km)} km {'ridden' if ride else 'run'}" if km else "")
@@ -192,33 +227,44 @@ def summary(answer: Any, today: date) -> dict[str, Any] | None:
             things = "rides" if ride else "runs"
             last_line = (f"{count} {things}, " if count else "") + f"{_km(km)} km"
 
-    keys, planned_week, schedule = [], None, []
+    keys, planned_week, schedule, coming = [], None, [], []
     if this and not logged:
-        ahead = [x for x in this.get("sessions") or [] if isinstance(x, dict)
-                 and x.get("status") in ("ahead", "today") and x.get("date", "") >= today.isoformat()]
-        if ahead:
-            planned_week = {"sessions": len(ahead), "km": sum(float(x.get("planned_km") or 0) for x in ahead)}
+        coming = _remaining(this, today)
+        if coming:
+            planned_week = {"sessions": len(coming), "km": sum(float(x.get("planned_km") or 0) for x in coming)}
             keys = _keys(this, today)
             key_at = {(k["date"], k["name"]) for k in keys}
-            # The whole week, Monday to Sunday, rest days included: the week at a glance.
-            for offset in range(7):
+            # Only the days still to come, today first: a rest day that has passed is not news.
+            for offset in range(today.weekday(), 7):
                 day = monday + timedelta(days=offset)
-                items = [{"name": _name(x), "key": (x.get("date"), _name(x)) in key_at,
+                items = [{"name": _name(x), "key": (x.get("date"), _name(x)) in key_at or x.get("type") in KEY_TYPES,
                           # "11 km easy" says its distance already; "Sub-T 3 × 3 km" doesn't say its total.
                           "km": _km(x["planned_km"]) if x.get("planned_km")
                           and f"{_km(x['planned_km'])} km" not in _name(x) else None}
-                         for x in ahead if x.get("date") == day.isoformat()]
+                         for x in coming if x.get("date") == day.isoformat()]
                 schedule.append({"day": DAY_NAMES[offset][:3], "date": day.isoformat(), "items": items})
 
     if not last_line and not planned_week:
         return None
+    nxt_week = _remaining(following, monday + timedelta(days=7)) if following and not logged else []
+    races = [x for x in coming + nxt_week if x.get("type") == "race"]
+    race = None
+    if races:
+        race = _ref(races[0]) | {"next_week": races[0] in nxt_week}
+    key_now = next((x for x in coming if x.get("type") in KEY_TYPES), None)
     return {
         "last_week": last_line,
+        "last_week_km": last_km,
+        "done": done,
+        "planned": planned,
         "insight": _insight(answer, monday, ride) if last_line else None,
         "key_sessions": keys,
+        "next_key": _ref(key_now) if key_now else None,
+        "next_session": _ref(coming[0]) if coming else None,
+        "next_race": race,
         "this_week": planned_week and {"sessions": planned_week["sessions"], "km": _km(planned_week["km"])},
         "schedule": schedule or None,
-        "block": None if logged else _block(answer),
+        "block": None if logged else _block(answer, monday, frame),
         "next_week": _keys(following, monday + timedelta(days=7)) if following and not logged else [],
         "no_plan": logged,
         "sport": "riding" if ride else "running",
@@ -255,21 +301,26 @@ CREW_PAGE = "https://daash.run/crews?utm_source=weekly-email&utm_medium=email&ut
 # app's own events.
 LINKS = ("primary_button", "ai_link", "day_row")
 UTM = "utm_source=weekly_email&utm_medium=email"
-BUTTON = "See or edit your week"
-# Someone with nothing planned has no week to see or edit: the app's Plan tab
-# offers to build one.
+# Dec 2: which email a click came from, so the reworked one can be compared with the one
+# before it. Links already in inboxes carry no variant and count as the first.
+VARIANT = "v2"
+EMPTY_VARIANT = "empty"
+VARIANTS = ("v1", VARIANT, EMPTY_VARIANT)
+BUTTON = "See this week in the app"
+# Someone with nothing planned has no week to see: the app's Plan tab offers to build one.
 BUTTON_NO_PLAN = "Build a plan in the app"
+BUTTON_EMPTY = "Get a plan on your watch"
 
 
 def email_links(base: str, fingerprint: str, signature: str, week: str,
-                code: str | None = None) -> tuple[Callable[..., str], Callable[[str, str], str]]:
+                code: str | None = None, variant: str = VARIANT) -> tuple[Callable[..., str], Callable[[str, str], str]]:
     """(into the app, into a chat): the email's links, each by way of Daash so the click is counted.
 
-    `code` is a single-use sign-in code made when the email is sent: a click
-    before midnight (UK time) that day opens the app signed in, a later one at
-    sign-in, which then goes where the link was going.
+    `code` is a single-use sign-in code made when the email is sent; it works for a week
+    (hosted.weekly_link_lifetime), after which the app asks to sign in and then goes where
+    the link was going.
     """
-    who = f"u={fingerprint}&s={signature}&w={week}"
+    who = f"u={fingerprint}&s={signature}&w={week}&var={variant}"
 
     def into_app(link: str, day: str | None = None, session: bool = False) -> str:
         return (f"{base}/email/open?{who}&link={link}" + (f"&d={day}" if day else "")
@@ -293,6 +344,90 @@ def credit_line(device: Any = None) -> str:
     return f"Based in part on data from your {attribution(device)}."
 
 
+def _when(ref: dict[str, Any]) -> str:
+    """The day a session or race falls on; "next Sunday" for next week's, which "Sunday" alone would misplace."""
+    return f"next {ref['day']}" if ref.get("next_week") else ref["day"]
+
+
+def subject_for(s: dict[str, Any]) -> str:
+    """The subject: the next key session and its day. With none left this week but a race this
+    or next week, the race; with no key session at all, the next session of any kind."""
+    key, race, nxt = s.get("next_key"), s.get("next_race"), s.get("next_session")
+    if key:
+        return f"{_short(key['name'])} on {key['day']}"
+    if race:
+        return f"{_short(race['name'])} is on {_when(race)}"
+    if nxt:
+        return f"{_short(nxt['name'])} on {nxt['day']}"
+    return "Your week ahead"
+
+
+def preheader_for(s: dict[str, Any]) -> str:
+    """The line a mail app shows after the subject. A race coming: the next session, then the race.
+    Otherwise the week's size and the next session."""
+    nxt, race, total = s.get("next_session"), s.get("next_race"), s.get("this_week") or {}
+    if race:
+        return (f"{_short(nxt['name'])} first. " if nxt else "") + f"{_short(race['name'])} is {_when(race)}."
+    if nxt:
+        return ((f"{total['sessions']} sessions, {total['km']} km. " if total else "")
+                + f"{_short(nxt['name'])} on {nxt['day']}.")
+    return ""
+
+
+def opening(s: dict[str, Any]) -> str:
+    """One sentence on the next session and the week's key session."""
+    nxt, key = s.get("next_session"), s.get("next_key")
+    if nxt and key and (nxt["date"], nxt["name"]) == (key["date"], key["name"]):
+        return f"Next up is {nxt['name']} on {nxt['day']}, the key session of the week."
+    if nxt and key:
+        return f"Next up is {nxt['name']} on {nxt['day']}. The key session of the week is {key['name']} on {key['day']}."
+    if nxt:
+        return f"Next up is {nxt['name']} on {nxt['day']}."
+    return ""
+
+
+def last_week_sentence(s: dict[str, Any]) -> str:
+    """Last week in a sentence, with the insight when there is one (never an invented one)."""
+    if s.get("planned") and s.get("done") is not None:
+        line = f"Last week you did {s['done']} of {s['planned']}" + (f", {s['last_week_km']} km." if s.get("last_week_km") else ".")
+    elif s.get("last_week"):
+        line = f"Last week: {s['last_week']}."
+    else:
+        return ""
+    return line + (f" {s['insight']}" if s.get("insight") else "")
+
+
+def race_next_week(s: dict[str, Any]) -> str:
+    race = s.get("next_race")
+    return f"{race['name']} is next week, on {race['day']}." if race and race.get("next_week") else ""
+
+
+_HIDDEN = "display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#F7F8FA"
+
+
+def _page(body: str, unsubscribe: str, credit: str | None, preheader: str = "") -> str:
+    e = html.escape
+    hidden = (f"<div style=\"{_HIDDEN}\">{e(preheader)}" + "&nbsp;&zwnj;" * 40 + "</div>") if preheader else ""
+    return (
+        "<!doctype html><html><body style=\"margin:0;background:#F7F8FA\">" + hidden +
+        "<div style=\"max-width:520px;margin:0 auto;padding:28px 20px;font:16px/1.55 -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#161B26\">"
+        "<div style=\"font-weight:900;font-style:italic;font-size:24px;color:#E0312A;margin-bottom:14px\">Daash</div>"
+        f"{body}"
+        f"<p style=\"margin:22px 0 0;color:#5B6270\">{e(FEEDBACK)}</p>"
+        "<p style=\"margin:28px 0 0;font-size:13px;color:#5B6270\">"
+        + (f"{e(credit)}<br>" if credit else "")
+        + "You get this because you connected Daash to your Garmin. "
+        f"<a href=\"{e(unsubscribe)}\" style=\"color:#5B6270\">Stop these emails</a>.</p>"
+        "</div></body></html>"
+    )
+
+
+def _button(url: str, label: str) -> str:
+    return (f"<p style=\"margin:8px 0 0\"><a href=\"{html.escape(url)}\" style=\"display:inline-block;"
+            f"background:#E0312A;color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:10px\">"
+            f"{html.escape(label)}</a></p>")
+
+
 def compose(s: dict[str, Any], unsubscribe: str, app: str | None = None,
             ask: Callable[[str, str], str] = ask_link, in_crew: bool = True,
             into_app: Callable[..., str] | None = None) -> tuple[str, str, str]:
@@ -301,19 +436,14 @@ def compose(s: dict[str, Any], unsubscribe: str, app: str | None = None,
     `ask` makes each app's link from the app and the kind of question, so the
     sender can route it through a page that counts the click. Someone in no
     crew gets a line asking them to start one. With `into_app` (Nov 16), the
-    main button opens the week in the Daash app, each day of the week opens
-    that day, and asking in Claude or ChatGPT is a smaller link under it.
+    one button opens the week in the Daash app, each day of the week opens
+    that day, and asking in Claude or ChatGPT is a plain link under it.
+    Dec 2: short and in km; the subject names the next key session, the Garmin
+    credit moves to the footer.
     """
-    keys = s.get("key_sessions") or []
+    subject = subject_for(s)
+    preheader = preheader_for(s)
     block = s.get("block") or {}
-    if keys:
-        lead = (f"Week {block['week']} of {block['weeks']}" if block.get("week") and block.get("weeks") else "This week")
-        subject = f"{lead}: " + ", ".join(f"{_short(k['name'])} {k['day'][:3]}" for k in keys)
-    elif s.get("last_week"):
-        subject = f"Last week: {s['last_week']}"
-    else:
-        subject = "Your week ahead"
-
     context = " · ".join(x for x in (
         block.get("name"),
         f"week {block['week']} of {block['weeks']}" if block.get("week") and block.get("weeks") else None,
@@ -321,28 +451,23 @@ def compose(s: dict[str, Any], unsubscribe: str, app: str | None = None,
     kind = "plan" if s.get("no_plan") else "week"
     question = QUESTIONS[kind]
     chosen = {a: ask(a, kind) for a in ([app] if app in ASK_LINKS else ASK_LINKS)}
+    lead, last_week, race = opening(s), last_week_sentence(s), race_next_week(s)
+    total = s.get("this_week") or {}
+    head = f"This week · {total['km']} km" if total else "This week"
+    credit = credit_line(s.get("credit"))
 
-    # Plain text, line by line. First, where it comes from: Garmin's API brand
-    # guidelines ask for Garmin's credit on insights drawn from its data (Nov 10).
-    parts: list[str] = [credit_line(s.get("credit"))]
-    if context:
-        parts.append(context)
-    if s.get("last_week"):
-        parts.append(f"Last week: {s['last_week']}." + (f" {s['insight']}" if s.get("insight") else ""))
+    parts: list[str] = [p for p in (lead, context) if p]
     if s.get("schedule"):
         rows = [f"{d['day']}  " + (" + ".join(i["name"] + (f" ({i['km']} km)" if i.get("km") else "") for i in d["items"])
                                    or "Rest") for d in s["schedule"]]
-        total = s.get("this_week") or {}
-        parts.append("Your week:\n" + "\n".join(rows)
-                     + (f"\n{total['sessions']} sessions, {total['km']} km" if total else ""))
-    nxt = s.get("next_week") or []
-    if nxt:
-        parts.append("Next week: " + " and ".join(f"{k['name']} on {k['day']}" for k in nxt) + ".")
+        parts.append(head + "\n" + "\n".join(rows))
+    if last_week or race:
+        parts.append(" ".join(x for x in (last_week, race) if x))
     if s.get("no_plan"):
         parts.append(f"Nothing planned this week. Ask Daash to build you a plan from your recent {s['sport']}, "
                      "and every session goes on your watch.")
     named = app if app in ASK_LINKS else "your AI"
-    ask_words = f"Ask for a plan in {named}" if s.get("no_plan") else f"Ask about your week in {named}"
+    ask_words = f"Ask for a plan in {named}" if s.get("no_plan") else f"Ask about it in {named}"
     if into_app:
         parts.append(f"{BUTTON_NO_PLAN if s.get('no_plan') else BUTTON}: {into_app('primary_button')}\n"
                      f"{ask_words}: {ask(app if app in ASK_LINKS else 'choose', kind)}")
@@ -353,19 +478,14 @@ def compose(s: dict[str, Any], unsubscribe: str, app: str | None = None,
         parts.append(CREW_LINE + "\n" + "\n".join(f"{a}: {u}" for a, u in crew_links.items())
                      + f"\nHow crews work: {CREW_PAGE}")
     parts.append(FEEDBACK)
-    foot = ("You get this because you connected Daash to your Garmin. "
-            f"Stop these emails: {unsubscribe}")
+    foot = f"{credit}\nYou get this because you connected Daash to your Garmin. Stop these emails: {unsubscribe}"
     text = "\n\n".join(parts) + "\n\n—\nDaash\n" + foot + "\n"
 
     # HTML, styled inline for email.
     e = html.escape
-    body = f"<p style=\"margin:0 0 12px;font-size:13px;color:#5B6270\">{e(credit_line(s.get('credit')))}</p>"
+    body = f"<p style=\"margin:0 0 {'6' if context else '16'}px\">{e(lead)}</p>" if lead else ""
     if context:
         body += f"<p style=\"margin:0 0 16px;font-size:13px;color:#5B6270\">{e(context)}</p>"
-    if s.get("last_week"):
-        body += f"<p style=\"margin:0 0 {'6' if s.get('insight') else '14'}px\">Last week: {e(s['last_week'])}.</p>"
-    if s.get("insight"):
-        body += f"<p style=\"margin:0 0 16px;padding:10px 12px;background:#fff;border-left:3px solid #E0312A\">{e(s['insight'])}</p>"
     if s.get("schedule"):
         rows = ""
         for d in s["schedule"]:
@@ -384,30 +504,23 @@ def compose(s: dict[str, Any], unsubscribe: str, app: str | None = None,
             else:
                 rows += (f"<tr><td style=\"padding:7px 10px 7px 0;color:#5B6270;vertical-align:top;width:44px\">{e(d['day'])}</td>"
                          f"<td style=\"padding:7px 0;vertical-align:top\">{cell}</td></tr>")
-        total = s.get("this_week") or {}
-        body += ("<p style=\"margin:0 0 6px\">Your week:</p>"
-                 "<table role=\"presentation\" style=\"width:100%;border-collapse:collapse;margin:0 0 6px;"
-                 "border-top:1px solid #E6E8EC;font-size:15px\">" + rows + "</table>"
-                 + (f"<p style=\"margin:0 0 16px;font-size:13px;color:#5B6270\">{total['sessions']} sessions, "
-                    f"{e(total['km'])} km</p>" if total else ""))
-    if nxt:
-        body += ("<p style=\"margin:0 0 16px\">Next week: "
-                 + " and ".join(f"{e(k['name'])} on {e(k['day'])}" for k in nxt) + ".</p>")
+        body += (f"<p style=\"margin:0 0 6px;font-weight:600\">{e(head)}</p>"
+                 "<table role=\"presentation\" style=\"width:100%;border-collapse:collapse;margin:0 0 16px;"
+                 "border-top:1px solid #E6E8EC;font-size:15px\">" + rows + "</table>")
+    if last_week or race:
+        body += f"<p style=\"margin:0 0 16px\">{e(' '.join(x for x in (last_week, race) if x))}</p>"
     if s.get("no_plan"):
         body += (f"<p style=\"margin:0 0 16px\">Nothing planned this week. Ask Daash to build you a plan from your "
                  f"recent {e(s['sport'])}, and every session goes on your watch.</p>")
     label = "Ask Daash to build a plan" if s.get("no_plan") else "Ask Daash about your week"
     if into_app:
-        # The app first, as the button; the chat under it, smaller.
-        body += (f"<p style=\"margin:8px 0 0\"><a href=\"{e(into_app('primary_button'))}\" style=\"display:inline-block;"
-                 f"background:#E0312A;color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:10px\">"
-                 f"{BUTTON_NO_PLAN if s.get('no_plan') else BUTTON}</a></p>"
-                 f"<p style=\"margin:10px 0 0;font-size:14px\"><a href=\"{e(ask(app if app in ASK_LINKS else 'choose', kind))}\" "
+        # The app first, as the one button; the chat under it, a plain link.
+        body += (_button(into_app('primary_button'), BUTTON_NO_PLAN if s.get('no_plan') else BUTTON)
+                 + f"<p style=\"margin:10px 0 0;font-size:14px\"><a href=\"{e(ask(app if app in ASK_LINKS else 'choose', kind))}\" "
                  f"style=\"color:#5B6270\">{e(ask_words)}</a></p>")
     elif len(chosen) == 1:
         (only, url), = chosen.items()
-        body += (f"<p style=\"margin:8px 0 0\"><a href=\"{e(url)}\" style=\"display:inline-block;background:#E0312A;"
-                 f"color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:10px\">{label} in {e(only)}</a></p>")
+        body += _button(url, f"{label} in {only}")
     else:
         body += (f"<p style=\"margin:8px 0 0\">{label}: "
                  + " · ".join(f"<a href=\"{e(u)}\" style=\"color:#E0312A;font-weight:600\">in {e(a)}</a>" for a, u in chosen.items())
@@ -417,17 +530,23 @@ def compose(s: dict[str, Any], unsubscribe: str, app: str | None = None,
                  + " · ".join(f"<a href=\"{e(u)}\" style=\"color:#E0312A;font-weight:600\">"
                               f"Start a crew{'' if len(crew_links) == 1 else ' in ' + e(a)}</a>" for a, u in crew_links.items())
                  + f" · <a href=\"{e(CREW_PAGE)}\" style=\"color:#5B6270\">How crews work</a></p>")
-    page = (
-        "<!doctype html><html><body style=\"margin:0;background:#F7F8FA\">"
-        "<div style=\"max-width:520px;margin:0 auto;padding:28px 20px;font:16px/1.55 -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#161B26\">"
-        "<div style=\"font-weight:900;font-style:italic;font-size:24px;color:#E0312A;margin-bottom:14px\">Daash</div>"
-        f"{body}"
-        f"<p style=\"margin:22px 0 0;color:#5B6270\">{e(FEEDBACK)}</p>"
-        "<p style=\"margin:28px 0 0;font-size:13px;color:#5B6270\">You get this because you connected Daash to your Garmin. "
-        f"<a href=\"{e(unsubscribe)}\" style=\"color:#5B6270\">Stop these emails</a>.</p>"
-        "</div></body></html>"
-    )
-    return subject, text, page
+    return subject, text, _page(body, unsubscribe, credit, preheader)
+
+
+EMPTY_SUBJECT = "Your first week in Daash"
+
+
+def compose_empty(unsubscribe: str, into_app: Callable[..., str] | None = None) -> tuple[str, str, str]:
+    """(subject, plain text, html) for someone connected a week or more with no plan and no
+    runs: one note, once, and one button. Nothing here is drawn from their Garmin data, so
+    it carries no Garmin credit."""
+    lead = ("You connected Daash to your Garmin, and there's nothing in it yet. Get a plan and every "
+            "session goes on your watch.")
+    url = into_app("primary_button") if into_app else "https://daash.run/"
+    foot = f"You get this because you connected Daash to your Garmin. Stop these emails: {unsubscribe}"
+    text = "\n\n".join([lead, f"{BUTTON_EMPTY}: {url}", FEEDBACK]) + "\n\n—\nDaash\n" + foot + "\n"
+    body = f"<p style=\"margin:0 0 16px\">{html.escape(lead)}</p>" + _button(url, BUTTON_EMPTY)
+    return EMPTY_SUBJECT, text, _page(body, unsubscribe, None, "Get a plan on your watch.")
 
 
 # The first activity from Garmin, to someone who signed up through Garmin's own

@@ -1,0 +1,94 @@
+import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable } from 'react-native';
+
+import { DAYS, parseDate, weekday } from '../../../../domain/format';
+import { defaultEfforts, efforts } from '../../../../domain/paces';
+import { fromWorkout } from '../../../../features/builder/editor';
+import { findSession } from '../../../../features/plan/model';
+import { usePlan } from '../../../../features/plan/PlanProvider';
+import { SessionDetailView } from '../../../../features/plan/SessionDetailView';
+import { replacedBy } from '../../../../features/watch/apply';
+import { sendProposal, skipProposal, unwatchProposal } from '../../../../features/watch/proposals';
+import { useWatch } from '../../../../features/watch/WatchProvider';
+import { useFlags } from '../../../../flags/FlagsProvider';
+import { Screen } from '../../../../ui/Screen';
+import { MIN_TOUCH } from '../../../../ui/Button';
+import { Text } from '../../../../ui/Text';
+
+const dayLabel = (iso: string) => `${DAYS[weekday(iso)]} ${parseDate(iso).d}`;
+
+export default function SessionScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const plan = usePlan();
+  const watch = useWatch();
+  const { flags } = useFlags();
+  const router = useRouter();
+  const focused = useIsFocused();
+  const [step, setStep] = useState(0);
+  // After Easier / Harder went through, the plan fetched next has the new version under a new
+  // id: this screen follows it there rather than saying the session has gone.
+  const session = plan.shown ? findSession(plan.shown, id) ?? replacedBy(plan.shown, watch.ops, id) : null;
+  const sid = session?.id ?? id;
+  const op = watch.opFor(sid);
+  const confirm = (p: Parameters<typeof watch.stage>[0]) => { watch.stage(p); router.push({ pathname: '/watch/confirm', params: { id: p.id } }); };
+  // New targets, once sent, are what's on the watch: the steps go back to as planned.
+  useEffect(() => { if (op?.batch.startsWith('adjust:')) setStep(0); }, [op?.batch]);
+  // One Easier / Harder at a time: while one is sending or waiting to retry, and once it's through
+  // until the plan has the server's new version (a new id, not adjustable), there's no second
+  // one to send. A refusal ends it, and the row comes back.
+  const adjusting = watch.ops.some((o) => o.sessionId === sid && o.batch.startsWith('adjust:')
+    && (o.state !== 'failed' || o.nextAttemptAt != null));
+
+  // The editor holds the sessions it can give back exactly: a running session whose workout (as Garmin has it)
+  // fits its shape. Not a recorded run, a rest day, strength, or one the server sent no steps for.
+  const basis = plan.shown?.basis ?? null;
+  const editable = !!session && !session.done && session.type !== 'rest' && session.type !== 'strength' && !!session.detail?.workout
+    && fromWorkout(session.detail.workout, basis ? efforts(basis.raceKm, basis.raceSeconds) : defaultEfforts(), session.type) != null;
+
+  if (!session) {
+    return <Screen testID="session-missing"><Text variant="t15" tone="muted">This session isn’t in your plan any more.</Text></Screen>;
+  }
+  return (
+    <>
+      {/* Edit opens the builder with the session in it; saving replaces it. No other top-right action. */}
+      <Stack.Screen options={{ headerRight: editable ? () => (
+        <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/plan/builder', params: { id: sid } })}
+          style={{ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' }}>
+          <Text variant="t15">Edit</Text>
+        </Pressable>
+      ) : undefined }} />
+      <SessionDetailView
+        session={session}
+        basis={plan.shown!.basis}
+        coach={flags.coach_enabled}
+        step={flags.session_adjust ? step : 0}
+        onStep={setStep}
+        adjust={flags.session_adjust}
+        adjusting={adjusting}
+        device={watch.connection.device}
+        error={op?.state === 'failed' ? op.error : null}
+        retrying={op?.state === 'failed' && op.nextAttemptAt != null}
+        brand={focused}
+        actions={{
+          send: () => {
+            const pace = session.detail?.steps.some((s) => (s.kind === 'repeat' ? s.steps : [s]).some((r) => r.target.kind === 'pace'));
+            confirm(sendProposal(session, step, pace ? 'pace /km' : 'as planned'));
+          },
+          resend: () => watch.ops.filter((o) => o.sessionId === sid && o.state === 'failed').forEach((o) => watch.resend(o.id)),
+          remove: () => confirm(unwatchProposal([session])),
+          trouble: () => router.push('/you/trouble'),
+          ask: () => router.push({ pathname: '/coach', params: { session: sid, label: `${dayLabel(session.date)} · ${session.title}` } }),
+          share: () => router.push({ pathname: '/plan/share', params: { id: sid, where: 'session' } }),
+          move: () => router.push({ pathname: '/plan/move', params: { id: sid } }),
+          swap: () => router.push({ pathname: '/plan/move', params: { id: sid, mode: 'swap' } }),
+          skip: () => {
+            const p = skipProposal(session);
+            watch.stage(p);
+            router.push({ pathname: '/plan/new-week', params: { id: p.id } });
+          },
+        }}
+      />
+    </>
+  );
+}

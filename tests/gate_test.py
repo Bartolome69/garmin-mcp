@@ -180,6 +180,43 @@ err.status = 429
 check("the official API's refusal", is_rate_limited(err))
 check("not a 404", not is_rate_limited(RuntimeError("API Error 404")))
 
+print("\nthe library's bare HTTP errors (Dec 2)")
+from garmin_mcp.gate import http_status  # noqa: E402
+
+
+class Conn(Exception):
+    pass
+
+
+Conn.__name__ = "GarminConnectConnectionError"
+check("a bare 'API Error 429' is Garmin's slow down, though it says no 'rate' or 'too many'",
+      is_rate_limited(Conn("API Error 429")))
+check("with its detail too", is_rate_limited(Conn("API Error 429 - Too Many Requests")))
+check("other statuses aren't", not any(is_rate_limited(Conn(f"API Error {n}")) for n in (400, 403, 409, 500, 502, 503)))
+check("a number that only looks like one isn't", not is_rate_limited(Conn("API Error 4290")) and not is_rate_limited(Conn("took 429 ms")))
+check("http_status reads the number from the text, an attribute or a response",
+      http_status(Conn("API Error 503 - Service Unavailable")) == 503 and http_status("Could not reach (X, HTTP 500)") == 500
+      and http_status(Conn("no status here")) is None and http_status(Conn("API Error 99")) is None)
+resp_exc = Conn("x")
+resp_exc.response = type("R", (), {"status_code": 409})()
+check("and from a response's status_code", http_status(resp_exc) == 409)
+
+naps2: list[float] = []
+telemetry.take()
+g2 = Gate(workers=2, timeout=2, sleep=naps2.append)
+bare = {"n": 0}
+
+
+def bare_429_once():
+    bare["n"] += 1
+    if bare["n"] == 1:
+        raise Conn("API Error 429")
+    return "ok"
+
+
+check("a bare 429 is retried after a pause, and the second try answers", g2.call("a", bare_429_once) == "ok" and len(naps2) == 1)
+check("and counted", telemetry.peek("garmin_429s") == 1)
+
 print("\nthrough a Garmin session")
 from garmin_mcp.session import GarminError, GarminSession  # noqa: E402
 import garmin_mcp.session as session_mod  # noqa: E402

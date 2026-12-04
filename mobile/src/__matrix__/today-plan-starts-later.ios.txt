@@ -1,0 +1,31 @@
+# Today · plan starts later · ios
+# /today
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Mon 30 Nov"
+text "12:18"
+header "Week 1 starts Mon 7 Dec"
+text "Garmin Forerunner 965"
+header "Your plan starts Mon 7 Dec"
+text "Nothing is planned before then."
+button "Fill this week"
+header "Readiness"
+text "from Garmin"
+button "Garmin readiness 26, Back off. 2 of 3 below usual"
+button "Sleep 4:45, Score 61"
+button "HRV 49 ms, below range"
+header "This week"
+text "0 of 0 km"
+summary "Monday 30 November, rest day, today"
+summary "Tuesday 1 December, rest day"
+summary "Wednesday 2 December, rest day"
+summary "Thursday 3 December, rest day"
+summary "Friday 4 December, rest day"
+summary "Saturday 5 December, rest day"
+summary "Sunday 6 December, rest day"
+text "No hard days. Rest on Monday, Tuesday, Wednesday, Thursday, Friday, Saturday and Sunday."

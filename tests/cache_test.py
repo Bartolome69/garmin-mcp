@@ -213,6 +213,37 @@ left = {k for (k,) in sqlite3.connect(os.environ["GARMIN_MCP_DB"]).execute(
     "SELECT key FROM garmin_cache WHERE user_id = 'p'")}
 check("expired entries and long-unread kept ones go; recent ones stay", left == {"read"}, str(left))
 
+print("\nrecordings go sooner, and the whole cache has a size cap")
+now = int(datetime.now(timezone.utc).timestamp())
+cache.put("q", "activity_recording", "stale", {"x": 1}, None, now=now - 10 * 86400)
+cache.put("q", "activity_recording", "fresh", {"x": 1}, None, now=now - 3 * 86400)
+cache.put("q", "activity_splits", "ten-days", {"x": 1}, None, now=now - 10 * 86400)
+cache._pruned[0] = 0
+cache._maybe_prune(now)
+left = {k for (k,) in sqlite3.connect(os.environ["GARMIN_MCP_DB"]).execute("SELECT key FROM garmin_cache WHERE user_id = 'q'")}
+check("a recording unread for a week goes; other kinds keep their 30 days", left == {"fresh", "ten-days"}, str(left))
+cache.clear()
+for i in range(10):
+    cache.put("cap", "activity_splits", f"k{i}", {"pad": "x" * 6000, "n": i}, None, now=now - (10 - i) * 3600)
+with cache._conn() as conn:
+    size = conn.execute("SELECT SUM(LENGTH(payload)) FROM garmin_cache").fetchone()[0]
+    dropped = cache._trim_to_cap(conn, cap=size // 2)
+    after = conn.execute("SELECT SUM(LENGTH(payload)) FROM garmin_cache").fetchone()[0]
+    kept = {k for (k,) in conn.execute("SELECT key FROM garmin_cache")}
+check("over the cap, the entries read longest ago go first, to 90% of it",
+      dropped > 0 and after <= size // 2 * 0.9 + 1 and "k9" in kept and "k0" not in kept, f"{dropped} {after} {kept}")
+with cache._conn() as conn:
+    check("under the cap nothing goes", cache._trim_to_cap(conn, cap=10**9) == 0)
+
+print("\nthe disk watch")
+from garmin_mcp import memwatch  # noqa: E402
+dw = memwatch.DiskWatch(warn_pct=70, warn_every=12 * 3600)
+check("quiet below the line, one alert at it, none again for 12 hours, then again",
+      [dw.should_warn(p, t) for p, t in [(50, 0), (71, 60), (75, 120), (80, 12 * 3600 + 61), (60, 13 * 3600), (72, 13 * 3600 + 60)]]
+      == [False, True, False, True, False, True])
+check("it reads the volume the database is on", set(memwatch.disk_figures(os.environ["GARMIN_MCP_DB"].rsplit("/", 1)[0]))
+      == {"disk_used_pct", "disk_free_mb", "disk_total_mb"})
+
 print()
 if failures:
     print(f"{len(failures)} check(s) failed: {', '.join(failures)}")

@@ -38,5 +38,7 @@
       "type": "image/png"
     }
   ],
-  "id": "/app/"
+  "id": "/app/",
+  "launch_handler": { "client_mode": "navigate-existing" },
+  "handle_links": "preferred"
 }

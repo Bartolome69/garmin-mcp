@@ -23,6 +23,7 @@ TARGET_HEART_RATE_ZONE = 4
 TARGET_PACE_ZONE = 6
 
 from . import swimming, tools_v2
+from .domain import workout as workout_rules
 from .formatting import HR_CAP_FLOOR
 
 # Sport name -> (workout model, default pace seconds per km used for estimates)
@@ -215,12 +216,11 @@ def _pace_target(pace: Any) -> tuple[dict[str, Any], tuple[float, float], str]:
                 "A pace range needs exactly two values, e.g. ['4:00','4:10']."
             )
         bounds = sorted(parse_pace(p) for p in pace)
-        if bounds[1] - bounds[0] < 2 * PACE_WINDOW_SECONDS:
-            centre = (bounds[0] + bounds[1]) / 2
-            bounds = [centre - PACE_WINDOW_SECONDS, centre + PACE_WINDOW_SECONDS]
     else:
-        centre = parse_pace(pace)
-        bounds = [centre - PACE_WINDOW_SECONDS, centre + PACE_WINDOW_SECONDS]
+        bounds = [parse_pace(pace)] * 2
+    # The one rule for what the watch gets (domain/workout.py): whole seconds, and a range
+    # under 10 s wide as its centre, 5 s either side. The app's confirm sheet lists the same.
+    bounds = [float(b) for b in workout_rules.widen(bounds[0], bounds[1])]
 
     speeds = sorted(1000.0 / b for b in bounds)
     target = {
@@ -526,6 +526,11 @@ class _Builder:
             if values
             else {}
         )
+        # A step's note ("Walk", "Strides", "Uphill") shows on the watch with the step, and
+        # reads back with it (domain.workout.from_garmin).
+        note = step.get("note")
+        if isinstance(note, str) and note.strip():
+            target_values["description"] = note.strip()[:workout_rules.NOTE_MAX].strip()
         return gw.ExecutableStep(
             stepOrder=self._next_order(),
             stepType={

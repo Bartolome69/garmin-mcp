@@ -144,6 +144,20 @@ q = [x for x in extras(result) if x.get("question")]
 check("started from Friday's workout on a day with its own session: asked, plan unchanged",
       len(q) == 1 and {o["schedule"] for o in q[0]["question"]} == {"601", "602"}
       and row(result, 601)["status"] == "today" and row(result, 602)["status"] == "ahead", str(q))
+
+# Bart's week (Nov 29): "Full body (runner) v4" on Monday and Saturday, Monday's
+# missed, Saturday's done from the watch (45 min against ~27). It asked which.
+S_MON = Planned(MON, "s-mon", "strength", seconds=1620, title="Full body (runner) v4")
+S_SAT = Planned(SAT, "s-sat", "strength", seconds=1620, title="Full body (runner) v4")
+lift = Actual(SAT, "Full body (runner) v4", "strength", seconds=2749, activity_id=88)
+r = match_v2([S_MON, S_SAT], [lift], SUN)
+check("one workout planned Monday and Saturday, done Saturday: Saturday's, no question",
+      not r.questions and [(d["name"], d["reason"]) for d in r.done] == [("s-sat", "same_day")]
+      and [m["name"] for m in r.missed] == ["s-mon"], str((r.questions, r.done, r.missed)))
+r = match_v2([S_MON, Planned(SAT, "s-sat", "strength", seconds=1620, title="Core 20")], [lift], SUN)
+check("but Monday's workout done on a day with a different one of its own: still asked",
+      len(r.questions) == 1 and {o["schedule"] for o in r.questions[0]["options"]} == {"s-mon", "s-sat"},
+      str(r.questions))
 from garmin_mcp import app  # noqa: E402
 from garmin_mcp import server  # noqa: E402
 

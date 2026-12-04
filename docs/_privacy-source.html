@@ -491,7 +491,9 @@
         you if you connect again, for a Monday email on your training week (your
         last week, the week ahead and a link to ask Daash about it), for one
         email when your first activity arrives from Garmin, for one on how to
-        finish if your app doesn&rsquo;t finish connecting after you approve, and for the
+        finish if your app doesn&rsquo;t finish connecting after you approve, for up to four short
+        welcome emails in your first weeks (the first within the hour, the last about three weeks in,
+        each only if it&rsquo;s relevant to how you&rsquo;ve used Daash), and for the
         odd update email. Any of them stops with one click. If the address already has a Daash account, Daash
         emails it a 6-digit code first, so nobody can join someone else&rsquo;s
         account by typing their address. The code is kept only as a scrambled
@@ -563,7 +565,7 @@
         note was shown, when a plan or workout card was sent to the chat and
         whether it then drew (the app it drew in, how long it took, and any
         error the card hit, never what it showed; a card that opened, or was still waiting for its
-        answer, is counted with no one&rsquo;s name or address on it), when a Monday, first-activity or finish-connecting email was sent and when its link to ask
+        answer, is counted with no one&rsquo;s name or address on it), when a Monday, first-activity, welcome or finish-connecting email was sent and when its link to ask
         Daash was clicked (which app and which week, nothing else), how many
         past activities were added from a CSV (with no one&rsquo;s name on it), when someone
         unsubscribed from update emails, and when
@@ -571,7 +573,10 @@
         need connecting again. If you answer the optional &ldquo;How did you
         hear about Daash?&rdquo; when you allow a connection, your choice is
         recorded too, with the few words you type if you choose
-        &ldquo;Somewhere else&rdquo;. Each carries a few yes-or-no flags, the app you
+        &ldquo;Somewhere else&rdquo;. If you choose an AI assistant, you can also say, in a
+        few words, what you asked it; that is optional, kept with your answer and sent to
+        PostHog, with any email address or phone number in it removed first, and is
+        deleted when you disconnect. Each carries a few yes-or-no flags, the app you
         connected from (such as Claude or ChatGPT) and a masked form of your
         email address (its first letter and domain), with your full address kept
         once on your PostHog profile and not on each record, so I

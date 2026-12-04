@@ -2,7 +2,7 @@
 
 A deliberate, temporary exception to "the app makes no model calls" (APP.md),
 for the people listed in CHAT_PILOT_USER_IDS only (Bart), to see whether a
-chat view is worth having before any Plus or iPhone work. Off for everyone
+chat view is worth having before any iPhone work. Off for everyone
 else: no Chat tab, and every chat route answers the same 404 an unknown app
 route does. With the variable unset it is off for everyone.
 
@@ -45,8 +45,13 @@ from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
+from . import clock
+from . import coach_review, crews, reply_guard
 from . import server as server_mod
 from . import store
+from .domain import plan_frame
+from .domain import workout as workout_rules
+from .formatting import parse_date
 from .server import mcp
 
 try:  # mcp >= 2.2 ships httpx2; older installs have httpx (as google_oauth.py does)
@@ -187,13 +192,33 @@ def _track(event: str, properties: Mapping[str, Any] | None = None) -> None:
 # Reads run as the model asks. Writes are proposed and wait for Confirm.
 
 READS = ("get_plan", "get_session", "get_activities", "get_activity_details", "get_readiness", "get_sleep_data",
-         "get_daily_summary", "get_workout", "list_workouts", "find_exercises", "get_fitness")
+         "get_daily_summary", "get_workout", "list_workouts", "find_exercises", "get_fitness",
+         # Nov 28: how fitness and recovery have moved, weekly volume, heart rate through a day, shoes.
+         "get_fitness_trends", "get_recovery_trends", "get_progress", "get_heart_rate", "get_shoes",
+         # Nov 29: the crew's week.
+         "get_crew")
 WRITES = ("create_workout", "create_strength_workout", "update_workout", "schedule_workout", "unschedule_workout",
-          "delete_workout", "create_plan", "remove_plan", "move_session", "count_run")
+          "delete_workout", "create_plan", "remove_plan", "move_session", "count_run",
+          # Nov 29: starting, joining, changing and leaving a crew, through the same Confirm card.
+          "join_crew", "update_crew", "leave_crew")
 # The two writes that already ask first in MCP: a call without confirm only reads back what would go.
 PREVIEWED = ("delete_workout", "remove_plan")
+# Writes whose confirm is the person's yes in MCP but reads nothing back (leave_crew answers an
+# error without it): here the card's Confirm is that yes, so the model never passes it and the
+# stored call carries it (crew_confirm).
+CARD_CONFIRMS = ("update_crew", "leave_crew")
+CREW_TOOLS = ("get_crew", "join_crew", "update_crew", "leave_crew")
+CREW_WRITES = ("join_crew", "update_crew", "leave_crew")
 WRITE_NOTE = (" In this app nothing changes when you call this: the user sees a card with what it will do and "
               "taps Confirm, so describe it as proposed, not done.")
+# A run made here is shown step by step, exactly as the watch gets it, and the app sends it:
+# so its steps are structured and whole before the card is made (domain/workout.py).
+WORKOUT_NOTE = (" For a run, every warm-up, cool-down and run step carries \"pace\" (min:sec per km) or \"hr\", or says "
+                "\"open\": true when it is run by feel; recoveries need none. A step's \"note\" (\"Walk\", \"Strides\", "
+                "\"Uphill\") shows on the watch.")
+OPEN_HINT = ('Give each run step "pace" (min:sec per km) or "hr", or "open": true when it is run by feel. '
+             "Then call create_workout again with the whole workout.")
+CONFIRM_NOTE = " Leave out confirm: the card's Confirm is the user's yes."
 EXTRA_TOOLS = {
     "move_session": {
         "description": "Move a planned session to another day (unschedule then schedule, as the plan's "
@@ -219,6 +244,9 @@ TOOL_LABELS = {
     "get_activity_details": "Looking at the run", "get_readiness": "Checking readiness",
     "get_sleep_data": "Checking sleep", "get_daily_summary": "Checking your days", "get_workout": "Reading the workout",
     "list_workouts": "Reading your workouts", "find_exercises": "Finding exercises", "get_fitness": "Checking fitness",
+    "get_fitness_trends": "Looking at fitness over time", "get_recovery_trends": "Looking at recovery over time",
+    "get_progress": "Looking at your weeks", "get_heart_rate": "Checking heart rate", "get_shoes": "Checking your shoes",
+    "get_crew": "Looking at your crew",
 }
 
 
@@ -229,6 +257,22 @@ def _match_on(user_token: str | None) -> bool:
         return bool(matching.enabled(user_token))
     except Exception:  # noqa: BLE001 - no matching, no count_run
         return False
+
+
+def _crews_on() -> bool:
+    """Whether crews exist where this is answered (the hosted server): no crew tools without them."""
+    try:
+        return crews.available()
+    except Exception:  # noqa: BLE001 - no crews, no crew tools
+        return False
+
+
+def _offered(name: str, user_token: str | None) -> bool:
+    if name == "count_run":
+        return _match_on(user_token)
+    if name in CREW_TOOLS:
+        return _crews_on()
+    return True
 
 
 def _clean_schema(schema: Any) -> Any:
@@ -245,18 +289,19 @@ def tool_specs(user_token: str | None) -> list[dict[str, Any]]:
     names = set(READS) | set(WRITES)
     out = []
     for tool in mcp._tool_manager.list_tools():
-        if tool.name not in names:
+        if tool.name not in names or not _offered(tool.name, user_token):
             continue
         params = _clean_schema(dict(tool.parameters or {"type": "object", "properties": {}}))
-        if tool.name in PREVIEWED:
+        if tool.name in PREVIEWED or tool.name in CARD_CONFIRMS:
             # Confirm is the card's job here: the model never passes it.
             params["properties"] = {k: v for k, v in (params.get("properties") or {}).items() if k != "confirm"}
             params["required"] = [r for r in params.get("required") or [] if r != "confirm"]
-        description = (tool.description or "").strip()
-        out.append({"name": tool.name, "description": description + (WRITE_NOTE if tool.name in WRITES else ""),
-                    "parameters": params})
+        description = (tool.description or "").strip() + (WORKOUT_NOTE if tool.name == "create_workout" else "")
+        description += WRITE_NOTE if tool.name in WRITES else ""
+        description += CONFIRM_NOTE if tool.name in CARD_CONFIRMS else ""
+        out.append({"name": tool.name, "description": description, "parameters": params})
     for name, spec in EXTRA_TOOLS.items():
-        if name == "count_run" and not _match_on(user_token):
+        if not _offered(name, user_token):
             continue
         out.append({"name": name, "description": spec["description"] + WRITE_NOTE, "parameters": spec["parameters"]})
     return out
@@ -279,12 +324,199 @@ def _check_args(name: str, args: Mapping[str, Any]) -> str | None:
         inspect.signature(fn).bind(**args)
     except TypeError as exc:
         return f"Those arguments don't fit {name}: {exc}."
+    if name in WRITES and name in CREW_TOOLS:
+        try:
+            return _crew_problem(name, args, crews.mine())
+        except crews.CrewError as exc:
+            return str(exc)
+    return None
+
+
+CREW_OWNER_ONLY = ("crew_name", "club_run_day", "club_run_time", "club_run_km", "club_run_place", "remove_member",
+                   "group_link")
+CREW_CHANGES = ("your_name", "usual_times", "goes_to_club_run") + CREW_OWNER_ONLY
+
+
+def _crew_problem(name: str, args: Mapping[str, Any], mine: Mapping[str, Any] | None) -> str | None:
+    """Why a crew change can't be proposed as asked, said to the model before any card (Nov 29),
+    so a card only ever says what Confirm will do. crews.py's own checks still run on Confirm."""
+    # The same cleaning the change does, so a bad time or club run is said now rather than on Confirm.
+    crews._clean_times(args.get("usual_times"))
+    if not (name == "update_crew" and str(args.get("club_run_day") or "").strip().lower() == "none"):
+        crews._clean_club(args.get("club_run_day"), args.get("club_run_time"), args.get("club_run_km"),
+                          args.get("club_run_place"))
+    too_long = _crew_name_problem(args)
+    if name == "join_crew":
+        if mine:
+            return (f"The user is already in {mine['name']}, and a person is in one crew at a time: update_crew "
+                    "changes their details there, and leave_crew comes first to join or start another.")
+        code = str(args.get("code") or "").strip()
+        if not code and not (args.get("start_new_crew") or args.get("crew_name")):
+            return "join_crew needs the invite code a friend sent, or start_new_crew true to start a crew."
+        if not str(args.get("your_name") or "").strip():
+            return "join_crew needs the name the crew will call the user (your_name). Ask them."
+        if too_long:
+            return too_long
+        if code:
+            # The crew the code names, looked up now, so a card never offers a join that can't happen.
+            crew = crews.find(code, args.get("your_name"))
+            if crew is None:
+                return f"No crew has the code {crews._clean_code(code)}. Ask the user to check it with whoever sent it."
+            if crew["full"]:
+                return f"{crew['name']} is full: a crew has up to {crews.MAX_MEMBERS} people."
+            if crew["name_taken"]:
+                return (f"Someone in {crew['name']} is already called "
+                        f"{_crew_text(args['your_name'], crews.MEMBER_NAME_MAX)}. "
+                        "Ask the user for another name, such as with an initial.")
+        return None
+    if too_long:
+        return too_long
+    if not mine:
+        return "The user isn't in a crew. join_crew joins one with a friend's code, or starts one."
+    if name == "leave_crew":
+        return None
+    changes = [k for k in CREW_CHANGES if args.get(k) is not None]
+    if not changes:
+        return "update_crew needs something to change: pass only what changes."
+    if args.get("group_link") is not None:
+        if str(args["group_link"]).strip().lower() not in ("on", "new", "off"):
+            return 'group_link is "on", "new" or "off".'
+        if len(changes) > 1:
+            # update_crew changes only the page when it's given: the card would say more than happens.
+            return "Change the crew's page (group_link) in a call of its own, then the other details in another."
+    if not mine.get("you_started_it") and set(CREW_OWNER_ONLY) & set(changes):
+        return ("Only whoever started the crew can rename it, set its club run, remove someone or change its page. "
+                "The user can change their own name, usual times and whether they go to the club run.")
+    return None
+
+
+def _crew_text(value: Any, limit: int) -> str:
+    """A name as the crew will keep it (crews._clean_name): spaces collapsed, cut to its limit."""
+    try:
+        return crews._clean_name(value, "", limit)
+    except crews.CrewError:
+        return ""
+
+
+def _crew_name_problem(args: Mapping[str, Any]) -> str | None:
+    """A name longer than the crew keeps: asked for again rather than cut short after Confirm."""
+    for key, limit, what in (("crew_name", crews.CREW_NAME_MAX, "A crew's name"),
+                             ("your_name", crews.MEMBER_NAME_MAX, "The name the crew calls the user")):
+        value = args.get(key)
+        if value is not None and len(re.sub(r"\s+", " ", str(value)).strip()) > limit:
+            return f"{what} is up to {limit} characters. Ask the user for a shorter one."
+    return None
+
+
+def crew_confirm(name: str, args: Mapping[str, Any]) -> dict[str, Any]:
+    """The stored call for a crew change: the model's arguments as the change will read them, with
+    the confirm the card stands for."""
+    out = {k: v for k, v in args.items() if k != "confirm"}
+    if name == "join_crew" and "code" in out and not str(out.get("code") or "").strip():
+        # A blank code is no code: server.join_crew would try it as one ("DC-") while the card says start.
+        out.pop("code")
+    if name == "leave_crew" or (name == "update_crew"
+                                and str(out.get("group_link") or "").strip().lower() in ("on", "new")):
+        out["confirm"] = True
+    return out
+
+
+# The crew a stored change was proposed for travels with it and is checked again on Confirm:
+# a card can wait up to a day, and the person may have left, joined or changed crews meanwhile.
+CREW_PIN = "_crew"
+
+
+def crew_pin(name: str, args: Mapping[str, Any], mine: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The stored call with the crew it was proposed for, and what its card said about that crew."""
+    pin: dict[str, Any] = {"in": mine.get("crew_id") if mine else None, "name": mine.get("name") if mine else None}
+    if name == "leave_crew" and mine:
+        pin["alone"] = mine.get("members", 0) <= 1
+        pin["owner"] = bool(mine.get("you_started_it"))
+    if name == "join_crew" and str(args.get("code") or "").strip():
+        crew = crews.find(args["code"])
+        pin["to"] = crew["crew_id"] if crew else None
+    return {**args, CREW_PIN: pin}
+
+
+def crew_still(name: str, pin: Any, args: Mapping[str, Any], now: Mapping[str, Any] | None) -> str | None:
+    """Why a crew card can't run as it said, now that Confirm is tapped, or None."""
+    if not isinstance(pin, Mapping):
+        return "That card is out of date. Ask again."
+    was, now_in = pin.get("in"), (now or {}).get("crew_id")
+    if was != now_in:
+        if was is None:
+            return f"That card was for joining a crew, and you're now in “{now['name']}”. Ask again."
+        if now is None:
+            return f"That card was for “{pin.get('name')}”, and you're not in a crew now. Ask again."
+        return f"That card was for “{pin.get('name')}”; you're now in “{now['name']}”. Ask again."
+    if name == "leave_crew" and (pin.get("alone") != ((now or {}).get("members", 0) <= 1)
+                                 or pin.get("owner") != bool((now or {}).get("you_started_it"))):
+        return f"Who's in “{now['name']}” has changed since that card, so leaving does something else now. Ask again."
+    if name == "join_crew" and "to" in pin:
+        crew = crews.find(args.get("code"))
+        if crew is None or crew["crew_id"] != pin["to"]:
+            return "The crew with that code has changed since the card. Ask again."
     return None
 
 
 # Keys only the cards and the app draw from: never worth a model's tokens.
 UI_KEYS = {"shape", "segments", "credit", "app_url", "app_card", "card", "chart", "structuredContent", "view",
-           "ask", "units_note", "_meta", "share_url"}
+           "ask", "units_note", "_meta", "share_url",
+           # Nov 28: the app link (it signs the person in) and the card's seen-beacon are never the model's.
+           "app", "_card"}
+# get_plan's answer as the model sees it (Nov 28): what the plan is for first, the weeks last, so a
+# long answer cut short loses far-off sessions rather than the goal, the races and their targets.
+PLAN_FIRST = ("current_plan", "races", "this_week", "phases", "starts", "ends", "sessions_total", "completed",
+              "missed", "remaining", "next_session", "checks", "situation", "how_to_adapt", "source", "note")
+PLAN_DROP = ("for_the_assistant", "about_checks", "review", "as_of")
+
+
+# get_crew's answer as the model sees it (Nov 29): kept by name rather than stripped, so nothing new
+# in the card (a by-hand runner's sign-in id, the card's own note, a link) reaches the model unseen.
+# The invite code and the crew's page are kept: they're how the person invites friends.
+CREW_NOTE = ("The user's crew this week: friends who see each other's easy and long runs (day, distance, "
+             "time of day); hard sessions show only as \"hard\", never pace or anything else. Answer in words: who "
+             "runs which day and the runs that line up (together: easy or long runs on the same day at a time they "
+             "share). A member's runs are as of their updated_on. Don't suggest moving anyone's run to make a match "
+             "unless asked; the club run is a fixture, not a match. crew.code is how a friend on Daash joins, and "
+             "crew.page_url (when there) the page friends without Garmin join from: give them when asked how to "
+             "invite someone. group_message is the week ready to paste into the group chat. Never share a "
+             "member's details outside the crew.")
+CREW_KEEP = ("name", "members", "you_started_it", "code", "page_url")
+CREW_CELL = ("kind", "km", "when", "done")
+
+
+def _crew_view(result: Mapping[str, Any]) -> dict[str, Any]:
+    crew = result.get("crew") if isinstance(result.get("crew"), Mapping) else {}
+    week = result.get("week") if isinstance(result.get("week"), Mapping) else {}
+    try:
+        monday = date.fromisoformat(str(week.get("starts"))[:10])
+    except ValueError:
+        monday = None
+    members = []
+    for m in result.get("members") or []:
+        if not isinstance(m, Mapping):
+            continue
+        runs = {}
+        for i, cell in enumerate(m.get("days") or []):
+            kept = [{k: r[k] for k in CREW_CELL if k in r} for r in cell or [] if isinstance(r, Mapping)]
+            if kept:
+                runs[(monday + timedelta(days=i)).isoformat() if monday else str(i)] = kept
+        members.append({"name": m.get("name"), "you": m.get("you") or None, "by_hand": m.get("by_hand") or None,
+                        "usual_times": m.get("times"), "goes_to_club_run": m.get("club"),
+                        "updated_on": m.get("updated_on"), "runs": runs})
+    club = result.get("club_run") if isinstance(result.get("club_run"), Mapping) else None
+    return {
+        "note": CREW_NOTE,
+        "crew": {k: crew[k] for k in CREW_KEEP if k in crew},
+        "week": {k: week[k] for k in ("starts", "ends") if k in week}, "today": result.get("today"),
+        "club_run": {k: club[k] for k in ("day_name", "time", "km", "place") if k in club} if club else None,
+        "together": [{k: t[k] for k in ("date", "kind", "who", "you_in", "km_lo", "km_hi", "when") if k in t}
+                     for t in result.get("together") or [] if isinstance(t, Mapping)],
+        "members": members,
+        # Last, so an answer cut short loses the ready-made message before anyone's week.
+        "group_message": result.get("group_message"),
+    }
 
 
 def _strip(value: Any, depth: int = 0) -> Any:
@@ -301,9 +533,17 @@ def _compact(name: str, result: Any, limit: int, today: date) -> str:
     if name == "get_plan" and isinstance(result, dict) and isinstance(result.get("weeks"), list):
         monday = today - timedelta(days=today.weekday())
         keep_from, keep_to = (monday - timedelta(days=7)).isoformat(), (monday + timedelta(days=21)).isoformat()
-        result = {**result, "weeks": [w for w in result["weeks"] if keep_from <= str(w.get("starts") or "") <= keep_to],
-                  "weeks_shown": "last week to three weeks ahead; ask with a label for others"}
-        result.pop("review", None)
+        plan = {k: result[k] for k in PLAN_FIRST if k in result}
+        # The card's "completion_percent" is done out of the sessions due so far, not of the whole plan.
+        if result.get("completion_percent") is not None:
+            plan["done_percent_of_sessions_due_so_far"] = result["completion_percent"]
+        plan.update({k: v for k, v in result.items() if k not in plan and k not in PLAN_DROP
+                     and k not in ("weeks", "completion_percent")})
+        plan["weeks"] = [w for w in result["weeks"] if keep_from <= str(w.get("starts") or "") <= keep_to]
+        plan["weeks_shown"] = "last week to three weeks ahead; ask with a label for others"
+        result = plan
+    if name == "get_crew" and isinstance(result, Mapping) and not result.get("error"):
+        result = _crew_view(result)
     text = json.dumps(_strip(result), separators=(",", ":"), default=str)
     if len(text) > limit:
         text = text[:limit] + '..."(cut short: ask for a narrower range if more is needed)"'
@@ -314,7 +554,8 @@ def _compact(name: str, result: Any, limit: int, today: date) -> str:
 # Worked out by rule from the stored call, not by the model, so the card says what will run.
 
 def _today() -> date:
-    return datetime.now(LONDON).date()
+    """The runner's today: the phone's date when it sent one, else their own clock (clock.py)."""
+    return clock.phone_today()
 
 
 def _day_text(value: Any) -> str:
@@ -380,6 +621,91 @@ async def _workout_name(workout_id: Any) -> str:
         else f"workout {workout_id}"
 
 
+# -- a workout the Coach proposes, as the app shows and sends it -----------------------------------------
+
+def _running(args: Mapping[str, Any]) -> bool:
+    return str(args.get("sport") or "running").strip().lower() == "running"
+
+
+def _as_workout(args: Mapping[str, Any]) -> dict[str, Any]:
+    """create_workout's arguments as daash.workout.v1, read the way the builder reads them.
+
+    A warm-up or cool-down with no target is by feel, as the tool's own description says they
+    usually are. A run step with none is not guessed at: it goes back to be completed.
+    """
+    from . import tools_v2, workouts
+
+    def norm(items: Any) -> list[Any]:
+        out: list[Any] = []
+        for st in items if isinstance(items, list) else []:
+            if not isinstance(st, Mapping):
+                out.append(st)
+                continue
+            st = workouts.common_step_keys(st) if tools_v2.on() else dict(st)
+            st["type"] = str(st.get("type") or "interval").strip().lower()
+            if st["type"] == "repeat":
+                st["steps"] = norm(st.get("steps"))
+                if isinstance(st.get("times"), float) and st["times"].is_integer():
+                    st["times"] = int(st["times"])
+            elif st["type"] in ("warmup", "cooldown") and all(st.get(k) is None for k in ("pace", "hr", "power")):
+                st["open"] = True
+            out.append(st)
+        return out
+
+    out: dict[str, Any] = {"schema": workout_rules.SCHEMA, "name": str(args.get("name") or "").strip() or "Workout",
+                           "sport": "running", "steps": norm(args.get("steps"))}
+    if isinstance(args.get("description"), str) and args["description"].strip():
+        out["description"] = args["description"].strip()
+    return out
+
+
+async def checked_workout(args: Mapping[str, Any]) -> dict[str, Any]:
+    """A proposed run, checked whole: {"workout", "date", "args"} to show and store, or {"error"} for the model.
+
+    The steps are structured data from the model, never prose read by the app. A zone ("z2")
+    becomes the runner's own bpm; then every step must have a length and every run step a
+    target or an explicit by feel. With a problem open no card is made: the model is told
+    exactly what to set ("Set a pace for rep 3.") and calls again.
+    """
+    made = _as_workout(args)
+    try:
+        made["steps"] = await server_mod._in_zones(made["steps"], "running")
+    except Exception as exc:  # noqa: BLE001 - a zone that can't be read stays a zone; the server reads it again as it writes
+        log.info("chat workout: zones not read (%s)", type(exc).__name__)
+    problems = workout_rules.validate(made, strict=True)
+    if problems:
+        said = " ".join(dict.fromkeys(p["message"] for p in problems[:6]))
+        return {"error": f"This workout can't be sent yet. {said} {OPEN_HINT}"}
+    got = workout_rules.received(made)
+    when = None
+    if args.get("date"):
+        try:
+            when = parse_date(str(args["date"]), default_today=False)
+        except Exception:  # noqa: BLE001 - a date the tool itself will refuse is no date on the card
+            when = None
+    return {"workout": got, "date": when,
+            "args": {**args, "name": got["name"], "steps": got["steps"], "sport": "running"}}
+
+
+def _card_workout(row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """A pending create_workout's workout and date, from the call as it was stored."""
+    args = row.get("args") or {}
+    if row.get("tool") != "create_workout" or not isinstance(args, Mapping) or not _running(args):
+        return None
+    made = {"schema": workout_rules.SCHEMA, "name": str(args.get("name") or ""), "sport": "running", "steps": args.get("steps")}
+    if isinstance(args.get("description"), str) and args["description"].strip():
+        made["description"] = args["description"].strip()
+    if workout_rules.validate(made, strict=True):
+        return None      # proposed before workouts were checked: its card stays words only
+    when = None
+    if args.get("date"):
+        try:
+            when = parse_date(str(args["date"]), default_today=False)
+        except Exception:  # noqa: BLE001
+            when = None
+    return {"workout": workout_rules.received(made), "date": when}
+
+
 async def summarise(name: str, args: Mapping[str, Any], plan: Mapping[str, Any] | None,
                     preview: Mapping[str, Any] | None = None) -> str:
     """What a proposed change will do, in a sentence a runner can check before tapping Confirm."""
@@ -421,12 +747,102 @@ async def summarise(name: str, args: Mapping[str, Any], plan: Mapping[str, Any] 
         span = f" from {_day_text(dates[0])} to {_day_text(dates[-1])}" if dates else ""
         return (f"Put a {len(sessions)}-session plan on your Garmin calendar{span}: {args.get('goal', 'training block')}. "
                 "Every session goes to your watch.")
+    if name in ("join_crew", "update_crew", "leave_crew"):
+        return crew_summary(name, args, crews.mine())
     if name == "count_run":
         target = _plan_session(plan, None, args.get("schedule_id")) if args.get("schedule_id") else None
         what = {"session": f"count as {_named(target)}", "extra": "count as an extra run",
                 "undo": "go back to how Daash matched it"}.get(str(args.get("action")), "change how it counts")
         return f"Make your run {args.get('activity_id')} {what}."
     return f"Run {name}."
+
+
+CREW_SEES = (" Your crew sees the name you give, your usual running times and the day and distance of your easy and "
+             "long runs for the next two weeks; hard sessions show only as “hard”. Nothing else from Garmin is shared.")
+PAGE_SEES = ("Anyone with its link can see members' first names, the days they run this week and next, the time of day "
+             "and easy, long or hard, never pace or anything else.")
+
+
+def _times_text(times: Any) -> str | None:
+    try:
+        codes = crews._clean_times(times)
+    except crews.CrewError:
+        return None
+    return " and ".join(crews._TIME_WORDS[c] for c in codes) if codes else None
+
+
+def _club_text(args: Mapping[str, Any]) -> str | None:
+    try:
+        club = crews._clean_club(args.get("club_run_day"), args.get("club_run_time"), args.get("club_run_km"),
+                                 args.get("club_run_place"))
+    except crews.CrewError:
+        return None
+    if not club:
+        return None
+    bits = [f"every {crews._DAY_NAMES[crews.DAYS.index(club['day'])]}" + (f" at {club['time']}" if club.get("time") else "")]
+    bits += [f"{crews._fmt_km(club['km'])} km"] if club.get("km") else []
+    bits += [f"from {club['place']}"] if club.get("place") else []
+    return ", ".join(bits)
+
+
+def crew_summary(name: str, args: Mapping[str, Any], mine: Mapping[str, Any] | None) -> str:
+    """What a crew change will do (Nov 29): start a crew called X, join with code Y, change this, leave."""
+    called = mine.get("name") if mine else None
+    if name == "join_crew":
+        you = _crew_text(args.get("your_name"), crews.MEMBER_NAME_MAX)
+        times, club = _times_text(args.get("usual_times")), _club_text(args)
+        code = str(args.get("code") or "").strip()
+        if code:
+            # As crews.join reads it ("dc 7q4m" is DC-7Q4M), naming the crew the code is for.
+            try:
+                crew = crews.find(code)
+            except Exception:  # noqa: BLE001 - no crews here: the code alone still says it
+                crew = None
+            said = (f"Join “{crew['name']}” ({crew['code']}), where you'll be “{you}”." if crew else
+                    f"Join the crew with the code {crews._clean_code(code)}, where you'll be “{you}”.")
+        else:
+            crew_name = (_crew_text(args.get("crew_name"), crews.CREW_NAME_MAX)
+                         or _crew_text(f"{you}'s crew", crews.CREW_NAME_MAX))
+            said = f"Start a new crew called “{crew_name}”, with you in it as “{you}”."
+            said += f" Its club run: {club}." if club else ""
+            said += " You get a code to share with friends so they can join."
+        said += f" Your usual running times: {times}." if times else ""
+        if args.get("goes_to_club_run") is not None:
+            said += " You go to the club run." if args["goes_to_club_run"] else " You don't go to the club run."
+        return said + CREW_SEES
+    if name == "leave_crew":
+        said = (f"Leave {f'“{called}”' if called else 'your crew'}. The crew stops seeing your runs at once and what it "
+                "kept of them is deleted.")
+        if mine and mine.get("members", 0) <= 1:
+            said += " You're the only one in it, so the crew is deleted too."
+        elif mine and mine.get("you_started_it"):
+            said += " You started it, so the next person who joined takes it over."
+        return said
+    link = str(args.get("group_link") or "").strip().lower()
+    where = f"“{called}”" if called else "your crew"
+    if link == "on":
+        return f"Turn on a web page of {where}'s week for the group. {PAGE_SEES}"
+    if link == "new":
+        return f"Give {where}'s page a new link; the old link stops working. {PAGE_SEES}"
+    if link == "off":
+        return f"Turn off {where}'s page. Its link stops working."
+    parts = []
+    if args.get("your_name") is not None:
+        parts.append(f"call you “{_crew_text(args['your_name'], crews.MEMBER_NAME_MAX)}” in the crew")
+    if args.get("usual_times") is not None:
+        parts.append(f"set your usual running times to {_times_text(args['usual_times']) or 'none'}")
+    if args.get("goes_to_club_run") is not None:
+        parts.append("say you go to the club run" if args["goes_to_club_run"] else "say you don't go to the club run")
+    if args.get("crew_name") is not None:
+        parts.append(f"rename the crew to “{_crew_text(args['crew_name'], crews.CREW_NAME_MAX)}”")
+    if str(args.get("club_run_day") or "").strip().lower() == "none":
+        parts.append("drop the club run")
+    elif _club_text(args):
+        parts.append(f"set the club run to {_club_text(args)}")
+    if args.get("remove_member") is not None:
+        parts.append(f"take {str(args['remove_member']).strip()} out of the crew (their runs stop showing)")
+    said = "; ".join(parts) or "change nothing"
+    return f"In {where}: {said[:1].upper()}{said[1:]}."
 
 
 # -- providers -------------------------------------------------------------------
@@ -489,10 +905,12 @@ class Anthropic:
     async def call(self, client: Any, on_text) -> Call:
         body: dict[str, Any] = {
             "model": self.cfg["model"], "max_tokens": self.cfg["max_output_tokens"], "stream": True,
-            "system": self.system, "messages": self.messages, "tools": self.tools,
+            "system": self.system, "messages": self.messages,
             # The tools and system prompt are the same on every call of a turn: cached after the first.
             "cache_control": {"type": "ephemeral"},
         }
+        if self.tools:   # none for a one-off line (complete()): left out rather than sent empty
+            body["tools"] = self.tools
         if self.cfg.get("effort"):
             body["output_config"] = {"effort": self.cfg["effort"]}
         headers = {"x-api-key": self.cfg["api_key"], "anthropic-version": "2026-10-21",
@@ -569,8 +987,10 @@ class OpenAICompatible:
             [{"role": m["role"], "content": m["text"]} for m in history]
 
     async def call(self, client: Any, on_text) -> Call:
-        body: dict[str, Any] = {"model": self.cfg["model"], "messages": self.messages, "tools": self.tools,
+        body: dict[str, Any] = {"model": self.cfg["model"], "messages": self.messages,
                                 "stream": True, "stream_options": {"include_usage": True}}
+        if self.tools:   # OpenAI refuses an empty tools array
+            body["tools"] = self.tools
         body["max_tokens" if self.cfg["provider"] == "gemini" else "max_completion_tokens"] = self.cfg["max_output_tokens"]
         headers = {"authorization": f"Bearer {self.cfg['api_key']}", "content-type": "application/json"}
         out, calls = Call(), {}
@@ -629,6 +1049,23 @@ def make_provider(cfg: Mapping[str, Any], system: str, tools: list[dict[str, Any
     return cls(cfg, system, tools, history)
 
 
+async def complete(cfg: Mapping[str, Any], system: str, user: str, max_tokens: int = 160,
+                   timeout_s: float = 8.0) -> tuple[str, Call]:
+    """One short answer with no tools and no history: (text, the call's usage).
+
+    For the app's Coach lines (coach_lines.py), which explain a screen the
+    engines already built. The same provider, model and key as the chat.
+    """
+    provider = make_provider({**cfg, "max_output_tokens": max_tokens}, system, [], [{"role": "user", "text": user}])
+
+    async def quiet(_chunk: str) -> None:
+        return None
+
+    async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s, connect=5.0)) as client:
+        call = await provider.call(client, quiet)
+    return call.text, call
+
+
 def estimate_cost(cfg: Mapping[str, Any], input_tokens: int, output_tokens: int, cache_read: int = 0,
                   cache_write: int = 0) -> float | None:
     """US dollars, from list prices: cached input read at a tenth, written at 1.25x."""
@@ -641,28 +1078,32 @@ def estimate_cost(cfg: Mapping[str, Any], input_tokens: int, output_tokens: int,
 
 # -- the system prompt ------------------------------------------------------------
 
-PROMPT = """You are the training companion inside the Daash app, talking with one runner about their Garmin training.
-Today is {today} (Europe/London). Dates for tools are YYYY-MM-DD.
+PROMPT = """You are Coach, the training companion inside the Daash app, talking with one runner about their Garmin training.
+Today is {today}{zone}. Dates for tools are YYYY-MM-DD.
 
 How to answer:
 - Short: two to five sentences or a few short lines. Plain words, no exclamation marks, no emoji, no headings.
+- Lead with the reason: what the data shows. End with the choice the runner has. Never open with "Your call" or any verdict before the reason.
 - Use the tools for any figure, date or plan detail. Never make up numbers. Prefer one well-chosen call over many.
 - Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
-- Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. Never say it's done.
+- Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. A write tool's answer here is always "proposed": say proposed and that it waits for their Confirm. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If you are not sure whether something changed, say so once, briefly, at the end.
 - One change per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. Something that needs an id from an earlier change waits until that change is confirmed.
+- The plan's goal, block, races (with their targets) and Garmin's fitness markers are below. Use them before saying something isn't known. A session named like a race or a test (a "Half check", a "Tune-up half") is one of the plan's races or milestones: its target, if it has one, is listed with it. "Sessions so far" counts what's done against what was due, not the whole plan.
+- A run you propose with create_workout is shown step by step, exactly as it goes to the watch. Give every warm-up, cool-down and run step a "pace" or "hr", or "open": true when it is run by feel. Recoveries need none.
+- The crew: a few friends who see each other's easy and long runs (day, distance, time of day; hard sessions only as "hard"). get_crew shows who's running when and the runs that line up. join_crew starts or joins one, update_crew changes it, leave_crew leaves it, each as a proposed change. Before a start or a join, say what the crew will see and ask for anything missing (the name to go by, a friend's code).
 - No medical or injury advice. If they mention pain, injury or illness, suggest easing off and checking with a physio or doctor, and don't prescribe training through it.
 
 What Daash can see right now (tools have the latest):
 {context}"""
 
 
-def _plan_lines(plan: Any, today: date) -> list[str]:
+def _plan_lines(plan: Any, today: date, frame: Any = None) -> list[str]:
     if not isinstance(plan, Mapping) or plan.get("error"):
         return ["Plan: couldn't be read just now."]
     if plan.get("source") in ("log", "none", "waiting") or not plan.get("weeks"):
         return ["Plan: nothing planned on the Garmin calendar."]
     monday = today - timedelta(days=today.weekday())
-    lines = []
+    lines = _plan_head(plan, monday, frame)
     for label, start in (("This week", monday), ("Next week", monday + timedelta(days=7))):
         week = next((w for w in plan["weeks"] if w.get("starts") == start.isoformat()), None)
         if not week:
@@ -677,10 +1118,135 @@ def _plan_lines(plan: Any, today: date) -> list[str]:
         head += f", {week['planned_km']:g} km planned" if week.get("planned_km") else ""
         head += f", {week['run_km']:g} km run so far)" if week.get("run_km") is not None else ")"
         lines.append(head + ":\n  " + ("\n  ".join(rows) if rows else "nothing planned"))
-    goal = next((r for r in plan.get("races") or [] if isinstance(r, Mapping)), None)
-    if goal and goal.get("name"):
-        lines.append(f"Next race: {goal.get('name')} on {str(goal.get('date', ''))[:10]}.")
+    lines += _race_lines(plan, today) + _check_lines(plan, today)
     return lines or ["Plan: nothing planned this week or next."]
+
+
+def _short_date(value: Any) -> str:
+    try:
+        d = date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return str(value)[:10]
+    return f"{app_routes.DAY_NAMES[d.weekday()][:3]} {d.day} {datetime(2000, d.month, 1).strftime('%b')} {d.year}"
+
+
+def _plan_head(plan: Mapping[str, Any], monday: date, frame: Any = None) -> list[str]:
+    """What the plan is for and where the runner is in it (Nov 28): the goal, the method, the
+    week and its phase, and the sessions done so far. Without these the model guessed."""
+    out = []
+    cur = plan.get("current_plan") if isinstance(plan.get("current_plan"), Mapping) else {}
+    # The week, the plan's length and the phase are the plan frame's, the same the app's Plan, Block
+    # and Today print: a week's number in the whole plan, not in the calendar window that was read. A plan
+    # made in the app is counted from its own weeks (the frame passed in); the Garmin calendar holds
+    # only the weeks sent so far.
+    frame = frame or plan_frame.from_garmin(plan, plan_frame.season_of(plan))
+    if frame:
+        week_no, total = frame.number(monday), frame.total
+        phase = frame.phase_of(monday)
+    else:
+        week_no = next((w.get("week") for w in plan.get("weeks") or [] if w.get("starts") == monday.isoformat()), None)
+        total = cur.get("weeks_total")
+        phase = next((p.get("label") for p in plan.get("phases") or [] if isinstance(p, Mapping) and week_no
+                      and (p.get("from_week") or 0) <= week_no <= (p.get("to_week") or 0)), None)
+    if cur:
+        named = cur.get("name") or cur.get("label")
+        head = f"Plan: {app_routes._display(named) if named else 'the current plan'}"
+        if cur.get("starts") and cur.get("ends"):
+            head += f", {_short_date(cur['starts'])} to {_short_date(cur['ends'])}"
+        if frame and week_no:
+            head += f", week {week_no} of {total}"
+        elif not frame and cur.get("week") and cur.get("weeks_total"):
+            head += f", week {cur['week']} of {cur['weeks_total']}"
+        head += f", {phase} phase" if phase else ""
+        out.append(head + ".")
+        if cur.get("goal"):
+            out.append(f"Goal: {cur['goal']}.")
+        if cur.get("method"):
+            out.append(f"Method: {cur['method']}.")
+    else:
+        bits = ["Plan: the sessions on the Garmin calendar"]
+        if plan.get("starts") and plan.get("ends"):
+            bits.append(f"{_short_date(plan['starts'])} to {_short_date(plan['ends'])}")
+        if phase:
+            bits.append(f"{phase} phase")
+        out.append(", ".join(bits) + ".")
+    if frame and frame.phases:
+        # The words stay as the coach-review digests were written with them; the weeks are the plan's.
+        out.append("Phases (calendar weeks): " + ", ".join(f"{p.name} {p.from_week} to {p.to_week}" for p in frame.phases)
+                   + (f"; this is calendar week {week_no}." if week_no else "."))
+    elif plan.get("phases"):
+        out.append("Phases (calendar weeks): " + ", ".join(
+            f"{p.get('label')} {p.get('from_week')} to {p.get('to_week')}" for p in plan["phases"] if isinstance(p, Mapping))
+            + (f"; this is calendar week {week_no}." if week_no else "."))
+    if plan.get("completed") is not None and plan.get("missed") is not None:
+        out.append(f"Sessions so far: {plan['completed']} done, {plan['missed']} missed"
+                   + (f", {plan['remaining']} still to come" if plan.get("remaining") is not None else "")
+                   + (f" ({plan['sessions_total']} in all)." if plan.get("sessions_total") else "."))
+    tw = plan.get("this_week") if isinstance(plan.get("this_week"), Mapping) else {}
+    if tw.get("planned") is not None and tw.get("done") is not None:
+        unit = tw.get("unit") or "km"
+        out.append(f"This week so far: {tw['done']:g} of {tw['planned']:g} {unit} done"
+                   + (f", {tw['to_go']:g} {unit} to go." if tw.get("to_go") is not None else "."))
+    return out
+
+
+def _race_lines(plan: Mapping[str, Any], today: date, limit: int = 6) -> list[str]:
+    """Races and milestones from today on, with their targets, the goal race always included."""
+    races = [r for r in plan.get("races") or [] if isinstance(r, Mapping) and str(r.get("date", ""))[:10] >= today.isoformat()]
+    if not races:
+        return []
+    shown = races[:limit]
+    goal = next((r for r in races if r.get("tier") == "goal"), None)
+    if goal and goal not in shown:
+        shown.append(goal)
+    rows = []
+    for r in shown:
+        bits = [x for x in (r.get("tier"), f"{r['distance_km']:g} km" if r.get("distance_km") else None,
+                            f"target {r['target']}" if r.get("target") else "no target set") if x]
+        rows.append(f"{_short_date(r.get('date'))} {r.get('name')} ({', '.join(bits)})")
+    more = len(races) - len(shown)
+    return ["Races and milestones ahead:\n  " + "\n  ".join(rows) + (f"\n  and {more} more" if more > 0 else "")]
+
+
+def _check_lines(plan: Mapping[str, Any], today: date, limit: int = 3) -> list[str]:
+    """The plan's own checks still ahead (back-to-back races, no lighter week), as worth a look."""
+    checks = [c for c in plan.get("checks") or [] if isinstance(c, Mapping) and c.get("text")
+              and str(c.get("date", ""))[:10] >= today.isoformat()][:limit]
+    if not checks:
+        return []
+    return ["Plan checks worth a look (mention gently, change nothing unless asked):\n  "
+            + "\n  ".join(str(c["text"]) for c in checks)]
+
+
+def _fitness_lines(found: Any) -> list[str]:
+    """Garmin's fitness markers (Nov 28): race predictions, threshold, VO2 max, zones."""
+    if not isinstance(found, Mapping) or found.get("error") or found.get("for_the_assistant") and len(found) == 1:
+        return ["Fitness: not available just now (get_fitness has it)."]
+    bits = []
+    preds = found.get("race_predictions") or {}
+    names = (("5k", "5k"), ("10k", "10k"), ("half_marathon", "half"), ("marathon", "marathon"))
+    said = [f"{label} {preds[k]['time']}" for k, label in names if isinstance(preds.get(k), Mapping) and preds[k].get("time")]
+    if said:
+        when = found.get("race_predictions_as_of")
+        bits.append("race predictions " + ", ".join(said) + (f" (as of {_short_date(when)})" if when else ""))
+    lt = found.get("lactate_threshold") or {}
+    if lt.get("heart_rate_bpm") or lt.get("pace_per_km"):
+        bits.append("lactate threshold " + " at ".join(str(x).replace(" ", "") if i else f"{x:g} bpm"
+                                                       for i, x in enumerate((lt.get("heart_rate_bpm"), lt.get("pace_per_km"))) if x))
+    vo2 = found.get("vo2max")
+    if isinstance(vo2, (int, float)):
+        bits.append(f"VO2 max {vo2:g}" + (f" (fitness age {found['fitness_age']:g})"
+                                           if isinstance(found.get("fitness_age"), (int, float)) else ""))
+    for key, label in (("endurance_score", "endurance score"), ("hill_score", "hill score")):
+        v = found.get(key)
+        if isinstance(v, Mapping) and isinstance(v.get("score"), (int, float)):
+            bits.append(f"{label} {v['score']:g}" + (f" ({str(v['class']).lower()})" if v.get("class") else ""))
+    hr = ((found.get("zones") or {}).get("heart_rate") or {})
+    if hr.get("zones"):
+        bits.append("heart rate zones " + ", ".join(f"Z{z.get('zone')} {z['bpm'][0]}-{z['bpm'][1]}"
+                                                    for z in hr["zones"] if isinstance(z.get("bpm"), list) and len(z["bpm"]) == 2)
+                    + (f" (max {hr['max_hr']}, resting {hr['resting_hr']})" if hr.get("max_hr") and hr.get("resting_hr") else ""))
+    return ["Fitness (Garmin): " + ("; ".join(bits) if bits else "no markers yet") + "."]
 
 
 def _activity_lines(found: Any) -> list[str]:
@@ -731,16 +1297,115 @@ async def _quietly(coro: Any, seconds: float) -> Any:
         return {"error": type(exc).__name__}
 
 
-async def build_system(cfg: Mapping[str, Any]) -> tuple[str, Any]:
-    """The compact system prompt, and the plan it read (kept for this request's summaries)."""
-    today = _today()
+# Garmin's fitness markers move once a day at most, and reading them is ten calls: kept an hour
+# per person (Nov 28), read after the plan so they never crowd it out of its time.
+FITNESS_TTL = 3600
+_FITNESS: dict[str, tuple[float, Any]] = {}
+
+
+async def _fitness_for(person: str | None, seconds: float) -> Any:
+    now = time.monotonic()
+    kept = _FITNESS.get(person) if person else None
+    if kept and now - kept[0] < FITNESS_TTL:
+        return kept[1]
+    found = await _quietly(server_mod.get_fitness(), seconds)
+    if person and isinstance(found, Mapping) and not found.get("error"):
+        if len(_FITNESS) > 5000:
+            _FITNESS.clear()
+        _FITNESS[person] = (now, found)
+    return found
+
+
+def _lines(fn: Any, *args: Any) -> list[str]:
+    """One part of the context; a shape it can't read leaves that part out, never the turn."""
+    try:
+        out = fn(*args)
+        return [out] if isinstance(out, str) else list(out)
+    except Exception as exc:  # noqa: BLE001 - the model can still ask the tool
+        log.warning("chat context part failed: %s %s", getattr(fn, "__name__", fn), type(exc).__name__)
+        return []
+
+
+async def _frame_for(user_token: str | None, plan: Any) -> Any:
+    """The frame the app's Plan, Block and Today read, from the plan already read: the same week
+    number, total and phases here. No Garmin read; None leaves the Garmin calendar's own frame."""
+    if not user_token or not isinstance(plan, Mapping) or plan.get("error"):
+        return None
+    from . import native
+
+    try:
+        return await asyncio.to_thread(native.leading_frame, plan, _person(user_token), _today())
+    except Exception as exc:  # noqa: BLE001 - the context reads its own frame without it
+        log.info("chat context frame not read: %s", type(exc).__name__)
+        return None
+
+
+async def read_context(cfg: Mapping[str, Any], person: str | None = None) -> coach_review.Held:
+    """What the system prompt is made of, read once: the plan, recent runs, readiness and fitness."""
     seconds = min(10, cfg["tool_timeout"])
     plan, activities, readiness = await asyncio.gather(
         _quietly(server_mod.get_plan(), seconds), _quietly(server_mod.get_activities(limit=6), seconds),
         _quietly(server_mod.get_readiness(), seconds))
-    context = "\n".join(_plan_lines(plan, today) + _activity_lines(activities) + [_readiness_line(readiness)])
+    fitness = await _fitness_for(person, min(6, seconds))
+    return coach_review.Held(plan, activities, readiness, fitness, await _frame_for(person, plan))
+
+
+def compose(held: coach_review.Held, today: date) -> str:
+    """The system prompt from what was read."""
+    context = "\n".join(_lines(_plan_lines, held.plan, today, held.frame) + _lines(_activity_lines, held.activities)
+                        + _lines(_readiness_line, held.readiness) + _lines(_fitness_lines, held.fitness))
     when = f"{app_routes.DAY_NAMES[today.weekday()]} {today.day} {datetime(2000, today.month, 1).strftime('%B')} {today.year}"
-    return PROMPT.format(today=when, context=context), plan
+    name = clock.zone_name()
+    return PROMPT.format(today=when, zone=f" ({name})" if name else "", context=context)
+
+
+async def build_system(cfg: Mapping[str, Any], person: str | None = None) -> tuple[str, Any]:
+    """The compact system prompt, and the plan it read (kept for this request's summaries)."""
+    held = await read_context(cfg, person)
+    return compose(held, _today()), held.plan
+
+
+async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: str, ask: Mapping[str, Any] | None,
+                            starter: bool) -> tuple[str, Any, coach_review.Review | None]:
+    """The system prompt for this message: the usual one, and for a run review the review context
+    and the answer shape too, assembled here before the model is called (coach_review.py).
+
+    Returns (system, plan, review). review is None when the message is not a run review or no run
+    in the last few days matches it (the usual flow); a run that could not be read comes back as a
+    review that does not apply.
+    """
+    rv = coach_review.detect(text, ask, starter)
+    if rv is None:
+        system, plan = await build_system(cfg, person)
+        return system, plan, None
+    today = _today()
+    seconds = min(8, cfg["tool_timeout"])
+
+    def start(aid: int) -> asyncio.Task:
+        return asyncio.ensure_future(coach_review._quiet(coach_review.read_details(aid), seconds))
+
+    early = start(rv.activity_id) if rv.activity_id else None
+    try:
+        held = await read_context(cfg, person)
+        if rv.activity_id is None:
+            rv = coach_review.ReviewAsk(coach_review.resolve_latest(held.activities, today, text), rv.day, rv.how)
+            if rv.activity_id:
+                early = start(rv.activity_id)
+        base = compose(held, today)
+        if rv.activity_id is None:
+            # No run in the last few days matches what was typed: the usual flow, with no review structure
+            # laid over a question that may not be about a run at all.
+            return base, held.plan, None
+        raw = await coach_review.gather(rv, held, person=person, today=today, seconds=seconds, details=early)
+    except BaseException:
+        if early is not None and not early.done():
+            early.cancel()
+        raise
+    review = coach_review.build(raw, today)
+    if not review.applies:
+        # Not a run (a ride, a gym session) or unreadable: the usual flow, and the model can read it itself.
+        return base, held.plan, review
+    return base + "\n\n" + review.text + "\n\n" + coach_review.RUN_REVIEW_PROMPT, held.plan, review
 
 
 # -- the conversation as the model sees it --------------------------------------------
@@ -756,7 +1421,9 @@ def _history(rows: list[dict[str, Any]], limit: int) -> list[dict[str, str]]:
             out.append({"role": "assistant", "text": text})
         elif row["role"] == "action":
             said = {"pending": "waiting for the runner to confirm", "running": "being made now",
-                    "done": "confirmed and done", "failed": "confirmed but Garmin refused it",
+                    "done": "confirmed and done, and read back to check",
+                    "done_unverified": "confirmed and accepted by Garmin, but not confirmed by reading it back",
+                    "failed": "confirmed but Garmin refused it",
                     "declined": "declined by the runner, nothing changed",
                     "expired": "expired, nothing changed"}.get(row["status"], row["status"])
             out.append({"role": "assistant", "text": f"[Proposed change: {text} Status: {said}.]"})
@@ -771,9 +1438,9 @@ def _sse(event: str, data: Mapping[str, Any]) -> bytes:
 
 ERRORS = {
     "timeout": "That took too long. Try again?",
-    "provider": "The AI service isn't answering right now. Try again in a minute.",
-    "config": "Chat isn't set up on the server yet.",
-    "bad_request": "The AI service couldn't take that message. Try rewording it.",
+    "provider": "Coach isn't answering right now. Try again in a minute.",
+    "config": "Coach isn't set up on the server yet.",
+    "bad_request": "Coach couldn't take that message. Try rewording it.",
     "internal": "Something went wrong on our side. Try again.",
 }
 
@@ -786,9 +1453,78 @@ def _view(row: Mapping[str, Any]) -> dict[str, Any]:
         out["feedback"] = "up" if row["feedback"] > 0 else "down"
     if row["role"] == "action":
         out["tool"] = row.get("tool")
+        if row["status"] == "done_unverified":
+            out["status"] = "done"
         if row["status"] == "pending" and row.get("created_at", 0) < time.time() - ACTION_TTL:
             out["status"] = "expired"
+        card = _card_workout(row) if out["status"] == "pending" else None
+        if card:
+            # The workout itself, as the watch gets it: the app shows these steps on its own
+            # confirm sheet and sends them. It never reads the words above for steps.
+            out.update(card)
     return out
+
+
+# -- a question from Ask the coach (Nov 29) ----------------------------------------------
+# A screen's Ask the coach puts a question in the composer; sent, it says where it came from
+# and, for a run or a session, which one. The ids never show in the message: they're added
+# to what the model sees for that turn only, and the thread keeps the person's words.
+
+WHERE = re.compile(r"[a-z][a-z0-9_]{0,23}")
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+_IDS = ("activity_id", "workout_id", "schedule_id")
+
+
+def ask_context(raw: Any) -> dict[str, Any]:
+    """The known parts of an ask's context: ids as whole numbers, days as YYYY-MM-DD. Anything else is dropped."""
+    if not isinstance(raw, Mapping):
+        return {}
+    out: dict[str, Any] = {}
+    for key in _IDS:
+        value = raw.get(key)
+        if isinstance(value, bool):
+            continue
+        if isinstance(value, str):
+            # isdigit() alone lets through "²" and huge strings that int() refuses.
+            if not (value.isascii() and value.isdigit() and len(value) <= 15):
+                continue
+            value = int(value)
+        if isinstance(value, int) and 0 < value < 10**15:
+            out[key] = value
+    for key in ("date", "week"):
+        value = raw.get(key)
+        if isinstance(value, str) and _DAY.fullmatch(value):
+            try:
+                date.fromisoformat(value)
+            except ValueError:
+                continue
+            out[key] = value
+    return out
+
+
+def ask_note(where: str | None, context: Mapping[str, Any], held: bool = False) -> str:
+    """What the model is told about an ask, after the person's words: which run, session or week it's about.
+    `held`: the run has been read already and is in the system prompt, so the note says that, not how to read it."""
+    bits = []
+    if context.get("activity_id") and held:
+        bits.append("a recorded run"
+                    + (f", recorded {context['date']}" if context.get("date") else "")
+                    + ". Its details are in the run block in the system prompt")
+    elif context.get("activity_id"):
+        bits.append(f"the activity with activity_id {context['activity_id']}"
+                    + (f", recorded {context['date']}" if context.get("date") else "")
+                    + " (get_activity_details takes the id)")
+    elif context.get("workout_id") or context.get("schedule_id"):
+        ids = ", ".join(f"{k} {context[k]}" for k in ("workout_id", "schedule_id") if context.get(k))
+        bits.append(f"the planned session on {context.get('date') or 'that day'}, {ids} "
+                    "(get_session takes the date, get_workout the workout_id)")
+    elif context.get("date"):
+        bits.append(f"the session planned on {context['date']} (get_session takes the date)")
+    if context.get("week"):
+        bits.append(f"the week starting {context['week']}")
+    screen = f"the app's {where.replace('_', ' ')} screen" if where else "a screen in the app"
+    about = f" It's about {' and '.join(bits)}." if bits else ""
+    return f"[Asked from {screen} with Ask the coach.{about} Don't mention ids to the runner.]"
 
 
 # -- one turn ----------------------------------------------------------------------
@@ -796,8 +1532,11 @@ def _view(row: Mapping[str, Any]) -> dict[str, Any]:
 class Turn:
     """One message and its streamed answer. Lives for one request."""
 
-    def __init__(self, user_token: str, person: str, text: str, starter: bool) -> None:
+    def __init__(self, user_token: str, person: str, text: str, starter: bool,
+                 ask: Mapping[str, Any] | None = None) -> None:
         self.user_token, self.person, self.text, self.starter = user_token, person, text, starter
+        # From Ask the coach: {"where": the screen, "context": ask_context(...)}; None for anything else.
+        self.ask = ask
         self.cfg = env()
         self.started = time.monotonic()
         self.deadline = self.started + self.cfg["turn_timeout"]
@@ -808,6 +1547,13 @@ class Turn:
         self.tools_used: list[str] = []
         self.usage: dict[str, Any] = {}
         self.seen: set[str] = set()
+        # A run review (coach_review.py): its block is in the system prompt, and the run's own read is held
+        # here so the model's call for it is answered from it, not from a second Garmin read.
+        self.review: coach_review.Review | None = None
+        self.held: dict[str, Any] | None = None
+        # The writes proposed in this turn, for the reply guard (reply_guard.py).
+        self.proposed_tools: set[str] = set()
+        self.guard = reply_guard.StreamGuard(lambda: frozenset(self.proposed_tools))
         self.assistant_id: int | None = None
         self.closed = False
         self.queue: asyncio.Queue[bytes | None] = asyncio.Queue()
@@ -818,16 +1564,33 @@ class Turn:
     async def emit(self, event: str, data: Mapping[str, Any]) -> None:
         await self.queue.put(_sse(event, data))
 
+    def _put(self, text: str) -> None:
+        if text:
+            self.answer += text
+            self.queue.put_nowait(_sse("delta", {"text": text}))
+
     async def on_text(self, chunk: str) -> None:
+        """The model's text, a sentence at a time: a sentence that claims a completed write is held back
+        (reply_guard.py), so what the phone shows is what is saved."""
         if chunk:
-            self.answer += chunk
-            await self.emit("delta", {"text": chunk})
+            self._put(self.guard.feed(chunk))
+
+    def _cut(self) -> str:
+        """The status of a reply cut off: partial when something was said (what the guard still held is
+        sent first), failed when nothing was."""
+        self._drain()
+        return "partial" if self.answer else "failed"
+
+    def _drain(self) -> None:
+        """What the guard still holds of a sentence in the making, checked once and sent."""
+        self._put(self.guard.flush())
 
     def close(self, status: str) -> None:
         """Save the answer as it stands: done, partial (cut off) or failed. Once."""
         if self.closed or self.assistant_id is None:
             return
         self.closed = True
+        self._drain()
         latency = int((time.monotonic() - self.started) * 1000)
         total_in = self.input_tokens + self.cache_read + self.cache_write
         cost = estimate_cost(self.cfg, self.input_tokens, self.output_tokens, self.cache_read, self.cache_write)
@@ -840,7 +1603,9 @@ class Turn:
         log.info("chat turn %s: model=%s in=%d (cached %d) out=%d est_cost=$%s latency=%dms tools=%d",
                  status, self.cfg["model"], total_in, self.cache_read, self.output_tokens,
                  f"{cost:.6f}" if cost is not None else "?", latency, self.tool_calls)
-        _track("chat_message_sent", {"starter_used": self.starter, "matched_tool": self.first_tool or "none"})
+        _track("chat_message_sent", {"starter_used": self.starter, "matched_tool": self.first_tool or "none",
+                                     "source": "ask" if self.ask else "starter" if self.starter else "typed",
+                                     "where": (self.ask or {}).get("where")})
         _track("chat_response", {"latency_ms": latency, "input_tokens": total_in, "output_tokens": self.output_tokens,
                                  "est_cost_usd": cost, "model": self.cfg["model"], "provider": self.cfg["provider"],
                                  "status": status, "tool_calls": self.tool_calls})
@@ -850,22 +1615,22 @@ class Turn:
             await self._run()
         except ProviderError as exc:
             log.warning("chat provider error (%s): %s", exc.code, exc)
-            self.close("partial" if self.answer else "failed")
+            self.close(self._cut())
             await self.emit("error", {"code": exc.code, "message": ERRORS.get(exc.code, ERRORS["provider"]),
                                       "usage": self.usage})
         except (asyncio.TimeoutError, httpx.TimeoutException):
-            self.close("partial" if self.answer else "failed")
+            self.close(self._cut())
             await self.emit("error", {"code": "timeout", "message": ERRORS["timeout"], "usage": self.usage})
         except httpx.HTTPError as exc:
             log.warning("chat provider unreachable: %s", type(exc).__name__)
-            self.close("partial" if self.answer else "failed")
+            self.close(self._cut())
             await self.emit("error", {"code": "provider", "message": ERRORS["provider"], "usage": self.usage})
         except asyncio.CancelledError:
-            self.close("partial" if self.answer else "failed")
+            self.close(self._cut())
             raise
         except Exception:  # noqa: BLE001 - one turn's failure is reported, never a hang
             log.exception("chat turn failed")
-            self.close("partial" if self.answer else "failed")
+            self.close(self._cut())
             await self.emit("error", {"code": "internal", "message": ERRORS["internal"], "usage": self.usage})
         finally:
             self.queue.put_nowait(None)
@@ -879,8 +1644,34 @@ class Turn:
         user_id = store.chat_add(thread, self.person, "user", "sent", self.text, starter=self.starter)
         self.assistant_id = store.chat_add(thread, self.person, "assistant", "streaming", "", model=cfg["model"])
         await self.emit("start", {"user_id": user_id, "id": self.assistant_id})
-        system, plan = await asyncio.wait_for(build_system(cfg), max(1.0, self.left()))
-        history = _history(earlier, max(0, cfg["context_messages"] - 1)) + [{"role": "user", "text": self.text}]
+        # A reply may report a change that was confirmed and read back in the latest exchange (the actions
+        # after the last thing the runner said); any other claim of one is held back. A change Garmin took
+        # but that could not be read back is not "confirmed": a claim of it gets its own honest line.
+        latest: list[Mapping[str, Any]] = []
+        for r in reversed(earlier):
+            if r.get("role") == "user":
+                break
+            if r.get("role") == "action" and r.get("tool"):
+                latest.append(r)
+        self.guard.confirmed = frozenset(r["tool"] for r in latest if r.get("status") == "done")
+        self.guard.accepted = frozenset(r["tool"] for r in latest if r.get("status") == "done_unverified")
+        built = time.monotonic()
+        system, plan, self.review = await asyncio.wait_for(
+            build_turn_system(cfg, self.user_token, self.text, self.ask, self.starter), max(1.0, self.left()))
+        reviewing = bool(self.review and self.review.applies)
+        if self.review is not None:
+            # Counts and sizes only: no text, no ids.
+            _track("coach_run_review", {"source": "ask" if self.ask else "text", "applied": reviewing,
+                                        "resolved": self.review.activity_id is not None,
+                                        "parts": self.review.parts_text(), "ctx_chars": self.review.chars,
+                                        "similar_calls": self.review.similar_calls,
+                                        "latency_ms": int((time.monotonic() - built) * 1000)})
+        if reviewing and self.review.details is not None:
+            self.held = {"id": self.review.activity_id, "details": self.review.details}
+        said = self.text
+        if self.ask:
+            said = f"{said}\n\n{ask_note(self.ask.get('where'), self.ask.get('context') or {}, held=self.held is not None)}"
+        history = _history(earlier, max(0, cfg["context_messages"] - 1)) + [{"role": "user", "text": said}]
         provider = make_provider(cfg, system, tool_specs(self.user_token), history)
         timeout = httpx.Timeout(cfg["provider_timeout"], connect=10.0)
         async with httpx.AsyncClient(timeout=timeout) as client:
@@ -895,6 +1686,7 @@ class Turn:
                 self.cache_write += call.cache_write
                 if call.stop == "refusal" and not call.text:
                     await self.on_text("I can't help with that one.")
+                self._drain()
                 if not call.tools:
                     break
                 if self.input_tokens + self.cache_read + self.cache_write + self.output_tokens > cfg["max_request_tokens"]:
@@ -908,6 +1700,15 @@ class Turn:
                     await self.on_text("\n\n")
             else:
                 await self.on_text("\n\n(I stopped there: too many steps for one message. Ask me to carry on.)")
+        self._drain()
+        held_back = self.guard.closing()
+        if held_back:
+            # A sentence claimed a change that didn't happen: it was never sent, and one honest line says so.
+            self._put(("\n\n" if self.answer else "") + held_back)
+            first = self.guard.claims[0]
+            _track("coach_unverified_claim", {"count": len(self.guard.claims), "kind": first.kind, "verb": first.verb,
+                                              "review": bool(self.review and self.review.applies),
+                                              "proposed": bool(self.proposed_tools)})
         self.answer = self.answer.strip()
         cut = call.stop in ("max_tokens", "length")
         self.close("partial" if cut else "done")
@@ -931,7 +1732,7 @@ class Turn:
             _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "repeat"})
             return t["id"], json.dumps({"error": "You already made this exact call in this message; use that answer."}), True
         self.seen.add(key)
-        if name not in READS and name not in WRITES or (name == "count_run" and not _match_on(self.user_token)):
+        if (name not in READS and name not in WRITES) or not _offered(name, self.user_token):
             _track("chat_tool_called", {"tool": name, "ok": False})
             return t["id"], json.dumps({"error": f"No tool called {name}."}), True
         problem = _check_args(name, args)
@@ -940,6 +1741,10 @@ class Turn:
             return t["id"], json.dumps({"error": problem}), True
         if name in WRITES:
             return await self._propose(thread, t["id"], name, args, plan)
+        if name == "get_activity_details" and self.held and str(args.get("activity_id")).strip() == str(self.held["id"]):
+            # The run this review is about was read before the model was called: no second read.
+            _track("chat_tool_called", {"tool": name, "ok": True, "held": True})
+            return t["id"], _compact(name, self.held["details"], self.cfg["tool_result_chars"], _today()), False
         await self.emit("tool", {"name": name, "label": TOOL_LABELS.get(name, "Checking Garmin")})
         try:
             result = await asyncio.wait_for(_fn(name)(**args), max(1.0, min(self.cfg["tool_timeout"], self.left())))
@@ -965,10 +1770,23 @@ class Turn:
                 args["confirm"] = preview.get("name") or ""
             else:
                 args["confirm"] = preview.get("label") or args.get("label")
+        if name in CREW_WRITES:
+            # The card's Confirm is the yes that confirm stands for in MCP: stored with the call, and
+            # with the crew it was proposed for, checked again on Confirm.
+            args = crew_pin(name, crew_confirm(name, args), crews.mine())
+        card: dict[str, Any] = {}
+        if name == "create_workout" and _running(args):
+            # Checked whole before any card: an unfinished workout goes back to be completed, never out.
+            made = await checked_workout(args)
+            if made.get("error"):
+                _track("chat_tool_called", {"tool": name, "ok": False, "invalid": True})
+                return tid, json.dumps(made), True
+            args, card = made["args"], {"workout": made["workout"], "date": made["date"]}
         summary = await summarise(name, args, plan, preview)
         action_id = store.chat_add(thread, self.person, "action", "pending", summary, tool=name, args=args)
         _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True})
-        await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending"})
+        self.proposed_tools.add(name)
+        await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending", **card})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees this on a card and taps Confirm or "
                                         "Decline. Tell them briefly what you proposed."}), False
@@ -1007,6 +1825,11 @@ async def execute(name: str, args: Mapping[str, Any]) -> dict[str, Any]:
         fn = _fn(name)
         if name not in WRITES or fn is None:
             return {"error": f"Unknown change {name}."}
+        if name in CREW_WRITES:
+            args = dict(args)
+            stale = crew_still(name, args.pop(CREW_PIN, None), args, crews.mine())
+            if stale:
+                return {"error": stale}
         return await fn(**args)
     except app_routes.EditError as exc:
         return {"error": str(exc)}
@@ -1015,8 +1838,319 @@ async def execute(name: str, args: Mapping[str, Any]) -> dict[str, Any]:
         return {"error": f"Garmin didn't take that ({type(exc).__name__})."}
 
 
-def _result_line(name: str, result: Mapping[str, Any]) -> str:
-    """What the thread says once a change has run, ids included so the model can use them next."""
+# -- reading a confirmed change back ------------------------------------------------------
+# "Done" was said on the write's own success. Now, after Confirm, the change is read back with the
+# matching read tool and the thread says what the read-back shows. The write is never run again: a
+# read-back that fails or times out says it could not be confirmed, and that is all.
+
+READBACK_SECONDS = 10
+
+
+class Check:
+    """What reading a change back showed: confirmed, differs, unreadable or unchecked."""
+
+    def __init__(self, status: str, detail: str = "", where: str = "Garmin") -> None:
+        self.status, self.detail, self.where = status, detail, where
+
+    @property
+    def verified(self) -> str:
+        return {"confirmed": "yes"}.get(self.status, self.status)
+
+
+def _gone(answer: Any) -> bool:
+    return isinstance(answer, Mapping) and bool(answer.get("error")) and "no workout" in str(answer["error"]).lower()
+
+
+def _on_day(card: Any, workout_id: Any = None, schedule_id: Any = None) -> bool | None:
+    """Whether a day's session card (get_session) holds this workout or schedule entry: True, False, or
+    None when the day has more than one session and the card can't say."""
+    if not isinstance(card, Mapping) or card.get("error"):
+        return None
+    main = card.get("session") if isinstance(card.get("session"), Mapping) else None
+    if card.get("rest") or not main:
+        return False
+    if (workout_id and str(main.get("workout_id")) == str(workout_id)) or (
+            schedule_id and str(main.get("schedule_id")) == str(schedule_id)):
+        return True
+    return None if card.get("also") else False
+
+
+def _same_name(a: Any, b: Any) -> bool:
+    return app_routes._display(a).strip().lower() == app_routes._display(b).strip().lower()
+
+
+async def _read(name: str, **kwargs: Any) -> Any:
+    fn = _fn(name)
+    if fn is None:
+        raise RuntimeError(f"no {name}")
+    return await fn(**kwargs)
+
+
+def _placed(card: Any, workout_id: Any, schedule_id: Any, day: str) -> Check:
+    found = _on_day(card, workout_id, schedule_id)
+    if found is None:
+        return Check("unreadable", "")
+    if found:
+        return Check("confirmed", f"it's on {_day_text(day)}")
+    return Check("differs", f"{_day_text(day)} doesn't show it")
+
+
+def _mmss_s(text: Any) -> int | None:
+    m = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*", str(text))
+    return int(m.group(1)) * 60 + int(m.group(2)) if m else None
+
+
+def _mid(values: list[float]) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+def _sent_steps(steps: Any) -> list[tuple] | None:
+    """The steps an update sent, as (kind, amount, target) leaves and ("repeat", times, [...]) groups;
+    None when they are not in the shape create_workout takes."""
+    if not isinstance(steps, list) or not steps:
+        return None
+    out: list[tuple] = []
+    for s in steps:
+        if not isinstance(s, Mapping):
+            return None
+        kind = str(s.get("type") or "").lower()
+        if kind == "repeat":
+            inner = _sent_steps(s.get("steps"))
+            if inner is None:
+                return None
+            out.append(("repeat", int(s.get("times") or 1), inner))
+            continue
+        if s.get("duration_seconds"):
+            amount: Any = ("t", float(s["duration_seconds"]))
+        elif s.get("distance_meters"):
+            amount = ("d", float(s["distance_meters"]))
+        elif s.get("until_lap"):
+            amount = ("lap", 0.0)
+        else:
+            amount = None
+        target: Any = None
+        if s.get("pace") is not None:
+            raw = s["pace"] if isinstance(s["pace"], (list, tuple)) else [s["pace"]]
+            mid = _mid([v for v in (_mmss_s(x) for x in raw) if v is not None])
+            target = ("pace", mid)
+        elif s.get("hr") is not None:
+            hr = s["hr"]
+            vals = [float(v) for v in hr if isinstance(v, (int, float))] if isinstance(hr, (list, tuple)) else []
+            target = ("hr", _mid(vals) if len(vals) == 2 else None)
+        elif s.get("power") is not None:
+            target = ("power", None)
+        out.append(("interval" if kind in ("interval", "other", "") else kind, amount, target))
+    return out
+
+
+def _read_steps(steps: Any) -> list[tuple] | None:
+    """The same shape from get_workout's steps: kind, "15 min" / "1 km" amounts, "4:00–4:10" targets."""
+    if not isinstance(steps, list) or not steps:
+        return None
+    out: list[tuple] = []
+    for s in steps:
+        if not isinstance(s, Mapping):
+            return None
+        if s.get("kind") == "repeat":
+            inner = _read_steps(s.get("steps"))
+            if inner is None:
+                return None
+            out.append(("repeat", int(s.get("times") or 1), inner))
+            continue
+        text, amount = str(s.get("amount") or ""), None
+        if m := re.fullmatch(r"([\d.]+) min", text):
+            amount = ("t", float(m.group(1)) * 60)
+        elif m := re.fullmatch(r"(\d+) s", text):
+            amount = ("t", float(m.group(1)))
+        elif m := re.fullmatch(r"(\d+):(\d{2})", text):
+            amount = ("t", int(m.group(1)) * 60 + int(m.group(2)))
+        elif m := re.fullmatch(r"([\d.]+) km", text):
+            amount = ("d", float(m.group(1)) * 1000)
+        elif m := re.fullmatch(r"([\d.]+) m", text):
+            amount = ("d", float(m.group(1)))
+        elif text == "until lap":
+            amount = ("lap", 0.0)
+        tgt, target = str(s.get("target") or "").replace("–", "-"), None
+        if m := re.fullmatch(r"(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})", tgt):
+            target = ("pace", (int(m.group(1)) * 60 + int(m.group(2)) + int(m.group(3)) * 60 + int(m.group(4))) / 2)
+        elif m := re.fullmatch(r"(\d+)-(\d+) bpm", tgt):
+            target = ("hr", (int(m.group(1)) + int(m.group(2))) / 2)
+        elif "bpm" in tgt or tgt.startswith("HR zone"):
+            target = ("hr", None)
+        elif tgt.endswith(" W"):
+            target = ("power", None)
+        out.append(("interval" if s.get("kind") in ("interval", "other") else str(s.get("kind")), amount, target))
+    return out
+
+
+def _steps_differ(sent: list[tuple], read: list[tuple], path: str = "") -> str | None:
+    """Where the steps read back are not the steps sent, or None when they match: the same structure, the same
+    amounts, the same kind of target, and a pace or heart rate target within a few seconds or beats."""
+    if len(sent) != len(read):
+        return f"it has {len(read)} steps{path}, not {len(sent)}"
+    for i, (a, b) in enumerate(zip(sent, read), 1):
+        if a[0] != b[0]:
+            return f"step {i} is a {b[0]}, not a {a[0]}"
+        if a[0] == "repeat":
+            if a[1] != b[1]:
+                return f"step {i} repeats {b[1]} times, not {a[1]}"
+            nested = _steps_differ(a[2], b[2], f" inside step {i}")
+            if nested:
+                return nested
+            continue
+        if a[1] is not None and b[1] is not None and (a[1][0] != b[1][0] or abs(a[1][1] - b[1][1]) > max(2.0, 0.02 * a[1][1])):
+            return f"step {i} lasts differently{'' if not path else path}"
+        if (a[2] is None) != (b[2] is None) or (a[2] and b[2] and a[2][0] != b[2][0]):
+            return f"step {i} has a different target{'' if not path else path}"
+        if a[2] and b[2] and a[2][1] is not None and b[2][1] is not None:
+            tolerance = 6.0 if a[2][0] == "pace" else 4.0
+            if abs(a[2][1] - b[2][1]) > tolerance:
+                return f"step {i} has a different {a[2][0]} target{'' if not path else path}"
+    return None
+
+
+async def _readback(name: str, args: Mapping[str, Any], result: Mapping[str, Any]) -> Check:
+    if name == "create_workout":
+        wid = result.get("workout_id")
+        got = await _read("get_workout", workout_id=int(wid)) if wid else None
+        if not isinstance(got, Mapping) or got.get("error"):
+            return Check("differs", "the workout isn't in your Garmin workouts")
+        if args.get("name") and not _same_name(got.get("name"), args.get("name")):
+            return Check("differs", f"it's saved as “{app_routes._display(got.get('name'))}”")
+        if result.get("schedule_error"):
+            return Check("differs", "it's saved, but not on the calendar")
+        if args.get("date"):
+            sched = result.get("scheduled") if isinstance(result.get("scheduled"), Mapping) else {}
+            day = str(sched.get("scheduled_for") or args["date"])
+            return _placed(await _read("get_session", date=day), wid, sched.get("schedule_id"), day)
+        return Check("confirmed", "it's in your Garmin workouts")
+    if name == "schedule_workout":
+        day = str(result.get("scheduled_for") or args.get("date"))
+        return _placed(await _read("get_session", date=day), args.get("workout_id"), result.get("schedule_id"), day)
+    if name == "unschedule_workout":
+        day = result.get("date") or args.get("date")
+        if not day:
+            return Check("unchecked")
+        card = await _read("get_session", date=str(day))
+        if not isinstance(card, Mapping) or card.get("error"):
+            return Check("unreadable")
+        still = (card.get("session") or {}).get("schedule_id") if isinstance(card.get("session"), Mapping) else None
+        gone_id = result.get("unscheduled") or args.get("schedule_id")
+        if gone_id and still and str(still) == str(gone_id):
+            return Check("differs", f"{_day_text(day)} still shows it")
+        return Check("confirmed", f"it's off {_day_text(day)}")
+    if name == "move_session":
+        target = str(result.get("date") or args.get("to"))
+        checked = _placed(await _read("get_session", date=target), None, result.get("schedule_id"), target)
+        if checked.status == "confirmed" and args.get("schedule_id"):
+            old = await _read("get_session", date=str(args.get("date")))
+            if _on_day(old, None, args.get("schedule_id")):
+                return Check("differs", f"{_day_text(args.get('date'))} still shows the old one")
+        return checked
+    if name == "update_workout":
+        got = await _read("get_workout", workout_id=int(args["workout_id"]))
+        if not isinstance(got, Mapping) or got.get("error"):
+            return Check("differs", "the workout can't be read back")
+        if args.get("name") and not _same_name(got.get("name"), args.get("name")):
+            return Check("differs", f"its name reads “{app_routes._display(got.get('name'))}”")
+        if args.get("description") and str(got.get("description") or "").strip() != str(args["description"]).strip():
+            return Check("differs", "its description reads differently")
+        if args.get("steps"):
+            # Steps are compared step by step: structure, amounts and targets. When they cannot be compared
+            # (nothing read back, or a shape this does not know), the change is not called confirmed.
+            sent, read = _sent_steps(args["steps"]), _read_steps(got.get("steps"))
+            if sent is None or read is None:
+                return Check("unchecked" if sent is None else "unreadable", "")
+            why = _steps_differ(sent, read)
+            if why:
+                return Check("differs", why)
+            return Check("confirmed", "its steps read back as sent")
+        if args.get("name") or args.get("description"):
+            return Check("confirmed", "the workout reads as changed")
+        return Check("unchecked")
+    if name == "delete_workout":
+        got = await _read("get_workout", workout_id=int(args["workout_id"]))
+        if _gone(got):
+            return Check("confirmed", "it's gone from your Garmin workouts")
+        return Check("differs", "it's still in your Garmin workouts") if isinstance(got, Mapping) and not got.get("error") \
+            else Check("unreadable")
+    if name == "create_plan":
+        label = ((result.get("current_plan") or {}) if isinstance(result.get("current_plan"), Mapping) else {}).get("label") \
+            or args.get("label")
+        made = (result.get("created") or {}).get("sessions_created") if isinstance(result.get("created"), Mapping) else None
+        if not label or made is None:
+            return Check("unchecked")
+        got = await _read("get_plan", label=str(label))
+        if not isinstance(got, Mapping) or got.get("error"):
+            return Check("differs", "the plan can't be read back")
+        have = got.get("sessions_total")
+        if have is None or int(have) != int(made):
+            return Check("differs", f"the calendar shows {have if have is not None else 'no'} sessions, not {made}")
+        return Check("confirmed", f"all {made} sessions are on the calendar")
+    if name == "remove_plan":
+        label = str(result.get("label") or args.get("label") or "")
+        got = await _read("get_plan", label=label)
+        if isinstance(got, Mapping) and got.get("error"):
+            # Only "there is no such plan" says it is gone; a timeout or an outage says nothing.
+            if re.match(r"\s*no plan\b", str(got["error"]), re.I):
+                return Check("confirmed", "it's off the calendar")
+            return Check("unreadable")
+        if not isinstance(got, Mapping):
+            return Check("unreadable")
+        ahead = sum(1 for sess in coach_review._sessions(got) if str(sess.get("date"))[:10] >= _today().isoformat())
+        return Check("confirmed", "it's off the calendar") if not ahead else Check("differs", f"{ahead} sessions are still on the calendar")
+    if name in ("join_crew", "leave_crew", "update_crew"):
+        mine = crews.mine()
+        if name == "join_crew":
+            just = result.get("just") if isinstance(result.get("just"), Mapping) else {}
+            ok = bool(mine) and (not just.get("crew") or mine.get("name") == just.get("crew"))
+            return Check("confirmed", "you're in the crew", "Daash") if ok else Check("differs", "you're not in that crew", "Daash")
+        if name == "leave_crew":
+            return Check("confirmed", "you're out of the crew", "Daash") if not mine else Check("differs", "you're still in a crew", "Daash")
+        if args.get("crew_name") is not None:
+            ok = bool(mine) and _crew_text(args["crew_name"], crews.CREW_NAME_MAX) == mine.get("name")
+            return Check("confirmed", "the crew has its new name", "Daash") if ok else Check("differs", "the crew's name is different", "Daash")
+        return Check("unchecked", "", "Daash")
+    return Check("unchecked")
+
+
+async def readback(name: str, args: Mapping[str, Any], result: Mapping[str, Any]) -> Check:
+    """Read a confirmed change back; never raises, never re-runs the write."""
+    try:
+        return await asyncio.wait_for(_readback(name, args, result), READBACK_SECONDS)
+    except Exception as exc:  # noqa: BLE001 - an unreadable change is said so, not guessed
+        log.info("chat read-back of %s failed: %s", name, type(exc).__name__)
+        return Check("unreadable", "", "Daash" if name in CREW_WRITES else "Garmin")
+
+
+def _checked_line(line: str, check: Check | None) -> str:
+    """The thread's line for a change, with what the read-back showed. A bare "Done." is only said
+    when it was read back and matched."""
+    if check is None:
+        return line
+    rest = line[len("Done."):].strip() if line.startswith("Done.") else line
+    who = check.where
+    if check.status == "confirmed":
+        return f"Done, and I checked it{' on Garmin' if who == 'Garmin' else ''}. {rest}".strip() if line.startswith("Done.") \
+            else f"{line} (Checked: {check.detail}.)"
+    if check.status == "differs":
+        return (f"{who} accepted the change, but reading it back shows something different: {check.detail}. "
+                f"Check your {'calendar' if who == 'Garmin' else 'crew'} before asking again. {rest}").strip()
+    if check.status == "unreadable":
+        return (f"{who} accepted the change, but I couldn't read it back just now to confirm it. "
+                f"Check your {'calendar' if who == 'Garmin' else 'crew'}. {rest}").strip()
+    return f"{who} accepted it. {rest}".strip() if line.startswith("Done.") else line
+
+
+def _result_line(name: str, result: Mapping[str, Any], check: Check | None = None) -> str:
+    """What the thread says once a change has run, ids included so the model can use them next.
+    With `check` (the read-back), what the read-back showed."""
+    return _checked_line(_plain_result_line(name, result), check)
+
+
+def _plain_result_line(name: str, result: Mapping[str, Any]) -> str:
+    if name in ("join_crew", "update_crew", "leave_crew"):
+        return _crew_result_line(name, result)
     if result.get("error"):
         return f"Garmin didn't take it: {result['error']}"
     if result.get("message"):
@@ -1038,6 +2172,27 @@ def _result_line(name: str, result: Mapping[str, Any]) -> str:
     return " ".join(["Done."] + said) + (f" ({ids})" if ids else "")
 
 
+def _crew_result_line(name: str, result: Mapping[str, Any]) -> str:
+    """A crew change, once run (Nov 29): a crew is Daash's, not Garmin's, so its refusals say so."""
+    if result.get("error") or result.get("needs_confirmation"):
+        return f"That didn't go through: {result.get('error') or 'the crew needs a yes first.'}"
+    if name == "join_crew":
+        just = result.get("just") if isinstance(result.get("just"), Mapping) else {}
+        if just.get("action") == "started":
+            return (f"Done. You've started “{just.get('crew')}”. Share the code {just.get('code')} with friends "
+                    "to invite them: they tell their Daash the code to join.")
+        return f"Done. You're in “{just.get('crew') or 'the crew'}”. Your runs show on its week."
+    if name == "leave_crew":
+        return f"Done. You've left “{result.get('left')}”." + (
+            " Nobody else was in it, so the crew is deleted." if result.get("crew_deleted") else "")
+    if result.get("page_url"):
+        return f"Done. The crew's page is on: {result['page_url']} (pin it in the group chat's description)."
+    if result.get("group_link") == "off":
+        return "Done. The crew's page is off, and its old link no longer works."
+    changed = [str(c) for c in result.get("changed") or []]
+    return "Done. Changed " + (", ".join(changed) if changed else "nothing") + "."
+
+
 # -- routes ----------------------------------------------------------------------
 # Registered before app.py's own files, whose catch-all would otherwise answer first.
 
@@ -1056,10 +2211,22 @@ async def _body(request: Request) -> dict[str, Any]:
     return body if isinstance(body, dict) else {}
 
 
+# Deprecated (3 Dec 2026): Plus is gone and everything is free. Native builds from before the restyle
+# (PR #58) read a `plus` flag here and lock their Plus screens, the Coach's daily limit and the widgets
+# without it; `true` keeps them fully unlocked. Nothing current reads it (the PWA reads only chat and
+# coach; today's native app dropped the flag). TODO(2027-03-01): remove once no pre-restyle native
+# build is in use (one release after the restyle ships), with native.LEGACY_ENTITLEMENT.
+LEGACY_UNLOCKED: dict[str, Any] = {"plus": True}
+
+
 @mcp.custom_route(app_routes.API_PREFIX + "features", methods=["GET"])
 async def api_features(request: Request) -> Response:
-    """What this person's app shows beyond the usual: empty for everyone but a pilot's people."""
-    return app_routes._json({"chat": True} if enabled_for(_who()) else {})
+    """What this person's app shows beyond the usual: chat for a pilot's people only, and the
+    deprecated `plus` for everyone (LEGACY_UNLOCKED)."""
+    if not enabled_for(_who()):
+        return app_routes._json(dict(LEGACY_UNLOCKED))
+    # coach: the top bar's Ask the coach question, worded with the other asks (app.py).
+    return app_routes._json({"chat": True, "coach": {"text": app_routes.TRAINING_COACH}, **LEGACY_UNLOCKED})
 
 
 @mcp.custom_route(PREFIX, methods=["GET"])
@@ -1089,13 +2256,18 @@ async def api_chat_send(request: Request) -> Response:
     if not text:
         return app_routes._json({"error": "Type a message first.", "code": "empty"}, 400)
     cfg = env()
-    start_of_day = int(datetime.now(LONDON).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    # The day's messages are counted from the runner's own midnight (London's where no zone is known).
+    start_of_day = int(datetime.now(clock.zone() or LONDON).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
     if store.chat_sent_since(person, start_of_day) >= cfg["daily_cap"]:
         _track("chat_cap_reached", {"cap": cfg["daily_cap"]})
         return app_routes._json({"error": f"That's today's limit of {cfg['daily_cap']} messages. "
                                           "It resets at midnight.", "code": "cap"}, 429)
     starter = body.get("starter") is True and text in STARTERS
-    turn = Turn(token, person, text, starter)
+    ask = None
+    if body.get("source") == "ask" and not starter:
+        where = str(body.get("where") or "")
+        ask = {"where": where if WHERE.fullmatch(where) else None, "context": ask_context(body.get("context"))}
+    turn = Turn(token, person, text, starter, ask)
     return StreamingResponse(_stream(turn), media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no",
                                       "X-Daash-Build": app_routes.APP_BUILD})
@@ -1115,9 +2287,22 @@ async def api_chat_action(request: Request) -> Response:
     except (TypeError, ValueError):
         action_id = 0
     row = store.chat_message(action_id, person) if action_id else None
-    if row is None or row["role"] != "action" or decision not in ("confirm", "decline"):
+    if row is None or row["role"] != "action" or decision not in ("confirm", "decline", "applied"):
         return app_routes._json({"error": "That change isn't there."}, 404)
     fresh_since = int(time.time()) - ACTION_TTL
+    if decision == "applied":
+        # The app sent this workout itself, through its own confirm sheet (/app/api/v1/watch/ops):
+        # the proposal is settled without running it again, and the thread is told.
+        if row["tool"] != "create_workout":
+            return app_routes._json({"error": "Only a workout can be sent from the app."}, 400)
+        if not store.chat_claim_action(action_id, person, "done"):
+            return _settled(store.chat_message(action_id, person))
+        args = row["args"] or {}
+        line = f"Sent from the app: {args.get('name') or 'the workout'}" + (
+            f" on {_day_text(args['date'])}." if args.get("date") else ".")
+        store.chat_add(store.chat_thread(person), person, "assistant", "done", line)
+        _track("chat_write_applied", {"tool": row["tool"]})
+        return app_routes._json({"id": action_id, "status": "done", "message": line, "refresh": True})
     if decision == "decline":
         if not store.chat_claim_action(action_id, person, "declined"):
             return _settled(store.chat_message(action_id, person))
@@ -1135,16 +2320,22 @@ async def api_chat_action(request: Request) -> Response:
         # It may still have reached Garmin: said so, never retried on its own.
         result = {"error": "Garmin took too long to answer. Check your calendar before asking again."}
     ok = not (isinstance(result, dict) and result.get("error"))
-    line = _result_line(row["tool"], result if isinstance(result, dict) else {"error": "No answer from Garmin."})
-    store.chat_finish(action_id, "done" if ok else "failed")
+    result = result if isinstance(result, dict) else {"error": "No answer from Garmin."}
+    # Read back what the write says it did, so "Done" is only said for a change that is there.
+    check = await readback(row["tool"], row["args"] or {}, result) if ok else None
+    line = _result_line(row["tool"], result, check)
+    # "done" is the status of a change that was read back and matched; one Garmin took but that could not be
+    # confirmed is stored as done_unverified (the app shows it as done: its line says what the read-back found).
+    store.chat_finish(action_id, "failed" if not ok else "done" if check and check.status == "confirmed" else "done_unverified")
     # What happened goes in the thread too, so the model knows next time (and an id it can use).
     store.chat_add(store.chat_thread(person), person, "assistant", "done", line)
-    _track("chat_write_confirmed", {"tool": row["tool"], "ok": ok})
+    _track("chat_write_confirmed", {"tool": row["tool"], "ok": ok, "readback": check.verified if check else None})
     if ok and row["tool"] in ("create_workout", "schedule_workout", "move_session"):
         app_routes._watch_sent(f"chat_{row['tool']}", 1)
     if ok and row["tool"] == "create_plan":
         app_routes._watch_sent("chat_create_plan", len((row["args"] or {}).get("sessions") or []))
-    answer = {"id": action_id, "status": "done" if ok else "failed", "message": line, "refresh": ok}
+    answer = {"id": action_id, "status": "done" if ok else "failed", "message": line, "refresh": ok,
+              **({"verified": check.verified} if check else {})}
     return app_routes._json(answer if ok else {**answer, "error": line}, 200 if ok else 502)
 
 

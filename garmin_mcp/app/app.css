@@ -8,6 +8,11 @@
   --ink: #F4F3EE; --ink-2: #E2E1DB; --muted: #A6A59F;
   --red: #DD2C25; --red-text: #FF6A61; --red-soft: #2E2422; --red-soft-line: #6B3530;
   --easy: #8CC08F; --hard: #E8A15F; --long: #74A3DB; --strength: #B39DDB; --rec: #4A4844; --race: #E8A15F;
+  /* Nov 27: intervals, for the native apps first (docs/native-app/PLAN.md); the PWA still draws them as --hard. */
+  --intervals: #E07AA8;
+  --on-brand: #FFFFFF;
+  /* Dec: the orange accent of the design reference: the one primary button and the current value in a chart (native app first; the PWA keeps its red). */
+  --accent: #FF8A3D; --on-accent: #161614;
   --amber: #E8C35F; --amber-soft: #2A2520; --amber-soft-line: #5C4A33;
   --band-hard: rgba(232, 161, 95, 0.18); --band-easy: rgba(140, 192, 143, 0.16); --band-easy-line: rgba(140, 192, 143, 0.45);
   /* Nov 13: colours that were written out, as tokens, so light mode can swap them. */
@@ -34,6 +39,9 @@
     --ink: #161614; --ink-2: #2E2D2A; --muted: #5E5D57;
     --red: #C8251E; --red-text: #C21F18; --red-soft: #FDECEA; --red-soft-line: #F2B8B3;
     --easy: #2A7030; --hard: #9C4D0B; --long: #2563A8; --strength: #6A47B0; --rec: #C9C6BE; --race: #9C4D0B;
+    --intervals: #B23A78;
+    --on-brand: #FFFFFF;
+    --accent: #B04F0A; --on-accent: #FFFFFF;
     --amber: #7F5A00; --amber-soft: #FFF5DD; --amber-soft-line: #E8CF94;
     --band-hard: rgba(156, 77, 11, 0.12); --band-easy: rgba(42, 112, 48, 0.10); --band-easy-line: rgba(42, 112, 48, 0.40);
     --hover: rgba(22, 22, 20, 0.04); --hover-soft: rgba(22, 22, 20, 0.03);
@@ -52,6 +60,9 @@
   --ink: #161614; --ink-2: #2E2D2A; --muted: #5E5D57;
   --red: #C8251E; --red-text: #C21F18; --red-soft: #FDECEA; --red-soft-line: #F2B8B3;
   --easy: #2A7030; --hard: #9C4D0B; --long: #2563A8; --strength: #6A47B0; --rec: #C9C6BE; --race: #9C4D0B;
+  --intervals: #B23A78;
+  --on-brand: #FFFFFF;
+  --accent: #B04F0A; --on-accent: #FFFFFF;
   --amber: #7F5A00; --amber-soft: #FFF5DD; --amber-soft-line: #E8CF94;
   --band-hard: rgba(156, 77, 11, 0.12); --band-easy: rgba(42, 112, 48, 0.10); --band-easy-line: rgba(42, 112, 48, 0.40);
   --hover: rgba(22, 22, 20, 0.04); --hover-soft: rgba(22, 22, 20, 0.03);
@@ -113,6 +124,19 @@ main { flex: 1; padding: calc(28px + env(safe-area-inset-top)) 16px 120px; displ
 .pill[disabled] { opacity: 0.5; cursor: default; }
 .pills { display: flex; gap: 8px; }
 .pills > * { flex: 1; min-width: 0; }
+/* Nov 29, the Coach pilot: Ask the coach, and the old way to Claude or ChatGPT as a small link under it. */
+.ask-coach { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
+.ask-open { min-height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 3px; align-self: center;
+  font-size: 13px; font-weight: 500; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.ask-open:hover { color: var(--ink); }
+.ask-open svg { width: 12px; height: 12px; }
+.topbar .ask-open { align-self: auto; }
+.pill.topbar-ask { height: 40px; }
+.you-coach { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+.you-coach .mini-btn { background: transparent; font-family: inherit; cursor: pointer; }
+.you-coach .ask-open { align-self: flex-end; min-height: 28px; }
+button.n100-ask { width: 100%; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.n100-ask-open { align-self: flex-start; min-height: 28px; }
 /* The next session's buttons: each as wide as its words, the spare shared; on the
    narrowest phones See the session takes a row of its own. */
 .next-pills { flex-wrap: wrap; }
@@ -217,6 +241,7 @@ main { flex: 1; padding: calc(28px + env(safe-area-inset-top)) 16px 120px; displ
 /* analysis */
 .verdict { font-size: 20px; font-weight: 600; line-height: 1.35; letter-spacing: -0.015em; text-wrap: pretty; }
 .stats4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 12px 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+.stats4.s3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stats4 .v { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
 .stats4 .l { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .table { overflow: hidden; }
@@ -225,6 +250,14 @@ main { flex: 1; padding: calc(28px + env(safe-area-inset-top)) 16px 120px; displ
 .cmp:not(.head) { min-height: 52px; border-top: 1px solid var(--hairline); }
 .cmp .num { text-align: right; font-size: 15px; font-weight: 600; white-space: nowrap; }
 .cmp .tgt { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* No heart rate on the run: no HR column. Recoveries and extra laps are one small line. */
+.cmp.nohr { grid-template-columns: minmax(0, 1fr) 84px 46px; }
+.cmp.compact { min-height: 34px; padding-top: 5px; padding-bottom: 5px; }
+.cmp.compact .lab .bar { min-height: 14px; opacity: 0.6; }
+.cmp.compact .num, .cmp.compact .tgt { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.cmp.compact .num { text-align: right; }
+.pcmp.compact { min-height: 32px; padding-top: 5px; padding-bottom: 5px; }
+.align-note { font-size: 13px; line-height: 1.4; padding: 0 2px; }
 .cmp .lab { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cmp .lab .bar { width: 4px; align-self: stretch; min-height: 28px; border-radius: 2px; flex-shrink: 0; }
 .soft { color: var(--hard) !important; }
@@ -826,6 +859,7 @@ body.desk .b-grip { display: none; }
 .insight { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--hairline); font-size: 14px; line-height: 1.45; }
 .insight:first-child { border-top: 0; }
 .insight b { font-weight: 600; }
+.insight b.ihead { display: block; }
 .insight .ic { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--ground); }
 
 /* sessions can be held and dragged to another day (Nov 11) */
@@ -896,6 +930,10 @@ html, body { overscroll-behavior-y: contain; }
 @media (min-width: 720px) { .gp-options { grid-template-columns: 1fr 1fr; } }
 .gp-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px; min-height: 92px; }
 .gp-later { text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+/* Nov 29, the Coach pilot: the three steps to Claude or ChatGPT, under Build it with Coach. */
+.gp-open { align-self: flex-start; min-height: 32px; display: inline-flex; align-items: center; font-size: 13.5px; font-weight: 500;
+  color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.gp-open:hover { color: var(--ink); }
 .pc-input { height: 48px; border-radius: 12px; border: 1px solid var(--button); background: var(--surface); color: var(--ink);
   padding: 0 14px; font: inherit; font-size: 16px; width: 100%; box-sizing: border-box; }
 .pc-km { align-self: flex-start; gap: 10px; font-size: 17px; }
@@ -952,9 +990,28 @@ html, body { overscroll-behavior-y: contain; }
    ground colour, the input pinned above the tabs, a proposed change as a card. */
 nav.tabs.five { grid-template-columns: repeat(5, 1fr); }
 nav.tabs.five .ti { width: 48px; }
-body[data-screen="chat"] main { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
 .chat-wrap { display: flex; flex-direction: column; gap: 18px; }
 .chat-log { display: flex; flex-direction: column; gap: 12px; }
+/* On a phone the chat is one column the height of what you can see (Nov 28), the way
+   messaging apps hold it: the title stays at the top, the messages scroll between, and the
+   box sits on the tabs, or on the keyboard while it's up (the tabs step aside). --vvh and
+   --vvt are the visible height and its top, kept by viewportSync() in app.js. */
+body[data-screen="chat"]:not(.desk) { overflow: hidden; overscroll-behavior: none; }
+body[data-screen="chat"]:not(.desk) main { padding: 0; }
+body:not(.desk) .chat-wrap { position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); gap: 0;
+  padding-bottom: calc(67px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+body:not(.desk) .chat-wrap > .section-head { flex-shrink: 0; padding: calc(16px + env(safe-area-inset-top)) 16px 12px; border-bottom: 1px solid var(--hairline); }
+body:not(.desk) .chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 16px; }
+body:not(.desk) .chat-wrap .chat-bar { position: static; flex-shrink: 0; }
+body.kb:not(.desk) .chat-wrap { padding-bottom: 0; }
+body.kb:not(.desk) .chat-wrap > .section-head { padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: 8px; }
+body.kb:not(.desk) .chat-wrap > .section-head .kicker { display: none; }
+/* Very little room (a phone on its side with the keyboard up): the box keeps to a third of it and
+   the title steps aside too, so the newest message still shows. */
+body:not(.desk) .chat-wrap .chat-bar .field { max-height: min(140px, calc(var(--vvh, 100dvh) * 0.3)); }
+@media (max-height: 340px) { body.kb:not(.desk) .chat-wrap > .section-head { display: none; } }
+/* Any screen: while the keyboard is up the tabs step aside, so what you're typing into sits on it. */
+body.kb nav.tabs { display: none; }
 .msg { max-width: 88%; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
 .msg p { margin: 0; }
 .msg p + p { margin-top: 8px; }
@@ -987,3 +1044,15 @@ body[data-screen="chat"] main { padding-bottom: calc(190px + env(safe-area-inset
 body.desk .chat-bar { bottom: 0; padding-bottom: 16px; }
 body.desk .chat-bar-in, body.desk .chat-wrap { max-width: 720px; margin-left: auto; margin-right: auto; width: 100%; }
 body.desk[data-screen="chat"] main { padding-bottom: 120px; }
+
+/* Share a session as an image: the button level with the way back, a quiet row under Today's card, and the preview sheet */
+.share-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -10px 0 -6px; }
+.share-top .back { margin: 0 0 0 -8px; }
+.share-top.end { justify-content: flex-end; margin: 0; }
+.share-top .pill { padding: 0 14px; flex-shrink: 0; }
+.share-row { display: flex; }
+.share-row .pill { padding: 0 14px; }
+.sheet.share { max-height: 94vh; max-height: 94dvh; overflow-y: auto; }
+.share-preview { margin: 0; background: var(--sunken); border-radius: 16px; padding: 12px; }
+.share-preview img { display: block; margin: 0 auto; width: min(100%, 324px, 36vh); width: min(100%, 324px, 36dvh); height: auto;
+  aspect-ratio: 4 / 5; border-radius: 10px; background: var(--surface); }

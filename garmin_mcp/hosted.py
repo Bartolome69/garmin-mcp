@@ -41,8 +41,9 @@ from starlette.requests import Request
 from starlette.background import BackgroundTask
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
-from . import analytics, backfill, crews, geo, hooks, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly
+from . import analytics, clock, backfill, crews, geo, hooks, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly, welcome
 from . import memwatch
+from . import heard as heard_mod
 from . import day_ranges, tools_v2
 from . import app as app_routes
 from . import server as server_mod
@@ -223,7 +224,8 @@ def _recent_wrong_password(email: str) -> bool:
 # never anything about the person.
 SOURCE_COOKIE = "daash_src"
 # The one optional question on the consent page, answered by a tap or not.
-HEARD_FROM = (("chatgpt", "ChatGPT"), ("claude", "Claude"), ("reddit", "Reddit"),
+HEARD_FROM = (("chatgpt", "ChatGPT"), ("claude", "Claude"), ("gemini", "Gemini"), ("grok", "Grok"),
+              ("perplexity", "Perplexity"), ("other_ai", "Another AI"), ("reddit", "Reddit"),
               ("friend", "A friend"), ("instagram", "Instagram"), ("other", "Somewhere else"))
 # Answers the page no longer offers, still taken from a page opened before it changed.
 HEARD_BEFORE = {"search"}
@@ -242,6 +244,40 @@ def _heard_from(form: Any) -> tuple[str, str]:
 
 def _heard_properties(heard: str, where: str) -> dict[str, Any]:
     return {"answer": heard, **({"where": where} if where else {})}
+
+
+def _known_minor(subject: str | None) -> bool:
+    """Whether this person is known to be under 18. Daash holds no age for anyone today, so this
+    is False for everyone; heard.is_minor(birth_date) is where it is decided once one is kept."""
+    return False
+
+
+def _heard_prompt(form: Any, heard: str, subject: str | None = None) -> str:
+    """What they said they asked the AI assistant, cleaned: only when the answer is an AI assistant,
+    and never for someone known to be under 18. Skipped, it is empty and nothing else changes."""
+    if heard not in heard_mod.AI_ASSISTANTS or _known_minor(subject):
+        return ""
+    return heard_mod.clean_prompt(form.get("ai_prompt"))
+
+
+def _heard_event(heard: str, where: str, prompt: str = "") -> dict[str, Any]:
+    """The heard_from event's properties: the answer, where, and for an AI assistant which one
+    (ai_assistant) and what they asked it (ai_prompt, up to 500 characters, no email or phone)."""
+    assistant = heard_mod.AI_ASSISTANTS.get(heard)
+    return {**_heard_properties(heard, where), **({"ai_assistant": assistant} if assistant else {}),
+            **({"ai_prompt": prompt} if prompt and assistant else {})}
+
+
+def _record_heard(person: str | None, heard: str, where: str, prompt: str = "") -> None:
+    """Keep the answer beside the event, one row a person. A failure here never stands between
+    someone and their connection."""
+    if not person or not heard:
+        return
+    try:
+        store.save_heard_from(person, heard, heard_mod.AI_ASSISTANTS.get(heard), where,
+                              prompt if heard in heard_mod.AI_ASSISTANTS else "")
+    except Exception:  # noqa: BLE001 - the answer is optional; the connection is not
+        log.warning("heard-from answer not kept", exc_info=True)
 
 
 # The website visitor's PostHog id, set by daash.run on the parent domain
@@ -1096,6 +1132,88 @@ def _within_loop_guard(user_token: str, name: str, user: store.User | None = Non
     _SAME_TOOL[key] = recent
 
 
+# A burst of one expensive read (Dec 1): one ChatGPT person asked for 33 get_activity_details in
+# about 15 seconds on 29 Nov and every call queued behind the others, 14 s to 32 s each. The loop
+# guard above counts over three minutes and, for this tool, only from 50. Here a person gets a
+# dozen in 30 seconds, then a pause until the window clears, and the model is told to answer from
+# what it has and ask which runs to open. For everyone, whatever tools-v2 says.
+BURST_WINDOW = 30.0
+BURST_LIMITS = {"get_activity_details": 12}
+_BURSTS: dict[tuple[str, str], list[float]] = BoundedDict(20000)
+
+
+def _burst_note(name: str, count: int) -> str:
+    return (f"{name} was called {count} times in {int(BURST_WINDOW)} seconds, which is more than Garmin "
+            "can answer at once for one person. Daash is pausing it for a few seconds. Answer from the "
+            "runs already read, say which ones they were, and ask which others the user wants opened "
+            "before asking for more.")
+
+
+def _within_burst_guard(user_token: str, name: str, user: store.User | None = None, client: str | None = None,
+                        now: float | None = None) -> None:
+    """Count one call of a burst-limited tool; raise hooks.Paused past its limit in the window."""
+    limit = BURST_LIMITS.get(name)
+    if limit is None or _card_refresh():
+        return
+    now = time.monotonic() if now is None else now
+    key = (user_token, name)
+    recent = [t for t in _BURSTS.get(key, ()) if now - t < BURST_WINDOW]
+    if len(recent) >= limit:
+        _BURSTS[key] = recent
+        analytics.capture("tool_burst_blocked", (user.email_hash if user else None) or user_token, drop_empty({
+            "tool": name, "count": len(recent) + 1, "limit": limit, "client": client,
+            "ai_client": client, "window_s": int(BURST_WINDOW)}))
+        raise hooks.Paused(_burst_note(name, len(recent) + 1))
+    recent.append(now)
+    _BURSTS[key] = recent
+
+
+# Days read in a burst (Dec 1): one Claude person asked for 90 days of sleep and readiness in eleven
+# calls at once on 29 Nov, about 2,500 Garmin calls in a minute, 18 s to 22 s each. A range call reads
+# its days one by one underneath, so what costs is the days asked for, not the calls. Sleep and
+# readiness share a budget of three 90-day reads in 30 seconds per person (a question about both over
+# the whole 90 days is two). One call over budget is never refused on its own: a first call always goes.
+DAY_BURST_TOOLS = {"get_sleep_data", "get_readiness"}
+DAY_BURST_BUDGET = 270
+_DAY_BURSTS: dict[str, list[tuple[float, int]]] = BoundedDict(20000)
+
+
+def _days_asked(args: dict[str, Any]) -> int:
+    """How many days this call reads: its range, else the one day."""
+    try:
+        if day_ranges.wants_range(args.get("start_date"), args.get("end_date"), args.get("days")):
+            return len(day_ranges.days_between(args.get("start_date"), args.get("end_date"), args.get("days")))
+    except Exception:  # noqa: BLE001 - a range that doesn't parse is refused by the tool itself
+        return 1
+    return 1
+
+
+def _day_burst_note(name: str, days: int) -> str:
+    return (f"Sleep and readiness were asked for {days} days in {int(BURST_WINDOW)} seconds, more than Garmin "
+            "can answer at once for one person. Daash is pausing them for a few seconds. Each call already "
+            "gives one row a day for its whole period: answer from the days already read, say which "
+            "period they cover, and ask what else the user wants before reading more.")
+
+
+def _within_day_budget(user_token: str, name: str, user: store.User | None = None, client: str | None = None,
+                       now: float | None = None) -> None:
+    """Count the days of one sleep or readiness read; raise hooks.Paused past the budget in the window."""
+    if name not in DAY_BURST_TOOLS or _card_refresh():
+        return
+    cost = _days_asked(server_mod.call_args())
+    now = time.monotonic() if now is None else now
+    recent = [(t, c) for t, c in _DAY_BURSTS.get(user_token, ()) if now - t < BURST_WINDOW]
+    used = sum(c for _, c in recent)
+    if recent and used + cost > DAY_BURST_BUDGET:
+        _DAY_BURSTS[user_token] = recent
+        analytics.capture("tool_burst_blocked", (user.email_hash if user else None) or user_token, drop_empty({
+            "tool": name, "count": len(recent) + 1, "days": used + cost, "limit": DAY_BURST_BUDGET,
+            "client": client, "ai_client": client, "window_s": int(BURST_WINDOW)}))
+        raise hooks.Paused(_day_burst_note(name, used + cost))
+    recent.append((now, cost))
+    _DAY_BURSTS[user_token] = recent
+
+
 def _card_refresh() -> bool:
     """Whether the call being answered is the plan card looking again on its
     own (Nov 19), not the model: not counted as a call or timed as a plan."""
@@ -1114,6 +1232,8 @@ def _before_tool_for(user_token: str, alone: bool = False, user: store.User | No
     def before(name: str) -> float:
         # The loop guard first: a call it holds back isn't one of the 300.
         _within_loop_guard(user_token, name, user, client)
+        _within_burst_guard(user_token, name, user, client)
+        _within_day_budget(user_token, name, user, client)
         _within_call_limit(user_token, user)
         now = time.monotonic()
         _STARTED.set(now)
@@ -1249,6 +1369,16 @@ _ERROR_CATEGORIES = (
                                  r"|Unknown|is required|only applies|missing|Nothing to change|confirm"
                                  r"|Use |should be|Times are|A date|positive|nothing called", re.I)),
 )
+
+
+_HTTP_IN_ERROR = re.compile(r", HTTP ([1-5]\d\d)\)")
+
+
+def error_http_status(error: Any) -> int | None:
+    """The HTTP status Garmin answered with, when the error says it (session.py puts it in the
+    message as ", HTTP 500"): the number only, never the message, which can name a workout."""
+    found = _HTTP_IN_ERROR.search(error if isinstance(error, str) else str(error or ""))
+    return int(found.group(1)) if found else None
 
 
 def error_category(error: Any) -> str | None:
@@ -1435,6 +1565,10 @@ def sent_to_watch(user_token: str, user: store.User | None, source: str, session
         return False
     person = user.email_hash or user_token
     first = store.mark_sent_to_watch(person)
+    if source == "chat_plan":
+        # For the welcome series' day-7 email: a plan has been made for this person.
+        with contextlib.suppress(Exception):
+            store.mark_plan_made(person)
     common = {"source": source, "login_route": login_route(alone), "hours_since_connect": hours_since_connect(user)}
     if sports is None:
         analytics.capture("workout_sent_to_watch", person, drop_empty({
@@ -1525,7 +1659,8 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
         analytics.capture("tool_called", person, drop_empty({
             "tool": name, "ok": not error, "success": not error, "error_kind": kind,
             "card_refresh": auto or None,
-            "error_category": error_category(error), "held": held or None,
+            "error_category": error_category(error), "http_status": error_http_status(error),
+            "held": held or None,
             "error_check": (strength_check(error) if name == "create_strength_workout"
                             else write_check(name, error)),
             # How the dates were asked for (Nov 26): a range, or one day at a time.
@@ -1533,6 +1668,7 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
             "tools_v2": tools_v2.on() or None,
             **activity_sports(name, result),
             "login_route": login_route(alone), "client": client, "ai_client": client,
+            **surface_of(server_mod.call_meta("openai/userAgent"), _REQUEST_AGENT.get()),
             "hours_since_connect": hours_since_connect(user),
             "seconds": round(seconds, 2) if seconds is not None else None,
         }))
@@ -1868,6 +2004,16 @@ WEEKLY_EVERY = 15 * 60
 WEEKLY_SPACING = 5.0
 
 
+def _plan_frame(user_token: str, answer: Any, today: date) -> Any:
+    """The frame the app's Plan, Block and Today read for this person, from the answer already read
+    (no Garmin read): the email's "week 2 of 20" is the app's. None leaves the Garmin calendar's own."""
+    from . import native
+
+    user = store.get_user(user_token)
+    person = (user.email_hash if user and user.email_hash else None) or user_token
+    return native.leading_frame(answer, person, today)
+
+
 def _plan_answer(user_token: str) -> Any:
     """The plan card's answer for one person, read the way the card reads it.
 
@@ -1997,6 +2143,10 @@ def weekly_room(now: float | None = None) -> int:
     ))
 
 
+# The one-time note to someone connected with no plan and no runs.
+WEEKLY_EMPTY_NOTICE = "weekly_empty"
+
+
 def weekly_priority(standing: tuple[int, str, str, int], now: float) -> tuple[int, int]:
     """Sort key: connected in the last two weeks first, then the most recently active."""
     last_seen, _sent, _clicked, joined = standing
@@ -2042,24 +2192,30 @@ def weekly_email_once(today: date | None = None, send: Callable[..., None] | Non
             deferred = [(r, f) for r, _t, _e, f in waiting[at:]]
             break
         try:
-            said = weekly.summary(_plan_answer(user_token), today)
+            answer = _plan_answer(user_token)
+            said = weekly.summary(answer, today, _plan_frame(user_token, answer, today))
         except Exception as exc:  # noqa: BLE001 - one person's Garmin never stops the rest
             log.info("weekly email: no plan for one person (%s)", type(exc).__name__)
-            said = None
+            answer, said = None, None
         time.sleep(spacing)
-        if not said:
+        # Dec 2: connected with no plan and no runs, they get one note, once, not silence.
+        empty = not said and weekly.is_empty(answer) and not store.has_notice(WEEKLY_EMPTY_NOTICE, fingerprint)
+        if not said and not empty:
             nothing.add(fingerprint)
             counts["nothing_to_say"] += 1
             continue
         if not store.claim_weekly(fingerprint, monday):
             continue
-        subject, text, page_html = weekly_message(base, user_token, fingerprint, said, monday)
+        if empty and not store.claim_notice(WEEKLY_EMPTY_NOTICE, fingerprint):
+            continue
+        subject, text, page_html = weekly_message(base, user_token, fingerprint, None if empty else said, monday)
         try:
             send(email, subject, text, page_html, unsubscribe_url(base, fingerprint))
             counts["sent"] += 1
             failures = 0
             analytics.capture("weekly_email_sent", fingerprint, {
-                "key_sessions": len(said.get("key_sessions") or []), "no_plan": bool(said.get("no_plan")),
+                "variant": weekly.EMPTY_VARIANT if empty else weekly.VARIANT,
+                "key_sessions": len((said or {}).get("key_sessions") or []), "no_plan": bool((said or {}).get("no_plan")),
                 "priority": "new" if rank[0] == 0 else "active", "week": monday,
                 "day": today.isoformat(), "$process_person_profile": False})
         except OSError:
@@ -2090,32 +2246,38 @@ def weekly_email_once(today: date | None = None, send: Callable[..., None] | Non
     return counts
 
 
+# Dec 2: a week. At midnight on the send day, most clicks that came the next day or later
+# met a sign-in first.
+WEEKLY_LINK_SECONDS = 7 * 86400
+
+
 def weekly_link_lifetime(now: float | None = None) -> int:
-    """Seconds from now to midnight in London: how long a weekly email's
-    sign-in link works. An hour at least, should one go out just before."""
-    here = datetime.fromtimestamp(now if now is not None else time.time(), ZoneInfo("Europe/London"))
-    midnight = datetime.combine(here.date() + timedelta(days=1), datetime.min.time(), ZoneInfo("Europe/London"))
-    return max(3600, int((midnight - here).total_seconds()))
+    """Seconds a weekly email's sign-in link works: seven days from when it is sent."""
+    return WEEKLY_LINK_SECONDS
 
 
-def weekly_message(base: str, user_token: str, fingerprint: str, said: dict[str, Any],
+def weekly_message(base: str, user_token: str, fingerprint: str, said: dict[str, Any] | None,
                    monday: str) -> tuple[str, str, str]:
     """(subject, text, html) for one person's weekly email, its links into the app and a chat.
 
-    The app links carry one single-use sign-in code, made now: a click before
-    midnight (UK time) that day opens the app signed in; a later one, its
-    sign-in first (Nov 17: at 15 minutes, 2 of the first 3 clicks came too late).
+    The app links carry one single-use sign-in code, made now, good for seven days
+    (Nov 17: at 15 minutes, 2 of the first 3 clicks came too late); after that the
+    app asks to sign in first, then goes where the link was going.
     """
     unsubscribe = unsubscribe_url(base, fingerprint)
     if base:
         into_app, ask = weekly.email_links(base, fingerprint, store.unsubscribe_signature(fingerprint),
-                                           monday, store.new_handoff(user_token, weekly_link_lifetime()))
+                                           monday, store.new_handoff(user_token, weekly_link_lifetime()),
+                                           weekly.EMPTY_VARIANT if said is None else weekly.VARIANT)
     else:
         into_app, ask = None, weekly.ask_link
     try:
         crewed = crews.in_crew(crews.member_key(user_token, fingerprint))
     except Exception:  # noqa: BLE001 - no line rather than no email
         crewed = True
+    if said is None:
+        # Connected, with no plan and no runs: the one note for that (Dec 2).
+        return weekly.compose_empty(unsubscribe, into_app)
     return weekly.compose(said, unsubscribe, oauth.app_for_user(user_token), ask, in_crew=crewed,
                           into_app=into_app)
 
@@ -2149,6 +2311,112 @@ def _weekly_email_forever() -> None:
     while True:
         weekly_email_pass()
         time.sleep(WEEKLY_EVERY)
+
+
+# ------------------------------------------------- welcome series (Dec 3)
+# Four short emails from Bart after someone connects (garmin_mcp/welcome.py): a first workout on
+# the watch, a nudge a day later if there still isn't one, a plan a week in, a check-in at three
+# weeks. Off until WELCOME_EMAILS_ENABLED=on. WELCOME_EMAILS_DRY_RUN=on logs who would get what
+# and sends nothing. Everything the conditions read is Daash's own database.
+WELCOME_EVERY = 15 * 60
+# At most this many people per email per pass, so a pass never holds everyone in memory.
+WELCOME_BATCH = 100
+
+
+def _flag(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in ("1", "on", "true", "yes")
+
+
+def welcome_enabled() -> bool:
+    return _flag("WELCOME_EMAILS_ENABLED")
+
+
+def welcome_dry_run() -> bool:
+    return _flag("WELCOME_EMAILS_DRY_RUN")
+
+
+def welcome_due(now: float | None = None, limit: int = WELCOME_BATCH) -> list[tuple[str, str, str, int]]:
+    """(email_key, person, user_token, connected_at) for every email that is due now: inside its
+    window, its condition true, not sent before, not opted out. Reads in batches of `limit`."""
+    now = now if now is not None else time.time()
+    out: list[tuple[str, str, str, int]] = []
+    for email in welcome.SERIES:
+        for person, token, connected_at, last_used in store.welcome_candidates(
+                email.key, now - email.before, now - email.after, limit):
+            if last_used is None:
+                # A new sign-in starts a fresh row, so fall back on the weekly counts kept for the person:
+                # the end of the latest week they used it, which can only make them look more recent.
+                week = store.latest_usage_week(person)
+                if week:
+                    last_used = min(now, datetime.fromisoformat(week).replace(tzinfo=timezone.utc).timestamp() + 7 * 86400)
+            mine = welcome.Person(connected_at, last_used, store.has_sent_to_watch(person), store.has_plan(person))
+            if welcome.due(email.key, mine, now):
+                out.append((email.key, person, token, connected_at))
+    return out
+
+
+def welcome_email_once(now: float | None = None, send: Callable[..., None] | None = None,
+                       dry_run: bool | None = None, spacing: float = 0.6) -> dict[str, int]:
+    """Send whatever of the welcome series is due. Idempotent: each email is claimed in welcome_emails
+    before it goes, so a re-run, a restart or two passes at once send it once. Returns counts."""
+    now = now if now is not None else time.time()
+    dry = welcome_dry_run() if dry_run is None else dry_run
+    send = send or functools.partial(support_mail.send_weekly, kind="lifecycle", sender=support_mail.WELCOME_FROM)
+    base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
+    counts = {"sent": 0, "would_send": 0, "failed": 0, "held": 0}
+    day = datetime.fromtimestamp(now, timezone.utc).date().isoformat()
+    # Resend's daily cap is shared with sign-in codes: keep the reserve for them.
+    room = max(0, EMAIL_DAILY_CAP - EMAIL_RESERVE - store.emails_sent(day))
+    failures = 0
+    for key, person, token, _connected in welcome_due(now):
+        recipient = store.email_recipient(token)
+        if recipient is None:  # no address kept, or they have since stopped the emails
+            continue
+        email, fingerprint = recipient
+        if dry:
+            log.info("welcome series (dry run): %s would get %s", fingerprint[:8], key)
+            counts["would_send"] += 1
+            continue
+        if counts["sent"] >= room:
+            counts["held"] += 1
+            continue
+        if failures >= 3 or not store.claim_welcome(person, key, int(now)):
+            continue
+        subject, text, page_html = welcome.compose(key, oauth.app_for_user(token), unsubscribe_url(base, fingerprint))
+        try:
+            send(email, subject, text, page_html, unsubscribe_url(base, fingerprint), email_key=key)
+        except OSError:
+            store.release_welcome(person, key)  # Resend refused it: the next pass tries again
+            counts["failed"] += 1
+            failures += 1
+            continue
+        failures = 0
+        counts["sent"] += 1
+        analytics.capture("lifecycle_email_sent", fingerprint, {"email_key": key, "$process_person_profile": False})
+        time.sleep(spacing)
+    return counts
+
+
+def welcome_email_pass() -> None:
+    """One pass of the series, every WELCOME_EVERY seconds, when the flag is on."""
+    if not welcome_enabled():
+        return
+    dry = welcome_dry_run()
+    if not dry and not support_mail.can_send():
+        return
+    try:
+        counts = welcome_email_once(dry_run=dry)
+        if any(counts.values()):
+            log.info("Welcome series: %(sent)d sent, %(would_send)d would send, %(failed)d failed, "
+                     "%(held)d held for the day's cap", counts)
+    except Exception:  # noqa: BLE001
+        log.exception("Welcome series pass failed")
+
+
+def _welcome_email_forever() -> None:
+    while True:
+        welcome_email_pass()
+        time.sleep(WELCOME_EVERY)
 
 
 # ------------------------------------------------------- first-run email
@@ -2402,11 +2670,29 @@ def run_message(run: dict[str, Any]) -> dict[str, Any] | None:
             "url": f"/app/#/run/{run.get('activity_id')}?from=push_run", "tag": f"run-{run.get('activity_id')}"}
 
 
+def _in_their_units(owner: str, message: dict[str, Any]) -> dict[str, Any]:
+    """The message's title and body in miles for a Garmin set to miles (Nov 30); as written otherwise,
+    and as written whenever their units can't be read."""
+    try:
+        token = store.token_for_owner(owner)
+        if token and _as_person(token, server_mod._in_miles):
+            return {**message, **{k: share_mod_text(message[k]) for k in ("title", "body") if k in message}}
+    except Exception:  # noqa: BLE001 - the notification goes out in km rather than not at all
+        log.debug("could not read units for a notification", exc_info=True)
+    return message
+
+
+def share_mod_text(text: Any) -> Any:
+    from . import share
+    return share.miles_text(text)
+
+
 def _send_all(owner: str, subs: list[dict[str, Any]], message: dict[str, Any], kind: str,
               type_: str | None = None) -> int:
     """Send to each of someone's phones. push_sent for every try, with its type (today, plan,
     weekly) under pwa-v2; push_failed with the push service's status when one didn't go."""
     sent = 0
+    message = _in_their_units(owner, message)
     for sub in subs:
         result, status = push.send_status(sub, message)
         sent += result == "sent"
@@ -3744,6 +4030,15 @@ def _signin_error(
 AI_STATEMENT_URL = "https://garmin.daash.run/privacy/#ai"
 
 
+# Skip on the follow-up question: empties it and puts it away, and nothing else. Without script
+# the box is optional anyway, so Allow never waits on it.
+_ASK_SKIP_SCRIPT = """<script>
+(function(){var b=document.getElementById('ask-skip');if(!b)return;
+b.addEventListener('click',function(){var t=document.getElementById('ai_prompt');if(t)t.value='';
+var a=document.getElementById('ask');if(a)a.className+=' skipped';});})();
+</script>"""
+
+
 def _consent_page(
     consent_token: str, parked: dict[str, Any], *, ask_email: bool = False, garmin: bool = False,
     email: str = "", email_error: str = "", phone: bool = False,
@@ -3792,16 +4087,30 @@ def _consent_page(
             .chip input:focus-visible + span {{ outline: 2px solid #E0312A; outline-offset: 2px; }}
             .where {{ display: none; margin: -8px 0 18px; }}
             .chips:has(input[value=other]:checked) + .where {{ display: block; }}
+            .ask {{ display: none; margin: -8px 0 18px; }}
+            .ask label {{ display: block; font-size: 13px; color: #4A4944; margin: 0 0 6px; font-weight: 400; }}
+            .ask textarea {{ width: 100%; min-height: 72px; resize: vertical; box-sizing: border-box; font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid #D9D7CF; border-radius: 10px; background: #fff; color: inherit; }}
+            .ask textarea:focus {{ outline: 2px solid #E0312A; outline-offset: 1px; border-color: transparent; }}
+            .ask .skip {{ background: none; border: 0; padding: 4px 0; margin: 2px 0 0; width: auto; font-size: 13px;
+              color: #6B6A63; text-decoration: underline; cursor: pointer; }}
+            {",".join(f".chips:has(input[value={v}]:checked) ~ .ask" for v in heard_mod.AI_ASSISTANTS)} {{ display: block; }}
+            .ask.skipped {{ display: none !important; }}
           </style>
           <p class=note style="margin:0 0 8px">How did you hear about Daash? <span style="opacity:.7">Optional</span></p>
           <div class=chips>{"".join(f'<label class=chip><input type=radio name=heard value="{v}"><span>{t}</span></label>' for v, t in HEARD_FROM)}</div>
           <div class=where><input name=heard_where maxlength={HEARD_WHERE_LONGEST} autocomplete=off placeholder="Where? Optional" aria-label="Where did you hear about Daash?"></div>
+          <div class=ask id=ask>
+            <label for=ai_prompt>What did you ask it? Paste it if you can, even roughly. <span style="opacity:.7">Optional</span></label>
+            <textarea id=ai_prompt name=ai_prompt rows=3 maxlength={heard_mod.PROMPT_LONGEST} autocomplete=off placeholder="e.g. how do I get my Garmin data into ChatGPT"></textarea>
+            <button type=button class=skip id=ask-skip>Skip</button>
+          </div>
           <button name=decision value=allow>Allow</button>
           <button name=decision value=deny class=secondary formnovalidate>Cancel</button>
         </form>
         <p class=note style="margin-top:20px">You stay signed in to Garmin
         either way. Cancelling refuses this app, it does not disconnect you.</p>
         {_EMAIL_HINT_SCRIPT if ask_email else ""}
+        {_ASK_SKIP_SCRIPT}
     """
 
     # Claude or ChatGPT, known by the exact address the access goes back to.
@@ -3858,6 +4167,34 @@ def _consent_page(
     return response
 
 
+def _native_email_page(consent_token: str, *, email: str = "", email_error: str = "") -> Response:
+    """The last step for the Daash phone app after Garmin's page, when there is no email on file.
+
+    No consent wording: this is Daash signing in to Daash. Continue posts to
+    /oauth/consent like Allow does, so the hand-back to the app follows a
+    tap, which the phone's browser sheet needs before it opens the app.
+    """
+    body = f"""
+        <h1>Connected to Garmin</h1>
+        <p class=secure>{_TICK}<span>Garmin approved. One last thing before you go back to the Daash app.</span></p>
+        <form method=post action=/oauth/consent enctype=multipart/form-data style="margin-top:8px">
+          <input type=hidden name=consent value="{html.escape(consent_token)}">
+          <label for=email style="margin-top:4px">Your email</label>
+          <input id=email name=email type=email required autocomplete=email value="{html.escape(email)}">
+          <p class="note hint" id=email-hint role=status hidden></p>
+          {f'<div class=err role=alert>{html.escape(email_error)}</div>' if email_error else ''}
+          <p class="note hint" style="margin-bottom:16px">To sign back in, a Monday note on your training week, and the odd Daash update. Easy to stop.</p>
+          <button name=decision value=allow>Continue</button>
+          <button name=decision value=deny class=secondary formnovalidate>Cancel</button>
+        </form>
+        {_EMAIL_HINT_SCRIPT}
+    """
+    response = page("Connected to Garmin", body)
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+    return response
+
+
 @mcp.custom_route("/oauth/consent", methods=["POST"])
 async def oauth_consent(request: Request) -> Response:
     """Act on the answer. The unguessable one-use token is the proof."""
@@ -3868,6 +4205,7 @@ async def oauth_consent(request: Request) -> Response:
     allow = str(form.get("decision", "")) == "allow"
     heard, where = _heard_from(form)
     subject = OAUTH_PROVIDER.staged_subject(consent_token)
+    prompt = _heard_prompt(form, heard, subject)
     via_garmin = consent_token in _GARMIN_CONSENTS
     held = OAUTH_PROVIDER.staged(consent_token)
     # Allow or Cancel, the step between signing in and the app getting access
@@ -3899,6 +4237,9 @@ async def oauth_consent(request: Request) -> Response:
         if store.email_for(subject) is None:
             email = str(form.get("email", "")).strip()
             if not _EMAIL_RE.fullmatch(email) or len(email) > 254:
+                if oauth.native_app(parked):
+                    return _native_email_page(consent_token, email=email,
+                                              email_error="That doesn't look like an email address.")
                 return _consent_page(consent_token, parked, ask_email=True, garmin=True, email=email,
                                      phone=_device(request).get("device") == "phone",
                                      email_error="That doesn't look like an email address.")
@@ -3906,7 +4247,7 @@ async def oauth_consent(request: Request) -> Response:
             if [t for t in store.tokens_for(fingerprint) if t != subject]:
                 # The address already has an account: prove it's theirs
                 # before the approval joins it.
-                return await _send_code(request, consent_token, email, heard, where)
+                return await _send_code(request, consent_token, email, heard, where, prompt)
             store.set_user_email(subject, email, mask_email(email) or "hidden")
             _official_connected(request, subject, parked, returning=False)
         else:
@@ -3922,8 +4263,9 @@ async def oauth_consent(request: Request) -> Response:
         # Answered with the Allow press, if at all: the one word, against the
         # same per-person id the connection got, so the two line up.
         if allow and heard:
-            analytics.capture("heard_from", store.email_hash_for(subject) if subject else None,
-                              _with_source(request, _heard_properties(heard, where)))
+            person = store.email_hash_for(subject) if subject else None
+            analytics.capture("heard_from", person, _with_source(request, _heard_event(heard, where, prompt)))
+            _record_heard(person or subject, heard, where, prompt)
         return RedirectResponse(destination, status_code=303)
     return _consent_expired()
 
@@ -4024,9 +4366,10 @@ def _code_page(sealed: str, email: str, *, error: str = "", note: str = "") -> R
     )
 
 
-async def _send_code(request: Request, consent_token: str, email: str, heard: str, where: str = "") -> Response:
+async def _send_code(request: Request, consent_token: str, email: str, heard: str, where: str = "",
+                     prompt: str = "") -> Response:
     """Email a code to an address that already has an account, and ask for it."""
-    sealed = official._seal({"c": consent_token, "e": email, "h": heard, "w": where})
+    sealed = official._seal({"c": consent_token, "e": email, "h": heard, "w": where, "p": prompt})
     if _too_many_attempts(_client_address(request)):
         return _code_page(sealed, email, error="Too many tries from here. Wait a few minutes, then send a new code.")
     fingerprint = store.email_fingerprint(email)
@@ -4057,13 +4400,16 @@ async def oauth_confirm(request: Request) -> Response:
     if not opened or staged is None:
         return _consent_expired()
     consent_token, email, heard, where = opened["c"], opened["e"], opened.get("h", ""), opened.get("w", "")
+    prompt = opened.get("p", "")
     subject, parked = staged
     action = str(form.get("action", ""))
     if action == "change":
+        if oauth.native_app(parked):
+            return _native_email_page(consent_token)
         return _consent_page(consent_token, parked, ask_email=True, garmin=True,
                              phone=_device(request).get("device") == "phone")
     if action == "resend":
-        return await _send_code(request, consent_token, email, heard, where)
+        return await _send_code(request, consent_token, email, heard, where, prompt)
     fingerprint = store.email_fingerprint(email)
     checked = store.check_email_code(fingerprint, str(form.get("code", "")))
     if checked == "wrong":
@@ -4086,7 +4432,8 @@ async def oauth_confirm(request: Request) -> Response:
     if destination is None:
         return _consent_expired()
     if heard:
-        analytics.capture("heard_from", fingerprint, _with_source(request, _heard_properties(heard, where)))
+        analytics.capture("heard_from", fingerprint, _with_source(request, _heard_event(heard, where, prompt)))
+        _record_heard(fingerprint, heard, where, prompt)
     return RedirectResponse(destination, status_code=303)
 
 
@@ -4231,10 +4578,9 @@ async def email_open(request: Request) -> Response:
     """The weekly email's way into the Daash app (Nov 16): count the click, then open the app.
 
     The week (or the day's session) in the app, with the email's single-use
-    sign-in code if it carried one: until midnight (UK time) on the day it was
-    sent it signs the app in; after that the app asks to sign in and then
-    opens the same place. A
-    link that isn't genuine opens the app's front screen, uncounted.
+    sign-in code if it carried one: for seven days after it was sent it signs the
+    app in; after that the app asks to sign in and then opens the same place.
+    A link that isn't genuine opens the app's front screen, uncounted.
     """
     query = request.query_params
     fingerprint, signature = query.get("u", ""), query.get("s", "")
@@ -4248,8 +4594,9 @@ async def email_open(request: Request) -> Response:
     day = day if dated.fullmatch(day) else ""
     if week:
         store.mark_weekly_clicked(fingerprint, week)
+    variant = query.get("var") if query.get("var") in weekly.VARIANTS else "v1"
     analytics.capture("weekly_email_clicked", fingerprint, drop_empty({
-        "link": link, "utm_source": "weekly_email", "week": week or None, "day": day or None,
+        "variant": variant, "link": link, "utm_source": "weekly_email", "week": week or None, "day": day or None,
         "device": _device(request).get("device"), "$process_person_profile": False}))
     code = query.get("c", "")
     login = f"login={code}&" if re.fullmatch(r"[\w-]{16,64}", code) else ""
@@ -4280,6 +4627,7 @@ async def email_ask(request: Request) -> Response:
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", week):
             store.mark_weekly_clicked(fingerprint, week)
         analytics.capture("weekly_email_clicked", fingerprint, drop_empty({
+            "variant": query.get("var") if query.get("var") in weekly.VARIANTS else "v1",
             "app": None if choose else app, "question": kind,
             "week": week if re.fullmatch(r"\d{4}-\d{2}-\d{2}", week) else None, "device": device,
             # Nov 16: which link, and that it came from the weekly email.
@@ -4613,6 +4961,8 @@ async def forget_person(token: str, via: str = "disconnect_page") -> bool:
         store.forget_usage(token, gone.email_hash)
         # And the in-app chat pilot's messages, if they had it (Nov 27).
         store.forget_chat(gone.email_hash, token)
+        # And the native app's plan, watch sends and preferences.
+        store.forget_native(gone.email_hash, token)
         # And every sign-in to it: Claude, ChatGPT and the app alike.
         store.delete_tokens_for_subject(token, reason="disconnected")
         analytics.disconnected(gone.email_hash or token, via, route, "everything", gone.created_at)
@@ -5071,6 +5421,18 @@ async def _signup_callback(request: Request, code: str, state: str, flow: str) -
     for stale in [t for t, at in _GARMIN_CONSENTS.items() if at < now - 3600]:
         _GARMIN_CONSENTS.pop(stale, None)
     _GARMIN_CONSENTS[consent_token] = now
+    if oauth.native_app(parked):
+        # Daash's own phone app: nothing to approve. With an email on file it
+        # goes straight back to the app; without one, the email step alone,
+        # whose Continue then hands back through /oauth/consent.
+        if store.email_for(approval.user_token) is not None:
+            _official_connected(request, approval.user_token, parked, returning=True)
+            _GARMIN_CONSENTS.pop(consent_token, None)
+            destination = OAUTH_PROVIDER.approve(consent_token)
+            if destination:
+                return RedirectResponse(destination, status_code=303)
+            return _consent_expired()
+        return _native_email_page(consent_token)
     return _consent_page(consent_token, parked, garmin=True, phone=_device(request).get("device") == "phone",
                          ask_email=store.email_for(approval.user_token) is None)
 
@@ -5606,6 +5968,35 @@ def connect_client(user_agent: str) -> str:
     return re.sub(r"[^a-z0-9._-]", "", low.split("/", 1)[0].split(" ", 1)[0])[:30] or "other"
 
 
+# The calling app's User-Agent for the request being answered (Dec 1), read in the middleware.
+_REQUEST_AGENT: ContextVar[str] = ContextVar("daash_request_agent", default="")
+
+
+def surface_of(*agents: str | None) -> dict[str, str]:
+    """Where in the chat app a call came from, from its User-Agent (or the _meta ChatGPT sends
+    with a call): web, mobile or desktop, and the app's version. Never the string itself.
+
+    Cards drew for some ChatGPT people and not others (Dec 1) and tool_called couldn't say which
+    surface they were on; this is for that, and for nothing else.
+    """
+    text = " ".join(a for a in agents if isinstance(a, str) and a)[:400]
+    if not text:
+        return {"surface": "unknown"}
+    low = text.lower()
+    if re.search(r"iphone|ipad|\bios\b|android|mobile", low):
+        surface = "mobile"
+    elif "electron" in low or "desktop" in low:
+        surface = "desktop"
+    elif low.startswith("mozilla") or "chrome/" in low or "safari/" in low or "firefox/" in low:
+        surface = "web"
+    elif re.search(r"macintosh|windows nt|x11", low):
+        surface = "desktop"
+    else:
+        surface = "unknown"
+    version = re.search(r"(?:chatgpt|claude|openai[\w-]*)[/ ](\d+(?:\.\d+){0,3})", low)
+    return {"surface": surface, **({"app_version": version.group(1)[:20]} if version else {})}
+
+
 class ConnectSteps:
     """A connect_step event for each request on the way to the sign-in page:
     the metadata reads, registering, /authorize, and /mcp asked without a
@@ -5805,9 +6196,28 @@ class SessionBinding:
         listed_token = server_mod.use_listed(named == oauth.LISTED_PATH)
         # Gemini, the Gemini CLI and Grok draw no cards: their answers ask for words instead.
         cards_token = server_mod.use_cards(app not in NO_CARDS)
+        # The app's screens read "today" on the person's clock too (clock.py);
+        # a tool call works its own out, in the server's call_tool.
+        zone_token = clock.use(await server_mod._user_zone()) if for_app else None
+        sent_token = None
+        if for_app:
+            # The phone's own date (X-Daash-Today) is read once here, so the Coach and every screen
+            # work from the same day (chat_pilot, native).
+            sent_token = clock.use_sent(next((v.decode("latin-1") for k, v in scope.get("headers", [])
+                                              if k.lower() == b"x-daash-today"), None))
+        miles_token = app_routes.use_app_miles(await server_mod._in_miles()) if for_app else None
+        agent_token = _REQUEST_AGENT.set(next((v.decode("latin-1") for k, v in scope.get("headers", [])
+                                               if k.lower() == b"user-agent"), ""))
         try:
             await self.app(scope, receive, send)
         finally:
+            _REQUEST_AGENT.reset(agent_token)
+            if miles_token is not None:
+                app_routes.reset_app_miles(miles_token)
+            if sent_token is not None:
+                clock.reset_sent(sent_token)
+            if zone_token is not None:
+                clock.reset(zone_token)
             server_mod.reset_cards(cards_token)
             server_mod.reset_listed(listed_token)
             server_mod.reset_alone(alone_token)
@@ -6025,6 +6435,18 @@ def memory_alert(at: float, figures: Mapping[str, Any], sessions: int) -> tuple[
             "memory_profile events (from 600 MB, every 30 minutes) name the code where it grew.\n")
 
 
+def disk_alert(at: float, figures: Mapping[str, Any]) -> tuple[str, str]:
+    """The email about the data volume filling up: subject and text, nothing about anyone."""
+    when = datetime.fromtimestamp(at, ZoneInfo("Europe/London")).strftime("%a %d %b %H:%M")
+    return (f"Daash disk is {figures.get('disk_used_pct'):.0f}% full ({when})",
+            f"At {when} (UK time) the data volume was {figures.get('disk_used_pct')}% full: "
+            f"{figures.get('disk_free_mb')} MB free of {figures.get('disk_total_mb')} MB. When it reaches "
+            "100% every write fails (sign-ins, tool calls, the app) until space is made; on 4 Dec that "
+            "went unseen for over an hour. Extend it with `fly volumes extend` (no restart needed) and "
+            f"look at what grew: the Garmin cache is capped, the official summaries are not. This repeats "
+            f"every 12 hours while the volume stays above {memwatch.DISK_WARN_PCT:.0f}%.\n")
+
+
 def _send_noted_restart() -> None:
     """On start: the email about a watchdog restart that couldn't go before the exit."""
     try:
@@ -6157,6 +6579,8 @@ def heartbeat_once(figures: Mapping[str, Any] | None = None) -> dict[str, Any]:
         "free_mb": figures.get("machine_available_mb"),
         "garmin_clients_live": live_clients(),
         "cache_entries": garmin_cache.stats().get("rows"),
+        "disk_used_pct": figures.get("disk_used_pct"),
+        "disk_free_mb": figures.get("disk_free_mb"),
         "cpu_pct_1m": cpu,
         "cpu_steal_pct_1m": steal,
         "active_sessions": len(_SESSIONS),
@@ -6187,6 +6611,7 @@ def next_beat_in(now: float | None = None) -> float:
 
 
 _WATCH = memwatch.Watch()
+_DISK = memwatch.DiskWatch()
 _LATENCY = memwatch.LatencyWatch()
 _GUARD_TRIPPED = threading.Event()
 
@@ -6202,6 +6627,13 @@ def vitals_once(now: float | None = None, figures: Mapping[str, Any] | None = No
     if _WATCH.should_warn(rss, now):
         with contextlib.suppress(Exception):
             support_mail.send_alert(*memory_alert(now, figures, len(_SESSIONS)))
+    disk: dict[str, Any] = {}
+    with contextlib.suppress(Exception):
+        disk = memwatch.disk_figures(str(store.DB_PATH.parent))
+    if disk and _DISK.should_warn(disk.get("disk_used_pct"), now):
+        with contextlib.suppress(Exception):
+            support_mail.send_alert(*disk_alert(now, disk))
+    figures = {**figures, **disk}
     with contextlib.suppress(Exception):
         top = _WATCH.profile(rss, now)
         if top:
@@ -6314,6 +6746,8 @@ def main() -> None:
     loadfake.install_if_asked()  # load tests only; refuses in production
 
     note_start()
+    with contextlib.suppress(Exception):
+        store.welcome_since()  # the welcome series writes to nobody who connected before this deploy
     # Memory and the heartbeat, every minute, analytics or not (the memory
     # email and the guard don't depend on PostHog).
     threading.Thread(target=_vitals_forever, name="vitals", daemon=True).start()
@@ -6380,6 +6814,8 @@ def _start_background_threads() -> None:
     if WEEKLY_EMAIL and support_mail.can_send():
         threading.Thread(target=_weekly_email_forever, name="weekly-email", daemon=True).start()
         official.on_activities = _activities_arrived
+    if welcome_enabled():
+        threading.Thread(target=_welcome_email_forever, name="welcome-email", daemon=True).start()
     if analytics.enabled():
         threading.Thread(target=_signin_check_forever, name="signin-check", daemon=True).start()
     if official.configured():

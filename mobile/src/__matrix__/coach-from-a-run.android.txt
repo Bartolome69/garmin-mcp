@@ -1,0 +1,32 @@
+# Coach · from a run · android
+# /coach?run=2027-01-20-intervals&label=Wed%2020%20%C2%B7%206%20%C3%97%20800%20m
+
+## dark · 100% · Coach on | dark · 200% · Coach on
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Pilot · only you can see this"
+header "Coach"
+button "New conversation"
+button "Conversation options"
+header "Today · 12:18"
+group "About · Wed 20 · 6 × 800 m"
+text "Why did rep 6 feel harder?"
+text "Rep pace averaged 4:01. Your peak heart rate on rep 6 was 172, 4 bpm above rep 5."
+button "See the run"
+button "Helpful"
+button "Not helpful"
+text "I’m away 1 to 3 Dec. Make it easier then"
+text "Saved to memory: Travelling 1 to 3 Dec"
+button "Edit memory: Travelling 1 to 3 Dec"
+header "Proposed change"
+group "FRI 22: Intervals 5 × 1 km, becomes Easy 7 km"
+button "Review 1 watch change"
+button "Not now"
+group "About · Wed 20 · 6 × 800 m"
+button "Remove About · Wed 20 · 6 × 800 m"
+textfield "Message the coach"
+button "Send" [disabled]

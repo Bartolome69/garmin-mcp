@@ -92,6 +92,23 @@ MIGRATIONS = (
     "CREATE INDEX IF NOT EXISTS oauth_tokens_parent ON oauth_tokens (parent_hash)",
 )
 
+# Dec 3: the welcome series (garmin_mcp/welcome.py). One row a person and email, so each email
+# goes at most once however often the job runs; `user_id` is the email fingerprint, or the token
+# without one (as watch_sends keys people). plans_made notes the first time a plan was put on
+# someone's watch through create_plan, for the day-7 email's "no plan yet".
+WELCOME_SCHEMA = """
+CREATE TABLE IF NOT EXISTS welcome_emails (
+    user_id    TEXT NOT NULL,
+    email_key  TEXT NOT NULL,
+    sent_at    INTEGER NOT NULL,
+    PRIMARY KEY (user_id, email_key)
+);
+CREATE TABLE IF NOT EXISTS plans_made (
+    person    TEXT PRIMARY KEY,
+    first_at  INTEGER NOT NULL
+);
+"""
+
 # Bart's friends using Daash, named from a chat (garmin_official's friends
 # actions): their PostHog profile is marked friend, so a cohort of them fills
 # itself. Fingerprints only, the way sign-in recognises a returning person,
@@ -298,6 +315,58 @@ CREATE INDEX IF NOT EXISTS chat_messages_thread ON chat_messages (thread_id, id)
 CREATE INDEX IF NOT EXISTS chat_messages_person ON chat_messages (person, created_at);
 """
 
+# The answer to "How did you hear about Daash?" on the consent page, kept (Dec 1) so what people
+# asked the AI assistant that led them here can be read together (scripts/ai_prompt_report.py).
+# `person` is the email fingerprint, or the token without one; the prompt has its email addresses
+# and phone numbers stripped before it gets here. Deleted with the person (forget_usage).
+HEARD_SCHEMA = """
+CREATE TABLE IF NOT EXISTS heard_from (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    person     TEXT NOT NULL,
+    answer     TEXT NOT NULL,
+    assistant  TEXT,
+    where_text TEXT,
+    ai_prompt  TEXT,
+    at         INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS heard_from_at ON heard_from (at);
+CREATE INDEX IF NOT EXISTS heard_from_person ON heard_from (person);
+"""
+
+# The native app (/app/api/v1/*, native.py). One plan row a person, made by
+# onboarding and replaced each time: what weeks 2..N of a plan not yet on
+# Garmin are, without writing them to Garmin. One row per watch operation the
+# app confirmed, keyed by the app's own id so a retried send writes nothing
+# twice; purged after 30 days. And one small JSON row of preferences (source
+# priority, pairs kept apart, devices asked for), capped in size. Keyed like
+# watch_sends: the email fingerprint, or the token without one.
+NATIVE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS native_plans (
+    person      TEXT PRIMARY KEY,
+    data        TEXT NOT NULL,
+    created_at  INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS native_watch_ops (
+    person       TEXT NOT NULL,
+    op_id        TEXT NOT NULL,
+    kind         TEXT NOT NULL,
+    session_id   TEXT NOT NULL,
+    day          TEXT NOT NULL,
+    workout_id   INTEGER,
+    schedule_id  INTEGER,
+    claimed_at   INTEGER NOT NULL,
+    accepted_at  INTEGER,
+    result       TEXT,
+    PRIMARY KEY (person, op_id)
+);
+CREATE INDEX IF NOT EXISTS native_watch_ops_session ON native_watch_ops (person, session_id);
+CREATE TABLE IF NOT EXISTS native_prefs (
+    person      TEXT PRIMARY KEY,
+    data        TEXT NOT NULL,
+    updated_at  INTEGER NOT NULL
+);
+"""
+
 # Everyone who has ever connected, one row a person, kept when they disconnect
 # (Nov 13), for the front page's count. Keyed like watch_sends. A trigger fills
 # it on every new users row, whichever sign-in made it.
@@ -475,6 +544,9 @@ def _connect() -> sqlite3.Connection:
     conn.executescript(OAUTH_RETIRED_SCHEMA)
     conn.executescript(CUT_OFF_SCHEMA)
     conn.executescript(CHAT_SCHEMA)
+    conn.executescript(NATIVE_SCHEMA)
+    conn.executescript(HEARD_SCHEMA)
+    conn.executescript(WELCOME_SCHEMA)
     for statement in MIGRATIONS:
         try:
             conn.execute(statement)
@@ -1230,6 +1302,28 @@ def new_handoff(subject: str, lifetime: int = HANDOFF_LIFETIME) -> str:
         conn.execute("INSERT INTO app_handoffs (code_hash, subject, expires_at) VALUES (?, ?, ?)",
                      (token_hash(code), subject, now + lifetime))
     return code
+
+
+# A code to type on another device (Dec 4): the home-screen app on an iPhone keeps
+# its own sign-in, so a link opened in Safari can't sign it in. Eight characters
+# with nothing easy to misread, good for 10 minutes, spent once like any handoff.
+PAIR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+PAIR_LIFETIME = 10 * 60
+
+
+def pair_code_clean(code: str) -> str:
+    return "".join(c for c in str(code).upper() if c in PAIR_ALPHABET)
+
+
+def new_pair_code(subject: str) -> str:
+    """A short code to type into the installed app, signing it in as this person."""
+    code = "".join(secrets.choice(PAIR_ALPHABET) for _ in range(8))
+    now = int(time.time())
+    with _connect() as conn:
+        conn.execute("DELETE FROM app_handoffs WHERE expires_at < ?", (now - HANDOFF_KEPT,))
+        conn.execute("INSERT INTO app_handoffs (code_hash, subject, expires_at) VALUES (?, ?, ?)",
+                     (token_hash(code), subject, now + PAIR_LIFETIME))
+    return f"{code[:4]}-{code[4:]}"
 
 
 def take_handoff(code: str) -> str | None:
@@ -2074,6 +2168,37 @@ def forget_usage(user_token: str, email_hash: str | None) -> None:
                      (user_token, email_hash or user_token))
         conn.execute("DELETE FROM usage_weeks WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM weekly_skips WHERE person IN (?, ?)", (user_token, email_hash or user_token))
+        conn.execute("DELETE FROM heard_from WHERE person IN (?, ?)", (user_token, email_hash or user_token))
+        conn.execute("DELETE FROM welcome_emails WHERE user_id IN (?, ?)", (user_token, email_hash or user_token))
+        conn.execute("DELETE FROM plans_made WHERE person IN (?, ?)", (user_token, email_hash or user_token))
+
+
+def save_heard_from(person: str, answer: str, assistant: str | None = None, where: str = "",
+                    ai_prompt: str = "", now: float | None = None) -> None:
+    """Keep one heard-from answer (and, for an AI assistant, what they asked it).
+
+    One row a person: answering again on a later connection replaces the earlier row, so a
+    reconnect doesn't count them twice.
+    """
+    if not person or not answer:
+        return
+    with _connect() as conn:
+        conn.execute("DELETE FROM heard_from WHERE person = ?", (person,))
+        conn.execute(
+            "INSERT INTO heard_from (person, answer, assistant, where_text, ai_prompt, at) VALUES (?, ?, ?, ?, ?, ?)",
+            (person, answer, assistant or None, where or None, ai_prompt or None, int(now if now is not None else time.time())))
+
+
+def heard_from_rows(since: float, until: float | None = None) -> list[dict[str, Any]]:
+    """The heard-from answers kept since `since` (a Unix time), newest first."""
+    query = "SELECT answer, assistant, where_text, ai_prompt, at FROM heard_from WHERE at >= ?"
+    args: list[Any] = [int(since)]
+    if until is not None:
+        query += " AND at < ?"
+        args.append(int(until))
+    with _connect() as conn:
+        rows = conn.execute(query + " ORDER BY at DESC, id DESC", args).fetchall()
+    return [{"answer": r[0], "assistant": r[1], "where": r[2] or "", "ai_prompt": r[3] or "", "at": int(r[4])} for r in rows]
 
 
 def has_sent_to_watch(person: str) -> bool:
@@ -2082,6 +2207,80 @@ def has_sent_to_watch(person: str) -> bool:
         return False
     with _connect() as conn:
         return conn.execute("SELECT 1 FROM watch_sends WHERE person = ?", (person,)).fetchone() is not None
+
+
+def mark_plan_made(person: str, now: int | None = None) -> None:
+    """Note that a plan was put on this person's watch through Daash (the first time sticks)."""
+    if not person:
+        return
+    with _connect() as conn:
+        conn.execute("INSERT OR IGNORE INTO plans_made (person, first_at) VALUES (?, ?)",
+                     (person, int(now or time.time())))
+
+
+def has_plan(person: str) -> bool:
+    """Whether Daash has made this person a plan: one put on the watch from a chat, or one built in the app."""
+    if not person:
+        return False
+    with _connect() as conn:
+        return (conn.execute("SELECT 1 FROM plans_made WHERE person = ?", (person,)).fetchone() is not None
+                or conn.execute("SELECT 1 FROM native_plans WHERE person = ?", (person,)).fetchone() is not None)
+
+
+def latest_usage_week(person: str) -> str | None:
+    """The Monday (YYYY-MM-DD) of the latest week this person made a tool call, or None. Kept per person,
+    so it outlives a new sign-in (which starts a fresh users row with last_seen_at empty)."""
+    if not person:
+        return None
+    with _connect() as conn:
+        row = conn.execute("SELECT MAX(week_start) FROM usage_weeks WHERE person = ? AND tool_calls > 0",
+                           (person,)).fetchone()
+    return row[0] if row and row[0] else None
+
+
+def welcome_since() -> int:
+    """When the welcome series first existed here: nobody who connected before is written to.
+    Set once, the first time this is read after the feature ships."""
+    seen = get_setting("welcome_since")
+    if seen.isdigit():
+        return int(seen)
+    now = int(time.time())
+    with _connect() as conn:
+        conn.execute("INSERT OR IGNORE INTO settings (name, value) VALUES ('welcome_since', ?)", (str(now).encode(),))
+    seen = get_setting("welcome_since")
+    return int(seen) if seen.isdigit() else now
+
+
+def welcome_candidates(key: str, oldest: float, newest: float, limit: int = 200) -> list[tuple[str, str, int, int | None]]:
+    """(person, a user_token to email through, first connected at, last used at) for people who
+    connected between `oldest` and `newest` (Unix times, and never before welcome_since), have an address
+    kept, have not opted out, and have not been sent email `key`. One row a person however many
+    connections they have; at most `limit` rows, oldest first, so a pass never holds everyone."""
+    since = welcome_since()
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT COALESCE(email_hash, user_token) AS person, MIN(user_token), MIN(created_at), MAX(last_seen_at) "
+            "FROM users WHERE email_enc IS NOT NULL AND email_hash IS NOT NULL "
+            "GROUP BY person "
+            "HAVING MIN(created_at) >= ? AND MIN(created_at) >= ? AND MIN(created_at) <= ? "
+            "AND MAX(COALESCE(email_opt_out, 0)) = 0 "
+            "AND NOT EXISTS (SELECT 1 FROM welcome_emails w WHERE w.user_id = person AND w.email_key = ?) "
+            "ORDER BY MIN(created_at) LIMIT ?",
+            (since, int(oldest), int(newest), key, int(limit))).fetchall()
+    return [(r[0], r[1], int(r[2]), int(r[3]) if r[3] is not None else None) for r in rows]
+
+
+def claim_welcome(person: str, key: str, now: int | None = None) -> bool:
+    """True the first time only: whoever claims it sends it, nobody else, restarts included."""
+    with _connect() as conn:
+        return conn.execute("INSERT OR IGNORE INTO welcome_emails (user_id, email_key, sent_at) VALUES (?, ?, ?)",
+                            (person, key, int(now or time.time()))).rowcount > 0
+
+
+def release_welcome(person: str, key: str) -> None:
+    """Give a claim back when Resend refused the email, so the next pass can try again."""
+    with _connect() as conn:
+        conn.execute("DELETE FROM welcome_emails WHERE user_id = ? AND email_key = ?", (person, key))
 
 
 def get_setting(name: str) -> str:
@@ -2372,3 +2571,154 @@ def forget_chat(*people: str | None) -> None:
     with _connect() as conn:
         conn.execute(f"DELETE FROM chat_messages WHERE person IN ({marks})", people_)
         conn.execute(f"DELETE FROM chat_threads WHERE person IN ({marks})", people_)
+
+
+# -- the native app (native.py) -------------------------------------------------
+
+NATIVE_OPS_KEPT = 30 * 86400
+NATIVE_PREFS_MAX = 16_000
+# A claim with no result this old is a send that died with its process: it may be taken again.
+NATIVE_CLAIM_STALE = 120
+
+
+def save_native_plan(person: str, data: dict[str, Any]) -> None:
+    """The person's onboarding plan, replacing any before it."""
+    with _connect() as conn:
+        conn.execute("INSERT INTO native_plans (person, data, created_at) VALUES (?, ?, ?) "
+                     "ON CONFLICT(person) DO UPDATE SET data = excluded.data, created_at = excluded.created_at",
+                     (person, json.dumps(data, separators=(",", ":")), int(time.time())))
+
+
+def delete_native_plan(person: str) -> bool:
+    """The person's onboarding plan forgotten (the app's Remove this plan). True when there was one."""
+    with _connect() as conn:
+        gone = conn.execute("DELETE FROM native_plans WHERE person = ?", (person,)).rowcount
+    return bool(gone)
+
+
+def native_plan(person: str) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT data FROM native_plans WHERE person = ?", (person,)).fetchone()
+    try:
+        return json.loads(row[0]) if row else None
+    except ValueError:
+        return None
+
+
+def native_op(person: str, op_id: str) -> dict[str, Any] | None:
+    """A watch operation as recorded: its claim, and its result once it has one."""
+    with _connect() as conn:
+        row = conn.execute("SELECT kind, session_id, day, workout_id, schedule_id, claimed_at, accepted_at, result "
+                           "FROM native_watch_ops WHERE person = ? AND op_id = ?", (person, op_id)).fetchone()
+    if not row:
+        return None
+    try:
+        result = json.loads(row[7]) if row[7] else None
+    except ValueError:
+        result = None
+    return {"kind": row[0], "session_id": row[1], "day": row[2], "workout_id": row[3], "schedule_id": row[4],
+            "claimed_at": row[5], "accepted_at": row[6], "result": result}
+
+
+def claim_native_op(person: str, op_id: str, kind: str, session_id: str, day: str) -> bool:
+    """Take a watch operation to carry out. False when another request has it, or it's done."""
+    now = int(time.time())
+    with _connect() as conn:
+        conn.execute("DELETE FROM native_watch_ops WHERE claimed_at < ?", (now - NATIVE_OPS_KEPT,))
+        if conn.execute("INSERT OR IGNORE INTO native_watch_ops (person, op_id, kind, session_id, day, claimed_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?)", (person, op_id, kind, session_id, day, now)).rowcount:
+            return True
+        # Left unfinished by a send that died: taken again, keeping a workout it already made.
+        return conn.execute("UPDATE native_watch_ops SET claimed_at = ? WHERE person = ? AND op_id = ? "
+                            "AND result IS NULL AND claimed_at < ?",
+                            (now, person, op_id, now - NATIVE_CLAIM_STALE)).rowcount > 0
+
+
+def native_op_made(person: str, op_id: str, workout_id: Any, schedule_id: Any = None) -> None:
+    """A write done for an operation not finished yet, kept the moment Garmin takes it.
+
+    A workout made: a retry schedules it rather than making another. Scheduled
+    too: a retry leaves it where it is and carries on from the next step.
+    """
+    with _connect() as conn:
+        conn.execute("UPDATE native_watch_ops SET workout_id = ?, schedule_id = COALESCE(?, schedule_id) "
+                     "WHERE person = ? AND op_id = ?",
+                     (int(workout_id), int(schedule_id) if schedule_id is not None else None, person, op_id))
+
+
+def finish_native_op(person: str, op_id: str, result: dict[str, Any], *, accepted: bool,
+                     workout_id: Any = None, schedule_id: Any = None) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE native_watch_ops SET result = ?, accepted_at = ?, "
+                     "workout_id = COALESCE(?, workout_id), schedule_id = COALESCE(?, schedule_id) "
+                     "WHERE person = ? AND op_id = ?",
+                     (json.dumps(result), int(time.time()) if accepted else None,
+                      int(workout_id) if workout_id is not None else None,
+                      int(schedule_id) if schedule_id is not None else None, person, op_id))
+
+
+def release_native_op(person: str, op_id: str) -> None:
+    """A send that failed in a way worth retrying: the same id may try again straight away.
+
+    Marked as a claim just gone stale, not as claimed at 0: the 30-day purge in
+    claim_native_op would take a row claimed at 0, and with it the workout the
+    first try already made, so the retry would make a second one.
+    """
+    stale = int(time.time()) - NATIVE_CLAIM_STALE - 1
+    with _connect() as conn:
+        conn.execute("UPDATE native_watch_ops SET claimed_at = ? WHERE person = ? AND op_id = ? AND result IS NULL",
+                     (stale, person, op_id))
+
+
+def native_ops_accepted(person: str, op_ids: list[str]) -> dict[str, int]:
+    """op id -> when Garmin accepted it, for those of these ids it did."""
+    ids = [i for i in op_ids if isinstance(i, str)][:200]
+    if not ids:
+        return {}
+    marks = ",".join("?" * len(ids))
+    with _connect() as conn:
+        rows = conn.execute(f"SELECT op_id, accepted_at FROM native_watch_ops WHERE person = ? AND op_id IN ({marks}) "
+                            "AND accepted_at IS NOT NULL", (person, *ids)).fetchall()
+    return {r[0]: r[1] for r in rows}
+
+
+def native_last_removed(person: str, session_id: str) -> dict[str, Any] | None:
+    """The workout behind a Garmin session the app took off the calendar, for moving it back on."""
+    with _connect() as conn:
+        row = conn.execute("SELECT workout_id, schedule_id FROM native_watch_ops WHERE person = ? AND session_id = ? "
+                           "AND kind = 'remove' AND workout_id IS NOT NULL AND accepted_at IS NOT NULL "
+                           "ORDER BY accepted_at DESC LIMIT 1", (person, session_id)).fetchone()
+    return {"workout_id": row[0], "schedule_id": row[1]} if row else None
+
+
+def native_prefs(person: str) -> dict[str, Any]:
+    with _connect() as conn:
+        row = conn.execute("SELECT data FROM native_prefs WHERE person = ?", (person,)).fetchone()
+    try:
+        found = json.loads(row[0]) if row else {}
+    except ValueError:
+        found = {}
+    return found if isinstance(found, dict) else {}
+
+
+def save_native_prefs(person: str, data: dict[str, Any]) -> bool:
+    """False, and nothing kept, when it's over the size cap."""
+    text = json.dumps(data, separators=(",", ":"))
+    if len(text) > NATIVE_PREFS_MAX:
+        return False
+    with _connect() as conn:
+        conn.execute("INSERT INTO native_prefs (person, data, updated_at) VALUES (?, ?, ?) "
+                     "ON CONFLICT(person) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
+                     (person, text, int(time.time())))
+    return True
+
+
+def forget_native(*people: str | None) -> None:
+    """Everything the native app kept for someone, when they delete their account."""
+    people_ = [p for p in people if p]
+    if not people_:
+        return
+    marks = ",".join("?" * len(people_))
+    with _connect() as conn:
+        for table in ("native_plans", "native_watch_ops", "native_prefs"):
+            conn.execute(f"DELETE FROM {table} WHERE person IN ({marks})", people_)
