@@ -661,12 +661,34 @@ describe('14. Measuring and feedback (Dec 4)', () => {
     await ask('How’s my week?');
     await fireEvent.press(within(lastReply()).getByTestId('thumb-down'));
     expect(fake.feedbacks).toEqual([[expect.any(String), 'down']]);
+    await fireEvent.press(screen.getByTestId('reason-chip-wrong'));
     await fireEvent.changeText(screen.getByTestId('reason-input'), 'It ignored my knee');
     await fireEvent.press(screen.getByTestId('reason-send'));
     const id = fake.feedbacks[0][0];
     expect(fake.feedbacks).toEqual([[id, 'down'], [id, 'down']]);
-    expect(fake.reasons).toEqual([[id, 'It ignored my knee']]);
+    expect(fake.reasons).toEqual([[id, { reason: 'wrong', note: 'It ignored my knee' }]]);
     expect(within(lastReply()).getByTestId('thumb-down').props.accessibilityState).toEqual({ selected: true });
+  });
+  it('a chip alone, or words alone, is enough, and each reaches the server as its own field', async () => {
+    const fake = new FakeCoach();
+    await openCoach(fake);
+    await ask('How’s my week?');
+    await fireEvent.press(within(lastReply()).getByTestId('thumb-down'));
+    await fireEvent.press(screen.getByTestId('reason-chip-too_long'));
+    await fireEvent.press(screen.getByTestId('reason-send'));
+    const id = fake.feedbacks[0][0];
+    expect(fake.reasons).toEqual([[id, { reason: 'too_long' }]]);
+  });
+  it('a thumbs-up after a thumbs-down closes the box and sends no reason', async () => {
+    const fake = new FakeCoach();
+    await openCoach(fake);
+    await ask('How’s my week?');
+    await fireEvent.press(within(lastReply()).getByTestId('thumb-down'));
+    await fireEvent.press(screen.getByTestId('reason-chip-wrong'));
+    await fireEvent.press(within(lastReply()).getByTestId('thumb-up'));
+    expect(screen.queryByTestId('reason-chips')).toBeNull();
+    expect(fake.reasons).toEqual([]);
+    expect(fake.feedbacks.map(([, v]) => v)).toEqual(['down', 'up']);
   });
   it('Skip sends no words', async () => {
     const fake = new FakeCoach();

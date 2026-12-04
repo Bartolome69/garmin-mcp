@@ -5,7 +5,8 @@
 //   POST /app/api/chat/send       {text, starter?, context?}: a server-sent event stream (sse.ts);
 //                                 400 {code: "empty"}, 404 off
 //   POST /app/api/chat/action     {id, decision: "decline" | "applied"} (see below)
-//   POST /app/api/chat/feedback   {id, value: "up" | "down", reason?}  (reason: only with "down", at most 1000 characters)
+//   POST /app/api/chat/feedback   {id, value: "up" | "down", reason?, note?}  (only with "down": reason is one of wrong,
+//                                 too_generic, too_long, didnt_answer; note is the runner's own words, at most 1000 characters)
 //   POST /app/api/chat/new        the pilot's fresh thread: the app's "Clear conversation"
 //
 // The conventions are api/client.ts's: the same token, the same typed errors. Reads retry
@@ -33,13 +34,24 @@ export type ThreadAnswer = { messages: ServerMessage[]; starters: string[] };
 export type SendBody = { text: string; starter?: boolean; context?: ContextTag | null };
 export type Decision = 'decline' | 'applied';
 
+/** Why a reply was marked down: the four words the server keeps, and what the runner reads on each chip. */
+export type ReplyReason = 'wrong' | 'too_generic' | 'too_long' | 'didnt_answer';
+export const REPLY_REASONS: readonly { code: ReplyReason; label: string }[] = [
+  { code: 'wrong', label: 'Wrong' },
+  { code: 'too_generic', label: 'Too generic' },
+  { code: 'too_long', label: 'Too long' },
+  { code: 'didnt_answer', label: 'Didn’t answer' },
+];
+/** What can go with a thumbs-down: a chip, some words, or both. Each is optional. */
+export type ReplyFeedback = { reason?: ReplyReason; note?: string };
+
 export interface CoachApi {
   thread(): Promise<ThreadAnswer>;
   /** One try. Events arrive as the reply is written; resolves when the stream ends. */
   send(body: SendBody, onEvent: (e: CoachEvent) => void, signal?: AbortSignal): Promise<void>;
   decide(id: string, decision: Decision): Promise<{ status: string; message?: string }>;
-  /** A thumb; a thumbs-down may carry the runner's own words for what was wrong (the server stores them with the reply's id). */
-  feedback(id: string, value: 'up' | 'down', reason?: string): Promise<void>;
+  /** A thumb; a thumbs-down may carry a reason chip and the runner's own words (the server stores them with the reply's id). */
+  feedback(id: string, value: 'up' | 'down', detail?: ReplyFeedback): Promise<void>;
   clear(): Promise<void>;
 }
 
@@ -115,9 +127,11 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
       }
     },
     decide: (id, decision) => postJson(`${CHAT}/action`, { id: Number(id), decision }),
-    feedback: async (id, value, reason) => {
-      const why = value === 'down' && reason ? reason.trim().slice(0, 1000) : '';
-      await postJson(`${CHAT}/feedback`, { id: Number(id), value, ...(why ? { reason: why } : {}) });
+    feedback: async (id, value, detail) => {
+      const down = value === 'down';
+      const reason = down && detail?.reason && REPLY_REASONS.some((r) => r.code === detail.reason) ? detail.reason : '';
+      const note = down && detail?.note ? detail.note.trim().slice(0, 1000) : '';
+      await postJson(`${CHAT}/feedback`, { id: Number(id), value, ...(reason ? { reason } : {}), ...(note ? { note } : {}) });
     },
     clear: async () => { await postJson(`${CHAT}/new`, {}); },
   };
