@@ -41,7 +41,7 @@ from starlette.requests import Request
 from starlette.background import BackgroundTask
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
-from . import analytics, clock, backfill, crews, geo, hooks, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly
+from . import analytics, clock, backfill, crews, geo, hooks, i18n, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly
 from . import memwatch
 from . import heard as heard_mod
 from . import day_ranges, tools_v2
@@ -49,6 +49,7 @@ from . import app as app_routes
 from . import server as server_mod
 from .bounded import BoundedDict, BoundedSet
 from .formatting import drop_empty
+from .i18n import t as T
 from .server import mcp
 from .session import (
     GarminError,
@@ -300,7 +301,7 @@ def _source(request: Request) -> str | None:
 def _with_source(request: Request, properties: dict[str, Any]) -> dict[str, Any]:
     source = _source(request)
     return {**properties, **({"source": source} if source else {}), **_where(request), **_split_arm(request),
-            **_device(request)}
+            **_device(request), **({"lang": i18n.current()} if i18n.active() else {})}
 
 
 def _device(request: Request) -> dict[str, str]:
@@ -371,6 +372,8 @@ def _signin_context(request: Request | None, flow: str) -> dict[str, Any]:
         **({"app": app, "ai_client": app} if app else {}),
         **(_device(request) if request is not None else {}),
         **(_where(request) if request is not None else {}),
+        # Which language the sign-in page was in (Dec 4), to see whether Korean helps.
+        **({"lang": i18n.current()} if i18n.active() else {}),
     }
 
 
@@ -3054,7 +3057,13 @@ body { margin:0; background:var(--ground); color:var(--ink); font:16px/1.6
   Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-font-smoothing:antialiased; }
 .top { border-bottom:1px solid var(--line); background:var(--surface) }
-.top div { max-width:480px; margin:0 auto; padding:14px 20px }
+.top div { max-width:480px; margin:0 auto; padding:14px 20px; display:flex; align-items:center;
+  justify-content:space-between }
+.langs { font-size:13px; color:var(--muted) }
+.langs a { color:var(--muted) }
+.langs strong { font-weight:600; color:var(--ink) }
+html[lang=ko] body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Apple SD Gothic Neo",
+  "Malgun Gothic", "Noto Sans KR", "Segoe UI", sans-serif; word-break:keep-all; overflow-wrap:break-word }
 .logo { font:italic 900 22px/1 "Daash Wordmark", "Inter Tight", Inter, ui-sans-serif, system-ui,
   -apple-system, sans-serif; color:var(--accent); text-decoration:none;
   letter-spacing:-0.02em }
@@ -3178,7 +3187,7 @@ _PASSWORD_SCRIPT = """<script>
   function shown(on) {
     input.type = on ? "text" : "password";
     eye.setAttribute("aria-pressed", on ? "true" : "false");
-    eye.setAttribute("aria-label", on ? "Hide password" : "Show password");
+    eye.setAttribute("aria-label", (on ? eye.getAttribute("data-hide") : eye.getAttribute("data-show")) || (on ? "Hide password" : "Show password"));
   }
   eye.addEventListener("click", function () {
     shown(input.type === "password");
@@ -3204,7 +3213,7 @@ _EMAIL_HINT_SCRIPT = """<script>
   // longer names: short ones (live.com, me.com) sit too close to real domains.
   var known = ["gmail.com", "googlemail.com", "hotmail.com", "hotmail.co.uk", "outlook.com",
     "icloud.com", "yahoo.com", "yahoo.co.uk", "live.co.uk", "btinternet.com",
-    "protonmail.com"];
+    "protonmail.com", "naver.com", "daum.net", "hanmail.net", "kakao.com"];
   // Real providers a letter away from those, never "corrected".
   var fine = ["email.com", "mail.com", "ymail.com", "gmx.com", "gmx.co.uk", "mac.com", "me.com",
     "live.com", "aol.com", "msn.com", "sky.com", "proton.me", "hey.com", "fastmail.com",
@@ -3243,7 +3252,7 @@ _EMAIL_HINT_SCRIPT = """<script>
     var fix = at > 0 ? likely(value.slice(at + 1).toLowerCase()) : null;
     if (!fix) { hint.hidden = true; return; }
     var address = value.slice(0, at + 1) + fix;
-    hint.textContent = "Did you mean ";
+    hint.textContent = hint.getAttribute("data-prefix") || "Did you mean ";
     var a = document.createElement("a");
     a.href = "#";
     a.textContent = address;
@@ -3254,7 +3263,7 @@ _EMAIL_HINT_SCRIPT = """<script>
       input.focus();
     });
     hint.appendChild(a);
-    hint.appendChild(document.createTextNode("?"));
+    hint.appendChild(document.createTextNode(hint.getAttribute("data-suffix") || "?"));
     hint.hidden = false;
   }
   input.addEventListener("blur", check);
@@ -3299,16 +3308,20 @@ document.querySelectorAll("form[data-wait]").forEach(function (f) {
 
 
 def page(title: str, body: str, status: int = 200, noindex: bool = False) -> HTMLResponse:
-    return HTMLResponse(
-        f"<!doctype html><html lang=en><head><meta charset=utf-8>"
+    response = HTMLResponse(
+        f"<!doctype html><html lang={i18n.current()}><head><meta charset=utf-8>"
         f'{"<meta name=robots content=\"noindex, nofollow\">" if noindex else ""}'
         f'<meta name=viewport content="width=device-width,initial-scale=1">'
         f'<meta name=theme-color content="#ffffff">'
         f"<title>{title} · Daash</title><style>{_STYLE}</style></head>"
-        f'<body><header class=top><div><a class=logo href="https://daash.run/">Daash</a></div></header>'
+        f'<body><header class=top><div><a class=logo href="https://daash.run/">Daash</a>{i18n.switch()}</div></header>'
         f"<main class=wrap><div class=card>{body}</div></main>{_BUSY_SCRIPT}</body></html>",
         status_code=status,
     )
+    if i18n.remembering():
+        # They chose a language with ?lang=: the next pages of the sign-in keep it.
+        response.set_cookie(i18n.COOKIE, i18n.current(), max_age=i18n.COOKIE_AGE, secure=True, samesite="lax")
+    return response
 
 
 @mcp.custom_route("/", methods=["GET"])
@@ -3405,7 +3418,7 @@ def _try_again(flow: str) -> str:
     # A button, not a small link (Nov 14): after a failure it is the one next
     # step, and it stays on the same request from Claude or ChatGPT, so nobody
     # has to go back to the app and start over.
-    return f'<a class=button href="{_connect_url(flow)}">Try again</a>'
+    return f'<a class=button href="{_connect_url(flow)}">{T("Try again")}</a>'
 
 
 def _app_words(flow: str) -> str:
@@ -3417,13 +3430,12 @@ def _app_words(flow: str) -> str:
 def _request_expired(flow: str, status: int = 400) -> Response:
     """The request from the app ran out: say which app, and the one thing to do there."""
     app = _app_words(flow)
+    shown = html.escape(app)
     return page(
-        "Start again from " + app,
-        f"""<h1>This sign-in timed out</h1>
-        <div class=err>The request from {html.escape(app)} waited too long and has closed.
-        Nothing is wrong with your Garmin account.</div>
-        <p>Go back to {html.escape(app)} and press <strong>Connect</strong> on Daash
-        again. It opens a fresh sign-in, and it only takes a minute.</p>""",
+        T("Start again from {app}", app=app),
+        f"""<h1>{T("This sign-in timed out")}</h1>
+        <div class=err>{T("The request from {app} waited too long and has closed. Nothing is wrong with your Garmin account.", app=shown)}</div>
+        <p>{T("Go back to {app} and press <strong>Connect</strong> on Daash again. It opens a fresh sign-in, and it only takes a minute.", app=shown)}</p>""",
         status,
     )
 
@@ -3489,9 +3501,10 @@ SOCIAL_SIGNIN_TEXT = ("Signed in to Garmin with Apple or Google? Set a Garmin pa
 RESET_PLACEMENTS = ("under_field", "after_failure", "locked")
 
 
-def _reset_link(text: str = "Forgot your Garmin password?", placement: str = "under_field",
+def _reset_link(text: str | None = None, placement: str = "under_field",
                 failures: int = 0, button: bool = False) -> str:
     """Garmin's reset, in a new tab: the form here, and what's typed in it, stay put."""
+    text = text if text is not None else T("Forgot your Garmin password?")
     return (f'<a href="{html.escape(GARMIN_RESET_URL, quote=True)}" target=_blank rel=noopener'
             f'{" class=button" if button else ""} data-tap=reset data-placement={placement} '
             f'data-failures={int(failures)}>{text}</a>')
@@ -3562,6 +3575,7 @@ async def connect_first_prompt(request: Request) -> Response:
 
 @mcp.custom_route("/connect", methods=["GET"])
 async def connect_form(request: Request) -> Response:
+    i18n.use(request)  # Korean or English, for this page and the ones it leads to
     # Set when Claude sent them here from /authorize; it ties this sign-in back
     # to the waiting authorization request.
     flow = request.query_params.get("flow", "")
@@ -3667,39 +3681,36 @@ def _password_form(flow: str, *, email: str = "", notice: str = "", status: int 
     value = f' value="{html.escape(email.strip(), quote=True)}"' if email.strip() else ""
     focus = " autofocus" if email.strip() else ""
     return page(
-        "Sign in on Daash",
+        T("Sign in on Daash"),
         f"""
         {notice}
-        <h1>Sign in on Daash</h1>
-        <p class=secure>{_LOCK}<span>This page is Daash&rsquo;s, not Garmin&rsquo;s. Your Garmin email and password are sent from here to Garmin, then the password is dropped. It is never stored.</span></p>
-        <form method=post action=/connect data-wait="Connecting to Garmin&hellip;">
+        <h1>{T('Sign in on Daash')}</h1>
+        <p class=secure>{_LOCK}<span>{T('This page is Daash&rsquo;s, not Garmin&rsquo;s. Your Garmin email and password are sent from here to Garmin, then the password is dropped. It is never stored.')}</span></p>
+        <form method=post action=/connect data-wait="{T('Connecting to Garmin&hellip;')}">
           <input type=hidden name=flow value="{flow}">
           {_INVITE_FIELD if INVITE_CODE else ""}
-          <label for=email>Garmin email</label>
+          <label for=email>{T('Garmin email')}</label>
           <input id=email name=email type=email required autocomplete=username{value}>
-          <p class="note hint" id=email-hint role=status hidden></p>
-          <label for=password>Garmin password</label>
+          <p class="note hint" id=email-hint role=status hidden data-prefix="{T('Did you mean ')}" data-suffix="{T('?')}"></p>
+          <label for=password>{T('Garmin password')}</label>
           <div class=pw>
             <input id=password name=password type=password required
                    autocomplete=current-password{focus}>
             <button type=button class=eye id=show-password aria-controls=password
-                    aria-pressed=false aria-label="Show password">{_EYE}</button>
+                    aria-pressed=false aria-label="{T('Show password')}" data-show="{T('Show password')}"
+                    data-hide="{T('Hide password')}">{_EYE}</button>
           </div>
-          <p class="note hint" id=caps-hint role=status hidden>Caps Lock is on.</p>
+          <p class="note hint" id=caps-hint role=status hidden>{T('Caps Lock is on.')}</p>
           <p class="note forgot">{_reset_link(failures=failures)}</p>
-          <button>Connect</button>
+          <button>{T('Connect')}</button>
           {f'<p class="note social">{SOCIAL_SIGNIN_TEXT}</p>' if SOCIAL_SIGNIN_NOTE else ""}
-          <p class=fine>Occasional Daash emails, easy to stop.</p>
+          <p class=fine>{T('Occasional Daash emails, easy to stop.')}</p>
           <p class="note wait" role=status hidden
-             data-later="Still working. Garmin can be slow to answer, and Daash keeps
-             trying for you. Please stay on this page.">Signing you in to Garmin.
-          This can take a minute or more, so please don&rsquo;t press again or leave
-          this page.</p>
+             data-later="{T('Still working. Garmin can be slow to answer, and Daash keeps trying for you. Please stay on this page.')}">{T('Signing you in to Garmin. This can take a minute or more, so please don&rsquo;t press again or leave this page.')}</p>
         </form>
         <p class=note style="margin-top:20px"><a href="{PRIVACY_URL}"
-        target=_blank rel=noopener>What&rsquo;s stored, and what isn&rsquo;t</a>
-        &middot; <a href="{GUIDE_URL}" target=_blank rel=noopener>New to Daash?
-        See what you can ask it</a></p>
+        target=_blank rel=noopener>{T('What&rsquo;s stored, and what isn&rsquo;t')}</a>
+        &middot; <a href="{GUIDE_URL}" target=_blank rel=noopener>{T('New to Daash? See what you can ask it')}</a></p>
         {_EMAIL_HINT_SCRIPT}
         {_PASSWORD_SCRIPT}
         """,
@@ -3804,7 +3815,7 @@ def _signin_error(
     # The address as typed, where a password was the problem: a slip such as
     # ".con" for ".com" (Oct 13) is then plain to see.
     typed = (
-        f"<p class=note>Email used: <strong>{html.escape(email.strip())}</strong></p>"
+        f"<p class=note>{T('Email used:')} <strong>{html.escape(email.strip())}</strong></p>"
         if email.strip() else ""
     )
     if account_paused:
@@ -3815,57 +3826,51 @@ def _signin_error(
         # Nov 16: the reset link first, as a button: resetting is the way
         # out that doesn't depend on remembering the password.
         return (
-            "<div class=err><strong>Garmin has temporarily locked sign-ins to your account.</strong> "
-            "It&rsquo;s Garmin&rsquo;s own safety lock after wrong passwords, not Daash, and trying "
-            "again now restarts the wait. Reset your Garmin password, or wait about 30 minutes "
-            "before trying again.</div>"
+            f"<div class=err><strong>{T('Garmin has temporarily locked sign-ins to your account.')}</strong> "
+            + T("It&rsquo;s Garmin&rsquo;s own safety lock after wrong passwords, not Daash, and trying again now restarts the wait. Reset your Garmin password, or wait about 30 minutes before trying again.")
+            + "</div>"
             + typed
-            + f'<p class=reset-cta>{_reset_link("Reset your Garmin password", "locked", failures, button=True)}</p>'
+            + f'<p class=reset-cta>{_reset_link(T("Reset your Garmin password"), "locked", failures, button=True)}</p>'
             + "<ol class=steps>"
-            "<li>Reset your password on Garmin&rsquo;s page, or wait about 30 minutes from your last try.</li>"
-            "<li>Come back and sign in here with your Garmin Connect password.</li>"
-            "</ol>"
+            + f"<li>{T('Reset your password on Garmin&rsquo;s page, or wait about 30 minutes from your last try.')}</li>"
+            + f"<li>{T('Come back and sign in here with your Garmin Connect password.')}</li>"
+            + "</ol>"
             + _garmin_instead(flow, "paused")
             + _try_again(flow)
         )
     others = tries - 1
     tried = (
-        f", and Daash tried again from {'another address' if others == 1 else f'{others} other addresses'}"
-        if others > 0 else ""
-    )
+        T(", and Daash tried again from another address") if others == 1 else T(", and Daash tried again from {n} other addresses", n=others)
+    ) if others > 0 else ""
     if reason == "rate_limited":
         if not paused:
             return (
-                "<div class=err><strong>Garmin is limiting sign-ins for a few minutes.</strong> "
-                f"It is not your password. Garmin limits how many sign-ins it takes{tried}. "
-                "Please try again shortly.</div>"
+                f"<div class=err><strong>{T('Garmin is limiting sign-ins for a few minutes.')}</strong> "
+                + T("It is not your password. Garmin limits how many sign-ins it takes{tried}. Please try again shortly.", tried=tried)
+                + "</div>"
                 + _garmin_instead(flow)
                 + _try_again(flow)
             )
         return (
-            "<div class=err><strong>Garmin is asking this server to slow down.</strong> "
-            "It is not your password. Garmin limits how many sign-ins it takes "
-            "from one address, and several people have signed in through here "
-            f"recently. Sign-ins are paused for {GARMIN_PAUSE // 60} minutes so the "
-            "limit can clear; try again after that.</div>"
+            f"<div class=err><strong>{T('Garmin is asking this server to slow down.')}</strong> "
+            + T("It is not your password. Garmin limits how many sign-ins it takes from one address, and several people have signed in through here recently. Sign-ins are paused for {minutes} minutes so the limit can clear; try again after that.", minutes=GARMIN_PAUSE // 60)
+            + "</div>"
             + _garmin_instead(flow)
             + _try_again(flow)
         )
     if reason == "blocked_by_garmin":
         if not paused:
             return (
-                "<div class=err><strong>Garmin turned this sign-in away, sorry.</strong> "
-                "It is not your password: Garmin refused the request before checking "
-                f"it{tried}. Please try again in a few minutes, or later today.</div>"
+                f"<div class=err><strong>{T('Garmin turned this sign-in away, sorry.')}</strong> "
+                + T("It is not your password: Garmin refused the request before checking it{tried}. Please try again in a few minutes, or later today.", tried=tried)
+                + "</div>"
                 + _garmin_instead(flow)
                 + _try_again(flow)
             )
         return (
-            "<div class=err><strong>Garmin turned this sign-in away, sorry.</strong> "
-            "It is not your password: Garmin refused the request before checking "
-            "it, because of where Daash connects from, not anything you did. "
-            f"Sign-ins are paused for {GARMIN_PAUSE // 60} minutes; please try "
-            "again after that, or later today.</div>"
+            f"<div class=err><strong>{T('Garmin turned this sign-in away, sorry.')}</strong> "
+            + T("It is not your password: Garmin refused the request before checking it, because of where Daash connects from, not anything you did. Sign-ins are paused for {minutes} minutes; please try again after that, or later today.", minutes=GARMIN_PAUSE // 60)
+            + "</div>"
             + _garmin_instead(flow)
             + _try_again(flow)
         )
@@ -3879,18 +3884,16 @@ def _signin_error(
         # with Garmin's lock named before it happens (Nov 15: 23 of 96 people
         # had a wrong password, 4 were then locked).
         again = failures >= 2 or (wrong_before and failures < 1)
-        warning = (
-            "It&rsquo;s your Garmin Connect password (the one for the Garmin app), not your email "
-            f"password. {_reset_link('Reset it here', 'after_failure', failures)}."
-        )
+        warning = T(
+            "It&rsquo;s your Garmin Connect password (the one for the Garmin app), not your email password. {reset}.",
+            reset=_reset_link(T('Reset it here'), 'after_failure', failures))
         if again:
             warning += (
-                " Garmin locks accounts after several wrong tries. If you&rsquo;re not sure, "
-                "reset it rather than guessing."
-                f'<span class=reset-cta>{_reset_link("Reset your Garmin password", "after_failure", failures, button=True)}</span>'
+                T(" Garmin locks accounts after several wrong tries. If you&rsquo;re not sure, reset it rather than guessing.")
+                + f'<span class=reset-cta>{_reset_link(T("Reset your Garmin password"), "after_failure", failures, button=True)}</span>'
             )
         return (
-            "<div class=err><strong>That password didn&rsquo;t work.</strong> "
+            f"<div class=err><strong>{T('That password didn&rsquo;t work.')}</strong> "
             f"{warning}</div>"
             + ("" if inline else typed)
             + _garmin_instead(flow, "password")
@@ -3898,20 +3901,20 @@ def _signin_error(
         )
     if reason == "garmin_down":
         return (
-            "<div class=err><strong>Garmin&rsquo;s sign-in isn&rsquo;t answering right now.</strong> "
-            "It&rsquo;s on Garmin&rsquo;s side, not your password. Try again in a few minutes.</div>"
+            f"<div class=err><strong>{T('Garmin&rsquo;s sign-in isn&rsquo;t answering right now.')}</strong> "
+            + T("It&rsquo;s on Garmin&rsquo;s side, not your password. Try again in a few minutes.") + "</div>"
             + _try_again(flow)
         )
     if reason == "timeout":
         return (
-            "<div class=err><strong>Garmin took too long to answer.</strong> "
-            "It&rsquo;s not your password. Try again in a minute.</div>"
+            f"<div class=err><strong>{T('Garmin took too long to answer.')}</strong> "
+            + T("It&rsquo;s not your password. Try again in a minute.") + "</div>"
             + _try_again(flow)
         )
     return (
-        "<div class=err><strong>Garmin didn&rsquo;t finish signing you in.</strong> "
-        "Try again in a minute. If it happens again, email support@daash.run and we&rsquo;ll "
-        "sort it out.</div>" + _try_again(flow)
+        f"<div class=err><strong>{T('Garmin didn&rsquo;t finish signing you in.')}</strong> "
+        + T("Try again in a minute. If it happens again, email support@daash.run and we&rsquo;ll sort it out.")
+        + "</div>" + _try_again(flow)
     )
 
 
@@ -3958,7 +3961,7 @@ def _consent_page(
     # closed, and never in the way of Allow.
     past_runs = f"""
           <details style="margin:0 0 18px">
-            <summary class=note style="cursor:pointer">Add your past runs <span style="opacity:.7">Optional</span></summary>
+            <summary class=note style="cursor:pointer">Add your past runs <span style="opacity:.7">{T('Optional')}</span></summary>
             <div style="margin-top:8px">{_history_fields()}</div>
           </details>
     """ if garmin else ""
@@ -3986,19 +3989,18 @@ def _consent_page(
             {",".join(f".chips:has(input[value={v}]:checked) ~ .ask" for v in heard_mod.AI_ASSISTANTS)} {{ display: block; }}
             .ask.skipped {{ display: none !important; }}
           </style>
-          <p class=note style="margin:0 0 8px">How did you hear about Daash? <span style="opacity:.7">Optional</span></p>
-          <div class=chips>{"".join(f'<label class=chip><input type=radio name=heard value="{v}"><span>{t}</span></label>' for v, t in HEARD_FROM)}</div>
-          <div class=where><input name=heard_where maxlength={HEARD_WHERE_LONGEST} autocomplete=off placeholder="Where? Optional" aria-label="Where did you hear about Daash?"></div>
+          <p class=note style="margin:0 0 8px">{T('How did you hear about Daash?')} <span style="opacity:.7">{T('Optional')}</span></p>
+          <div class=chips>{"".join(f'<label class=chip><input type=radio name=heard value="{v}"><span>{T(label)}</span></label>' for v, label in HEARD_FROM)}</div>
+          <div class=where><input name=heard_where maxlength={HEARD_WHERE_LONGEST} autocomplete=off placeholder="{T('Where? Optional')}" aria-label="{T('Where did you hear about Daash?')}"></div>
           <div class=ask id=ask>
-            <label for=ai_prompt>What did you ask it? Paste it if you can, even roughly. <span style="opacity:.7">Optional</span></label>
-            <textarea id=ai_prompt name=ai_prompt rows=3 maxlength={heard_mod.PROMPT_LONGEST} autocomplete=off placeholder="e.g. how do I get my Garmin data into ChatGPT"></textarea>
-            <button type=button class=skip id=ask-skip>Skip</button>
+            <label for=ai_prompt>{T('What did you ask it? Paste it if you can, even roughly.')} <span style="opacity:.7">{T('Optional')}</span></label>
+            <textarea id=ai_prompt name=ai_prompt rows=3 maxlength={heard_mod.PROMPT_LONGEST} autocomplete=off placeholder="{T('e.g. how do I get my Garmin data into ChatGPT')}"></textarea>
+            <button type=button class=skip id=ask-skip>{T('Skip')}</button>
           </div>
-          <button name=decision value=allow>Allow</button>
-          <button name=decision value=deny class=secondary formnovalidate>Cancel</button>
+          <button name=decision value=allow>{T('Allow')}</button>
+          <button name=decision value=deny class=secondary formnovalidate>{T('Cancel')}</button>
         </form>
-        <p class=note style="margin-top:20px">You stay signed in to Garmin
-        either way. Cancelling refuses this app, it does not disconnect you.</p>
+        <p class=note style="margin-top:20px">{T('You stay signed in to Garmin either way. Cancelling refuses this app, it does not disconnect you.')}</p>
         {_EMAIL_HINT_SCRIPT if ask_email else ""}
         {_ASK_SKIP_SCRIPT}
     """
@@ -4009,24 +4011,22 @@ def _consent_page(
     app = oauth.app_for_redirect(destination) if known else None
     if app in ("Claude", "ChatGPT", "Gemini", "Grok"):
         host = urlparse(destination).hostname or ""
-        opening = "Garmin approved." if garmin else f"You started this from {app}."
+        opening = T("Garmin approved.") if garmin else T("You started this from {app}.", app=app)
         # Oct 31: after Garmin's page, Claude's phone app often never
         # finished connecting. Said before Allow, so it isn't a surprise.
         phone_note = (f"<p class=note>If {app} doesn&rsquo;t show Daash as connected after this, connect it "
                       "from claude.ai on a computer instead. "
                       f"It then works in the {app} app on your phone too.</p>") if garmin and phone and app == "Claude" else ""
         body = f"""
-        <h1>Connect Daash to {app}?</h1>
-        <p class=secure>{_TICK if garmin else _LOCK}<span>{opening} {app} will be able
-        to read your Garmin data and add or change workouts on your watch.</span></p>
-        <p class=note>{app} is an AI assistant, made by {oauth.MAKERS[app]}. It reads
-        your Garmin data only to answer what you ask it, and Daash never uses your data to train AI.
-        <a href="{AI_STATEMENT_URL}" target=_blank rel=noopener>AI Transparency Statement</a></p>
-        <p class=note>Access goes back to {html.escape(host)} only.</p>
+        <h1>{T("Connect Daash to {app}?", app=app)}</h1>
+        <p class=secure>{_TICK if garmin else _LOCK}<span>{T("{opening} {app} will be able to read your Garmin data and add or change workouts on your watch.", opening=opening, app=app)}</span></p>
+        <p class=note>{T("{app} is an AI assistant, made by {maker}. It reads your Garmin data only to answer what you ask it, and Daash never uses your data to train AI.", app=app, maker=oauth.MAKERS[app])}
+        <a href="{AI_STATEMENT_URL}" target=_blank rel=noopener>{T("AI Transparency Statement")}</a></p>
+        <p class=note>{T("Access goes back to {host} only.", host=html.escape(host))}</p>
         {phone_note}
         {form}
         """
-        response = page(f"Connect Daash to {app}?", body)
+        response = page(T("Connect Daash to {app}?", app=app), body)
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
         return response
@@ -4088,6 +4088,7 @@ def _native_email_page(consent_token: str, *, email: str = "", email_error: str 
 @mcp.custom_route("/oauth/consent", methods=["POST"])
 async def oauth_consent(request: Request) -> Response:
     """Act on the answer. The unguessable one-use token is the proof."""
+    i18n.use(request)
     if not OAUTH_ENABLED:
         return page("Not found", "<div class=err>Unknown page.</div>", 404)
     form = await request.form()
@@ -4163,9 +4164,9 @@ async def oauth_consent(request: Request) -> Response:
 def _consent_expired(flow: str = "") -> Response:
     app = _app_words(flow)
     return page(
-        "Request expired",
-        f"<div class=err>That request has expired or was already answered.</div>"
-        f"<p>Go back to {html.escape(app)} and press <strong>Connect</strong> on Daash again.</p>",
+        T("Request expired"),
+        f"<div class=err>{T('That request has expired or was already answered.')}</div>"
+        f"<p>{T('Go back to {app} and press <strong>Connect</strong> on Daash again.', app=html.escape(app))}</p>",
         400,
     )
 
@@ -4908,6 +4909,7 @@ def _attempt_key(email: str, password: str, flow: str) -> str:
 
 @mcp.custom_route("/connect", methods=["POST"])
 async def connect_submit(request: Request) -> Response:
+    i18n.use(request)
     form = await request.form()
     email = str(form.get("email", "")).strip()
     password = str(form.get("password", ""))
@@ -4955,9 +4957,8 @@ async def _answer_in_time(task: "asyncio.Future[Response]", flow: str) -> Respon
             except Exception:  # noqa: BLE001 - the page has started; finish it
                 log.exception("sign-in failed after the page had started")
                 response = page(
-                    "Sign in to Garmin",
-                    "<div class=err>Something went wrong on our side. Please try "
-                    "again.</div>" + _try_again(flow),
+                    T("Sign in to Garmin"),
+                    f"<div class=err>{T('Something went wrong on our side. Please try again.')}</div>" + _try_again(flow),
                 )
                 break
         yield bytes(response.body)
@@ -4981,9 +4982,8 @@ async def _connect_attempt(request: Request, form: Any, email: str, password: st
     if _too_many_attempts(_client_address(request)):
         _failed("throttled", email, request=request, flow=flow)
         return page(
-            "Sign in to Garmin",
-            "<div class=err>Too many sign-in attempts. Wait fifteen minutes and "
-            "try again.</div>" + _try_again(flow),
+            T("Sign in to Garmin"),
+            f"<div class=err>{T('Too many sign-in attempts. Wait fifteen minutes and try again.')}</div>" + _try_again(flow),
             429,
         )
 
@@ -4991,16 +4991,16 @@ async def _connect_attempt(request: Request, form: Any, email: str, password: st
         str(form.get("invite", "")).strip(), INVITE_CODE
     ):
         return page(
-            "Sign in to Garmin",
-            "<div class=err>That invite code isn't right. Ask whoever sent you "
-            "the link.</div>" + _try_again(flow),
+            T("Sign in to Garmin"),
+            "<div class=err>" + T("That invite code isn't right. Ask whoever sent you the link.")
+            + "</div>" + _try_again(flow),
             403,
         )
 
     if not email or not password:
         return page(
-            "Sign in to Garmin",
-            "<div class=err>Email and password required.</div>" + _try_again(flow),
+            T("Sign in to Garmin"),
+            f"<div class=err>{T('Email and password required.')}</div>" + _try_again(flow),
             400,
         )
 
@@ -5009,12 +5009,11 @@ async def _connect_attempt(request: Request, form: Any, email: str, password: st
         _failed("paused", email, request=request, flow=flow, **({"fallback": True} if _fallback_ok(flow) else {}))
         minutes = max(1, -(-left // 60))
         return page(
-            "Sign in to Garmin",
-            "<div class=err><strong>Garmin asked this server to slow down, so "
-            "sign-ins are paused for a little while.</strong> It is not your "
-            f"password, and nothing was sent to Garmin. Try again in about {minutes} "
-            f"minute{'s' if minutes != 1 else ''}; trying sooner would only keep "
-            "Garmin's limit in place for longer.</div>" + _garmin_instead(flow) + _try_again(flow),
+            T("Sign in to Garmin"),
+            f"<div class=err><strong>{T('Garmin asked this server to slow down, so sign-ins are paused for a little while.')}</strong> "
+            + T("It is not your password, and nothing was sent to Garmin. Try again in about {minutes} minute{s}; trying sooner would only keep Garmin's limit in place for longer.",
+                minutes=minutes, s="s" if minutes != 1 else "")
+            + "</div>" + _garmin_instead(flow) + _try_again(flow),
             429,
         )
 
@@ -5153,20 +5152,17 @@ MFA_TRIES = 3
 
 def _code_form(pending_id: str, error: str = "", status: int = 200) -> Response:
     return page(
-        "Enter your code",
+        T("Enter your code"),
         f"""
         {error}
-        <h1>Enter your code</h1>
-        <p>Garmin has sent you a code by text message or email, whichever you
-        chose when you turned on two-step verification. It can take a minute to
-        arrive. If it went to email, check your spam folder too.</p>
-        <form method=post action=/mfa data-wait="Checking your code&hellip;">
+        <h1>{T('Enter your code')}</h1>
+        <p>{T('Garmin has sent you a code by text message or email, whichever you chose when you turned on two-step verification. It can take a minute to arrive. If it went to email, check your spam folder too.')}</p>
+        <form method=post action=/mfa data-wait="{T('Checking your code&hellip;')}">
           <input type=hidden name=pending value="{pending_id}">
-          <label for=code>Code</label>
+          <label for=code>{T('Code')}</label>
           <input id=code name=code inputmode=numeric autocomplete=one-time-code required{" autofocus" if error else ""}>
-          <button>Continue</button>
-          <p class="note wait" role=status hidden>Checking with Garmin. Please
-          don&rsquo;t press again.</p>
+          <button>{T('Continue')}</button>
+          <p class="note wait" role=status hidden>{T('Checking with Garmin. Please don&rsquo;t press again.')}</p>
         </form>
         """,
         status,
@@ -5175,6 +5171,7 @@ def _code_form(pending_id: str, error: str = "", status: int = 200) -> Response:
 
 @mcp.custom_route("/mfa", methods=["POST"])
 async def mfa_submit(request: Request) -> Response:
+    i18n.use(request)
     form = await request.form()
     pending_id = str(form.get("pending", ""))
     code = str(form.get("code", "")).strip()
@@ -5184,9 +5181,9 @@ async def mfa_submit(request: Request) -> Response:
         # The code step ran out (ten minutes) or was already used. Back to the
         # form for the same request, if there was one, rather than a bare one.
         _failed("mfa_expired", request=request)
-        return page("Enter your code", "<div class=err><strong>That code step has closed.</strong> "
-                    "Garmin&rsquo;s codes only last a few minutes. Sign in again and Garmin will "
-                    "send you a new one.</div>" + _try_again(""), 400)
+        return page(T("Enter your code"), f"<div class=err><strong>{T('That code step has closed.')}</strong> "
+                    + T("Garmin&rsquo;s codes only last a few minutes. Sign in again and Garmin will send you a new one.")
+                    + "</div>" + _try_again(""), 400)
 
     client = pending["client"]
     flow = pending.get("flow", "")
@@ -5208,16 +5205,15 @@ async def mfa_submit(request: Request) -> Response:
             _PENDING[pending_id] = {**pending, "code_tries": tries}
             slow = type(exc).__name__ == "GarminConnectTooManyRequestsError"
             return _code_form(pending_id, status=400, error=(
-                "<div class=err><strong>Garmin is busy checking codes.</strong> "
-                "Wait a minute, then press Continue again with the same code.</div>" if slow else
-                "<div class=err><strong>That code wasn&rsquo;t accepted.</strong> Check it against "
-                "the latest one Garmin sent and type it again. If you asked for more than one, "
-                "only the newest works.</div>"))
+                f"<div class=err><strong>{T('Garmin is busy checking codes.')}</strong> "
+                f"{T('Wait a minute, then press Continue again with the same code.')}</div>" if slow else
+                f"<div class=err><strong>{T('That code wasn&rsquo;t accepted.')}</strong>"
+                f"{T(' Check it against the latest one Garmin sent and type it again. If you asked for more than one, only the newest works.')}</div>"))
         if flow and oauth.expired(flow):
             return _request_expired(flow)
         return _password_form(flow, email=pending.get("email", ""), status=400, notice=(
-            "<div class=err><strong>That code wasn&rsquo;t accepted.</strong> Sign in again "
-            "below and Garmin will send you a new code.</div>"))
+            f"<div class=err><strong>{T('That code wasn&rsquo;t accepted.')}</strong>"
+            f"{T(' Sign in again below and Garmin will send you a new code.')}</div>"))
     return _finish(request, client, pending["email"], flow, mfa=True,
                    took=pending.get("took"))
 
