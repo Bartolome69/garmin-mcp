@@ -2954,6 +2954,8 @@ function deleteSheet() {
 // Sign out asks first (Nov 13): one tap on a row was enough to land on the sign-in screen.
 // Send feedback (Dec 5): what it's about, a few words, and whether we may write back. The server keeps it,
 // emails it to support, and adds the app version and the screen from here: nothing from Garmin goes with it.
+// What a thumbs-down can say was wrong (Dec 5): sent as these words, with an optional note.
+const REPLY_REASONS = [["wrong", "Wrong"], ["too_generic", "Too generic"], ["too_long", "Too long"], ["didnt_answer", "Didn't answer"]];
 const FEEDBACK_TYPES = [["app", "App"], ["coach", "Coach"], ["bug", "Bug"], ["idea", "Idea"]];
 function feedbackSheet() {
   const screen = screenName();
@@ -4569,7 +4571,10 @@ function chatMessage(m) {
   const thumbs = typeof m.id === "number" && !m.local && m.status !== "streaming"
     ? `<div class="msg-tools"><button type="button" class="thumb" data-fb="up" data-id="${m.id}" ${rated("up")} aria-label="Helpful">${svg('<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>', 15)}</button>
        <button type="button" class="thumb" data-fb="down" data-id="${m.id}" ${rated("down")} aria-label="Not helpful">${svg('<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>', 15)}</button></div>` : "";
-  const reason = m.reasonOpen ? `<form class="reason" data-reason="${m.id}"><label class="meta" for="reason-${m.id}">What was wrong? (optional)</label>
+  const reason = m.reasonOpen ? `<form class="reason" data-reason="${m.id}"><span class="meta" id="reason-h-${m.id}">What was wrong? (optional)</span>
+      <div class="pills reason-chips" role="group" aria-labelledby="reason-h-${m.id}">${REPLY_REASONS.map(([v, l]) =>
+        `<button type="button" class="pill ${m.reasonCode === v ? "red" : ""}" data-reason-code="${v}" data-id="${m.id}" aria-pressed="${m.reasonCode === v}">${l}</button>`).join("")}</div>
+      <label class="meta" for="reason-${m.id}">Anything to add?</label>
       <textarea id="reason-${m.id}" class="field" rows="2" maxlength="1000" data-reason-text="${m.id}">${esc(m.reasonDraft || "")}</textarea>
       <div class="pills"><button type="button" class="pill" data-reason-skip="${m.id}">Skip</button><button type="submit" class="pill red">Send</button></div></form>`
     : m.reasonSent ? `<span class="meta">Thanks, that helps.</span>` : "";
@@ -4713,9 +4718,14 @@ function chatClick(e) {
   if (b.dataset.act === "retry" && CS.last) return chatSend(CS.last.text, CS.last.starter, CS.last.ask);
   if (b.dataset.act === "confirm" || b.dataset.act === "decline") return chatAction(Number(b.dataset.id), b.dataset.act);
   if (b.dataset.fb) return chatFeedback(Number(b.dataset.id), b.dataset.fb);
+  if (b.dataset.reasonCode) {
+    const m = CS.messages.find((x) => x.id === Number(b.dataset.id));
+    if (m) { m.reasonCode = m.reasonCode === b.dataset.reasonCode ? "" : b.dataset.reasonCode; drawLog(); }
+    return;
+  }
   if (b.dataset.reasonSkip) {
     const m = CS.messages.find((x) => x.id === Number(b.dataset.reasonSkip));
-    if (m) { m.reasonOpen = false; m.reasonDraft = ""; drawLog(); }
+    if (m) { m.reasonOpen = false; m.reasonDraft = ""; m.reasonCode = ""; drawLog(); }
   }
 }
 
@@ -4732,12 +4742,13 @@ async function chatReasonSubmit(e) {
   e.preventDefault();
   const id = Number(f.dataset.reason);
   const m = CS.messages.find((x) => x.id === id);
-  const text = (m && m.reasonDraft || f.querySelector("textarea").value || "").trim();
   if (!m) return;
-  if (!text) { m.reasonOpen = false; drawLog(); return; }
+  const note = (m.reasonDraft || f.querySelector("textarea").value || "").trim();
+  const code = m.reasonCode || "";
+  if (!note && !code) { m.reasonOpen = false; drawLog(); return; }
   try {
-    await api("chat/feedback", { method: "POST", body: JSON.stringify({ id, value: "down", reason: text }), read: true });
-    m.reasonOpen = false; m.reasonSent = true; m.reasonDraft = "";
+    await api("chat/feedback", { method: "POST", body: JSON.stringify({ id, value: "down", ...(code ? { reason: code } : {}), ...(note ? { note } : {}) }), read: true });
+    m.reasonOpen = false; m.reasonSent = true; m.reasonDraft = ""; m.reasonCode = "";
     drawLog();
   } catch (err) { if (err instanceof SignedOut) return route(); toast(err.message); }
 }
@@ -4857,7 +4868,7 @@ async function chatFeedback(id, value) {
     await api("chat/feedback", { method: "POST", body: JSON.stringify({ id, value }), read: true });
     // A thumbs-down asks, once and lightly, what was wrong; a thumbs-up closes the box.
     m.reasonOpen = value === "down" && before !== "down"; m.reasonSent = false;
-    if (m.reasonOpen) m.reasonDraft = "";
+    if (m.reasonOpen) { m.reasonDraft = ""; m.reasonCode = ""; }
     drawLog();
   } catch (e) { if (e instanceof SignedOut) return route(); m.feedback = before; drawLog(); toast(e.message); }
 }

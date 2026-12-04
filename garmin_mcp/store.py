@@ -54,6 +54,15 @@ MIGRATIONS = (
     # once they chose it themselves, so nothing later overwrites it.
     "ALTER TABLE users ADD COLUMN lang TEXT",
     "ALTER TABLE users ADD COLUMN lang_set INTEGER",
+    # The Coach's conversations, for review (Dec 5): what a message was about (garmin_mcp/coach_topics.py)
+    # and in which language, on the person's message and on its reply; the reply's link back to the message
+    # it answers; and a thumbs-down's reason (a word) and note, with when it was rated.
+    "ALTER TABLE chat_messages ADD COLUMN lang TEXT",
+    "ALTER TABLE chat_messages ADD COLUMN category TEXT",
+    "ALTER TABLE chat_messages ADD COLUMN reply_to INTEGER",
+    "ALTER TABLE chat_messages ADD COLUMN reason TEXT",
+    "ALTER TABLE chat_messages ADD COLUMN note_enc BLOB",
+    "ALTER TABLE chat_messages ADD COLUMN rated_at INTEGER",
     # Set when someone asks for no more update emails.
     "ALTER TABLE users ADD COLUMN email_opt_out INTEGER",
     # Set once this person has been told how to stop Claude asking permission
@@ -2645,10 +2654,94 @@ def chat_claim_action(message_id: int, person: str, to: str, not_before: int = 0
             (to, int(time.time()), message_id, person, not_before)).rowcount > 0
 
 
-def chat_feedback(message_id: int, person: str, value: int) -> bool:
+def chat_feedback(message_id: int, person: str, value: int, *, reason: str | None = None,
+                  note: str | None = None, now: float | None = None) -> bool:
+    """Rate a reply: 1 or -1, kept on the reply itself, so the question and reply it belongs to are one
+    stored pair. A thumbs-down may say why (a word, `reason`) and add a `note`; sent again, it replaces
+    them; a thumbs-up clears them."""
+    down = value < 0
     with _connect() as conn:
-        return conn.execute("UPDATE chat_messages SET feedback = ? WHERE id = ? AND person = ? AND role = 'assistant'",
-                            (value, message_id, person)).rowcount > 0
+        return conn.execute(
+            "UPDATE chat_messages SET feedback = ?, reason = ?, note_enc = ?, rated_at = ? "
+            "WHERE id = ? AND person = ? AND role = 'assistant'",
+            (value, reason if down else None, _seal(note) if down and note else None,
+             int(now if now is not None else time.time()), message_id, person)).rowcount > 0
+
+
+def chat_rating(message_id: int, person: str) -> tuple[int | None, str | None] | None:
+    """(rating, reason) now kept on a reply, or None if it isn't this person's reply."""
+    with _connect() as conn:
+        row = conn.execute("SELECT feedback, reason FROM chat_messages WHERE id = ? AND person = ? AND role = 'assistant'",
+                           (message_id, person)).fetchone()
+    return (row[0], row[1]) if row else None
+
+
+def chat_tag(user_id: int, assistant_id: int, category: str, lang: str | None) -> None:
+    """After a reply: what the question was about and in which language, on both messages of the pair, and
+    the reply's link to the question it answers."""
+    with _connect() as conn:
+        conn.execute("UPDATE chat_messages SET category = ?, lang = ? WHERE id IN (?, ?)",
+                     (category, lang, user_id, assistant_id))
+        conn.execute("UPDATE chat_messages SET reply_to = ? WHERE id = ?", (user_id, assistant_id))
+
+
+def chat_pair_category(message_id: int, person: str) -> str | None:
+    """The category of the question a reply answers, for events."""
+    with _connect() as conn:
+        row = conn.execute("SELECT category FROM chat_messages WHERE id = ? AND person = ?", (message_id, person)).fetchone()
+    return row[0] if row else None
+
+
+# Coach conversations are kept this long (Dec 5), then deleted: messages, replies, ratings and notes.
+CHAT_KEPT_DAYS = 90
+_chat_pruned = [0.0]
+
+
+def chat_prune(now: float | None = None, days: int = CHAT_KEPT_DAYS) -> int:
+    """Delete Coach messages older than `days`, and threads left with none. Returns messages deleted."""
+    cutoff = int((now if now is not None else time.time()) - days * 86400)
+    with _connect() as conn:
+        gone = conn.execute("DELETE FROM chat_messages WHERE created_at < ?", (cutoff,)).rowcount
+        conn.execute("DELETE FROM chat_threads WHERE active = 0 AND NOT EXISTS "
+                     "(SELECT 1 FROM chat_messages m WHERE m.thread_id = chat_threads.id)")
+    return gone
+
+
+def chat_prune_maybe(now: float | None = None, every: float = 3600) -> int:
+    """chat_prune at most once an `every` seconds, from wherever a message is sent: no worker of its own."""
+    at = now if now is not None else time.time()
+    if at - _chat_pruned[0] < every:
+        return 0
+    _chat_pruned[0] = at
+    return chat_prune(at)
+
+
+def chat_category_counts(since: int, until: int | None = None) -> list[tuple[str, int]]:
+    """How many questions in each category since a time, most first (people's messages, not replies)."""
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT COALESCE(category, 'unclassified'), COUNT(*) FROM chat_messages WHERE role = 'user' "
+            "AND created_at >= ? AND created_at < ? GROUP BY 1 ORDER BY 2 DESC",
+            (since, until if until is not None else 2**31)).fetchall()
+    return [(r[0], r[1]) for r in rows]
+
+
+def chat_thumbs_down(since: int) -> list[dict[str, Any]]:
+    """Replies rated thumbs-down since a time, newest first, each with its question, reason and note."""
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT a.id, a.person, a.thread_id, a.created_at, a.rated_at, a.content_enc, a.reason, a.note_enc, "
+            "a.category, a.lang, COALESCE(a.reply_to, (SELECT MAX(u.id) FROM chat_messages u WHERE u.thread_id = a.thread_id "
+            "AND u.role = 'user' AND u.id < a.id)) AS qid FROM chat_messages a "
+            "WHERE a.role = 'assistant' AND a.feedback = -1 AND COALESCE(a.rated_at, a.created_at) >= ? "
+            "ORDER BY COALESCE(a.rated_at, a.created_at) DESC", (since,)).fetchall()
+        out = []
+        for r in rows:
+            q = conn.execute("SELECT content_enc, category, lang FROM chat_messages WHERE id = ?", (r[10],)).fetchone() if r[10] else None
+            out.append({"id": r[0], "person": r[1], "asked_at": r[3], "rated_at": r[4], "reply": _open(r[5]) or "",
+                        "reason": r[6], "note": _open(r[7]) or "", "category": r[8] or (q[1] if q else None),
+                        "lang": r[9] or (q[2] if q else None), "question": (_open(q[0]) if q else None) or ""})
+    return out
 
 
 FEEDBACK_TYPES = ("app", "coach", "bug", "idea", "coach_reply")

@@ -39,6 +39,7 @@ Claude Haiku, GPT-4o-mini and Gemini Flash needs no code change (see env()).
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import inspect
 import json
 import logging
@@ -55,7 +56,7 @@ from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
 from . import clock
-from . import coach_review, crews, reply_guard
+from . import coach_review, coach_topics, crews, reply_guard
 from . import server as server_mod
 from . import store
 from .bounded import BoundedDict
@@ -152,8 +153,9 @@ def env() -> dict[str, Any]:
     }
 
 
-# What a thumbs-down can say was wrong, at most.
+# What a thumbs-down can say was wrong, at most, and the reasons it can name.
 REASON_MAX = 1000
+REASONS = ("wrong", "too_generic", "too_long", "didnt_answer")
 # How long a proposed change can wait for Confirm: after a day the plan may have moved on.
 ACTION_TTL = 24 * 3600
 STARTERS = (
@@ -1129,6 +1131,7 @@ How to answer:
 - The plan's goal, block, races (with their targets) and Garmin's fitness markers are below. Use them before saying something isn't known. A session named like a race or a test (a "Half check", a "Tune-up half") is one of the plan's races or milestones: its target, if it has one, is listed with it. "Sessions so far" counts what's done against what was due, not the whole plan.
 - A run you propose with create_workout is shown step by step, exactly as it goes to the watch. Give every warm-up, cool-down and run step a "pace" or "hr", or "open": true when it is run by feel. Recoveries need none.
 - The crew: a few friends who see each other's easy and long runs (day, distance, time of day; hard sessions only as "hard"). get_crew shows who's running when and the runs that line up. join_crew starts or joins one, update_crew changes it, leave_crew leaves it, each as a proposed change. Before a start or a join, say what the crew will see and ask for anything missing (the name to go by, a friend's code).
+- Check time arithmetic before comparing times. Turn hours and minutes into minutes (1h25 is 85 minutes, 1h35 is 95), do the sum, then compare with the target. A range that crosses a target (1h25 to 1h35 against 90 minutes) is neither under nor over it: say it crosses it, and say which end is on which side. Show the minutes when you compare.
 - No medical or injury advice. If they mention pain, injury or illness, suggest easing off and checking with a physio or doctor, and don't prescribe training through it.
 
 What Daash can see right now (tools have the latest):
@@ -1604,6 +1607,7 @@ class Turn:
         self.proposed_tools: set[str] = set()
         self.guard = reply_guard.StreamGuard(lambda: frozenset(self.proposed_tools))
         self.assistant_id: int | None = None
+        self.user_id: int | None = None
         self.closed = False
         # Where the message came from (ios, android, pwa), for the Coach and app baseline (Dec 5).
         self.platform: str | None = None
@@ -1662,10 +1666,16 @@ class Turn:
                                  "status": status, "tool_calls": self.tool_calls})
         # The Coach and app baseline (Dec 5): numbers and known words only, never what was said or answered.
         lang = store.language_of(self.user_token)
+        # What the question was about: keyword rules, run now that the reply has been sent, so it adds
+        # nothing to the wait. Kept on both messages of the pair; only the word goes to PostHog.
+        topic = coach_topics.category(self.text)
+        if self.user_id is not None:
+            with contextlib.suppress(Exception):
+                store.chat_tag(self.user_id, self.assistant_id, topic, lang)
         _track("coach_message_sent", {
             "length_bucket": length_bucket(len(self.text)),
             "source": "ask" if self.ask else "starter" if self.starter else "typed",
-            "platform": self.platform, "lang": lang})
+            "category": topic, "platform": self.platform, "lang": lang})
         _track("coach_reply_shown", {
             "latency_ms": latency, "input_tokens": total_in, "output_tokens": self.output_tokens,
             "error": status != "done", "status": status, "platform": self.platform, "lang": lang})
@@ -1702,6 +1712,7 @@ class Turn:
         thread = store.chat_thread(self.person)
         earlier = store.chat_messages(thread, limit=max(1, cfg["context_messages"]))
         user_id = store.chat_add(thread, self.person, "user", "sent", self.text, starter=self.starter)
+        self.user_id = user_id
         self.assistant_id = store.chat_add(thread, self.person, "assistant", "streaming", "", model=cfg["model"])
         await self.emit("start", {"user_id": user_id, "id": self.assistant_id})
         # A reply may report a change that was confirmed and read back in the latest exchange (the actions
@@ -2352,6 +2363,8 @@ async def api_chat_send(request: Request) -> Response:
     if not text:
         return app_routes._json({"error": "Type a message first.", "code": "empty"}, 400)
     cfg = env()
+    with contextlib.suppress(Exception):
+        store.chat_prune_maybe()  # conversations are kept 90 days; at most once an hour, from here
     # The day's messages are counted from the runner's own midnight (London's where no zone is known).
     start_of_day = int(datetime.now(clock.zone() or LONDON).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
     if store.chat_sent_since(person, start_of_day) >= cfg["daily_cap"]:
@@ -2452,30 +2465,55 @@ def _settled(row: Mapping[str, Any] | None) -> Response:
 
 @mcp.custom_route(PREFIX + "/feedback", methods=["POST"])
 async def api_chat_feedback(request: Request) -> Response:
+    """Rate a reply: {id, value: up|down, reason?, note?}. The rating, a thumbs-down's reason (one of REASONS)
+    and note are kept on the stored reply, so each rated reply keeps its question beside it. Sent again, a
+    reason or note replaces the earlier one. Older builds sent free words as `reason`: those are the note."""
     gate = _gate()
     if gate is None:
         return _not_found()
-    _, person = gate
+    token, person = gate
     body = await _body(request)
     value = {"up": 1, "down": -1}.get(str(body.get("value") or ""))
     try:
         message_id = int(body.get("id"))
     except (TypeError, ValueError):
         message_id = 0
-    if value is None or not store.chat_feedback(message_id, person, value):
+    reason = str(body.get("reason") or "").strip()
+    note = str(body.get("note") or "").strip()
+    if reason not in REASONS:
+        note, reason = note or reason, ""
+    note = note[:REASON_MAX]
+    before = store.chat_rating(message_id, person)
+    if value is None or before is None or not store.chat_feedback(
+            message_id, person, value, reason=reason or None, note=note or None):
         return app_routes._json({"error": "That message isn't there."}, 404)
-    _track("chat_feedback", {"value": "up" if value > 0 else "down"})
-    # A thumbs-down can say what was wrong (Dec 5): kept against that reply, emailed to support, and
-    # PostHog hears only that feedback was sent. Sent again, it replaces the earlier words.
-    reason = str(body.get("reason") or "").strip()[:REASON_MAX]
-    if reason and value < 0:
-        token, _ = gate
-        platform = app_routes._platform(request)
-        saved = store.add_feedback(person, "coach_reply", reason, platform=platform,
-                                   app_version=app_routes._app_version(request), screen="coach", message_id=message_id)
-        await asyncio.to_thread(app_routes.deliver_feedback, saved, None)
-        _track("feedback_sent", {"type": "coach_reply", "platform": platform, "lang": store.language_of(token)})
+    rating = "up" if value > 0 else "down"
+    _track("chat_feedback", {"value": rating})
+    # coach_feedback (Dec 5): the rating, a thumbs-down's reason word and what the question was about; never
+    # the words. It fires when a rating is first given or changed, and again when a reason is added to it.
+    category = store.chat_pair_category(message_id, person)
+    if before[0] != value:
+        _track("coach_feedback", {"rating": rating, "category": category})
+    if value < 0 and reason and reason != before[1]:
+        _track("coach_feedback", {"rating": rating, "reason": reason, "category": category})
+    # A note goes to support too (never the question or the reply: those stay here, for 90 days).
+    if value < 0 and note:
+        await asyncio.to_thread(_email_note, token, message_id, reason, note, category,
+                                app_routes._platform(request), app_routes._app_version(request))
     return app_routes._json({"ok": True})
+
+
+def _email_note(token: str, message_id: int, reason: str, note: str, category: str | None,
+                platform: str | None, version: str | None) -> bool:
+    """Email a thumbs-down note to support: the note, the reason word, the category, nothing else."""
+    from . import support_mail
+
+    when = datetime.now(LONDON).strftime("%a %d %b %H:%M")
+    text = (f"{note}\n\n--\nCoach reply, thumbs down. Reason: {reason or 'none given'}  Category: {category or '?'}\n"
+            f"Platform: {platform or '?'}  App version: {version or '?'}  Language: {store.language_of(token)}\n"
+            f"Sent: {when} UK\nThe question and reply are in the Coach conversations (reply id {message_id}); "
+            "python -m garmin_mcp.coach_report lists them.\n")
+    return support_mail.send_feedback(f"Daash app feedback: Coach reply (thumbs down) ({platform or '?'})", text)
 
 
 @mcp.custom_route(PREFIX + "/new", methods=["POST"])
