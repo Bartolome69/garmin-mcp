@@ -287,6 +287,8 @@ r_ok = client_deep.get("/health/deep")
 hosted.store.write_probe = lambda: False
 r_bad = client_deep.get("/health/deep")
 hosted.store.write_probe = real_probe
+check("/health/deep?fail=1 answers 503 as a failed write would, whatever the database says",
+      client_deep.get("/health/deep?fail=1").status_code == 503 and client_deep.get("/health/deep").status_code == 200)
 check("/health/deep is 200 when the database takes a write and 503 when it can't; /health stays ok",
       r_ok.status_code == 200 and r_bad.status_code == 503 and client_deep.get("/health").status_code == 200,
       f"{r_ok.status_code} {r_bad.status_code}")
