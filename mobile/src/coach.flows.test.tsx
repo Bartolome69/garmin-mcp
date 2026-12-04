@@ -10,13 +10,13 @@
 //   7. A reply that fails part way keeps its words, says why, and Try again asks again
 //   8. The phone's guard marks a reply that states a cause; it never rewrites it
 //   9. The ⋯ menu: search, filter by run, clear with a confirm (memory stays)
-//  10. Saved to memory from the chat, edited in You
-//  11. You: Coach memory on, Training preferences off; edit, delete, add, clear
+//  10. Saved to memory from the chat, listed in What the coach knows
+//  11. You: What the coach knows on, Training preferences off (one list, the server's); forget, add, clear
 //  12. Turning the Coach off in You hides the tab and the Coach blocks; on again brings them back
 //  13. Every number the Coach tab shows is one the server sent
 import { describe, expect, it, jest } from '@jest/globals';
 import { router, Stack } from 'expo-router';
-import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
 
 import TabsLayout from './app/(tabs)/_layout';
@@ -58,6 +58,7 @@ import type { ServerMessage } from './features/coach/model';
 import { CoachApiContext } from './features/coach/source';
 import PROPOSALS from './features/watch/proposals.fixture.json';
 import { memoryStore } from './features/watch/store';
+import { personaKnown } from './features/coach/memory';
 import { FakeGarmin } from './features/watch/transport';
 import { useWatch, WatchProvider, type WatchContext } from './features/watch/WatchProvider';
 import { DEFAULT_FLAGS, type Flags } from './flags/flags';
@@ -474,7 +475,7 @@ describe('9. The ⋯ menu', () => {
     { id: 4, role: 'assistant', text: 'HRV is below your range.', status: 'done', at: nowS() },
   ];
   it('search finds words; filter keeps one run’s questions; clear asks first, and memory stays', async () => {
-    const fake = new FakeCoach({ messages: thread });
+    const fake = new FakeCoach({ messages: thread, known: personaKnown() });
     await openCoach(fake);
     await fireEvent.press(await screen.findByTestId('coach-more'));
     expect(await screen.findByTestId('coach-menu')).toHaveTextContent(/5 things the coach keeps in mind/);
@@ -504,6 +505,7 @@ describe('9. The ⋯ menu', () => {
     expect(fake.cleared).toBe(1);
     await act(async () => { router.push('/you/memory'); });
     expect(within(await screen.findByTestId('memory-list')).getByText('London Marathon · Sun 25 Apr · 3:15')).toBeTruthy();
+    expect(fake.known).toHaveLength(5);
   });
   it('a clear the server couldn’t make keeps the thread and says so', async () => {
     const fake = new FakeCoach({ messages: thread, clearFails: true });
@@ -519,55 +521,64 @@ describe('9. The ⋯ menu', () => {
 });
 
 describe('10. Saved to memory from the chat', () => {
-  it('the thread says so, with Edit into You', async () => {
-    await openCoach(new FakeCoach());
+  it('the thread says so, the server keeps it, and Edit opens What the coach knows', async () => {
+    const fake = new FakeCoach();
+    await openCoach(fake);
     // The three days from tomorrow on the device's own calendar, not a date written for a design.
     const trip = `Travelling ${travelWords(localToday())}`;
     await ask('I’m travelling for a few days');
     expect(await screen.findByText(`Saved to memory: ${trip}`)).toBeTruthy();
+    await waitFor(() => expect(fake.known.map((l) => [l.text, l.kind])).toEqual([[trip, 'travel']]));
     await fireEvent.press(screen.getByLabelText(`Edit memory: ${trip}`));
-    const input = await screen.findByTestId('memory-text');
-    expect(input.props.value).toBe(trip);
-    await fireEvent.changeText(input, `${trip} · treadmill only`);
-    await fireEvent.press(screen.getByTestId('button-Save'));
-    await act(async () => { router.push('/you/memory'); });
-    expect(await screen.findByLabelText(`Travel: ${trip} · treadmill only · you said in chat`)).toBeTruthy();
+    expect(await screen.findByLabelText(`Travel: ${trip}`)).toBeTruthy();
   });
 });
 
-describe('11. You: memory and preferences', () => {
-  it('Coach on: Coach memory, with tone and Clear memory; edit, delete, add, clear', async () => {
-    await renderRouter(app(new FakeCoach()), { initialUrl: '/you' });
-    await fireEvent.press(await screen.findByTestId('row-memory'));
+describe('11. You: one list, the server’s', () => {
+  it('Coach on: one row, What the coach knows, by kind with tone; forget, add, clear', async () => {
+    const fake = new FakeCoach({ known: personaKnown() });
+    await renderRouter(app(fake), { initialUrl: '/you' });
+    expect(await screen.findByTestId('row-memory')).toHaveTextContent(/What the coach knows/);
+    expect(screen.queryByText(/Coach memory/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('row-memory'));
     const list = within(await screen.findByTestId('memory-list'));
-    expect(list.getByLabelText('Injuries you mentioned: Left achilles · 12 Nov · you said in chat')).toBeTruthy();
+    expect(list.getByLabelText('Injuries you mentioned: Left achilles · 12 Nov')).toBeTruthy();
     expect(list.getByLabelText('Tone: Short answers, numbers first')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Edit Goal'));
-    await fireEvent.changeText(await screen.findByTestId('memory-text'), 'London Marathon · Sun 25 Apr · 3:10');
-    await fireEvent.press(screen.getByTestId('button-Save'));
-    expect(await screen.findByLabelText('Goal: London Marathon · Sun 25 Apr · 3:10')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Edit Tone'));
-    await fireEvent.press(await screen.findByTestId('button-Delete'));
-    expect(screen.queryByLabelText(/^Tone:/)).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Forget Tone: Short answers, numbers first'));
+    await waitFor(() => expect(screen.queryByLabelText(/^Tone:/)).toBeNull());
+    expect(fake.known.some((l) => l.kind === 'tone')).toBe(false);
     await fireEvent.press(screen.getByTestId('button-Add something to remember'));
     await fireEvent.press(await screen.findByTestId('kind-travel'));
     await fireEvent.changeText(screen.getByTestId('memory-text'), '1 to 3 Dec · treadmill only');
     await fireEvent.press(screen.getByTestId('button-Save'));
     expect(await screen.findByLabelText('Travel: 1 to 3 Dec · treadmill only')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('memory-clear'));
+    expect(fake.added).toEqual([['1 to 3 Dec · treadmill only', 'travel', false]]);
+    // The same words again: the sheet stays open with the server's reason.
+    await fireEvent.press(screen.getByTestId('button-Add something to remember'));
+    await fireEvent.changeText(await screen.findByTestId('memory-text'), '1 to 3 dec · treadmill only');
+    await fireEvent.press(screen.getByTestId('button-Save'));
+    expect(await screen.findByTestId('memory-problem')).toHaveTextContent('That line is already kept.');
+    await fireEvent.press(screen.getByTestId('button-Cancel'));
+    await fireEvent.press(await screen.findByTestId('memory-clear'));
     await fireEvent.press(await screen.findByTestId('button-Clear memory'));
     expect(await screen.findByTestId('memory-empty')).toBeTruthy();
+    expect(fake.known).toEqual([]);
   });
-  it('Coach off: the same items as Training preferences; niggles, no tone, no Clear memory, no Coach anywhere', async () => {
-    await renderRouter(app(new FakeCoach(), undefined, DEFAULT_FLAGS), { initialUrl: '/you' });
+  it('Coach off: the same lines as Training preferences; niggles, no tone, no Clear memory, no Coach anywhere', async () => {
+    await renderRouter(app(new FakeCoach({ known: personaKnown() }), undefined, DEFAULT_FLAGS), { initialUrl: '/you' });
     expect(await screen.findByTestId('row-memory')).toHaveTextContent(/Training preferences/);
     expect(screen.queryByTestId('coach-switch-row')).toBeNull();
     await fireEvent.press(screen.getByTestId('row-memory'));
     const view = await screen.findByTestId('memory');
-    expect(within(view).getByLabelText('Niggles to plan around: Left achilles · 12 Nov')).toBeTruthy();
+    expect(await within(view).findByLabelText('Niggles to plan around: Left achilles · 12 Nov')).toBeTruthy();
     expect(within(view).queryByLabelText(/^Tone:/)).toBeNull();
     expect(screen.queryByTestId('memory-clear')).toBeNull();
     expect(words(screen.toJSON()).join(' ')).not.toMatch(/Coach/);
+  });
+  it('Coach off and the server unreachable: the failure, not an empty list', async () => {
+    await renderRouter(app(new FakeCoach({ memoryOffline: true }), undefined, DEFAULT_FLAGS), { initialUrl: '/you/memory' });
+    expect(await screen.findByTestId('memory-failed')).toHaveTextContent(/Couldn’t load this just now/);
+    expect(screen.queryByTestId('memory-empty')).toBeNull();
   });
 });
 

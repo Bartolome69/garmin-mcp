@@ -956,6 +956,14 @@ def main() -> int:
     check("anyone else's features say the coach is off",
           client.get("/app/api/features", headers=other).json() == {"coach_enabled": False, "plus": True})
     check("and every chat route gives them the plain 404", all_hidden(other))
+    r = client.post("/app/api/chat/memory/add", headers=other, json={"text": "Long run on Sunday", "kind": "days"})
+    listed = client.get("/app/api/chat/memory", headers=other)
+    check("with the coach off, their Training preferences still answer: the list and a line added by hand",
+          r.status_code == 200 and listed.status_code == 200
+          and [(x["text"], x["kind"]) for x in listed.json()["lines"]] == [("Long run on Sunday", "days")], listed.text)
+    check("but a coach card's Save stays the plain 404",
+          client.post("/app/api/chat/memory/save", headers=other, json={"id": 1}).status_code == 404)
+    check("and Clear memory clears it", client.delete("/app/api/chat/memory", headers=other).json()["lines"] == [])
     use_script([{"text": "never"}])
     r = client.post("/app/api/chat/send", headers=other, json={"text": "hi"})
     check("a non-allowlisted send never reaches the model", r.status_code == 404 and not SENT_KINDS("chat_response"))
@@ -1381,6 +1389,43 @@ def memory_checks(client: TestClient, bart: dict, bart_token: str) -> None:
         "lines": [], "max_lines": 12, "max_chars": 140}, r.text)
     check("signed out, the list says 401 like every app route", client.get("/app/api/chat/memory").status_code == 401)
 
+    # -- a line added by hand on You, with its kind (Dec 6: the phone's Coach memory merged in) ------------
+    r = client.post("/app/api/chat/memory/add", headers=bart, json={"text": "  Left achilles  · 12 Nov ", "kind": "injury"})
+    check("a line typed on You is kept as typed, with its kind, from the app",
+          r.status_code == 200 and r.json()["lines"][0]["text"] == "Left achilles · 12 Nov"
+          and r.json()["lines"][0]["kind"] == "injury" and r.json()["lines"][0]["source"] == "app"
+          and r.json()["id"] == r.json()["lines"][0]["id"], r.text)
+    hand_id = r.json()["id"]
+    refused = {
+        "duplicate": client.post("/app/api/chat/memory/add", headers=bart, json={"text": "left achilles · 12 nov", "kind": "note"}),
+        "too_long": client.post("/app/api/chat/memory/add", headers=bart, json={"text": "z" * 141}),
+        "empty": client.post("/app/api/chat/memory/add", headers=bart, json={"text": "  "}),
+        "kind": client.post("/app/api/chat/memory/add", headers=bart, json={"text": "Fine", "kind": "mood"}),
+    }
+    check("the same limits as the coach's, refused with a code the app reads (a duplicate is a 409)",
+          all(r.json().get("code") == code for code, r in refused.items())
+          and refused["duplicate"].status_code == 409 and refused["too_long"].status_code == 400
+          and len(refused["kind"].json()["lines"]) == 1, str({c: r.text[:80] for c, r in refused.items()}))
+    check("a line with no kind is fine",
+          client.post("/app/api/chat/memory/add", headers=bart, json={"text": "Mornings only"}).json()["lines"][1]["kind"] is None)
+    scripted = use_script([{"text": "Noted."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "Anything to watch?"})
+    check("the prompt labels a line with its kind, and leaves one without bare",
+          f"{hand_id}. Injury or niggle: Left achilles · 12 Nov" in scripted.system
+          and f"{hand_id + 1}. Mornings only" in scripted.system, scripted.system[-800:])
+    someone_full = "memory-full-person"
+    for i in range(coach_memory.MAX_LINES):
+        coach_memory.apply_change(someone_full, f"Kept {i}", source="app", kind="note")
+    try:
+        coach_memory.apply_change(someone_full, "Thirteenth", source="app")
+        full_code = None
+    except coach_memory.NoteError as exc:
+        full_code = exc.code
+    check("a full list says full", full_code == "full")
+    r = client.delete("/app/api/chat/memory", headers=bart)
+    check("Clear memory clears the whole list", r.status_code == 200 and r.json()["lines"] == []
+          and any(e["event"] == "coach_memory_changed" and e["properties"].get("action") == "clear" for e in SENT), r.text)
+
     # -- the coach proposes a line; nothing is kept until Save -------------------------------------------
     scripted = use_script([{"text": "Worth keeping.", "tools": [("update_coach_notes", {"note": f"  {fact} "})]},
                            {"text": "I've proposed saving that."}])
@@ -1492,7 +1537,7 @@ def memory_checks(client: TestClient, bart: dict, bart_token: str) -> None:
     check("counts and known words only reach PostHog: no line, no race text",
           any(e["event"] == "coach_memory_changed" for e in SENT) and any(e["event"] == "race_target_set" for e in SENT)
           and not any(w in json.dumps(e) for e in SENT for w in ("1:21 to 1:22", "Half pace agreed", "Riverside",
-                                                                 "long runs on Sunday", "Kept until")))
+                                                                 "long runs on Sunday", "Kept until", "Left achilles", "Mornings only")))
 
 
 def SENT_KINDS(event: str) -> list[dict]:  # noqa: N802 - read as a constant-ish helper in checks

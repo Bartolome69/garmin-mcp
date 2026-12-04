@@ -9,7 +9,9 @@ number it had. Two things fix that, shared by the coach and the connector:
   encrypted like chat messages, deleted with the account. The coach proposes a line and the
   runner confirms it on a card (chat_pilot.py); on the connector the assistant asks in its own
   chat and writes it directly, like the other connector writes. The app lists them on You, each
-  with Forget.
+  with Forget, and the runner can add one there by hand (it's theirs, typed by them, so no card).
+  A line can carry a kind (KINDS: the app's older on-phone Coach memory, merged in Dec 6), shown
+  as a heading in the app and as a label in the prompt; the coach's own lines have none.
 - A target time for any race in the plan, a time or a range ("1:21 to 1:22"). Kept in the
   person's existing preferences row (store.native_prefs, key "race_targets"), the same row
   the native app keeps its plan notes in, and laid over the plan's races wherever get_plan is
@@ -36,10 +38,19 @@ MAX_TARGETS = 12
 TARGETS_KEY = "race_targets"
 TARGET_MAX = 24
 SOURCES = ("coach", "assistant", "app")
+# What a line is about, optional: the app's kinds (mobile/src/features/coach/memory.ts), and the
+# prompt's word for each.
+KINDS = {"goal": "Goal", "days": "Training days", "injury": "Injury or niggle", "preferences": "Preference",
+         "travel": "Travel", "tone": "Tone of answers", "note": "Note"}
 
 
 class NoteError(ValueError):
-    """Why a line or a target can't be kept as asked, in words for the model or the person."""
+    """Why a line or a target can't be kept as asked, in words for the model or the person. `code`
+    says which, for the app: empty, too_long, duplicate, full, missing, kind."""
+
+    def __init__(self, message: str, code: str = "invalid"):
+        super().__init__(message)
+        self.code = code
 
 
 # -- the lines ---------------------------------------------------------------------------------------------
@@ -48,10 +59,20 @@ def clean_line(text: Any) -> str:
     """One line as kept: trimmed, on one line. Too long or empty is refused, never cut."""
     said = re.sub(r"\s+", " ", str(text or "")).strip()
     if not said:
-        raise NoteError("Say what to remember, in one short line.")
+        raise NoteError("Say what to remember, in one short line.", "empty")
     if len(said) > MAX_CHARS:
-        raise NoteError(f"Keep it to one line of at most {MAX_CHARS} characters (this is {len(said)}). Shorten it and try again.")
+        raise NoteError(f"Keep it to one line of at most {MAX_CHARS} characters (this is {len(said)}). Shorten it and try again.",
+                        "too_long")
     return said
+
+
+def clean_kind(kind: Any) -> str | None:
+    """A line's kind as kept, or None for none. Anything but KINDS is refused."""
+    if kind in (None, ""):
+        return None
+    if kind not in KINDS:
+        raise NoteError("That kind of line isn't one the coach keeps.", "kind")
+    return str(kind)
 
 
 def lines(person: str | None) -> list[dict[str, Any]]:
@@ -71,7 +92,7 @@ def _line(person: str, line: Any) -> dict[str, Any]:
     found = next((x for x in lines(person) if x["id"] == wanted), None)
     if found is None:
         raise NoteError(f"There's no line {wanted}. The lines kept now: "
-                          + ("; ".join(f"{x['id']}: {x['text']}" for x in lines(person)) or "none") + ".")
+                          + ("; ".join(f"{x['id']}: {x['text']}" for x in lines(person)) or "none") + ".", "missing")
     return found
 
 
@@ -89,15 +110,18 @@ def plan_change(person: str, note: Any = None, line: Any = None, forget: bool = 
         return {"action": "change", "line": found["id"], "text": text, "before": found["text"]}
     kept = lines(person)
     if any(x["text"].lower() == text.lower() for x in kept):
-        raise NoteError("That line is already kept.")
+        raise NoteError("That line is already kept.", "duplicate")
     if len(kept) >= MAX_LINES:
         raise NoteError(f"The coach already keeps {MAX_LINES} lines, the most it keeps. Forget or change one first: "
-                          + "; ".join(f"{x['id']}: {x['text']}" for x in kept) + ".")
+                          + "; ".join(f"{x['id']}: {x['text']}" for x in kept) + ".", "full")
     return {"action": "add", "text": text}
 
 
-def apply_change(person: str, note: Any = None, line: Any = None, forget: bool = False, source: str = "coach") -> dict[str, Any]:
-    """Make the change and answer what is kept now. Raises NoteError when it can't be made."""
+def apply_change(person: str, note: Any = None, line: Any = None, forget: bool = False, source: str = "coach",
+                 kind: Any = None) -> dict[str, Any]:
+    """Make the change and answer what is kept now. Raises NoteError when it can't be made. `kind`
+    goes with a new line (a changed line keeps its own)."""
+    kind = clean_kind(kind)
     plan = plan_change(person, note, line, forget)
     source = source if source in SOURCES else "coach"
     if plan["action"] == "forget":
@@ -109,11 +133,12 @@ def apply_change(person: str, note: Any = None, line: Any = None, forget: bool =
             raise NoteError("That line has gone already.")
         said = {"changed": plan["text"], "line": plan["line"]}
     else:
-        made = store.add_coach_note(person, plan["text"], source, MAX_LINES)
+        made = store.add_coach_note(person, plan["text"], source, MAX_LINES, kind)
         if made is None:
-            raise NoteError(f"The coach already keeps {MAX_LINES} lines. Forget or change one first.")
+            raise NoteError(f"The coach already keeps {MAX_LINES} lines. Forget or change one first.", "full")
         said = {"saved": plan["text"], "line": made}
-    return {**said, "lines": [{"line": x["id"], "text": x["text"]} for x in lines(person)], "max_lines": MAX_LINES}
+    return {**said, "lines": [{"line": x["id"], "text": x["text"], **({"kind": x["kind"]} if x.get("kind") else {})}
+                              for x in lines(person)], "max_lines": MAX_LINES}
 
 
 def summary(plan: Mapping[str, Any]) -> str:
@@ -132,7 +157,12 @@ def prompt_block(person: str | None) -> str:
         return ("What the runner has told you: nothing saved yet. When they tell you something lasting (a goal time, "
                 "a pace they trust, a niggle to plan around), offer to save it with update_coach_notes.")
     return ("What the runner has told you (saved by them; trust it over Garmin's estimates; the number is the line for "
-            "update_coach_notes, never said):\n  " + "\n  ".join(f"{x['id']}. {x['text']}" for x in kept))
+            "update_coach_notes, never said):\n  " + "\n  ".join(_prompt_line(x) for x in kept))
+
+
+def _prompt_line(x: Mapping[str, Any]) -> str:
+    label = KINDS.get(x.get("kind") or "")
+    return f"{x['id']}. {label}: {x['text']}" if label else f"{x['id']}. {x['text']}"
 
 
 # -- race targets ---------------------------------------------------------------------------------------------

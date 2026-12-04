@@ -15,7 +15,7 @@ export function insetsFor(os: string, sample: boolean, search: string): EdgeInse
 }
 
 let launchSearch: string | undefined;
-function webSearch(): string {
+export function webSearch(): string {
   if (launchSearch === undefined) {
     const loc = (globalThis as { location?: { search?: string } }).location;
     launchSearch = typeof loc?.search === 'string' ? loc.search : '';

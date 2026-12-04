@@ -96,6 +96,8 @@ MIGRATIONS = (
     "CREATE INDEX IF NOT EXISTS oauth_tokens_parent ON oauth_tokens (parent_hash)",
     # Dec 5: a thumbs-down's chips (known words only, comma separated) beside its note.
     "ALTER TABLE feedback ADD COLUMN tags TEXT",
+    # Dec 6: a line's kind (goal, days, ...), for a table made before it had one.
+    "ALTER TABLE coach_notes ADD COLUMN kind TEXT",
 )
 
 # Dec 3: the welcome series (garmin_mcp/welcome.py). One row a person and email, so each email
@@ -141,7 +143,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS feedback_reply ON feedback (message_id) WHERE 
 # to keep, from the in-app coach (each through its Confirm card) or from Claude and other assistants
 # on the connector. At most 12 a person, each at most 140 characters; the text is encrypted like a
 # chat message. Keyed like chat_messages: the email fingerprint, or the token without one. Deleted
-# with the account (forget_chat).
+# with the account (forget_chat). `kind`, optional: what the line is about (coach_memory.KINDS), from
+# the app's own Add or the phone's older Coach memory moved up; null for a line the coach saved.
 COACH_NOTES_SCHEMA = """
 CREATE TABLE IF NOT EXISTS coach_notes (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -149,7 +152,8 @@ CREATE TABLE IF NOT EXISTS coach_notes (
     text_enc    BLOB NOT NULL,
     source      TEXT NOT NULL,
     created_at  INTEGER NOT NULL,
-    updated_at  INTEGER NOT NULL
+    updated_at  INTEGER NOT NULL,
+    kind        TEXT
 );
 CREATE INDEX IF NOT EXISTS coach_notes_person ON coach_notes (person, id);
 """
@@ -2738,19 +2742,20 @@ def forget_chat(*people: str | None) -> None:
 # -- what the coach knows (Dec 5, coach_memory.py) ---------------------------------
 
 def coach_notes(person: str) -> list[dict[str, Any]]:
-    """The person's lines, oldest first: {id, text, source, created_at, updated_at}. A line the key can't open is left out."""
+    """The person's lines, oldest first: {id, text, source, created_at, updated_at, kind}. A line the key can't open is left out."""
     with _connect() as conn:
-        rows = conn.execute("SELECT id, text_enc, source, created_at, updated_at FROM coach_notes WHERE person = ? "
+        rows = conn.execute("SELECT id, text_enc, source, created_at, updated_at, kind FROM coach_notes WHERE person = ? "
                             "ORDER BY id", (person,)).fetchall()
     out = []
     for row in rows:
         text = _open(row[1])
         if text is not None:
-            out.append({"id": row[0], "text": text, "source": row[2], "created_at": row[3], "updated_at": row[4]})
+            out.append({"id": row[0], "text": text, "source": row[2], "created_at": row[3], "updated_at": row[4],
+                        "kind": row[5]})
     return out
 
 
-def add_coach_note(person: str, text: str, source: str, cap: int) -> int | None:
+def add_coach_note(person: str, text: str, source: str, cap: int, kind: str | None = None) -> int | None:
     """Keep one line and return its id, or None when the person already has `cap` lines. Counted and
     written in one transaction, so two writes at once can't pass the cap."""
     now = int(time.time())
@@ -2758,8 +2763,8 @@ def add_coach_note(person: str, text: str, source: str, cap: int) -> int | None:
         conn.execute("BEGIN IMMEDIATE")
         if conn.execute("SELECT COUNT(*) FROM coach_notes WHERE person = ?", (person,)).fetchone()[0] >= cap:
             return None
-        return int(conn.execute("INSERT INTO coach_notes (person, text_enc, source, created_at, updated_at) "
-                                "VALUES (?, ?, ?, ?, ?)", (person, _seal(text), source, now, now)).lastrowid)
+        return int(conn.execute("INSERT INTO coach_notes (person, text_enc, source, created_at, updated_at, kind) "
+                                "VALUES (?, ?, ?, ?, ?, ?)", (person, _seal(text), source, now, now, kind)).lastrowid)
 
 
 def change_coach_note(person: str, note_id: int, text: str, source: str) -> bool:
@@ -2771,6 +2776,12 @@ def change_coach_note(person: str, note_id: int, text: str, source: str) -> bool
 def delete_coach_note(person: str, note_id: int) -> bool:
     with _connect() as conn:
         return conn.execute("DELETE FROM coach_notes WHERE id = ? AND person = ?", (note_id, person)).rowcount > 0
+
+
+def clear_coach_notes(person: str) -> int:
+    """Every line the person has (the app's Clear memory); how many went."""
+    with _connect() as conn:
+        return conn.execute("DELETE FROM coach_notes WHERE person = ?", (person,)).rowcount
 
 
 # -- the native app (native.py) -------------------------------------------------

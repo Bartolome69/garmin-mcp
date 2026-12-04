@@ -147,7 +147,8 @@ export default function CoachScreen() {
           inPlan: (m) => router.push(inPlanFor(m.tool).href),
           resend: (opId) => watch.resend(opId),
           showEarlier: () => coach.setShowEarlier(true),
-          editMemory: (id) => router.push({ pathname: '/you/memory-edit', params: { id } }),
+          // A line saved from the chat is in What the coach knows, with Forget beside it.
+          editMemory: () => router.push('/you/memory'),
           retryLoad: () => { coach.refresh(); },
           endSearch: () => { coach.setSearching(false); coach.setQuery(''); },
           clearFilter: () => coach.setFilter(null),

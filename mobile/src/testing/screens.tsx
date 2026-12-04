@@ -10,7 +10,7 @@ import type { ComponentType, ReactNode } from 'react';
 import { Dimensions } from 'react-native';
 
 import { OnboardingStack } from '../app/onboarding/_layout';
-import { FakeCoach } from '../features/coach/fake';
+import { FakeCoach, sampleKnown } from '../features/coach/fake';
 import type { CoachApi } from '../features/coach/api';
 import type { ServerMessage } from '../features/coach/model';
 import { CoachApiContext } from '../features/coach/source';
@@ -79,7 +79,7 @@ export function app(_scheme: 'dark' = 'dark', coach = true, opts: {
       <SessionGate>
         <FlagsProvider initial={{ ...DEFAULT_FLAGS, coach_enabled: coach }}>
           <WatchProvider transport={opts.garmin ?? new FakeGarmin()} store={opts.watchStore ?? memoryStore()} auto={false} pollEveryMs={0}>
-            <CoachApiContext.Provider value={opts.api ?? new FakeCoach({ messages: (opts.messages ?? COACH_MESSAGES)() })}>
+            <CoachApiContext.Provider value={opts.api ?? new FakeCoach({ messages: (opts.messages ?? COACH_MESSAGES)(), known: sampleKnown() })}>
               <Probe />
               <ShareIOContext.Provider value={opts.share ?? realShare}>
                 <AppFrame>
@@ -217,10 +217,10 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Coach · clear', route: '(tabs)/coach/clear', url: '/coach/clear', id: 'coach-clear-sheet', sheet: true, coachOnly: true, primary: 'danger' },
   // After a thumbs-down: what was wrong (chips and a note). Send is off until a chip or a word is given, so no fill at rest.
   { name: 'Coach · what was wrong', route: '(tabs)/coach/why', url: '/coach/why?id=4', id: 'why-sheet', sheet: true, coachOnly: true },
-  { name: 'Coach memory', route: '(tabs)/you/memory', url: '/you/memory', id: 'memory' },
-  { name: 'Coach memory · edit', route: '(tabs)/you/memory-edit', url: '/you/memory-edit?id=persona-goal', id: 'memory-edit', sheet: true, primary: 'accent' },
-  { name: 'Coach memory · add', route: '(tabs)/you/memory-edit', url: '/you/memory-edit', id: 'memory-edit', sheet: true },
-  { name: 'Coach memory · clear', route: '(tabs)/you/memory-clear', url: '/you/memory-clear', id: 'memory-clear-sheet', sheet: true, coachOnly: true, primary: 'danger' },
+  // One list, the server's (Dec 6): What the coach knows, or Training preferences with the Coach off.
+  { name: 'What the coach knows', route: '(tabs)/you/memory', url: '/you/memory', id: 'memory' },
+  { name: 'What the coach knows · add', route: '(tabs)/you/memory-edit', url: '/you/memory-edit', id: 'memory-edit', sheet: true },
+  { name: 'What the coach knows · clear', route: '(tabs)/you/memory-clear', url: '/you/memory-clear', id: 'memory-clear-sheet', sheet: true, coachOnly: true, primary: 'danger' },
   { name: 'Onboarding · welcome', route: 'onboarding/index', url: '/onboarding', id: 'welcome', primary: 'accent' },
   { name: 'Onboarding · try', route: 'onboarding/try', url: '/onboarding/try', id: 'try-card', primary: 'accent' },
   { name: 'Onboarding · goal', route: 'onboarding/goal', url: '/onboarding/goal', id: 'ob-goal', primary: 'accent' },
