@@ -845,7 +845,8 @@ HARD_TYPES = ("tempo", "intervals", "long", "race")
 
 def _coach_on(request: Request, body: Mapping[str, Any] | None = None) -> bool:
     """The app asked for Coach text (?coach=1, or "coach": true in the body), the person has the
-    Coach (/app/api/features answers chat for exactly them) and a provider key is set."""
+    Coach (chat_pilot.enabled_for: everyone signed in, unless CHAT_PILOT_OPEN=0; /app/api/features
+    answers coach_enabled for exactly them) and a provider key is set."""
     asked = request.query_params.get("coach") in ("1", "true") or (isinstance(body, Mapping) and body.get("coach") is True)
     if not asked:
         return False

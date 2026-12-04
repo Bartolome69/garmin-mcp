@@ -45,8 +45,13 @@ os.environ["GARMIN_MCP_BASE_URL"] = "http://localhost"
 os.environ["GARMIN_MCP_POSTHOG_KEY"] = "phc_test_key"
 os.environ["CHAT_API_KEY"] = "test-key"
 os.environ.pop("CHAT_PILOT_USER_IDS", None)
+# The coach is on for everyone signed in by default; with its kill switch on, CHAT_PILOT_USER_IDS
+# decides who has it, so these checks can turn it on and off for one person.
+os.environ["CHAT_PILOT_OPEN"] = "0"
 for name in ("CHAT_PROVIDER", "CHAT_MODEL", "CHAT_DAILY_MESSAGE_CAP", "CHAT_MAX_TOOL_CALLS"):
     os.environ.pop(name, None)
+# More than the daily cap's default (30): this script sends more messages than that as one person.
+os.environ["CHAT_DAILY_MESSAGE_CAP"] = "1000"
 
 from garmin_mcp import session as session_mod  # noqa: E402
 from tests.demo_garmin import DemoGarmin  # noqa: E402

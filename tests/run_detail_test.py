@@ -53,6 +53,9 @@ os.environ["GARMIN_MCP_OAUTH"] = "1"
 os.environ["GARMIN_MCP_BASE_URL"] = "http://localhost"
 os.environ.pop("GARMIN_MCP_POSTHOG_KEY", None)
 os.environ.pop("CHAT_PILOT_USER_IDS", None)
+# The coach is on for everyone signed in by default; with its kill switch on, CHAT_PILOT_USER_IDS
+# decides who has it, so these checks can turn it on and off for one person.
+os.environ["CHAT_PILOT_OPEN"] = "0"
 
 from garmin_mcp import analysis, garmin_cache, run_detail, run_view, session as session_mod, store, units  # noqa: E402
 from tests.fake_garmin import FakeGarmin, _stream  # noqa: E402
@@ -178,7 +181,7 @@ class Open:
         self.auth = {"Authorization": f"Bearer {token}"}
         self.client = TestClient(hosted.build_app(), base_url="http://localhost")
         self.data = data
-        # The Coach is the pilot: on for the people in this list.
+        # The Coach, with its kill switch on (CHAT_PILOT_OPEN=0 above): on for the people in this list.
         os.environ["CHAT_PILOT_USER_IDS"] = store.email_fingerprint(email) if coach else ""
 
     def run(self, activity_id: int | None = None, **kw: Any) -> dict[str, Any]:

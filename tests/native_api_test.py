@@ -54,6 +54,10 @@ os.environ["GARMIN_MCP_BASE_URL"] = "http://localhost"
 os.environ["GARMIN_MCP_POSTHOG_KEY"] = "phc_test_key"
 os.environ.pop("DEMO_RAN", None)
 os.environ.pop("DEMO_READINESS", None)
+# The coach is on for everyone signed in by default; these checks turn it on themselves (patching
+# enabled_for or coach_on), so it starts off: the kill switch, with no allowlist.
+os.environ["CHAT_PILOT_OPEN"] = "0"
+os.environ.pop("CHAT_PILOT_USER_IDS", None)
 
 from garmin_mcp import session as session_mod  # noqa: E402
 from tests.demo_garmin import DemoGarmin  # noqa: E402
