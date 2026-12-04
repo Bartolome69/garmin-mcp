@@ -17,13 +17,6 @@ jobs:
     steps:
       - uses: superfly/flyctl-actions/setup-flyctl@master
 
-      - name: Backup setup (names and yes/no only, no values)
-        env:
-          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-        run: |
-          echo "secret names:"; flyctl secrets list --app "$FLY_APP" | awk 'NR>1 {print $1}' | grep -iE "bucket|litestream|aws|tigris" || echo "none of bucket/litestream/aws/tigris"
-          flyctl ssh console --app "$FLY_APP" -C "sh -c 'echo litestream process:; pgrep -a litestream | cut -c1-60 || echo not running; echo replica bucket set:; [ -n \"$LITESTREAM_BUCKET\" ] && echo yes || echo no; ls -la /data | cut -c1-70'" || true
-
       - name: Machine size
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
