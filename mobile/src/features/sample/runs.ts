@@ -98,7 +98,13 @@ export function morningAnalysis(): RunDetail {
   let stats = stat('km', km.toFixed(1));
   stats = stats.map((x) => (x.l === 'time' ? { ...x, v: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` } : x));
   stats = stats.map((x) => (x.l === '/km avg' ? { ...x, v: `${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, '0')}` } : x));
-  return { ...easy, km, stats, splits: [...(easy.splits ?? []), extra], ...({ seconds } as object) } as RunDetail;
+  const paceText = `${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, '0')}`;
+  // The comparison card says this run's own figures (the fixture's were for the whole-km run).
+  const trend = easy.easy_trend && {
+    ...easy.easy_trend,
+    text: `Today's ${km.toFixed(1)} km: ${paceText} at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: ${325 - pace} s/km quicker, for a lower heart rate.`,
+  };
+  return { ...easy, km, stats, easy_trend: trend, splits: [...(easy.splits ?? []), extra], ...({ seconds } as object) } as RunDetail;
 }
 
 /** Today's Done today card for the sample's morning run: the analysis's own name and numbers. */
