@@ -151,6 +151,8 @@ KO: dict[str, str] = {
     # --------------------------------------------------------------------- what goes wrong
     "Try again": "다시 시도",
     "Reset your Garmin password": "Garmin 비밀번호 재설정",
+    "Check that your keyboard is typing English letters and that Caps Lock is off.":
+        "키보드가 영어 입력으로 되어 있는지, Caps Lock이 꺼져 있는지 확인해 보세요.",
     "Reset it here": "여기서 재설정하세요",
     "Email used:": "입력한 이메일:",
     "Garmin has temporarily locked sign-ins to your account.": "Garmin이 회원님 계정의 로그인을 일시적으로 잠갔어요.",
