@@ -50,6 +50,10 @@ MIGRATIONS = (
     "ALTER TABLE users ADD COLUMN kept_alive_at INTEGER",
     # The latest what's-new note this person has been shown in a chat.
     "ALTER TABLE users ADD COLUMN news_seen INTEGER",
+    # The language Daash writes to this person in (garmin_mcp/language.py): "ko" or "en". lang_set is 1
+    # once they chose it themselves, so nothing later overwrites it.
+    "ALTER TABLE users ADD COLUMN lang TEXT",
+    "ALTER TABLE users ADD COLUMN lang_set INTEGER",
     # Set when someone asks for no more update emails.
     "ALTER TABLE users ADD COLUMN email_opt_out INTEGER",
     # Set once this person has been told how to stop Claude asking permission
@@ -593,6 +597,7 @@ def save_user(
     now = int(time.time())
     with _connect() as conn:
         news_seen = opted_out = tip_seen = crew_offer_seen = weekly_sent = weekly_clicked = None
+        kept_lang: tuple[str | None, int | None] = (None, None)
         if email_hash:
             # The person is the same, so what they have been told and what they
             # asked for outlives the row being replaced.
@@ -601,6 +606,12 @@ def save_user(
                 "MAX(weekly_sent), MAX(weekly_clicked) FROM users WHERE email_hash = ?",
                 (email_hash,),
             ).fetchone()
+            # The language they chose, if they did, outlives the row being replaced too.
+            chosen = conn.execute("SELECT lang FROM users WHERE email_hash = ? AND lang_set = 1 AND lang IS NOT NULL "
+                                  "ORDER BY created_at DESC LIMIT 1", (email_hash,)).fetchone()
+            seen = conn.execute("SELECT lang FROM users WHERE email_hash = ? AND lang IS NOT NULL "
+                                "ORDER BY created_at DESC LIMIT 1", (email_hash,)).fetchone()
+            kept_lang = (chosen[0], 1) if chosen else ((seen[0], None) if seen else (None, None))
             # When they first connected, too: a new sign-in isn't a new person
             # (the weekly email waits for someone's first week, Nov 9).
             now = min(now, first_at) if first_at else now
@@ -627,6 +638,9 @@ def save_user(
             (user_token, email_masked, encrypted, now, email_hash, email_enc, news_seen, opted_out, tip_seen,
              crew_offer_seen, weekly_sent, weekly_clicked),
         )
+        if kept_lang[0]:
+            conn.execute("UPDATE users SET lang = ?, lang_set = ? WHERE user_token = ? AND lang IS NULL",
+                         (kept_lang[0], kept_lang[1], user_token))
         # A Garmin Connect session stands behind the row now, so it reads from
         # Connect: full history, readiness, gear. Oct 30: someone who approved
         # Daash on Garmin's page, then signed in with a password on their phone,
@@ -2296,6 +2310,46 @@ def set_setting(name: str, value: str) -> None:
     with _connect() as conn:
         conn.execute("INSERT INTO settings (name, value) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value",
                      (name, value.encode()))
+
+
+def set_language(user_token: str, lang: object, *, chosen: bool = False) -> bool:
+    """Record the language Daash writes to this person in. True if it changed what is stored.
+
+    `chosen` is for a language they picked themselves (the sign-in page's ?lang=): it is kept and
+    nothing else overwrites it. Anything else only fills in a person who has no language yet or
+    whose language wasn't chosen. An unknown language is ignored.
+    """
+    from . import language
+
+    code = language.normalise(lang)
+    if code is None or not user_token:
+        return False
+    with _connect() as conn:
+        if chosen:
+            done = conn.execute("UPDATE users SET lang = ?, lang_set = 1 WHERE user_token = ? "
+                                "AND (lang IS NOT ? OR lang_set IS NOT 1)", (code, user_token, code)).rowcount
+        else:
+            done = conn.execute("UPDATE users SET lang = ? WHERE user_token = ? AND COALESCE(lang_set, 0) = 0 "
+                                "AND lang IS NOT ?", (code, user_token, code)).rowcount
+    return done > 0
+
+
+def language_of(user_token: str | None) -> str:
+    """The language for this person: what is stored, else what their address suggests, else English."""
+    from . import language
+
+    if not user_token:
+        return language.DEFAULT
+    try:
+        with _connect() as conn:
+            # A token, or the email hash that stands for the person (the Coach is given that).
+            row = conn.execute("SELECT user_token, lang FROM users WHERE user_token = ? OR email_hash = ? "
+                               "ORDER BY COALESCE(lang_set, 0) DESC, created_at DESC LIMIT 1",
+                               (user_token, user_token)).fetchone()
+        stored = language.normalise(row[1]) if row else None
+        return stored or language.from_email(email_for(row[0]) if row else None)
+    except sqlite3.Error:
+        return language.DEFAULT
 
 
 def write_probe() -> bool:

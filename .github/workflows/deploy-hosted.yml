@@ -154,6 +154,11 @@ jobs:
       - name: Welcome series
         run: python tests/welcome_test.py
 
+      # A person's language and the Korean Daash writes for them (garmin_mcp/language.py): stored,
+      # chosen or from the address; Hangul never cut; Korean plan names, notes and welcome emails; English unchanged.
+      - name: User languages
+        run: python tests/user_language_test.py
+
       # The sign-in pages in Korean (garmin_mcp/i18n.py): which language a request gets, every
       # sentence has a Korean version with the same links, none left in English, English unchanged.
       - name: Sign-in languages

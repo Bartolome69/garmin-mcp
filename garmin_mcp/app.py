@@ -3757,7 +3757,8 @@ async def build_send(body: Any) -> dict[str, Any]:
     replace = bool((body or {}).get("replace")) and bool(inputs.get("plan"))
     starts, after = _starts(inputs, replace, today)
     a = _answers(body, inputs, after)
-    args = plan_builder.create_args(a, fit, today, starts, inputs.get("usual_days") or ())
+    args = plan_builder.create_args(a, fit, today, starts, inputs.get("usual_days") or (),
+                                    lang=store.language_of(official.current()))
     sessions = args["sessions"]
     if not sessions:
         raise plan_builder.BuildError("This plan has no sessions to send.")

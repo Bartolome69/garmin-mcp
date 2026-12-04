@@ -1572,7 +1572,8 @@ def sent_to_watch(user_token: str, user: store.User | None, source: str, session
         # For the welcome series' day-7 email: a plan has been made for this person.
         with contextlib.suppress(Exception):
             store.mark_plan_made(person)
-    common = {"source": source, "login_route": login_route(alone), "hours_since_connect": hours_since_connect(user)}
+    common = {"source": source, "login_route": login_route(alone), "hours_since_connect": hours_since_connect(user),
+              "lang": store.language_of(user_token)}
     if sports is None:
         analytics.capture("workout_sent_to_watch", person, drop_empty({
             **common, "sessions": sessions, "first_ever": first, "is_first": bool(first)}))
@@ -2385,7 +2386,8 @@ def welcome_email_once(now: float | None = None, send: Callable[..., None] | Non
             continue
         if failures >= 3 or not store.claim_welcome(person, key, int(now)):
             continue
-        subject, text, page_html = welcome.compose(key, oauth.app_for_user(token), unsubscribe_url(base, fingerprint))
+        subject, text, page_html = welcome.compose(key, oauth.app_for_user(token), unsubscribe_url(base, fingerprint),
+                                                   lang=store.language_of(token))
         try:
             send(email, subject, text, page_html, unsubscribe_url(base, fingerprint), email_key=key)
         except OSError:
@@ -4284,6 +4286,16 @@ def _consent_expired(flow: str = "") -> Response:
     )
 
 
+def _remember_language(user_token: str) -> None:
+    """Keep the language the sign-in page was shown in (Dec 4): Korean when it was Korean, and chosen
+    outright when they used the switch (?lang=). English only when they chose it; otherwise the person's
+    address decides later (language.from_email), so a Korean address on an English browser still gets Korean."""
+    with contextlib.suppress(Exception):
+        shown, chosen = i18n.current(), i18n.remembering()
+        if chosen or shown == "ko":
+            store.set_language(user_token, shown, chosen=chosen)
+
+
 def _official_connected(request: Request, user_token: str, parked: dict[str, Any], *,
                         returning: bool, joined: bool = False) -> None:
     """connector_connected, for someone who came in through Garmin's page."""
@@ -4306,6 +4318,7 @@ def _official_connected(request: Request, user_token: str, parked: dict[str, Any
         "joined": joined,
         "listed": bool(parked.get("listed")),
         "workouts": official.can_write(user_token),
+        "lang": store.language_of(user_token),
     }))
     _watch_pickup(user_token, app, _device(request).get("device"))
 
@@ -4474,6 +4487,7 @@ def _finish(
         # Everything is new to someone just connecting; the note is for those
         # who were here before it.
         store.claim_news(user_token, NEWS_VERSION)
+    _remember_language(user_token)
     _sign_in_succeeded(request, email, flow, mfa=mfa, account_email=store.email_for(user_token))
     if OAUTH_ENABLED and flow and OAUTH_PROVIDER.pending(flow) is None:
         # Garmin said yes but the app's request had run out, so nothing is
@@ -4493,6 +4507,7 @@ def _finish(
             "via": ("oauth" if flow else "direct") if OAUTH_ENABLED else "url",
             # Nov 13: only Garmin's page said its route; both do now, under one name.
             "login_route": "password",
+            "lang": store.language_of(user_token),
             # Claude, ChatGPT or another app, from where the sign-in goes back to.
             **({"app": app, "ai_client": app}
                if (app := (oauth.app_for_flow(flow) if OAUTH_ENABLED and flow else None)) else {}),

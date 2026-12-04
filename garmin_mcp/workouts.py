@@ -22,7 +22,7 @@ TARGET_POWER_ZONE = 2
 TARGET_HEART_RATE_ZONE = 4
 TARGET_PACE_ZONE = 6
 
-from . import swimming, tools_v2
+from . import language, swimming, tools_v2
 from .domain import workout as workout_rules
 from .formatting import HR_CAP_FLOOR
 
@@ -530,7 +530,7 @@ class _Builder:
         # reads back with it (domain.workout.from_garmin).
         note = step.get("note")
         if isinstance(note, str) and note.strip():
-            target_values["description"] = note.strip()[:workout_rules.NOTE_MAX].strip()
+            target_values["description"] = language.clip(note, workout_rules.NOTE_MAX)
         return gw.ExecutableStep(
             stepOrder=self._next_order(),
             stepType={
@@ -677,7 +677,7 @@ def build_workout(
 
     workout = model_cls(
         **(swimming.pool_fields(pool) if pool is not None else {}),
-        workoutName=str(name).strip(),
+        workoutName=language.clip(name, language.NAME_MAX),
         description=description,
         estimatedDurationInSecs=estimated,
         workoutSegments=[
@@ -943,7 +943,7 @@ def build_strength_workout(
         lines.append(f"  {sets}x{reps} {entry['name']}{load}, {int(rest)}s rest")
 
     workout = gw.StrengthWorkout(
-        workoutName=str(name).strip(),
+        workoutName=language.clip(name, language.NAME_MAX),
         description=description,
         estimatedDurationInSecs=estimated,
         workoutSegments=[

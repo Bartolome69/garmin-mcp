@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any, Mapping, Sequence
 
+from . import language
 from .domain import plan_frame
 from .domain.config import DEFAULT as DOMAIN
 from .domain.model import finish_time
@@ -743,7 +744,7 @@ class Built:
 
 
 def build(a: Answers, fitness: Fitness, today: date, starts: date | None = None,
-          usual_days: Sequence[int] = ()) -> Built:
+          usual_days: Sequence[int] = (), lang: str = "en") -> Built:
     if a.injury == "hurts":
         raise BuildError("No plan while something hurts.")
     s = shape(a, today, starts)
@@ -824,7 +825,9 @@ def build(a: Answers, fitness: Fitness, today: date, starts: date | None = None,
             plan_days: dict[date, dict[str, Any]] = {}
 
             def add(day: date, name: str, steps: list[dict[str, Any]], words: str, kind: str, race: Race | None = None) -> None:
-                plan_days[day] = {"date": day, "name": name, "steps": steps, "description": words, "kind": kind,
+                # What goes on the watch, in the person's language (Korean: names and notes; English unchanged).
+                plan_days[day] = {"date": day, "name": language.session_name(name, lang), "steps": steps,
+                                  "description": language.session_note(words, lang), "kind": kind,
                                   "km": round(_km_of(steps, p), 1), "race": race}
 
             # Races first: the A race, a B race (that week's harder session), C races run as training.
@@ -903,7 +906,7 @@ def build(a: Answers, fitness: Fitness, today: date, starts: date | None = None,
                       "a_race": s.race if is_race_week else None})
         for r in rows:
             sessions.append({"date": r["date"].isoformat(), "name": r["name"], "phase": phase,
-                             "description": r["description"] + (" Recovery week." if recovery[i] else ""),
+                             "description": r["description"] + (language.session_note(" Recovery week.", lang) if recovery[i] else ""),
                              "steps": r["steps"]})
     return Built(s, weeks, sessions, style, why, max(w["km"] for w in weeks), long_top, p)
 
@@ -997,6 +1000,7 @@ def _first_line(start: date, row: Mapping[str, Any]) -> str:
 
 def _plain(name: str) -> str:
     """A session's watch name as the preview says it: "Long 16k" is "Long run"."""
+    name = language.ko_name_stem(name)
     if name.startswith("Long "):
         mp = re.search(r"w (\d+)k MP", name)
         return f"Long run, last {mp.group(1)} km at marathon pace" if mp else "Long run"
@@ -1106,9 +1110,10 @@ def checks(a: Answers, b: Built, fitness: Fitness, parkrun_day: int | None = Non
 
 
 def create_args(a: Answers, fitness: Fitness, today: date, starts: date | None = None,
-                usual_days: Sequence[int] = ()) -> dict[str, Any]:
-    """create_plan's arguments for the plan the preview showed."""
-    b = build(a, fitness, today, starts, usual_days)
+                usual_days: Sequence[int] = (), lang: str = "en") -> dict[str, Any]:
+    """create_plan's arguments for the plan the preview showed. `lang` is the language of the names
+    and notes that go onto the watch (the preview is always drawn in English)."""
+    b = build(a, fitness, today, starts, usual_days, lang)
     s = b.shape
     style, based = STYLES[b.style]
     if s.race:

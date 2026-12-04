@@ -52,7 +52,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from . import app as app_mod
-from . import clock, plan_builder, recovery, store, stream, training_plan, units
+from . import clock, language, plan_builder, recovery, store, stream, training_plan, units
 from . import run_detail as run_detail_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -331,11 +331,11 @@ def _run_type(a: Mapping[str, Any]) -> str:
     event = str((a.get("eventType") or {}).get("typeKey") or "").lower()
     if event == "race" or re.search(r"\brace\b|parkrun", name):
         return "race"
-    if "long" in name:
+    if language.has_kind_word(name, "long"):
         return "long"
-    if any(w in name for w in ("tempo", "threshold")):
+    if language.has_kind_word(name, "tempo"):
         return "tempo"
-    if any(w in name for w in ("interval", " x ", "×", "reps")):
+    if language.has_kind_word(name, "intervals"):
         return "intervals"
     return "easy"
 

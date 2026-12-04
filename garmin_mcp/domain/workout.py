@@ -34,6 +34,7 @@ from __future__ import annotations
 import re
 from typing import Any, Mapping, Sequence
 
+from .. import language
 from .model import mmss, round_half_up
 
 SCHEMA = "daash.workout.v1"
@@ -315,7 +316,7 @@ def validate(workout: Any, strict: bool = False, names: Mapping[Sequence[int], s
 # -- the workout as Garmin receives it ----------------------------------------------------------
 
 def _note(value: Any) -> str | None:
-    text = value.strip()[:NOTE_MAX].strip() if isinstance(value, str) else ""
+    text = language.clip(value, NOTE_MAX) if isinstance(value, str) else ""
     return text or None
 
 

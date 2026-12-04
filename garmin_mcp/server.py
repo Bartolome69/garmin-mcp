@@ -117,7 +117,9 @@ _INSTRUCTIONS = (
     "'yesterday', or a signed day offset such as '-7'. If a tool returns an "
     "'error' key, show it to the user rather than retrying blindly. Answers "
     "carry credit, Garmin's required attribution: name it once when you show their "
-    "figures or advice drawn from them (\"from your Garmin Forerunner 265\")."
+    "figures or advice drawn from them (\"from your Garmin Forerunner 265\"). "
+    "Reply in the language the user writes in, and write the workout names and "
+    "step notes you create in that language too, in its own script."
 )
 
 

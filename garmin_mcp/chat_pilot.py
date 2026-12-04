@@ -1378,19 +1378,30 @@ async def read_context(cfg: Mapping[str, Any], person: str | None = None) -> coa
     return coach_review.Held(plan, activities, readiness, fitness, await _frame_for(person, plan))
 
 
-def compose(held: coach_review.Held, today: date) -> str:
+def language_line(lang: str) -> str:
+    """One line for the system prompt when the runner's language isn't English (Dec 4): answer in
+    the language they write in, falling back on their stored one. Nothing for English: unchanged."""
+    from . import language
+
+    if lang == language.DEFAULT or lang not in language.LANGS:
+        return ""
+    return (f"\n\nLanguage: answer in the language the runner writes in. If they haven't written yet, use "
+            f"{language.NAMES[lang]}. Workout names and step notes you propose are written in that language too.")
+
+
+def compose(held: coach_review.Held, today: date, lang: str = "en") -> str:
     """The system prompt from what was read."""
     context = "\n".join(_lines(_plan_lines, held.plan, today, held.frame) + _lines(_activity_lines, held.activities)
                         + _lines(_readiness_line, held.readiness) + _lines(_fitness_lines, held.fitness))
     when = f"{app_routes.DAY_NAMES[today.weekday()]} {today.day} {datetime(2000, today.month, 1).strftime('%B')} {today.year}"
     name = clock.zone_name()
-    return PROMPT.format(today=when, zone=f" ({name})" if name else "", context=context)
+    return PROMPT.format(today=when, zone=f" ({name})" if name else "", context=context) + language_line(lang)
 
 
 async def build_system(cfg: Mapping[str, Any], person: str | None = None) -> tuple[str, Any]:
     """The compact system prompt, and the plan it read (kept for this request's summaries)."""
     held = await read_context(cfg, person)
-    return compose(held, _today()), held.plan
+    return compose(held, _today(), store.language_of(person)), held.plan
 
 
 async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: str, ask: Mapping[str, Any] | None,
@@ -1419,7 +1430,7 @@ async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: st
             rv = coach_review.ReviewAsk(coach_review.resolve_latest(held.activities, today, text), rv.day, rv.how)
             if rv.activity_id:
                 early = start(rv.activity_id)
-        base = compose(held, today)
+        base = compose(held, today, store.language_of(person))
         if rv.activity_id is None:
             # No run in the last few days matches what was typed: the usual flow, with no review structure
             # laid over a question that may not be about a run at all.
