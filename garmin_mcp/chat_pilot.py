@@ -2632,19 +2632,53 @@ def feedback_tags(raw: Any) -> list[str]:
 # You lists the lines, each with Forget. The native app saves a proposed line or race target with
 # /memory/save: its proposals never go through /action's Confirm (that would skip the watch confirm
 # for a Garmin change), and this route takes only these Daash-kept changes.
+#
+# Dec 6: the app's older on-phone Coach memory (Training preferences with the Coach off) merged into
+# this list. So the list, a line added by hand (/memory/add, typed by the runner, so no card), Forget
+# and Clear memory answer anyone signed in, with the Coach or without it (the kill switch keeps the
+# runner's Training preferences); only /memory/save, which settles a Coach card, needs the Coach.
+
+def _memory_gate() -> str | None:
+    """The person for the list: anyone signed in to the hosted server, Coach or not."""
+    token = _who()
+    if not token or token == "local" or not store.get_user(token):
+        return None
+    return _person(token)
+
 
 def _lines_answer(person: str) -> dict[str, Any]:
     kept = coach_memory.lines(person)
-    return {"lines": [{"id": x["id"], "text": x["text"], "source": x["source"], "updated_at": x["updated_at"]} for x in kept],
+    return {"lines": [{"id": x["id"], "text": x["text"], "kind": x.get("kind"), "source": x["source"],
+                       "updated_at": x["updated_at"]} for x in kept],
             "max_lines": coach_memory.MAX_LINES, "max_chars": coach_memory.MAX_CHARS}
 
 
 @mcp.custom_route(PREFIX + "/memory", methods=["GET"])
 async def api_memory(request: Request) -> Response:
-    gate = _gate()
-    if gate is None:
+    person = _memory_gate()
+    if person is None:
         return _not_found()
-    return app_routes._json(_lines_answer(gate[1]))
+    return app_routes._json(_lines_answer(person))
+
+
+@mcp.custom_route(PREFIX + "/memory/add", methods=["POST"])
+async def api_memory_add(request: Request) -> Response:
+    """One line the runner typed on You ({text, kind?}), kept as typed: the same limits as the coach's
+    (12 lines, 140 characters, no duplicates). Refused with a code the app reads: empty, too_long,
+    duplicate, full, kind."""
+    person = _memory_gate()
+    if person is None:
+        return _not_found()
+    body = await _body(request)
+    try:
+        result = coach_memory.apply_change(person, body.get("text"), source="app", kind=body.get("kind"))
+    except coach_memory.NoteError as exc:
+        status = 409 if exc.code in ("duplicate", "full") else 400
+        return app_routes._json({"error": str(exc), "code": exc.code, **_lines_answer(person)}, status)
+    answer = _lines_answer(person)
+    _track("coach_memory_changed", {"action": "add", "source": "app", "lines": len(answer["lines"]),
+                                    "moved": True if body.get("moved") else None})
+    return app_routes._json({"ok": True, "id": result["line"], **answer})
 
 
 @mcp.custom_route(PREFIX + "/memory/save", methods=["POST"])
@@ -2668,15 +2702,26 @@ async def api_memory_save(request: Request) -> Response:
 @mcp.custom_route(PREFIX + "/memory/{line_id:int}", methods=["DELETE"])
 async def api_memory_forget(request: Request) -> Response:
     """Forget one line, from You. Nothing else changes."""
-    gate = _gate()
-    if gate is None:
+    person = _memory_gate()
+    if person is None:
         return _not_found()
-    _, person = gate
     if not store.delete_coach_note(person, int(request.path_params["line_id"])):
         return app_routes._json({"error": "That line isn't there."}, 404)
     answer = _lines_answer(person)
     _track("coach_memory_changed", {"action": "forget", "source": "app", "lines": len(answer["lines"])})
     return app_routes._json({"ok": True, **answer})
+
+
+@mcp.custom_route(PREFIX + "/memory", methods=["DELETE"])
+async def api_memory_clear(request: Request) -> Response:
+    """Clear memory, from You (after its confirm): every line goes. Race targets, the plan and the
+    conversation stay."""
+    person = _memory_gate()
+    if person is None:
+        return _not_found()
+    gone = store.clear_coach_notes(person)
+    _track("coach_memory_changed", {"action": "clear", "source": "app", "lines": 0, "cleared": gone})
+    return app_routes._json({"ok": True, **_lines_answer(person)})
 
 
 @mcp.custom_route(PREFIX + "/new", methods=["POST"])
