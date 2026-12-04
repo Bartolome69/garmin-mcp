@@ -34,6 +34,12 @@ export const sessionType = {
 
 export type SessionTypeName = keyof typeof sessionType;
 
+/**
+ * A race's own segment in a workout bar and its step's mark: red (the owner, 4 Dec 2026), so the race stands out from
+ * the green warm-up and cool-down. Bars and marks only, never words: the Race tag and the goal flag stay white.
+ */
+export const raceSegment = colors.danger;
+
 /** Every colour a Text or Icon tone can name: the colours and the session types (names never collide). */
 export const tones = { ...colors, ...sessionType } as const;
 export type ToneName = keyof typeof tones;

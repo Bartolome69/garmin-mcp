@@ -6,13 +6,12 @@ import { View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../ui/Card';
-import { TYPE_TOKEN } from '../../ui/session/types';
+import { segmentColour } from '../../ui/session/WorkoutBar';
 import { Text } from '../../ui/Text';
 import type { SessionType } from '../today/model';
 import { mmss } from '../../domain/format';
 import { paces } from '../../domain/paces';
 import type { Basis, StepItem, StepRow, Target } from './model';
-import { tones } from '../../theme/calm';
 
 /** The words for a target, re-stepped Easier (−) or Harder (+) when it's a pace from the basis race. */
 export function targetWords(t: Target, basis: Basis | null, step: number): string {
@@ -37,7 +36,7 @@ function Step({ row, type, basis, step, first }: { row: StepRow; type: SessionTy
     <View accessible accessibilityLabel={`${row.name}, ${row.detail}${target ? `, ${target.replace('–', ' to ')}${row.target.kind === 'pace' ? ' per km' : ''}` : ''}`}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40, paddingVertical: 6, borderTopWidth: first ? 0 : 1, borderTopColor: colors.line }}>
       <View style={{ width: 6, height: 26, borderRadius: 3,
-        backgroundColor: row.kind === 'work' ? tones[TYPE_TOKEN[type]] : colors.line }} />
+        backgroundColor: row.kind === 'work' ? segmentColour(type) : colors.line }} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text variant="t15" style={{ fontWeight: '600' }} numeric>{row.name}</Text>
         <Text variant="t12" tone="muted">{row.detail}</Text>

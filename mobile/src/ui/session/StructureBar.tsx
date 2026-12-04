@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { SessionType, StructurePart } from '../../features/today/model';
 import { Text } from '../Text';
-import { TYPE_TOKEN } from './types';
+import { inSessionColour, segmentColour } from './WorkoutBar';
 import { tones } from '../../theme/calm';
 
 /** Warm-up, reps, recoveries and cool-down as a bar, with words under it; a screen reader hears them once, as the bar's label. */
@@ -19,7 +19,7 @@ export function StructureBar({ parts, type, legend, label }: {
         style={{ flexDirection: 'row', gap: 3, height: 10, borderRadius: 5, overflow: 'hidden' }}>
         {parts.map((p, i) => (
           <View key={i} style={{ flex: p.weight, borderRadius: 2, opacity: p.part === 'rec' ? 0.8 : 1,
-            backgroundColor: p.part === 'work' ? tones[TYPE_TOKEN[type]] : p.part === 'easy' ? tones.easy : colors.line }} />
+            backgroundColor: inSessionColour(p.part, type) ? segmentColour(type) : p.part === 'easy' ? tones.easy : colors.line }} />
         ))}
       </View>
       {/* The bar's label already says the legend: drawn, not read a second time. */}

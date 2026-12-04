@@ -5,6 +5,8 @@
 //   - no type size but 12, 15, 20 and 28 (the shared image too: since 3 Dec it uses the four sizes, 84/60/45/36 px);
 //   - red (colors.danger, dangerFill, onDanger) only for destructive actions: named in ui/Button (its danger kind)
 //     and on the lines of the destructive labels listed below (Remove this plan since the remove-plan endpoint);
+//     The one red that is not an action is the theme's raceSegment (a race's own segment in a workout bar and its step's
+//     mark, the owner's call on 4 Dec 2026): named in the theme, drawn as a bar or mark, never as words.
 //   - the accent (colors.accent, onAccent) only for primary actions (ui/Button), the "now" dot and the "this week so
 //     far" bar of a chart, and the week strip's today underline: the files listed in ACCENT_ALLOWED;
 //   - a primary action is kind="primary" (the accent), and kind="danger" only for the destructive labels.
