@@ -115,7 +115,7 @@ describe('12. Coach on', () => {
     await renderRouter(app(new FakeGarmin(), { ...DEFAULT_FLAGS, coach_enabled: true }), { initialUrl: '/plan' });
     await screen.findByTestId('week-title');
     await act(async () => { router.push({ pathname: '/plan/run/[id]', params: { id: '2026-11-25-intervals' } }); });
-    await fireEvent.press(within(await screen.findByTestId('coach-ask')).getByTestId('button-Ask the coach'));
+    await fireEvent.press(within(await screen.findByTestId('coach-ask')).getByTestId('button-Ask the coach about this run'));
     expect(await screen.findByTestId('coach')).toBeTruthy();
     expect(screen.getByTestId('composer').props.value).toBe('How did my run on Wed 25 Nov (Sharpener 4 × 1 km) go against the plan?');
     expect(screen.getByTestId('context-tag').props.accessibilityLabel).toBe('About · Wed 25 · Sharpener 4 × 1 km');

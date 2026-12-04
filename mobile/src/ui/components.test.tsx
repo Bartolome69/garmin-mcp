@@ -6,7 +6,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { StyleSheet, View } from 'react-native';
 import { processColor } from 'react-native';
 
-import { colors, layout, sessionType } from '../theme/calm';
+import { colors, layout, raceSegment, sessionType } from '../theme/calm';
 import { derived as makeDerived } from '../theme/derived';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { a11yElements, accentButtons, redMarks, smallTargets, unnamed, sharedNames } from '../testing/a11y';
@@ -166,7 +166,8 @@ describe('WorkoutBar', () => {
     const bar = screen.getByTestId('workout-bar');
     expect(bar.props).toMatchObject({ accessible: true, accessibilityRole: 'image', accessibilityLabel: 'Warm-up 2 km, race 10 km, cool-down 1 km' });
     const segs = [0, 1, 2].map((i) => flat(screen.getByTestId(`workout-bar-${i}`)));
-    expect(segs.map((s) => s.backgroundColor)).toEqual([sessionType.easy, sessionType.race, sessionType.easy]);
+    // A race's own segment is red (theme raceSegment, the owner's call on 4 Dec 2026); warm-up and cool-down stay easy.
+    expect(segs.map((s) => s.backgroundColor)).toEqual([sessionType.easy, raceSegment, sessionType.easy]);
     expect(segs.map((s) => s.flexGrow)).toEqual([2 / 13, 10 / 13, 1 / 13]);
     expect(segs.every((s) => s.borderRadius === 4)).toBe(true);
     expect(screen.getByText('13 km')).toBeTruthy();

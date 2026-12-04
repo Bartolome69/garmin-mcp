@@ -8,8 +8,8 @@ here: what the app changes is what Claude reads next, and what the watch
 gets at its next sync. See APP.md.
 
 There is no model behind any of it. Wording is by rule, plain, and never
-medical advice. The one exception is the chat pilot (chat_pilot.py), off for
-everyone outside CHAT_PILOT_USER_IDS.
+medical advice. The one exception is the coach (chat_pilot.py), on for everyone
+signed in unless its kill switch (CHAT_PILOT_OPEN=0) takes it back to CHAT_PILOT_USER_IDS.
 """
 
 from __future__ import annotations
@@ -4091,8 +4091,8 @@ async def api_race_prompt(request: Request) -> Response:
         return _json({"error": str(exc)}, 400)
 
 
-# The in-app chat pilot (Nov 27): its routes, before the files' catch-all below. Off
-# for everyone not in CHAT_PILOT_USER_IDS; see chat_pilot.py.
+# The in-app coach (chat, Nov 27): its routes, before the files' catch-all below. On for
+# everyone signed in, or CHAT_PILOT_USER_IDS only with CHAT_PILOT_OPEN=0; see chat_pilot.py.
 from . import chat_pilot  # noqa: E402,F401
 
 # The native app's API (/app/api/v1/*), registered before the web app's own

@@ -1,7 +1,7 @@
-// Plan · Block (calm design, N06): the whole plan to race day. The title and this week's line, the
-// coach line (composed here from the plan model's peak), then one card: the weekly km chart (a bar
-// for every week, run against planned, this week shaded, race flags, the phase strip, the legend),
-// the phases as an accordion (the one you are in open) and the tap-a-week panel. Under it the stats.
+// Plan · Block (calm design, N06): the whole plan to race day. The header Week shares (PlanHeader: the title,
+// this week's line, race day), then one card: the weekly km chart (a bar for every week, run against planned,
+// this week shaded, race flags, the phase strip, the legend), the phases as an accordion (the one you are in
+// open) and the tap-a-week panel. Under it the coach line (composed here from the plan model's peak) and the stats.
 // A plan that names no phase (a Garmin-led plan) has one strip segment and one row, "Plan from
 // Garmin Coach". Every week number, phase, peak and race week comes from planModel.ts, so Block
 // agrees with the Week tab, Today and the Coach; what was run comes from the weeks the app holds or
@@ -19,10 +19,12 @@ import { SectionLabel } from '../../ui/SectionLabel';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
 import { blockStats, blockTitle, blockWeeks, chartSpoken, coachNote, defaultWeek, raceFlags, weekPanel, type BlockWeek } from './blockModel';
+import { phaseCopy, weekShapes } from './phaseCopy';
 import type { BlockVM, PlanWeek } from './model';
-import { nowValue, phaseLine, planFromBlock, planModel, singlePhase, weekLabel, type PlanModel } from './planModel';
+import { nowValue, planFromBlock, planModel, singlePhase, weekLabel, type PlanModel } from './planModel';
 import type { PlanSummary } from './summary';
 import type { WeekSlots } from './useWeeks';
+import { PlanHeader } from './PlanHeader';
 import { WeeklyKmChart } from './WeeklyKmChart';
 
 /** A number stays with its unit and the total with its "of", so a line never breaks between "77" and "km" or "12 of" and "25". Drawn only: the words that are spoken and tested keep their plain spaces. */
@@ -30,9 +32,6 @@ export const glue = (words: string): string => words.replace(/ (?=km\b)/g, ' ')
 
 /** From this text size the stat tiles stack: two across leave a tile about 120 pt for its words at 360. */
 const STACK_FROM = 1.3;
-
-/** "Weeks 1 to 8", "Week 25": the value at the right of a phase row. */
-const weeksWords = (from: number, to: number) => (from === to ? `Week ${from}` : `Weeks ${from} to ${to}`);
 
 function Rule() {
   const { colors } = useTheme();
@@ -47,22 +46,31 @@ function Detail({ lines, testID }: { lines: (string | null)[]; testID?: string }
   );
 }
 
-function Phases({ model }: { model: PlanModel }) {
+function Phases({ model, plan, weeks, today }: { model: PlanModel; plan: PlanSummary | null; weeks: BlockWeek[]; today: string }) {
   const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries(model.phases.map((p) => [p.name, p.current])));
   const one = singlePhase(model);
   const [oneOpen, setOneOpen] = useState(!!one?.current);
+  const shapes = useMemo(() => weekShapes(weeks, plan), [weeks, plan]);
   return (
     <View testID="block-phases">
       <SectionLabel>Phases</SectionLabel>
       {model.phases.length ? model.phases.map((p, i) => {
-        const line = phaseLine(p, model);
-        const days = line.dates.split(' · ')[1] ?? null;
+        // Each phase explains itself (phaseCopy.ts): closed, its name, weeks and one-line goal; open, its whole goal, days,
+        // typical week, signs it is working and, for the phase you are in, how far through it you are and what comes next.
+        const c = phaseCopy(p, model, plan, weeks, today, shapes);
+        const isOpen = !!open[p.name];
         return (
           <View key={p.name}>
             {i ? <Rule /> : null}
-            <AccordionRow testID={`phase-${p.name}`} label={p.current ? `${p.name} · now` : p.name} value={weeksWords(p.from, p.to)}
-              spoken={line.spoken} expanded={!!open[p.name]} onToggle={() => setOpen((o) => ({ ...o, [p.name]: !o[p.name] }))}>
-              <Detail testID={`phase-${p.name}-detail`} lines={[line.purpose, days, line.km, line.raceNote]} />
+            <AccordionRow testID={`phase-${p.name}`} label={p.current ? `${p.name} · now` : p.name} value={c.weeks}
+              sub={isOpen ? c.goal : c.goalLine}
+              spoken={c.spoken} expanded={isOpen} onToggle={() => setOpen((o) => ({ ...o, [p.name]: !o[p.name] }))}>
+              <Detail testID={`phase-${p.name}-detail`} lines={[
+                c.dates,
+                c.typical ? `Typical week: ${c.typical}` : null,
+                c.success ? `Signs it’s working: ${c.success}` : null,
+                c.progress, c.next, c.raceNote,
+              ]} />
             </AccordionRow>
           </View>
         );
@@ -139,12 +147,21 @@ export function BlockView({ block = null, plan = null, today, weeks: given = [],
   const stats = blockStats(model, plan, weeks, today ?? localToday());
   const panel = weekPanel(week);
   return (
-    <View testID="block" style={{ paddingHorizontal: 20, paddingVertical: 8, gap: 16 }}>
-      <View style={{ gap: 2 }}>
-        <Text testID="block-title" variant="t20" numeric accessibilityRole="header">{title}</Text>
-        <Text testID="block-now" variant="t15" tone="text2" numeric accessibilityLabel={`This week, ${nowValue(model)}`}>{nowLine}</Text>
-        {model.raceDay ? <Text testID="block-race" variant="t12" tone="muted" numeric>{`Race day · ${model.raceDay}`}</Text> : null}
-      </View>
+    <View testID="block" style={{ paddingBottom: 8, gap: 16 }}>
+      {/* The header Week has (PlanHeader): the title and the first block start where Week's do. */}
+      <PlanHeader title={title} titleID="block-title" subtitle={nowLine} subtitleID="block-now" subtitleLabel={`This week, ${nowValue(model)}`}
+        meta={model.raceDay ? <Text testID="block-race" variant="t12" tone="muted" numeric>{`Race day · ${model.raceDay}`}</Text> : null} />
+      <View style={{ paddingHorizontal: 20, gap: 16 }}>
+      <Card testID="block-card" style={{ gap: 16 }}>
+        <SectionLabel right={<Text variant="t12" tone="muted">Tap a week</Text>}>Weekly km</SectionLabel>
+        <WeeklyKmChart model={model} weeks={weeks} flags={raceFlags(model, plan)} selected={week.n} onSelect={setSelected}
+          label={chartSpoken(model, weeks)} value={panel.spoken} />
+        <Rule />
+        <Phases model={model} plan={plan} weeks={weeks} today={today ?? localToday()} />
+        <Rule />
+        <WeekPanel week={week} onOpen={onOpenWeek} />
+      </Card>
+      {/* The coach line, under the card: the card is the first block, where Week's "This week" is. */}
       {note ? (onAsk
         ? <Card variant="row" testID="block-note" label={note} hint="Opens the coach" onPress={onAsk} icon={<Icon name="coach" size={20} tone="text2" />}>
             <Text variant="t15" numeric>{glue(note)}</Text>
@@ -156,15 +173,6 @@ export function BlockView({ block = null, plan = null, today, weeks: given = [],
               <Text variant="t15" numeric style={{ flex: 1 }}>{glue(note)}</Text>
             </View>
           </Card>) : null}
-      <Card testID="block-card" style={{ gap: 16 }}>
-        <SectionLabel right={<Text variant="t12" tone="muted">Tap a week</Text>}>Weekly km</SectionLabel>
-        <WeeklyKmChart model={model} weeks={weeks} flags={raceFlags(model, plan)} selected={week.n} onSelect={setSelected}
-          label={chartSpoken(model, weeks)} value={panel.spoken} />
-        <Rule />
-        <Phases model={model} />
-        <Rule />
-        <WeekPanel week={week} onOpen={onOpenWeek} />
-      </Card>
       {stats.length ? (
         <View testID="block-stats" style={{ flexDirection: fontScale >= STACK_FROM ? 'column' : 'row', flexWrap: 'wrap', gap: 16 }}>
           {stats.map((s) => (
@@ -177,6 +185,7 @@ export function BlockView({ block = null, plan = null, today, weeks: given = [],
           ))}
         </View>
       ) : null}
+      </View>
     </View>
   );
 }

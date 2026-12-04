@@ -13,6 +13,8 @@ import { useRenderCount } from '../../ui/hooks';
 import { FailureBanner, LoadState } from '../../ui/StateViews';
 import { Card } from '../../ui/Card';
 import { Text } from '../../ui/Text';
+import { CoachNoteCard } from './CoachNoteCard';
+import type { CoachNote } from './coachNote';
 import { DoneTodayCard } from './DoneTodayCard';
 import { kickerFor, kickerText, type SignalKey, type TodayVM } from './model';
 import { PlanStartCard } from './PlanStartCard';
@@ -42,15 +44,19 @@ export type TodayActions = {
   openRun?: (id: string) => void;
   /** A planned day in the week strip (today or later): that day's planned session. */
   openPlanned?: (date: string) => void;
+  /** The coach card's link: the Coach, with today's run (or session) as the question's context. Only with the Coach on. */
+  askCoach?: () => void;
   refresh: () => void;
 };
 
 // Memoised: the screen keeps its props the same while nothing Today shows changed (a watch-queue
 // tick for another day's session, a refresh that brought the same day), so it doesn't redraw.
-export const TodayView = memo(function TodayView({ vm, brand, fontScale, fresh, refreshing, error, actions, failure = null, provider = null, topInset = 0, os = Platform.OS }: {
+export const TodayView = memo(function TodayView({ vm, coach = false, note = null, brand, fontScale, fresh, refreshing, error, actions, failure = null, provider = null, topInset = 0, bottomInset = 0, os = Platform.OS }: {
   vm: TodayVM;
-  /** The Coach switch. Today itself shows nothing of the Coach now (its line and "Ask why" are in the readiness sheet). */
+  /** The Coach switch: with it on, the coach card (today's note and "Ask the coach"); off, nothing of the Coach's. */
   coach?: boolean;
+  /** Today's coach note (coachNote.ts): after the Done today card once the run is read back, else under the session. */
+  note?: CoachNote | null;
   /** false while a sheet is open over Today */
   brand: boolean;
   fontScale: number;
@@ -64,6 +70,8 @@ export const TodayView = memo(function TodayView({ vm, brand, fontScale, fresh, 
   provider?: string | null;
   /** Android draws no app bar over Today: the status bar's height, so the header starts under it. */
   topInset?: number;
+  /** Android: the gesture bar's height, so the last card clears it. */
+  bottomInset?: number;
   os?: string;
 }) {
   const { colors } = useTheme();
@@ -75,8 +83,8 @@ export const TodayView = memo(function TodayView({ vm, brand, fontScale, fresh, 
       testID="today"
       contentInsetAdjustmentBehavior="automatic"
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: (ios ? 8 : 16) + topInset, paddingBottom: 24, gap: layout.cardGap }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={actions.refresh} tintColor={colors.muted} colors={[colors.text]} />}
+      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: (ios ? 8 : 16) + topInset, paddingBottom: 24 + bottomInset, gap: layout.cardGap }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={actions.refresh} tintColor={colors.muted} colors={[colors.text]} progressViewOffset={topInset} />}
     >
       {/* Inside the scroll view, so on iOS the safe area insets it with the rest of the screen. */}
       <FailureBanner failure={failure} provider={provider} style={{ marginHorizontal: 0, marginTop: 0 }} onSignedIn={actions.refresh} />
@@ -92,6 +100,7 @@ export const TodayView = memo(function TodayView({ vm, brand, fontScale, fresh, 
         <Text variant="t12" tone="muted" testID="refresh-error">{`Couldn’t refresh just now. ${fresh?.label ?? ''}`.trim()}</Text>
       ) : null}
       {vm.done && actions.openRun ? <DoneTodayCard done={vm.done} onOpen={() => actions.openRun!(vm.done!.runId)} /> : null}
+      {coach && (note?.when === 'after' || (!note && vm.done)) ? <CoachNoteCard note={note} onAsk={actions.askCoach} /> : null}
       {vm.session ? (
         <SessionCard session={vm.session} today={vm.date} brand={brand} stack={xl} onOpen={actions.openSession}
           onShare={actions.share && vm.session.date >= vm.date ? actions.share : undefined}
@@ -101,6 +110,7 @@ export const TodayView = memo(function TodayView({ vm, brand, fontScale, fresh, 
         : vm.session ? null
           : <Card testID="session-card"><Text variant="t15" weight="semibold">Rest day</Text>
             <Text variant="t12" tone="muted">Nothing planned today. Rest counts toward your active week.</Text></Card>}
+      {coach && (note?.when === 'before' || (!note && !vm.done)) ? <CoachNoteCard note={note} onAsk={actions.askCoach} /> : null}
       <ReadinessCard readiness={vm.readiness} stacked={xl} onReadiness={actions.how} onSignal={actions.signal} />
       <WeekStrip week={vm.week} today={vm.date} onRun={actions.openRun} onPlanned={actions.openPlanned} />
     </ScrollView>

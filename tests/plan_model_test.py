@@ -1015,6 +1015,52 @@ def cap_checks() -> None:
               and [(x["name"], x["from"], x["to"]) for x in plan_obj["phases"]] == [(x.name, x.from_week, x.to_week) for x in frame.phases])
 
 
+# -- the goal race: distance and target from the race the plan builds to ------------------------------------------
+
+def goal_race_checks() -> None:
+    """A marathon block with a half-marathon check early on (synthetic): the races come by date, so the first race
+    with a distance is the half. The plan object's prediction and target are the marathon's, never the half's."""
+    today = date(2026, 12, 2)
+    asked: list[float] = []
+
+    async def prediction(km):
+        asked.append(km)
+        return {42.2: 10200, 21.1: 4900}.get(min((42.2, 21.1), key=lambda k: abs(k - km)))
+
+    early_half = {"name": "Half check", "date": "2026-11-29", "tier": "key", "target": "1:22", "distance_km": 21.1}
+    goal = {"name": "London Marathon", "date": RACE.isoformat(), "tier": "goal", "target": "2:55", "distance_km": 42.2}
+    saved = native._garmin_prediction
+    native._garmin_prediction = prediction
+    try:
+        raw = raw_garmin_plan(today)
+        raw["races"] = [early_half, goal]
+        plan = native.Plan(raw, None, PERSON, today)
+        km, name, target = native._goal_km(plan)
+        check("a marathon block with a half first: the goal race is the marathon (42.2 km, its own target)",
+              round(km, 1) == 42.2 and target == "2:55", str((km, name, target)))
+        summary = run(native._summary(plan, today))
+        check("the plan object asks Garmin for the marathon prediction and targets the marathon",
+              asked and round(asked[-1], 1) == 42.2 and summary["predictedSeconds"] == 10200
+              and summary["targetSeconds"] == 2 * 3600 + 55 * 60 and summary["raceKm"] == 42.2, json.dumps({k: summary[k] for k in ("predicted", "target")}))
+        # The goal race listed with no distance: its name says what it is.
+        raw["races"] = [early_half, {**goal, "distance_km": None}]
+        km, _, target = native._goal_km(native.Plan(raw, None, PERSON, today))
+        check("the goal race with no distance: read from its name (a marathon), not the half before it",
+              round(km, 1) == 42.2 and target == "2:55", str((km, target)))
+        # No tier on any race: the one on the goal's day.
+        raw["races"] = [{**early_half, "tier": None}, {**goal, "tier": None}]
+        plan = native.Plan(raw, None, PERSON, today)
+        found = native._goal_km(plan)
+        check("no race marked as the goal: the race on the goal's day leads",
+              found is not None and round(found[0], 1) == 42.2, str(found))
+        # A goal whose distance cannot be known: no prediction at all, rather than another race's.
+        raw["races"] = [early_half, {"name": "Spring race", "date": RACE.isoformat(), "tier": "goal"}]
+        check("a goal race with no distance and a name that says none: no goal distance (no half put in its place)",
+              native._goal_km(native.Plan(raw, None, PERSON, today)) is None)
+    finally:
+        native._garmin_prediction = saved
+
+
 def main() -> int:
     frame_checks()
     garmin_checks()
@@ -1028,6 +1074,7 @@ def main() -> int:
     race_date_round_trip_checks()
     words_checks()
     fixture_checks()
+    goal_race_checks()
     print()
     if failures:
         print(f"{len(failures)} failed: " + ", ".join(failures[:12]))

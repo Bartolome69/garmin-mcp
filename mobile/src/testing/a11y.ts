@@ -268,7 +268,7 @@ export function truncated(tree: unknown): string[] {
 }
 
 // The Coach's blocks (absent with the Coach off), and its words.
-export const COACH_SLOTS = new Set(['coach', 'coach-line', 'ask-why', 'coach-note', 'coach-ask', 'diff-coach']);
+export const COACH_SLOTS = new Set(['coach', 'coach-line', 'ask-why', 'coach-note', 'coach-ask', 'diff-coach', 'today-coach']);
 // Chrome that's there only with the Coach, not a training number.
 const COACH_CHROME = new Set(['coach-day']);
 

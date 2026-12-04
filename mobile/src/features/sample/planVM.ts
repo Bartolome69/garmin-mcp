@@ -10,7 +10,7 @@ import type { WeekReply } from '../plan/weekStore';
 import { peakText, planModel, weekNumberOf, weekRangeWords, weekTitle } from '../plan/planModel';
 import type { SessionType } from '../today/model';
 import { rowAt, samplePlan, weekAt, type SamplePlan, type SampleWeek } from './plan';
-import { sampleRuns } from './runs';
+import { sampleMorningRun, sampleRuns } from './runs';
 import { planSession } from './sessions';
 import { watchFor } from './today';
 
@@ -32,10 +32,16 @@ function weekView(plan: SamplePlan, monday: string, today: string, coach: boolea
     const row = rowAt(plan, date);
     const past = date < today;
     const run = past ? runs.find((r) => r.date === date) : undefined;
+    // This morning's run on an easy day of the plan (Today's Done today): done here too, opening the same run.
+    const morning = date === today && row && row.type === 'easy' && plan.summary.currentWeek > 0 ? sampleMorningRun(today) : null;
     let sessions: PlanSession[];
-    if (run) {
+    if (morning && row) {
+      sessions = [{ id: morning.runId, date, type: row.type, typeLabel: row.typeLabel, title: morning.title, sub: `${row.typeLabel} · ${morning.km} km`,
+        distanceKm: morning.km, done: true, runId: morning.runId, watch: null, detail: null }];
+      doneKm += morning.km; doneN += 1; plannedN += 1;
+    } else if (run) {
       sessions = [{ id: run.id, date, type: run.type, typeLabel: run.typeLabel, title: run.title, sub: `${run.typeLabel} · ${run.totalKm} km`,
-        distanceKm: run.totalKm, done: true, watch: null, detail: null }];
+        distanceKm: run.totalKm, done: true, runId: run.id, watch: null, detail: null }];
       doneKm += run.totalKm; doneN += 1; plannedN += 1;
     } else if (row) {
       const s = planSession(row, plan.basis, watchFor(plan, date), past);

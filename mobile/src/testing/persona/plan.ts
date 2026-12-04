@@ -28,8 +28,11 @@ type Spec = {
 };
 
 function session(date: string, spec: Spec): PlanSession {
+  const id = `${date}-${spec.type}`;
   return {
-    id: `${date}-${spec.type}`,
+    id,
+    // A done session names its recorded run, as the server does (runId): the persona's runs are keyed by the same id.
+    ...(spec.done && spec.type !== 'rest' ? { runId: id } : {}),
     date,
     type: spec.type,
     typeLabel: LABEL[spec.type],

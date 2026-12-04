@@ -277,8 +277,8 @@ CREATE TABLE IF NOT EXISTS weekly_skips (
 );
 """
 
-# The in-app chat pilot (Nov 27, chat_pilot.py): one allowlisted person only,
-# off for everyone else. One active thread a person; each message, and each
+# The in-app coach (Nov 27, chat_pilot.py): a pilot at first, on for everyone
+# signed in since Dec 4. One active thread a person; each message, and each
 # change the model proposed, is a row. What was said, and a proposed change's
 # arguments, are encrypted like the Garmin tokens. A proposed change runs only
 # when its row moves from pending to running, once, on the person's Confirm.
