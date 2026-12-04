@@ -29,6 +29,16 @@ WEEK_PROMPT = "Set up my next week of training and send it to my Garmin"
 
 APP_URL = "https://daash.run/app"
 SIGNED = "Bart"
+
+# The Korean series (Dec 4): the same four emails, polite 해요체, km and min/km. The prompts are in
+# Korean too, so the AI app answers in Korean and writes the workout names in Korean.
+KO_PROMPT = "내 다음 러닝 3개를 계획해서 Garmin으로 보내줘"
+KO_PLAN_PROMPT = "내 목표 레이스에 맞춰 훈련 계획을 만들어서 Garmin으로 보내줘"
+KO_WEEK_PROMPT = "다음 주 훈련을 짜서 Garmin으로 보내줘"
+KO_FOOTER = "이 이메일은 2주쯤 지나면 저절로 멈춰요."
+KO_NOT_GARMIN = "Daash는 독립적으로 만든 앱이며, Garmin이 만들거나 보증한 서비스가 아니에요."
+KO_STOP = "지금 수신 중단"
+KO_WHERE = "연결해 둔 AI 앱"
 # These stop by themselves, and say so; the unsubscribe link stops them sooner.
 FOOTER = "These emails stop on their own after a couple of weeks."
 NOT_GARMIN = "Daash is an independent app, not made or endorsed by Garmin."
@@ -86,7 +96,44 @@ def _app(app: str | None) -> str:
     return app if app in ("Claude", "ChatGPT") else "the AI you connected Daash to"
 
 
-def compose(key: str, app: str | None, unsubscribe: str, app_link: str | None = None) -> tuple[str, str, str]:
+def _ko_lines(key: str, where: str, link: str) -> tuple[str, str, list[str]]:
+    """(subject, prompt, lines) of one email in Korean. Same lines, in the same places, as the English."""
+    if key == "welcome":
+        return ("첫 워크아웃을 워치로 보내 보세요", KO_PROMPT,
+                ["안녕하세요,",
+                 "Daash가 연결됐어요. 가장 먼저 해 볼 일은 워크아웃 하나를 워치로 보내는 거예요.",
+                 f"{where}에 이렇게 붙여넣어 보세요:",
+                 "    {prompt}",
+                 "2분쯤 걸려요. 워치가 다음에 동기화되면 러닝이 나타나요.",
+                 "헷갈리는 게 있으면 이 이메일에 그냥 답장해 주세요. 저에게 바로 와요."])
+    if key == "nudge":
+        return ("아직 워치에 워크아웃이 없어요", KO_PROMPT,
+                ["안녕하세요,",
+                 "Daash는 연결됐지만 아직 워치로 보낸 워크아웃이 없어요. 남은 단계는 이것 하나고, 2분이면 돼요.",
+                 f"{where}에 이렇게 붙여넣어 보세요:",
+                 "    {prompt}",
+                 f"입력보다 터치가 편하신가요? 대신 Daash 앱을 열어 보세요: {link}",
+                 "막히는 부분이 있으면 답장해 주세요."])
+    if key == "day7":
+        return ("목표 레이스가 있나요?", KO_PLAN_PROMPT,
+                ["안녕하세요,",
+                 "Daash를 쓰신 지 일주일이 됐는데, 아직 워치에 훈련 계획이 없어요. "
+                 "목표 레이스가 있다면 그 레이스를 향해 쌓아 가는 계획을 요청해 보세요.",
+                 f"{where}에 이렇게 붙여넣어 보세요:",
+                 "    {prompt}",
+                 "레이스, 날짜, 목표 기록을 알려 주면 주별로 계획을 짜 줘요.",
+                 "막히면 답장해 주세요."])
+    if key == "day21":
+        return ("다음 주 훈련, 제가 짜 드릴까요?", KO_WEEK_PROMPT,
+                ["안녕하세요,",
+                 "다음 주 훈련, 제가 짜 드릴까요?",
+                 f"{where}에 이렇게 붙여넣어 보세요:",
+                 "    {prompt}"])
+    raise KeyError(key)
+
+
+def compose(key: str, app: str | None, unsubscribe: str, app_link: str | None = None,
+            lang: str = "en") -> tuple[str, str, str]:
     """(subject, plain text, html) for one email of the series.
 
     `app` is the AI app they connected (Claude or ChatGPT), when known. `app_link` is the link to
@@ -95,7 +142,12 @@ def compose(key: str, app: str | None, unsubscribe: str, app_link: str | None = 
     where = _app(app)
     link = app_link or APP_URL
     prompt = PROMPT
-    if key == "welcome":
+    ko = lang == "ko"
+    if ko:
+        where = app if app in ("Claude", "ChatGPT") else KO_WHERE
+        subject, prompt, template = _ko_lines(key, where, link)
+        lines = [line.replace("{prompt}", prompt) for line in template]
+    elif key == "welcome":
         subject = "Your first workout on your watch"
         lines = ["Hi,",
                  "Daash is connected. The one thing worth doing first is getting a workout onto your watch.",
@@ -133,7 +185,8 @@ def compose(key: str, app: str | None, unsubscribe: str, app_link: str | None = 
         raise KeyError(key)
     lines.append(SIGNED)
 
-    foot = f"{FOOTER} Stop them now: {unsubscribe}\n{NOT_GARMIN}"
+    footer, not_garmin, stop = (KO_FOOTER, KO_NOT_GARMIN, KO_STOP) if ko else (FOOTER, NOT_GARMIN, "Stop them now")
+    foot = f"{footer} {stop}: {unsubscribe}\n{not_garmin}"
     text = "\n\n".join(lines[:-1]) + f"\n\n{lines[-1]}\n\n—\nDaash\n{foot}\n"
 
     e = html.escape
@@ -148,12 +201,12 @@ def compose(key: str, app: str | None, unsubscribe: str, app_link: str | None = 
         else:
             body += f"<p style=\"margin:0 0 16px\">{e(line)}</p>"
     page = (
-        "<!doctype html><html><body style=\"margin:0;background:#F7F8FA\">"
+        "<!doctype html><html lang=\"" + ("ko" if ko else "en") + "\"><body style=\"margin:0;background:#F7F8FA\">"
         "<div style=\"max-width:520px;margin:0 auto;padding:28px 20px;font:16px/1.55 -apple-system,'Segoe UI',"
         "Helvetica,Arial,sans-serif;color:#161B26\">"
         f"{body}"
         "<p style=\"margin:28px 0 0;font-size:13px;color:#5B6270\">"
-        f"{e(FOOTER)} <a href=\"{e(unsubscribe)}\" style=\"color:#5B6270\">Stop them now</a>.<br>{e(NOT_GARMIN)}</p>"
+        f"{e(footer)} <a href=\"{e(unsubscribe)}\" style=\"color:#5B6270\">{e(stop)}</a>.<br>{e(not_garmin)}</p>"
         "</div></body></html>"
     )
     return subject, text, page
