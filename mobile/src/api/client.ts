@@ -14,7 +14,7 @@
 //
 // The tokens come from Daash's own sign-in (api/auth.ts) and refresh by themselves
 // (api/tokens.ts): early when the access token is about to run out, and once after a 401.
-import { localToday } from '../data/today';
+import { localToday, localZone } from '../data/today';
 import { API_BASE } from './base';
 import { identityHeaders } from './identity';
 import { ApiError, NotSignedIn, Offline, ReconnectNeeded, SERVER_TROUBLE, TimedOut } from './errors';
@@ -63,6 +63,12 @@ async function request<T>(path: string, opts: Opts): Promise<T> {
   }
 }
 
+/** The phone's time zone, when it gives one (never an empty header). */
+export function zoneHeader(): Record<string, string> {
+  const zone = localZone();
+  return zone ? { 'X-Daash-Timezone': zone } : {};
+}
+
 type Opts = { method?: string; body?: unknown; timeoutMs?: number; tries?: number; headers?: Record<string, string> };
 
 async function once<T>(path: string, opts: Opts, retried = false): Promise<T> {
@@ -74,8 +80,9 @@ async function once<T>(path: string, opts: Opts, retried = false): Promise<T> {
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       method,
-      // X-Daash-Today: the phone's own date, so the server works out "today" for the runner's day (it uses it within a day of its own clock).
-      headers: { Authorization: `Bearer ${token}`, 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday(), ...identityHeaders(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
+      // X-Daash-Today: the phone's own date, so the server works out "today" for the runner's day (it uses it within a day of its own clock);
+      // X-Daash-Timezone: its zone, which the server falls back to when the date is missing or off.
+      headers: { Authorization: `Bearer ${token}`, 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday(), ...zoneHeader(), ...identityHeaders(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     }).catch(() => { throw controller.signal.aborted ? new TimedOut() : new Offline(); });

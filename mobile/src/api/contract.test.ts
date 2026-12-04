@@ -13,7 +13,7 @@ jest.mock('expo-secure-store', () => ({
 import { API_BASE, clientConfig, getJson, ReconnectNeeded } from './client';
 import { forgetTokenCache } from './tokens';
 import { setChannelForTests, setDevBuildForTests } from '../data/sample';
-import { localToday } from '../data/today';
+import { localToday, localZone } from '../data/today';
 import CONNECTIONS from '../features/connections/connections.fixture.json';
 import { fetchConnections, sendChanges } from '../features/connections/source';
 import { importRuns, makePlan, CASES as ONBOARDING } from '../features/onboarding/source';
@@ -401,13 +401,14 @@ describe('Not feeling 100%', () => {
     reply(sheet);
     await expect(loadNot100('2026-12-06', 77, { prominent: true })).resolves.toEqual(sheet);
     expect(last()).toMatchObject({ path: '/app/api/not100/2026-12-06?from=today&schedule_id=77&prominent=1', method: 'GET',
-      headers: { Authorization: 'Bearer tok', 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday() } });
+      headers: { Authorization: 'Bearer tok', 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday(), 'X-Daash-Timezone': localZone() } });
   });
   it('the change: POST /app/api/not100/{day} {choice, schedule_id, days}, once; 502 {watch_failed} is WatchFailed, nothing changed', async () => {
     const done = { message: '3 sessions off for 3 days.', watch: [], watch_said: 'Removed from your watch.', undo: [{ put: { workout_id: 1, date: '2026-12-06' } }], sessions: 3 };
     reply(done);
     await expect(applyNot100('2026-12-06', { choice: 'days_off', schedule_id: 77, days: 3 })).resolves.toEqual(done);
-    expect(last()).toMatchObject({ path: '/app/api/not100/2026-12-06', method: 'POST', body: { choice: 'days_off', schedule_id: 77, days: 3 } });
+    expect(last()).toMatchObject({ path: '/app/api/not100/2026-12-06', method: 'POST', body: { choice: 'days_off', schedule_id: 77, days: 3 },
+      headers: { 'X-Daash-Today': localToday(), 'X-Daash-Timezone': localZone() } });
     calls = [];
     reply({ error: "Couldn't update your watch.", watch_failed: true, detail: 'Nothing changed. Try again in a moment.' }, 502);
     const err = await applyNot100('2026-12-06', { choice: 'lighter', schedule_id: 77 }).catch((e) => e);
@@ -416,6 +417,14 @@ describe('Not feeling 100%', () => {
     expect(calls).toHaveLength(1);
     reply({ error: 'Already changed. Back to the original first.' }, 409);
     await expect(applyNot100('2026-12-06', { choice: 'lighter', schedule_id: 77 })).rejects.toMatchObject({ status: 409, message: 'Already changed. Back to the original first.' });
+  });
+  it('the phone sends its own date and its zone on all three, so the server works out the runner\'s day, not its own (Seoul at 07:00 is still yesterday in UTC)', async () => {
+    expect(localZone()).toMatch(/^[A-Za-z_]+(\/[A-Za-z_+\-0-9]+)*$/);
+    reply(sheet); await loadNot100('2026-12-06', 77, { from: 'session' });
+    reply({ message: 'ok', watch: [], undo: [], sessions: 1 }); await applyNot100('2026-12-06', { choice: 'skip', schedule_id: 77 });
+    reply({ message: 'Back as it was.' }); await undoNot100([]);
+    for (const c of calls) expect(c.headers).toMatchObject({ 'X-Daash-Today': localToday(), 'X-Daash-Timezone': localZone() });
+    expect(calls.map((c) => c.path.split('?')[0])).toEqual(['/app/api/not100/2026-12-06', '/app/api/not100/2026-12-06', '/app/api/not100-undo']);
   });
   it('Undo: POST /app/api/not100-undo {undo}, the steps the change answered with', async () => {
     reply({ message: 'Back as it was.', watch_said: 'Updated on your watch. Arrives at next sync.' });

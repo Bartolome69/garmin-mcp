@@ -238,6 +238,103 @@ def shape_checks(client: TestClient, auth: dict) -> None:
           json.dumps((plan.get("trends") or {}).get("prediction")))
 
 
+def kst_checks(client: TestClient) -> None:
+    """The person's own day, not the server's (Dec 4): a runner in Seoul at 07:00 Wednesday is on the server's Tuesday
+    22:00 UTC. Today, the plan's offer and the Not feeling 100% routes read the phone's date (X-Daash-Today, within a day of
+    the server's UTC date), else its zone (X-Daash-Timezone), else the stored zone, else the server's day as before."""
+    from datetime import datetime as _dt, timezone as _utc
+    from zoneinfo import ZoneInfo
+
+    tue, wed = MONDAY + timedelta(days=1), MONDAY + timedelta(days=2)
+    with time_machine.travel(_dt(tue.year, tue.month, tue.day, 22, 0, tzinfo=_utc.utc), tick=True):
+        tokens = sign_in(client)
+        auth = {"Authorization": f"Bearer {tokens.get('access_token', '')}", "X-Daash-Layout": "native", "X-Daash-Fresh": "1"}
+        real_zone = server_mod._phone_zone
+
+        def read(extra: dict | None = None, stored: str | None = None) -> tuple[dict, list[dict]]:
+            server_mod._phone_zone = lambda who: ZoneInfo(stored) if stored else None
+            server_mod._ZONES.clear()
+            try:
+                head = {**auth, **(extra or {})}
+                today = client.get("/app/api/v1/today", headers=head).json()
+                plan = client.get("/app/api/v1/plan", headers=head).json()
+                every = [x for w in plan.get("weeks") or [] for d in w.get("days") or [] for x in d.get("sessions") or []]
+                return today, every
+            finally:
+                server_mod._phone_zone = real_zone
+                server_mod._ZONES.clear()
+
+        def sheet(day: date, extra: dict | None = None, stored: str | None = None, sid: Any = None):
+            server_mod._phone_zone = lambda who: ZoneInfo(stored) if stored else None
+            server_mod._ZONES.clear()
+            try:
+                return client.get(f"/app/api/not100/{day.isoformat()}?from=session&schedule_id={sid}", headers={**auth, **(extra or {})})
+            finally:
+                server_mod._phone_zone = real_zone
+                server_mod._ZONES.clear()
+
+        base, every_base = read()
+        tue_id = next((x.get("scheduleId") for x in every_base if x["date"] == tue.isoformat() and x.get("scheduleId")), None)
+        wed_id = next((x.get("scheduleId") for x in every_base if x["date"] == wed.isoformat() and x.get("scheduleId")), None)
+        check("with nothing known the server's day stands: Tuesday's session is today's, as before",
+              (base.get("session") or {}).get("date") == tue.isoformat() and tue_id and wed_id, str((base.get("session") or {}).get("date")))
+        phone = {"X-Daash-Today": wed.isoformat()}
+        seoul = {"X-Daash-Timezone": "Asia/Seoul"}
+        cases = (("with the phone's date", read(phone)), ("with only the phone's zone", read(seoul)),
+                 ("with only the stored zone", read(stored="Asia/Seoul")),
+                 ("with the date and the zone together", read({**phone, **seoul})))
+        for why, (today, every) in cases:
+            sess = today.get("session") or {}
+            offered_days = {x["date"] for x in every if x.get("not100")}
+            check(f"a Seoul runner at 07:00 Wednesday: {why}, Today's session is Wednesday's and worded as today",
+                  sess.get("date") == wed.isoformat() and sess.get("meta", "").startswith("Today · ")
+                  and today["kicker"][0].endswith(f"{wed.day} {native.MONTHS[wed.month - 1]}"),
+                  json.dumps({"date": sess.get("date"), "meta": sess.get("meta"), "kicker": today.get("kicker")}))
+            check(f"and the plan offers Not feeling 100% from Wednesday, not on Tuesday, which has passed ({why})",
+                  wed.isoformat() in offered_days and tue.isoformat() not in offered_days, str(sorted(offered_days)[:3]))
+        check("with no date, the server's Tuesday is today and the wording says so",
+              (base.get("session") or {}).get("meta", "").startswith("Today · ")
+              and base["kicker"][0].endswith(f"{tue.day} {native.MONTHS[tue.month - 1]}"))
+        # The past-session rule and the wording read the phone's date too.
+        for why, extra, stored in (("the phone's date", phone, None), ("the phone's zone", seoul, None), ("the stored zone", None, "Asia/Seoul")):
+            r = sheet(tue, extra, stored, tue_id)
+            check(f"Tuesday has passed for the Seoul runner ({why}): its sheet is refused", r.status_code == 409
+                  and "passed" in (r.json().get("error") or ""), r.text[:160])
+            r = sheet(wed, extra, stored, wed_id)
+            said = " ".join(o.get("said", "") for o in (r.json().get("options") if r.status_code == 200 else None) or [])
+            check(f"and Wednesday's is worded as today ({why})", r.status_code == 200 and "Today's" in said,
+                  r.text[:200])
+        r = sheet(tue, None, None, tue_id)
+        check("with no information Tuesday is still open, as before", r.status_code == 200, r.text[:160])
+        r = sheet(wed, None, None, wed_id)
+        said = " ".join(o.get("said", "") for o in r.json().get("options") or []) if r.status_code == 200 else ""
+        check("and Wednesday is not today: it is named by its day", r.status_code == 200 and "Wednesday's" in said
+              and "Today" not in said, said[:200])
+        server_mod._phone_zone = lambda who: None
+        r = client.post(f"/app/api/not100/{tue.isoformat()}", json={"choice": "skip", "schedule_id": tue_id}, headers={**auth, **phone})
+        server_mod._phone_zone = real_zone
+        check("and applying a choice to a day that has passed is refused on the phone's date, nothing changed",
+              r.status_code == 409 and "passed" in (r.json().get("error") or ""), r.text[:160])
+        # Not to be trusted: a date more than a day from the server's, and rubbish, are ignored.
+        for why, extra in (("a date three days off", {"X-Daash-Today": (tue + timedelta(days=3)).isoformat()}),
+                           ("a date two days behind", {"X-Daash-Today": (tue - timedelta(days=2)).isoformat()}),
+                           ("not a date", {"X-Daash-Today": "tomorrow"}), ("a date with trailing text", {"X-Daash-Today": "2026-12-03; drop"}),
+                           ("a zone that doesn't exist", {"X-Daash-Timezone": "Mars/Olympus"}),
+                           ("a long string for a zone", {"X-Daash-Timezone": "A" * 500}),
+                           ("rubbish in both", {"X-Daash-Today": "\u0000", "X-Daash-Timezone": "../../etc/passwd"})):
+            today, every = read(extra)
+            check(f"{why} is ignored: the server's day stands", (today.get("session") or {}).get("date") == tue.isoformat(),
+                  str((today.get("session") or {}).get("date")))
+        # A far date does not beat a good zone: the next in the order answers.
+        today, _ = read({"X-Daash-Today": (tue + timedelta(days=5)).isoformat(), **seoul})
+        check("a date too far off falls through to the zone", (today.get("session") or {}).get("date") == wed.isoformat())
+        # The date wins over the zone when both are good.
+        today, _ = read({"X-Daash-Today": tue.isoformat(), **seoul})
+        check("a good date wins over the zone", (today.get("session") or {}).get("date") == tue.isoformat())
+    leaked = json.dumps(SENT)
+    check("neither header is counted or logged with the events", "Asia/Seoul" not in leaked and "X-Daash" not in leaked)
+
+
 def propose_checks(client: TestClient, auth: dict) -> dict:
     out = {}
     for kind in ("easier", "rest", "swap"):
@@ -1844,6 +1941,7 @@ def main() -> int:
           {e["properties"].get("screen") for e in viewed} >= {"today", "plan"}, str([e["properties"] for e in viewed][:3]))
     check("and carry no health values", all(not {"readiness", "sleep", "hrv", "decision", "km"} & set(e["properties"])
                                             for e in viewed))
+    kst_checks(client)
     plus_removed_checks(client, auth)
     proposals = propose_checks(client, auth)
     watch_checks(client, auth, proposals["rest"])

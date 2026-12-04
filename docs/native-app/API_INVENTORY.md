@@ -26,6 +26,15 @@ end because the AI Coach module would build on them.
   screen), `X-Daash-Ahead: 1` (prefetch, not counted as a screen view),
   `X-Daash-From` / `X-Daash-Link` (where a link came from), `X-Daash-Fresh: 1`
   (pull to refresh: skip the server's memory of Garmin's answers).
+- **The phone's own day (Dec 4).** The native app sends `X-Daash-Today: YYYY-MM-DD` (its local date) and
+  `X-Daash-Timezone` (its IANA zone, e.g. `Asia/Seoul`) on every call; neither is analytics, neither is logged or sent
+  to PostHog. Today, Plan's sessions and the not100 routes all work "today" out in one place (`clock.person_today`), in order:
+  (1) the date, only when it is a real date within one day of the server's UTC date, else ignored; (2) the zone, when it names
+  a real IANA zone (anything else, or over 64 characters, is ignored); (3) the zone stored for the person (where their phone
+  said it was when they turned notifications on, else where their watch was); (4) the server's own day, as before. A Seoul
+  runner at 07:00 is on the server's previous UTC day until 09:00, so without this their today's session was offered as
+  tomorrow's and the past-session rule ("That day has passed") ran a day behind. The web app sends neither header, so it keeps
+  working from the stored zone as before.
 - **Shape notes**: answers are *screen-shaped*. They carry finished wording
   (`kicker`, `headline`, `verdict`, `type_label`, `sub`) and a colour **name**
   (`colour: "easy" | "hard" | "long" | "strength" | "race" | "rec"`), never a hex.

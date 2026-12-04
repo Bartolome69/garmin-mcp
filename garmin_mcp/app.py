@@ -2127,7 +2127,7 @@ async def _feeling_parts(day: str, schedule_id: int | None):
     if chosen.get("type") == "race":
         raise EditError("Races stay where they are.")
     d = date.fromisoformat(day)
-    if d < clock.today():
+    if d < clock.phone_today():
         raise EditError("That day has passed.")
     totals = training_plan.session_totals(workout, training_plan.easy_speed(plan)) if workout else None
     return plan, chosen, workout, d, totals or {}
@@ -2175,7 +2175,8 @@ def _totals_after(plan: Mapping[str, Any], off: list[Mapping[str, Any]]) -> list
         if not planned:
             continue
         gone = sum(_km_of(s) for s in off if _day_of(s["date"]) - timedelta(days=_day_of(s["date"]).weekday()) == monday)
-        this = monday == clock.today() - timedelta(days=clock.today().weekday())
+        today = clock.phone_today()
+        this = monday == today - timedelta(days=today.weekday())
         out.append({"label": "This week" if this else f"Week of {monday.day} {MONTHS[monday.month - 1]}",
                     "from": round(planned), "to": round(max(0.0, planned - gone))})
     return out
@@ -2186,12 +2187,12 @@ def _race_said(plan: Mapping[str, Any]) -> Mapping[str, Any] | None:
     goal = _goal_race(plan)
     if goal and not any(r.get("date") == goal.get("date") for r in races):
         races.append(goal)
-    return feeling.next_race(races, clock.today())
+    return feeling.next_race(races, clock.phone_today())
 
 
 async def not_100_options(day: str, schedule_id: int | None = None) -> dict[str, Any]:
     """What each choice would do to the session being looked at, said before anything changes."""
-    today = clock.today()
+    today = clock.phone_today()
     plan, chosen, workout, d, totals = await _feeling_parts(day, schedule_id)
     kind = chosen.get("type")
     name = _display(chosen.get("name"))
@@ -2385,7 +2386,7 @@ async def not_100_apply(day: str, schedule_id: int | None, choice: str, days: in
     Half a change is put back if Garmin refuses a step, so a failure leaves
     the week, and the watch, as they were.
     """
-    today = clock.today()
+    today = clock.phone_today()
     plan, chosen, workout, d, totals = await _feeling_parts(day, schedule_id)
     kind = chosen.get("type")
     name = _display(chosen.get("name"))

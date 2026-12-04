@@ -2585,18 +2585,20 @@ def _removed_words(removed: int, planned: int, failed_sessions: int, failed_work
 # -- routes ---------------------------------------------------------------------------------
 
 TODAY_HEADER = "x-daash-today"
+ZONE_HEADER = "x-daash-timezone"
 
 
 def _today(request: Request | None = None) -> date:
-    """Today for this request: the phone's own date when it sends one, else the person's clock.
+    """Today for this request: the phone's own date when it sends one, else its time zone, else the person's clock.
 
-    The app sends X-Daash-Today (its local date) with every call, so "today" on every screen
-    is the day the phone shows. It is taken only when it is a real date within a day of the
-    person's own clock (clock.py: their time zone, or their watch's): a phone with a wrong
-    date, or anything else in the header, changes nothing. Never the server's own UTC day
-    when the person's is known.
+    The app sends X-Daash-Today (its local date) and X-Daash-Timezone (its IANA zone) with every call, so "today"
+    on every screen is the day the phone shows (clock.person_today: the date only within a day of the server's UTC
+    date, so a wrong date or anything else in the header changes nothing; then the zone; then the stored zone, or
+    their watch's; then the server's own day).
     """
-    return clock.near(request.headers.get(TODAY_HEADER) if request is not None else None, clock.today())
+    if request is None:
+        return clock.person_today()
+    return clock.person_today(request.headers.get(TODAY_HEADER), request.headers.get(ZONE_HEADER))
 
 
 def _now() -> datetime:

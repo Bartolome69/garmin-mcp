@@ -23,7 +23,7 @@ import re
 import secrets
 import sys
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -283,16 +283,24 @@ def clock_checks() -> None:
         own = clock.today()
         check("with no date sent, the Coach's today is the runner's own clock, not London's", chat_pilot._today() == own
               and clock.zone_name() == "Pacific/Auckland")
-        for said, expect, why in (((own + timedelta(days=1)).isoformat(), own + timedelta(days=1), "a day ahead"),
-                                  (own.isoformat(), own, "the same day"),
-                                  ((own + timedelta(days=3)).isoformat(), own, "three days off"),
+        utc = datetime.now(timezone.utc).date()
+        for said, expect, why in (((utc + timedelta(days=1)).isoformat(), utc + timedelta(days=1), "a day past the server's UTC date"),
+                                  (utc.isoformat(), utc, "the server's UTC date"),
+                                  ((utc + timedelta(days=3)).isoformat(), own, "three days off"),
                                   ("tomorrow", own, "not a date")):
             token = clock.use_sent(said)
             try:
-                check(f"the phone's date is the Coach's today when it is real and near: {why}", chat_pilot._today() == expect,
-                      f"{chat_pilot._today()} {expect}")
+                check(f"the phone's date is the Coach's today when it is real and within a day of UTC: {why}",
+                      chat_pilot._today() == expect, f"{chat_pilot._today()} {expect}")
             finally:
                 clock.reset_sent(token)
+        # No date, but the phone's zone: that zone's today, ahead of or behind the server's.
+        zt = clock.use_sent_zone("Asia/Seoul")
+        try:
+            check("with only the phone's zone sent, the Coach's today is that zone's",
+                  chat_pilot._today() == datetime.now(ZoneInfo("Asia/Seoul")).date())
+        finally:
+            clock.reset_sent_zone(zt)
     finally:
         clock.reset_sent(sent)
         clock.reset(zone)

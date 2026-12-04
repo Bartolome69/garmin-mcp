@@ -2942,6 +2942,15 @@ everyone, with nothing to buy. The rule for the removal: nothing may lock for an
   the sheet closes back to the week. Sample data: `features/sample/planVM.ts` gives every on-watch session from today on the
   offer, and `sample/not100.ts` words it. The session screen is `plan/session/[id]`, so it is in the matrix as *Session detail
   · on the watch* beside *Not feeling 100% · from a session*.
+- **The phone's own date, not the server's (4 Dec 2026).** A runner in Seoul at 07:00 is on the server's previous day (22:00 UTC),
+  so the server offered yesterday's session as today's and ran *"That day has passed"* a day behind. Now `X-Daash-Today` and
+  `X-Daash-Timezone` (both sent on every call) feed one helper, `clock.person_today`, which `native._today` and the not100 routes
+  (`app._feeling_parts`, `not_100_options`, `not_100_apply`, the swap and totals words) both use. Order: a valid date within one
+  day of the server's UTC date; else the zone header; else the stored zone; else the server's day as before. A date further off
+  than a day, or anything that isn't a date, is ignored, as is an unknown zone; neither header is logged or counted. The PWA
+  sends neither (it would be one fetch wrapper line, but its stored zone already answers, and the web Today is untouched), so it
+  is unchanged. `tests/native_api_test.py` runs a Seoul runner at 07:00 Wednesday (Tuesday 22:00 UTC): with the date, with only
+  the zone, with only the stored zone, with nothing (the old behaviour), a far date, and rubbish. The Coach's `_today` uses it too.
 - **Garmin refuses.** A `502 {watch_failed}` changed nothing: the card says *"Couldn't update your watch"* with Retry and Dismiss,
   kept on the phone for 24 hours as the web app keeps it (not with sample data). Retry posts the same choice with `retry: true`.
 - **Counted by the server.** `app_not_100_opened` and `app_edit {action: not_100, choice}`, as for the web app, with
