@@ -37,11 +37,13 @@ function easierProposal(s: PlanSession): Proposal {
 
 // The engine's numbers (garmin_mcp/domain/config.py AdjustConfig): days without hard sessions, the long run's share for a niggle,
 // and the share of its time a hard session keeps when it becomes easy.
-const LIFE = { unwell: { days: 3, long: null }, niggle: { days: 5, long: 0.6 } } as const;
+// Unwell's long run: the server caps the week at 70% of planned (garmin_mcp/domain/adjust.py), which on the sample's weeks
+// lands on the long run; the sample shortens a long run in the window to 70% instead of working the cap out.
+const LIFE = { unwell: { days: 3, long: 0.7 }, niggle: { days: 5, long: 0.6 } } as const;
 const EASY_SHARE = 0.6;
 const halfKm = (km: number) => Math.max(0, Math.round(km * 2) / 2);
 
-/** Not feeling 100% / Niggle on the sample plan, from today: hard sessions in the window become easy, a niggle shortens the long run. */
+/** Not feeling 100% / Niggle on the sample plan, from today: hard sessions in the window become easy, and a long run in it gets shorter. */
 function lifeProposal(reason: 'unwell' | 'niggle', today: string): Proposal {
   const rule = LIFE[reason];
   const end = addDays(today, rule.days);
@@ -68,7 +70,7 @@ function lifeProposal(reason: 'unwell' | 'niggle', today: string): Proposal {
     title: `${changed.length} session${changed.length === 1 ? '' : 's'} change${changed.length === 1 ? 's' : ''}`,
     subtitle: less > 0 ? `${less} km less over the next ${rule.days} days.` : 'The rest of the week stays.',
     days, load: null,
-    rule: reason === 'unwell' ? `Not feeling 100%: no hard sessions for ${rule.days} days`
+    rule: reason === 'unwell' ? `Not feeling 100%: no hard sessions for ${rule.days} days, this week at most ${Math.round(rule.long * 100)}% of planned`
       : `Niggle: no hard sessions for ${rule.days} days, long runs cut to ${Math.round((rule.long ?? 0) * 100)}%`,
     disclaimer: MEDICAL,
     ops: changed.map((d) => ({ kind: 'replace' as const, sessionId: d.before!.id, date: d.date, dayLabel: dayLabel(d.date), what: d.before!.title,
