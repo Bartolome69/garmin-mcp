@@ -60,7 +60,7 @@ export type DragHandlers = {
   onEnd: () => void;
 };
 
-export function DayRow({ day, session, first, next = false, onOpen, onAction, drag, lifted = false, dropping, target = false, translate, onLayout }: {
+export function DayRow({ day, session, first, next = false, onOpen, onAction, drag, lifted = false, dropping, target = false, translate, onLayout, note = null }: {
   day: PlanDay;
   session: PlanSession | null;
   first: boolean;
@@ -76,6 +76,8 @@ export function DayRow({ day, session, first, next = false, onOpen, onAction, dr
   target?: boolean;
   translate?: Animated.Value;
   onLayout?: (e: LayoutChangeEvent) => void;
+  /** The coach's one line (today's session, key sessions to come; features/today/coachNote.ts). Wraps, never cut. */
+  note?: string | null;
 }) {
   const { colors, derived } = useTheme();
   const started = useRef(false);   // lifted by the long press
@@ -86,7 +88,7 @@ export function DayRow({ day, session, first, next = false, onOpen, onAction, dr
   const status = s ? statusWords(s) : null;
   const label = s
     ? [`${day.dow.charAt(0)}${day.dow.slice(1).toLowerCase()} ${day.day}${today ? ', today' : ''}`, s.title, s.sub.replace(/\/km/g, 'per km'),
-      next ? 'next session' : null, status ?? (s.watch ? 'Not on your watch' : null)].filter(Boolean).join(', ')
+      next ? 'next session' : null, status ?? (s.watch ? 'Not on your watch' : null), note ? `Coach: ${note}` : null].filter(Boolean).join(', ')
     : `${day.dow} ${day.day}, nothing planned`;
 
   // The latest handlers, for the responder made once below.
@@ -138,6 +140,7 @@ export function DayRow({ day, session, first, next = false, onOpen, onAction, dr
             <Text variant="t15" weight="semibold">{s.title}</Text>
             <Text variant="t12" tone="text2" numeric>{dropping ? `${s.typeLabel} · ${dropping}` : targetsLine(s)}</Text>
             <WatchLine s={s} />
+            {note ? <Text testID={`note-${s.id}`} variant="t12" tone="muted" style={{ flexShrink: 1 }}>{note}</Text> : null}
             {segments.length ? (
               <View style={{ marginTop: 4 }}>
                 <WorkoutBar testID={`bar-${s.id}`} segments={segments} label={detail!.legend.length ? detail!.legend.join(', ') : s.title} />

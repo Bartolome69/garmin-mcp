@@ -29,6 +29,7 @@ import type { WeekSlots } from './useWeeks';
 import type { SlotView } from './weekStore';
 import type { PlanSummary } from './summary';
 import { announce, useReduceMotion } from '../../ui/motion';
+import { compactNote, noteContext } from '../today/coachNote';
 
 export type WeekActions = {
   open: (s: PlanSession) => void;
@@ -49,8 +50,10 @@ export type WeekActions = {
 
 type Layouts = Record<string, { y: number; h: number }>;
 
-function WeekPage({ week, today, width, actions, onDragging, offscreen }: {
+function WeekPage({ week, today, width, actions, onDragging, offscreen, noteFor }: {
   week: PlanWeek; today: string; width: number; actions: WeekActions; onDragging: (on: boolean) => void;
+  /** The coach's one line for a row (today's session and key sessions to come), with the Coach on. */
+  noteFor?: (s: PlanSession) => string | null;
   /** Not the week on screen: hidden from screen readers (its days would be read under this week's heading). */
   offscreen: boolean;
 }) {
@@ -117,6 +120,7 @@ function WeekPage({ week, today, width, actions, onDragging, offscreen }: {
                   dropping={isLifted && target ? `dropping on ${dayWord(target).charAt(0)}${dayWord(target).slice(1).toLowerCase()}` : null}
                   target={!!lifted && target === day.date && j === 0}
                   translate={isLifted ? translate : undefined}
+                  note={s && noteFor ? noteFor(s) : null}
                 />
               );
             })}
@@ -234,6 +238,12 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
   const measured = useCallback((m: string, h: number) => setHeights((was) => (Math.abs((was[m] ?? 0) - h) < 1 ? was : { ...was, [m]: h })), []);
   const model = useMemo(() => (plan ? planModel(plan, vm.today) : null), [plan, vm.today]);
   const mondays = useMemo(() => pagerMondays(vm.weeks, model, !!slots), [vm.weeks, model, slots]);
+  // The coach's one line on today's card and the key sessions to come (coachNote.ts), only with the Coach on.
+  const noteFor = useMemo(() => {
+    if (!coach) return undefined;
+    const ctx = noteContext(plan, vm.today);
+    return (s: PlanSession) => compactNote(s, vm.today, ctx);
+  }, [coach, plan, vm.today]);
   const byStart = useMemo(() => new Map(vm.weeks.map((w) => [w.start, w])), [vm.weeks]);
   const found = mondays.indexOf(shown);
   const index = found < 0 ? Math.max(0, mondays.indexOf(vm.currentWeek)) : found;
@@ -376,8 +386,8 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
           const w = byStart.get(item);
           const offscreen = item !== monday;
           const v = w ? null : slots ? slots.view(item) : ({ kind: 'loading' } as const);
-          const page = w ? <WeekPage week={w} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} />
-            : v!.kind === 'week' ? <WeekPage week={v!.week} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} />
+          const page = w ? <WeekPage week={w} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} noteFor={noteFor} />
+            : v!.kind === 'week' ? <WeekPage week={v!.week} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} noteFor={noteFor} />
               : <StatePage view={v!} width={width} offscreen={offscreen} past={item < vm.currentWeek} onRetry={() => slots?.retry(item)} />;
           return <View onLayout={(e) => measured(item, e.nativeEvent.layout.height)}>{page}</View>;
         }}
