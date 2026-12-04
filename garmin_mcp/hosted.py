@@ -41,7 +41,7 @@ from starlette.requests import Request
 from starlette.background import BackgroundTask
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
-from . import analytics, clock, backfill, crews, geo, hooks, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly
+from . import analytics, clock, backfill, crews, geo, hooks, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly, welcome
 from . import memwatch
 from . import heard as heard_mod
 from . import day_ranges, tools_v2
@@ -1565,6 +1565,10 @@ def sent_to_watch(user_token: str, user: store.User | None, source: str, session
         return False
     person = user.email_hash or user_token
     first = store.mark_sent_to_watch(person)
+    if source == "chat_plan":
+        # For the welcome series' day-7 email: a plan has been made for this person.
+        with contextlib.suppress(Exception):
+            store.mark_plan_made(person)
     common = {"source": source, "login_route": login_route(alone), "hours_since_connect": hours_since_connect(user)}
     if sports is None:
         analytics.capture("workout_sent_to_watch", person, drop_empty({
@@ -2307,6 +2311,112 @@ def _weekly_email_forever() -> None:
     while True:
         weekly_email_pass()
         time.sleep(WEEKLY_EVERY)
+
+
+# ------------------------------------------------- welcome series (Dec 3)
+# Four short emails from Bart after someone connects (garmin_mcp/welcome.py): a first workout on
+# the watch, a nudge a day later if there still isn't one, a plan a week in, a check-in at three
+# weeks. Off until WELCOME_EMAILS_ENABLED=on. WELCOME_EMAILS_DRY_RUN=on logs who would get what
+# and sends nothing. Everything the conditions read is Daash's own database.
+WELCOME_EVERY = 15 * 60
+# At most this many people per email per pass, so a pass never holds everyone in memory.
+WELCOME_BATCH = 100
+
+
+def _flag(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in ("1", "on", "true", "yes")
+
+
+def welcome_enabled() -> bool:
+    return _flag("WELCOME_EMAILS_ENABLED")
+
+
+def welcome_dry_run() -> bool:
+    return _flag("WELCOME_EMAILS_DRY_RUN")
+
+
+def welcome_due(now: float | None = None, limit: int = WELCOME_BATCH) -> list[tuple[str, str, str, int]]:
+    """(email_key, person, user_token, connected_at) for every email that is due now: inside its
+    window, its condition true, not sent before, not opted out. Reads in batches of `limit`."""
+    now = now if now is not None else time.time()
+    out: list[tuple[str, str, str, int]] = []
+    for email in welcome.SERIES:
+        for person, token, connected_at, last_used in store.welcome_candidates(
+                email.key, now - email.before, now - email.after, limit):
+            if last_used is None:
+                # A new sign-in starts a fresh row, so fall back on the weekly counts kept for the person:
+                # the end of the latest week they used it, which can only make them look more recent.
+                week = store.latest_usage_week(person)
+                if week:
+                    last_used = min(now, datetime.fromisoformat(week).replace(tzinfo=timezone.utc).timestamp() + 7 * 86400)
+            mine = welcome.Person(connected_at, last_used, store.has_sent_to_watch(person), store.has_plan(person))
+            if welcome.due(email.key, mine, now):
+                out.append((email.key, person, token, connected_at))
+    return out
+
+
+def welcome_email_once(now: float | None = None, send: Callable[..., None] | None = None,
+                       dry_run: bool | None = None, spacing: float = 0.6) -> dict[str, int]:
+    """Send whatever of the welcome series is due. Idempotent: each email is claimed in welcome_emails
+    before it goes, so a re-run, a restart or two passes at once send it once. Returns counts."""
+    now = now if now is not None else time.time()
+    dry = welcome_dry_run() if dry_run is None else dry_run
+    send = send or functools.partial(support_mail.send_weekly, kind="lifecycle", sender=support_mail.WELCOME_FROM)
+    base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
+    counts = {"sent": 0, "would_send": 0, "failed": 0, "held": 0}
+    day = datetime.fromtimestamp(now, timezone.utc).date().isoformat()
+    # Resend's daily cap is shared with sign-in codes: keep the reserve for them.
+    room = max(0, EMAIL_DAILY_CAP - EMAIL_RESERVE - store.emails_sent(day))
+    failures = 0
+    for key, person, token, _connected in welcome_due(now):
+        recipient = store.email_recipient(token)
+        if recipient is None:  # no address kept, or they have since stopped the emails
+            continue
+        email, fingerprint = recipient
+        if dry:
+            log.info("welcome series (dry run): %s would get %s", fingerprint[:8], key)
+            counts["would_send"] += 1
+            continue
+        if counts["sent"] >= room:
+            counts["held"] += 1
+            continue
+        if failures >= 3 or not store.claim_welcome(person, key, int(now)):
+            continue
+        subject, text, page_html = welcome.compose(key, oauth.app_for_user(token), unsubscribe_url(base, fingerprint))
+        try:
+            send(email, subject, text, page_html, unsubscribe_url(base, fingerprint), email_key=key)
+        except OSError:
+            store.release_welcome(person, key)  # Resend refused it: the next pass tries again
+            counts["failed"] += 1
+            failures += 1
+            continue
+        failures = 0
+        counts["sent"] += 1
+        analytics.capture("lifecycle_email_sent", fingerprint, {"email_key": key, "$process_person_profile": False})
+        time.sleep(spacing)
+    return counts
+
+
+def welcome_email_pass() -> None:
+    """One pass of the series, every WELCOME_EVERY seconds, when the flag is on."""
+    if not welcome_enabled():
+        return
+    dry = welcome_dry_run()
+    if not dry and not support_mail.can_send():
+        return
+    try:
+        counts = welcome_email_once(dry_run=dry)
+        if any(counts.values()):
+            log.info("Welcome series: %(sent)d sent, %(would_send)d would send, %(failed)d failed, "
+                     "%(held)d held for the day's cap", counts)
+    except Exception:  # noqa: BLE001
+        log.exception("Welcome series pass failed")
+
+
+def _welcome_email_forever() -> None:
+    while True:
+        welcome_email_pass()
+        time.sleep(WELCOME_EVERY)
 
 
 # ------------------------------------------------------- first-run email
@@ -6325,6 +6435,18 @@ def memory_alert(at: float, figures: Mapping[str, Any], sessions: int) -> tuple[
             "memory_profile events (from 600 MB, every 30 minutes) name the code where it grew.\n")
 
 
+def disk_alert(at: float, figures: Mapping[str, Any]) -> tuple[str, str]:
+    """The email about the data volume filling up: subject and text, nothing about anyone."""
+    when = datetime.fromtimestamp(at, ZoneInfo("Europe/London")).strftime("%a %d %b %H:%M")
+    return (f"Daash disk is {figures.get('disk_used_pct'):.0f}% full ({when})",
+            f"At {when} (UK time) the data volume was {figures.get('disk_used_pct')}% full: "
+            f"{figures.get('disk_free_mb')} MB free of {figures.get('disk_total_mb')} MB. When it reaches "
+            "100% every write fails (sign-ins, tool calls, the app) until space is made; on 4 Dec that "
+            "went unseen for over an hour. Extend it with `fly volumes extend` (no restart needed) and "
+            f"look at what grew: the Garmin cache is capped, the official summaries are not. This repeats "
+            f"every 12 hours while the volume stays above {memwatch.DISK_WARN_PCT:.0f}%.\n")
+
+
 def _send_noted_restart() -> None:
     """On start: the email about a watchdog restart that couldn't go before the exit."""
     try:
@@ -6457,6 +6579,8 @@ def heartbeat_once(figures: Mapping[str, Any] | None = None) -> dict[str, Any]:
         "free_mb": figures.get("machine_available_mb"),
         "garmin_clients_live": live_clients(),
         "cache_entries": garmin_cache.stats().get("rows"),
+        "disk_used_pct": figures.get("disk_used_pct"),
+        "disk_free_mb": figures.get("disk_free_mb"),
         "cpu_pct_1m": cpu,
         "cpu_steal_pct_1m": steal,
         "active_sessions": len(_SESSIONS),
@@ -6487,6 +6611,7 @@ def next_beat_in(now: float | None = None) -> float:
 
 
 _WATCH = memwatch.Watch()
+_DISK = memwatch.DiskWatch()
 _LATENCY = memwatch.LatencyWatch()
 _GUARD_TRIPPED = threading.Event()
 
@@ -6502,6 +6627,13 @@ def vitals_once(now: float | None = None, figures: Mapping[str, Any] | None = No
     if _WATCH.should_warn(rss, now):
         with contextlib.suppress(Exception):
             support_mail.send_alert(*memory_alert(now, figures, len(_SESSIONS)))
+    disk: dict[str, Any] = {}
+    with contextlib.suppress(Exception):
+        disk = memwatch.disk_figures(str(store.DB_PATH.parent))
+    if disk and _DISK.should_warn(disk.get("disk_used_pct"), now):
+        with contextlib.suppress(Exception):
+            support_mail.send_alert(*disk_alert(now, disk))
+    figures = {**figures, **disk}
     with contextlib.suppress(Exception):
         top = _WATCH.profile(rss, now)
         if top:
@@ -6614,6 +6746,8 @@ def main() -> None:
     loadfake.install_if_asked()  # load tests only; refuses in production
 
     note_start()
+    with contextlib.suppress(Exception):
+        store.welcome_since()  # the welcome series writes to nobody who connected before this deploy
     # Memory and the heartbeat, every minute, analytics or not (the memory
     # email and the guard don't depend on PostHog).
     threading.Thread(target=_vitals_forever, name="vitals", daemon=True).start()
@@ -6680,6 +6814,8 @@ def _start_background_threads() -> None:
     if WEEKLY_EMAIL and support_mail.can_send():
         threading.Thread(target=_weekly_email_forever, name="weekly-email", daemon=True).start()
         official.on_activities = _activities_arrived
+    if welcome_enabled():
+        threading.Thread(target=_welcome_email_forever, name="welcome-email", daemon=True).start()
     if analytics.enabled():
         threading.Thread(target=_signin_check_forever, name="signin-check", daemon=True).start()
     if official.configured():

@@ -1883,6 +1883,8 @@ async def you_payload() -> dict[str, Any]:
         ]),
         ("Account", [
             row("Email", email or (user.email_masked if user else None)),
+            row("Home screen app", "Get a code", action="pair",
+                sub="Signed in here but not on the app on your home screen? Type the code there."),
             row("Sign out", action="signout"),
             row("Delete account", action="delete", danger=True,
                 sub="Disconnects Garmin and deletes everything Daash keeps for you, crew included."),
@@ -3281,6 +3283,43 @@ async def sign_in_handoff(request: Request) -> Response:
                     "invalid": "That link from the chat doesn't work."}[result]
         return _json({"error": said, "result": result}, 401)
     _track("app_signed_in", {"method": method, **came}, subject)
+    return _json(_tokens(subject))
+
+
+@mcp.custom_route(API_PREFIX + "you/pair", methods=["POST"])
+@_safe
+async def api_pair_new(request: Request) -> Response:
+    """A code to type into the home-screen app, from a browser that is signed in."""
+    from . import official
+
+    subject = official.current()
+    if not subject:
+        return _json({"error": "Sign in first."}, 401)
+    _track("app_pair_code_made", {}, subject)
+    return _json({"code": store.new_pair_code(subject), "minutes": store.PAIR_LIFETIME // 60})
+
+
+@mcp.custom_route(SIGN_IN_PREFIX + "pair", methods=["POST"])
+async def sign_in_pair(request: Request) -> Response:
+    """Sign the installed app in with the code a signed-in browser showed."""
+    from . import hosted
+
+    if hosted._too_many_attempts(hosted._client_address(request)):
+        return _json({"error": "Too many tries from here. Wait a few minutes."}, 429)
+    try:
+        body = await request.json() or {}
+    except ValueError:
+        body = {}
+    code = store.pair_code_clean(body.get("code") or "")
+    subject, result = store.redeem_handoff(code) if len(code) == 8 else (None, "invalid")
+    if result == "success" and store.get_user(subject) is None:
+        result = "invalid"
+    if result != "success":
+        _track("app_sign_in_failed", {"method": "pair_code", "reason": result})
+        said = {"expired": "That code has expired. Get a new one: they last 10 minutes.",
+                "used": "That code has already been used. Get a new one."}.get(result, "That code isn't right.")
+        return _json({"error": said, "result": result}, 401)
+    _track("app_signed_in", {"method": "pair_code"}, subject)
     return _json(_tokens(subject))
 
 

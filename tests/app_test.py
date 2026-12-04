@@ -1035,6 +1035,22 @@ def api_checks() -> None:
     check("the code works once", client.post("/app/api/sign-in/handoff", json={"code": handoff}).status_code == 401)
     late = store.new_handoff(user_token, lifetime=-1)
     check("and not after it expires", client.post("/app/api/sign-in/handoff", json={"code": late}).status_code == 401)
+    # Dec 4: a code typed into the home-screen app, from a browser signed in.
+    made = client.post("/app/api/you/pair", json={}, headers=auth)
+    pair = made.json().get("code", "")
+    typed = client.post("/app/api/sign-in/pair", json={"code": pair.lower().replace("-", " ")})
+    check("a signed-in browser gets an eight-character code, good for ten minutes",
+          made.status_code == 200 and len(pair) == 9 and pair[4] == "-" and made.json().get("minutes") == 10, made.text)
+    check("typed into the installed app (any case, any spacing) it signs in as the same person, once",
+          typed.status_code == 200 and typed.json().get("client_id") == "daash-app"
+          and client.get("/app/api/today", headers={"Authorization": f"Bearer {typed.json().get('access_token')}"}).status_code == 200
+          and client.post("/app/api/sign-in/pair", json={"code": pair}).json().get("result") == "used", typed.text)
+    check("a wrong or short code says so, and a signed-out caller gets no code",
+          client.post("/app/api/sign-in/pair", json={"code": "ABCD-EFGH"}).status_code == 401
+          and client.post("/app/api/sign-in/pair", json={"code": "AB"}).status_code == 401
+          and client.post("/app/api/you/pair", json={}).status_code == 401)
+    from garmin_mcp import hosted as _hosted
+    _hosted._ATTEMPTS.clear()  # the pairing checks above count as sign-in attempts from this address
     # Nov 15: each magic link's fate, against the person it was for, and the
     # app's sign-in counted as magic_link with where the link came from.
     fresh = store.new_handoff(user_token)

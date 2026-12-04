@@ -92,6 +92,23 @@ MIGRATIONS = (
     "CREATE INDEX IF NOT EXISTS oauth_tokens_parent ON oauth_tokens (parent_hash)",
 )
 
+# Dec 3: the welcome series (garmin_mcp/welcome.py). One row a person and email, so each email
+# goes at most once however often the job runs; `user_id` is the email fingerprint, or the token
+# without one (as watch_sends keys people). plans_made notes the first time a plan was put on
+# someone's watch through create_plan, for the day-7 email's "no plan yet".
+WELCOME_SCHEMA = """
+CREATE TABLE IF NOT EXISTS welcome_emails (
+    user_id    TEXT NOT NULL,
+    email_key  TEXT NOT NULL,
+    sent_at    INTEGER NOT NULL,
+    PRIMARY KEY (user_id, email_key)
+);
+CREATE TABLE IF NOT EXISTS plans_made (
+    person    TEXT PRIMARY KEY,
+    first_at  INTEGER NOT NULL
+);
+"""
+
 # Bart's friends using Daash, named from a chat (garmin_official's friends
 # actions): their PostHog profile is marked friend, so a cohort of them fills
 # itself. Fingerprints only, the way sign-in recognises a returning person,
@@ -529,6 +546,7 @@ def _connect() -> sqlite3.Connection:
     conn.executescript(CHAT_SCHEMA)
     conn.executescript(NATIVE_SCHEMA)
     conn.executescript(HEARD_SCHEMA)
+    conn.executescript(WELCOME_SCHEMA)
     for statement in MIGRATIONS:
         try:
             conn.execute(statement)
@@ -1284,6 +1302,28 @@ def new_handoff(subject: str, lifetime: int = HANDOFF_LIFETIME) -> str:
         conn.execute("INSERT INTO app_handoffs (code_hash, subject, expires_at) VALUES (?, ?, ?)",
                      (token_hash(code), subject, now + lifetime))
     return code
+
+
+# A code to type on another device (Dec 4): the home-screen app on an iPhone keeps
+# its own sign-in, so a link opened in Safari can't sign it in. Eight characters
+# with nothing easy to misread, good for 10 minutes, spent once like any handoff.
+PAIR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+PAIR_LIFETIME = 10 * 60
+
+
+def pair_code_clean(code: str) -> str:
+    return "".join(c for c in str(code).upper() if c in PAIR_ALPHABET)
+
+
+def new_pair_code(subject: str) -> str:
+    """A short code to type into the installed app, signing it in as this person."""
+    code = "".join(secrets.choice(PAIR_ALPHABET) for _ in range(8))
+    now = int(time.time())
+    with _connect() as conn:
+        conn.execute("DELETE FROM app_handoffs WHERE expires_at < ?", (now - HANDOFF_KEPT,))
+        conn.execute("INSERT INTO app_handoffs (code_hash, subject, expires_at) VALUES (?, ?, ?)",
+                     (token_hash(code), subject, now + PAIR_LIFETIME))
+    return f"{code[:4]}-{code[4:]}"
 
 
 def take_handoff(code: str) -> str | None:
@@ -2129,6 +2169,8 @@ def forget_usage(user_token: str, email_hash: str | None) -> None:
         conn.execute("DELETE FROM usage_weeks WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM weekly_skips WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM heard_from WHERE person IN (?, ?)", (user_token, email_hash or user_token))
+        conn.execute("DELETE FROM welcome_emails WHERE user_id IN (?, ?)", (user_token, email_hash or user_token))
+        conn.execute("DELETE FROM plans_made WHERE person IN (?, ?)", (user_token, email_hash or user_token))
 
 
 def save_heard_from(person: str, answer: str, assistant: str | None = None, where: str = "",
@@ -2165,6 +2207,80 @@ def has_sent_to_watch(person: str) -> bool:
         return False
     with _connect() as conn:
         return conn.execute("SELECT 1 FROM watch_sends WHERE person = ?", (person,)).fetchone() is not None
+
+
+def mark_plan_made(person: str, now: int | None = None) -> None:
+    """Note that a plan was put on this person's watch through Daash (the first time sticks)."""
+    if not person:
+        return
+    with _connect() as conn:
+        conn.execute("INSERT OR IGNORE INTO plans_made (person, first_at) VALUES (?, ?)",
+                     (person, int(now or time.time())))
+
+
+def has_plan(person: str) -> bool:
+    """Whether Daash has made this person a plan: one put on the watch from a chat, or one built in the app."""
+    if not person:
+        return False
+    with _connect() as conn:
+        return (conn.execute("SELECT 1 FROM plans_made WHERE person = ?", (person,)).fetchone() is not None
+                or conn.execute("SELECT 1 FROM native_plans WHERE person = ?", (person,)).fetchone() is not None)
+
+
+def latest_usage_week(person: str) -> str | None:
+    """The Monday (YYYY-MM-DD) of the latest week this person made a tool call, or None. Kept per person,
+    so it outlives a new sign-in (which starts a fresh users row with last_seen_at empty)."""
+    if not person:
+        return None
+    with _connect() as conn:
+        row = conn.execute("SELECT MAX(week_start) FROM usage_weeks WHERE person = ? AND tool_calls > 0",
+                           (person,)).fetchone()
+    return row[0] if row and row[0] else None
+
+
+def welcome_since() -> int:
+    """When the welcome series first existed here: nobody who connected before is written to.
+    Set once, the first time this is read after the feature ships."""
+    seen = get_setting("welcome_since")
+    if seen.isdigit():
+        return int(seen)
+    now = int(time.time())
+    with _connect() as conn:
+        conn.execute("INSERT OR IGNORE INTO settings (name, value) VALUES ('welcome_since', ?)", (str(now).encode(),))
+    seen = get_setting("welcome_since")
+    return int(seen) if seen.isdigit() else now
+
+
+def welcome_candidates(key: str, oldest: float, newest: float, limit: int = 200) -> list[tuple[str, str, int, int | None]]:
+    """(person, a user_token to email through, first connected at, last used at) for people who
+    connected between `oldest` and `newest` (Unix times, and never before welcome_since), have an address
+    kept, have not opted out, and have not been sent email `key`. One row a person however many
+    connections they have; at most `limit` rows, oldest first, so a pass never holds everyone."""
+    since = welcome_since()
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT COALESCE(email_hash, user_token) AS person, MIN(user_token), MIN(created_at), MAX(last_seen_at) "
+            "FROM users WHERE email_enc IS NOT NULL AND email_hash IS NOT NULL "
+            "GROUP BY person "
+            "HAVING MIN(created_at) >= ? AND MIN(created_at) >= ? AND MIN(created_at) <= ? "
+            "AND MAX(COALESCE(email_opt_out, 0)) = 0 "
+            "AND NOT EXISTS (SELECT 1 FROM welcome_emails w WHERE w.user_id = person AND w.email_key = ?) "
+            "ORDER BY MIN(created_at) LIMIT ?",
+            (since, int(oldest), int(newest), key, int(limit))).fetchall()
+    return [(r[0], r[1], int(r[2]), int(r[3]) if r[3] is not None else None) for r in rows]
+
+
+def claim_welcome(person: str, key: str, now: int | None = None) -> bool:
+    """True the first time only: whoever claims it sends it, nobody else, restarts included."""
+    with _connect() as conn:
+        return conn.execute("INSERT OR IGNORE INTO welcome_emails (user_id, email_key, sent_at) VALUES (?, ?, ?)",
+                            (person, key, int(now or time.time()))).rowcount > 0
+
+
+def release_welcome(person: str, key: str) -> None:
+    """Give a claim back when Resend refused the email, so the next pass can try again."""
+    with _connect() as conn:
+        conn.execute("DELETE FROM welcome_emails WHERE user_id = ? AND email_key = ?", (person, key))
 
 
 def get_setting(name: str) -> str:
