@@ -44,6 +44,11 @@ export async function postJson<T>(path: string, body: unknown, init?: { timeoutM
   return request<T>(path, { method: 'POST', body, timeoutMs: init?.timeoutMs });
 }
 
+/** A delete: like a write, never retried here. */
+export async function deleteJson<T>(path: string, init?: { timeoutMs?: number }): Promise<T> {
+  return request<T>(path, { method: 'DELETE', timeoutMs: init?.timeoutMs });
+}
+
 export const mayRetry = (err: unknown) => err instanceof Offline || err instanceof TimedOut || (err instanceof ApiError && err.retryable);
 
 async function request<T>(path: string, opts: Opts): Promise<T> {

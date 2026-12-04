@@ -5,8 +5,15 @@
 //   POST /app/api/chat/send       {text, starter?, context?}: a server-sent event stream (sse.ts);
 //                                 400 {code: "empty"}, 404 off
 //   POST /app/api/chat/action     {id, decision: "decline" | "applied"} (see below)
-//   POST /app/api/chat/feedback   {id, value: "up" | "down", reason?}  (reason: only with "down", at most 1000 characters)
+//   POST /app/api/chat/feedback   {id, value: "up" | "down", reason?, tags?}  (only with "down": reason is the
+//                                 runner's note, at most 1000 characters; tags any of "wrong", "too_generic",
+//                                 "too_long", "didnt_answer", other words dropped by the server)
 //   POST /app/api/chat/new        the pilot's fresh thread: the app's "Clear conversation"
+//   GET  /app/api/chat/memory     what the coach knows: {lines: [{id, text, source, updated_at}], max_lines, max_chars}
+//   DELETE /app/api/chat/memory/{id}   forget one line (You); answers the lines left
+//   POST /app/api/chat/memory/save     {id}: Save a proposed line or race target (tool update_coach_notes or
+//                                 set_race_target). Daash keeps these itself, nothing goes to Garmin, so their card
+//                                 saves them here rather than opening the watch confirm; the server refuses any other.
 //
 // The conventions are api/client.ts's: the same token, the same typed errors. Reads retry
 // with backoff; nothing here that writes retries, and a send is never retried by the
@@ -20,7 +27,7 @@
 // sent a workout the Coach proposed, it says so with {decision: "applied"}: the server settles
 // the proposal as done without running it and the thread records "Sent from the app" (an older
 // server answers 404, which the app ignores).
-import { ApiError, API_BASE, getJson, NotSignedIn, Offline, postJson, TimedOut } from '../../api/client';
+import { ApiError, API_BASE, deleteJson, getJson, NotSignedIn, Offline, postJson, TimedOut } from '../../api/client';
 import { identityHeaders } from '../../api/identity';
 import { getFreshToken, recoverFrom401 } from '../../api/tokens';
 import { localToday } from '../../data/today';
@@ -32,16 +39,37 @@ export const CHAT = '/app/api/chat';
 export type ThreadAnswer = { messages: ServerMessage[]; starters: string[] };
 export type SendBody = { text: string; starter?: boolean; context?: ContextTag | null };
 export type Decision = 'decline' | 'applied';
+/** The chips a thumbs-down can carry beside its note: the server keeps only these words. */
+export const FEEDBACK_TAGS = ['wrong', 'too_generic', 'too_long', 'didnt_answer'] as const;
+export type FeedbackTag = (typeof FEEDBACK_TAGS)[number];
+/** One line of what the coach knows. */
+export type KnownLine = { id: string; text: string };
+export type KnownAnswer = { lines: KnownLine[]; maxLines: number };
 
 export interface CoachApi {
   thread(): Promise<ThreadAnswer>;
   /** One try. Events arrive as the reply is written; resolves when the stream ends. */
   send(body: SendBody, onEvent: (e: CoachEvent) => void, signal?: AbortSignal): Promise<void>;
   decide(id: string, decision: Decision): Promise<{ status: string; message?: string }>;
-  /** A thumb; a thumbs-down may carry the runner's own words and tags for what was wrong (the server stores them with the reply's id). */
-  feedback(id: string, value: 'up' | 'down', reason?: string, tags?: string[]): Promise<void>;
+  /**
+   * A thumb; a thumbs-down may carry the runner's own words for what was wrong and the chips they picked
+   * (the server stores both with the reply's id).
+   */
+  feedback(id: string, value: 'up' | 'down', reason?: string, tags?: FeedbackTag[]): Promise<void>;
   clear(): Promise<void>;
+  /** What the coach knows (You). Optional: a stand-in without it shows nothing. */
+  knows?(): Promise<KnownAnswer>;
+  /** Forget one line (You); answers what is left. */
+  forgetLine?(id: string): Promise<KnownAnswer>;
+  /** Save a proposed line or race target (isNoteTool): Daash keeps it, nothing goes to the watch. */
+  keep?(id: string): Promise<{ status: string; message?: string }>;
 }
+
+type ServerLines = { lines?: { id: number | string; text: string }[]; max_lines?: number };
+const known = (a: ServerLines): KnownAnswer => ({
+  lines: (a.lines ?? []).filter((l) => typeof l.text === 'string').map((l) => ({ id: String(l.id), text: l.text })),
+  maxLines: a.max_lines ?? 12,
+});
 
 /** The server says this person has no Coach (the same 404 as an unknown route). */
 export class CoachUnavailable extends ApiError {
@@ -117,9 +145,12 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
     decide: (id, decision) => postJson(`${CHAT}/action`, { id: Number(id), decision }),
     feedback: async (id, value, reason, tags) => {
       const why = value === 'down' && reason ? reason.trim().slice(0, 1000) : '';
-      const what = value === 'down' && tags?.length ? tags : null;
-      await postJson(`${CHAT}/feedback`, { id: Number(id), value, ...(why ? { reason: why } : {}), ...(what ? { tags: what } : {}) });
+      const chips = value === 'down' ? [...new Set((tags ?? []).filter((t) => (FEEDBACK_TAGS as readonly string[]).includes(t)))] : [];
+      await postJson(`${CHAT}/feedback`, { id: Number(id), value, ...(why ? { reason: why } : {}), ...(chips.length ? { tags: chips } : {}) });
     },
     clear: async () => { await postJson(`${CHAT}/new`, {}); },
+    knows: async () => known(await getJson<ServerLines>(`${CHAT}/memory`)),
+    forgetLine: async (id) => known(await deleteJson<ServerLines>(`${CHAT}/memory/${encodeURIComponent(id)}`)),
+    keep: (id) => postJson(`${CHAT}/memory/save`, { id: Number(id) }),
   };
 }

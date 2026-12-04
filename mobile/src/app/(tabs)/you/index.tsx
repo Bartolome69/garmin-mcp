@@ -7,6 +7,7 @@ import { useDb } from '../../../db/DbContext';
 import { kv } from '../../../db/kv';
 import { useConnections } from '../../../features/connections/ConnectionsProvider';
 import { CoachRows, YouView } from '../../../features/connections/YouView';
+import { KnowsView, useKnown } from '../../../features/coach/KnowsView';
 import { reconnect } from '../../../features/connections/reconnect';
 import { PREFS_KEY, readPrefs } from '../../../features/settings/notifications';
 import { SettingsSection } from '../../../features/settings/SettingsViews';
@@ -14,7 +15,8 @@ import { useFlags } from '../../../flags/FlagsProvider';
 import { useScreenInsets } from '../../../ui/safeArea';
 
 // You (the restyle, N09): the runner, their watch, assistants and Training, then the Coach (its
-// switch, when the server offers it) and Coach memory, or Training preferences with the Coach off,
+// switch, when the server offers it) and Coach memory, or Training preferences with the Coach off, then What the
+// coach knows (the server's lines, with the Coach on),
 // Connections, Activities, settings, privacy, help and Sign out. Sample data says so on every
 // screen (ui/SessionGate.tsx). A development build also has a Debug row; no other build does.
 export default function YouScreen() {
@@ -25,6 +27,8 @@ export default function YouScreen() {
   const focused = useIsFocused();
   const db = useDb();
   const insets = useScreenInsets();
+  // What the coach knows: read with You in focus and the Coach on (the server keeps it).
+  const known = useKnown(focused && coach && coachAvailable);
   const [refreshing, setRefreshing] = useState(false);
   const [notificationsOn, setNotificationsOn] = useState(4);
   useEffect(() => {
@@ -53,6 +57,8 @@ export default function YouScreen() {
       }}>
       <CoachRows available={coachAvailable} coach={coach}
         onToggle={(on) => setCoachOff(!on)} onOpen={() => router.push('/you/memory')} />
+      {coach && coachAvailable && known.available
+        ? <KnowsView lines={known.lines} failed={known.failed} onForget={(id) => { known.forget(id); }} /> : null}
     </YouView>
   );
 }

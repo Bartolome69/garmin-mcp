@@ -1182,6 +1182,7 @@ def main() -> int:
         m.get("feedback") == "down" for m in client.get("/app/api/chat", headers=bart).json()["messages"]))
     check("chat_feedback is counted", posted("chat_feedback")[-1]["properties"].get("value") == "down")
     coach_feedback_checks(client, bart, answer["id"])
+    memory_checks(client, bart, bart_token)
     check("nothing personal goes to PostHog: no message text on any chat event",
           not any("Four runs" in json.dumps(e) or "Delete old tempo" in json.dumps(e) for e in SENT))
     with store._connect() as conn:
@@ -1197,6 +1198,10 @@ def main() -> int:
         left = conn.execute("SELECT COUNT(*) FROM chat_messages WHERE person = ?",
                             (store.email_fingerprint("bart@example.com"),)).fetchone()[0]
     check("deleting the account deletes the chat", left == 0, str(left))
+    with store._connect() as conn:
+        notes_left = conn.execute("SELECT COUNT(*) FROM coach_notes WHERE person = ?",
+                                  (store.email_fingerprint("bart@example.com"),)).fetchone()[0]
+    check("and what the coach knew", notes_left == 0, str(notes_left))
 
     print()
     if failures:
@@ -1310,8 +1315,194 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
         check("the thumbs-down reason is counted as feedback_sent, type coach_reply, with no words",
               posted("feedback_sent")[-1]["properties"].get("type") == "coach_reply"
               and not any("ignored my knee" in json.dumps(e) or "wrong pace" in json.dumps(e) for e in SENT))
+
+        # -- a thumbs-down's chips (Dec 5): known words only, beside the note ----------------------------
+        r = client.post("/app/api/chat/feedback", headers=ios, json={
+            "id": reply_id, "value": "down", "tags": ["too_long", "rude", "wrong", "too_long", 7], "reason": "Missed my target"})
+        with store._connect() as conn:
+            kept = conn.execute("SELECT tags FROM feedback WHERE message_id = ?", (reply_id,)).fetchone()[0]
+        check("chips are kept with the reply: known words, once each, unknown ones dropped",
+              r.status_code == 200 and kept == "wrong,too_long", str(kept))
+        check("the support email names them before the note",
+              "What was wrong: Wrong, Too long" in mails[-1]["text"] and "Missed my target" in mails[-1]["text"], mails[-1]["text"])
+        f = posted("feedback_sent")[-1]["properties"]
+        check("PostHog hears the chips' words and that there was a note, never the note",
+              f.get("tags") == ["wrong", "too_long"] and f.get("note") is True
+              and posted("chat_feedback")[-1]["properties"].get("tags") == ["wrong", "too_long"]
+              and not any("Missed my target" in json.dumps(e) for e in SENT), str(f))
+        r = client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "down", "tags": ["didnt_answer"]})
+        check("chips alone, with no note, are kept and emailed too",
+              r.status_code == 200 and "What was wrong: Didn't answer" in mails[-1]["text"] and "(no note)" in mails[-1]["text"]
+              and posted("feedback_sent")[-1]["properties"].get("note") is False, mails[-1]["text"])
+        before = len(mails)
+        client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "down", "tags": ["nonsense"]})
+        check("only unknown chips and no note: nothing kept or emailed", len(mails) == before)
     finally:
         support_mail.send_feedback = real_send
+
+
+def memory_checks(client: TestClient, bart: dict, bart_token: str) -> None:
+    """What the coach knows (Dec 5, coach_memory.py): a few short lines and the runner's race targets,
+    proposed by the coach and saved on the runner's Save, written directly from the connector, listed
+    and forgotten from You, in every system prompt ahead of Garmin's figures."""
+    import anyio
+    from garmin_mcp import coach_memory, official
+
+    fact = "Half pace agreed with Claude: 1:21 to 1:22"
+    race_day = (chat_pilot._today() + timedelta(days=2)).isoformat()
+    fake_plan = {"weeks": [], "races": [
+        {"name": "Riverside Half", "date": race_day, "tier": "key", "distance_km": 21.1},
+        {"name": "Spring Marathon", "date": (chat_pilot._today() + timedelta(days=120)).isoformat(), "tier": "goal",
+         "target": "sub-3:00", "distance_km": 42.2}]}
+    real_plan_answer = server._plan_answer
+
+    async def plan_with_races(label=None):
+        return json.loads(json.dumps(fake_plan))
+
+    # -- the store: a cap, a length limit, encrypted at rest --------------------------------------------
+    someone = "memory-test-person"
+    for i in range(coach_memory.MAX_LINES):
+        coach_memory.apply_change(someone, f"Line number {i}")
+    try:
+        coach_memory.apply_change(someone, "One too many")
+        capped = False
+    except coach_memory.NoteError as exc:
+        capped = "12 lines" in str(exc)
+    check("at most 12 lines a person: the 13th is refused with the lines to forget",
+          capped and len(store.coach_notes(someone)) == coach_memory.MAX_LINES)
+    try:
+        coach_memory.apply_change("another-person", "x" * (coach_memory.MAX_CHARS + 1))
+        too_long = False
+    except coach_memory.NoteError as exc:
+        too_long = "140 characters" in str(exc)
+    check("a line over 140 characters is refused, never cut", too_long and not store.coach_notes("another-person"))
+    check("a line exactly 140 characters is kept",
+          coach_memory.apply_change("another-person", "y" * coach_memory.MAX_CHARS).get("saved") == "y" * 140)
+    with store._connect() as conn:
+        raw = conn.execute("SELECT text_enc FROM coach_notes WHERE person = ? LIMIT 1", (someone,)).fetchone()[0]
+    check("lines are encrypted at rest", b"Line number" not in raw)
+    check("targets read as a time, a range or sub, and nothing else",
+          [coach_memory.clean_target(t) for t in ("1:21", "1:21-1:22", "1:21 to 1:22", "Sub 3:00", "none")]
+          == ["1:21", "1:21 to 1:22", "1:21 to 1:22", "sub 3:00", None])
+
+    # -- the app's list, empty ---------------------------------------------------------------------------
+    r = client.get("/app/api/chat/memory", headers=bart)
+    check("You's list starts empty, with its limits", r.status_code == 200 and r.json() == {
+        "lines": [], "max_lines": 12, "max_chars": 140}, r.text)
+    check("signed out, the list says 401 like every app route", client.get("/app/api/chat/memory").status_code == 401)
+
+    # -- the coach proposes a line; nothing is kept until Save -------------------------------------------
+    scripted = use_script([{"text": "Worth keeping.", "tools": [("update_coach_notes", {"note": f"  {fact} "})]},
+                           {"text": "I've proposed saving that."}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "Remember my half pace is 1:21 to 1:22"})
+    pending = [d for k, d in events(r.text) if k == "pending"]
+    check("the coach is offered update_coach_notes and set_race_target, in its own words",
+          any(t["name"] == "update_coach_notes" and "140 characters" in t["description"]
+              and "taps Confirm" in t["description"] for t in scripted.tools)
+          and any(t["name"] == "set_race_target" for t in scripted.tools))
+    check("a proposed line is a card saying what will be kept, and nothing is kept yet",
+          len(pending) == 1 and pending[0]["tool"] == "update_coach_notes"
+          and pending[0]["text"] == f"Save to what the coach knows: “{fact}”"
+          and client.get("/app/api/chat/memory", headers=bart).json()["lines"] == [], json.dumps(pending))
+    card = pending[0]["id"]
+    told = json.loads(scripted.results[0][0][1])
+    check("the model is told it's proposed and waits for Save", told.get("status") == "proposed")
+    r = client.post("/app/api/chat/memory/save", headers=bart, json={"id": card})
+    lines = client.get("/app/api/chat/memory", headers=bart).json()["lines"]
+    check("Save keeps it, checked back, and the thread says so",
+          r.status_code == 200 and r.json()["status"] == "done" and r.json()["verified"] == "yes"
+          and [x["text"] for x in lines] == [fact] and lines[0]["source"] == "coach"
+          and "checked it" in r.json()["message"], r.text)
+    r = client.post("/app/api/chat/memory/save", headers=bart, json={"id": card})
+    check("a second Save runs nothing", r.status_code == 409 and len(client.get("/app/api/chat/memory", headers=bart).json()["lines"]) == 1)
+    line_id = lines[0]["id"]
+
+    # -- the next prompt carries it, ahead of Garmin's estimate ---------------------------------------
+    server._plan_answer = plan_with_races
+    try:
+        scripted = use_script([{"text": "Your target is what you agreed."}])
+        client.post("/app/api/chat/send", headers=bart, json={"text": "Why this race?"})
+        system = scripted.system
+        check("every prompt has what the runner has told the coach, before the plan and Garmin's figures",
+              "What the runner has told you" in system and fact in system
+              and system.index(fact) < system.index("Races and milestones ahead") < system.index("Fitness"), system[-1500:])
+        check("and the order of trust: the runner's targets and lines, recent evidence, then Garmin's estimate",
+              "order of trust" in system and "\"Garmin's estimate\"" in system and "set_race_target" in system)
+        check("a race with no target says so", "Riverside Half (key, 21.1 km, no target set)" in system)
+
+        # -- a race target, proposed and saved ------------------------------------------------------
+        scripted = use_script([{"text": "Shall I save it?", "tools": [("set_race_target", {"race": "riverside", "target": "1:21-1:22"})]},
+                               {"text": "Proposed."}])
+        r = client.post("/app/api/chat/send", headers=bart, json={"text": "Set Riverside to 1:21 to 1:22"})
+        pending = [d for k, d in events(r.text) if k == "pending"]
+        check("a target is a card naming the race, its day and the range",
+              len(pending) == 1 and pending[0]["tool"] == "set_race_target" and "Riverside Half" in pending[0]["text"]
+              and "1:21 to 1:22" in pending[0]["text"], json.dumps(pending))
+        scripted = use_script([{"text": "x", "tools": [("set_race_target", {"race": "Moon Marathon", "target": "2:59"})]},
+                               {"text": "y"}])
+        client.post("/app/api/chat/send", headers=bart, json={"text": "And the moon one"})
+        said = json.loads(scripted.results[0][0][1])
+        check("a race that isn't in the plan makes no card: the model hears the races ahead",
+              "isn't in the plan" in said.get("error", "") and "Riverside Half" in said["error"], str(said))
+        r = client.post("/app/api/chat/action", headers=bart, json={"id": pending[0]["id"], "decision": "confirm"})
+        reset = official._user.set(bart_token)
+        try:
+            plan = anyio.run(server.get_plan)
+        finally:
+            official._user.reset(reset)
+        riverside = next(x for x in plan["races"] if x["name"] == "Riverside Half")
+        check("Confirm on the web app saves it too, and get_plan shows it as the runner's own",
+              r.status_code == 200 and riverside.get("target") == "1:21 to 1:22" and riverside.get("target_by") == "runner",
+              r.text + str(riverside))
+        scripted = use_script([{"text": "ok"}])
+        client.post("/app/api/chat/send", headers=bart, json={"text": "And now?"})
+        check("the prompt lists the target as the runner's own",
+              "Riverside Half (key, 21.1 km, target 1:21 to 1:22, the runner's own)" in scripted.system)
+    finally:
+        server._plan_answer = real_plan_answer
+
+    # -- forgetting: from a card, and from You ----------------------------------------------------------
+    scripted = use_script([{"text": "x", "tools": [("update_coach_notes", {"line": line_id, "forget": True})]}, {"text": "y"}])
+    pending = [d for k, d in events(client.post("/app/api/chat/send", headers=bart, json={"text": "Forget that"}).text)
+               if k == "pending"]
+    check("forgetting is a card too, quoting the line", pending and pending[0]["text"] == f"Forget this from what the coach knows: “{fact}”")
+    client.post("/app/api/chat/action", headers=bart, json={"id": pending[0]["id"], "decision": "confirm"})
+    check("confirmed, the line is gone", client.get("/app/api/chat/memory", headers=bart).json()["lines"] == [])
+    scripted = use_script([{"text": "x", "tools": [("update_coach_notes", {"line": 999999, "forget": True})]}, {"text": "y"}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "Forget line nine"})
+    check("an unknown line makes no card", "There's no line" in json.loads(scripted.results[0][0][1]).get("error", ""))
+    r = client.post("/app/api/chat/memory/save", headers=bart, json={"id": card - 1})
+    check("Save takes only a line or a target, never another change", r.status_code == 404, r.text)
+
+    # -- the connector: the same store, written directly -----------------------------------------------
+    reset = official._user.set(bart_token)
+    try:
+        listed = {t.name for t in anyio.run(server.mcp.list_tools)}
+        check("off the hosted server the connector doesn't list them", not (server.NOTE_TOOLS & listed))
+        made = anyio.run(lambda: server.update_coach_notes(note="Prefers long runs on Sunday"))
+        got = anyio.run(server.get_coach_notes)
+        check("on the connector a line is written directly and read back",
+              made.get("saved") == "Prefers long runs on Sunday" and [x["text"] for x in got["lines"]] == ["Prefers long runs on Sunday"]
+              and got["max_lines"] == 12, str(got))
+        check("and the app's list has it, from the assistant",
+              client.get("/app/api/chat/memory", headers=bart).json()["lines"][0]["source"] == "assistant")
+        bad = anyio.run(lambda: server.update_coach_notes(note="z" * 200))
+        check("the connector's tool refuses a line too long, with the limit", "140" in bad.get("error", ""))
+        annotations = server._annotations("update_coach_notes")
+        check("they are marked as writes, titled", annotations.read_only_hint is False and bool(annotations.title)
+              and server._annotations("get_coach_notes").read_only_hint is True)
+    finally:
+        official._user.reset(reset)
+    lid = client.get("/app/api/chat/memory", headers=bart).json()["lines"][0]["id"]
+    r = client.delete(f"/app/api/chat/memory/{lid}", headers=bart)
+    check("Forget on You deletes one line", r.status_code == 200 and r.json()["lines"] == [], r.text)
+    check("forgetting it again is a 404", client.delete(f"/app/api/chat/memory/{lid}", headers=bart).status_code == 404)
+    client.post("/app/api/chat/send", headers=bart, json={"text": "ok"})  # a line kept, for the deletion check
+    coach_memory.apply_change(store.email_fingerprint("bart@example.com"), "Kept until the account goes")
+    check("counts and known words only reach PostHog: no line, no race text",
+          any(e["event"] == "coach_memory_changed" for e in SENT) and any(e["event"] == "race_target_set" for e in SENT)
+          and not any(w in json.dumps(e) for e in SENT for w in ("1:21 to 1:22", "Half pace agreed", "Riverside",
+                                                                 "long runs on Sunday", "Kept until")))
 
 
 def SENT_KINDS(event: str) -> list[dict]:  # noqa: N802 - read as a constant-ish helper in checks

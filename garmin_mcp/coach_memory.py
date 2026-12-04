@@ -1,0 +1,240 @@
+"""What the coach knows about a runner (Dec 5), and the target times they set for their races.
+
+The in-app coach's system prompt was the plan, Garmin's markers and the last few runs. What a
+runner had agreed elsewhere ("my half pace is closer to 1:21 to 1:22", worked out with Claude on
+the connector) never reached it, and with no target on a race Garmin's prediction was the only
+number it had. Two things fix that, shared by the coach and the connector:
+
+- A few short lines per person (store.coach_notes): at most MAX_LINES, each at most MAX_CHARS,
+  encrypted like chat messages, deleted with the account. The coach proposes a line and the
+  runner confirms it on a card (chat_pilot.py); on the connector the assistant asks in its own
+  chat and writes it directly, like the other connector writes. The app lists them on You, each
+  with Forget.
+- A target time for any race in the plan, a time or a range ("1:21 to 1:22"). Kept in the
+  person's existing preferences row (store.native_prefs, key "race_targets"), the same row
+  the native app keeps its plan notes in, and laid over the plan's races wherever get_plan is
+  read, so the coach, the app and the connector all see it. A plan's own targets live in its
+  Garmin workouts' notes; rewriting every workout of a plan to change one race's target would be
+  dozens of Garmin writes, so the runner's own target is kept here and wins over the plan's.
+
+Nothing here is held in memory between requests, and nothing runs in the background.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from datetime import date
+from typing import Any, Mapping, Sequence
+
+from . import store
+
+MAX_LINES = 12
+MAX_CHARS = 140
+# Saved race targets kept a person, the soonest first; past races drop off when one is written.
+MAX_TARGETS = 12
+TARGETS_KEY = "race_targets"
+TARGET_MAX = 24
+SOURCES = ("coach", "assistant", "app")
+
+
+class NoteError(ValueError):
+    """Why a line or a target can't be kept as asked, in words for the model or the person."""
+
+
+# -- the lines ---------------------------------------------------------------------------------------------
+
+def clean_line(text: Any) -> str:
+    """One line as kept: trimmed, on one line. Too long or empty is refused, never cut."""
+    said = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not said:
+        raise NoteError("Say what to remember, in one short line.")
+    if len(said) > MAX_CHARS:
+        raise NoteError(f"Keep it to one line of at most {MAX_CHARS} characters (this is {len(said)}). Shorten it and try again.")
+    return said
+
+
+def lines(person: str | None) -> list[dict[str, Any]]:
+    if not person:
+        return []
+    try:
+        return store.coach_notes(person)
+    except Exception:  # noqa: BLE001 - no store here (a local runner): nothing is known
+        return []
+
+
+def _line(person: str, line: Any) -> dict[str, Any]:
+    try:
+        wanted = int(line)
+    except (TypeError, ValueError):
+        raise NoteError("Say which line by its number.") from None
+    found = next((x for x in lines(person) if x["id"] == wanted), None)
+    if found is None:
+        raise NoteError(f"There's no line {wanted}. The lines kept now: "
+                          + ("; ".join(f"{x['id']}: {x['text']}" for x in lines(person)) or "none") + ".")
+    return found
+
+
+def plan_change(person: str, note: Any = None, line: Any = None, forget: bool = False) -> dict[str, Any]:
+    """What a change would do, checked now: {"action": "add"|"change"|"forget", "text", "line", "before"}.
+    Raises NoteError with what to fix."""
+    if forget:
+        if line in (None, ""):
+            raise NoteError("Say which line to forget by its number.")
+        found = _line(person, line)
+        return {"action": "forget", "line": found["id"], "before": found["text"]}
+    text = clean_line(note)
+    if line not in (None, ""):
+        found = _line(person, line)
+        return {"action": "change", "line": found["id"], "text": text, "before": found["text"]}
+    kept = lines(person)
+    if any(x["text"].lower() == text.lower() for x in kept):
+        raise NoteError("That line is already kept.")
+    if len(kept) >= MAX_LINES:
+        raise NoteError(f"The coach already keeps {MAX_LINES} lines, the most it keeps. Forget or change one first: "
+                          + "; ".join(f"{x['id']}: {x['text']}" for x in kept) + ".")
+    return {"action": "add", "text": text}
+
+
+def apply_change(person: str, note: Any = None, line: Any = None, forget: bool = False, source: str = "coach") -> dict[str, Any]:
+    """Make the change and answer what is kept now. Raises NoteError when it can't be made."""
+    plan = plan_change(person, note, line, forget)
+    source = source if source in SOURCES else "coach"
+    if plan["action"] == "forget":
+        if not store.delete_coach_note(person, plan["line"]):
+            raise NoteError("That line has gone already.")
+        said = {"forgot": plan["before"]}
+    elif plan["action"] == "change":
+        if not store.change_coach_note(person, plan["line"], plan["text"], source):
+            raise NoteError("That line has gone already.")
+        said = {"changed": plan["text"], "line": plan["line"]}
+    else:
+        made = store.add_coach_note(person, plan["text"], source, MAX_LINES)
+        if made is None:
+            raise NoteError(f"The coach already keeps {MAX_LINES} lines. Forget or change one first.")
+        said = {"saved": plan["text"], "line": made}
+    return {**said, "lines": [{"line": x["id"], "text": x["text"]} for x in lines(person)], "max_lines": MAX_LINES}
+
+
+def summary(plan: Mapping[str, Any]) -> str:
+    """The card's sentence for a proposed change."""
+    if plan["action"] == "forget":
+        return f"Forget this from what the coach knows: “{plan['before']}”"
+    if plan["action"] == "change":
+        return f"Change “{plan['before']}” in what the coach knows to: “{plan['text']}”"
+    return f"Save to what the coach knows: “{plan['text']}”"
+
+
+def prompt_block(person: str | None) -> str:
+    """The system prompt's block: the runner's own lines, ranked above Garmin's figures."""
+    kept = lines(person)
+    if not kept:
+        return ("What the runner has told you: nothing saved yet. When they tell you something lasting (a goal time, "
+                "a pace they trust, a niggle to plan around), offer to save it with update_coach_notes.")
+    return ("What the runner has told you (saved by them; trust it over Garmin's estimates; the number is the line for "
+            "update_coach_notes, never said):\n  " + "\n  ".join(f"{x['id']}. {x['text']}" for x in kept))
+
+
+# -- race targets ---------------------------------------------------------------------------------------------
+
+_TIME = r"\d{1,2}(?::[0-5]\d){1,2}"
+_ONE = re.compile(rf"(?:(sub|under)\s*)?({_TIME})", re.I)
+_RANGE = re.compile(rf"({_TIME})\s*(?:to|-|–|—|and)\s*({_TIME})", re.I)
+CLEAR_WORDS = ("", "none", "clear", "remove", "no target")
+
+
+def clean_target(text: Any) -> str | None:
+    """A target as kept: "1:21", "1:21:30", "sub 3:00" or "1:21 to 1:22". None clears it."""
+    said = re.sub(r"\s+", " ", str(text or "")).strip()
+    if said.lower() in CLEAR_WORDS:
+        return None
+    found = _RANGE.fullmatch(said)
+    if found:
+        return f"{found.group(1)} to {found.group(2)}"
+    found = _ONE.fullmatch(said)
+    if found:
+        return f"sub {found.group(2)}" if found.group(1) else found.group(2)
+    raise NoteError('Write the target as a finish time like 1:21 or 45:00, a range like "1:21 to 1:22", or "sub 3:00".')
+
+
+def _day(value: Any) -> date | None:
+    try:
+        return date.fromisoformat(str(value or "")[:10])
+    except ValueError:
+        return None
+
+
+def find_race(plan: Any, race: Any = None, day: Any = None, today: date | None = None) -> dict[str, Any]:
+    """The race in the plan a target is for: by its date when given, else by name. Raises NoteError."""
+    races = [r for r in (plan or {}).get("races") or [] if isinstance(r, Mapping) and _day(r.get("date"))] \
+        if isinstance(plan, Mapping) else []
+    if today:
+        races = [r for r in races if _day(r["date"]) >= today]
+    if not races:
+        raise NoteError("There's no race ahead in the plan to set a target for.")
+    wanted_day = _day(day) if day else None
+    name = re.sub(r"\s+", " ", str(race or "")).strip().lower()
+    if wanted_day:
+        near = [r for r in races if abs((_day(r["date"]) - wanted_day).days) <= 1]
+        if len(near) > 1 and name:
+            near = [r for r in near if name in str(r.get("name") or "").lower()] or near
+        if near:
+            return dict(near[0])
+    elif name:
+        hits = [r for r in races if name in str(r.get("name") or "").lower() or str(r.get("name") or "").lower() in name]
+        if len(hits) == 1:
+            return dict(hits[0])
+        if len(hits) > 1:
+            raise NoteError("More than one race matches: " + "; ".join(f"{r.get('name')} on {r['date']}" for r in hits)
+                              + ". Give its date too.")
+    raise NoteError("That race isn't in the plan. The races ahead: "
+                      + "; ".join(f"{r.get('name')} on {str(r['date'])[:10]}" for r in races) + ".")
+
+
+def targets(person: str | None) -> list[dict[str, Any]]:
+    if not person:
+        return []
+    try:
+        found = store.native_prefs(person).get(TARGETS_KEY)
+    except Exception:  # noqa: BLE001 - no store here: no saved targets
+        return []
+    return [t for t in found or [] if isinstance(t, Mapping) and _day(t.get("date")) and t.get("target")] \
+        if isinstance(found, list) else []
+
+
+def save_target(person: str, race: Mapping[str, Any], target: str | None, today: date, source: str = "coach") -> dict[str, Any]:
+    """Keep (or with None clear) the runner's target for one race, and answer what's kept for it."""
+    day = str(race["date"])[:10]
+    kept = [t for t in targets(person) if _day(t["date"]) >= today and t["date"] != day]
+    if target:
+        kept.append({"date": day, "name": str(race.get("name") or "Race")[:60], "target": target,
+                     "source": source if source in SOURCES else "coach", "at": int(time.time())})
+    kept = sorted(kept, key=lambda t: t["date"])[:MAX_TARGETS]
+    prefs = store.native_prefs(person)
+    if not store.save_native_prefs(person, {**prefs, TARGETS_KEY: kept}):
+        raise NoteError("That couldn't be kept just now.")
+    return {"race": race.get("name"), "date": day, "target": target}
+
+
+def target_summary(race: Mapping[str, Any], target: str | None, short_date: str) -> str:
+    if not target:
+        return f"Clear the target for {race.get('name')} ({short_date})."
+    before = f" It replaces {race['target']}." if race.get("target") and race.get("target") != target else ""
+    return f"Set your target for {race.get('name')} ({short_date}) to {target}.{before}"
+
+
+def with_targets(plan: Any, saved: Sequence[Mapping[str, Any]]) -> Any:
+    """The plan answer with the runner's own targets laid over its races (a copy; the answer read stays as it was)."""
+    if not saved or not isinstance(plan, Mapping) or not isinstance(plan.get("races"), list):
+        return plan
+    races = []
+    changed = False
+    for r in plan["races"]:
+        day = _day(r.get("date")) if isinstance(r, Mapping) else None
+        hit = next((t for t in saved if day and abs((_day(t["date"]) - day).days) <= 1), None) if day else None
+        if hit:
+            races.append({**r, "target": hit["target"], "target_by": "runner"})
+            changed = True
+        else:
+            races.append(r)
+    return {**plan, "races": races} if changed else plan

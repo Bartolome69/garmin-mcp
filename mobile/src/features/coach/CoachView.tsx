@@ -33,9 +33,10 @@ import { TYPE_TOKEN } from '../../ui/session/types';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
 import type { WatchState } from '../today/model';
+import type { FeedbackTag } from './api';
 import type { DiffSession, Proposal } from '../watch/model';
 import { MEDICAL } from '../watch/proposals';
-import { inPlanFor, type CoachLink, type CoachMessage, type ContextTag, type ThreadRow } from './model';
+import { inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type ThreadRow } from './model';
 
 /** Where a proposal stands: still to review, or following its watch operations. */
 export type CardState = {
@@ -52,11 +53,13 @@ export type CoachActions = {
   retry: (replyId: string) => void;
   removeContext: () => void;
   /** A thumb, sent as soon as it is pressed (the chosen one stays lit). */
-  feedback: (id: string, value: 'up' | 'down', reason?: string, tags?: string[]) => void;
+  feedback: (id: string, value: 'up' | 'down', reason?: string, tags?: FeedbackTag[]) => void;
   /** After a thumbs-down: the small sheet asking what was wrong (chips and an optional note). */
   whyDown?: (id: string) => void;
   review: (m: CoachMessage) => void;
   decline: (id: string) => void;
+  /** Save a proposed line or race target (isNoteTool): kept by Daash, no watch confirm. */
+  keep?: (id: string) => void;
   /** Finish a proposal in Plan (inPlanFor says where and what to do there). */
   inPlan: (m: CoachMessage) => void;
   resend: (opId: string) => void;
@@ -199,6 +202,7 @@ const ProposalNote = memo(function ProposalNote({ m, card, actions }: { m: Coach
   const n = p?.ops.length ?? 0;
   const pending = m.status === 'pending' && !card.batch;
   const inPlan = inPlanFor(m.tool);
+  const note = isNoteTool(m.tool) && !!actions.keep;
   return (
     <View testID={`proposal-${m.id}`} style={{ alignSelf: 'stretch', gap: 8 }}>
       <Text variant="label" accessibilityRole="header">Proposed change</Text>
@@ -231,6 +235,11 @@ const ProposalNote = memo(function ProposalNote({ m, card, actions }: { m: Coach
             </>
           ) : null}
         </View>
+      ) : pending && note ? (
+        <View style={{ flexDirection: 'row', columnGap: 20, flexWrap: 'wrap' }}>
+          <Act label="Save" onPress={() => actions.keep?.(m.id)} />
+          <Act label="Not now" onPress={() => actions.decline(m.id)} />
+        </View>
       ) : pending ? (
         <>
           {!card.canReview ? <Text variant="t12" tone="muted" testID={`proposal-hint-${m.id}`}>{inPlan.hint}</Text> : null}
@@ -244,7 +253,7 @@ const ProposalNote = memo(function ProposalNote({ m, card, actions }: { m: Coach
       ) : (
         <Text variant="t12" tone="muted" testID={`proposal-status-${m.id}`}>
           {m.status === 'declined' ? 'Not now · nothing changed' : m.status === 'expired' ? 'This proposal expired. Ask again for a new one.'
-            : m.status === 'done' ? 'Done' : m.status === 'failed' ? 'Not made. Nothing changed.' : 'Being made now'}
+            : m.status === 'done' ? (note ? 'Saved' : 'Done') : m.status === 'failed' ? 'Not made. Nothing changed.' : note ? 'Saving' : 'Being made now'}
         </Text>
       )}
     </View>
