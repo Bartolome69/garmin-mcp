@@ -63,11 +63,11 @@ export default function TodayScreen() {
       const id = data ? todayRunId(data) : null;
       if (id) {
         const label = ['Today', run?.name ?? data?.done?.title].filter(Boolean).join(' · ');
-        router.push({ pathname: '/coach', params: { run: id, label, draft: run?.coach?.text ?? `How did today's run (${run?.name ?? data?.done?.title ?? 'my run'}) go against the plan?` } });
+        router.push({ pathname: '/coach', params: { run: id, label, draft: run?.coach?.text ?? `How did today's run (${run?.name ?? data?.done?.title ?? 'my run'}) go against the plan?`, entry: 'today' } });
       } else if (data?.session && data.session.date === data.date) {
-        router.push({ pathname: '/coach', params: { session: data.session.id, label: `Today · ${data.session.title}` } });
+        router.push({ pathname: '/coach', params: { session: data.session.id, label: `Today · ${data.session.title}`, entry: 'today' } });
       } else {
-        router.push('/coach');
+        router.push({ pathname: '/coach', params: { entry: 'today' } });
       }
     },
     // The same screen the Plan tab opens. The next session's id is known here; any other day is found by its date in the plan stack.

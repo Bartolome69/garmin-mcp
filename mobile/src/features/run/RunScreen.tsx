@@ -46,7 +46,7 @@ export function RunScreen({ id, fetcher }: { id: string; fetcher?: Parameters<ty
     if (!detail || !ask) return;
     // "Wed 25" from "Wed 25 Nov · 06:30": the Coach's tag for a run is its day and name.
     const day = (detail.when ?? '').split(' ').slice(0, 2).join(' ');
-    router.push({ pathname: '/coach', params: { run: id, label: [day, detail.name].filter(Boolean).join(' · '), draft: ask } });
+    router.push({ pathname: '/coach', params: { run: id, label: [day, detail.name].filter(Boolean).join(' · '), draft: ask, entry: 'run' } });
   };
   return (
     <>

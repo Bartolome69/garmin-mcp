@@ -68,7 +68,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           }
           testID="coach-pilot"
         >
-          Pilot · only you can see this
+          Your training, in plain words
         </Text>
         <Text
           accessibilityRole="header"
@@ -681,156 +681,164 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           <View
             style={
               {
-                "flexDirection": "row",
-                "gap": 8,
-                "marginLeft": -10,
+                "gap": 6,
               }
             }
           >
             <View
-              accessibilityLabel="Helpful"
-              accessibilityRole="button"
-              accessibilityState={
-                {
-                  "busy": undefined,
-                  "checked": undefined,
-                  "disabled": undefined,
-                  "expanded": undefined,
-                  "selected": true,
-                }
-              }
-              accessibilityValue={
-                {
-                  "max": undefined,
-                  "min": undefined,
-                  "now": undefined,
-                  "text": undefined,
-                }
-              }
-              accessible={true}
-              collapsable={false}
-              focusable={true}
-              onBlur={[Function]}
-              onClick={[Function]}
-              onFocus={[Function]}
-              onResponderGrant={[Function]}
-              onResponderMove={[Function]}
-              onResponderRelease={[Function]}
-              onResponderTerminate={[Function]}
-              onResponderTerminationRequest={[Function]}
-              onStartShouldSetResponder={[Function]}
               style={
                 {
-                  "alignItems": "center",
-                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
-                  "borderRadius": 24,
-                  "height": 48,
-                  "justifyContent": "center",
-                  "width": 48,
+                  "flexDirection": "row",
+                  "gap": 8,
+                  "marginLeft": -10,
                 }
               }
-              testID="thumb-up"
             >
               <View
-                accessible={false}
-                collapsable={false}
-                importantForAccessibility="no-hide-descendants"
-                style={
-                  [
-                    {
-                      "height": 24,
-                      "width": 24,
-                    },
-                    undefined,
-                  ]
+                accessibilityLabel="Helpful"
+                accessibilityRole="button"
+                accessibilityState={
+                  {
+                    "busy": undefined,
+                    "checked": undefined,
+                    "disabled": undefined,
+                    "expanded": undefined,
+                    "selected": true,
+                  }
                 }
+                accessibilityValue={
+                  {
+                    "max": undefined,
+                    "min": undefined,
+                    "now": undefined,
+                    "text": undefined,
+                  }
+                }
+                accessible={true}
+                collapsable={false}
+                focusable={true}
+                onBlur={[Function]}
+                onClick={[Function]}
+                onFocus={[Function]}
+                onResponderGrant={[Function]}
+                onResponderMove={[Function]}
+                onResponderRelease={[Function]}
+                onResponderTerminate={[Function]}
+                onResponderTerminationRequest={[Function]}
+                onStartShouldSetResponder={[Function]}
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                    "borderRadius": 24,
+                    "height": 48,
+                    "justifyContent": "center",
+                    "width": 48,
+                  }
+                }
+                testID="thumb-up"
               >
-                <Text
-                  aria-hidden={true}
+                <View
+                  accessible={false}
+                  collapsable={false}
+                  importantForAccessibility="no-hide-descendants"
                   style={
-                    {
-                      "color": "#F4F3EE",
-                      "fontFamily": "MaterialSymbols_400Regular",
-                      "fontSize": 24,
-                      "lineHeight": 24,
-                    }
+                    [
+                      {
+                        "height": 24,
+                        "width": 24,
+                      },
+                      undefined,
+                    ]
                   }
                 >
-                  
-                </Text>
+                  <Text
+                    aria-hidden={true}
+                    style={
+                      {
+                        "color": "#F4F3EE",
+                        "fontFamily": "MaterialSymbols_400Regular",
+                        "fontSize": 24,
+                        "lineHeight": 24,
+                      }
+                    }
+                  >
+                    
+                  </Text>
+                </View>
               </View>
-            </View>
-            <View
-              accessibilityLabel="Not helpful"
-              accessibilityRole="button"
-              accessibilityState={
-                {
-                  "busy": undefined,
-                  "checked": undefined,
-                  "disabled": undefined,
-                  "expanded": undefined,
-                  "selected": false,
-                }
-              }
-              accessibilityValue={
-                {
-                  "max": undefined,
-                  "min": undefined,
-                  "now": undefined,
-                  "text": undefined,
-                }
-              }
-              accessible={true}
-              collapsable={false}
-              focusable={true}
-              onBlur={[Function]}
-              onClick={[Function]}
-              onFocus={[Function]}
-              onResponderGrant={[Function]}
-              onResponderMove={[Function]}
-              onResponderRelease={[Function]}
-              onResponderTerminate={[Function]}
-              onResponderTerminationRequest={[Function]}
-              onStartShouldSetResponder={[Function]}
-              style={
-                {
-                  "alignItems": "center",
-                  "backgroundColor": "transparent",
-                  "borderRadius": 24,
-                  "height": 48,
-                  "justifyContent": "center",
-                  "width": 48,
-                }
-              }
-              testID="thumb-down"
-            >
               <View
-                accessible={false}
-                collapsable={false}
-                importantForAccessibility="no-hide-descendants"
-                style={
-                  [
-                    {
-                      "height": 24,
-                      "width": 24,
-                    },
-                    undefined,
-                  ]
+                accessibilityLabel="Not helpful"
+                accessibilityRole="button"
+                accessibilityState={
+                  {
+                    "busy": undefined,
+                    "checked": undefined,
+                    "disabled": undefined,
+                    "expanded": undefined,
+                    "selected": false,
+                  }
                 }
+                accessibilityValue={
+                  {
+                    "max": undefined,
+                    "min": undefined,
+                    "now": undefined,
+                    "text": undefined,
+                  }
+                }
+                accessible={true}
+                collapsable={false}
+                focusable={true}
+                onBlur={[Function]}
+                onClick={[Function]}
+                onFocus={[Function]}
+                onResponderGrant={[Function]}
+                onResponderMove={[Function]}
+                onResponderRelease={[Function]}
+                onResponderTerminate={[Function]}
+                onResponderTerminationRequest={[Function]}
+                onStartShouldSetResponder={[Function]}
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "transparent",
+                    "borderRadius": 24,
+                    "height": 48,
+                    "justifyContent": "center",
+                    "width": 48,
+                  }
+                }
+                testID="thumb-down"
               >
-                <Text
-                  aria-hidden={true}
+                <View
+                  accessible={false}
+                  collapsable={false}
+                  importantForAccessibility="no-hide-descendants"
                   style={
-                    {
-                      "color": "#C4C2BB",
-                      "fontFamily": "MaterialSymbols_400Regular",
-                      "fontSize": 24,
-                      "lineHeight": 24,
-                    }
+                    [
+                      {
+                        "height": 24,
+                        "width": 24,
+                      },
+                      undefined,
+                    ]
                   }
                 >
-                  
-                </Text>
+                  <Text
+                    aria-hidden={true}
+                    style={
+                      {
+                        "color": "#C4C2BB",
+                        "fontFamily": "MaterialSymbols_400Regular",
+                        "fontSize": 24,
+                        "lineHeight": 24,
+                      }
+                    }
+                  >
+                    
+                  </Text>
+                </View>
               </View>
             </View>
           </View>

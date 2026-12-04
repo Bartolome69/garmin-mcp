@@ -238,7 +238,8 @@ def post_event(body):
 events.clear()
 check("app_opened goes through with its source and whether it's the installed app",
       post_event({"name": "app_opened", "properties": {"source": "chat", "standalone": False, "tool": "create_workout"}}) == 200
-      and ("app_opened", {"account": "b***@example.com", "source": "chat", "standalone": False, "tool": "create_workout"})
+      and ("app_opened", {"account": "b***@example.com", "source": "chat", "standalone": False, "tool": "create_workout",
+                          "platform": "pwa", "lang": "en"})
       in events, str(events))
 events.clear()
 post_event({"name": "pwa_install_prompt_shown", "properties": {"platform": "ios", "trigger": "plan_views", "note": "x"}})

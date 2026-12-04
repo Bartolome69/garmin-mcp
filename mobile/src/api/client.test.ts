@@ -12,6 +12,7 @@ import { localToday } from '../data/today';
 import { migratedNodeDb } from '../db/testing/nodeDb';
 import { kv } from '../db/kv';
 import { ACCESS_KEY, ApiError, accessToken, clientConfig, getJson, NotSignedIn, Offline, postJson, ReconnectNeeded, TimedOut } from './client';
+import { identityHeaders } from './identity';
 import { clearTokens, forgetTokenCache, setTokens } from './tokens';
 import { clearRunnerData, signOut } from './session';
 
@@ -49,6 +50,10 @@ describe('auth', () => {
     expect(h['X-Daash-Layout']).toBe('native');
     // The phone's own date, on every call (the server uses it within a day of its own clock).
     expect(h['X-Daash-Today']).toBe(localToday());
+    // Dec 4: the platform and app version ride on every call, for the server's own counts.
+    expect(h['X-Daash-Platform']).toBe(identityHeaders()['X-Daash-Platform']);
+    expect(['ios', 'android']).toContain(h['X-Daash-Platform']);
+    expect(h['X-Daash-App-Version']).toBe(identityHeaders()['X-Daash-App-Version']);
     expect(calls[0].url).toMatch(/\/app\/api\/v1\/today$/);
   });
   it('no token: NotSignedIn, and nothing is sent', async () => {

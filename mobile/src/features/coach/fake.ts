@@ -17,7 +17,7 @@ import { sampleProposal } from '../sample/proposals';
 import { rawRuns, sampleRunOf } from '../sample/runs';
 import { sampleToday } from '../sample/today';
 import type { SessionType } from '../today/model';
-import { type CoachApi, type SendBody, type ThreadAnswer } from './api';
+import { type CoachApi, type ReplyFeedback, type SendBody, type ThreadAnswer } from './api';
 import type { ServerMessage } from './model';
 import { ERROR_WORDS, type CoachEvent } from './sse';
 
@@ -134,6 +134,8 @@ export class FakeCoach implements CoachApi {
   sent: SendBody[] = [];
   decisions: [string, string][] = [];
   feedbacks: [string, string][] = [];
+  /** What a runner gave for a thumbs-down: [reply id, the chip and/or the words]. Empty when they gave none. */
+  reasons: [string, ReplyFeedback][] = [];
   cleared = 0;
   private failures: Failure[];
   private nextId: number;
@@ -205,8 +207,9 @@ export class FakeCoach implements CoachApi {
     return decision === 'applied' ? { status: 'done', message: 'Sent from the app.' } : { status: 'declined', message: 'Cancelled. Nothing changed.' };
   }
 
-  async feedback(id: string, value: 'up' | 'down') {
+  async feedback(id: string, value: 'up' | 'down', detail?: ReplyFeedback) {
     this.feedbacks.push([id, value]);
+    if (detail && (detail.reason || detail.note)) this.reasons.push([id, detail]);
     const m = this.messages.find((x) => String(x.id) === id);
     if (m) m.feedback = value;
   }

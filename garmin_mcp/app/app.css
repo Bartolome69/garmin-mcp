@@ -1056,3 +1056,11 @@ body.desk[data-screen="chat"] main { padding-bottom: 120px; }
 .share-preview { margin: 0; background: var(--sunken); border-radius: 16px; padding: 12px; }
 .share-preview img { display: block; margin: 0 auto; width: min(100%, 324px, 36vh); width: min(100%, 324px, 36dvh); height: auto;
   aspect-ratio: 4 / 5; border-radius: 10px; background: var(--surface); }
+
+/* Today's standing way into the Coach, and the box under a thumbs-down reply (Dec 5). */
+.coach-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-decoration: none; color: inherit; }
+.coach-card:hover { background: var(--hover); }
+.reason { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; max-width: 520px; }
+.reason textarea { resize: vertical; min-height: 56px; }
+.reason-chips { flex-wrap: wrap; gap: 8px; }
+.reason-chips .pill { flex: 0 0 auto; width: auto; height: 40px; padding: 0 14px; white-space: nowrap; }

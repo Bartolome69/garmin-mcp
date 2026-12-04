@@ -1,12 +1,15 @@
 // Analytics (build prompt, section 11): privacy-respecting, named events only, and
-// never a health value in a payload. The app has no analytics backend wired yet;
-// events go to a sink that a later milestone points at PostHog. Tests swap the sink.
+// never a health value in a payload. Events go to a sink; tests swap it. In the app the
+// sink is serverSink.ts, which sends app_opened and coach_opened (and nothing else) to
+// Daash's own server, which sends them on to PostHog beside the connector's events.
 
-export type EventName = 'share_session' | 'today_share_tapped';
+export type EventName = 'share_session' | 'today_share_tapped' | 'app_opened' | 'coach_opened';
 // share_session: { where: 'session' | 'today' | 'tomorrow', include_targets: boolean }. Not "include_paces":
 // the filter below drops any key with "pace" in it, which is the point of it.
 // today_share_tapped: { where: 'next_run' }. The share icon on Today's next-run card was pressed: nothing else, so we can see whether anyone uses it.
 // Fired when the system share sheet resolved without an error: a cancel resolves like a send, so it counts shares started.
+// app_opened: { source: 'native' }. Once per cold start, and once per return to the foreground after 30 minutes or more away (appOpened.ts).
+// coach_opened: { entry: 'today' | 'plan' | 'run' | 'tab' }. The Coach screen came into view, and where the runner came from.
 
 /** What an event may carry: where it came from and what was chosen. Never a health value. */
 export type EventProps = Record<string, string | number | boolean>;

@@ -1883,6 +1883,8 @@ async def you_payload() -> dict[str, Any]:
         ]),
         ("Account", [
             row("Email", email or (user.email_masked if user else None)),
+            row("Send feedback", "Tell us what's up", action="feedback",
+                sub="About the app, the Coach, a bug or an idea. We read every message."),
             row("Home screen app", "Get a code", action="pair",
                 sub="Signed in here but not on the app on your home screen? Type the code there."),
             row("Sign out", action="signout"),
@@ -2518,13 +2520,17 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
     "pwa_install_prompt_shown": {"platform": _PLATFORMS, "trigger": ("plan_views", "watch_send", "edit", "remind_me")},
     "pwa_install_prompt_result": {"result": ("accepted", "dismissed", "acknowledged"), "platform": _PLATFORMS},
     "pwa_installed": {"platform": _PLATFORMS, "via": ("prompt", "browser", "first_standalone_open")},
-    "app_opened": {"source": ("pwa", "chat", "push", "web", "email"), "standalone": bool,
+    "app_opened": {"source": ("pwa", "chat", "push", "web", "email", "native"), "standalone": bool,
                    "tool": ("get_plan", "create_workout", "schedule_workout", "create_plan", "get_progress",
                             "get_activity_details", "get_session")},
     "push_permission_prompt_shown": {"trigger": ("installed", "remind_me", "you"), "platform": _PLATFORMS},
     "push_permission_result": {"result": ("granted", "denied", "default"), "trigger": ("installed", "remind_me", "you")},
     "push_clicked": {"type": _PUSH_TYPES},
+    # Dec 5: the Coach and app baseline. Where the Coach was opened from, as a known word.
+    "coach_opened": {"entry": ("today", "plan", "run", "tab")},
 }
+# These two also carry where it came from and the person's language (never anything they wrote).
+PLATFORM_EVENTS = ("app_opened", "coach_opened")
 # The screens a view can name: the app's own GET routes.
 APP_SCREENS = {"today", "session", "run", "plan", "crew", "you", "build"}
 
@@ -2545,6 +2551,29 @@ def _layout(request: Request) -> str | None:
     found = request.headers.get("x-daash-layout", "")
     # "native": the iOS and Android app (native.py), which sends it on every request.
     return found if found in ("phone", "desktop", "native") else None
+
+
+def _platform(request: Request) -> str | None:
+    """Where this request came from, for the Coach and app baseline (Dec 5): ios or android from the native
+    app's X-Daash-Platform header, "pwa" for the web app (the PWA, installed or in a browser tab), and
+    nothing for a native build too old to say."""
+    found = request.headers.get("x-daash-platform", "").strip().lower()
+    if found in ("ios", "android"):
+        return found
+    return None if _layout(request) == "native" else "pwa"
+
+
+def _app_version(request: Request) -> str | None:
+    found = request.headers.get("x-daash-app-version", "").strip()
+    return found[:20] if re.fullmatch(r"[0-9A-Za-z.+_-]{1,20}", found) else None
+
+
+def _lang_of_request() -> str | None:
+    """The signed-in person's language (garmin_mcp/language.py), for events: ko or en."""
+    from . import official
+
+    token = official.current()
+    return store.language_of(token) if token and token != "local" else None
 
 
 def _home(request: Request) -> bool | None:
@@ -2804,7 +2833,8 @@ async def api_event(request: Request) -> Response:
                     keep[key] = value
             elif value in allowed:
                 keep[key] = value
-        _track(name, drop_empty({**keep, "layout": _layout(request), "home_screen": _home(request)}))
+        extra = ({"platform": _platform(request), "lang": _lang_of_request()} if name in PLATFORM_EVENTS else {})
+        _track(name, drop_empty({**keep, "layout": _layout(request), "home_screen": _home(request), **extra}))
         return _json({"ok": True})
     if name == "ready":
         # Numbers and a few known words only: what the wait was, and why.
@@ -2823,6 +2853,90 @@ async def api_event(request: Request) -> Response:
     # choice: Back to my chat or New chat; saved: whether a chat was remembered.
     keep = {k: str(v)[:40] for k, v in said.items() if k in _EVENT_KEYS}
     _track(f"app_{name}", drop_empty({**keep, "layout": _layout(request), "home_screen": _home(request)}))
+    return _json({"ok": True})
+
+
+# -- Send feedback (Dec 5) ----------------------------------------------------------------
+# From the You screen, in the PWA and the native app. Kept in the database (encrypted) and emailed to
+# the support inbox; PostHog only hears that it was sent, with its type and platform, never the text.
+
+FEEDBACK_PER_DAY = 5
+FEEDBACK_TEXT_MAX = 2000
+FEEDBACK_SCREEN = re.compile(r"[a-z][a-z0-9_ -]{0,39}")
+
+
+def feedback_email(row: Mapping[str, Any], reply_to: str | None) -> tuple[str, str]:
+    """The email about one piece of feedback: subject and text. Nothing from Garmin goes in it."""
+    when = datetime.fromtimestamp(row["created_at"], ZoneInfo("Europe/London")).strftime("%a %d %b %H:%M")
+    about = "Coach reply (thumbs down)" if row["kind"] == "coach_reply" else row["kind"]
+    reply = (f"Reply to: {reply_to} (they ticked OK to contact me)" if reply_to
+             else "They did not tick OK to contact me: don't write back to them.")
+    return (f"Daash app feedback: {about} ({row.get('platform') or '?'})",
+            f"{row['text']}\n\n--\nType: {about}\nPlatform: {row.get('platform') or '?'}  App version: "
+            f"{row.get('app_version') or '?'}  Screen: {row.get('screen') or '?'}\nLanguage: {row.get('lang') or '?'}  "
+            f"Sent: {when} UK\n{reply}\n")
+
+
+def deliver_feedback(feedback_id: int, contact_email: str | None) -> bool:
+    """Email a kept piece of feedback to support; True if Resend took it. It stays kept either way."""
+    from . import support_mail
+
+    row = store.get_feedback(feedback_id)
+    if row is None:
+        return False
+    token = _feedback_token(row["person"])
+    row = {**row, "lang": store.language_of(token) if token else None}
+    subject, text = feedback_email(row, contact_email if row["contact_ok"] else None)
+    ok = support_mail.send_feedback(subject, text, contact_email if row["contact_ok"] else None)
+    if ok:
+        store.mark_feedback_emailed(feedback_id)
+    return ok
+
+
+def _feedback_token(person: str) -> str | None:
+    from . import official
+
+    return official.current()
+
+
+@mcp.custom_route(API_PREFIX + "feedback", methods=["POST"])
+@_safe
+async def api_feedback(request: Request) -> Response:
+    """Send feedback: {type: app|coach|bug|idea, text, contact_ok, screen, app_version}."""
+    from . import official
+
+    token = official.current()
+    user = store.get_user(token) if token and token != "local" else None
+    if user is None:
+        return _json({"error": "Sign in first."}, 401)
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    body = body if isinstance(body, dict) else {}
+    kind = str(body.get("type") or "")
+    text = str(body.get("text") or "").strip()[:FEEDBACK_TEXT_MAX]
+    if kind not in ("app", "coach", "bug", "idea"):
+        return _json({"error": "Pick what this is about."}, 400)
+    if not text:
+        return _json({"error": "Write a few words first."}, 400)
+    person = user.email_hash or token
+    if store.feedback_sent_since(person, int(time.time()) - 86400) >= FEEDBACK_PER_DAY:
+        return _json({"error": "That's five messages today. Thank you, we'll read them. Try again tomorrow."}, 429)
+    screen = str(body.get("screen") or "").strip().lower()
+    screen = screen if FEEDBACK_SCREEN.fullmatch(screen) else None
+    version = _app_version(request)
+    if version is None and isinstance(body.get("app_version"), str):
+        given = body["app_version"].strip()
+        version = given[:20] if re.fullmatch(r"[0-9A-Za-z.+_-]{1,20}", given) else None
+    platform = _platform(request)
+    contact_ok = body.get("contact_ok") is True
+    saved = store.add_feedback(person, kind, text, contact_ok=contact_ok, platform=platform, app_version=version,
+                               screen=screen)
+    contact = store.email_for(token) if contact_ok else None
+    await asyncio.to_thread(deliver_feedback, saved, contact)
+    _track("feedback_sent", drop_empty({"type": kind, "platform": platform, "lang": _lang_of_request(),
+                                        "contact_ok": contact_ok or None}))
     return _json({"ok": True})
 
 

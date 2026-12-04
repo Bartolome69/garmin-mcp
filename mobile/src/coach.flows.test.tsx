@@ -40,6 +40,7 @@ import YouMemory from './app/(tabs)/you/memory';
 import YouMemoryClear from './app/(tabs)/you/memory-clear';
 import YouMemoryEdit from './app/(tabs)/you/memory-edit';
 import WatchConfirm from './app/watch/confirm';
+import { setAnalyticsSink } from './analytics/analytics';
 import { NotSignedIn } from './api/client';
 import { numbersIn, numbersOfPayload } from './domain/replyGuard';
 import type { CoachApi } from './features/coach/api';
@@ -647,5 +648,79 @@ describe('13. The Coach tab shows only the server’s numbers', () => {
     await screen.findByTestId('coach-reply-2');
     const payload = dataNumbers(fake, []);
     expect([...new Set(coachNumbers(screen.toJSON()).filter((n) => !payload.has(n)))]).toEqual(['47', '91']);
+  });
+});
+
+describe('14. Measuring and feedback (Dec 4)', () => {
+  const seen: [string, Record<string, string | number | boolean>][] = [];
+  const record = () => { seen.length = 0; setAnalyticsSink((e, p) => { seen.push([e, p]); }); };
+
+  it('a thumbs-down reaches the server first, then the runner’s words with the same reply', async () => {
+    const fake = new FakeCoach();
+    await openCoach(fake);
+    await ask('How’s my week?');
+    await fireEvent.press(within(lastReply()).getByTestId('thumb-down'));
+    expect(fake.feedbacks).toEqual([[expect.any(String), 'down']]);
+    await fireEvent.press(screen.getByTestId('reason-chip-wrong'));
+    await fireEvent.changeText(screen.getByTestId('reason-input'), 'It ignored my knee');
+    await fireEvent.press(screen.getByTestId('reason-send'));
+    const id = fake.feedbacks[0][0];
+    expect(fake.feedbacks).toEqual([[id, 'down'], [id, 'down']]);
+    expect(fake.reasons).toEqual([[id, { reason: 'wrong', note: 'It ignored my knee' }]]);
+    expect(within(lastReply()).getByTestId('thumb-down').props.accessibilityState).toEqual({ selected: true });
+  });
+  it('a chip alone, or words alone, is enough, and each reaches the server as its own field', async () => {
+    const fake = new FakeCoach();
+    await openCoach(fake);
+    await ask('How’s my week?');
+    await fireEvent.press(within(lastReply()).getByTestId('thumb-down'));
+    await fireEvent.press(screen.getByTestId('reason-chip-too_long'));
+    await fireEvent.press(screen.getByTestId('reason-send'));
+    const id = fake.feedbacks[0][0];
+    expect(fake.reasons).toEqual([[id, { reason: 'too_long' }]]);
+  });
+  it('a thumbs-up after a thumbs-down closes the box and sends no reason', async () => {
+    const fake = new FakeCoach();
+    await openCoach(fake);
+    await ask('How’s my week?');
+    await fireEvent.press(within(lastReply()).getByTestId('thumb-down'));
+    await fireEvent.press(screen.getByTestId('reason-chip-wrong'));
+    await fireEvent.press(within(lastReply()).getByTestId('thumb-up'));
+    expect(screen.queryByTestId('reason-chips')).toBeNull();
+    expect(fake.reasons).toEqual([]);
+    expect(fake.feedbacks.map(([, v]) => v)).toEqual(['down', 'up']);
+  });
+  it('Skip sends no words', async () => {
+    const fake = new FakeCoach();
+    await openCoach(fake);
+    await ask('How’s my week?');
+    await fireEvent.press(within(lastReply()).getByTestId('thumb-down'));
+    await fireEvent.press(screen.getByTestId('reason-skip'));
+    expect(fake.reasons).toEqual([]);
+  });
+  it('coach_opened from the tab says tab, and carries nothing else', async () => {
+    record();
+    await openCoach(new FakeCoach());
+    expect(seen.filter(([e]) => e === 'coach_opened')).toEqual([['coach_opened', { entry: 'tab' }]]);
+    setAnalyticsSink(null);
+  });
+  it('coach_opened from Today’s Ask the coach says today; the question is never in it', async () => {
+    record();
+    await renderRouter(app(new FakeCoach()), { initialUrl: '/today' });
+    await fireEvent.press(await screen.findByTestId('today-ask-coach'));
+    await screen.findByTestId('coach');
+    expect(seen.filter(([e]) => e === 'coach_opened')).toEqual([['coach_opened', { entry: 'today' }]]);
+    expect(JSON.stringify(seen)).not.toMatch(/tempo|session|HRV/i);
+    setAnalyticsSink(null);
+  });
+  it('coach_opened from a run says run', async () => {
+    record();
+    await renderRouter(app(new FakeCoach()), { initialUrl: '/plan' });
+    await screen.findByTestId('week-title');
+    await act(async () => { router.push({ pathname: '/plan/run/[id]', params: { id: '2026-11-25-intervals' } }); });
+    await fireEvent.press(within(await screen.findByTestId('coach-ask')).getByTestId('button-Ask the coach about this run'));
+    await screen.findByTestId('coach');
+    expect(seen.filter(([e]) => e === 'coach_opened')).toEqual([['coach_opened', { entry: 'run' }]]);
+    setAnalyticsSink(null);
   });
 });

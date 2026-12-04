@@ -15,7 +15,7 @@ export default function ReadinessReasons() {
     <ReadinessSheet signal={s} coach={flags.coach_enabled} readiness={data.readiness} onDone={() => router.back()}
       onAskWhy={() => {
         router.back();
-        router.push({ pathname: '/coach', params: { about: 'readiness', date: data.date, label: data.readiness.word ?? '' } });
+        router.push({ pathname: '/coach', params: { about: 'readiness', date: data.date, label: data.readiness.word ?? '', entry: 'today' } });
       }} />
   );
 }

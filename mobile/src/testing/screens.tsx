@@ -192,6 +192,7 @@ export const SCREENS: ScreenCase[] = [
   { name: 'What Daash can see', route: '(tabs)/you/see', url: '/you/see', id: 'see-sheet', sheet: true },
   { name: 'Trouble connecting', route: '(tabs)/you/trouble', url: '/you/trouble', id: 'trouble-sheet', sheet: true },
   { name: 'Request a device', route: '(tabs)/you/request', url: '/you/request', id: 'request-sheet', sheet: true },
+  { name: 'Send feedback', route: '(tabs)/you/feedback', url: '/you/feedback', id: 'feedback-sheet', sheet: true },
   { name: 'Widgets setup', route: '(tabs)/you/widgets', url: '/you/widgets', id: 'widgets' },
   { name: 'Activities', route: '(tabs)/you/activities', url: '/you/activities', id: 'activities' },
   { name: 'Post-run (You)', route: '(tabs)/you/run/[id]', url: `/you/run/${SAMPLE_IDS.runTue}`, id: 'run', primary: 'accent', primaryWithCoach: true },

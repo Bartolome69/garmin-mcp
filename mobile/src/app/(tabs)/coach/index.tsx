@@ -1,6 +1,7 @@
 import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
+import { track } from '../../../analytics/analytics';
 import { validate } from '../../../domain/workout';
 
 import { useCoach } from '../../../features/coach/CoachProvider';
@@ -30,8 +31,18 @@ export default function CoachScreen() {
   const watch = useWatch();
   const router = useRouter();
   const focused = useIsFocused();
-  const params = useLocalSearchParams<{ about?: string; run?: string; session?: string; label?: string; draft?: string }>();
+  const params = useLocalSearchParams<{ about?: string; run?: string; session?: string; label?: string; draft?: string; entry?: string }>();
   const resolving = useRef(new Set<string>());
+
+  // coach_opened (Dec 4): the Coach came into view, once per visit. `entry` says which screen's Ask the
+  // coach brought the runner here; none means the tab bar. Counted with a known word only, never what
+  // was asked, and the param is cleared so the next visit from the tab isn't counted as that screen.
+  useEffect(() => {
+    if (!focused || !flags.coach_enabled) return;
+    const entry = params.entry === 'today' || params.entry === 'plan' || params.entry === 'run' ? params.entry : 'tab';
+    track('coach_opened', { entry });
+    if (params.entry) router.setParams({ entry: undefined as unknown as string });
+  }, [focused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opened from Today, a run or a session: the next question carries that tag.
   const paramKey = [params.about, params.run, params.session, params.label].join('|');
@@ -114,7 +125,7 @@ export default function CoachScreen() {
             if (q) coach.send(q.text, { context: q.context ?? null });
           },
           removeContext: () => coach.setContext(null),
-          feedback: (id, v) => { coach.feedback(id, v); },
+          feedback: (id, v, detail) => { coach.feedback(id, v, detail); },
           review: (m) => { review(m); },
           decline: (id) => { coach.decline(id); },
           inPlan: (m) => router.push(inPlanFor(m.tool).href),

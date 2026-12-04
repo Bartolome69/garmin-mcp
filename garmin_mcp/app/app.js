@@ -428,8 +428,17 @@ function stillAsked(sent, asked) {
 
 const screenName = () => (location.hash.replace(/^#\/?/, "").split(/[/?]/)[0]) || "today";
 
+// Where the Coach was opened from, for coach_opened (Dec 5): one of today, plan, run, tab. Set by the
+// tap that opens it; "tab" when nothing did. Only the word is sent, never what's typed.
+let COACH_ENTRY = "tab";
+let coachOpen = false;
+const coachEntryFor = (where) => (where === "today" ? "today"
+  : /^(plan|block|week|build|plan_chat|plan-chat)/.test(where || "") ? "plan"
+  : /^(run|session)/.test(where || "") ? "run" : "tab");
+
 function askCoach(text, context, where) {
   track("ask_coach_clicked", { where });
+  COACH_ENTRY = coachEntryFor(where);
   CS.draft = text;
   CS.ask = { where, context: context || null, text };
   CS.focus = true;
@@ -437,6 +446,8 @@ function askCoach(text, context, where) {
 }
 
 document.addEventListener("click", (e) => {
+  const entry = e.target.closest && e.target.closest("[data-coach-entry]");
+  if (entry) COACH_ENTRY = entry.dataset.coachEntry;
   const b = e.target.closest && e.target.closest("[data-coach]");
   if (!b || !CHAT) return;
   e.preventDefault();
@@ -633,6 +644,7 @@ function tabList() {
 }
 
 function tabs(current) {
+  if (current !== "chat") coachOpen = false;
   if (desktop()) {
     $("tabs").hidden = true;
     return topbar(current);
@@ -734,9 +746,17 @@ function todayParts(d) {
   return p;
 }
 
+// A standing way into the Coach on Today (Dec 5), for everyone who has it, whatever the day holds.
+function coachCard() {
+  if (!CHAT) return "";
+  return `<a class="card pad coach-card" href="#/chat" data-coach-entry="today"><span class="stack-tight">
+    <span class="strong">Ask the coach</span><span class="meta">About today's session, your week, or how a run went.</span></span>
+    ${ICON.right(16, "var(--muted)")}</a>`;
+}
+
 function todayView(d) {
   const p = todayParts(d);
-  return [p.head, `<div id="race-slot" hidden></div>`, p.done, p.next, nudge(), p.crew, p.ready, p.week].filter(Boolean).join("");
+  return [p.head, `<div id="race-slot" hidden></div>`, p.done, p.next, coachCard(), nudge(), p.crew, p.ready, p.week].filter(Boolean).join("");
 }
 
 // Desktop: three weeks as a calendar, the phone's cards on the right.
@@ -764,7 +784,7 @@ function calendarView(d) {
 function todayDesk(d) {
   const p = todayParts(d);
   return `<div class="desk-today"><div class="desk-main">${d.empty ? p.head + p.next : calendarView(d)}</div>
-    <aside class="desk-side">${[`<div id="race-slot" hidden></div>`, p.done, d.empty ? "" : p.next, p.ready, p.crew, p.verdict].filter(Boolean).join("")}</aside></div>`;
+    <aside class="desk-side">${[`<div id="race-slot" hidden></div>`, p.done, d.empty ? "" : p.next, coachCard(), p.ready, p.crew, p.verdict].filter(Boolean).join("")}</aside></div>`;
 }
 
 // Drag a session's chip to another day: the same move as the Move button.
@@ -2932,6 +2952,49 @@ function deleteSheet() {
 }
 
 // Sign out asks first (Nov 13): one tap on a row was enough to land on the sign-in screen.
+// Send feedback (Dec 5): what it's about, a few words, and whether we may write back. The server keeps it,
+// emails it to support, and adds the app version and the screen from here: nothing from Garmin goes with it.
+// What a thumbs-down can say was wrong (Dec 5): sent as these words, with an optional note.
+const REPLY_REASONS = [["wrong", "Wrong"], ["too_generic", "Too generic"], ["too_long", "Too long"], ["didnt_answer", "Didn't answer"]];
+const FEEDBACK_TYPES = [["app", "App"], ["coach", "Coach"], ["bug", "Bug"], ["idea", "Idea"]];
+function feedbackSheet() {
+  const screen = screenName();
+  sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Send feedback</span>
+      <span class="meta" style="line-height:1.5">We read every message. We attach the app version and the screen you're on, and nothing from Garmin.</span></div>
+    <div class="pills" role="group" aria-label="What is it about?">${FEEDBACK_TYPES.map(([v, l]) =>
+      `<button type="button" class="pill ${v === "app" ? "red" : ""}" data-fb-type="${v}" aria-pressed="${v === "app"}">${l}</button>`).join("")}</div>
+    <label class="field-label" for="fb-text">What's on your mind?</label>
+    <textarea id="fb-text" class="field" rows="5" maxlength="2000"></textarea>
+    <label class="check" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="fb-contact"><span>OK to contact me about this</span></label>
+    <div class="pills"><button type="button" class="pill" data-close>Cancel</button><button type="button" class="pill red" id="fb-send" disabled>Send</button></div>
+    <span class="meta" id="fb-msg" role="status"></span>`, (holder, close) => {
+    let type = "app";
+    const text = $("fb-text"), send = $("fb-send");
+    holder.querySelectorAll("[data-fb-type]").forEach((b) => {
+      b.onclick = () => {
+        type = b.dataset.fbType;
+        holder.querySelectorAll("[data-fb-type]").forEach((x) => { const on = x === b; x.classList.toggle("red", on); x.setAttribute("aria-pressed", String(on)); });
+      };
+    });
+    text.oninput = () => { send.disabled = !text.value.trim(); };
+    text.focus();
+    send.onclick = async () => {
+      send.disabled = true; $("fb-msg").textContent = "";
+      try {
+        await api("feedback", { method: "POST", body: JSON.stringify({ type, text: text.value.trim(), contact_ok: $("fb-contact").checked,
+          screen, app_version: (BUILD || "web").slice(0, 20) }) });
+        holder.querySelector(".sheet").innerHTML = `<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Thank you</span>
+          <span class="meta" style="line-height:1.5">We've got it, and we'll read it.</span></div><div class="pills"><button type="button" class="pill red" data-close>Close</button></div>`;
+        holder.querySelectorAll("[data-close]").forEach((b) => { b.onclick = close; });
+        const done = holder.querySelector("button"); if (done) done.focus();
+      } catch (err) {
+        if (err instanceof SignedOut) { close(); return route(); }
+        send.disabled = false; $("fb-msg").textContent = err.message;
+      }
+    };
+  });
+}
+
 // A code to type into the home-screen app (Dec 4): on an iPhone it keeps its own
 // sign-in, apart from Safari's, and a link opened from a chat can't reach it.
 function pairSheet() {
@@ -2979,6 +3042,7 @@ async function showYou() {
             toast(store.get(OPENS) === "web" ? "Ask Claude opens in the browser." : "Ask Claude opens the Claude app, or the browser without it.");
             return showYou();
           }
+          if (b.dataset.you === "feedback") return feedbackSheet();
           if (b.dataset.you === "pair") return pairSheet();
           if (b.dataset.you === "push") {
             if (PWA && !pushIsOn()) return pushAsk("you");
@@ -4464,6 +4528,7 @@ const CS = { loaded: false, messages: [], starters: [], busy: false, error: null
 async function showChat() {
   document.body.dataset.screen = "chat";
   tabs("chat");
+  if (!coachOpen) { coachOpen = true; track("coach_opened", { entry: COACH_ENTRY }); COACH_ENTRY = "tab"; }
   base = "chat";
   if (!CS.loaded) loading(); else drawChat();
   if (CS.busy) return;
@@ -4506,7 +4571,14 @@ function chatMessage(m) {
   const thumbs = typeof m.id === "number" && !m.local && m.status !== "streaming"
     ? `<div class="msg-tools"><button type="button" class="thumb" data-fb="up" data-id="${m.id}" ${rated("up")} aria-label="Helpful">${svg('<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>', 15)}</button>
        <button type="button" class="thumb" data-fb="down" data-id="${m.id}" ${rated("down")} aria-label="Not helpful">${svg('<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>', 15)}</button></div>` : "";
-  return `<div class="msg ai">${chatText(m.text)}${m.status === "partial" ? '<span class="meta">(cut off)</span>' : ""}${m.status === "streaming" && m.label ? `<span class="meta">${esc(m.label)}…</span>` : ""}${thumbs}</div>`;
+  const reason = m.reasonOpen ? `<form class="reason" data-reason="${m.id}"><span class="meta" id="reason-h-${m.id}">What was wrong? (optional)</span>
+      <div class="pills reason-chips" role="group" aria-labelledby="reason-h-${m.id}">${REPLY_REASONS.map(([v, l]) =>
+        `<button type="button" class="pill ${m.reasonCode === v ? "red" : ""}" data-reason-code="${v}" data-id="${m.id}" aria-pressed="${m.reasonCode === v}">${l}</button>`).join("")}</div>
+      <label class="meta" for="reason-${m.id}">Anything to add?</label>
+      <textarea id="reason-${m.id}" class="field" rows="2" maxlength="1000" data-reason-text="${m.id}">${esc(m.reasonDraft || "")}</textarea>
+      <div class="pills"><button type="button" class="pill" data-reason-skip="${m.id}">Skip</button><button type="submit" class="pill red">Send</button></div></form>`
+    : m.reasonSent ? `<span class="meta">Thanks, that helps.</span>` : "";
+  return `<div class="msg ai">${chatText(m.text)}${m.status === "partial" ? '<span class="meta">(cut off)</span>' : ""}${m.status === "streaming" && m.label ? `<span class="meta">${esc(m.label)}…</span>` : ""}${thumbs}${reason}</div>`;
 }
 
 function chatLog() {
@@ -4523,7 +4595,7 @@ function drawChat() {
   document.body.dataset.screen = "chat";
   const typing = document.activeElement && document.activeElement.id === "chat-input";
   $("screen").innerHTML = `<div class="chat-wrap">
-    <header class="section-head" style="align-items:center"><div class="stack-tight"><span class="kicker">Pilot · only you can see this</span><h1 class="headline">Coach</h1></div>
+    <header class="section-head" style="align-items:center"><div class="stack-tight"><span class="kicker">Your training, in plain words</span><h1 class="headline">Coach</h1></div>
       <button type="button" class="pill" id="chat-new" style="height:36px;font-size:13.5px" ${CS.busy ? "disabled" : ""}>New conversation</button></header>
     <div class="chat-log" id="chat-log">${chatLog()}</div>
     <form class="chat-bar" id="chat-form" autocomplete="off"><div class="chat-bar-in">
@@ -4552,6 +4624,8 @@ function drawChat() {
   };
   $("chat-new").onclick = chatNew;
   $("chat-log").onclick = chatClick;
+  $("chat-log").oninput = chatReasonInput;
+  $("chat-log").onsubmit = chatReasonSubmit;
   // What was in the box, or Ask the coach's question: there to edit, not sent.
   if (CS.draft) { input.value = CS.draft; grow(); }
   if (CS.loaded && (CS.focus || typing)) {
@@ -4644,6 +4718,39 @@ function chatClick(e) {
   if (b.dataset.act === "retry" && CS.last) return chatSend(CS.last.text, CS.last.starter, CS.last.ask);
   if (b.dataset.act === "confirm" || b.dataset.act === "decline") return chatAction(Number(b.dataset.id), b.dataset.act);
   if (b.dataset.fb) return chatFeedback(Number(b.dataset.id), b.dataset.fb);
+  if (b.dataset.reasonCode) {
+    const m = CS.messages.find((x) => x.id === Number(b.dataset.id));
+    if (m) { m.reasonCode = m.reasonCode === b.dataset.reasonCode ? "" : b.dataset.reasonCode; drawLog(); }
+    return;
+  }
+  if (b.dataset.reasonSkip) {
+    const m = CS.messages.find((x) => x.id === Number(b.dataset.reasonSkip));
+    if (m) { m.reasonOpen = false; m.reasonDraft = ""; m.reasonCode = ""; drawLog(); }
+  }
+}
+
+// What was wrong with a thumbs-down reply, typed in the box under it. Kept as a draft while the log redraws.
+function chatReasonInput(e) {
+  const t = e.target.closest && e.target.closest("[data-reason-text]");
+  if (!t) return;
+  const m = CS.messages.find((x) => x.id === Number(t.dataset.reasonText));
+  if (m) m.reasonDraft = t.value;
+}
+async function chatReasonSubmit(e) {
+  const f = e.target.closest && e.target.closest("form[data-reason]");
+  if (!f) return;
+  e.preventDefault();
+  const id = Number(f.dataset.reason);
+  const m = CS.messages.find((x) => x.id === id);
+  if (!m) return;
+  const note = (m.reasonDraft || f.querySelector("textarea").value || "").trim();
+  const code = m.reasonCode || "";
+  if (!note && !code) { m.reasonOpen = false; drawLog(); return; }
+  try {
+    await api("chat/feedback", { method: "POST", body: JSON.stringify({ id, value: "down", ...(code ? { reason: code } : {}), ...(note ? { note } : {}) }), read: true });
+    m.reasonOpen = false; m.reasonSent = true; m.reasonDraft = ""; m.reasonCode = "";
+    drawLog();
+  } catch (err) { if (err instanceof SignedOut) return route(); toast(err.message); }
 }
 
 async function chatPost(path, body, retry = true) {
@@ -4757,8 +4864,13 @@ async function chatFeedback(id, value) {
   const before = m.feedback;
   m.feedback = value;
   drawLog();
-  try { await api("chat/feedback", { method: "POST", body: JSON.stringify({ id, value }), read: true }); }
-  catch (e) { if (e instanceof SignedOut) return route(); m.feedback = before; drawLog(); toast(e.message); }
+  try {
+    await api("chat/feedback", { method: "POST", body: JSON.stringify({ id, value }), read: true });
+    // A thumbs-down asks, once and lightly, what was wrong; a thumbs-up closes the box.
+    m.reasonOpen = value === "down" && before !== "down"; m.reasonSent = false;
+    if (m.reasonOpen) { m.reasonDraft = ""; m.reasonCode = ""; }
+    drawLog();
+  } catch (e) { if (e instanceof SignedOut) return route(); m.feedback = before; drawLog(); toast(e.message); }
 }
 
 async function chatNew() {
