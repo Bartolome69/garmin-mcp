@@ -262,6 +262,35 @@ check("a volume past 70% emails once, saying what to do", len(emails) == 1 and "
 check("the heartbeat carries how full it is", beat.get("disk_used_pct") == 82.0 and beat.get("disk_free_mb") == 180, str(beat))
 memwatch.disk_figures = real_disk
 
+print("\nthe database write check")
+emails.clear()
+hosted._WRITES = memwatch.WriteWatch(warn_every=7200)
+real_probe = hosted.store.write_probe
+hosted.store.write_probe = lambda: False
+beat1 = hosted.vitals_once(now=9000, figures={"rss_mb": 300})
+check("one failed write: no email yet", not any("cannot write" in e[0] for e in emails))
+beat2 = hosted.vitals_once(now=9060, figures={"rss_mb": 300})
+hosted.vitals_once(now=9120, figures={"rss_mb": 300})
+check("two in a row: one email, not repeated each minute",
+      sum("cannot write" in e[0] for e in emails) == 1 and "fly volumes extend" in [e for e in emails if "cannot write" in e[0]][0][1], str(emails))
+check("the heartbeat says the write failed", beat2.get("db_write_ok") is False, str(beat2))
+hosted.store.write_probe = real_probe
+beat3 = hosted.vitals_once(now=9180, figures={"rss_mb": 300})
+check("and ok again once it can", beat3.get("db_write_ok") is True)
+w = memwatch.WriteWatch(warn_every=7200)
+check("a failure after a success starts counting again; 2 hours between emails",
+      [w.should_warn(ok, t) for ok, t in [(False, 0), (True, 60), (False, 120), (False, 180), (False, 240), (False, 7381)]]
+      == [False, False, False, True, False, True])
+from starlette.testclient import TestClient  # noqa: E402
+client_deep = TestClient(hosted.mcp.streamable_http_app())
+r_ok = client_deep.get("/health/deep")
+hosted.store.write_probe = lambda: False
+r_bad = client_deep.get("/health/deep")
+hosted.store.write_probe = real_probe
+check("/health/deep is 200 when the database takes a write and 503 when it can't; /health stays ok",
+      r_ok.status_code == 200 and r_bad.status_code == 503 and client_deep.get("/health").status_code == 200,
+      f"{r_ok.status_code} {r_bad.status_code}")
+
 print()
 if failures:
     print(f"{len(failures)} check(s) failed: {', '.join(failures)}")

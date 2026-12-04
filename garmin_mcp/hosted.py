@@ -5473,6 +5473,18 @@ async def health(request: Request) -> Response:
     return HTMLResponse("ok")
 
 
+@mcp.custom_route("/health/deep", methods=["GET"])
+async def health_deep(request: Request) -> Response:
+    """For an outside uptime monitor: ok only if the database takes a write.
+
+    /health stays as it is: it answers for the watchdog, and a full disk is not
+    something a restart fixes, so the watchdog must not act on this one.
+    """
+    ok = await anyio.to_thread.run_sync(store.write_probe)
+    return Response("ok" if ok else "database cannot write", status_code=200 if ok else 503, media_type="text/plain",
+                    headers={"Cache-Control": "no-store"})
+
+
 # A crew's own page: its week for anyone with the link the crew's starter
 # turned on. The same card the chat draws, run as a page of its own, with the
 # week written into it so it shows at once. Kept out of search engines,
@@ -6443,6 +6455,17 @@ def disk_alert(at: float, figures: Mapping[str, Any]) -> tuple[str, str]:
             f"every 12 hours while the volume stays above {memwatch.DISK_WARN_PCT:.0f}%.\n")
 
 
+def write_alert(at: float) -> tuple[str, str]:
+    """The email about the database refusing writes: subject and text, nothing about anyone."""
+    when = datetime.fromtimestamp(at, ZoneInfo("Europe/London")).strftime("%a %d %b %H:%M")
+    return (f"Daash cannot write to its database ({when})",
+            f"At {when} (UK time) two checks in a row, a minute apart, could not write one small row to the "
+            "database. Sign-ins, tool calls and the app are probably failing for everyone. The usual cause is a "
+            "full disk: run `fly volumes list` and `fly volumes extend` (no restart needed). On 4 Dec this went "
+            "unseen for over an hour. This email may arrive late if the disk is what stopped mail from being "
+            "counted. It repeats every 2 hours.\n")
+
+
 def _send_noted_restart() -> None:
     """On start: the email about a watchdog restart that couldn't go before the exit."""
     try:
@@ -6575,6 +6598,7 @@ def heartbeat_once(figures: Mapping[str, Any] | None = None) -> dict[str, Any]:
         "free_mb": figures.get("machine_available_mb"),
         "garmin_clients_live": live_clients(),
         "cache_entries": garmin_cache.stats().get("rows"),
+        "db_write_ok": figures.get("db_write_ok"),
         "disk_used_pct": figures.get("disk_used_pct"),
         "disk_free_mb": figures.get("disk_free_mb"),
         "cpu_pct_1m": cpu,
@@ -6608,6 +6632,7 @@ def next_beat_in(now: float | None = None) -> float:
 
 _WATCH = memwatch.Watch()
 _DISK = memwatch.DiskWatch()
+_WRITES = memwatch.WriteWatch()
 _LATENCY = memwatch.LatencyWatch()
 _GUARD_TRIPPED = threading.Event()
 
@@ -6630,6 +6655,11 @@ def vitals_once(now: float | None = None, figures: Mapping[str, Any] | None = No
         with contextlib.suppress(Exception):
             support_mail.send_alert(*disk_alert(now, disk))
     figures = {**figures, **disk}
+    wrote = store.write_probe()
+    if _WRITES.should_warn(wrote, now):
+        with contextlib.suppress(Exception):
+            support_mail.send_alert(*write_alert(now))
+    figures["db_write_ok"] = wrote
     with contextlib.suppress(Exception):
         top = _WATCH.profile(rss, now)
         if top:
