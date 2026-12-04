@@ -11,7 +11,7 @@
 //   - Today (mid-plan, and the day before week 1): the readiness card, the Coach line and the
 //     week strip;
 //   - onboarding's result (the import) and the plan reveal;
-//   - the send toast, the one the Make it easier send ends on.
+//   - the send toast, the one the Make it easier send ends on (Not feeling 100%, then Tired).
 //
 // On every screen: no word is broken across lines (a word wider than its box), nothing is
 // clipped or cut to one line with an ellipsis or a line clamp, and nothing ends outside the
@@ -122,12 +122,13 @@ async function toReveal(page, base) {
   await page.waitForSelector(pick('ob-reveal'), { timeout: 20000 });
 }
 
-/** Today, Not feeling 100%, Make it easier, the watch confirm, Confirm and send: the toast the send ends on. */
+/** Today, Not feeling 100%, Tired, Make it easier, the watch confirm, Confirm and send: the toast the send ends on. */
 async function toToast(page, base) {
   await page.goto(`${base}/today`);
   await page.waitForSelector(pick('week'), { timeout: 20000 });
   await tapId(page, 'button-Not feeling 100%');
-  await tapId(page, 'button-Make it easier');
+  await tapId(page, 'feeling-tired');
+  await tapId(page, 'feeling-choice-easier');
   await tapId(page, 'button-Review watch changes');
   await tapStarting(page, 'button-Confirm and send');
   await page.waitForSelector(pick('send-toast'), { timeout: 30000 });
