@@ -17,6 +17,13 @@ jobs:
     steps:
       - uses: superfly/flyctl-actions/setup-flyctl@master
 
+      - name: Database size (read-only, no row contents)
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          echo aW1wb3J0IG9zLCBzcWxpdGUzLCBnbG9iCnAgPSBvcy5lbnZpcm9uLmdldCgiR0FSTUlOX01DUF9EQiIpIG9yICIvZGF0YS9nYXJtaW4uc3FsaXRlMyIKcHJpbnQoImVudiIsIHApCmZvciBkIGluIHtvcy5wYXRoLmRpcm5hbWUocCksICIvZGF0YSJ9OgogICAgZm9yIGYgaW4gc29ydGVkKGdsb2IuZ2xvYihkICsgIi8qIikpOgogICAgICAgIHRyeTogcHJpbnQoZiwgcm91bmQob3MucGF0aC5nZXRzaXplKGYpIC8gMWU2LCAxKSwgIk1CIikKICAgICAgICBleGNlcHQgT1NFcnJvcjogcGFzcwpjID0gc3FsaXRlMy5jb25uZWN0KCJmaWxlOiVzP21vZGU9cm8iICUgcCwgdXJpPVRydWUpCnRyeToKICAgIHJvd3MgPSBjLmV4ZWN1dGUoInNlbGVjdCBuYW1lLCBzdW0ocGdzaXplKSwgY291bnQoKikgZnJvbSBkYnN0YXQgZ3JvdXAgYnkgbmFtZSBvcmRlciBieSAyIGRlc2MgbGltaXQgMTUiKS5mZXRjaGFsbCgpCiAgICBmb3IgbiwgYiwgcGcgaW4gcm93czogcHJpbnQoImRic3RhdCIsIG4sIHJvdW5kKGIgLyAxZTYsIDEpLCAiTUIiKQpleGNlcHQgRXhjZXB0aW9uIGFzIGU6CiAgICBwcmludCgibm8gZGJzdGF0IiwgZSkKICAgIGZvciAodCwpIGluIGMuZXhlY3V0ZSgic2VsZWN0IG5hbWUgZnJvbSBzcWxpdGVfbWFzdGVyIHdoZXJlIHR5cGU9J3RhYmxlJyIpLmZldGNoYWxsKCk6CiAgICAgICAgcHJpbnQoInJvd3MiLCB0LCBjLmV4ZWN1dGUoJ3NlbGVjdCBjb3VudCgqKSBmcm9tICIlcyInICUgdCkuZmV0Y2hvbmUoKVswXSkKcHJpbnQoInBhZ2VzIiwgYy5leGVjdXRlKCJwcmFnbWEgcGFnZV9jb3VudCIpLmZldGNob25lKCksICJmcmVlIiwgYy5leGVjdXRlKCJwcmFnbWEgZnJlZWxpc3RfY291bnQiKS5mZXRjaG9uZSgpKQo= > /tmp/q.b64
+          flyctl ssh console --app "$FLY_APP" -C "sh -c 'echo $(cat /tmp/q.b64) | base64 -d > /tmp/dbsize.py && python3 /tmp/dbsize.py'" || true
+
       - name: Machine size
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
