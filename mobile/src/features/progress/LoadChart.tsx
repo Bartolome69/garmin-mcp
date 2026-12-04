@@ -57,14 +57,15 @@ export function LoadChart({ l }: { l: LoadVM }) {
   );
 }
 
+function Item({ mark, word }: { mark: ReactNode; word: string }) {
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{mark}<Text variant="t12" tone="text2">{word}</Text></View>;
+}
+
 export function LoadLegend({ l }: { l: LoadVM }) {
   const { colors, derived } = useTheme();
   const box = { width: 10, height: 10, borderRadius: 2 };
   const planned = l.weeks.some((w) => w.state === 'planned' && w.load > 0);
   const current = l.weeks.some((w) => w.state === 'current' && w.load > 0);
-  const Item = ({ mark, word }: { mark: ReactNode; word: string }) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{mark}<Text variant="t12" tone="text2">{word}</Text></View>
-  );
   return (
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 }}>
       <Item mark={<View style={[box, { backgroundColor: colors.text }]} />} word="Run" />
