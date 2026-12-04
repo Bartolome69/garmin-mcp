@@ -70,6 +70,19 @@ const last = peaks.length - 1;
 /** The persona's replies, chosen by what's asked. */
 export function scriptFor(body: SendBody, found: Efforts = defaultEfforts()): Script {
   const t = body.text.toLowerCase();
+  // Asked to keep something, or about a target: that, whatever the question was opened from.
+  if (/\b(remember|keep in mind|save that)\b/.test(t)) {
+    const line = 'Half marathon pace agreed: 4:00 to 4:05 per km';
+    return { tools: [],
+      text: 'That’s worth keeping for every answer. I’ve proposed saving it to what I know about you; it waits for your Save.',
+      pending: { tool: 'update_coach_notes', text: `Save to what the coach knows: “${line}”` } };
+  }
+  if (/\btarget\b/.test(t)) {
+    const race = sampleRace(localToday());
+    return { tools: [['get_plan', 'Reading your plan']],
+      text: `Your recent tempo runs back a faster finish than the plan’s ${race.target}. I’ve proposed 3:10 to 3:15 as your target; it waits for your Save.`,
+      pending: { tool: 'set_race_target', text: `Set your target for ${race.name} (${shortDate(race.date)}) to 3:10 to 3:15. It replaces ${race.target}.` } };
+  }
   if (body.context?.kind === 'run' || /\brep\b|wednesday|run club/.test(t)) {
     return { tools: [['get_activity_details', 'Looking at the run']],
       text: `Rep pace averaged 4:01. Your peak heart rate on ${reps[last].label.toLowerCase()} was ${peaks[last]}, ${peaks[last] - peaks[last - 1]} bpm above ${reps[last - 1].label.toLowerCase()}.` };
@@ -90,18 +103,6 @@ export function scriptFor(body: SendBody, found: Efforts = defaultEfforts()): Sc
     return { tools: [['get_plan', 'Reading your plan']],
       text: 'Threshold is the next step in your block, so I’ve built 3 × 2 km at threshold with 2 min jog between. Review the steps, change anything, then send it or leave it.',
       pending: { tool: 'create_workout', text: `Add ${workout.name} to your plan.`, workout, date: addDays(localToday(), 1) } };
-  }
-  if (/\b(remember|keep in mind|save that)\b/.test(t)) {
-    const line = 'Half marathon pace agreed: 4:00 to 4:05 per km';
-    return { tools: [],
-      text: 'That’s worth keeping for every answer. I’ve proposed saving it to what I know about you; it waits for your Save.',
-      pending: { tool: 'update_coach_notes', text: `Save to what the coach knows: “${line}”` } };
-  }
-  if (/\btarget\b/.test(t)) {
-    const race = sampleRace(localToday());
-    return { tools: [['get_plan', 'Reading your plan']],
-      text: `Your recent tempo runs back a faster finish than the plan’s ${race.target}. I’ve proposed 3:10 to 3:15 as your target; it waits for your Save.`,
-      pending: { tool: 'set_race_target', text: `Set your target for ${race.name} (${shortDate(race.date)}) to 3:10 to 3:15. It replaces ${race.target}.` } };
   }
   if (/travel/.test(t)) {
     const days = travelWords(localToday());
