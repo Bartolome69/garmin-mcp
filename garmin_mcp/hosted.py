@@ -6435,6 +6435,18 @@ def memory_alert(at: float, figures: Mapping[str, Any], sessions: int) -> tuple[
             "memory_profile events (from 600 MB, every 30 minutes) name the code where it grew.\n")
 
 
+def disk_alert(at: float, figures: Mapping[str, Any]) -> tuple[str, str]:
+    """The email about the data volume filling up: subject and text, nothing about anyone."""
+    when = datetime.fromtimestamp(at, ZoneInfo("Europe/London")).strftime("%a %d %b %H:%M")
+    return (f"Daash disk is {figures.get('disk_used_pct'):.0f}% full ({when})",
+            f"At {when} (UK time) the data volume was {figures.get('disk_used_pct')}% full: "
+            f"{figures.get('disk_free_mb')} MB free of {figures.get('disk_total_mb')} MB. When it reaches "
+            "100% every write fails (sign-ins, tool calls, the app) until space is made; on 4 Dec that "
+            "went unseen for over an hour. Extend it with `fly volumes extend` (no restart needed) and "
+            f"look at what grew: the Garmin cache is capped, the official summaries are not. This repeats "
+            f"every 12 hours while the volume stays above {memwatch.DISK_WARN_PCT:.0f}%.\n")
+
+
 def _send_noted_restart() -> None:
     """On start: the email about a watchdog restart that couldn't go before the exit."""
     try:
@@ -6567,6 +6579,8 @@ def heartbeat_once(figures: Mapping[str, Any] | None = None) -> dict[str, Any]:
         "free_mb": figures.get("machine_available_mb"),
         "garmin_clients_live": live_clients(),
         "cache_entries": garmin_cache.stats().get("rows"),
+        "disk_used_pct": figures.get("disk_used_pct"),
+        "disk_free_mb": figures.get("disk_free_mb"),
         "cpu_pct_1m": cpu,
         "cpu_steal_pct_1m": steal,
         "active_sessions": len(_SESSIONS),
@@ -6597,6 +6611,7 @@ def next_beat_in(now: float | None = None) -> float:
 
 
 _WATCH = memwatch.Watch()
+_DISK = memwatch.DiskWatch()
 _LATENCY = memwatch.LatencyWatch()
 _GUARD_TRIPPED = threading.Event()
 
@@ -6612,6 +6627,13 @@ def vitals_once(now: float | None = None, figures: Mapping[str, Any] | None = No
     if _WATCH.should_warn(rss, now):
         with contextlib.suppress(Exception):
             support_mail.send_alert(*memory_alert(now, figures, len(_SESSIONS)))
+    disk: dict[str, Any] = {}
+    with contextlib.suppress(Exception):
+        disk = memwatch.disk_figures(str(store.DB_PATH.parent))
+    if disk and _DISK.should_warn(disk.get("disk_used_pct"), now):
+        with contextlib.suppress(Exception):
+            support_mail.send_alert(*disk_alert(now, disk))
+    figures = {**figures, **disk}
     with contextlib.suppress(Exception):
         top = _WATCH.profile(rss, now)
         if top:

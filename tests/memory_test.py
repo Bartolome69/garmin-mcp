@@ -250,6 +250,18 @@ from garmin_mcp import telemetry  # noqa: E402
 telemetry.take()
 check("a conflict isn't an error", hosted.error_category("That workout is already on the calendar") == "conflict")
 
+print("\nthe disk check in the server")
+emails.clear()
+hosted._DISK = memwatch.DiskWatch(warn_pct=70, warn_every=12 * 3600)
+real_disk = memwatch.disk_figures
+memwatch.disk_figures = lambda path: {"disk_used_pct": 82.0, "disk_free_mb": 180, "disk_total_mb": 1000}
+beat = hosted.vitals_once(now=5000, figures={"rss_mb": 300})
+hosted.vitals_once(now=5060, figures={"rss_mb": 300})
+check("a volume past 70% emails once, saying what to do", len(emails) == 1 and "82% full" in emails[0][0]
+      and "fly volumes extend" in emails[0][1] and "12 hours" in emails[0][1], str(emails))
+check("the heartbeat carries how full it is", beat.get("disk_used_pct") == 82.0 and beat.get("disk_free_mb") == 180, str(beat))
+memwatch.disk_figures = real_disk
+
 print()
 if failures:
     print(f"{len(failures)} check(s) failed: {', '.join(failures)}")
