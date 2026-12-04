@@ -17,13 +17,6 @@ jobs:
     steps:
       - uses: superfly/flyctl-actions/setup-flyctl@master
 
-      - name: Create the off-site backup bucket (Tigris)
-        env:
-          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-        run: |
-          flyctl storage create --app "$FLY_APP" --name daash-backup --yes
-          echo "secret names now:"; flyctl secrets list --app "$FLY_APP" | awk 'NR>1 {print $1}' | grep -iE "bucket|aws|tigris" || true
-
       - name: Machine size
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
