@@ -1,7 +1,5 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { devBuild } from '../../../data/sample';
 import { localToday } from '../../../data/today';
@@ -13,6 +11,7 @@ import { reconnect } from '../../../features/connections/reconnect';
 import { PREFS_KEY, readPrefs } from '../../../features/settings/notifications';
 import { SettingsSection } from '../../../features/settings/SettingsViews';
 import { useFlags } from '../../../flags/FlagsProvider';
+import { useScreenInsets } from '../../../ui/safeArea';
 
 // You (the restyle, N09): the runner, their watch, assistants and Training, then the Coach (its
 // switch, when the server offers it) and Coach memory, or Training preferences with the Coach off,
@@ -25,7 +24,7 @@ export default function YouScreen() {
   const router = useRouter();
   const focused = useIsFocused();
   const db = useDb();
-  const insets = useSafeAreaInsets();
+  const insets = useScreenInsets();
   const [refreshing, setRefreshing] = useState(false);
   const [notificationsOn, setNotificationsOn] = useState(4);
   useEffect(() => {
@@ -35,7 +34,8 @@ export default function YouScreen() {
   const refresh = () => { setRefreshing(true); c.refresh().finally(() => setRefreshing(false)); };
   return (
     <YouView vm={c.vm} brand={focused} today={localToday()} refreshing={refreshing}
-      topInset={Platform.OS === 'android' ? insets.top : 0}
+      topInset={insets.top}
+      bottomInset={insets.bottom}
       settings={(
         <SettingsSection notificationsOn={notificationsOn} actions={{
           widgets: () => router.push('/you/widgets'),

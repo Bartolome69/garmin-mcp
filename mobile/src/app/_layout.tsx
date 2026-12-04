@@ -17,6 +17,7 @@ import { FlagsProvider, type CoachChoiceStore, type FlagsFetcher, type FlagsStor
 import { WatchToast } from '../features/watch/WatchToast';
 import { WatchProvider } from '../features/watch/WatchProvider';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
+import { StatusBarScrim } from '../ui/safeArea';
 import { AppFrame, SessionGate } from '../ui/SessionGate';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -90,6 +91,8 @@ function Root() {
           sheetCornerRadius: Platform.OS === 'android' ? 28 : undefined, contentStyle: { backgroundColor: colors.surface },
         }} />
       </Stack>
+      {/* Android is edge to edge: whatever scrolls up goes under the status bar's colour, not under its clock. */}
+      <StatusBarScrim />
       <WatchToast />
     </AppFrame>
   );

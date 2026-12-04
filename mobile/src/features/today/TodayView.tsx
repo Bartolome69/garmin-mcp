@@ -47,7 +47,7 @@ export type TodayActions = {
 
 // Memoised: the screen keeps its props the same while nothing Today shows changed (a watch-queue
 // tick for another day's session, a refresh that brought the same day), so it doesn't redraw.
-export const TodayView = memo(function TodayView({ vm, brand, fontScale, fresh, refreshing, error, actions, failure = null, provider = null, topInset = 0, os = Platform.OS }: {
+export const TodayView = memo(function TodayView({ vm, brand, fontScale, fresh, refreshing, error, actions, failure = null, provider = null, topInset = 0, bottomInset = 0, os = Platform.OS }: {
   vm: TodayVM;
   /** The Coach switch. Today itself shows nothing of the Coach now (its line and "Ask why" are in the readiness sheet). */
   coach?: boolean;
@@ -64,6 +64,8 @@ export const TodayView = memo(function TodayView({ vm, brand, fontScale, fresh, 
   provider?: string | null;
   /** Android draws no app bar over Today: the status bar's height, so the header starts under it. */
   topInset?: number;
+  /** Android: the gesture bar's height, so the last card clears it. */
+  bottomInset?: number;
   os?: string;
 }) {
   const { colors } = useTheme();
@@ -75,8 +77,8 @@ export const TodayView = memo(function TodayView({ vm, brand, fontScale, fresh, 
       testID="today"
       contentInsetAdjustmentBehavior="automatic"
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: (ios ? 8 : 16) + topInset, paddingBottom: 24, gap: layout.cardGap }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={actions.refresh} tintColor={colors.muted} colors={[colors.text]} />}
+      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: (ios ? 8 : 16) + topInset, paddingBottom: 24 + bottomInset, gap: layout.cardGap }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={actions.refresh} tintColor={colors.muted} colors={[colors.text]} progressViewOffset={topInset} />}
     >
       {/* Inside the scroll view, so on iOS the safe area insets it with the rest of the screen. */}
       <FailureBanner failure={failure} provider={provider} style={{ marginHorizontal: 0, marginTop: 0 }} onSignedIn={actions.refresh} />

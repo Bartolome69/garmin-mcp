@@ -44,8 +44,10 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
   actions: PlanActions;
 }) {
   const { colors } = useTheme();
-  // No provider (a unit test): no inset.
-  const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
+  // No provider (a unit test): no inset. Plan's scroll view is not inset by iOS either, so the top inset is used on both.
+  const insets = useContext(SafeAreaInsetsContext);
+  const top = insets?.top ?? 0;
+  const bottom = os === 'ios' ? 0 : insets?.bottom ?? 0;
   const [dragging, setDragging] = useState(false);
   const deciding = pending?.kind === 'warn' || !!proposalText;
   // The plan in one object, when the payload has it (an older server's doesn't).
@@ -57,8 +59,9 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
         testID="plan-scroll"
         scrollEnabled={!dragging}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: top + 16, paddingBottom: 24 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={actions.refresh} tintColor={colors.muted} />}
+        contentContainerStyle={{ paddingTop: top + 16, paddingBottom: 24 + bottom }}
+        // Android draws the spinner from the top of the view: under the status bar, not behind it.
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={actions.refresh} tintColor={colors.muted} colors={[colors.text]} progressViewOffset={top} />}
       >
         <View style={{ paddingHorizontal: layout.screenMargin, gap: 2 }}>
           <Text testID="plan-title" variant="t28" accessibilityRole="header">Plan</Text>

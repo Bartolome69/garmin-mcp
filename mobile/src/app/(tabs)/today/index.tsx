@@ -1,7 +1,6 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowDimensions } from 'react-native';
 
 import { freshness } from '../../../data/freshness';
 import { useToday } from '../../../features/today/TodayProvider';
@@ -11,6 +10,7 @@ import { applyToToday } from '../../../features/watch/apply';
 import { useWatch } from '../../../features/watch/WatchProvider';
 import { useFlags } from '../../../flags/FlagsProvider';
 import { useStable, useStableActions } from '../../../ui/hooks';
+import { useScreenInsets } from '../../../ui/safeArea';
 
 function useNow(everyMs = 60000) {
   const [now, setNow] = useState(Date.now());
@@ -26,7 +26,7 @@ export default function TodayScreen() {
   // Kept the same object while what it draws is the same (a queue tick for another day doesn't redraw Today).
   const data = useStable(today.data ? applyToToday(today.data, watch.applied, watch.ops) : null);
   const { flags } = useFlags();
-  const insets = useSafeAreaInsets();
+  const insets = useScreenInsets();
   const router = useRouter();
   // A screen behind an open sheet loses its accent fill (build prompt, section 2).
   const focused = useIsFocused();
@@ -71,7 +71,8 @@ export default function TodayScreen() {
         actions={actions}
         failure={today.failure}
         provider={today.provider}
-        topInset={Platform.OS === 'android' ? insets.top : 0}
+        topInset={insets.top}
+        bottomInset={insets.bottom}
       />
     </>
   );
