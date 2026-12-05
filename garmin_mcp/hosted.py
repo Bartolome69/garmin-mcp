@@ -2282,8 +2282,8 @@ def weekly_message(base: str, user_token: str, fingerprint: str, said: dict[str,
     if said is None:
         # Connected, with no plan and no runs: the one note for that (Dec 2).
         return weekly.compose_empty(unsubscribe, into_app)
-    return weekly.compose(said, unsubscribe, oauth.app_for_user(user_token), ask, in_crew=crewed,
-                          into_app=into_app)
+    return _in_their_miles(user_token, *weekly.compose(said, unsubscribe, oauth.app_for_user(user_token), ask,
+                                                       in_crew=crewed, into_app=into_app))  # type: ignore[return-value]
 
 
 def weekly_email_seed() -> None:
@@ -2469,6 +2469,7 @@ def first_run_email(garmin_user_id: str, activities: list[dict], send: Callable[
     subject, text, page_html = weekly.compose_first_run(
         newest, unsubscribe, oauth.app_for_user(link.user_token), ask,
         history=history_url(base, garmin_user_id) if base else None)
+    subject, text, page_html = _in_their_miles(link.user_token, subject, text, page_html)
     try:
         (send or functools.partial(support_mail.send_weekly, kind="lifecycle"))(email, subject, text, page_html, unsubscribe)
     except OSError:
@@ -2685,6 +2686,17 @@ def _in_their_units(owner: str, message: dict[str, Any]) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 - the notification goes out in km rather than not at all
         log.debug("could not read units for a notification", exc_info=True)
     return message
+
+
+def _in_their_miles(user_token: str, *parts: str) -> tuple[str, ...]:
+    """An email's parts (subject, text, html) in miles for a Garmin set to miles (Dec 5); as written otherwise,
+    and as written whenever their units can't be read."""
+    try:
+        if _as_person(user_token, server_mod._in_miles):
+            return tuple(share_mod_text(part) for part in parts)
+    except Exception:  # noqa: BLE001 - the email goes out in km rather than not at all
+        log.debug("could not read units for an email", exc_info=True)
+    return parts
 
 
 def share_mod_text(text: Any) -> Any:

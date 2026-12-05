@@ -381,6 +381,7 @@ _KM_TEXT = re.compile(rf"(?<![\w/])({_NUM}) km(?![\w/])")
 _PACE_TEXT = re.compile(r"\b(\d{1,2}):(\d{2}) ?/km\b")
 # A pace window carries its unit once, on the second: "4:05\u20134:15 /km" (a step's target).
 _PACE_RANGE_TEXT = re.compile(r"\b(\d{1,2}):(\d{2})([\u2013-])(\d{1,2}):(\d{2}) ?/km\b")
+_PACE_PER_TEXT = re.compile(r"\b(\d{1,2}):(\d{2}) per km\b")  # "around 5:04 per km", said in words
 _SECS_TEXT = re.compile(rf"(?<![\w/])({_NUM}) s/km\b")
 # Figures that carry their unit once, on the second: "49 of 66 km", "20\u201332 km", "on course for 69".
 _OF_TEXT = re.compile(rf"(?<![\w/])({_NUM}) of ({_NUM}) km(?![\w/])")
@@ -417,6 +418,7 @@ def miles_text(text: Any) -> Any:
     text = _SECS_TEXT.sub(lambda m: f"{round(float(m.group(1)) * KM_PER_MI)} s/mi", text)
     text = _PACE_RANGE_TEXT.sub(
         lambda m: f"{clock(m.group(1), m.group(2))}{m.group(3)}{clock(m.group(4), m.group(5))} /mi", text)
+    text = _PACE_PER_TEXT.sub(lambda m: f"{clock(m.group(1), m.group(2))} per mile", text)
     return _PACE_TEXT.sub(pace, text)
 
 
@@ -425,12 +427,16 @@ def miles_text(text: Any) -> Any:
 _OWN_WORDS = {"name", "n", "workout_name", "activity_name", "session", "title_raw"}
 
 
-def miles_json(value: Any, key: str | None = None) -> Any:
-    """miles_text through a whole answer: every sentence Daash wrote, none of the names."""
+def miles_json(value: Any, key: str | None = None, own: frozenset[str] | set[str] = _OWN_WORDS) -> Any:
+    """miles_text through a whole answer: every sentence Daash wrote, none of the names.
+
+    `own` is the keys whose strings (or, for a dict, whose whole contents) are left as written."""
+    if key in own and not isinstance(value, (str, int, float)):
+        return value
     if isinstance(value, str):
-        return value if key in _OWN_WORDS else miles_text(value)
+        return value if key in own else miles_text(value)
     if isinstance(value, dict):
-        return {k: miles_json(v, k) for k, v in value.items()}
+        return {k: miles_json(v, k, own) for k, v in value.items()}
     if isinstance(value, list):
-        return [miles_json(v, key) for v in value]
+        return [miles_json(v, key, own) for v in value]
     return value

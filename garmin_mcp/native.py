@@ -187,8 +187,21 @@ def _typed(handler):
     return answered
 
 
+# Strings the app shows as the person (or Garmin) wrote them (a session's or a run's title), and the workout the
+# watch is sent: left in whatever unit they were written in when a person on miles is answered. A step's "name"
+# is not one: it is its length, "2 km", which Daash writes.
+OWN_WORDS = frozenset({"workout_name", "activity_name", "title", "title_raw", "workout"})
+
+
 def _json(body: Any, status: int = 200) -> JSONResponse:
-    return JSONResponse(body, status_code=status, headers={"Cache-Control": "no-store", "X-Daash-Build": app_mod.APP_BUILD})
+    """Every answer, in the person's own unit (Dec 5): the sentences Daash wrote say miles for a Garmin set to
+    miles, and X-Daash-Units says which, so the app turns the km figures it draws from (distanceKm and the like,
+    which stay km underneath) the same way (src/domain/units.ts)."""
+    miles = units.miles()
+    if miles and isinstance(body, (dict, list)):
+        body = share_mod.miles_json(body, own=OWN_WORDS)
+    return JSONResponse(body, status_code=status, headers={
+        "Cache-Control": "no-store", "X-Daash-Build": app_mod.APP_BUILD, "X-Daash-Units": "mi" if miles else "km"})
 
 
 async def _body(request: Request) -> dict[str, Any]:
