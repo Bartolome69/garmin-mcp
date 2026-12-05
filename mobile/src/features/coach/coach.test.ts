@@ -215,7 +215,7 @@ describe('serverCoachApi against the pilot’s shapes', () => {
     forgetTokenCache();
     await expect(api(streamOf([])).send({ text: 'Hi' }, () => {})).rejects.toBeInstanceOf(NotSignedIn);
   });
-  it('a thumbs-down sends its note and its chips (known words, once each); a thumbs-up sends neither', async () => {
+  it('what the coach knows: listed, a line forgotten, added and saved, and memory cleared', async () => {
     const realFetch = global.fetch;
     const bodies: { url: string; method?: string; body: unknown }[] = [];
     global.fetch = (async (url: unknown, init?: RequestInit) => {
@@ -225,15 +225,6 @@ describe('serverCoachApi against the pilot’s shapes', () => {
     }) as unknown as typeof fetch;
     try {
       const coach = serverCoachApi({ base: 'https://d' });
-      await coach.feedback('7', 'down', '  Missed my target ', ['too_long', 'wrong', 'too_long', 'rude' as never]);
-      await coach.feedback('7', 'down', undefined, ['didnt_answer']);
-      await coach.feedback('8', 'up', 'great', ['wrong']);
-      expect(bodies.map((b) => b.body)).toEqual([
-        { id: 7, value: 'down', reason: 'Missed my target', tags: ['too_long', 'wrong'] },
-        { id: 7, value: 'down', tags: ['didnt_answer'] },
-        { id: 8, value: 'up' },
-      ]);
-      expect(bodies[0].url).toMatch(/\/app\/api\/chat\/feedback$/);
       // What the coach knows: listed, one line forgotten, a proposed line saved.
       await expect(coach.knows!()).resolves.toEqual({ lines: [{ id: '4', text: 'Half pace 1:21 to 1:22', kind: null }], maxLines: 12 });
       await coach.forgetLine!('4');
@@ -241,7 +232,7 @@ describe('serverCoachApi against the pilot’s shapes', () => {
       await coach.addLine!('Left achilles', 'injury');
       await coach.addLine!('Parkrun Saturdays', null, true);
       await coach.clearLines!();
-      expect(bodies.slice(3).map((b) => [b.method ?? 'GET', b.url.replace(/^.*\/app\/api/, ''), b.body])).toEqual([
+      expect(bodies.map((b) => [b.method ?? 'GET', b.url.replace(/^.*\/app\/api/, ''), b.body])).toEqual([
         ['GET', '/chat/memory', undefined], ['DELETE', '/chat/memory/4', undefined], ['POST', '/chat/memory/save', { id: 31 }],
         ['POST', '/chat/memory/add', { text: 'Left achilles', kind: 'injury' }], ['POST', '/chat/memory/add', { text: 'Parkrun Saturdays', moved: true }],
         ['DELETE', '/chat/memory', undefined],

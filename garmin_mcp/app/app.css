@@ -1062,3 +1062,5 @@ body.desk[data-screen="chat"] main { padding-bottom: 120px; }
 .coach-card:hover { background: var(--hover); }
 .reason { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; max-width: 520px; }
 .reason textarea { resize: vertical; min-height: 56px; }
+.reason-chips { flex-wrap: wrap; gap: 8px; }
+.reason-chips .pill { flex: 0 0 auto; width: auto; height: 40px; padding: 0 14px; white-space: nowrap; }

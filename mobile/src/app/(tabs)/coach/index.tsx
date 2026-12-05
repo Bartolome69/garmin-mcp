@@ -125,7 +125,7 @@ export default function CoachScreen() {
             if (q) coach.send(q.text, { context: q.context ?? null });
           },
           removeContext: () => coach.setContext(null),
-          feedback: (id, v, reason) => { coach.feedback(id, v, reason); },
+          feedback: (id, v, detail) => { coach.feedback(id, v, detail); },
           review: (m) => { review(m); },
           decline: (id) => { coach.decline(id); },
           keep: (id) => { coach.keep(id); },

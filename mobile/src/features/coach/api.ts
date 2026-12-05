@@ -5,9 +5,8 @@
 //   POST /app/api/chat/send       {text, starter?, context?}: a server-sent event stream (sse.ts);
 //                                 400 {code: "empty"}, 404 off
 //   POST /app/api/chat/action     {id, decision: "decline" | "applied"} (see below)
-//   POST /app/api/chat/feedback   {id, value: "up" | "down", reason?, tags?}  (only with "down": reason is the
-//                                 runner's note, at most 1000 characters; tags any of "wrong", "too_generic",
-//                                 "too_long", "didnt_answer", other words dropped by the server)
+//   POST /app/api/chat/feedback   {id, value: "up" | "down", reason?, note?}  (only with "down": reason is one of wrong,
+//                                 too_generic, too_long, didnt_answer; note is the runner's own words, at most 1000 characters)
 //   POST /app/api/chat/new        the pilot's fresh thread: the app's "Clear conversation"
 //   GET  /app/api/chat/memory     what the coach knows: {lines: [{id, text, kind, source, updated_at}], max_lines, max_chars}
 //                                 (kind: goal, days, injury, preferences, travel, tone, note, or null). The list,
@@ -46,25 +45,30 @@ export const CHAT = '/app/api/chat';
 export type ThreadAnswer = { messages: ServerMessage[]; starters: string[] };
 export type SendBody = { text: string; starter?: boolean; context?: ContextTag | null };
 export type Decision = 'decline' | 'applied';
-/** The chips a thumbs-down can carry beside its note: the server keeps only these words. */
-export const FEEDBACK_TAGS = ['wrong', 'too_generic', 'too_long', 'didnt_answer'] as const;
-export type FeedbackTag = (typeof FEEDBACK_TAGS)[number];
 /** One line of what the coach knows, with what it's about when it says (the coach's own lines have no kind). */
 export type KnownLine = { id: string; text: string; kind?: MemoryKind | null };
 export type KnownAnswer = { lines: KnownLine[]; maxLines: number };
 /** Why the server refused a line (POST /memory/add). */
 export type LineRefusal = 'empty' | 'too_long' | 'duplicate' | 'full' | 'kind';
 
+/** Why a reply was marked down: the four words the server keeps, and what the runner reads on each chip. */
+export type ReplyReason = 'wrong' | 'too_generic' | 'too_long' | 'didnt_answer';
+export const REPLY_REASONS: readonly { code: ReplyReason; label: string }[] = [
+  { code: 'wrong', label: 'Wrong' },
+  { code: 'too_generic', label: 'Too generic' },
+  { code: 'too_long', label: 'Too long' },
+  { code: 'didnt_answer', label: 'Didn’t answer' },
+];
+/** What can go with a thumbs-down: a chip, some words, or both. Each is optional. */
+export type ReplyFeedback = { reason?: ReplyReason; note?: string };
+
 export interface CoachApi {
   thread(): Promise<ThreadAnswer>;
   /** One try. Events arrive as the reply is written; resolves when the stream ends. */
   send(body: SendBody, onEvent: (e: CoachEvent) => void, signal?: AbortSignal): Promise<void>;
   decide(id: string, decision: Decision): Promise<{ status: string; message?: string }>;
-  /**
-   * A thumb; a thumbs-down may carry the runner's own words for what was wrong and the chips they picked
-   * (the server stores both with the reply's id).
-   */
-  feedback(id: string, value: 'up' | 'down', reason?: string, tags?: FeedbackTag[]): Promise<void>;
+  /** A thumb; a thumbs-down may carry a reason chip and the runner's own words (the server stores them with the reply's id). */
+  feedback(id: string, value: 'up' | 'down', detail?: ReplyFeedback): Promise<void>;
   clear(): Promise<void>;
   /** What the coach knows (You). Optional: a stand-in without it shows nothing. */
   knows?(): Promise<KnownAnswer>;
@@ -160,10 +164,11 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
       }
     },
     decide: (id, decision) => postJson(`${CHAT}/action`, { id: Number(id), decision }),
-    feedback: async (id, value, reason, tags) => {
-      const why = value === 'down' && reason ? reason.trim().slice(0, 1000) : '';
-      const chips = value === 'down' ? [...new Set((tags ?? []).filter((t) => (FEEDBACK_TAGS as readonly string[]).includes(t)))] : [];
-      await postJson(`${CHAT}/feedback`, { id: Number(id), value, ...(why ? { reason: why } : {}), ...(chips.length ? { tags: chips } : {}) });
+    feedback: async (id, value, detail) => {
+      const down = value === 'down';
+      const reason = down && detail?.reason && REPLY_REASONS.some((r) => r.code === detail.reason) ? detail.reason : '';
+      const note = down && detail?.note ? detail.note.trim().slice(0, 1000) : '';
+      await postJson(`${CHAT}/feedback`, { id: Number(id), value, ...(reason ? { reason } : {}), ...(note ? { note } : {}) });
     },
     clear: async () => { await postJson(`${CHAT}/new`, {}); },
     knows: async () => known(await getJson<ServerLines>(`${CHAT}/memory`)),
