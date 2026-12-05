@@ -196,6 +196,20 @@ function D(km) {
   return Math.round(Number(km) / KM_PER_MI * 10) / 10;
 }
 
+// The phone's own date and time zone, sent with every call so "today" is the runner's day wherever they are
+// (the server uses it within a day of its own clock, else the stored zone). Never anything else about the person.
+function clockHeaders() {
+  const out = {};
+  try {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    out["X-Daash-Today"] = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone) out["X-Daash-Timezone"] = zone;
+  } catch (e) { /* no Intl: the server falls back to the stored zone */ }
+  return out;
+}
+
 async function api(path, options = {}, retry = true) {
   // A session moved here is a moment the app earned its place (pwa-v2).
   if (options.method === "POST" && /^session\/[\d-]+\/move$/.test(path)) {
@@ -216,7 +230,7 @@ async function apiCall(path, options = {}, retry = true) {
   if (pulled) pullFresh = null;
   const res = await fetch(API + path, {
     ...options,
-    headers: { Authorization: `Bearer ${token.access}`, "X-Daash-Layout": desktop() ? "desktop" : "phone",
+    headers: { Authorization: `Bearer ${token.access}`, "X-Daash-Layout": desktop() ? "desktop" : "phone", ...clockHeaders(),
       // Opened from the home screen rather than a browser tab (Nov 10: who keeps it).
       ...(homeScreen() ? { "X-Daash-Home": "1" } : {}),
       // Fetched ahead of a tap: not counted as a screen opened.
@@ -4791,7 +4805,7 @@ async function chatReasonSubmit(e) {
 async function chatPost(path, body, retry = true) {
   const res = await fetch(API + path, { method: "POST", body: JSON.stringify(body),
     headers: { Authorization: `Bearer ${token.access}`, "Content-Type": "application/json", Accept: "text/event-stream",
-      "X-Daash-Layout": desktop() ? "desktop" : "phone" } });
+      "X-Daash-Layout": desktop() ? "desktop" : "phone", ...clockHeaders() } });
   if (res.status === 401) {
     if (retry && await refreshed()) return chatPost(path, body, false);
     token.clear();
