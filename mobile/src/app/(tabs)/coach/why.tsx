@@ -1,5 +1,5 @@
-// After a thumbs-down (Dec 4): what was wrong with the reply, as chips and an optional note. The thumb itself was sent when
-// it was pressed; Send adds the tags and the note to the same reply (POST /app/api/chat/feedback), then a quiet toast thanks
+// After a thumbs-down (Dec 4): what was wrong with the reply, as one chip and an optional note. The thumb itself was sent when
+// it was pressed; Send adds the reason and the note to the same reply (POST /app/api/chat/feedback {reason, note}), then a quiet toast thanks
 // the runner. Skip sends nothing more.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
@@ -16,8 +16,8 @@ export default function CoachWhy() {
   return (
     <WhySheet
       onSkip={() => router.back()}
-      onSend={(tags, note) => {
-        if (id) coach.feedback(id, 'down', note || undefined, tags);
+      onSend={(reason, note) => {
+        if (id) coach.feedback(id, 'down', { ...(reason ? { reason } : {}), ...(note ? { note } : {}) });
         router.back();
         coach.showToast(THANKS);
         announce(THANKS);

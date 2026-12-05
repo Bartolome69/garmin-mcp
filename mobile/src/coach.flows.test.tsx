@@ -667,7 +667,7 @@ describe('14. Measuring and feedback (Dec 4)', () => {
   const seen: [string, Record<string, string | number | boolean>][] = [];
   const record = () => { seen.length = 0; setAnalyticsSink((e, p) => { seen.push([e, p]); }); };
 
-  it('a thumbs-down reaches the server first, then its sheet sends the chips as tags and the note as reason, then a quiet thanks', async () => {
+  it('a thumbs-down reaches the server first, then its sheet sends the one chip as reason and the words as note, then a quiet thanks', async () => {
     const fake = new FakeCoach();
     await openCoach(fake);
     await ask('How’s my week?');
@@ -678,38 +678,49 @@ describe('14. Measuring and feedback (Dec 4)', () => {
       .toEqual(['Wrong', 'Too generic', 'Too long', 'Didn’t answer']);
     // Send is off until a chip or a word is given.
     expect(sheet.getByTestId('why-send').props.accessibilityState?.disabled).toBe(true);
+    // One choice: the next chip replaces the last, the same one again clears it.
+    const checked = () => ['wrong', 'too_generic', 'too_long', 'didnt_answer'].filter((t) => sheet.getByTestId(`why-${t}`).props.accessibilityState.checked);
     await fireEvent.press(sheet.getByTestId('why-wrong'));
+    expect(checked()).toEqual(['wrong']);
     await fireEvent.press(sheet.getByTestId('why-too_long'));
+    expect(checked()).toEqual(['too_long']);
     await fireEvent.press(sheet.getByTestId('why-too_long')); // pressed again: off
+    expect(checked()).toEqual([]);
     await fireEvent.press(sheet.getByTestId('why-didnt_answer'));
-    expect(sheet.getByTestId('why-wrong').props.accessibilityState).toEqual({ checked: true });
-    expect(sheet.getByTestId('why-too_long').props.accessibilityState).toEqual({ checked: false });
+    expect(checked()).toEqual(['didnt_answer']);
+    expect(sheet.getByTestId('why-didnt_answer').props.accessibilityRole).toBe('radio');
     await fireEvent.changeText(sheet.getByTestId('why-note'), '  It ignored my knee  ');
     await fireEvent.press(sheet.getByTestId('why-send'));
     const id = fake.feedbacks[0][0];
     expect(fake.feedbacks).toEqual([[id, 'down'], [id, 'down']]);
-    expect(fake.reasons).toEqual([[id, 'It ignored my knee']]);
-    expect(fake.tags).toEqual([[id, ['wrong', 'didnt_answer']]]);
+    expect(fake.reasons).toEqual([[id, { reason: 'didnt_answer', note: 'It ignored my knee' }]]);
     expect(await screen.findByTestId('coach-toast')).toHaveTextContent(THANKS);
     expect(screen.queryByTestId('why-sheet')).toBeNull();
     // The chosen thumb stays lit.
     expect(within(lastReply()).getByTestId('thumb-down').props.accessibilityState).toEqual({ selected: true });
   });
-  it('chips alone are enough; Skip sends nothing more and shows no toast', async () => {
+  it('a chip alone is enough; Skip sends nothing more and shows no toast', async () => {
     const fake = new FakeCoach();
     await openCoach(fake);
     await ask('How’s my week?');
     await fireEvent.press(within(lastReply()).getByTestId('thumb-down'));
     await fireEvent.press(await screen.findByTestId('why-skip'));
     expect(fake.reasons).toEqual([]);
-    expect(fake.tags).toEqual([]);
     expect(screen.queryByTestId('coach-toast')).toBeNull();
     expect(within(lastReply()).getByTestId('thumb-down').props.accessibilityState).toEqual({ selected: true });
     await fireEvent.press(within(lastReply()).getByTestId('thumb-down'));
     await fireEvent.press(await screen.findByTestId('why-too_generic'));
     await fireEvent.press(screen.getByTestId('why-send'));
-    expect(fake.tags).toEqual([[fake.feedbacks[0][0], ['too_generic']]]);
-    expect(fake.reasons).toEqual([]);
+    expect(fake.reasons).toEqual([[fake.feedbacks[0][0], { reason: 'too_generic' }]]);
+  });
+  it('words alone are enough too, and go as the note', async () => {
+    const fake = new FakeCoach();
+    await openCoach(fake);
+    await ask('How’s my week?');
+    await fireEvent.press(within(lastReply()).getByTestId('thumb-down'));
+    await fireEvent.changeText(await screen.findByTestId('why-note'), 'Too much about my sleep');
+    await fireEvent.press(screen.getByTestId('why-send'));
+    expect(fake.reasons).toEqual([[fake.feedbacks[0][0], { note: 'Too much about my sleep' }]]);
   });
   it('coach_opened from the tab says tab, and carries nothing else', async () => {
     record();

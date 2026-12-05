@@ -33,7 +33,6 @@ import { TYPE_TOKEN } from '../../ui/session/types';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
 import type { WatchState } from '../today/model';
-import type { FeedbackTag } from './api';
 import type { DiffSession, Proposal } from '../watch/model';
 import { MEDICAL } from '../watch/proposals';
 import { inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type ThreadRow } from './model';
@@ -53,7 +52,7 @@ export type CoachActions = {
   retry: (replyId: string) => void;
   removeContext: () => void;
   /** A thumb, sent as soon as it is pressed (the chosen one stays lit). */
-  feedback: (id: string, value: 'up' | 'down', reason?: string, tags?: FeedbackTag[]) => void;
+  feedback: (id: string, value: 'up' | 'down') => void;
   /** After a thumbs-down: the small sheet asking what was wrong (chips and an optional note). */
   whyDown?: (id: string) => void;
   review: (m: CoachMessage) => void;

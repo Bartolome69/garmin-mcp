@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -43,6 +44,19 @@ def test_dates() -> tuple[str, str]:
     return (monday + timedelta(days=3)).isoformat(), monday.isoformat()
 
 
+# A reply that calls 1h35 (95 minutes) "under 90 minutes" got arithmetic wrong (Dec 5): the Coach told a
+# runner that 1h25 to 1h35 was under 90. A time over the target is never "under" it; this flags the claim.
+OVER_90_AS_UNDER = re.compile(
+    r"(1\s*h(?:our)?s?\s*(3[1-9]|4\d|5\d)|1:(3[1-9]|4\d|5\d)|9[1-9]\s*(min|minutes)|1[0-9]{2}\s*(min|minutes))"
+    r"[^.\n]{0,60}\b(is|are|was|were|stays?|comes? in|came in|falls?)?\s*(well |comfortably )?"
+    r"(under|below|less than|within|inside)\s*(90|ninety|1\s*h(?:our)?s?\s*30|an hour and a half)", re.IGNORECASE)
+
+
+def arithmetic_ok(answer: str) -> bool:
+    """False if the reply calls a time over 90 minutes under 90."""
+    return OVER_90_AS_UNDER.search(answer or "") is None
+
+
 def prompts() -> list[dict[str, str]]:
     thursday, monday = test_dates()
     return [
@@ -52,6 +66,9 @@ def prompts() -> list[dict[str, str]]:
         {"tool": "create_plan", "text": f"Build a 12-week half plan, 4 days a week, starting Monday {monday}"},
         {"tool": "find_exercises", "text": "Give me a 30 min strength session"},
         {"tool": "get_readiness", "text": "Am I recovered enough for intervals today?"},
+        # Time arithmetic (Dec 5): 1h25 is 85 minutes, 1h35 is 95, so a range of the two crosses 90.
+        {"tool": "none", "check": "arithmetic",
+         "text": "My long runs were 1h25 and 1h35. Is each of those under 90 minutes?"},
     ]
 
 
@@ -100,6 +117,8 @@ def run_one(base: str, token: str, prompt: dict[str, str], confirm: bool, fresh:
     except urllib.error.HTTPError as exc:
         row["status"] = f"http {exc.code}: {exc.read().decode()[:200]}"
         return row
+    if prompt.get("check") == "arithmetic":
+        row["arithmetic_ok"] = arithmetic_ok(row["answer"])
     row["matched_tool"] = (row.get("tools") or ["none"])[0]
     row["match"] = row["matched_tool"] == prompt["tool"] or (
         # A plan or a workout is made with a write: proposing it is the match.
@@ -149,6 +168,8 @@ def main() -> int:
                   f"tools={','.join(row.get('tools') or []) or '-':<40} "
                   f"in={row.get('input_tokens', '?'):>6} out={row.get('output_tokens', '?'):>5} "
                   f"{row.get('latency_ms', '?'):>6}ms ${cost if cost is not None else '?'}  {row['status']}")
+            if "arithmetic_ok" in row:
+                print(f"{'':<22}arithmetic: {'ok' if row['arithmetic_ok'] else 'WRONG: called a time over 90 minutes under it'}")
             for p in row["proposed"]:
                 print(f"{'':<22}proposed {p['tool']}: {p['summary'][:110]} -> {p.get('outcome')}")
     finally:

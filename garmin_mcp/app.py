@@ -2866,22 +2866,14 @@ FEEDBACK_TEXT_MAX = 2000
 FEEDBACK_SCREEN = re.compile(r"[a-z][a-z0-9_ -]{0,39}")
 
 
-FEEDBACK_TAG_WORDS = {"wrong": "Wrong", "too_generic": "Too generic", "too_long": "Too long", "didnt_answer": "Didn't answer"}
-
-
 def feedback_email(row: Mapping[str, Any], reply_to: str | None) -> tuple[str, str]:
     """The email about one piece of feedback: subject and text. Nothing from Garmin goes in it."""
     when = datetime.fromtimestamp(row["created_at"], ZoneInfo("Europe/London")).strftime("%a %d %b %H:%M")
     about = "Coach reply (thumbs down)" if row["kind"] == "coach_reply" else row["kind"]
     reply = (f"Reply to: {reply_to} (they ticked OK to contact me)" if reply_to
              else "They did not tick OK to contact me: don't write back to them.")
-    # A thumbs-down's chips (Dec 5), in words, before the note; a thumbs-down may have chips and no note.
-    tags = ", ".join(FEEDBACK_TAG_WORDS.get(t, t) for t in row.get("tags") or [])
-    body = row["text"] or "(no note)"
-    if tags:
-        body = f"What was wrong: {tags}\n\n{body}"
     return (f"Daash app feedback: {about} ({row.get('platform') or '?'})",
-            f"{body}\n\n--\nType: {about}\nPlatform: {row.get('platform') or '?'}  App version: "
+            f"{row['text']}\n\n--\nType: {about}\nPlatform: {row.get('platform') or '?'}  App version: "
             f"{row.get('app_version') or '?'}  Screen: {row.get('screen') or '?'}\nLanguage: {row.get('lang') or '?'}  "
             f"Sent: {when} UK\n{reply}\n")
 

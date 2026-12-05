@@ -130,7 +130,7 @@ describe(`Messages are words only on ${os}`, () => {
   });
 });
 
-// Dec 4: thumbs on every reply; a thumbs-down is sent at once, then opens the small "What was wrong?" sheet (chips and a note).
+// Dec 4: thumbs on every reply; a thumbs-down is sent at once, then opens the small "What was wrong?" sheet (one chip and a note).
 describe(`A thumbs-down on ${os}`, () => {
   const reply = () => within(screen.getByTestId('coach-reply-4'));
   it('sends the thumb at once, then asks what was wrong in its sheet; no box under the reply', async () => {
@@ -139,6 +139,7 @@ describe(`A thumbs-down on ${os}`, () => {
     expect(actions.feedback).toHaveBeenCalledWith('4', 'down');
     expect(actions.whyDown).toHaveBeenCalledWith('4');
     expect(screen.queryByTestId('reason-input')).toBeNull();
+    expect(screen.queryByTestId('reason-chips')).toBeNull();
     expect(screen.queryByText('What was wrong?')).toBeNull();
   });
   it('a thumbs-up is sent and opens nothing', async () => {

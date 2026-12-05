@@ -18,7 +18,7 @@ import { sampleRace } from '../sample/race';
 import { rawRuns, sampleRunOf } from '../sample/runs';
 import { sampleToday } from '../sample/today';
 import type { SessionType } from '../today/model';
-import { type CoachApi, type FeedbackTag, type KnownAnswer, type KnownLine, type SendBody, type ThreadAnswer } from './api';
+import { type CoachApi, type KnownAnswer, type KnownLine, type ReplyFeedback, type SendBody, type ThreadAnswer } from './api';
 import { MAX_CHARS, MAX_LINES, oneLine, personaKnown, type MemoryKind } from './memory';
 import type { ServerMessage } from './model';
 import { ERROR_WORDS, type CoachEvent } from './sse';
@@ -159,10 +159,8 @@ export class FakeCoach implements CoachApi {
   sent: SendBody[] = [];
   decisions: [string, string][] = [];
   feedbacks: [string, string][] = [];
-  /** The words a runner gave for a thumbs-down: [reply id, text]. */
-  reasons: [string, string][] = [];
-  /** The chips a runner picked for a thumbs-down: [reply id, tags]. */
-  tags: [string, FeedbackTag[]][] = [];
+  /** What a runner gave for a thumbs-down: [reply id, the chip and/or the words]. Empty when they gave none. */
+  reasons: [string, ReplyFeedback][] = [];
   /** What the coach knows (You), and the proposals saved from their card. */
   known: KnownLine[];
   kept: string[] = [];
@@ -242,10 +240,9 @@ export class FakeCoach implements CoachApi {
     return decision === 'applied' ? { status: 'done', message: 'Sent from the app.' } : { status: 'declined', message: 'Cancelled. Nothing changed.' };
   }
 
-  async feedback(id: string, value: 'up' | 'down', reason?: string, tags?: FeedbackTag[]) {
+  async feedback(id: string, value: 'up' | 'down', detail?: ReplyFeedback) {
     this.feedbacks.push([id, value]);
-    if (reason) this.reasons.push([id, reason]);
-    if (tags?.length) this.tags.push([id, tags]);
+    if (detail && (detail.reason || detail.note)) this.reasons.push([id, detail]);
     const m = this.messages.find((x) => String(x.id) === id);
     if (m) m.feedback = value;
   }

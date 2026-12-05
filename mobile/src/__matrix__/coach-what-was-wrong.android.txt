@@ -8,11 +8,11 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 header "What was wrong?"
-text "Pick any that fit. It goes with this reply, to help the coach get better."
-checkbox "Wrong"
-checkbox "Too generic"
-checkbox "Too long"
-checkbox "Didn’t answer"
+text "Pick the one that fits best. It goes with this reply, to help the coach get better."
+radio "Wrong"
+radio "Too generic"
+radio "Too long"
+radio "Didn’t answer"
 textfield "Anything else about this reply? Optional"
 button "Send" [disabled]
 button "Skip"

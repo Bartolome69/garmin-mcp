@@ -139,7 +139,7 @@ export default function CoachScreen() {
             if (q) coach.send(q.text, { context: q.context ?? null });
           },
           removeContext: () => coach.setContext(null),
-          feedback: (id, v, reason, tags) => { coach.feedback(id, v, reason, tags); },
+          feedback: (id, v) => { coach.feedback(id, v); },
           whyDown: (id) => router.push({ pathname: '/coach/why', params: { id } }),
           review: (m) => { review(m); },
           decline: (id) => { coach.decline(id); },

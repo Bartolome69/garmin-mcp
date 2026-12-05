@@ -9,6 +9,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Text } from '../../ui/Text';
+import { REPLY_REASONS, type ReplyReason } from './api';
 import type { ContextTag } from './model';
 
 function Row({ icon, title, sub, onPress, testID, first }: {
@@ -91,33 +92,27 @@ export function ClearSheet({ onClear, onKeep, error = null, busy = false, offlin
   );
 }
 
-/** What a thumbs-down can say was wrong, as the server stores it (POST /app/api/chat/feedback tags). */
-export const WHY_TAGS = [
-  { key: 'wrong', label: 'Wrong' },
-  { key: 'too_generic', label: 'Too generic' },
-  { key: 'too_long', label: 'Too long' },
-  { key: 'didnt_answer', label: 'Didn’t answer' },
-] as const;
-export type WhyTag = typeof WHY_TAGS[number]['key'];
 export const WHY_NOTE_MAX = 1000;
 
-/** After a thumbs-down: chips for what was wrong (any number) and an optional note. Send needs one or the other; Skip sends nothing more. */
-export function WhySheet({ onSend, onSkip }: { onSend: (tags: WhyTag[], note: string) => void; onSkip: () => void }) {
+/**
+ * After a thumbs-down: one chip for what was wrong (a single choice, the same word set the server keeps: REPLY_REASONS) and an
+ * optional note. Send needs one or the other; Skip sends nothing more.
+ */
+export function WhySheet({ onSend, onSkip }: { onSend: (reason: ReplyReason | null, note: string) => void; onSkip: () => void }) {
   const { colors } = useTheme();
-  const [tags, setTags] = useState<WhyTag[]>([]);
+  const [chosen, setChosen] = useState<ReplyReason | null>(null);
   const [note, setNote] = useState('');
-  const toggle = (t: WhyTag) => setTags((was) => (was.includes(t) ? was.filter((x) => x !== t) : [...was, t]));
-  const ready = tags.length > 0 || !!note.trim();
+  const ready = chosen !== null || !!note.trim();
   return (
     <View testID="why-sheet" style={{ padding: 20, gap: 12 }}>
       <Text variant="t20" accessibilityRole="header">What was wrong?</Text>
-      <Text variant="t12" tone="muted">Pick any that fit. It goes with this reply, to help the coach get better.</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
-        {WHY_TAGS.map((t) => {
-          const on = tags.includes(t.key);
+      <Text variant="t12" tone="muted">Pick the one that fits best. It goes with this reply, to help the coach get better.</Text>
+      <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
+        {REPLY_REASONS.map((t) => {
+          const on = chosen === t.code;
           return (
-            <Pressable key={t.key} testID={`why-${t.key}`} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={t.label}
-              onPress={() => toggle(t.key)} style={{ minHeight: MIN_TOUCH, justifyContent: 'center' }}>
+            <Pressable key={t.code} testID={`why-${t.code}`} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={t.label}
+              onPress={() => setChosen(on ? null : t.code)} style={{ minHeight: MIN_TOUCH, justifyContent: 'center' }}>
               <View style={{ minHeight: 32, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center',
                 backgroundColor: on ? colors.text : 'transparent', borderWidth: 1, borderColor: on ? colors.text : colors.muted }}>
                 <Text variant="t15" tone={on ? 'bg' : 'text'} style={{ fontWeight: '600' }}>{t.label}</Text>
@@ -130,7 +125,7 @@ export function WhySheet({ onSend, onSkip }: { onSend: (tags: WhyTag[], note: st
         multiline maxLength={WHY_NOTE_MAX} placeholder="Anything else? Optional" placeholderTextColor={colors.muted}
         style={{ color: colors.text, fontSize: 15, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: MIN_TOUCH + 4, maxHeight: 120,
           borderRadius: 16, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line }} />
-      <Button label="Send" kind="primary" testID="why-send" disabled={!ready} onPress={() => onSend(tags, note.trim())} />
+      <Button label="Send" kind="primary" testID="why-send" disabled={!ready} onPress={() => onSend(chosen, note.trim())} />
       <Button label="Skip" testID="why-skip" onPress={onSkip} />
     </View>
   );

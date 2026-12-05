@@ -55,7 +55,7 @@ DEMO = DemoGarmin()
 session_mod.build_client = lambda **_: DEMO
 
 import garmin_mcp.hosted as hosted  # noqa: E402
-from garmin_mcp import analytics, app as app_routes, chat_pilot, crews, server, store  # noqa: E402
+from garmin_mcp import analytics, app as app_routes, chat_pilot, coach_topics, crews, server, store  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 
 SENT: list[dict] = []
@@ -1229,6 +1229,33 @@ def main() -> int:
 
 def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None:
     """The Coach and app baseline (Dec 5): its events, the feedback form, the thumbs-down reason."""
+    # -- what a question is about: keyword rules, one category each ---------------------------------
+    asked = {
+        "How did this week go?": "data_question", "I'm short on time tomorrow, adjust": "plan_change",
+        "Move my long run to Saturday": "plan_change", "Am I recovered enough for a hard session today?": "recovery_sleep",
+        "What's on my plan this weekend?": "data_question", "My knee hurts when I run downhill": "unwell_injury",
+        "I'm not feeling 100% today. Can you help me adjust my week?": "unwell_injury",
+        "Should I take a gel at km 10 of the half?": "fueling", "What should I eat before a long run?": "fueling",
+        "How should I taper for my marathon?": "race_prep", "What is my goal time for the 10k?": "race_prep",
+        "Talk me through my session on Sat 5 Dec (Tempo 3x10min). Should it change?": "workout_explain",
+        "What pace should I run my easy runs?": "pacing", "Can I swap Tuesday's run for a gym session?": "plan_change",
+        "How was my sleep this week?": "recovery_sleep", "Add some strength work to my week": "strength_other_sport",
+        "I'd like to cycle on Sunday instead": "strength_other_sport", "내일 롱런을 토요일로 옮겨줘": "plan_change",
+        "무릎이 아파요": "unwell_injury", "페이스를 어떻게 잡아야 해요?": "pacing", "수면이 부족해요": "recovery_sleep",
+        "hello": "other", "": "other", None: "other"}
+    wrong = {q: (coach_topics.category(q), want) for q, want in asked.items() if coach_topics.category(q) != want}
+    check("questions land in the right one of the ten categories, English and Korean", not wrong, str(wrong))
+    check("the categories are exactly the ten, and a message is always one of them",
+          set(coach_topics.CATEGORIES) == {"workout_explain", "plan_change", "pacing", "fueling", "race_prep", "recovery_sleep",
+                                           "data_question", "strength_other_sport", "unwell_injury", "other"}
+          and all(coach_topics.category(q) in coach_topics.CATEGORIES for q in ("x" * 5000, "???", "1h25 vs 1h35")))
+    check("something that hurts comes first, even beside a race or a plan change",
+          coach_topics.category("My knee hurts, can I still race on Sunday or should I move my run?") == "unwell_injury")
+    import timeit
+
+    check("it is instant: a thousand classifications in well under a second",
+          timeit.timeit(lambda: coach_topics.category("Can you move my tempo to Friday, my calf is a bit sore?"), number=1000) < 1.0)
+
     # -- the events a send and a reply make ------------------------------------------------------
     sent = posted("coach_message_sent")
     shown = posted("coach_reply_shown")
@@ -1236,6 +1263,7 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
     p = sent[-1]["properties"]
     check("coach_message_sent has a length bucket, a source, a platform and a language, and no words",
           p.get("length_bucket") in ("xs", "s", "m", "l", "xl") and p.get("source") in ("typed", "ask", "starter")
+          and p.get("category") in coach_topics.CATEGORIES
           and p.get("platform") == "pwa" and p.get("lang") == "en" and not ({"text", "message", "content"} & set(p)), str(p))
     q = shown[-1]["properties"]
     check("coach_reply_shown has latency, tokens in and out, and whether it failed",
@@ -1303,46 +1331,88 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
         r = client.post("/app/api/feedback", headers=ios, json={"type": "app", "text": "one too many"})
         check("five feedback messages a day, then a kind 429", r.status_code == 429 and "Thank you" in r.json()["error"], r.text)
 
-        # -- a thumbs-down reason ----------------------------------------------------------------
+        # -- a thumbs-down: a reason word and a note, kept on the stored reply --------------------
         before = len(mails)
-        r = client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "down", "reason": "It ignored my knee"})
-        check("a thumbs-down reason is kept against the reply and emailed",
-              r.status_code == 200 and len(mails) == before + 1 and "ignored my knee" in mails[-1]["text"]
-              and "Coach reply" in mails[-1]["subject"] and mails[-1]["reply_to"] is None, str(mails[-1:]))
-        with store._connect() as conn:
-            rows = conn.execute("SELECT message_id, kind FROM feedback WHERE kind = 'coach_reply'").fetchall()
-        check("linked to that reply's id, once", rows == [(reply_id, "coach_reply")], str(rows))
-        client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "down", "reason": "Actually, wrong pace"})
-        with store._connect() as conn:
-            n = conn.execute("SELECT COUNT(*) FROM feedback WHERE kind = 'coach_reply'").fetchone()[0]
-        check("sending it again replaces it, not adds", n == 1, str(n))
-        r = client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "up", "reason": "ignored"})
-        check("a reason with a thumbs-up is not kept", len(mails) == before + 2 and r.status_code == 200)
-        check("the thumbs-down reason is counted as feedback_sent, type coach_reply, with no words",
-              posted("feedback_sent")[-1]["properties"].get("type") == "coach_reply"
-              and not any("ignored my knee" in json.dumps(e) or "wrong pace" in json.dumps(e) for e in SENT))
-
-        # -- a thumbs-down's chips (Dec 5): known words only, beside the note ----------------------------
+        cat = store.chat_pair_category(reply_id, store.email_fingerprint("bart@example.com"))
+        check("the pair was classified after the reply: the category is one of the ten", cat in coach_topics.CATEGORIES, str(cat))
+        client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "up"})
+        n_events = len(posted("coach_feedback"))
+        r = client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "down"})
+        cf = posted("coach_feedback")
+        check("a thumbs-down fires coach_feedback with the rating and the category and no reason yet",
+              r.status_code == 200 and len(cf) == n_events + 1 and cf[-1]["properties"].get("rating") == "down"
+              and cf[-1]["properties"].get("category") == cat and "reason" not in cf[-1]["properties"], str(cf[-1:]))
         r = client.post("/app/api/chat/feedback", headers=ios, json={
-            "id": reply_id, "value": "down", "tags": ["too_long", "rude", "wrong", "too_long", 7], "reason": "Missed my target"})
+            "id": reply_id, "value": "down", "reason": "too_long", "note": "It rambled about my knee"})
+        cf = posted("coach_feedback")
+        check("adding a reason word fires coach_feedback again, with the reason", len(cf) == n_events + 2
+              and cf[-1]["properties"].get("reason") == "too_long" and cf[-1]["properties"].get("rating") == "down", str(cf[-1:]))
+        check("a note is emailed to support, with the reason and category, and without the question or the reply",
+              len(mails) == before + 1 and "rambled about my knee" in mails[-1]["text"] and "too_long" in mails[-1]["text"]
+              and "Category: " in mails[-1]["text"] and "Coach reply" in mails[-1]["subject"] and mails[-1]["reply_to"] is None
+              and "How did this week" not in mails[-1]["text"], str(mails[-1:]))
+        mine = [row for row in store.chat_thumbs_down(0) if row["id"] == reply_id]
+        check("the rating, reason and note are kept on the reply, with its question beside it",
+              len(mine) == 1 and mine[0]["reason"] == "too_long" and mine[0]["note"] == "It rambled about my knee"
+              and mine[0]["question"] and mine[0]["reply"] and mine[0]["category"] == cat and mine[0]["lang"] == "en", str(mine))
+        client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "down", "reason": "wrong"})
+        mine = [row for row in store.chat_thumbs_down(0) if row["id"] == reply_id]
+        check("sending a new reason replaces the reason and the note", mine[0]["reason"] == "wrong" and mine[0]["note"] == "", str(mine))
+        client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "down", "reason": "It ignored my calf"})
+        mine = [row for row in store.chat_thumbs_down(0) if row["id"] == reply_id]
+        check("words that are not one of the four reasons (an older build) are the note",
+              mine[0]["reason"] is None and mine[0]["note"] == "It ignored my calf", str(mine))
+        r = client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "up"})
+        check("a thumbs-up replaces it all: rated up, no reason, no note, gone from the thumbs-down list",
+              r.status_code == 200 and not [row for row in store.chat_thumbs_down(0) if row["id"] == reply_id]
+              and posted("coach_feedback")[-1]["properties"].get("rating") == "up")
+        client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "down", "reason": "didnt_answer", "note": "Never answered"})
+        check("PostHog never hears a note, a question or a reply",
+              not any(w in json.dumps(e) for e in SENT for w in ("rambled about my knee", "Never answered", "ignored my calf")))
+        check("only the form fires feedback_sent: a thumbs-down does not", not any(
+            e["properties"].get("type") == "coach_reply" for e in SENT if e["event"] == "feedback_sent"))
+        r = client.post("/app/api/chat/feedback", headers=ios, json={"id": 999999, "value": "down", "reason": "wrong"})
+        check("a reply that is not yours or isn't there is a 404", r.status_code == 404)
+
+        # -- the weekly report, and what the retention keeps ---------------------------------------
+        from garmin_mcp import coach_report
+
+        full = coach_report.report(7)
+        check("the report lists the thumbs-down with its question, reply, reason and note, and the category counts",
+              "Never answered" in full and "didnt_answer" in full and "Questions by category" in full
+              and "Replies rated thumbs-down: " in full and "\n  question " in full, full[:400])
+        counts_only = coach_report.report(7, counts_only=True)
+        check("--counts has no question, reply or note", "Never answered" not in counts_only and "\n  question " not in counts_only
+              and "Questions by category" in counts_only)
+        check("a person is a short code, never their address or fingerprint",
+              "bart@example.com" not in full and store.email_fingerprint("bart@example.com") not in full)
+        old = int(time.time()) - 95 * 86400
+        thread = store.chat_thread("retention-test")
+        old_id = store.chat_add(thread, "retention-test", "user", "sent", "an old question")
+        keep_id = store.chat_add(thread, "retention-test", "user", "sent", "a recent question")
         with store._connect() as conn:
-            kept = conn.execute("SELECT tags FROM feedback WHERE message_id = ?", (reply_id,)).fetchone()[0]
-        check("chips are kept with the reply: known words, once each, unknown ones dropped",
-              r.status_code == 200 and kept == "wrong,too_long", str(kept))
-        check("the support email names them before the note",
-              "What was wrong: Wrong, Too long" in mails[-1]["text"] and "Missed my target" in mails[-1]["text"], mails[-1]["text"])
-        f = posted("feedback_sent")[-1]["properties"]
-        check("PostHog hears the chips' words and that there was a note, never the note",
-              f.get("tags") == ["wrong", "too_long"] and f.get("note") is True
-              and posted("chat_feedback")[-1]["properties"].get("tags") == ["wrong", "too_long"]
-              and not any("Missed my target" in json.dumps(e) for e in SENT), str(f))
-        r = client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "down", "tags": ["didnt_answer"]})
-        check("chips alone, with no note, are kept and emailed too",
-              r.status_code == 200 and "What was wrong: Didn't answer" in mails[-1]["text"] and "(no note)" in mails[-1]["text"]
-              and posted("feedback_sent")[-1]["properties"].get("note") is False, mails[-1]["text"])
-        before = len(mails)
-        client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "down", "tags": ["nonsense"]})
-        check("only unknown chips and no note: nothing kept or emailed", len(mails) == before)
+            conn.execute("UPDATE chat_messages SET created_at = ? WHERE id = ?", (old, old_id))
+        gone = store.chat_prune()
+        left = {m["id"] for m in store.chat_messages(thread)}
+        check("Coach messages older than 90 days are deleted, newer ones stay", gone >= 1 and old_id not in left and keep_id in left, str(left))
+        check("and the hourly guard stops it running on every send", store.chat_prune_maybe() == 0)
+
+        # -- what the Coach is told about time -----------------------------------------------------
+        check("the Coach's prompt says to check time arithmetic, with 1h25 and 1h35 worked",
+              "Check time arithmetic" in chat_pilot.PROMPT and "1h25 is 85 minutes" in chat_pilot.PROMPT
+              and "1h35 is 95" in chat_pilot.PROMPT and "crosses" in chat_pilot.PROMPT)
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("chat_replay", ROOT / "scripts" / "chat_replay.py")
+        replay = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(replay)
+        check("the replay's check catches a time over 90 minutes called under it, and passes a correct answer",
+              not replay.arithmetic_ok("1h35 is under 90 minutes, so you're fine.")
+              and not replay.arithmetic_ok("Your 1h35 run was below 90 minutes.")
+              and replay.arithmetic_ok("1h25 is 85 minutes, under 90. 1h35 is 95 minutes, over 90.")
+              and replay.arithmetic_ok("The range crosses 90 minutes: 1h25 is under it and 1h35 is over it."))
+        check("and the arithmetic case is one of the replay's prompts",
+              any(p.get("check") == "arithmetic" and "90 minutes" in p["text"] for p in replay.prompts()))
     finally:
         support_mail.send_feedback = real_send
 

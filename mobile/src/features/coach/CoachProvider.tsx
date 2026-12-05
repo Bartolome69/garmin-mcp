@@ -11,7 +11,7 @@ import { guardKinds } from '../../domain/replyGuard';
 import { kv } from '../../db/kv';
 import { failureKind, failureProvider, type FailureKind } from '../../data/resource';
 import { useFlags } from '../../flags/FlagsProvider';
-import { CoachUnavailable, type CoachApi, type FeedbackTag } from './api';
+import { CoachUnavailable, type CoachApi, type ReplyFeedback } from './api';
 import { useMemory } from './MemoryProvider';
 import { MEMORY_KINDS, type MemoryKind } from './memory';
 import { mergeThread, retain, type CoachMessage, type ContextTag } from './model';
@@ -47,8 +47,8 @@ export type CoachContext = {
   applied: (id: string) => Promise<void>;
   /** Save a proposed line or race target (isNoteTool): Daash keeps it, nothing goes to the watch. */
   keep: (id: string) => Promise<void>;
-  /** A thumb on a reply; a thumbs-down may carry the runner's words and chips for what was wrong (sent a second time, same thumb). */
-  feedback: (id: string, value: 'up' | 'down', reason?: string, tags?: FeedbackTag[]) => Promise<void>;
+  /** A thumb on a reply; a thumbs-down may carry a reason chip and the runner's words for what was wrong (sent a second time, same thumb). */
+  feedback: (id: string, value: 'up' | 'down', detail?: ReplyFeedback) => Promise<void>;
   /** The quiet toast over the conversation ("Thanks. That helps." after a thumbs-down's reasons), until it goes. */
   toast: string | null;
   showToast: (words: string) => void;
@@ -234,10 +234,10 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
         commit(before);
       }
     },
-    feedback: async (id, value, reason, tags) => {
+    feedback: async (id, value, detail) => {
       // Kept on the phone with the thread, so the chosen thumb stays lit after a reload even when the server sends no rating back.
       commit(ref.current.map((m) => (m.id === id ? { ...m, feedback: value } : m)));
-      await api.feedback(id, value, reason, tags).catch(() => {});
+      await api.feedback(id, value, detail).catch(() => {});
     },
     toast,
     showToast: (words) => setToast(words),
