@@ -1271,6 +1271,19 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
     client.post("/app/api/event", headers=bart, json={"name": "app_opened", "properties": {"source": "pwa", "standalone": True}})
     check("and from the web app says pwa", posted("app_opened")[-1]["properties"].get("platform") == "pwa")
 
+    # -- race_result_viewed: two booleans, never text ------------------------------------------------
+    client.post("/app/api/event", headers=ios, json={"name": "race_result_viewed", "properties": {
+        "beat_goal": True, "has_goal": True, "headline": "Battersea Half done in 1:21:33", "name": "Battersea Half"}})
+    rv = posted("race_result_viewed")[-1]["properties"]
+    check("race_result_viewed keeps beat_goal and has_goal as booleans, with the platform and language",
+          rv.get("beat_goal") is True and rv.get("has_goal") is True and rv.get("platform") == "ios" and rv.get("lang") == "en", str(rv))
+    check("and drops any text sent with it (a headline, a race name)", "headline" not in rv and "name" not in rv
+          and not any("Battersea" in json.dumps(e) for e in SENT), str(rv))
+    client.post("/app/api/event", headers=bart, json={"name": "race_result_viewed", "properties": {"beat_goal": "yes", "has_goal": False}})
+    rv = posted("race_result_viewed")[-1]["properties"]
+    check("a value that is not a boolean is dropped, a false one is kept", "beat_goal" not in rv and rv.get("has_goal") is False
+          and rv.get("platform") == "pwa", str(rv))
+
     # -- Send feedback ---------------------------------------------------------------------------
     from garmin_mcp import support_mail
 

@@ -1,4 +1,4 @@
-// The sink the app installs (Dec 4): two events go to Daash's own server, POST /app/api/event, which
+// The sink the app installs (Dec 4): three events go to Daash's own server, POST /app/api/event, which
 // sends them to PostHog with the person's id, platform and language (the same server-side capture the
 // connector's events use). Everything else the app tracks stays on the phone, as before.
 //
@@ -8,19 +8,22 @@
 import { postJson } from '../api/client';
 import type { EventName, EventProps } from './analytics';
 
-const ALLOWED: Partial<Record<EventName, Record<string, readonly string[]>>> = {
+// A rule is a short list of known words, or 'boolean' for a yes/no answer.
+type Rule = readonly string[] | 'boolean';
+const ALLOWED: Partial<Record<EventName, Record<string, Rule>>> = {
   app_opened: { source: ['native'] },
   coach_opened: { entry: ['today', 'plan', 'run', 'tab'] },
+  race_result_viewed: { beat_goal: 'boolean', has_goal: 'boolean' },
 };
 
 /** The payload for the server, or null when the event isn't one that goes or says something it shouldn't. */
-export function serverPayload(event: EventName, props: EventProps): { name: string; properties: Record<string, string> } | null {
+export function serverPayload(event: EventName, props: EventProps): { name: string; properties: Record<string, string | boolean> } | null {
   const rules = ALLOWED[event];
   if (!rules) return null;
-  const properties: Record<string, string> = {};
-  for (const [key, words] of Object.entries(rules)) {
+  const properties: Record<string, string | boolean> = {};
+  for (const [key, rule] of Object.entries(rules)) {
     const value = props[key];
-    if (typeof value === 'string' && words.includes(value)) properties[key] = value;
+    if (rule === 'boolean' ? typeof value === 'boolean' : typeof value === 'string' && rule.includes(value)) properties[key] = value as string | boolean;
   }
   // An event whose own word isn't one of the known ones isn't sent: better a gap than a wrong count.
   if (Object.keys(properties).length !== Object.keys(rules).length) return null;

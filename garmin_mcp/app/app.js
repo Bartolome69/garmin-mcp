@@ -389,7 +389,7 @@ function shapeBar(segments, height = 22, labels = true) {
   return `<div class="stack-tight"><div class="shape" style="height:${height}px" role="img" aria-label="Shape of the session">${bars}</div>${text}</div>`;
 }
 
-function askLink(data, label) {
+function askLink(data, label, coachLabel) {
   const app = data.assistant === "ChatGPT" ? "chatgpt" : "claude";
   const name = data.assistant === "ChatGPT" ? "ChatGPT" : "Claude";
   // No question to ask, no button: an empty link reopens the app on Today.
@@ -399,8 +399,8 @@ function askLink(data, label) {
   if (coachOn(data)) {
     // The Coach pilot: Ask the coach first, and the way to Claude or ChatGPT, unchanged, under it.
     const open = `<a class="ask-open" href="${esc(href)}" target="_blank" rel="noopener"${inApp}>Open in ${name}${ICON.out()}</a>`;
-    return { href, name, coach: true, open, button: coachButton(data.coach),
-      html: `<span class="ask-coach">${coachButton(data.coach)}${open}</span>` };
+    return { href, name, coach: true, open, button: coachButton(data.coach, undefined, coachLabel),
+      html: `<span class="ask-coach">${coachButton(data.coach, undefined, coachLabel)}${open}</span>` };
   }
   return { href, name, html: `<a class="pill red tall" href="${esc(href)}" target="_blank" rel="noopener"${inApp}>${esc(label || `Ask ${name}`)}${ICON.out()}</a>` };
 }
@@ -1424,13 +1424,15 @@ function shareSheet(d, where) {
 
 function analysisView(d, from, panel = false) {
   const back = from === "plan" ? "Plan" : "Today";
-  const ask = askLink(d, `Ask ${d.assistant === "ChatGPT" ? "ChatGPT" : "Claude"} about it`);
+  const ask = d.race ? askLink(d, "Ask about the race", d.race.ask?.label)
+    : askLink(d, `Ask ${d.assistant === "ChatGPT" ? "ChatGPT" : "Claude"} about it`);
   if (panel) return analysisPanel(d, ask);
   const parts = [`<a class="back" href="${backHref(from)}">${ICON.left()}${back}</a>`,
     // Nov 22: a run past its plan leads with what was run; the plan in a muted line under it.
     `<header class="stack-8"><span class="kicker">${esc(d.kicker)}</span><h1 class="title-xl">${esc(d.name)}</h1>${d.planned_line ? `<span class="meta planned-line">${esc(d.planned_line)}</span>` : ""}${credit(d)}</header>`,
     `<p class="verdict">${esc(d.verdict)}</p>`,
     statsRow(d.stats)];
+  if (d.race) parts.push(raceView(d.race));
   const chart = runChart(d.chart, d.colour);
   if (chart && !d.planned_and_run) parts.push(`<section class="stack"><span class="section-title">${esc(d.chart_title || (MILES ? "Mile by mile" : "Km by km"))}</span>${chart}</section>`);
   if (d.planned_and_run) {
@@ -1463,6 +1465,50 @@ function analysisView(d, from, panel = false) {
   }
   parts.push(`<div class="actions2">${d.share_url ? `<a class="pill tall" href="${esc(d.share_url)}" target="_blank" rel="noopener">${ICON.share()}Share this ${d.ride ? "ride" : "run"}</a>` : `<span></span>`}${ask.html}</div>`);
   return parts.join("");
+}
+
+// A race (Dec 5): goal against actual, how it unfolded, the km against the goal pace, and what to do next.
+// Everything is the server's words and numbers (race_result.py); this lays them out. Each part is drawn only
+// when the server sent it: no goal, no "Goal vs actual" and no goal-pace rows, never a placeholder.
+function raceView(r) {
+  if (!r) return "";
+  const out = [];
+  if (r.goal) {
+    const g = r.goal;
+    out.push(`<section class="stack race-goal"><span class="section-title">Goal vs actual</span><div class="card table">
+      <div class="splits-row head"><span></span><span>GOAL</span><span>ACTUAL</span></div>
+      <div class="splits-row"><span class="meta" style="font-size:14px">Time</span><span>${esc(g.goal_time)}</span><span style="font-weight:600">${esc(g.actual_time)}</span></div>
+      <div class="splits-row"><span class="meta" style="font-size:14px">Avg pace</span><span>${esc(g.goal_pace)}</span><span style="font-weight:600">${esc(g.actual_pace)}</span></div>
+      <div class="splits-row race-delta"><span class="meta" style="font-size:14px">Difference</span><span style="grid-column:span 2;font-weight:600${g.beat ? "" : ";color:var(--hard)"}">${esc(g.time_delta)} · ${esc(g.pace_delta)}</span></div>
+      </div></section>`);
+  }
+  if (r.story) {
+    const good = r.story.kind === "negative" || r.story.kind === "even";
+    out.push(`<section class="stack race-story"><span class="section-title">How it unfolded</span><div class="card insights"><div class="insight"><span class="ic" style="background:var(--${good ? "easy" : "muted"})" aria-hidden="true">${good ? "✓" : "•"}</span><span>${esc(r.story.text)}</span></div></div></section>`);
+  }
+  if (r.rows && r.rows.length) {
+    out.push(`<div class="card table race-rows"><button class="splits-toggle" aria-expanded="false" aria-controls="race-rows" id="race-rows-toggle">
+      <span class="strong">${esc(r.rows_label || "Goal pace")}<span style="font-weight:500;color:var(--muted)"> · by ${esc(r.rows_unit || "km")}</span></span>
+      <span class="meta" style="display:flex;align-items:center;gap:6px;font-size:13.5px"><span id="race-rows-word">Show</span>${ICON.down()}</span></button>
+      <div id="race-rows" hidden><div class="splits-row head race-row"><span>${esc((r.rows_unit || "km").toUpperCase())}</span><span>TARGET</span><span>ACTUAL</span><span style="text-align:right">VS</span></div>
+      ${r.rows.map((x) => `<div class="splits-row race-row"><span class="meta" style="font-size:14px">${esc(x.label)}</span><span class="meta">${esc(x.target)}</span><span style="font-weight:600">${esc(x.pace)}</span><span class="${x.ahead === false ? "soft" : ""}" style="text-align:right;font-size:13px">${esc(x.delta)}</span></div>`).join("")}</div></div>`);
+  }
+  if (r.recovery) {
+    out.push(`<section class="stack race-recovery"><span class="section-title">${esc(r.recovery.head)}</span><div class="card insights"><div class="insight"><span class="ic" style="background:var(--muted)" aria-hidden="true">↺</span><span>${esc(r.recovery.text)}</span></div></div></section>`);
+  }
+  return out.join("");
+}
+
+// race_result_viewed, once per view of a race result (a redraw of the same view, or the same race again within a
+// few seconds, is not another): two yes/no answers, never the race, its time or its pace.
+const RACE_SEEN = { id: null, at: 0 };
+function raceViewed(d, seen) {
+  if (!d || !d.race || (seen && seen.done)) return;
+  if (seen) seen.done = true;
+  const now = Date.now();
+  if (RACE_SEEN.id === d.activity_id && now - RACE_SEEN.at < 5000) return;
+  RACE_SEEN.id = d.activity_id; RACE_SEEN.at = now;
+  track("race_result_viewed", { beat_goal: d.race.beat_goal === true, has_goal: d.race.has_goal === true });
 }
 
 // The run's numbers, each with what was planned in small grey under it where the plan set one (Nov 22).
@@ -1659,6 +1705,7 @@ function analysisPanel(d, ask) {
   return `<h2 class="title-xl" style="font-size:32px">${esc(d.name)}</h2>${d.planned_line ? `<span class="meta planned-line">${esc(d.planned_line)}</span>` : ""}${credit(d)}
     <p class="verdict" style="font-size:19px">${esc(d.verdict)}</p>
     ${statsRow(d.stats)}
+    ${d.race ? raceView(d.race) : ""}
     ${runChart(d.chart, d.colour)}
     ${insightsView(d.insights)}${compareView(d.compare)}${trendView(d.easy_trend)}
     <div class="panel-two">${rows ? `<section class="stack-8"><span class="strong">Planned and run</span><div class="card table">${rows}</div>${d.alignment && d.alignment.note ? `<span class="meta align-note">${esc(d.alignment.note)}</span>` : ""}</section>` : ""}
@@ -1682,6 +1729,7 @@ async function showPanel(kind, id, params) {
   holder.hidden = false;
   $("panel-close").onclick = closePanel;
   const sid = params.get("sid");
+  const seen = { done: false };
   const path = kind === "session" ? `session/${id}${sid ? `?schedule_id=${encodeURIComponent(sid)}` : ""}` : `run/${encodeURIComponent(id)}`;
   const draw = (d) => {
     if (kind === "session" && d.done && d.activity_id) { location.replace(`#/run/${d.activity_id}?from=${params.get("from") || "today"}${params.get("week") ? `&week=${encodeURIComponent(params.get("week"))}` : ""}`); return; }
@@ -1689,6 +1737,16 @@ async function showPanel(kind, id, params) {
     $("panel-kicker").textContent = d.kicker || "";
     $("panel-kicker").classList.toggle("red", !!d.today);
     $("panel-body").innerHTML = kind === "run" ? analysisView(d, "today", true) : d.rest ? restView(d, "today").replace(/<a class="back"[^]*?<\/a>/, "") : previewView(d, "today", true);
+    if (kind === "run") {
+      raceViewed(d, seen);
+      const rt = $("race-rows-toggle");
+      if (rt) rt.onclick = () => {
+        const open = rt.getAttribute("aria-expanded") !== "true";
+        rt.setAttribute("aria-expanded", String(open));
+        $("race-rows").hidden = !open;
+        $("race-rows-word").textContent = open ? "Hide" : "Show";
+      };
+    }
     wire($("panel-body"));
   };
   const hit = cache.get(path);
@@ -1720,9 +1778,18 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("pane
 
 async function showRun(id, params) {
   tabs(params.get("from") === "plan" ? "plan" : "today");
+  const seen = { done: false };
   return show(`run/${encodeURIComponent(id)}`, (d) => {
     $("screen").innerHTML = analysisView(d, params.get("from"));
+    raceViewed(d, seen);
     store.set(LOOKED, "1");
+    const rt = $("race-rows-toggle");
+    if (rt) rt.onclick = () => {
+      const open = rt.getAttribute("aria-expanded") !== "true";
+      rt.setAttribute("aria-expanded", String(open));
+      $("race-rows").hidden = !open;
+      $("race-rows-word").textContent = open ? "Hide" : "Show";
+    };
     const t = $("splits-toggle");
     if (t) t.onclick = () => {
       const open = t.getAttribute("aria-expanded") !== "true";

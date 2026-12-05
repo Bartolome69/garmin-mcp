@@ -1,0 +1,253 @@
+{
+ "activity_id": 7002,
+ "kicker": "SAT 5 DEC · 09:00 · RACE",
+ "when": "Sat 5 Dec · 09:00",
+ "name": "Park 10k race",
+ "type": "race",
+ "type_label": "Race",
+ "colour": "race",
+ "view": "plain",
+ "verdict": "Finished Park 10k race in 43:17. The second half got hard, and you saw it through.",
+ "stats": [
+  {
+   "v": "10.0",
+   "l": "km"
+  },
+  {
+   "v": "43:17",
+   "l": "time"
+  },
+  {
+   "v": "4:20",
+   "l": "/km avg"
+  },
+  {
+   "v": "173",
+   "l": "bpm avg"
+  }
+ ],
+ "has_hr": true,
+ "splits": [
+  {
+   "km": "1",
+   "time": "4:11",
+   "seconds": 251,
+   "pace": "4:11",
+   "hr": 165
+  },
+  {
+   "km": "2",
+   "time": "4:06",
+   "seconds": 246,
+   "pace": "4:06",
+   "hr": 167
+  },
+  {
+   "km": "3",
+   "time": "4:11",
+   "seconds": 251,
+   "pace": "4:11",
+   "hr": 169
+  },
+  {
+   "km": "4",
+   "time": "4:12",
+   "seconds": 252,
+   "pace": "4:12",
+   "hr": 170
+  },
+  {
+   "km": "5",
+   "time": "4:11",
+   "seconds": 251,
+   "pace": "4:11",
+   "hr": 172
+  },
+  {
+   "km": "6",
+   "time": "4:21",
+   "seconds": 261,
+   "pace": "4:21",
+   "hr": 174
+  },
+  {
+   "km": "7",
+   "time": "4:26",
+   "seconds": 266,
+   "pace": "4:26",
+   "hr": 176
+  },
+  {
+   "km": "8",
+   "time": "4:31",
+   "seconds": 271,
+   "pace": "4:31",
+   "hr": 177
+  },
+  {
+   "km": "9",
+   "time": "4:32",
+   "seconds": 272,
+   "pace": "4:32",
+   "hr": 179
+  },
+  {
+   "km": "10",
+   "time": "4:36",
+   "seconds": 276,
+   "pace": "4:36",
+   "hr": 181
+  }
+ ],
+ "km": 10.0,
+ "seconds": 2597,
+ "chart": {
+  "mode": "km",
+  "parts": [
+   {
+    "k": "km",
+    "s": 251,
+    "p": 251,
+    "pace": "4:11",
+    "hr": 165,
+    "label": "1",
+    "h": 0.6875,
+    "hy": 0.2308
+   },
+   {
+    "k": "km",
+    "s": 246,
+    "p": 246,
+    "pace": "4:06",
+    "hr": 167,
+    "label": "2",
+    "h": 0.75,
+    "hy": 0.3077
+   },
+   {
+    "k": "km",
+    "s": 251,
+    "p": 251,
+    "pace": "4:11",
+    "hr": 169,
+    "label": "3",
+    "h": 0.6875,
+    "hy": 0.3846
+   },
+   {
+    "k": "km",
+    "s": 252,
+    "p": 252,
+    "pace": "4:12",
+    "hr": 170,
+    "label": "4",
+    "h": 0.675,
+    "hy": 0.4231
+   },
+   {
+    "k": "km",
+    "s": 251,
+    "p": 251,
+    "pace": "4:11",
+    "hr": 172,
+    "label": "5",
+    "h": 0.6875,
+    "hy": 0.5
+   },
+   {
+    "k": "km",
+    "s": 261,
+    "p": 261,
+    "pace": "4:21",
+    "hr": 174,
+    "label": "6",
+    "h": 0.5625,
+    "hy": 0.5769
+   },
+   {
+    "k": "km",
+    "s": 266,
+    "p": 266,
+    "pace": "4:26",
+    "hr": 176,
+    "label": "7",
+    "h": 0.5,
+    "hy": 0.6538
+   },
+   {
+    "k": "km",
+    "s": 271,
+    "p": 271,
+    "pace": "4:31",
+    "hr": 177,
+    "label": "8",
+    "h": 0.4375,
+    "hy": 0.6923
+   },
+   {
+    "k": "km",
+    "s": 272,
+    "p": 272,
+    "pace": "4:32",
+    "hr": 179,
+    "label": "9",
+    "h": 0.425,
+    "hy": 0.7692
+   },
+   {
+    "k": "km",
+    "s": 276,
+    "p": 276,
+    "pace": "4:36",
+    "hr": 181,
+    "label": "10",
+    "h": 0.375,
+    "hy": 0.8462
+   }
+  ],
+  "total_km": 10.0
+ },
+ "unit": "km",
+ "pace_unit": "/km",
+ "race": {
+  "headline": "Finished Park 10k race in 43:17. The second half got hard, and you saw it through.",
+  "facts": [
+   "finish"
+  ],
+  "signals": [
+   "name"
+  ],
+  "name": "Park 10k race",
+  "has_goal": false,
+  "beat_goal": false,
+  "finish": "43:17",
+  "avg_pace": "4:20 /km",
+  "recovery": {
+   "head": "Recovery next few days",
+   "text": "Keep the next few days easy: a day off, then short relaxed runs. Extra sleep, and carbs and protein in your meals, help. Go back to harder sessions when your legs feel ready, with no rush."
+  },
+  "ask": {
+   "label": "Ask the coach about the race"
+  },
+  "story": {
+   "text": "The second half was 19 s/km slower than the first (4:10 /km, then 4:29). Starting a touch easier is the usual way to hold the pace for the whole race. Your fastest km was km 2 at 4:06, and heart rate rose from 165 to 181 bpm.",
+   "first_half": "4:10",
+   "second_half": "4:29",
+   "delta_s": 19,
+   "kind": "fade"
+  }
+ },
+ "effect": {
+  "head": "Not on the plan",
+  "sub": "It counts toward this week's distance. Nothing on the plan changes."
+ },
+ "share_url": "https://garmin.daash.run/share/#eyJ2IjoxLCJydW4iOjEsInQiOiJQYXJrIDEwwqBrbSByYWNlIiwicyI6IlNhdHVyZGF5IDUgRGVjIiwiayI6IlJ1biByZWNhcCIsImMiOiJyYWNlIiwiZiI6W1siMTAiLCJrbSJdLFsiNDM6MTciLCJ0aW1lIl0sWyI0OjE5IiwiL2ttIGF2ZXJhZ2UiXSxbIjE3MyIsImJwbSBhdmVyYWdlIl1dLCJsIjpbWzI1MCwyNTAsMSwxLjAsMTY1XSxbMjQ5LDI0OSwxLDEuMCwxNjddLFsyNTAsMjUwLDEsMS4wLDE2OV0sWzI1MSwyNTEsMSwxLjAsMTcwXSxbMjUwLDI1MCwxLDEuMCwxNzJdLFsyNjIsMjYyLDEsMS4wLDE3NF0sWzI2OCwyNjgsMSwxLjAsMTc2XSxbMjcwLDI3MCwxLDEuMCwxNzddLFsyNzIsMjcyLDEsMS4wLDE3OV0sWzI3NSwyNzUsMSwxLjAsMTgxXV0sImEiOjI1OSwibiI6W10sImciOiJHYXJtaW4gRm9yZXJ1bm5lciAyNjUiLCJwbCI6eyJuIjoiUGFyayAxMCBrbSByYWNlIiwidHkiOiJydW4ifX0",
+ "share_text": "Finished Park 10k race in 43:17. The second half got hard, and you saw it through.",
+ "credit": "Garmin Forerunner 265",
+ "assistant": "Claude",
+ "ask": {
+  "claude": "https://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20race%207002%20%28Park%2010k%20race%29.%20How%20did%20it%20go%2C%20and%20how%20should%20I%20recover%3F",
+  "chatgpt": "https://chatgpt.com/?q=Use%20Daash%20to%20look%20at%20my%20race%207002%20%28Park%2010k%20race%29.%20How%20did%20it%20go%2C%20and%20how%20should%20I%20recover%3F",
+  "claude_app": "claude://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20race%207002%20%28Park%2010k%20race%29.%20How%20did%20it%20go%2C%20and%20how%20should%20I%20recover%3F"
+ }
+}

@@ -1,6 +1,6 @@
 """The phone app's Run Detail fixtures, from the server's own answers.
 
-tests/run_detail_test.py runs five synthetic worlds (tests/fixtures/run_detail/*.json)
+tests/run_detail_test.py runs synthetic worlds (tests/fixtures/run_detail/*.json)
 through the real run screen route and checks the answers against the checked-in
 *.expected.json. This copies those answers into the file the phone app's snapshot
 tests and sample data read, so the app draws exactly what the server says and
@@ -25,7 +25,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "tests" / "fixtures" / "run_detail"
 OUT = ROOT / "mobile" / "src" / "features" / "run" / "runDetail.fixture.json"
-NAMES = ("sharpener_4x1km", "threshold_3x3km", "easy_run", "missed_session", "no_hr_run")
+NAMES = ("sharpener_4x1km", "threshold_3x3km", "easy_run", "missed_session", "no_hr_run",
+         # Dec 5: races (the race card): a half with a goal, the same run with none, a 10 km that faded.
+         "race_battersea_half", "race_no_goal", "race_blowup")
 # The Monday of the week of the 1 Dec sharpener: the day the app counts the sample's days from.
 ANCHOR = "2026-11-30"
 

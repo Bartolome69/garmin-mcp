@@ -52,7 +52,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from . import app as app_mod
-from . import clock, language, plan_builder, recovery, store, stream, training_plan, units
+from . import clock, language, plan_builder, race_result, recovery, store, stream, training_plan, units
 from . import run_detail as run_detail_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -328,8 +328,8 @@ def _start_of(a: Mapping[str, Any]) -> datetime | None:
 
 def _run_type(a: Mapping[str, Any]) -> str:
     name = str(a.get("activityName") or "").lower()
-    event = str((a.get("eventType") or {}).get("typeKey") or "").lower()
-    if event == "race" or re.search(r"\brace\b|parkrun", name):
+    # One test for "was a race" on every screen: Garmin's event type or tag, or a name that says so (race_result.py).
+    if race_result.looks_like_race(a):
         return "race"
     if language.has_kind_word(name, "long"):
         return "long"

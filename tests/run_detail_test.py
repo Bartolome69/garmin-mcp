@@ -38,6 +38,8 @@ FIXTURES = ROOT / "tests" / "fixtures" / "run_detail"
 SCRATCH = Path(os.environ.get("TMPDIR", "/tmp")) / "garmin-run-detail-test"
 SCRATCH.mkdir(parents=True, exist_ok=True)
 NAMES = ("sharpener_4x1km", "threshold_3x3km", "easy_run", "missed_session", "no_hr_run")
+# Dec 5: races (the race card): a half with a goal, the same run with none, and a 10 km that faded.
+RACES = ("race_battersea_half", "race_no_goal", "race_blowup")
 WRITE = "--write" in sys.argv
 
 try:
@@ -113,6 +115,7 @@ class World(FakeGarmin):
                                          "startTimeLocal", "trainingEffectLabel")}
         return {"activityId": a["activityId"], "activityName": a["activityName"],
                 "activityTypeDTO": a["activityType"], "summaryDTO": summary,
+                **({"eventTypeDTO": a["eventType"]} if a.get("eventType") else {}),
                 "metadataDTO": {"manufacturer": "GARMIN", "deviceMetaDataDTO": {"deviceId": 3456789}}}
 
     def get_activity_splits(self, activity_id):
@@ -145,11 +148,15 @@ class World(FakeGarmin):
     def get_activity_gear(self, activity_id):
         return []
 
+    def get_personal_record(self):
+        return copy.deepcopy(self.data.get("records", []))
+
 
 def load(name: str) -> dict[str, Any]:
     return json.loads((FIXTURES / f"{name}.json").read_text())
 
 
+from urllib.parse import unquote  # noqa: E402
 import garmin_mcp.hosted as hosted  # noqa: E402
 from garmin_mcp import app as app_routes  # noqa: E402
 from garmin_mcp import native as native_routes  # noqa: E402
@@ -209,9 +216,9 @@ def payload_of(name: str) -> dict[str, Any]:
 # -- the checked-in answers -----------------------------------------------------------------
 
 if WRITE:
-    for n in NAMES:
+    for n in NAMES + RACES:
         (FIXTURES / f"{n}.expected.json").write_text(json.dumps(payload_of(n), indent=1, ensure_ascii=False) + "\n")
-    print(f"wrote {len(NAMES)} expected files")
+    print(f"wrote {len(NAMES + RACES)} expected files")
     sys.exit(0)
 
 expected = {n: json.loads((FIXTURES / f"{n}.expected.json").read_text()) for n in NAMES}
@@ -903,6 +910,54 @@ check("and a coach debrief is still only asked for with ?coach=1 (the new app ne
 r = nat.native(9999)
 check("an activity Garmin doesn't have is a 404", r.status_code in (404, 502), r.text[:200])
 check("a made-up id is a 404", nat.native("nope").status_code == 404)
+
+print("Race results: three worlds through the real route")
+race_expected = {n: json.loads((FIXTURES / f"{n}.expected.json").read_text()) for n in RACES}
+race_answers = {n: payload_of(n) for n in RACES}
+for n in RACES:
+    check(f"{n}: the answer is the checked-in one", race_answers[n] == race_expected[n],
+          [k for k in set(race_answers[n]) | set(race_expected[n]) if race_answers[n].get(k) != race_expected[n].get(k)])
+    check(f"{n}: nothing reads as NaN, undefined, None or 0:00", sensible(race_answers[n]))
+    check(f"{n}: no exclamation marks, no 'AI', no causes for the body",
+          not any("!" in w or re.search(r"\bAI\b|because of|due to", w) for w in words(readable(race_answers[n]))))
+b, g0, bl = (race_answers[n] for n in RACES)
+check("Battersea with a 1:25 goal: the headline is the verdict and the share line",
+      b["verdict"] == b["race"]["headline"] == b["share_text"]
+      == "Battersea Half done in 1:21:33, 3:27 under your 1:25 goal and a negative split.", b["verdict"])
+check("its race block: signals, a goal of 1:25 beaten by 3:27, 22 goal-pace rows", b["race"]["signals"] == ["event_type", "plan"]
+      and b["race"]["goal"]["goal_time"] == "1:25" and b["race"]["goal"]["actual_time"] == "1:21:33"
+      and b["race"]["goal"]["time_delta"] == "3:27 under goal" and len(b["race"]["rows"]) == 22
+      and b["race"]["beat_goal"] is True and b["race"]["has_goal"] is True, b["race"].get("goal"))
+check("the halves: 3:54 then 3:45 and heart rate 158 to 184 in the story",
+      (b["race"]["story"]["first_half"], b["race"]["story"]["second_half"]) == ("3:54", "3:45")
+      and "158 to 184 bpm" in b["race"]["story"]["text"], b["race"]["story"])
+check("the race is a race on the screen: a kind of race, and the Coach question names it",
+      b["type"] == "race" and "Battersea Half" in unquote(b["ask"]["claude"]) and "recover" in unquote(b["ask"]["claude"]), (b.get("type"), b["ask"]["claude"]))
+check("no goal: a congratulation with the pace, no goal block, no rows, no goal words",
+      g0["race"]["has_goal"] is False and g0["race"]["beat_goal"] is False and "goal" not in g0["race"] and "rows" not in g0["race"]
+      and not re.search(r"goal|\bPB\b", g0["race"]["headline"] + g0["race"]["story"]["text"]), g0["race"])
+check("a blow-up is told kindly: no blame, no exclamation, the numbers and what usually helps",
+      bl["race"]["story"]["kind"] == "fade" and not re.search(r"!|blew|collapse|mistake|fail", json.dumps(bl["race"]), re.I)
+      and "Starting a touch easier" in bl["race"]["story"]["text"], bl["race"]["story"])
+check("the plan alone is enough: no event type, still a race with the goal",
+      (lambda a: a["race"]["signals"] == ["plan"] and a["race"]["has_goal"] and a["type"] == "race")(
+          opened("race_battersea_half", tweak=lambda d: d["activities"][0].pop("eventType")).run()))
+check("a race tag on a run with no plan: a race, no goal",
+      (lambda a: a["race"]["signals"] == ["event_type"] and not a["race"]["has_goal"])(
+          opened("race_no_goal", tweak=lambda d: d["activities"][0].update(activityName="Sunday long")).run()))
+check("a PB only when Garmin's record names this run",
+      "new half marathon PB" in opened("race_battersea_half", tweak=lambda d: d.update(records=[
+          {"typeId": 5, "activityType": "running", "value": 4893.0, "activityId": 7001}])).run()["race"]["headline"]
+      and "PB" not in opened("race_battersea_half", tweak=lambda d: d.update(records=[
+          {"typeId": 5, "activityType": "running", "value": 4000.0, "activityId": 5555}])).run()["race"]["headline"])
+mb = opened("race_battersea_half", miles=True).run()["race"]
+check("in miles: paces per mile, no km anywhere in the race card, the same 3:27 under goal",
+      "/mi" in json.dumps(mb) and "km" not in json.dumps(mb) and mb["goal"]["time_delta"] == "3:27 under goal"
+      and mb["rows_unit"] == "mi", mb["headline"])
+nr = opened("easy_run").run()
+check("a run that is not a race has no race block and keeps the checked-in verdict", "race" not in nr and nr["type"] != "race", nr.get("type"))
+rn = opened("race_battersea_half").native()
+check("the phone app's detail carries the same race block", rn.status_code == 200 and rn.json()["detail"]["race"] == b["race"], rn.text[:200])
 
 print("Garmin reads: no more than the web app's own")
 w = opened("sharpener_4x1km")

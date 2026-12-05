@@ -1649,6 +1649,1371 @@
    "share_url": "https://garmin.daash.run/share/#eyJ2IjoxLCJydW4iOjEsInQiOiJTaGFycGVuZXIgNMKgw5fCoDHCoGttIiwicyI6IkZyaWRheSAyNyBOb3YiLCJrIjoiUnVuIHJlY2FwIiwiYyI6ImVhc3kiLCJmIjpbWyI4LjgiLCJrbSJdLFsiNDI6NDkiLCJ0aW1lIl0sWyI0OjUyIiwiL2ttIGF2ZXJhZ2UiXV0sImwiOltbNjQwLDMyMCwwLDIuMCxudWxsXSxbMjMyLDIzMiwxLDEuMCxudWxsXSxbOTAsNDc0LDAsMC4xOSxudWxsXSxbMjMwLDIzMCwxLDEuMCxudWxsXSxbOTAsNDc0LDAsMC4xOSxudWxsXSxbMjI5LDIyOSwxLDEuMCxudWxsXSxbOTAsNDc0LDAsMC4xOSxudWxsXSxbMjI4LDIyOCwxLDEuMCxudWxsXSxbOTAsNDc0LDAsMC4xOSxudWxsXSxbNjUwLDMyNSwwLDIuMCxudWxsXV0sImEiOjI5MiwibiI6W1siYyIsIlJlcHMgYXQgMzo1MiwgMzo1MCwgMzo0OSwgMzo0OCAva20iXV0sImciOiJHYXJtaW4gRm9yZXJ1bm5lciAyNjUiLCJwbCI6eyJuIjoiU2hhcnBlbmVyIDQgw5cgMSBrbSIsInR5IjoidGhyZXNob2xkIiwiayI6OS4yLCJ0ZyI6IjM6NDXigJMzOjU1L2ttIn19",
    "share_text": "Sharpener 4 × 1 km, Fri 27 Nov: Hit all four reps on target.",
    "credit": "Garmin Forerunner 265"
+  },
+  "race_battersea_half": {
+   "activity_id": 7001,
+   "kicker": "SUN 6 DEC · 09:00 · RACE",
+   "when": "Sun 6 Dec · 09:00",
+   "name": "Battersea Half",
+   "type": "race",
+   "type_label": "Race",
+   "colour": "race",
+   "view": "plain",
+   "verdict": "Battersea Half done in 1:21:33, 3:27 under your 1:25 goal and a negative split.",
+   "stats": [
+    {
+     "v": "21.3",
+     "l": "km"
+    },
+    {
+     "v": "1:21:33",
+     "l": "time"
+    },
+    {
+     "v": "3:50",
+     "l": "/km avg"
+    },
+    {
+     "v": "171",
+     "l": "bpm avg"
+    }
+   ],
+   "has_hr": true,
+   "splits": [
+    {
+     "km": "1",
+     "time": "3:57",
+     "seconds": 237,
+     "pace": "3:57",
+     "hr": 158
+    },
+    {
+     "km": "2",
+     "time": "3:57",
+     "seconds": 237,
+     "pace": "3:57",
+     "hr": 159
+    },
+    {
+     "km": "3",
+     "time": "3:52",
+     "seconds": 232,
+     "pace": "3:52",
+     "hr": 161
+    },
+    {
+     "km": "4",
+     "time": "3:57",
+     "seconds": 237,
+     "pace": "3:57",
+     "hr": 162
+    },
+    {
+     "km": "5",
+     "time": "3:52",
+     "seconds": 232,
+     "pace": "3:52",
+     "hr": 163
+    },
+    {
+     "km": "6",
+     "time": "3:57",
+     "seconds": 237,
+     "pace": "3:57",
+     "hr": 164
+    },
+    {
+     "km": "7",
+     "time": "3:52",
+     "seconds": 232,
+     "pace": "3:52",
+     "hr": 166
+    },
+    {
+     "km": "8",
+     "time": "3:52",
+     "seconds": 232,
+     "pace": "3:52",
+     "hr": 167
+    },
+    {
+     "km": "9",
+     "time": "3:58",
+     "seconds": 238,
+     "pace": "3:58",
+     "hr": 168
+    },
+    {
+     "km": "10",
+     "time": "3:52",
+     "seconds": 232,
+     "pace": "3:52",
+     "hr": 170
+    },
+    {
+     "km": "11",
+     "time": "3:52",
+     "seconds": 232,
+     "pace": "3:52",
+     "hr": 171
+    },
+    {
+     "km": "12",
+     "time": "3:52",
+     "seconds": 232,
+     "pace": "3:52",
+     "hr": 172
+    },
+    {
+     "km": "13",
+     "time": "3:47",
+     "seconds": 227,
+     "pace": "3:47",
+     "hr": 174
+    },
+    {
+     "km": "14",
+     "time": "3:47",
+     "seconds": 227,
+     "pace": "3:47",
+     "hr": 175
+    },
+    {
+     "km": "15",
+     "time": "3:47",
+     "seconds": 227,
+     "pace": "3:47",
+     "hr": 176
+    },
+    {
+     "km": "16",
+     "time": "3:47",
+     "seconds": 227,
+     "pace": "3:47",
+     "hr": 178
+    },
+    {
+     "km": "17",
+     "time": "3:42",
+     "seconds": 222,
+     "pace": "3:42",
+     "hr": 179
+    },
+    {
+     "km": "18",
+     "time": "3:42",
+     "seconds": 222,
+     "pace": "3:42",
+     "hr": 180
+    },
+    {
+     "km": "19",
+     "time": "3:42",
+     "seconds": 222,
+     "pace": "3:42",
+     "hr": 181
+    },
+    {
+     "km": "20",
+     "time": "3:41",
+     "seconds": 221,
+     "pace": "3:41",
+     "hr": 183
+    },
+    {
+     "km": "21",
+     "time": "3:42",
+     "seconds": 222,
+     "pace": "3:42",
+     "hr": 184
+    },
+    {
+     "km": "0.3",
+     "time": "1:06",
+     "seconds": 66,
+     "pace": "3:40",
+     "hr": 186,
+     "partial": true
+    }
+   ],
+   "km": 21.3,
+   "seconds": 4893,
+   "chart": {
+    "mode": "km",
+    "parts": [
+     {
+      "k": "km",
+      "s": 237,
+      "p": 237,
+      "pace": "3:57",
+      "hr": 158,
+      "label": "1",
+      "h": 0.4559,
+      "hy": 0.1579
+     },
+     {
+      "k": "km",
+      "s": 237,
+      "p": 237,
+      "pace": "3:57",
+      "hr": 159,
+      "label": "2",
+      "h": 0.4559,
+      "hy": 0.1842
+     },
+     {
+      "k": "km",
+      "s": 232,
+      "p": 232,
+      "pace": "3:52",
+      "hr": 161,
+      "label": "3",
+      "h": 0.5294,
+      "hy": 0.2368
+     },
+     {
+      "k": "km",
+      "s": 237,
+      "p": 237,
+      "pace": "3:57",
+      "hr": 162,
+      "label": "4",
+      "h": 0.4559,
+      "hy": 0.2632
+     },
+     {
+      "k": "km",
+      "s": 232,
+      "p": 232,
+      "pace": "3:52",
+      "hr": 163,
+      "label": "5",
+      "h": 0.5294,
+      "hy": 0.2895
+     },
+     {
+      "k": "km",
+      "s": 237,
+      "p": 237,
+      "pace": "3:57",
+      "hr": 164,
+      "label": "6",
+      "h": 0.4559,
+      "hy": 0.3158
+     },
+     {
+      "k": "km",
+      "s": 232,
+      "p": 232,
+      "pace": "3:52",
+      "hr": 166,
+      "label": "7",
+      "h": 0.5294,
+      "hy": 0.3684
+     },
+     {
+      "k": "km",
+      "s": 232,
+      "p": 232,
+      "pace": "3:52",
+      "hr": 167,
+      "label": "8",
+      "h": 0.5294,
+      "hy": 0.3947
+     },
+     {
+      "k": "km",
+      "s": 238,
+      "p": 238,
+      "pace": "3:58",
+      "hr": 168,
+      "label": "9",
+      "h": 0.4412,
+      "hy": 0.4211
+     },
+     {
+      "k": "km",
+      "s": 232,
+      "p": 232,
+      "pace": "3:52",
+      "hr": 170,
+      "label": "10",
+      "h": 0.5294,
+      "hy": 0.4737
+     },
+     {
+      "k": "km",
+      "s": 232,
+      "p": 232,
+      "pace": "3:52",
+      "hr": 171,
+      "label": "11",
+      "h": 0.5294,
+      "hy": 0.5
+     },
+     {
+      "k": "km",
+      "s": 232,
+      "p": 232,
+      "pace": "3:52",
+      "hr": 172,
+      "label": "12",
+      "h": 0.5294,
+      "hy": 0.5263
+     },
+     {
+      "k": "km",
+      "s": 227,
+      "p": 227,
+      "pace": "3:47",
+      "hr": 174,
+      "label": "13",
+      "h": 0.6029,
+      "hy": 0.5789
+     },
+     {
+      "k": "km",
+      "s": 227,
+      "p": 227,
+      "pace": "3:47",
+      "hr": 175,
+      "label": "14",
+      "h": 0.6029,
+      "hy": 0.6053
+     },
+     {
+      "k": "km",
+      "s": 227,
+      "p": 227,
+      "pace": "3:47",
+      "hr": 176,
+      "label": "15",
+      "h": 0.6029,
+      "hy": 0.6316
+     },
+     {
+      "k": "km",
+      "s": 227,
+      "p": 227,
+      "pace": "3:47",
+      "hr": 178,
+      "label": "16",
+      "h": 0.6029,
+      "hy": 0.6842
+     },
+     {
+      "k": "km",
+      "s": 222,
+      "p": 222,
+      "pace": "3:42",
+      "hr": 179,
+      "label": "17",
+      "h": 0.6765,
+      "hy": 0.7105
+     },
+     {
+      "k": "km",
+      "s": 222,
+      "p": 222,
+      "pace": "3:42",
+      "hr": 180,
+      "label": "18",
+      "h": 0.6765,
+      "hy": 0.7368
+     },
+     {
+      "k": "km",
+      "s": 222,
+      "p": 222,
+      "pace": "3:42",
+      "hr": 181,
+      "label": "19",
+      "h": 0.6765,
+      "hy": 0.7632
+     },
+     {
+      "k": "km",
+      "s": 221,
+      "p": 221,
+      "pace": "3:41",
+      "hr": 183,
+      "label": "20",
+      "h": 0.6912,
+      "hy": 0.8158
+     },
+     {
+      "k": "km",
+      "s": 222,
+      "p": 222,
+      "pace": "3:42",
+      "hr": 184,
+      "label": "21",
+      "h": 0.6765,
+      "hy": 0.8421
+     },
+     {
+      "k": "km",
+      "s": 66,
+      "p": 220,
+      "pace": "3:40",
+      "hr": 186,
+      "label": "0.3",
+      "h": 0.7059,
+      "hy": 0.8947
+     }
+    ],
+    "total_km": 21.3
+   },
+   "unit": "km",
+   "pace_unit": "/km",
+   "race": {
+    "headline": "Battersea Half done in 1:21:33, 3:27 under your 1:25 goal and a negative split.",
+    "facts": [
+     "beat_goal",
+     "negative_split"
+    ],
+    "signals": [
+     "event_type",
+     "plan"
+    ],
+    "name": "Battersea Half",
+    "has_goal": true,
+    "beat_goal": true,
+    "finish": "1:21:33",
+    "avg_pace": "3:50 /km",
+    "recovery": {
+     "head": "Recovery next few days",
+     "text": "Keep the next few days easy: a day off, then short relaxed runs. Extra sleep, and carbs and protein in your meals, help. Go back to harder sessions when your legs feel ready, with no rush."
+    },
+    "ask": {
+     "label": "Ask the coach about the race"
+    },
+    "goal": {
+     "goal_time": "1:25",
+     "actual_time": "1:21:33",
+     "time_delta": "3:27 under goal",
+     "goal_pace": "3:59 /km",
+     "actual_pace": "3:50 /km",
+     "pace_delta": "10 s/km quicker",
+     "beat": true
+    },
+    "rows": [
+     {
+      "label": "1",
+      "target": "3:59",
+      "pace": "3:57",
+      "delta_s": -2,
+      "delta": "2 s ahead",
+      "ahead": true,
+      "hr": 158
+     },
+     {
+      "label": "2",
+      "target": "3:59",
+      "pace": "3:57",
+      "delta_s": -2,
+      "delta": "2 s ahead",
+      "ahead": true,
+      "hr": 159
+     },
+     {
+      "label": "3",
+      "target": "3:59",
+      "pace": "3:52",
+      "delta_s": -7,
+      "delta": "7 s ahead",
+      "ahead": true,
+      "hr": 161
+     },
+     {
+      "label": "4",
+      "target": "3:59",
+      "pace": "3:57",
+      "delta_s": -2,
+      "delta": "2 s ahead",
+      "ahead": true,
+      "hr": 162
+     },
+     {
+      "label": "5",
+      "target": "3:59",
+      "pace": "3:52",
+      "delta_s": -7,
+      "delta": "7 s ahead",
+      "ahead": true,
+      "hr": 163
+     },
+     {
+      "label": "6",
+      "target": "3:59",
+      "pace": "3:57",
+      "delta_s": -2,
+      "delta": "2 s ahead",
+      "ahead": true,
+      "hr": 164
+     },
+     {
+      "label": "7",
+      "target": "3:59",
+      "pace": "3:52",
+      "delta_s": -7,
+      "delta": "7 s ahead",
+      "ahead": true,
+      "hr": 166
+     },
+     {
+      "label": "8",
+      "target": "3:59",
+      "pace": "3:52",
+      "delta_s": -7,
+      "delta": "7 s ahead",
+      "ahead": true,
+      "hr": 167
+     },
+     {
+      "label": "9",
+      "target": "3:59",
+      "pace": "3:58",
+      "delta_s": -1,
+      "delta": "1 s ahead",
+      "ahead": true,
+      "hr": 168
+     },
+     {
+      "label": "10",
+      "target": "3:59",
+      "pace": "3:52",
+      "delta_s": -7,
+      "delta": "7 s ahead",
+      "ahead": true,
+      "hr": 170
+     },
+     {
+      "label": "11",
+      "target": "3:59",
+      "pace": "3:52",
+      "delta_s": -7,
+      "delta": "7 s ahead",
+      "ahead": true,
+      "hr": 171
+     },
+     {
+      "label": "12",
+      "target": "3:59",
+      "pace": "3:52",
+      "delta_s": -7,
+      "delta": "7 s ahead",
+      "ahead": true,
+      "hr": 172
+     },
+     {
+      "label": "13",
+      "target": "3:59",
+      "pace": "3:47",
+      "delta_s": -12,
+      "delta": "12 s ahead",
+      "ahead": true,
+      "hr": 174
+     },
+     {
+      "label": "14",
+      "target": "3:59",
+      "pace": "3:47",
+      "delta_s": -12,
+      "delta": "12 s ahead",
+      "ahead": true,
+      "hr": 175
+     },
+     {
+      "label": "15",
+      "target": "3:59",
+      "pace": "3:47",
+      "delta_s": -12,
+      "delta": "12 s ahead",
+      "ahead": true,
+      "hr": 176
+     },
+     {
+      "label": "16",
+      "target": "3:59",
+      "pace": "3:47",
+      "delta_s": -12,
+      "delta": "12 s ahead",
+      "ahead": true,
+      "hr": 178
+     },
+     {
+      "label": "17",
+      "target": "3:59",
+      "pace": "3:42",
+      "delta_s": -17,
+      "delta": "17 s ahead",
+      "ahead": true,
+      "hr": 179
+     },
+     {
+      "label": "18",
+      "target": "3:59",
+      "pace": "3:42",
+      "delta_s": -17,
+      "delta": "17 s ahead",
+      "ahead": true,
+      "hr": 180
+     },
+     {
+      "label": "19",
+      "target": "3:59",
+      "pace": "3:42",
+      "delta_s": -17,
+      "delta": "17 s ahead",
+      "ahead": true,
+      "hr": 181
+     },
+     {
+      "label": "20",
+      "target": "3:59",
+      "pace": "3:41",
+      "delta_s": -18,
+      "delta": "18 s ahead",
+      "ahead": true,
+      "hr": 183
+     },
+     {
+      "label": "21",
+      "target": "3:59",
+      "pace": "3:42",
+      "delta_s": -17,
+      "delta": "17 s ahead",
+      "ahead": true,
+      "hr": 184
+     },
+     {
+      "label": "0.3 km",
+      "target": "3:59",
+      "pace": "3:40",
+      "delta_s": -19,
+      "delta": "19 s ahead",
+      "ahead": true,
+      "hr": 186
+     }
+    ],
+    "rows_label": "Goal pace",
+    "rows_unit": "km",
+    "story": {
+     "text": "You ran the first half at 3:54 /km and the second at 3:45, 9 s/km quicker, with km 20 your fastest at 3:41 and heart rate rising from 158 to 184 bpm.",
+     "first_half": "3:54",
+     "second_half": "3:45",
+     "delta_s": -9,
+     "kind": "negative"
+    }
+   },
+   "effect": {
+    "head": "Not on the plan",
+    "sub": "It counts toward this week's distance. Nothing on the plan changes."
+   },
+   "share_url": "https://garmin.daash.run/share/#eyJ2IjoxLCJydW4iOjEsInQiOiJCYXR0ZXJzZWEgSGFsZiIsInMiOiJTdW5kYXkgNiBEZWMiLCJrIjoiUnVuIHJlY2FwIiwiYyI6ImVhc3kiLCJmIjpbWyIyMS4zIiwia20iXSxbIjE6MjE6MzMiLCJ0aW1lIl0sWyIzOjUwIiwiL2ttIGF2ZXJhZ2UiXSxbIjE3MSIsImJwbSBhdmVyYWdlIl1dLCJsIjpbWzIzNiwyMzYsMSwxLjAsMTU4XSxbMjM1LDIzNSwxLDEuMCwxNTldLFsyMzQsMjM0LDEsMS4wLDE2MV0sWzIzNSwyMzUsMSwxLjAsMTYyXSxbMjMzLDIzMywxLDEuMCwxNjNdLFsyMzYsMjM2LDEsMS4wLDE2NF0sWzIzNCwyMzQsMSwxLjAsMTY2XSxbMjMzLDIzMywxLDEuMCwxNjddLFsyMzUsMjM1LDEsMS4wLDE2OF0sWzIzNCwyMzQsMSwxLjAsMTcwXSxbMjMyLDIzMiwxLDEuMCwxNzFdLFsyMzEsMjMxLDEsMS4wLDE3Ml0sWzIyOSwyMjksMSwxLjAsMTc0XSxbMjI3LDIyNywxLDEuMCwxNzVdLFsyMjYsMjI2LDEsMS4wLDE3Nl0sWzIyNSwyMjUsMSwxLjAsMTc4XSxbMjI0LDIyNCwxLDEuMCwxNzldLFsyMjMsMjIzLDEsMS4wLDE4MF0sWzIyMiwyMjIsMSwxLjAsMTgxXSxbMjIxLDIyMSwxLDEuMCwxODNdLFsyMjAsMjIwLDEsMS4wLDE4NF0sWzY4LDIyNywxLDAuMywxODZdXSwiYSI6MjMwLCJuIjpbXSwiZyI6Ikdhcm1pbiBGb3JlcnVubmVyIDI2NSJ9",
+   "share_text": "Battersea Half done in 1:21:33, 3:27 under your 1:25 goal and a negative split.",
+   "credit": "Garmin Forerunner 265"
+  },
+  "race_no_goal": {
+   "activity_id": 7001,
+   "kicker": "SUN 6 DEC · 09:00 · RACE",
+   "when": "Sun 6 Dec · 09:00",
+   "name": "Battersea Half",
+   "type": "race",
+   "type_label": "Race",
+   "colour": "race",
+   "view": "plain",
+   "verdict": "Battersea Half done in 1:21:33 at 3:50 /km, with a negative split and a strong finish.",
+   "stats": [
+    {
+     "v": "21.3",
+     "l": "km"
+    },
+    {
+     "v": "1:21:33",
+     "l": "time"
+    },
+    {
+     "v": "3:50",
+     "l": "/km avg"
+    },
+    {
+     "v": "171",
+     "l": "bpm avg"
+    }
+   ],
+   "has_hr": true,
+   "splits": [
+    {
+     "km": "1",
+     "time": "3:57",
+     "seconds": 237,
+     "pace": "3:57",
+     "hr": 158
+    },
+    {
+     "km": "2",
+     "time": "3:57",
+     "seconds": 237,
+     "pace": "3:57",
+     "hr": 159
+    },
+    {
+     "km": "3",
+     "time": "3:52",
+     "seconds": 232,
+     "pace": "3:52",
+     "hr": 161
+    },
+    {
+     "km": "4",
+     "time": "3:57",
+     "seconds": 237,
+     "pace": "3:57",
+     "hr": 162
+    },
+    {
+     "km": "5",
+     "time": "3:52",
+     "seconds": 232,
+     "pace": "3:52",
+     "hr": 163
+    },
+    {
+     "km": "6",
+     "time": "3:57",
+     "seconds": 237,
+     "pace": "3:57",
+     "hr": 164
+    },
+    {
+     "km": "7",
+     "time": "3:52",
+     "seconds": 232,
+     "pace": "3:52",
+     "hr": 166
+    },
+    {
+     "km": "8",
+     "time": "3:52",
+     "seconds": 232,
+     "pace": "3:52",
+     "hr": 167
+    },
+    {
+     "km": "9",
+     "time": "3:58",
+     "seconds": 238,
+     "pace": "3:58",
+     "hr": 168
+    },
+    {
+     "km": "10",
+     "time": "3:52",
+     "seconds": 232,
+     "pace": "3:52",
+     "hr": 170
+    },
+    {
+     "km": "11",
+     "time": "3:52",
+     "seconds": 232,
+     "pace": "3:52",
+     "hr": 171
+    },
+    {
+     "km": "12",
+     "time": "3:52",
+     "seconds": 232,
+     "pace": "3:52",
+     "hr": 172
+    },
+    {
+     "km": "13",
+     "time": "3:47",
+     "seconds": 227,
+     "pace": "3:47",
+     "hr": 174
+    },
+    {
+     "km": "14",
+     "time": "3:47",
+     "seconds": 227,
+     "pace": "3:47",
+     "hr": 175
+    },
+    {
+     "km": "15",
+     "time": "3:47",
+     "seconds": 227,
+     "pace": "3:47",
+     "hr": 176
+    },
+    {
+     "km": "16",
+     "time": "3:47",
+     "seconds": 227,
+     "pace": "3:47",
+     "hr": 178
+    },
+    {
+     "km": "17",
+     "time": "3:42",
+     "seconds": 222,
+     "pace": "3:42",
+     "hr": 179
+    },
+    {
+     "km": "18",
+     "time": "3:42",
+     "seconds": 222,
+     "pace": "3:42",
+     "hr": 180
+    },
+    {
+     "km": "19",
+     "time": "3:42",
+     "seconds": 222,
+     "pace": "3:42",
+     "hr": 181
+    },
+    {
+     "km": "20",
+     "time": "3:41",
+     "seconds": 221,
+     "pace": "3:41",
+     "hr": 183
+    },
+    {
+     "km": "21",
+     "time": "3:42",
+     "seconds": 222,
+     "pace": "3:42",
+     "hr": 184
+    },
+    {
+     "km": "0.3",
+     "time": "1:06",
+     "seconds": 66,
+     "pace": "3:40",
+     "hr": 186,
+     "partial": true
+    }
+   ],
+   "km": 21.3,
+   "seconds": 4893,
+   "chart": {
+    "mode": "km",
+    "parts": [
+     {
+      "k": "km",
+      "s": 237,
+      "p": 237,
+      "pace": "3:57",
+      "hr": 158,
+      "label": "1",
+      "h": 0.4559,
+      "hy": 0.1579
+     },
+     {
+      "k": "km",
+      "s": 237,
+      "p": 237,
+      "pace": "3:57",
+      "hr": 159,
+      "label": "2",
+      "h": 0.4559,
+      "hy": 0.1842
+     },
+     {
+      "k": "km",
+      "s": 232,
+      "p": 232,
+      "pace": "3:52",
+      "hr": 161,
+      "label": "3",
+      "h": 0.5294,
+      "hy": 0.2368
+     },
+     {
+      "k": "km",
+      "s": 237,
+      "p": 237,
+      "pace": "3:57",
+      "hr": 162,
+      "label": "4",
+      "h": 0.4559,
+      "hy": 0.2632
+     },
+     {
+      "k": "km",
+      "s": 232,
+      "p": 232,
+      "pace": "3:52",
+      "hr": 163,
+      "label": "5",
+      "h": 0.5294,
+      "hy": 0.2895
+     },
+     {
+      "k": "km",
+      "s": 237,
+      "p": 237,
+      "pace": "3:57",
+      "hr": 164,
+      "label": "6",
+      "h": 0.4559,
+      "hy": 0.3158
+     },
+     {
+      "k": "km",
+      "s": 232,
+      "p": 232,
+      "pace": "3:52",
+      "hr": 166,
+      "label": "7",
+      "h": 0.5294,
+      "hy": 0.3684
+     },
+     {
+      "k": "km",
+      "s": 232,
+      "p": 232,
+      "pace": "3:52",
+      "hr": 167,
+      "label": "8",
+      "h": 0.5294,
+      "hy": 0.3947
+     },
+     {
+      "k": "km",
+      "s": 238,
+      "p": 238,
+      "pace": "3:58",
+      "hr": 168,
+      "label": "9",
+      "h": 0.4412,
+      "hy": 0.4211
+     },
+     {
+      "k": "km",
+      "s": 232,
+      "p": 232,
+      "pace": "3:52",
+      "hr": 170,
+      "label": "10",
+      "h": 0.5294,
+      "hy": 0.4737
+     },
+     {
+      "k": "km",
+      "s": 232,
+      "p": 232,
+      "pace": "3:52",
+      "hr": 171,
+      "label": "11",
+      "h": 0.5294,
+      "hy": 0.5
+     },
+     {
+      "k": "km",
+      "s": 232,
+      "p": 232,
+      "pace": "3:52",
+      "hr": 172,
+      "label": "12",
+      "h": 0.5294,
+      "hy": 0.5263
+     },
+     {
+      "k": "km",
+      "s": 227,
+      "p": 227,
+      "pace": "3:47",
+      "hr": 174,
+      "label": "13",
+      "h": 0.6029,
+      "hy": 0.5789
+     },
+     {
+      "k": "km",
+      "s": 227,
+      "p": 227,
+      "pace": "3:47",
+      "hr": 175,
+      "label": "14",
+      "h": 0.6029,
+      "hy": 0.6053
+     },
+     {
+      "k": "km",
+      "s": 227,
+      "p": 227,
+      "pace": "3:47",
+      "hr": 176,
+      "label": "15",
+      "h": 0.6029,
+      "hy": 0.6316
+     },
+     {
+      "k": "km",
+      "s": 227,
+      "p": 227,
+      "pace": "3:47",
+      "hr": 178,
+      "label": "16",
+      "h": 0.6029,
+      "hy": 0.6842
+     },
+     {
+      "k": "km",
+      "s": 222,
+      "p": 222,
+      "pace": "3:42",
+      "hr": 179,
+      "label": "17",
+      "h": 0.6765,
+      "hy": 0.7105
+     },
+     {
+      "k": "km",
+      "s": 222,
+      "p": 222,
+      "pace": "3:42",
+      "hr": 180,
+      "label": "18",
+      "h": 0.6765,
+      "hy": 0.7368
+     },
+     {
+      "k": "km",
+      "s": 222,
+      "p": 222,
+      "pace": "3:42",
+      "hr": 181,
+      "label": "19",
+      "h": 0.6765,
+      "hy": 0.7632
+     },
+     {
+      "k": "km",
+      "s": 221,
+      "p": 221,
+      "pace": "3:41",
+      "hr": 183,
+      "label": "20",
+      "h": 0.6912,
+      "hy": 0.8158
+     },
+     {
+      "k": "km",
+      "s": 222,
+      "p": 222,
+      "pace": "3:42",
+      "hr": 184,
+      "label": "21",
+      "h": 0.6765,
+      "hy": 0.8421
+     },
+     {
+      "k": "km",
+      "s": 66,
+      "p": 220,
+      "pace": "3:40",
+      "hr": 186,
+      "label": "0.3",
+      "h": 0.7059,
+      "hy": 0.8947
+     }
+    ],
+    "total_km": 21.3
+   },
+   "unit": "km",
+   "pace_unit": "/km",
+   "race": {
+    "headline": "Battersea Half done in 1:21:33 at 3:50 /km, with a negative split and a strong finish.",
+    "facts": [
+     "negative_split",
+     "strong_finish"
+    ],
+    "signals": [
+     "event_type"
+    ],
+    "name": "Battersea Half",
+    "has_goal": false,
+    "beat_goal": false,
+    "finish": "1:21:33",
+    "avg_pace": "3:50 /km",
+    "recovery": {
+     "head": "Recovery next few days",
+     "text": "Keep the next few days easy: a day off, then short relaxed runs. Extra sleep, and carbs and protein in your meals, help. Go back to harder sessions when your legs feel ready, with no rush."
+    },
+    "ask": {
+     "label": "Ask the coach about the race"
+    },
+    "story": {
+     "text": "You ran the first half at 3:54 /km and the second at 3:45, 9 s/km quicker, with km 20 your fastest at 3:41 and heart rate rising from 158 to 184 bpm.",
+     "first_half": "3:54",
+     "second_half": "3:45",
+     "delta_s": -9,
+     "kind": "negative"
+    }
+   },
+   "effect": {
+    "head": "Not on the plan",
+    "sub": "It counts toward this week's distance. Nothing on the plan changes."
+   },
+   "share_url": "https://garmin.daash.run/share/#eyJ2IjoxLCJydW4iOjEsInQiOiJCYXR0ZXJzZWEgSGFsZiIsInMiOiJTdW5kYXkgNiBEZWMiLCJrIjoiUnVuIHJlY2FwIiwiYyI6ImVhc3kiLCJmIjpbWyIyMS4zIiwia20iXSxbIjE6MjE6MzMiLCJ0aW1lIl0sWyIzOjUwIiwiL2ttIGF2ZXJhZ2UiXSxbIjE3MSIsImJwbSBhdmVyYWdlIl1dLCJsIjpbWzIzNiwyMzYsMSwxLjAsMTU4XSxbMjM1LDIzNSwxLDEuMCwxNTldLFsyMzQsMjM0LDEsMS4wLDE2MV0sWzIzNSwyMzUsMSwxLjAsMTYyXSxbMjMzLDIzMywxLDEuMCwxNjNdLFsyMzYsMjM2LDEsMS4wLDE2NF0sWzIzNCwyMzQsMSwxLjAsMTY2XSxbMjMzLDIzMywxLDEuMCwxNjddLFsyMzUsMjM1LDEsMS4wLDE2OF0sWzIzNCwyMzQsMSwxLjAsMTcwXSxbMjMyLDIzMiwxLDEuMCwxNzFdLFsyMzEsMjMxLDEsMS4wLDE3Ml0sWzIyOSwyMjksMSwxLjAsMTc0XSxbMjI3LDIyNywxLDEuMCwxNzVdLFsyMjYsMjI2LDEsMS4wLDE3Nl0sWzIyNSwyMjUsMSwxLjAsMTc4XSxbMjI0LDIyNCwxLDEuMCwxNzldLFsyMjMsMjIzLDEsMS4wLDE4MF0sWzIyMiwyMjIsMSwxLjAsMTgxXSxbMjIxLDIyMSwxLDEuMCwxODNdLFsyMjAsMjIwLDEsMS4wLDE4NF0sWzY4LDIyNywxLDAuMywxODZdXSwiYSI6MjMwLCJuIjpbXSwiZyI6Ikdhcm1pbiBGb3JlcnVubmVyIDI2NSIsInBsIjp7Im4iOiJCYXR0ZXJzZWEgSGFsZiIsInR5IjoicnVuIn19",
+   "share_text": "Battersea Half done in 1:21:33 at 3:50 /km, with a negative split and a strong finish.",
+   "credit": "Garmin Forerunner 265"
+  },
+  "race_blowup": {
+   "activity_id": 7002,
+   "kicker": "SAT 5 DEC · 09:00 · RACE",
+   "when": "Sat 5 Dec · 09:00",
+   "name": "Park 10k race",
+   "type": "race",
+   "type_label": "Race",
+   "colour": "race",
+   "view": "plain",
+   "verdict": "Finished Park 10k race in 43:17. The second half got hard, and you saw it through.",
+   "stats": [
+    {
+     "v": "10.0",
+     "l": "km"
+    },
+    {
+     "v": "43:17",
+     "l": "time"
+    },
+    {
+     "v": "4:20",
+     "l": "/km avg"
+    },
+    {
+     "v": "173",
+     "l": "bpm avg"
+    }
+   ],
+   "has_hr": true,
+   "splits": [
+    {
+     "km": "1",
+     "time": "4:11",
+     "seconds": 251,
+     "pace": "4:11",
+     "hr": 165
+    },
+    {
+     "km": "2",
+     "time": "4:06",
+     "seconds": 246,
+     "pace": "4:06",
+     "hr": 167
+    },
+    {
+     "km": "3",
+     "time": "4:11",
+     "seconds": 251,
+     "pace": "4:11",
+     "hr": 169
+    },
+    {
+     "km": "4",
+     "time": "4:12",
+     "seconds": 252,
+     "pace": "4:12",
+     "hr": 170
+    },
+    {
+     "km": "5",
+     "time": "4:11",
+     "seconds": 251,
+     "pace": "4:11",
+     "hr": 172
+    },
+    {
+     "km": "6",
+     "time": "4:21",
+     "seconds": 261,
+     "pace": "4:21",
+     "hr": 174
+    },
+    {
+     "km": "7",
+     "time": "4:26",
+     "seconds": 266,
+     "pace": "4:26",
+     "hr": 176
+    },
+    {
+     "km": "8",
+     "time": "4:31",
+     "seconds": 271,
+     "pace": "4:31",
+     "hr": 177
+    },
+    {
+     "km": "9",
+     "time": "4:32",
+     "seconds": 272,
+     "pace": "4:32",
+     "hr": 179
+    },
+    {
+     "km": "10",
+     "time": "4:36",
+     "seconds": 276,
+     "pace": "4:36",
+     "hr": 181
+    }
+   ],
+   "km": 10.0,
+   "seconds": 2597,
+   "chart": {
+    "mode": "km",
+    "parts": [
+     {
+      "k": "km",
+      "s": 251,
+      "p": 251,
+      "pace": "4:11",
+      "hr": 165,
+      "label": "1",
+      "h": 0.6875,
+      "hy": 0.2308
+     },
+     {
+      "k": "km",
+      "s": 246,
+      "p": 246,
+      "pace": "4:06",
+      "hr": 167,
+      "label": "2",
+      "h": 0.75,
+      "hy": 0.3077
+     },
+     {
+      "k": "km",
+      "s": 251,
+      "p": 251,
+      "pace": "4:11",
+      "hr": 169,
+      "label": "3",
+      "h": 0.6875,
+      "hy": 0.3846
+     },
+     {
+      "k": "km",
+      "s": 252,
+      "p": 252,
+      "pace": "4:12",
+      "hr": 170,
+      "label": "4",
+      "h": 0.675,
+      "hy": 0.4231
+     },
+     {
+      "k": "km",
+      "s": 251,
+      "p": 251,
+      "pace": "4:11",
+      "hr": 172,
+      "label": "5",
+      "h": 0.6875,
+      "hy": 0.5
+     },
+     {
+      "k": "km",
+      "s": 261,
+      "p": 261,
+      "pace": "4:21",
+      "hr": 174,
+      "label": "6",
+      "h": 0.5625,
+      "hy": 0.5769
+     },
+     {
+      "k": "km",
+      "s": 266,
+      "p": 266,
+      "pace": "4:26",
+      "hr": 176,
+      "label": "7",
+      "h": 0.5,
+      "hy": 0.6538
+     },
+     {
+      "k": "km",
+      "s": 271,
+      "p": 271,
+      "pace": "4:31",
+      "hr": 177,
+      "label": "8",
+      "h": 0.4375,
+      "hy": 0.6923
+     },
+     {
+      "k": "km",
+      "s": 272,
+      "p": 272,
+      "pace": "4:32",
+      "hr": 179,
+      "label": "9",
+      "h": 0.425,
+      "hy": 0.7692
+     },
+     {
+      "k": "km",
+      "s": 276,
+      "p": 276,
+      "pace": "4:36",
+      "hr": 181,
+      "label": "10",
+      "h": 0.375,
+      "hy": 0.8462
+     }
+    ],
+    "total_km": 10.0
+   },
+   "unit": "km",
+   "pace_unit": "/km",
+   "race": {
+    "headline": "Finished Park 10k race in 43:17. The second half got hard, and you saw it through.",
+    "facts": [
+     "finish"
+    ],
+    "signals": [
+     "name"
+    ],
+    "name": "Park 10k race",
+    "has_goal": false,
+    "beat_goal": false,
+    "finish": "43:17",
+    "avg_pace": "4:20 /km",
+    "recovery": {
+     "head": "Recovery next few days",
+     "text": "Keep the next few days easy: a day off, then short relaxed runs. Extra sleep, and carbs and protein in your meals, help. Go back to harder sessions when your legs feel ready, with no rush."
+    },
+    "ask": {
+     "label": "Ask the coach about the race"
+    },
+    "story": {
+     "text": "The second half was 19 s/km slower than the first (4:10 /km, then 4:29). Starting a touch easier is the usual way to hold the pace for the whole race. Your fastest km was km 2 at 4:06, and heart rate rose from 165 to 181 bpm.",
+     "first_half": "4:10",
+     "second_half": "4:29",
+     "delta_s": 19,
+     "kind": "fade"
+    }
+   },
+   "effect": {
+    "head": "Not on the plan",
+    "sub": "It counts toward this week's distance. Nothing on the plan changes."
+   },
+   "share_url": "https://garmin.daash.run/share/#eyJ2IjoxLCJydW4iOjEsInQiOiJQYXJrIDEwwqBrbSByYWNlIiwicyI6IlNhdHVyZGF5IDUgRGVjIiwiayI6IlJ1biByZWNhcCIsImMiOiJyYWNlIiwiZiI6W1siMTAiLCJrbSJdLFsiNDM6MTciLCJ0aW1lIl0sWyI0OjE5IiwiL2ttIGF2ZXJhZ2UiXSxbIjE3MyIsImJwbSBhdmVyYWdlIl1dLCJsIjpbWzI1MCwyNTAsMSwxLjAsMTY1XSxbMjQ5LDI0OSwxLDEuMCwxNjddLFsyNTAsMjUwLDEsMS4wLDE2OV0sWzI1MSwyNTEsMSwxLjAsMTcwXSxbMjUwLDI1MCwxLDEuMCwxNzJdLFsyNjIsMjYyLDEsMS4wLDE3NF0sWzI2OCwyNjgsMSwxLjAsMTc2XSxbMjcwLDI3MCwxLDEuMCwxNzddLFsyNzIsMjcyLDEsMS4wLDE3OV0sWzI3NSwyNzUsMSwxLjAsMTgxXV0sImEiOjI1OSwibiI6W10sImciOiJHYXJtaW4gRm9yZXJ1bm5lciAyNjUiLCJwbCI6eyJuIjoiUGFyayAxMCBrbSByYWNlIiwidHkiOiJydW4ifX0",
+   "share_text": "Finished Park 10k race in 43:17. The second half got hard, and you saw it through.",
+   "credit": "Garmin Forerunner 265"
   }
  }
 }
