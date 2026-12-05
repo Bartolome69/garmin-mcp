@@ -27,10 +27,11 @@ export function todayType(vm: Pick<TodayVM, 'week' | 'session' | 'date'>): Sessi
  */
 export function doneFromRun(d: RunDetail, runId: string): DoneToday {
   const time = /(\d{1,2}:\d\d)\s*$/.exec(d.when ?? '')?.[1] ?? '';
-  const km = d.stats.find((s) => s.l === 'km')?.v ?? (d.km != null ? String(d.km) : null);
+  const dist = d.unit ?? 'km';  // the server has this run in the runner's unit; saying it keeps the Text edge from turning it twice
+  const km = d.stats.find((s) => s.l === dist)?.v ?? (d.km != null ? String(d.km) : null);
   const pace = d.stats.find((s) => s.l.startsWith('/') && /avg|reps/.test(s.l));
   const unit = d.pace_unit ?? '/km';
-  const summary = [km ? `${km} km` : null, pace ? `${pace.v} ${unit}${/reps/.test(pace.l) ? ' reps' : ''}` : null].filter(Boolean).join(' at ');
+  const summary = [km ? `${km} ${dist}` : null, pace ? `${pace.v} ${unit}${/reps/.test(pace.l) ? ' reps' : ''}` : null].filter(Boolean).join(' at ');
   const status = runStatus(d);
   const miss = (d.planned_and_run ?? []).find((r) => r.soft && r.miss_text);
   return {

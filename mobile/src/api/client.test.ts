@@ -15,8 +15,10 @@ import { ACCESS_KEY, ApiError, accessToken, clientConfig, getJson, NotSignedIn, 
 import { identityHeaders } from './identity';
 import { clearTokens, forgetTokenCache, setTokens } from './tokens';
 import { clearRunnerData, signOut } from './session';
+import { setUnits, unitName } from '../domain/units';
+import { UNITS_KEY } from './unitsMemory';
 
-type Reply = { status?: number; body?: unknown } | 'network' | 'hang';
+type Reply = { status?: number; body?: unknown; units?: string } | 'network' | 'hang';
 let replies: Reply[] = [];
 let calls: { url: string; init: RequestInit }[] = [];
 const slept: number[] = [];
@@ -36,7 +38,8 @@ beforeEach(() => {
     if (r === 'hang') {
       return new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted'))));
     }
-    return { status: r.status ?? 200, ok: (r.status ?? 200) < 400, json: async () => r.body ?? {} } as Response;
+    return { status: r.status ?? 200, ok: (r.status ?? 200) < 400, json: async () => r.body ?? {},
+      headers: { get: (k: string) => (k === 'X-Daash-Units' ? r.units ?? null : null) } } as unknown as Response;
   });
 });
 afterEach(() => { jest.useRealTimers(); });
@@ -161,5 +164,31 @@ describe('sign-out', () => {
   it('clears every runner table the schema has', async () => {
     const db = await migratedNodeDb();
     await expect(clearRunnerData(db)).resolves.toBeUndefined();
+  });
+});
+
+
+describe('the runner\'s unit', () => {
+  afterEach(() => { setUnits('km'); });
+  it('follows X-Daash-Units on an answer, remembers it, and an answer that says nothing changes nothing', async () => {
+    replies = [{ units: 'mi', body: {} }];
+    await getJson('/app/api/v1/today');
+    expect(unitName()).toBe('mi');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mockStore.get(UNITS_KEY)).toBe('mi');
+    replies = [{ body: {} }];
+    await getJson('/app/api/v1/today');
+    expect(unitName()).toBe('mi');
+    replies = [{ units: 'km', body: {} }];
+    await getJson('/app/api/v1/today');
+    expect(unitName()).toBe('km');
+  });
+  it('signing out forgets it: the next runner starts in km', async () => {
+    replies = [{ units: 'mi', body: {} }];
+    await getJson('/app/api/v1/today');
+    expect(unitName()).toBe('mi');
+    await signOut(null);
+    expect(unitName()).toBe('km');
+    expect(mockStore.has(UNITS_KEY)).toBe(false);
   });
 });

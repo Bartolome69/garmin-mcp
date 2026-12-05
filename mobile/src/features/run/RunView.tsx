@@ -27,6 +27,8 @@ import { chipType, runStatus, type RunDetail, type RunResponse, type Stat } from
 import { PlannedChart } from './PlannedChart';
 import { Splits } from './Splits';
 import { StepTable } from './StepTable';
+import { distance, unitName } from '../../domain/units';
+import { useUnits } from '../../ui/useUnits';
 
 export const ASK_ABOUT_RUN = 'Ask the coach about this run';
 
@@ -121,12 +123,13 @@ function Detail({ d, coach, onAsk }: { d: RunDetail; coach: boolean; onAsk: () =
 
 /** A server that doesn't send the analysis yet: what it does send, and a plain line, no numbers of our own. */
 function Older({ res }: { res: RunResponse }) {
-  const tiles: Stat[] = [{ v: res.totalKm != null ? res.totalKm.toFixed(1) : '', l: 'km' }, { v: res.duration ?? '', l: 'time' }];
+  useUnits();
+  const tiles: Stat[] = [{ v: res.totalKm != null ? distance(res.totalKm).toFixed(1) : '', l: unitName() }, { v: res.duration ?? '', l: 'time' }];
   return (
     <>
       <View testID="run-header" style={{ gap: 4 }}>
         {res.type && res.typeLabel ? <TypeTag type={res.type} label={res.typeLabel} size={12} caps /> : null}
-        <Text variant="t28" accessibilityRole="header">{shown(res.title)}</Text>
+        <Text variant="t28" accessibilityRole="header" own>{shown(res.title)}</Text>
         {res.when ? <Text variant="t12" tone="muted" numeric>{res.when}</Text> : null}
       </View>
       <Card><StatRow stats={tiles} /></Card>

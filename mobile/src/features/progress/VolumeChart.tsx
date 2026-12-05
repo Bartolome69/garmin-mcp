@@ -7,6 +7,8 @@
 import { View } from 'react-native';
 import { Circle, G, Line, Path } from 'react-native-svg';
 
+import { perUnit } from '../../domain/units';
+import { useUnits } from '../../ui/useUnits';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AxisText, Bar, ChartFrame, chartTop, Gridlines, gridSteps } from '../../ui/chart';
 import { Text } from '../../ui/Text';
@@ -30,21 +32,25 @@ export function UpMark({ x, y, r = 8 }: { x: number; y: number; r?: number }) {
 }
 
 export function VolumeChart({ v }: { v: VolumeVM }) {
+  useUnits();
   const { colors } = useTheme();
-  const max = Math.max(...v.weeks.map((w) => Math.max(w.done, w.planned ?? 0)), v.average, 1);
+  // Drawn in the runner's unit: the figures are km underneath, the bars and the gridlines read 10, 20, 30 of whichever.
+  const per = perUnit();
+  const max = Math.max(...v.weeks.map((w) => Math.max(w.done, w.planned ?? 0)), v.average, 1) / per;
   const top = chartTop(max);
   const ticks = volumeTicks(v.weeks);
   return (
     <ChartFrame testID="volume-chart" label={volumeSpoken(v)} height={H}>
       {(w) => {
-        const y = (km: number) => BASE - (km / top) * (BASE - LANE - 4);
+        const yu = (value: number) => BASE - (value / top) * (BASE - LANE - 4);
+        const y = (km: number) => yu(km / per);
         const slot = (w - LEFT) / v.weeks.length;
         const bar = Math.min(22, slot * 0.68);
         const cx = (i: number) => LEFT + i * slot + slot / 2;
         return (
           <>
-            <Gridlines ys={gridSteps(max).map(y)} x0={LEFT} x1={w} />
-            {gridSteps(max).map((g) => <AxisText key={g} x={0} y={y(g) + 4} anchor="start">{String(g)}</AxisText>)}
+            <Gridlines ys={gridSteps(max).map(yu)} x0={LEFT} x1={w} />
+            {gridSteps(max).map((g) => <AxisText key={g} x={0} y={yu(g) + 4} anchor="start">{String(g)}</AxisText>)}
             {v.weeks.map((wk, i) => {
               const x = cx(i) - bar / 2;
               return (

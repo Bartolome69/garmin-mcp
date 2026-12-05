@@ -7,6 +7,7 @@ import { STALE_AFTER_MS } from '../../data/freshness';
 import type { BlockVM } from '../plan/model';
 import { planModel, weekLabel } from '../plan/planModel';
 import type { Decision, SessionType, TodayVM, WatchState } from '../today/model';
+import { unitText } from '../../domain/units';
 
 // 2: the `locked` field (Plus) is gone; every runner's widgets draw data.
 export const SNAPSHOT_VERSION = 2;
@@ -119,11 +120,11 @@ export function buildSnapshot(input: {
   const phase = block?.phases.find((p) => block.currentWeek >= p.from && block.currentWeek <= p.to)?.name ?? null;
   const week = vm.week.days.length ? {
     title: modelTitle ?? ([weekPhrase, phase].filter(Boolean).join(' · ') || 'This week'),
-    summary: `This week · ${vm.week.doneKm} of ${vm.week.plannedKm} km`,
+    summary: unitText(`This week · ${vm.week.doneKm} of ${vm.week.plannedKm} km`),
     days: vm.week.days.map((d) => ({ letter: d.letter, day: d.day, type: d.type, label: d.label, today: d.date === localDate(now), done: d.status === 'done' || d.status === 'rest_done' })),
   } : null;
 
-  const km = s ? s.meta.split(' · ').find((p) => /\bkm$/.test(p)) : undefined;
+  const km = s ? s.meta.split(' · ').find((p) => /\b(km|mi)$/.test(p)) : undefined;
   const rectangular = s ? {
     line1: [readiness?.word, `${s.typeLabel} ${shortTitle(s.title)}`].filter(Boolean).join(' · '),
     line2: [LONG_WATCH[s.watch.state], km].filter(Boolean).join(' · '),
