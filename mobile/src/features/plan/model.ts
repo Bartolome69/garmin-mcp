@@ -57,6 +57,13 @@ export type PlanSession = {
   paceText?: string | null;      // "4:43/km", as the server writes it
   hrText?: string | null;        // "115–140 bpm"
   doneKm?: number | null;        // km recorded so far, for "7.9 of 8 km"
+  /** The Garmin calendar's id for it, which Not feeling 100%'s routes take. Absent from an older server. */
+  scheduleId?: number | null;
+  /**
+   * Not feeling 100%, when the server offers it for this session (today's or a later one, on Garmin, not run, not a race): the
+   * session screen's button and its sheet (today/not100.ts). Absent: no button. Never offered for a past or recorded session.
+   */
+  not100?: { prominent: boolean } | null;
 };
 
 export type PlanDay = {

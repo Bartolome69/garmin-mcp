@@ -474,6 +474,22 @@ describe('links under a reply (design N08: plain links to Run detail or Session 
   });
 });
 
+// Dec 4: a thumbs-down's sheet sends its one chip as reason and its note as note, with the reply's id (the body itself is
+// covered by feedbackApi.test.ts).
+describe('the thumbs on a reply', () => {
+  it('the stand-in keeps the chip and the note with the reply, and the thumb on the message', async () => {
+    const fake = new FakeCoach({ messages: [{ id: 3, role: 'assistant', text: 'Fine.', status: 'done' }] });
+    await fake.feedback('3', 'down', { reason: 'too_generic', note: 'Too vague' });
+    expect([fake.feedbacks, fake.reasons]).toEqual([[['3', 'down']], [['3', { reason: 'too_generic', note: 'Too vague' }]]]);
+    expect((await fake.thread()).messages[0].feedback).toBe('down');
+  });
+  it('after a reload the server’s rating lights the thumb; without one, the phone’s own stays', () => {
+    const local = [{ id: '2', role: 'assistant' as const, text: 'x', status: 'done' as const, at: null, feedback: 'down' as const }];
+    expect(mergeThread(local, [{ id: 2, role: 'assistant', text: 'x', status: 'done' }])[0].feedback).toBe('down');
+    expect(mergeThread(local, [{ id: 2, role: 'assistant', text: 'x', status: 'done', feedback: 'up' }])[0].feedback).toBe('up');
+  });
+});
+
 describe('the screenshot switch for a full list (?memory=full)', () => {
   it('only on the web, only with sample data, only when asked; its lines are exactly the limit', () => {
     const { memoryFullFor, fullKnown, phoneLeftovers } = require('./simMemory') as typeof import('./simMemory');

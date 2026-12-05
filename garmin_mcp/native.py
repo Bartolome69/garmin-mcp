@@ -1162,6 +1162,13 @@ async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[s
         session = {"id": s["id"], "date": s["date"].isoformat(), "type": s["type"], "typeLabel": TYPE_LABELS[s["type"]],
                    "title": s["title"], "meta": _meta(s, parts, _when(s["date"], today)), "structure": _structure(parts),
                    "legend": _legend(parts), "watch": _watch(s, synced, today) or {"state": "not_sent", "at": None}}
+        # Not feeling 100% (the web app's, Nov 21): offered as the web app offers it (app.not_100_offer: today's or a
+        # later session, not run, not a race), for a session on Garmin's calendar, whose schedule id its routes take
+        # (GET/POST /app/api/not100/{day}). It stands out on a back-off day; it never acts by itself.
+        offer = _not100_offer(s, today, {"low": ready.get("decision") == "back_off"})
+        if offer is not None:
+            session["scheduleId"] = s["schedule_id"]
+            session["not100"] = offer
     by_day: dict[date, list[Mapping[str, Any]]] = {}
     for a in runs:
         start = _start_of(a)
@@ -1219,6 +1226,16 @@ def _zones(plan: Plan) -> tuple[dict[str, tuple[int, int]] | None, dict[str, Any
             {"raceKm": basis["raceKm"], "raceSeconds": basis["raceSeconds"], "raceDate": basis.get("raceDate")})
 
 
+def _not100_offer(s: Mapping[str, Any], today: date, ready: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
+    """Not feeling 100% for a session, as the web app offers it (app.not_100_offer: today's or a later session, not run,
+    not a race), and only for one on Garmin's calendar, whose schedule id its routes take (GET/POST /app/api/not100/{day}).
+    `today` is the person's own day (clock.person_today), so a runner on the other side of midnight from the server is
+    offered the session the sheet will accept. It stands out only when `ready` is low (Today's own session); it never acts."""
+    if s.get("source") != "garmin" or not s.get("schedule_id") or s.get("done"):
+        return None
+    return app_mod.not_100_offer(s["date"].isoformat(), (s.get("garmin") or {}).get("type"), s.get("status"), today, ready)
+
+
 async def _session_view(plan: Plan, s: Mapping[str, Any], zones: Any, synced: datetime | None, today: date) -> dict[str, Any]:
     parts = await _workout_parts(plan, s) if not s["done"] and s["date"] >= today else None
     label = TYPE_LABELS[s["type"]]
@@ -1240,6 +1257,11 @@ async def _session_view(plan: Plan, s: Mapping[str, Any], zones: Any, synced: da
     if s["done"] and s.get("activity_id"):
         # The recorded run, which the app's Run detail opens by (GET runs/{activity id}); the session id is the plan's.
         view["runId"] = str(s["activity_id"])
+    # Not feeling 100% on the session's screen (the web app's has it between Move and Ask): the same offer as Today's card.
+    offer = _not100_offer(s, today)
+    if offer is not None:
+        view["scheduleId"] = s["schedule_id"]
+        view["not100"] = offer
     return view
 
 
@@ -2563,18 +2585,20 @@ def _removed_words(removed: int, planned: int, failed_sessions: int, failed_work
 # -- routes ---------------------------------------------------------------------------------
 
 TODAY_HEADER = "x-daash-today"
+ZONE_HEADER = "x-daash-timezone"
 
 
 def _today(request: Request | None = None) -> date:
-    """Today for this request: the phone's own date when it sends one, else the person's clock.
+    """Today for this request: the phone's own date when it sends one, else its time zone, else the person's clock.
 
-    The app sends X-Daash-Today (its local date) with every call, so "today" on every screen
-    is the day the phone shows. It is taken only when it is a real date within a day of the
-    person's own clock (clock.py: their time zone, or their watch's): a phone with a wrong
-    date, or anything else in the header, changes nothing. Never the server's own UTC day
-    when the person's is known.
+    The app sends X-Daash-Today (its local date) and X-Daash-Timezone (its IANA zone) with every call, so "today"
+    on every screen is the day the phone shows (clock.person_today: the date only within a day of the server's UTC
+    date, so a wrong date or anything else in the header changes nothing; then the zone; then the stored zone, or
+    their watch's; then the server's own day).
     """
-    return clock.near(request.headers.get(TODAY_HEADER) if request is not None else None, clock.today())
+    if request is None:
+        return clock.person_today()
+    return clock.person_today(request.headers.get(TODAY_HEADER), request.headers.get(ZONE_HEADER))
 
 
 def _now() -> datetime:

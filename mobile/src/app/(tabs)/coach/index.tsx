@@ -10,6 +10,12 @@ import { contextFrom, filterByTag, hhmm, inPlanFor, searchThread, tagKey, thread
 import type { WatchOp } from '../../../features/watch/queue';
 import { useWatch } from '../../../features/watch/WatchProvider';
 import { useFlags } from '../../../flags/FlagsProvider';
+import { useScreenReader } from '../../../ui/motion';
+import { Text } from '../../../ui/Text';
+import { Toast } from '../../../ui/Toast';
+
+/** How long the Coach's quiet toast stays (with a screen reader on it stays until the screen is left). */
+export const COACH_TOAST_MS = 3000;
 
 /** One state for a proposal's watch operations: a failure first, then sending, then on the watch once every one is. */
 function batchState(ops: WatchOp[]): CardState['batch'] {
@@ -33,6 +39,14 @@ export default function CoachScreen() {
   const focused = useIsFocused();
   const params = useLocalSearchParams<{ about?: string; run?: string; session?: string; label?: string; draft?: string; entry?: string }>();
   const resolving = useRef(new Set<string>());
+  const screenReader = useScreenReader();
+  useEffect(() => {
+    if (!coach.toast || screenReader) return;
+    const t = setTimeout(coach.dismissToast, COACH_TOAST_MS);
+    return () => clearTimeout(t);
+  }, [coach.toast, screenReader]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Leaving the Coach takes the toast with it.
+  useEffect(() => { if (!focused && coach.toast) coach.dismissToast(); }, [focused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // coach_opened (Dec 4): the Coach came into view, once per visit. `entry` says which screen's Ask the
   // coach brought the runner here; none means the tab bar. Counted with a known word only, never what
@@ -125,7 +139,8 @@ export default function CoachScreen() {
             if (q) coach.send(q.text, { context: q.context ?? null });
           },
           removeContext: () => coach.setContext(null),
-          feedback: (id, v, detail) => { coach.feedback(id, v, detail); },
+          feedback: (id, v) => { coach.feedback(id, v); },
+          whyDown: (id) => router.push({ pathname: '/coach/why', params: { id } }),
           review: (m) => { review(m); },
           decline: (id) => { coach.decline(id); },
           keep: (id) => { coach.keep(id); },
@@ -143,6 +158,11 @@ export default function CoachScreen() {
           more: () => router.push('/coach/menu'),
         }}
       />
+      {coach.toast ? (
+        <Toast testID="coach-toast" padded>
+          <Text variant="t15" tone="text2">{coach.toast}</Text>
+        </Toast>
+      ) : null}
     </>
   );
 }

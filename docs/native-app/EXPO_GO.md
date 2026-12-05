@@ -116,7 +116,7 @@ With sample data on:
   with Expo Go, not a published update.);
 - the Coach is on and talks only to its stand-in (the fake client), never the server's
   model (`features/coach/source.ts`);
-- Make it easier, Rest and Swap work on the sample plan; Life happened and Trim need a
+- Swap and Skip work on the sample plan, and so does Not feeling 100% on Today; Life happened and Trim need a
   connected account and say so;
 - sending to the watch goes to the stand-in Garmin (`FakeGarmin`): nothing reaches a real
   watch, but every send state (sending, on the watch, failed and Resend) shows.
