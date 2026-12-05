@@ -22,7 +22,7 @@ group "Threshold pace, 4:12 /km, From Garmin, updated Sun 10 Jan"
 group "Goal race, Set when you make a plan"
 header "Coach"
 switch "Coach" = on
-button "Coach memory. What the coach keeps in mind"
+button "What the coach knows. Read before every answer"
 header "Connections"
 button "Watches and apps, Connected to Garmin"
 button "Source priority, Which source wins when a run comes twice"

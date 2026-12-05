@@ -259,6 +259,16 @@ export function addSource(sources: string[] | undefined, tool: string): string[]
   return chip && !list.includes(chip) ? [...list, chip] : list;
 }
 
+// -- what the coach knows ------------------------------------------------------------------
+
+/**
+ * Proposals Daash keeps itself, never Garmin: a line of what the coach knows, or a race target.
+ * Their card saves them straight away (Save, through /app/api/chat/memory/save): nothing reaches
+ * the watch, so there is no diff or watch confirm to open.
+ */
+export const NOTE_TOOLS = ['update_coach_notes', 'set_race_target'] as const;
+export const isNoteTool = (tool: string | null | undefined) => !!tool && (NOTE_TOOLS as readonly string[]).includes(tool);
+
 // -- finishing a proposal in Plan ----------------------------------------------------------
 
 /**

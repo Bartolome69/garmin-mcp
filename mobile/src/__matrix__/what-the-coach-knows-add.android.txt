@@ -1,4 +1,4 @@
-# Coach memory · add · android
+# What the coach knows · add · android
 # /you/memory-edit
 
 ## dark · 100% · Coach on | dark · 200% · Coach on
@@ -16,6 +16,7 @@ radio "Travel"
 radio "Tone"
 radio "Added by you" [checked]
 textfield "Added by you"
+text "0 of 140 characters"
 button "Save" [disabled]
 button "Cancel"
 
@@ -33,5 +34,6 @@ radio "Preferences"
 radio "Travel"
 radio "Note" [checked]
 textfield "Note"
+text "0 of 140 characters"
 button "Save" [disabled]
 button "Cancel"

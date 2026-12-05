@@ -12,8 +12,11 @@ import FIXTURE from '../watch/proposals.fixture.json';
 import type { Proposal } from '../watch/model';
 import { CoachView, type CardState, type CoachActions } from './CoachView';
 import { setKeyboardForTests } from '../../ui/keyboard';
-import { memoryItemsStore } from './memory';
+import { memoryItemsStore, type MemoryItem } from './memory';
 import { MemoryProvider, useMemory, type MemoryContext } from './MemoryProvider';
+import { MemoryView } from './MemoryView';
+import { FakeCoach } from './fake';
+import { CoachApiContext } from './source';
 import { MIN_TOUCH } from '../../ui/Button';
 import { threadRows, withLinks, type CoachMessage } from './model';
 
@@ -366,14 +369,81 @@ describe('a reply is words only', () => {
 });
 
 describe('memory', () => {
-  it('two changes before a render both stay (two memory events in one reply)', async () => {
+  const at = (n: number) => NOW + n;
+  const phone = (): MemoryItem[] => [
+    { id: 'p1', kind: 'travel', text: 'Away 1 to 3 Dec', source: 'you', createdAt: at(1), updatedAt: at(1) },
+    { id: 'p2', kind: 'note', text: 'Parkrun Saturdays', source: 'chat', createdAt: at(2), updatedAt: at(2) },
+  ];
+  function mount(fake: FakeCoach, items: MemoryItem[] = []) {
     let ctx: MemoryContext | null = null;
-    function Probe() { ctx = useMemory(); return <RNText>{String(ctx.items.length)}</RNText>; }
-    await render(<MemoryProvider store={memoryItemsStore()} seed={[]}><Probe /></MemoryProvider>);
-    await waitFor(() => expect(ctx!.loaded).toBe(true));
-    await act(async () => { await Promise.all([ctx!.add('travel', 'Travelling 1 to 3 Dec', 'chat', 'a'), ctx!.add('note', 'Treadmill only', 'chat', 'b')]); });
-    expect(ctx!.items.map((i) => i.id)).toEqual(['a', 'b']);
-    await act(async () => { await Promise.all([ctx!.update('a', { text: 'Travelling 1 to 4 Dec' }), ctx!.remove('b')]); });
-    expect(ctx!.items.map((i) => i.text)).toEqual(['Travelling 1 to 4 Dec']);
+    function Probe() { ctx = useMemory(); return <RNText>{String(ctx.lines?.length ?? '-')}</RNText>; }
+    const store = memoryItemsStore(items);
+    render(<CoachApiContext.Provider value={fake}><MemoryProvider store={store}><Probe /></MemoryProvider></CoachApiContext.Provider>);
+    return { get: () => ctx!, store };
+  }
+
+  it('on launch, the phone’s older items move up to the server’s list and leave the phone', async () => {
+    const fake = new FakeCoach({ known: [{ id: 'k1', text: 'Half pace 1:21', kind: null }] });
+    const { get, store } = mount(fake, phone());
+    await waitFor(() => expect(get().lines?.map((l) => l.text)).toEqual(['Half pace 1:21', 'Away 1 to 3 Dec', 'Parkrun Saturdays']));
+    expect(get().lines?.map((l) => l.kind)).toEqual([null, 'travel', 'note']);
+    expect(await store.list()).toEqual([]);
+    expect(get().left).toEqual([]);
+  });
+
+  it('what doesn’t fit stays on the phone as left over, and Forget there removes it from the phone', async () => {
+    const fake = new FakeCoach({ known: Array.from({ length: 12 }, (_, i) => ({ id: `k${i}`, text: `Line ${i}`, kind: null })) });
+    const { get, store } = mount(fake, phone());
+    await waitFor(() => expect(get().left.map((l) => [l.item.id, l.reason])).toEqual([['p1', 'full'], ['p2', 'full']]));
+    await act(async () => { await get().forgetLeft('p1'); });
+    expect(get().left.map((l) => l.item.id)).toEqual(['p2']);
+    expect((await store.list()).map((i) => i.id)).toEqual(['p2']);
+  });
+
+  it('offline: nothing moves, the list is the failure (never an empty list), and the items wait on the phone', async () => {
+    const fake = new FakeCoach({ memoryOffline: true });
+    const { get, store } = mount(fake, phone());
+    await waitFor(() => expect(get().failed).toBe(true));
+    expect(get().lines).toBeNull();
+    expect((await store.list()).map((i) => i.id)).toEqual(['p1', 'p2']);
+    expect(get().left).toEqual([]);
+  });
+
+  it('adds a line by hand with its kind; a refusal says the server’s words; Clear memory clears it all', async () => {
+    const fake = new FakeCoach();
+    const { get } = mount(fake);
+    await waitFor(() => expect(get().lines).toEqual([]));
+    let said: unknown;
+    await act(async () => { said = await get().add('injury', '  Left   achilles '); });
+    expect(said).toEqual({ ok: true });
+    expect(get().lines).toEqual([expect.objectContaining({ text: 'Left achilles', kind: 'injury' })]);
+    await act(async () => { said = await get().add('note', 'left achilles'); });
+    expect(said).toEqual({ ok: false, message: 'That line is already kept.', code: 'duplicate' });
+    await act(async () => { await get().clear(); });
+    expect(get().lines).toEqual([]);
+    expect(fake.known).toEqual([]);
+  });
+
+  it('draws headings by kind, Forget on every line (each named for its line), and the left-over group muted', async () => {
+    const known = [{ id: 'k1', text: 'London · 3:15', kind: 'goal' as const }, { id: 'k2', text: 'Short answers', kind: 'tone' as const },
+      { id: 'k3', text: 'Strides on Tuesdays', kind: null }];
+    const left = [{ item: phone()[0], reason: 'full' as const }];
+    const actions = { forget: jest.fn(), forgetLeft: jest.fn(), add: jest.fn(), clear: jest.fn() };
+    const { rerender } = await render(<ThemeProvider><MemoryView lines={known} failed={false} left={left} coach actions={actions} /></ThemeProvider>);
+    expect(screen.getByTestId('memory-group-goal')).toHaveTextContent(/Goal/i);
+    expect(screen.getByTestId('memory-group-none')).toHaveTextContent(/From your conversations/i);
+    expect(screen.getByTestId('memory-left-full')).toHaveTextContent(/Not saved yet: over the 12-line limit/i);
+    await fireEvent.press(screen.getByLabelText('Forget Goal: London · 3:15'));
+    await fireEvent.press(screen.getByLabelText('Forget Travel, not saved yet: Away 1 to 3 Dec'));
+    expect(actions.forget).toHaveBeenCalledWith('k1');
+    expect(actions.forgetLeft).toHaveBeenCalledWith('p1');
+    // Coach off: Training preferences' words, no tone, no Clear memory.
+    await rerender(<ThemeProvider><MemoryView lines={known} failed={false} left={left} coach={false} actions={actions} /></ThemeProvider>);
+    expect(screen.queryByTestId('memory-group-tone')).toBeNull();
+    expect(screen.queryByTestId('memory-clear')).toBeNull();
+    // The server unreachable: the failure, not an empty list.
+    await rerender(<ThemeProvider><MemoryView lines={null} failed left={[]} coach actions={actions} /></ThemeProvider>);
+    expect(screen.getByTestId('memory-failed')).toHaveTextContent(/Couldn’t load this just now/);
+    expect(screen.queryByTestId('memory-empty')).toBeNull();
   });
 });

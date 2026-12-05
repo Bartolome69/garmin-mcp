@@ -2883,6 +2883,7 @@ function youView(d) {
       .map((g) => `${g.title === "Account" ? appearanceRow() + pushRow(d) : ""}<section class="stack-8"><span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">${esc(g.title.toUpperCase())}</span>
       <div class="card" style="overflow:hidden">${g.rows.map((r, i) => youRow(r, d, i)).join("")}</div></section>`).join("")}
     ${d.groups.some((g) => g.title === "Account") ? "" : appearanceRow() + pushRow(d)}
+    ${CHAT ? `<section class="stack-8" id="you-knows">${knowsView(null)}</section>` : ""}
     <p class="small" style="text-align:center">Daash 0.1 · <a href="${esc(d.privacy)}" target="_blank" rel="noopener">Privacy</a><br>Daash is independent and not made or endorsed by Garmin.</p>`;
 }
 
@@ -3029,6 +3030,39 @@ async function signOut() {
   signInView("Signed out.");
 }
 
+// What the coach knows (Dec 5), for the Coach pilot's people: the short lines they agreed to keep,
+// from the Coach or from Claude on the connector, each with Forget. The server keeps them.
+// A line may say what it's about (the native app's kinds, Dec 6): shown as a small muted label.
+const KNOWS_EMPTY = "Nothing yet. When you tell the coach something worth keeping, like a goal time or a pace you trust, it asks before saving it here.";
+const KNOWS_KINDS = { goal: "Goal", days: "Training days", injury: "Injuries you mentioned", preferences: "Preferences",
+  travel: "Travel", tone: "Tone", note: "Added by you" };
+function knowsView(lines, failed) {
+  const body = lines && lines.length
+    ? lines.map((l, i) => `<div class="you-row ${i ? "" : "first"}"><span class="grow" style="font-size:15px">${KNOWS_KINDS[l.kind]
+        ? `<span class="meta" style="display:block;font-size:12.5px">${esc(KNOWS_KINDS[l.kind])}</span>` : ""}${esc(l.text)}</span>
+        <button type="button" class="mini-btn" data-forget="${esc(String(l.id))}" aria-label="Forget ${esc(l.text)}">Forget</button></div>`).join("")
+    : `<div class="you-row first"><span class="grow meta" style="font-size:14px;line-height:1.45">${esc(lines ? KNOWS_EMPTY
+        : failed ? "Couldn't load this just now. Open You again to retry." : "Loading what the coach knows.")}</span></div>`;
+  return `<span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">WHAT THE COACH KNOWS</span>
+    <div class="card" style="overflow:hidden">${body}</div>
+    ${lines && lines.length ? `<span class="meta" style="font-size:12.5px;padding-left:2px">The coach reads these before every answer, ahead of Garmin's estimates.</span>` : ""}`;
+}
+async function loadKnows() {
+  const holder = document.getElementById("you-knows");
+  if (!holder) return;
+  const draw = (lines, failed) => {
+    holder.innerHTML = knowsView(lines, failed);
+    holder.querySelectorAll("[data-forget]").forEach((b) => {
+      b.onclick = async () => {
+        b.disabled = true;
+        try { draw((await api(`chat/memory/${b.dataset.forget}`, { method: "DELETE" })).lines); }
+        catch (e) { b.disabled = false; toast(e.message); }
+      };
+    });
+  };
+  try { draw((await api("chat/memory")).lines); } catch { draw(null, true); }
+}
+
 async function showYou() {
   tabs("you");
   base = "you";
@@ -3054,6 +3088,7 @@ async function showYou() {
           return b.dataset.you === "times" ? timesSheet(d) : b.dataset.you === "delete" ? deleteSheet() : signOutSheet();
         };
     });
+    loadKnows();
   }, (e) => failed(e.message, showYou));
 }
 

@@ -52,7 +52,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from . import app as app_mod
-from . import clock, language, plan_builder, recovery, store, stream, training_plan, units
+from . import clock, coach_memory, language, plan_builder, recovery, store, stream, training_plan, units
 from . import run_detail as run_detail_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -1270,7 +1270,11 @@ def _goal_km(plan: Plan) -> tuple[float, str | None, str | None] | None:
     """The leading plan's goal race: (km, name, target)."""
     if plan.leading == "stored":
         goal = plan.lead.get("goal")
-        return (float(goal["km"]), goal.get("name"), goal.get("target")) if goal else None
+        if not goal:
+            return None
+        # The runner's own target for the race (set_race_target, Dec 5) wins over the one the plan was made with.
+        own = coach_memory.with_targets({"races": [{"date": goal.get("date")}]}, coach_memory.targets(plan.person))
+        return float(goal["km"]), goal.get("name"), own["races"][0].get("target") or goal.get("target")
     # The race the whole plan builds to, never simply the first race listed: the races come by date, so a
     # half-marathon check early in a marathon block would otherwise lend the marathon its distance and target.
     races = [r for r in plan.garmin.get("races") or [] if isinstance(r, Mapping)]

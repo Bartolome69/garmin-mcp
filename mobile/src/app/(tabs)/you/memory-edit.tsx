@@ -5,17 +5,20 @@ import { MemoryEditSheet } from '../../../features/coach/MemoryView';
 import type { MemoryKind } from '../../../features/coach/memory';
 import { useFlags } from '../../../flags/FlagsProvider';
 
-// Edit one memory item or preference, delete it, or add one.
+// Add a line by hand to what the coach knows (Training preferences with the Coach off). Typed by the
+// runner, so it's kept straight away (no card); the server's limits apply and its words say why not.
 export default function YouMemoryEdit() {
-  const { id, kind } = useLocalSearchParams<{ id?: string; kind?: MemoryKind }>();
+  const { kind } = useLocalSearchParams<{ kind?: MemoryKind }>();
   const memory = useMemory();
   const { flags } = useFlags();
   const router = useRouter();
-  const item = id ? memory.items.find((i) => i.id === id) ?? null : null;
   return (
-    <MemoryEditSheet key={item?.id ?? 'new'} item={item} coach={flags.coach_enabled} defaultKind={kind}
-      onSave={(k, text) => { (item ? memory.update(item.id, { text, kind: k }) : memory.add(k, text)).then(() => router.back()); }}
-      onDelete={item ? () => { memory.remove(item.id).then(() => router.back()); } : null}
+    <MemoryEditSheet coach={flags.coach_enabled} defaultKind={kind}
+      onSave={async (k, text) => {
+        const said = await memory.add(k, text);
+        if (said.ok) { router.back(); return null; }
+        return said.message;
+      }}
       onCancel={() => router.back()} />
   );
 }
