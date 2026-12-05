@@ -19,6 +19,7 @@ import { Text } from '../../ui/Text';
 import type { PlanDay, PlanSession } from './model';
 import { opens as rowOpens } from './open';
 import { targetsLine } from './weekProgress';
+import { unitText } from '../../domain/units';
 
 /** How long a press must last before the row lifts. */
 export const LIFT_AFTER_MS = 350;
@@ -87,7 +88,7 @@ export function DayRow({ day, session, first, next = false, onOpen, onAction, dr
   const rest = s?.type === 'rest';
   const status = s ? statusWords(s) : null;
   const label = s
-    ? [`${day.dow.charAt(0)}${day.dow.slice(1).toLowerCase()} ${day.day}${today ? ', today' : ''}`, s.title, s.sub.replace(/\/km/g, 'per km'),
+    ? [`${day.dow.charAt(0)}${day.dow.slice(1).toLowerCase()} ${day.day}${today ? ', today' : ''}`, s.title, unitText(s.sub.replace(/\/km/g, 'per km')),
       next ? 'next session' : null, status ?? (s.watch ? 'Not on your watch' : null), note ? `Coach: ${note}` : null].filter(Boolean).join(', ')
     : `${day.dow} ${day.day}, nothing planned`;
 

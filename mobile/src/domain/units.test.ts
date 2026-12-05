@@ -20,10 +20,11 @@ describe('milesText', () => {
     ['24 s/km', '39 s/mi'],
     ['12 kilometres', '7.5 miles'],
     ['Rep pace /km', 'Rep pace /mi'],
+    ['reached 80% of their planned km.', 'reached 80% of their planned miles.'],
   ])('%s is %s', (km, mi) => { expect(milesText(km)).toBe(mi); });
 
   it('leaves what is not a km figure alone', () => {
-    for (const t of ['Easy 30 min', '12 km/h', 'Skm', 'Weekly km', '5 kmh', 'bpm 140', 'Tuesday']) expect(milesText(t)).toBe(t);
+    for (const t of ['Easy 30 min', '12 km/h', 'Skm',  '5 kmh', 'bpm 140', 'Tuesday']) expect(milesText(t)).toBe(t);
   });
 
   it('never touches miles already written (a server answer that was converted)', () => {

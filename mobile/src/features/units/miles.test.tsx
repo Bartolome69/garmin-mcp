@@ -140,7 +140,7 @@ describe(`Text, SvgText and chart labels for a runner on miles on ${os}`, () => 
   it('ChartFrame names the chart in miles', async () => {
     setUnits('mi');
     await render(<ChartFrame label="Weekly km: 30 to 60 km" height={40}>{() => null}</ChartFrame>);
-    expect(screen.getByRole('image').props.accessibilityLabel).toBe('Weekly km: 18.6 to 37.3 mi');
+    expect(screen.getByRole('image').props.accessibilityLabel).toBe('Weekly miles: 18.6 to 37.3 mi');
   });
   it('SvgText converts its string (the exported module is a function on iOS and Android)', () => {
     expect(typeof SvgText).toBe('function');

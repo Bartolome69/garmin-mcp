@@ -95,7 +95,7 @@ export function milesText(text: string): string {
   out = out.replace(PACE_RANGE, (_m, m1: string, s1: string, dash: string, m2: string, s2: string) => `${clock(m1, s1)}${dash}${clock(m2, s2)} /mi`);
   out = out.replace(PACE_PER, (_m, m1: string, s1: string) => `${clock(m1, s1)} per mile`);
   out = out.replace(PACE, (_m, m1: string, s1: string) => `${clock(m1, s1)} /mi`);
-  return out.replace(/\bper (?:km|kilometre)\b/g, 'per mile').replace(/\/km\b/g, '/mi');  // a pace unit on its own ("Rep pace /km")
+  return out.replace(/\bper (?:km|kilometre)\b/g, 'per mile').replace(/\b(planned|Weekly|weekly) km\b/g, (_m, w: string) => `${w} miles`).replace(/\/km\b/g, '/mi');  // a pace unit on its own ("Rep pace /km")
 }
 
 /** A sentence in the runner's unit: as written for km, in miles for miles. */
