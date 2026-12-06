@@ -4,7 +4,8 @@
 // in a "10 ×" block, the target pace range per km (or heart rate / power); "Based on your 10K of
 // 43:30 (12 Oct)" with Easier / Harder (the shared pace engine, 2% a step, the server's twin); the
 // watch row with every send state (watch/WatchCard.tsx: "Send to watch" is the screen's one
-// primary); Move / Swap / Skip. With the Coach on, "Coach · why this session" and "Ask the coach"
+// primary); Move / Swap / Skip, then Not feeling 100% where the server offers it (the web app's session screen has it
+// between Move and Ask). With the Coach on, "Coach · why this session" and "Ask the coach"
 // follow them, below the fold. Changing targets or the day reaches the watch only through the
 // confirm sheet.
 import { ScrollView, View } from 'react-native';
@@ -42,9 +43,21 @@ export type SessionActions = {
   move: () => void; swap: () => void; skip: () => void;
   /** Coach on: ask the Coach about this session (the question carries its tag). */
   ask?: () => void;
+  /** Not feeling 100%: only where the server offers it for this session (a past or recorded one never is). */
+  not100?: () => void;
   /** A session still to come: share it as an image (the share sheet). Not a recorded run, not a rest day. */
   share?: () => void;
 };
+
+function MoveRow({ actions }: { actions: SessionActions }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      <Button label="Move" small full onPress={actions.move} />
+      <Button label="Swap" small full onPress={actions.swap} />
+      <Button label="Skip" small full onPress={actions.skip} />
+    </View>
+  );
+}
 
 export function SessionDetailView({ session, basis, coach, step, onStep, adjust = false, adjusting = false, device = null, error = null, retrying = false, brand = true, actions }: {
   session: PlanSession;
@@ -104,11 +117,13 @@ export function SessionDetailView({ session, basis, coach, step, onStep, adjust 
           onSend={actions.send} onResend={actions.resend} onRemove={actions.remove} onTrouble={actions.trouble} />
       ) : null}
       {!session.done && session.type !== 'rest' ? (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button label="Move" small full onPress={actions.move} />
-          <Button label="Swap" small full onPress={actions.swap} />
-          <Button label="Skip" small full onPress={actions.skip} />
-        </View>
+        // Move, Swap, Skip fill the width; Not feeling 100% (only where the server offers it) is a row of its own under them.
+        session.not100 && actions.not100 ? (
+          <View style={{ gap: 8 }}>
+            <MoveRow actions={actions} />
+            <View style={{ flexDirection: 'row' }}><Button label="Not feeling 100%" small full onPress={actions.not100} /></View>
+          </View>
+        ) : <MoveRow actions={actions} />
       ) : null}
       {/* The Coach comes last (milestone 12 review): turning it on adds this block and moves
           nothing above it, so the 10-rep session still fits on one screen with the Coach on. */}

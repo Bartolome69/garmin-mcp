@@ -1,0 +1,57 @@
+# Session detail · on the watch · android
+# /plan/session/2027-01-22-intervals
+
+## dark · 100% · Coach on | dark · 200% · Coach on
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Intervals"
+button "Share this run as an image"
+header "Intervals 5 × 1 km"
+text "Fri 22 Jan · 11 km · about 56 min"
+image "Session structure: Warm-up 15 min, 5 × 1 km · 2 min recover, Cool-down 10 min"
+header "Steps"
+text "/km"
+group "Warm-up, 15 min easy, 5:27 to 6:10 per km"
+text "Repeat 5 times"
+group "1 km, Steady, 4:05 to 4:15 per km"
+group "2 min jog, Recover, easy"
+group "Cool-down, 10 min easy, 5:27 to 6:10 per km"
+group "On your watch · 07:02"
+button "Remove from watch"
+button "Move"
+button "Swap"
+button "Skip"
+button "Not feeling 100%"
+header "Coach · why this session"
+text "Short reps keep your speed ticking over while the volume builds. Easy days sit either side."
+button "Ask the coach"
+button "Edit"
+
+## dark · 100% · Coach off | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Intervals"
+button "Share this run as an image"
+header "Intervals 5 × 1 km"
+text "Fri 22 Jan · 11 km · about 56 min"
+image "Session structure: Warm-up 15 min, 5 × 1 km · 2 min recover, Cool-down 10 min"
+header "Steps"
+text "/km"
+group "Warm-up, 15 min easy, 5:27 to 6:10 per km"
+text "Repeat 5 times"
+group "1 km, Steady, 4:05 to 4:15 per km"
+group "2 min jog, Recover, easy"
+group "Cool-down, 10 min easy, 5:27 to 6:10 per km"
+group "On your watch · 07:02"
+button "Remove from watch"
+button "Move"
+button "Swap"
+button "Skip"
+button "Not feeling 100%"
+button "Edit"

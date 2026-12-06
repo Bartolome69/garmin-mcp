@@ -14,7 +14,7 @@
 //
 // The tokens come from Daash's own sign-in (api/auth.ts) and refresh by themselves
 // (api/tokens.ts): early when the access token is about to run out, and once after a 401.
-import { localToday } from '../data/today';
+import { localToday, localZone } from '../data/today';
 import { API_BASE } from './base';
 import { identityHeaders } from './identity';
 import { ApiError, NotSignedIn, Offline, ReconnectNeeded, SERVER_TROUBLE, TimedOut } from './errors';
@@ -45,6 +45,11 @@ export async function postJson<T>(path: string, body: unknown, init?: { timeoutM
   return request<T>(path, { method: 'POST', body, timeoutMs: init?.timeoutMs });
 }
 
+/** A delete: like a write, never retried here. */
+export async function deleteJson<T>(path: string, init?: { timeoutMs?: number }): Promise<T> {
+  return request<T>(path, { method: 'DELETE', timeoutMs: init?.timeoutMs });
+}
+
 export const mayRetry = (err: unknown) => err instanceof Offline || err instanceof TimedOut || (err instanceof ApiError && err.retryable);
 
 async function request<T>(path: string, opts: Opts): Promise<T> {
@@ -59,6 +64,12 @@ async function request<T>(path: string, opts: Opts): Promise<T> {
   }
 }
 
+/** The phone's time zone, when it gives one (never an empty header). */
+export function zoneHeader(): Record<string, string> {
+  const zone = localZone();
+  return zone ? { 'X-Daash-Timezone': zone } : {};
+}
+
 type Opts = { method?: string; body?: unknown; timeoutMs?: number; tries?: number; headers?: Record<string, string> };
 
 async function once<T>(path: string, opts: Opts, retried = false): Promise<T> {
@@ -71,14 +82,15 @@ async function once<T>(path: string, opts: Opts, retried = false): Promise<T> {
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       method,
-      // X-Daash-Today: the phone's own date, so the server works out "today" for the runner's day (it uses it within a day of its own clock).
-      headers: { Authorization: `Bearer ${token}`, 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday(), ...identityHeaders(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
+      // X-Daash-Today: the phone's own date, so the server works out "today" for the runner's day (it uses it within a day of its own clock);
+      // X-Daash-Timezone: its zone, which the server falls back to when the date is missing or off.
+      headers: { Authorization: `Bearer ${token}`, 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday(), ...zoneHeader(), ...identityHeaders(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     }).catch(() => { throw controller.signal.aborted ? new TimedOut() : new Offline(); });
     // The runner's own unit (miles or km), said on every answer (domain/units.ts turns what is drawn).
     noteUnits(typeof res.headers?.get === 'function' ? res.headers.get('X-Daash-Units') : null);
-    const answer = await res.json().catch(() => ({})) as { error?: string; code?: string; provider?: string };
+        const answer = await res.json().catch(() => ({})) as { error?: string; code?: string; provider?: string } & Record<string, unknown>;
     if (res.status === 401) {
       // Once: refresh (or pick up tokens another request just refreshed), then try again.
       if (!retried && await recoverFrom401(token)) return await once<T>(path, opts, true);
@@ -87,8 +99,8 @@ async function once<T>(path: string, opts: Opts, retried = false): Promise<T> {
     // An expired Garmin login answers 409 {code: "reconnect_needed", provider}.
     if (answer.code === 'reconnect_needed') throw new ReconnectNeeded(answer.provider ?? 'Garmin');
     if (res.status === 429) throw new ApiError('Daash is busy. Trying again shortly.', 429, true);
-    if (res.status >= 500) throw new ApiError(SERVER_TROUBLE, res.status, true);
-    if (!res.ok || answer.error) throw new ApiError(answer.error ?? SERVER_TROUBLE, res.status, false);
+    if (res.status >= 500) throw new ApiError(SERVER_TROUBLE, res.status, true, answer);
+    if (!res.ok || answer.error) throw new ApiError(answer.error ?? SERVER_TROUBLE, res.status, false, answer);
     return answer as T;
   } finally {
     clearTimeout(timer);

@@ -35,8 +35,7 @@ import { TextLink } from '../../ui/TextLink';
 import type { WatchState } from '../today/model';
 import type { DiffSession, Proposal } from '../watch/model';
 import { MEDICAL } from '../watch/proposals';
-import { REPLY_REASONS, type ReplyFeedback, type ReplyReason } from './api';
-import { inPlanFor, type CoachLink, type CoachMessage, type ContextTag, type ThreadRow } from './model';
+import { inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type ThreadRow } from './model';
 
 /** Where a proposal stands: still to review, or following its watch operations. */
 export type CardState = {
@@ -52,10 +51,14 @@ export type CoachActions = {
   stop: () => void;
   retry: (replyId: string) => void;
   removeContext: () => void;
-  /** A thumb; a thumbs-down may carry a reason chip and the runner's words (the "What was wrong?" box). */
-  feedback: (id: string, value: 'up' | 'down', detail?: ReplyFeedback) => void;
+  /** A thumb, sent as soon as it is pressed (the chosen one stays lit). */
+  feedback: (id: string, value: 'up' | 'down') => void;
+  /** After a thumbs-down: the small sheet asking what was wrong (chips and an optional note). */
+  whyDown?: (id: string) => void;
   review: (m: CoachMessage) => void;
   decline: (id: string) => void;
+  /** Save a proposed line or race target (isNoteTool): kept by Daash, no watch confirm. */
+  keep?: (id: string) => void;
   /** Finish a proposal in Plan (inPlanFor says where and what to do there). */
   inPlan: (m: CoachMessage) => void;
   resend: (opId: string) => void;
@@ -103,27 +106,8 @@ function Thumb({ up, on, onPress }: { up: boolean; on: boolean; onPress: () => v
   );
 }
 
-/** One reason under a thumbs-down: a single-choice chip, 44 pt tall, the chosen one on a quiet tile. */
-function ReasonChip({ code, label, on, onPress }: { code: ReplyReason; label: string; on: boolean; onPress: () => void }) {
-  const { colors, derived } = useTheme();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} testID={`reason-chip-${code}`}
-      onPress={onPress} style={{ minHeight: MIN_TOUCH, justifyContent: 'center' }}>
-      <View style={{ minHeight: 36, paddingHorizontal: 14, paddingVertical: 6, justifyContent: 'center', borderRadius: 999, borderWidth: 1,
-        borderColor: on ? colors.text : colors.muted, backgroundColor: on ? derived.band : 'transparent' }}>
-        <Text variant="t15">{label}</Text>
-      </View>
-    </Pressable>
-  );
-}
-
 const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: CoachActions }) {
   const { colors } = useTheme();
-  // The "What was wrong?" box under a thumbs-down: closed, open, or thanked once sent.
-  const [why, setWhy] = useState<'closed' | 'open' | 'sent'>('closed');
-  const [chosen, setChosen] = useState<ReplyReason | null>(null);
-  const [said, setSaid] = useState('');
-  const closeWhy = (to: 'closed' | 'sent') => { setWhy(to); setChosen(null); setSaid(''); };
   const streaming = m.status === 'streaming';
   const note = flagWords(m.flags ?? []);
   const links = streaming ? [] : m.links ?? [];
@@ -163,39 +147,11 @@ const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: Co
         </View>
       ) : null}
       {(m.status === 'done' || m.status === 'partial') && !/^local:/.test(m.id) ? (
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', gap: 8, marginLeft: -10 }}>
-            <Thumb up on={m.feedback === 'up'} onPress={() => { closeWhy('closed'); actions.feedback(m.id, 'up'); }} />
-            <Thumb up={false} on={m.feedback === 'down'} onPress={() => { actions.feedback(m.id, 'down'); setWhy('open'); }} />
-          </View>
-          {/* A thumbs-down offers a way to say why, and can be skipped: a chip (one of four words), some words, or both go to the
-              server with the reply's id, never anywhere else. */}
-          {why === 'open' ? (
-            <View testID={`reason-${m.id}`} style={{ gap: 8 }}>
-              <Text variant="t12" tone="muted">What was wrong?</Text>
-              <View testID="reason-chips" accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: CHIP_GAP }}>
-                {REPLY_REASONS.map((r) => (
-                  <ReasonChip key={r.code} code={r.code} label={r.label} on={chosen === r.code}
-                    onPress={() => setChosen(chosen === r.code ? null : r.code)} />
-                ))}
-              </View>
-              <TextInput testID="reason-input" accessibilityLabel="Anything to add about this reply?" value={said} onChangeText={setSaid}
-                multiline maxLength={1000} placeholder="Anything to add?" placeholderTextColor={colors.muted}
-                style={{ color: colors.text, fontSize: 15, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: MIN_TOUCH + 4, maxHeight: 120,
-                  borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }} />
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Button label="Send" small disabled={!chosen && !said.trim()} testID="reason-send"
-                  onPress={() => {
-                    const words = said.trim();
-                    actions.feedback(m.id, 'down', { ...(chosen ? { reason: chosen } : {}), ...(words ? { note: words } : {}) });
-                    closeWhy('sent');
-                  }} />
-                <Button label="Skip" small testID="reason-skip" onPress={() => closeWhy('closed')} />
-              </View>
-            </View>
-          ) : why === 'sent' ? (
-            <Text testID="reason-thanks" variant="t12" tone="muted">Thanks. That helps.</Text>
-          ) : null}
+        // Thumbs on every reply. The chosen one stays lit (kept with the thread, and the server's rating wins once it sends one).
+        // A thumbs-down is sent at once, then asks what was wrong in a small sheet (chips and a note), which can be skipped.
+        <View style={{ flexDirection: 'row', gap: 8, marginLeft: -10 }}>
+          <Thumb up on={m.feedback === 'up'} onPress={() => actions.feedback(m.id, 'up')} />
+          <Thumb up={false} on={m.feedback === 'down'} onPress={() => { actions.feedback(m.id, 'down'); actions.whyDown?.(m.id); }} />
         </View>
       ) : null}
     </View>
@@ -245,6 +201,7 @@ const ProposalNote = memo(function ProposalNote({ m, card, actions }: { m: Coach
   const n = p?.ops.length ?? 0;
   const pending = m.status === 'pending' && !card.batch;
   const inPlan = inPlanFor(m.tool);
+  const note = isNoteTool(m.tool) && !!actions.keep;
   return (
     <View testID={`proposal-${m.id}`} style={{ alignSelf: 'stretch', gap: 8 }}>
       <Text variant="label" accessibilityRole="header">Proposed change</Text>
@@ -277,6 +234,11 @@ const ProposalNote = memo(function ProposalNote({ m, card, actions }: { m: Coach
             </>
           ) : null}
         </View>
+      ) : pending && note ? (
+        <View style={{ flexDirection: 'row', columnGap: 20, flexWrap: 'wrap' }}>
+          <Act label="Save" onPress={() => actions.keep?.(m.id)} />
+          <Act label="Not now" onPress={() => actions.decline(m.id)} />
+        </View>
       ) : pending ? (
         <>
           {!card.canReview ? <Text variant="t12" tone="muted" testID={`proposal-hint-${m.id}`}>{inPlan.hint}</Text> : null}
@@ -290,7 +252,7 @@ const ProposalNote = memo(function ProposalNote({ m, card, actions }: { m: Coach
       ) : (
         <Text variant="t12" tone="muted" testID={`proposal-status-${m.id}`}>
           {m.status === 'declined' ? 'Not now · nothing changed' : m.status === 'expired' ? 'This proposal expired. Ask again for a new one.'
-            : m.status === 'done' ? 'Done' : m.status === 'failed' ? 'Not made. Nothing changed.' : 'Being made now'}
+            : m.status === 'done' ? (note ? 'Saved' : 'Done') : m.status === 'failed' ? 'Not made. Nothing changed.' : note ? 'Saving' : 'Being made now'}
         </Text>
       )}
     </View>

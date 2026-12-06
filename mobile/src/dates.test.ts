@@ -77,7 +77,9 @@ describe('what ships does not read a calendar date through a time zone', () => {
       allowed: [path.join('data', 'today.ts'), path.join('data', 'freshness.ts'), path.join('features', 'widgets', 'snapshot.ts'), path.join('features', 'coach', 'model.ts')] },
     { what: 'Date.parse: a date string read as UTC midnight (only timestamps, which carry their own offset)', re: /Date\.parse\(/,
       allowed: [path.join('features', 'connections', 'model.ts'), path.join('domain', 'dedupe.ts')] },
-    { what: 'a date written by the platform (toLocaleDateString, toLocaleTimeString, Intl.DateTimeFormat)', re: /toLocale(Date|Time)String|Intl\.DateTimeFormat/ },
+    // data/today.ts reads only the zone's name (resolvedOptions().timeZone, sent as X-Daash-Timezone), never a date.
+    { what: 'a date written by the platform (toLocaleDateString, toLocaleTimeString, Intl.DateTimeFormat)', re: /toLocale(Date|Time)String|Intl\.DateTimeFormat/,
+      allowed: [path.join('data', 'today.ts')] },
   ];
   it.each(PATTERNS.map((p) => [p.what, p] as const))('no source has %s', (_what, p) => {
     const found = files.filter((f) => !(p.allowed ?? []).includes(path.relative(SRC, f)))

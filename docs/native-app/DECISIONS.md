@@ -1099,7 +1099,8 @@ guard, 28 Nov. Built on `claude/native-app-m9`, alongside M10 (Plus).
     Coach on changed for this;
   - You's memory row carries no count.
 - **Memory and Training preferences** (`features/coach/memory.ts`, in SQLite's
-  `memory_items`): the same items with the Coach on and off. The items are goal,
+  `memory_items`; since Dec 6 the server's list, see "Coach memory merged into
+  What the coach knows" below): the same items with the Coach on and off. The items are goal,
   training days, injuries you mentioned (on) or niggles to plan around (off),
   preferences, travel, and notes. Tone and "Clear memory" are the Coach's only:
   with it off they're hidden, not lost. With the Coach on, an item saved from
@@ -1161,7 +1162,8 @@ guard, 28 Nov. Built on `claude/native-app-m9`, alongside M10 (Plus).
     features answer;
   - the model reads the last 14 days plus memory (the pilot reads the last 20
     messages);
-  - `GET/PUT/DELETE /app/api/v1/memory`, and Training preferences feeding plans;
+  - `GET/PUT/DELETE /app/api/v1/memory` (done Dec 6 as `/app/api/chat/memory`, see below), and Training
+    preferences feeding plans;
   - the Coach switch stored per person;
   - the pilot's error words without "AI".
 - **Needs a device build:** streaming over `expo/fetch` (tested here with a
@@ -2721,6 +2723,7 @@ the data layer, API calls and business logic are unchanged; where a mockup confl
 **Today.**
 - The one primary is *"See the session"* (it replaces #55/#56's *"Go as planned"*). *"Go as planned"*, *"Make it easier"*, Swap and
   Rest are in the *"Not feeling 100%"* sheet; on a back-off day *"Make it easier"* is listed first and is the sheet's one primary.
+  (Superseded on 4 Dec 2026: the card's *"Not feeling 100%"* opens the web app's sheet, below; the native "other ways" sheet is deleted.)
 - The above-the-fold rule changed: at 390x844 the next session's primary must be visible (with and without Done today); This week
   may scroll (`layout-check.js`).
 - Today no longer shows the Coach line or *"Ask why"*; they are in the readiness sheet with *"How it works"*.
@@ -2915,3 +2918,72 @@ everyone, with nothing to buy. The rule for the removal: nothing may lock for an
   Today fetch again (`planChanged`), the sheet closes and *"Plan removed. Your recorded runs stay."* is announced; Plan shows
   *"No plan yet"*. Fixture mode removes the sample plan for the session (`?removeold=1`, `?removegarmin=1`, `?removefail=1`,
   `?removepartial=1` and `?removeoffline=1` are the browser checks' switches; real data never reads them).
+
+## Today's Not feeling 100%: the web app's, ported (4 Dec 2026)
+
+- **What it is.** The web app's Not feeling 100% (fe01b96, 31685cd, e65c161, 164c56d, 32d9215; APP.md), which the Today
+  restyle (db273de) dropped by pointing the card's button at the native *"other ways to spend the day"* sheet. The card's
+  *"Not feeling 100%"* now opens the server's sheet: `GET /app/api/not100/{date}?from=today&schedule_id=` words every choice
+  for the session's own day, by its kind (a hard session: Make it easy, Lighter run, Swap, Skip; an easy or long run: Lighter
+  run, Swap, Skip; *"Back to the original"* first for a session already changed), with the 2, 3 or 5 days off behind a quieter
+  *"Need a few days off?"* link and, for the Coach's people, *"Ask the coach"*. *"Change my week"* posts the one picked; the
+  answer's words and the watch's go in the toast with Undo (`POST /app/api/not100-undo`), and Today and Plan fetch again. The
+  app works nothing out: `garmin_mcp/feeling.py` and `app.py` do, as for the web app.
+- **When it shows.** Only when the server offers it: `v1/today`'s session carries `not100 {prominent}` and `scheduleId` for a
+  session on Garmin's calendar, today or later, not run, not a race (`app.not_100_offer`). On a back-off day the button stands
+  out (the warning colour and its icon, never a fill); it never acts by itself. A stored session not yet on Garmin gets no button.
+- **On a Plan session's screen too (4 Dec 2026).** The web app's session screen has it between Move and Ask; the native one now
+  has *"Not feeling 100%"* in a row of its own under Move, Swap and Skip (three buttons already fill 411 dp, and the row holds
+  at 200% text), and Ask the coach stays in the Coach card. It shows when the server offers it for that session
+  (`v1/plan` and `v1/plan/week` sessions carry `scheduleId` and `not100`, from the same `app.not_100_offer`; a past, recorded,
+  rest or race session, or one not on Garmin's calendar, has neither) and opens the same sheet, provider and `not100.ts` at
+  `/plan/not100?id=` in the Plan stack, counted `from=session`. The Not feeling 100% provider and its toast now sit at the app's
+  root, so a change made from Plan or Today toasts wherever you are; after a change or Undo Plan and Today both fetch again, and
+  the sheet closes back to the week. Sample data: `features/sample/planVM.ts` gives every on-watch session from today on the
+  offer, and `sample/not100.ts` words it. The session screen is `plan/session/[id]`, so it is in the matrix as *Session detail
+  · on the watch* beside *Not feeling 100% · from a session*.
+- **The phone's own date, not the server's (4 Dec 2026).** A runner in Seoul at 07:00 is on the server's previous day (22:00 UTC),
+  so the server offered yesterday's session as today's and ran *"That day has passed"* a day behind. Now `X-Daash-Today` and
+  `X-Daash-Timezone` (both sent on every call) feed one helper, `clock.person_today`, which `native._today` and the not100 routes
+  (`app._feeling_parts`, `not_100_options`, `not_100_apply`, the swap and totals words) both use. Order: a valid date within one
+  day of the server's UTC date; else the zone header; else the stored zone; else the server's day as before. A date further off
+  than a day, or anything that isn't a date, is ignored, as is an unknown zone; neither header is logged or counted. The PWA
+  sends neither (it would be one fetch wrapper line, but its stored zone already answers, and the web Today is untouched), so it
+  is unchanged. `tests/native_api_test.py` runs a Seoul runner at 07:00 Wednesday (Tuesday 22:00 UTC): with the date, with only
+  the zone, with only the stored zone, with nothing (the old behaviour), a far date, and rubbish. The Coach's `_today` uses it too.
+- **Garmin refuses.** A `502 {watch_failed}` changed nothing: the card says *"Couldn't update your watch"* with Retry and Dismiss,
+  kept on the phone for 24 hours as the web app keeps it (not with sample data). Retry posts the same choice with `retry: true`.
+- **Counted by the server.** `app_not_100_opened` and `app_edit {action: not_100, choice}`, as for the web app, with
+  `layout: native`. The feeling-first sheet tried on this branch (and its `not_feeling_100_used` event) is gone.
+- **The other ways to spend the day are gone (4 Dec 2026, owner's call).** The native sheet (`/today/options`: Go as planned,
+  Make it easier, Swap a day, Rest and recover through the watch queue's confirm), `OptionsSheet`, `optionsFor`, `TodayOption`,
+  the Today model's `options` and the sample's, its matrix files and its tests are deleted, after a dependency check that left
+  these in place because something else uses them: the proposal kinds `life` and `trim` (Life happened, Progress trim); the
+  `easier`, `rest` and `swap` request kinds and their generators (the Coach's pending actions open them through
+  `watch.propose`, and the contract and queue tests hold them); NewWeekScreen and its three routes (Today's plan-start offer,
+  Plan, Coach); the confirm sheet, `LifeSheet` and the send toast; the Plan session's Swap and Skip and Plan's move sheet.
+  The server still sends `options` and `readiness.recommended` on `v1/today`; nothing in the app reads them now, and removing them
+  is a server change left for a later clean-up. The send flow that used the sheet (flow tests 1 and 5, e2e flow 1, the send-toast
+  text check) now goes through a session's Swap: Plan session, Swap, a day, the new week, the watch confirm, the send. Today's
+  Not feeling 100% needs no watch confirm (the server applies it and the toast says so), so it keeps its own tests.
+- **Sample data.** `features/sample/not100.ts` answers as the server does from the sample's week (synthetic); nothing is written,
+  so the week looks the same after a change. `EXPO_PUBLIC_DAASH_WATCH=fail` makes the first change a refusal.
+
+## Coach memory merged into What the coach knows (Dec 6)
+
+- **One list, the server's.** The phone's Coach memory (Training preferences with the Coach off) and the server's
+  "What the coach knows" were two lists; now there is one, kept by the server (`coach_memory.py`, `coach_notes`: 12 lines of
+  140 characters, encrypted, in every Coach prompt). You has one row, *What the coach knows* (*Training preferences* with the
+  Coach off), into one screen (`you/memory.tsx`). The old kinds stay as an optional `kind` on each line (goal, days, injury,
+  preferences, travel, tone, note), drawn as small headings with the old labels; the coach's own lines have none and sit under
+  *From your conversations*. The prompt labels a line with its kind ("4. Goal: …").
+- **By hand.** Add (pick a kind, type one line) saves straight to the server (`POST /app/api/chat/memory/add`, the coach's
+  limits, refusals by code). Each line has Forget; Clear memory (Coach on, behind its confirm) is `DELETE /app/api/chat/memory`.
+  Editing a line in place is gone: Forget and add again. The chat's "Saved to memory" Edit opens the list.
+- **Coach off.** The list, Add, Forget and Clear answer anyone signed in, with the kill switch on too, so Training preferences
+  keep working; only a Coach card's Save needs the Coach. Tone stays hidden with the Coach off. The server unreachable shows
+  the failure, never an empty list.
+- **The move.** On launch the phone's `memory_items` are copied up oldest first and each removed from the phone once kept (a
+  duplicate counts as kept). Offline it stops and tries again next launch. What doesn't fit (over 12 lines, or over 140
+  characters) stays on the phone, listed as *Not saved yet* with Forget, and moves up on a later launch once there is room.
+  `?memory=full` (web, sample data only) shows that state for screenshots.

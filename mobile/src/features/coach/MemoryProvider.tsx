@@ -1,80 +1,104 @@
-// The memory items for You and the Coach: one copy, on the phone (memory.ts).
+// What the coach knows, for You and the Coach: one list, the server's (memory.ts). Over the tabs, so it
+// outlives switching tabs. On mount it first moves the phone's older items up (moveToServer), then reads
+// the list; You's screen reads it again each time it opens. Items that didn't fit stay on the phone and
+// are listed as "Not saved yet", each with Forget.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { useDb } from '../../db/DbContext';
-import { kv } from '../../db/kv';
-import { memoryItemsStore, personaMemory, sqlMemoryStore, type MemoryItem, type MemoryKind, type MemoryStore } from './memory';
 import { sampleData } from '../../data/sample';
+import { useDb } from '../../db/DbContext';
+import type { KnownAnswer, KnownLine } from './api';
+import { memoryItemsStore, moveToServer, oneLine, sqlMemoryStore, type LeftItem, type MemoryKind, type MemoryStore } from './memory';
+import { phoneLeftovers, simulatedMemoryFull } from './simMemory';
+import { CoachApiContext, defaultCoachApi } from './source';
+
+/** What an Add came to: kept, or the server's words for why not. */
+export type AddOutcome = { ok: true } | { ok: false; message: string; code?: string };
 
 export type MemoryContext = {
-  items: MemoryItem[];
-  loaded: boolean;
-  add: (kind: MemoryKind, text: string, source?: 'you' | 'chat', id?: string) => Promise<MemoryItem | null>;
-  update: (id: string, patch: { text?: string; kind?: MemoryKind }) => Promise<void>;
-  remove: (id: string) => Promise<void>;
-  clear: () => Promise<void>;
+  /** The server's lines; null until the first answer (or after a failed first read). */
+  lines: KnownLine[] | null;
+  /** The last read or change didn't reach the server. */
+  failed: boolean;
+  /** The phone's older items that didn't fit, and why. */
+  left: LeftItem[];
+  /** Read the list again (You's screen, on open). */
+  refresh: () => Promise<void>;
+  add: (kind: MemoryKind | null, text: string, moved?: boolean) => Promise<AddOutcome>;
+  forget: (id: string) => Promise<void>;
+  forgetLeft: (id: string) => Promise<void>;
+  /** Clear memory: true when the server cleared it. */
+  clear: () => Promise<boolean>;
 };
 
 const Ctx = createContext<MemoryContext | null>(null);
-const SEEDED = 'memory:seeded';
+const TROUBLE = 'That didn’t go through. Try again in a moment.';
 
-export function MemoryProvider({ children, store: given, clock = Date.now, seed }: {
-  children: ReactNode; store?: MemoryStore; clock?: () => number;
-  /** Development builds start with the persona's items once; tests pass their own or []. */
-  seed?: MemoryItem[];
+export function MemoryProvider({ children, store: given, clock = Date.now }: {
+  children: ReactNode;
+  /** The phone's older items (memory_items); tests pass their own. */
+  store?: MemoryStore;
+  clock?: () => number;
 }) {
   const db = useDb();
-  const store = useMemo(() => given ?? (db ? sqlMemoryStore(db) : memoryItemsStore()), [given, db]);
-  const [items, setItems] = useState<MemoryItem[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const n = useRef(0);
+  const coach = useContext(CoachApiContext);
+  const api = useMemo(() => coach ?? defaultCoachApi(), [coach]);
+  const store = useMemo(() => given ?? (db ? sqlMemoryStore(db) : memoryItemsStore(simulatedMemoryFull(sampleData()) ? phoneLeftovers(clock()) : [])),
+    [given, db]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [lines, setLines] = useState<KnownLine[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [left, setLeft] = useState<LeftItem[]>([]);
+  const live = useRef(true);
+  useEffect(() => () => { live.current = false; }, []);
+  const took = useCallback((a: KnownAnswer) => { if (live.current) { setLines(a.lines); setFailed(false); } }, []);
 
+  const refresh = useCallback(async () => {
+    if (!api.knows) return;
+    try { took(await api.knows()); } catch { if (live.current) setFailed(true); }
+  }, [api, took]);
+
+  // Launch: the phone's older items up first (once each; offline, next launch), then the list.
   useEffect(() => {
-    let live = true;
     (async () => {
-      let list = await store.list().catch(() => [] as MemoryItem[]);
-      if (!list.length) {
-        // Seeded once: a cleared memory stays clear.
-        const seeded = seed ? false : db ? !!(await kv(db).get<boolean>(SEEDED).catch(() => true)) : !!given;
-        const start = seed ?? (sampleData() && !seeded ? personaMemory(clock()) : []);
-        for (const i of start) await store.put(i).catch(() => {});
-        list = start;
+      if (api.addLine) {
+        const moved = await moveToServer(store, (text, kind, m) => api.addLine!(text, kind, m)).catch(() => null);
+        if (moved && live.current) setLeft(moved.left);
       }
-      if (db) await kv(db).set(SEEDED, true).catch(() => {});
-      if (live) { setItems(list); setLoaded(true); }
+      await refresh();
     })();
-    return () => { live = false; };
-  }, [store]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // The current items, so two changes before a render (two memory events in one reply) both stay.
-  const ref = useRef<MemoryItem[]>([]);
-  ref.current = items;
-  const save = useCallback(async (change: (cur: MemoryItem[]) => MemoryItem[], changed: MemoryItem | null, removed: string | null) => {
-    ref.current = change(ref.current);
-    setItems(change);
-    if (changed) await store.put(changed).catch(() => {});
-    if (removed) await store.remove(removed).catch(() => {});
-  }, [store]);
+  }, [api, store]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = useMemo<MemoryContext>(() => ({
-    items, loaded,
-    add: async (kind, text, source = 'you', id) => {
-      const words = text.trim();
-      if (!words) return null;
-      const now = clock();
-      const item: MemoryItem = { id: id ?? `m${now}-${n.current++}`, kind, text: words, source, createdAt: now, updatedAt: now };
-      await save((cur) => [...cur.filter((i) => i.id !== item.id), item], item, null);
-      return item;
+    lines, failed, left, refresh,
+    add: async (kind, text, moved) => {
+      const words = oneLine(text);
+      if (!words || !api.addLine) return { ok: false, message: 'Say what to remember, in one short line.', code: 'empty' };
+      try {
+        took(await api.addLine(words, kind, moved));
+        return { ok: true };
+      } catch (err) {
+        const e = err as { code?: string; message?: string };
+        return e.code ? { ok: false, message: e.message ?? TROUBLE, code: e.code } : { ok: false, message: TROUBLE };
+      }
     },
-    update: async (id, patch) => {
-      const old = ref.current.find((i) => i.id === id);
-      if (!old) return;
-      const item = { ...old, ...patch, text: (patch.text ?? old.text).trim() || old.text, updatedAt: clock() };
-      await save((cur) => cur.map((i) => (i.id === id ? item : i)), item, null);
+    forget: async (id) => {
+      if (!api.forgetLine) return;
+      const before = lines;
+      setLines((l) => (l ?? []).filter((x) => x.id !== id));
+      try { took(await api.forgetLine(id)); } catch { if (live.current) { setLines(before); setFailed(true); } }
     },
-    remove: async (id) => { await save((cur) => cur.filter((i) => i.id !== id), null, id); },
-    clear: async () => { ref.current = []; setItems([]); await store.clear().catch(() => {}); },
-  }), [items, loaded, save, store, clock]);
+    forgetLeft: async (id) => {
+      setLeft((l) => l.filter((x) => x.item.id !== id));
+      await store.remove(id).catch(() => {});
+    },
+    clear: async () => {
+      if (!api.clearLines) return false;
+      try { took(await api.clearLines()); } catch { if (live.current) setFailed(true); return false; }
+      // The older items still on the phone go too: everything the coach would have kept in mind.
+      setLeft([]);
+      await store.clear().catch(() => {});
+      return true;
+    },
+  }), [lines, failed, left, refresh, api, store, took]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

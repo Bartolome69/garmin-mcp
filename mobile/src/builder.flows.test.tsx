@@ -25,7 +25,6 @@ import PlanSession from './app/(tabs)/plan/session/[id]';
 import TodayLayout from './app/(tabs)/today/_layout';
 import TodayIndex from './app/(tabs)/today/index';
 import TodayNewWeek from './app/(tabs)/today/new-week';
-import TodayOptions from './app/(tabs)/today/options';
 import TodayReadiness from './app/(tabs)/today/readiness';
 import YouLayout from './app/(tabs)/you/_layout';
 import YouIndex from './app/(tabs)/you/index';
@@ -67,7 +66,6 @@ function app(garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
     '(tabs)/today/_layout': TodayLayout,
     '(tabs)/today/index': TodayIndex,
     '(tabs)/today/readiness': TodayReadiness,
-    '(tabs)/today/options': TodayOptions,
     '(tabs)/today/new-week': TodayNewWeek,
     '(tabs)/plan/_layout': PlanLayout,
     '(tabs)/plan/index': PlanIndex,

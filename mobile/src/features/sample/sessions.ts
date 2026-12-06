@@ -101,6 +101,9 @@ export function sampleDetail(row: SampleSession, basis: Basis): SessionDetail {
   };
 }
 
+/** A made-up schedule id for a sample day (the sample has no Garmin calendar): what Not feeling 100%'s routes take. */
+export const sampleScheduleId = (day: string): number => Number(day.replace(/-/g, ''));
+
 /** A planned session as the Plan tab draws it. */
 export function planSession(row: SampleSession, basis: Basis, watch: { state: WatchState; at: string | null }, done = false, id = sessionId(row.date, row.type)): PlanSession {
   return {

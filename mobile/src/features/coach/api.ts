@@ -8,6 +8,16 @@
 //   POST /app/api/chat/feedback   {id, value: "up" | "down", reason?, note?}  (only with "down": reason is one of wrong,
 //                                 too_generic, too_long, didnt_answer; note is the runner's own words, at most 1000 characters)
 //   POST /app/api/chat/new        the pilot's fresh thread: the app's "Clear conversation"
+//   GET  /app/api/chat/memory     what the coach knows: {lines: [{id, text, kind, source, updated_at}], max_lines, max_chars}
+//                                 (kind: goal, days, injury, preferences, travel, tone, note, or null). The list,
+//                                 Add, Forget and Clear answer with the Coach off too (Training preferences).
+//   POST /app/api/chat/memory/add {text, kind?, moved?}: a line the runner typed (or the phone's older memory
+//                                 moved up); refused 400/409 with {code: empty | too_long | duplicate | full | kind}
+//   DELETE /app/api/chat/memory/{id}   forget one line (You); answers the lines left
+//   DELETE /app/api/chat/memory   Clear memory: every line goes
+//   POST /app/api/chat/memory/save     {id}: Save a proposed line or race target (tool update_coach_notes or
+//                                 set_race_target). Daash keeps these itself, nothing goes to Garmin, so their card
+//                                 saves them here rather than opening the watch confirm; the server refuses any other.
 //
 // The conventions are api/client.ts's: the same token, the same typed errors. Reads retry
 // with backoff; nothing here that writes retries, and a send is never retried by the
@@ -21,10 +31,12 @@
 // sent a workout the Coach proposed, it says so with {decision: "applied"}: the server settles
 // the proposal as done without running it and the thread records "Sent from the app" (an older
 // server answers 404, which the app ignores).
-import { ApiError, API_BASE, getJson, NotSignedIn, Offline, postJson, TimedOut } from '../../api/client';
+import { ApiError, API_BASE, deleteJson, getJson, NotSignedIn, Offline, postJson, TimedOut, zoneHeader } from '../../api/client';
 import { identityHeaders } from '../../api/identity';
 import { getFreshToken, recoverFrom401 } from '../../api/tokens';
 import { localToday } from '../../data/today';
+import type { MemoryKind } from './memory';
+import { MEMORY_KINDS } from './memory';
 import type { ContextTag, ServerMessage } from './model';
 import { createSseParser, toEvent, type CoachEvent } from './sse';
 
@@ -33,6 +45,11 @@ export const CHAT = '/app/api/chat';
 export type ThreadAnswer = { messages: ServerMessage[]; starters: string[] };
 export type SendBody = { text: string; starter?: boolean; context?: ContextTag | null };
 export type Decision = 'decline' | 'applied';
+/** One line of what the coach knows, with what it's about when it says (the coach's own lines have no kind). */
+export type KnownLine = { id: string; text: string; kind?: MemoryKind | null };
+export type KnownAnswer = { lines: KnownLine[]; maxLines: number };
+/** Why the server refused a line (POST /memory/add). */
+export type LineRefusal = 'empty' | 'too_long' | 'duplicate' | 'full' | 'kind';
 
 /** Why a reply was marked down: the four words the server keeps, and what the runner reads on each chip. */
 export type ReplyReason = 'wrong' | 'too_generic' | 'too_long' | 'didnt_answer';
@@ -53,7 +70,27 @@ export interface CoachApi {
   /** A thumb; a thumbs-down may carry a reason chip and the runner's own words (the server stores them with the reply's id). */
   feedback(id: string, value: 'up' | 'down', detail?: ReplyFeedback): Promise<void>;
   clear(): Promise<void>;
+  /** What the coach knows (You). Optional: a stand-in without it shows nothing. */
+  knows?(): Promise<KnownAnswer>;
+  /** Forget one line (You); answers what is left. */
+  forgetLine?(id: string): Promise<KnownAnswer>;
+  /**
+   * Keep a line the runner typed (`moved`: the phone's older memory moved up). Answers the lines with the new one;
+   * a refusal throws an ApiError whose `code` is a LineRefusal.
+   */
+  addLine?(text: string, kind: MemoryKind | null, moved?: boolean): Promise<KnownAnswer>;
+  /** Clear memory: every line goes. */
+  clearLines?(): Promise<KnownAnswer>;
+  /** Save a proposed line or race target (isNoteTool): Daash keeps it, nothing goes to the watch. */
+  keep?(id: string): Promise<{ status: string; message?: string }>;
 }
+
+type ServerLines = { lines?: { id: number | string; text: string; kind?: string | null }[]; max_lines?: number };
+const kindOf = (k: unknown): MemoryKind | null => (MEMORY_KINDS as string[]).includes(k as string) ? k as MemoryKind : null;
+const known = (a: ServerLines): KnownAnswer => ({
+  lines: (a.lines ?? []).filter((l) => typeof l.text === 'string').map((l) => ({ id: String(l.id), text: l.text, kind: kindOf(l.kind) })),
+  maxLines: a.max_lines ?? 12,
+});
 
 /** The server says this person has no Coach (the same 404 as an unknown route). */
 export class CoachUnavailable extends ApiError {
@@ -97,7 +134,7 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
       // never read the message, so one more try after a refresh can't ask the model twice.
       const post = async (token: string, controller: AbortController) => fetch(`${base}${CHAT}/send`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday(), ...identityHeaders() },
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday(), ...zoneHeader(), ...identityHeaders() },
         body: JSON.stringify(body),
         signal: controller.signal,
       }).catch(() => { throw controller.signal.aborted ? new TimedOut() : new Offline(); });
@@ -134,5 +171,10 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
       await postJson(`${CHAT}/feedback`, { id: Number(id), value, ...(reason ? { reason } : {}), ...(note ? { note } : {}) });
     },
     clear: async () => { await postJson(`${CHAT}/new`, {}); },
+    knows: async () => known(await getJson<ServerLines>(`${CHAT}/memory`)),
+    forgetLine: async (id) => known(await deleteJson<ServerLines>(`${CHAT}/memory/${encodeURIComponent(id)}`)),
+    addLine: async (text, kind, moved) => known(await postJson<ServerLines>(`${CHAT}/memory/add`, { text, ...(kind ? { kind } : {}), ...(moved ? { moved: true } : {}) })),
+    clearLines: async () => known(await deleteJson<ServerLines>(`${CHAT}/memory`)),
+    keep: (id) => postJson(`${CHAT}/memory/save`, { id: Number(id) }),
   };
 }

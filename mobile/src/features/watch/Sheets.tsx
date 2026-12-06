@@ -12,6 +12,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { Text } from '../../ui/Text';
+import { Toast } from '../../ui/Toast';
 import { layout } from '../../theme/calm';
 import { VERB, type OpDraft, type Proposal } from './model';
 import { MEDICAL, REASONS, sinceChoices, type Reason } from './proposals';
@@ -302,10 +303,8 @@ function RemovePlanRow({ onPress, removing }: { onPress: () => void; removing: b
  * It wraps: at large text sizes "Remove from watch" drops under the question instead of running off the screen.
  */
 export function SendToast({ onRemove, onDismiss }: { onRemove: () => void; onDismiss: () => void }) {
-  const { colors } = useTheme();
   return (
-    <View testID="send-toast" style={{ position: 'absolute', left: 16, right: 16, bottom: 100,
-      flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, paddingLeft: 16, borderRadius: layout.cardRadius, backgroundColor: colors.surface }}>
+    <Toast testID="send-toast">
       <Text variant="t15" tone="text2" style={{ flexGrow: 1, flexShrink: 1, minWidth: 120 }}>Changed your mind?</Text>
       <Pressable testID="toast-remove" accessibilityRole="button" onPress={onRemove} style={{ flexShrink: 1, minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 }}>
         <Text variant="t15" weight="semibold">Remove from watch</Text>
@@ -313,7 +312,7 @@ export function SendToast({ onRemove, onDismiss }: { onRemove: () => void; onDis
       <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" onPress={onDismiss} style={{ minHeight: 48, minWidth: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="close" tone="muted" />
       </Pressable>
-    </View>
+    </Toast>
   );
 }
 

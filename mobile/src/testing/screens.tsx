@@ -10,7 +10,7 @@ import type { ComponentType, ReactNode } from 'react';
 import { Dimensions } from 'react-native';
 
 import { OnboardingStack } from '../app/onboarding/_layout';
-import { FakeCoach } from '../features/coach/fake';
+import { FakeCoach, sampleKnown } from '../features/coach/fake';
 import type { CoachApi } from '../features/coach/api';
 import type { ServerMessage } from '../features/coach/model';
 import { CoachApiContext } from '../features/coach/source';
@@ -79,7 +79,7 @@ export function app(_scheme: 'dark' = 'dark', coach = true, opts: {
       <SessionGate>
         <FlagsProvider initial={{ ...DEFAULT_FLAGS, coach_enabled: coach }}>
           <WatchProvider transport={opts.garmin ?? new FakeGarmin()} store={opts.watchStore ?? memoryStore()} auto={false} pollEveryMs={0}>
-            <CoachApiContext.Provider value={opts.api ?? new FakeCoach({ messages: (opts.messages ?? COACH_MESSAGES)() })}>
+            <CoachApiContext.Provider value={opts.api ?? new FakeCoach({ messages: (opts.messages ?? COACH_MESSAGES)(), known: sampleKnown() })}>
               <Probe />
               <ShareIOContext.Provider value={opts.share ?? realShare}>
                 <AppFrame>
@@ -160,8 +160,11 @@ export const SCREENS: ScreenCase[] = [
   // Week 1 of the plan is next week: Today says so and offers this week's sessions (the sample on Mon 30 Nov 2026).
   { name: 'Today · plan starts later', route: '(tabs)/today/index', url: '/today', id: 'plan-start', day: '2026-11-30' },   // nothing is planned that Monday: no session, so no primary
   { name: 'Readiness sheet', route: '(tabs)/today/readiness', url: '/today/readiness?signal=sleep', id: 'readiness-sheet', sheet: true },
-  // Not feeling 100%: on the sample's back-off day "Make it easier" is the sheet's one primary.
-  { name: 'Other options', route: '(tabs)/today/options', url: '/today/options', id: 'options-sheet', sheet: true, primary: 'accent' },
+  // The other ways to spend the day (by their link): on the sample's back-off day "Make it easier" is the sheet's one primary.
+  // Not feeling 100% from the next session (the web app's, ported Dec 4): the server's choices for the sample's intervals,
+  // then its days off. "Change my week" has no fill until a choice is picked, so no primary.
+  { name: 'Not feeling 100%', route: '(tabs)/today/not100', url: '/today/not100', id: 'not100-choices', sheet: true },
+  { name: 'Not feeling 100% · days off', route: '(tabs)/today/not100', url: '/today/not100?off=1', id: 'not100-days-off', sheet: true },
   // Progress (N07): the race estimate, snapshot, fitness and weekly volume from the sample's synthetic extras; no primary action.
   { name: 'Progress', route: '(tabs)/progress/index', url: '/progress', id: 'progress-screen' },
   // First connect: the sample before week 1 (week 1 is next week), 12 weeks of runs imported.
@@ -172,6 +175,10 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Plan · Week', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', primary: 'accent' },
   { name: 'Plan · Block', route: '(tabs)/plan/index', url: '/plan', id: 'block', tab: 'Block' },
   { name: 'Session detail', route: '(tabs)/plan/session/[id]', url: `/plan/session/${SAMPLE_IDS.nextTempo}`, id: 'session', primary: 'accent' },
+  // A session on the watch's calendar, today's intervals: Move, Swap and Skip, then Not feeling 100% (offered by the server for it).
+  { name: 'Session detail · on the watch', route: '(tabs)/plan/session/[id]', url: `/plan/session/${SAMPLE_IDS.today}`, id: 'session' },
+  // The same sheet from that session's screen: the server's choices for it.
+  { name: 'Not feeling 100% · from a session', route: '(tabs)/plan/not100', url: `/plan/not100?id=${SAMPLE_IDS.today}`, id: 'not100-choices', sheet: true },
   // Today's week strip opens a planned day by its date: the plan stack finds the session and hands over to its detail.
   { name: 'Session detail (a planned day)', route: '(tabs)/plan/day', url: `/plan/day?date=${addDays(PINNED_TODAY, 11)}`, id: 'session', primary: 'accent' },
   // Share a session as an image (milestone 15): the card, Include paces, Look, Share (the sheet's one accent) and Close.
@@ -211,10 +218,12 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Coach · menu', route: '(tabs)/coach/menu', url: '/coach/menu', id: 'coach-menu', sheet: true, coachOnly: true },
   { name: 'Coach · filter', route: '(tabs)/coach/filter', url: '/coach/filter', id: 'coach-filter-sheet', sheet: true, coachOnly: true },
   { name: 'Coach · clear', route: '(tabs)/coach/clear', url: '/coach/clear', id: 'coach-clear-sheet', sheet: true, coachOnly: true, primary: 'danger' },
-  { name: 'Coach memory', route: '(tabs)/you/memory', url: '/you/memory', id: 'memory' },
-  { name: 'Coach memory · edit', route: '(tabs)/you/memory-edit', url: '/you/memory-edit?id=persona-goal', id: 'memory-edit', sheet: true, primary: 'accent' },
-  { name: 'Coach memory · add', route: '(tabs)/you/memory-edit', url: '/you/memory-edit', id: 'memory-edit', sheet: true },
-  { name: 'Coach memory · clear', route: '(tabs)/you/memory-clear', url: '/you/memory-clear', id: 'memory-clear-sheet', sheet: true, coachOnly: true, primary: 'danger' },
+  // After a thumbs-down: what was wrong (chips and a note). Send is off until a chip or a word is given, so no fill at rest.
+  { name: 'Coach · what was wrong', route: '(tabs)/coach/why', url: '/coach/why?id=4', id: 'why-sheet', sheet: true, coachOnly: true },
+  // One list, the server's (Dec 6): What the coach knows, or Training preferences with the Coach off.
+  { name: 'What the coach knows', route: '(tabs)/you/memory', url: '/you/memory', id: 'memory' },
+  { name: 'What the coach knows · add', route: '(tabs)/you/memory-edit', url: '/you/memory-edit', id: 'memory-edit', sheet: true },
+  { name: 'What the coach knows · clear', route: '(tabs)/you/memory-clear', url: '/you/memory-clear', id: 'memory-clear-sheet', sheet: true, coachOnly: true, primary: 'danger' },
   { name: 'Onboarding · welcome', route: 'onboarding/index', url: '/onboarding', id: 'welcome', primary: 'accent' },
   { name: 'Onboarding · try', route: 'onboarding/try', url: '/onboarding/try', id: 'try-card', primary: 'accent' },
   { name: 'Onboarding · goal', route: 'onboarding/goal', url: '/onboarding/goal', id: 'ob-goal', primary: 'accent' },

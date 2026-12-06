@@ -41,36 +41,29 @@ are left out below unless they matter.
 - With **Reduce Motion** on (iOS) / **Remove animations** (Android), the Plan week changes in
   place instead of sliding.
 
-## 1. Today → Make it easier → confirm → on the watch
+## 1. Plan session → Swap → new week → confirm → on the watch
 
-1. Today: *"<weekday> <day> <month> · Week N of 20"* (today's date; the week is the
-   plan's own week, and before week 1 there is none: Today says *"Your plan starts Mon <day>
-   <month>"* instead), the time it was last updated, *"London Marathon in N days"* (heading; N
-   counted from today to the race's own date), *"Garmin readiness 26"*, *"Back off"*, *"Garmin readiness 26 · 2 of 3 below
-   usual"*, *"How it works"*, then the three signals: *"Sleep 4:45, 2h under. Opens details"*,
-   *"HRV 49 ms, below range. Opens details"*, *"Load 1.12, in range. Opens details"*, the
-   explanation, *"Ask why"* (Coach on only), *"Make it easier"*, *"Other options"*, then the
-   session (its type, *"On your watch · 07:02"*, its title, *"Today · N km · about N min ·
-   pace"*; a day with nothing planned says *"Rest day"* and offers no *"Make it easier"*), the
-   structure once, as one image (*"Session structure:
-   Warm-up 15 min, 3 × 2 km · 2 min jog, Cool 10"*; the words drawn under the bar aren't read
-   again), *"This week"*, *"N of N km · 11 active weeks"*, and the week strip, Monday to Sunday
-   (*"Tuesday 1 December, Easy, done"* … *"<weekday D month>, <type>, planned, today"* …
-   *"<weekday D month>, rest day"*). Each day is one element: a done day and a planned day are
-   buttons (a run's detail, or the planned session), a rest day is read but is not a button.
-   Between the session's type and its title there is one *"Share run"* button (the share icon),
-   quiet and not the primary.
-2. Double-tap *"Make it easier"*. The new week opens: *"New week"* (heading), what changes
-   (each day as one element: *"FRI 27: 3 × 2 km at threshold, becomes Easy …"*), *"Rule used"*
-   (heading) and the rule, then *"Review watch changes"*.
-3. Double-tap it. The watch confirm sheet: *"1 change on your watch"* (heading), *"This is
-   exactly what Forerunner 965 gets. Nothing else on the watch changes."*, the change (*"Replace,
-   Fri 27, …"*), *"Connected to Garmin · synced 07:02"*, *"Confirm and send 1 change"*, *"Back"*.
-   Focus can't leave the sheet.
-4. Double-tap *"Confirm and send 1 change"*. Back on Today you should hear each change of the
-   send announced once, without moving focus: *"Sending to Forerunner 965"*, then *"Changed ·
-   arrives at next sync. Changed your mind? Remove from watch."*, then *"On your watch"* when
-   the watch syncs. Each is said once, even with Plan or the Coach open in another tab.
+(Today's *"Not feeling 100%"* is not this flow: the server applies that change itself, and its
+words and Undo come in a toast, so it has no watch confirm. A session's *"Swap"* is the flow that
+goes through the new week and the confirm sheet.)
+
+1. Plan, then a session still to run: its type, *"On your watch · 07:02"*, its title, the meta
+   line, the structure once as one image (*"Session structure: Warm-up 15 min, 3 × 2 km · 2 min
+   jog, Cool 10"*), the steps, then *"Move"*, *"Swap"* and *"Skip"*, and with the Coach on *"Ask
+   the coach"* last.
+2. Double-tap *"Swap"*. The sheet: *"Swap <session>"* (heading), *"Any change to the watch is
+   confirmed first."*, the week's days (*"<weekday> <day> · <session there>"*; a day with nothing
+   to trade, a past day and the session's own day are dimmed and disabled), *"Cancel"*. Double-tap
+   a day. The new week opens: *"New week"* (heading), what changes (each day as one element),
+   *"Rule used"* (heading) and the rule, then *"Review watch changes"*.
+3. Double-tap it. The watch confirm sheet: *"4 changes on your watch"* (heading), *"This is
+   exactly what Forerunner 965 gets. Nothing else on the watch changes."*, the changes (*"Remove,
+   <weekday> <day>, …"*, *"Add, …"*), *"Connected to Garmin · synced 07:02"*, *"Confirm and send
+   4 changes"*, *"Back"*. Focus can't leave the sheet.
+4. Double-tap *"Confirm and send 4 changes"*. You should hear each change of the send announced
+   once, without moving focus: *"Sending to Forerunner 965"*, then *"Changed · arrives at next
+   sync. Changed your mind? Remove from watch."*, then *"On your watch"* when the watch syncs.
+   Each is said once, even with Today or the Coach open in another tab.
 5. The toast *"Changed your mind? · Remove from watch"* appears; with a screen reader on it
    stays until dismissed (it doesn't time out).
 
@@ -182,9 +175,8 @@ These can't be shown in Jest or on the web build (its tab bar and switch are oth
    default and the largest text size: every chip is whole and a long one wraps inside its
    chip. Chips show on an empty conversation only (calm restyle).
 4. **Red and orange.** Today has no red at all. Its one primary is *"See the session"*, in the
-   orange accent (red is for destructive actions only); *"Go as planned"* and *"Make it easier"*
-   are in the *"Not feeling 100%"* sheet, where on a back-off day *"Make it easier"* is the
-   sheet's one primary. Today's date in the week strip is an accent underline; in Plan it is a
+   orange accent (red is for destructive actions only); the *"Not feeling 100%"* sheet's one
+   primary is *"Change my week"*. Today's date in the week strip is an accent underline; in Plan it is a
    white 2 pt outline, never red.
 
 ## 8. The calm restyle (device checks)

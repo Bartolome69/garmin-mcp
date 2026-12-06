@@ -38,6 +38,8 @@ export const PERSONA_TODAY: TodayVM = {
       { part: 'rec', weight: 2 }, { part: 'work', weight: 9 }, { part: 'cd', weight: 10 }],
     legend: ['Warm-up 15 min', '3 × 2 km · 2 min jog', 'Cool 10'],
     watch: { state: 'on_watch', at: '20:14' },
+    // Not feeling 100%, as the server offers it: today's session on Garmin's calendar, standing out on a back-off day.
+    scheduleId: 20261127, not100: { prominent: true },
   },
   week: {
     doneKm: 28, plannedKm: 54, activeWeeks: 11,
@@ -53,11 +55,6 @@ export const PERSONA_TODAY: TodayVM = {
   },
   // The persona's plan in one object (week 4 of 25, London on Sun 25 Apr), as the server sends it with the day.
   plan: PERSONA_PLAN_OBJECT,
-  options: [
-    { kind: 'as_planned', title: 'Go as planned', sub: '3 × 2 km at 4:23–4:28 /km, as it is' },
-    { kind: 'swap', title: 'Swap a day', sub: 'Move the tempo, see the new week first' },
-    { kind: 'rest', title: 'Rest and recover', sub: 'Counts toward your active week' },
-  ],
 };
 
 /** The same morning with the Coach on: one observation line, and nothing else changes. */
@@ -88,7 +85,7 @@ export const PERSONA_TODAY_FULL: TodayVM = {
   session: {
     id: '2026-11-29-long', date: '2026-11-29', type: 'long', typeLabel: 'Long run', title: 'Long run 24 km',
     meta: 'Sun · 24 km · about 2 h 6 min', structure: [{ part: 'easy', weight: 1 }], legend: ['24 km easy'],
-    watch: { state: 'on_watch', at: '20:14' }, km: 24, minutes: 126,
+    watch: { state: 'on_watch', at: '20:14' }, km: 24, minutes: 126, scheduleId: 20261129, not100: { prominent: false },
   },
   week: { ...PERSONA_TODAY.week, doneKm: 34, summary: 'Two hard days and a long run on Sunday. Rest on Monday.',
     days: PERSONA_TODAY.week.days.map((d) => (d.date === '2026-11-27' ? { ...d, status: 'done' as const, runId: '2026-11-27-tempo', today: false }

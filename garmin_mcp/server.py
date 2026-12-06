@@ -52,7 +52,7 @@ from . import analytics, conditions, crews, easy_check, strength, cycling, offic
 from . import garmin_cache
 from . import plan_builder
 from . import matching
-from . import clock, day_ranges, tools_v2
+from . import clock, coach_memory, day_ranges, tools_v2
 from . import gate as gate_mod
 from . import session as session_mod
 from .session import GarminError, GarminNotFound, mask_email, session
@@ -253,7 +253,8 @@ def _meta_of(context: Any) -> dict[str, Any]:
         return dict(meta)
     return {**(getattr(meta, "model_extra", None) or {}), **{
         k: v for k, v in (getattr(meta, "__dict__", None) or {}).items() if not k.startswith("_")}}
-_NOT_ON_LISTED = {"get_session"} | PASSWORD_ONLY
+# What the coach knows and race targets (Dec 5) are new since the directories' review.
+_NOT_ON_LISTED = {"get_session", "get_coach_notes", "update_coach_notes", "set_race_target"} | PASSWORD_ONLY
 
 
 def use_listed(value: bool):
@@ -294,6 +295,7 @@ class _Server(MCPServer):
             for tool in tools
             if tool.name not in _REPLACED_BY_VIEWS and (on or tool.name not in _PREVIEW_ONLY)
             and (crew_on or tool.name not in CREW_TOOLS)
+            and (crew_on or tool.name not in NOTE_TOOLS)
             and not (alone and tool.name in OFFICIAL_MISSING)
             and not ((alone or not extended_on()) and tool.name in PASSWORD_ONLY)
             and not (_LISTED.get() and tool.name in _NOT_ON_LISTED)
@@ -426,6 +428,12 @@ _REPLACED_BY_VIEWS = {"get_plan_chart"}
 CREW_TOOLS = {"join_crew", "get_crew", "update_crew", "leave_crew"}
 # They change what the crew sees, so they are not reads, though Garmin is untouched.
 CREW_WRITES = {"join_crew", "update_crew", "leave_crew"}
+
+# What the coach knows about the runner, and their race targets (Dec 5, coach_memory.py): the
+# hosted server's alone, like the crew tools (a person's lines live in its database), and the
+# same lines the in-app coach reads. They change what Daash keeps, not Garmin.
+NOTE_TOOLS = {"get_coach_notes", "update_coach_notes", "set_race_target"}
+NOTE_WRITES = {"update_coach_notes", "set_race_target"}
 
 # Tools only preview accounts are offered yet. None at the moment: everything
 # built so far is everyone's. The mechanism stays for the next new thing.
@@ -820,6 +828,27 @@ OFFICIAL_DESCRIPTIONS = {
         "Whether Daash is connected to the user's Garmin account through Garmin's official API, "
         "and whether Garmin allows it to write workouts. Never returns a token."
     ),
+    "get_coach_notes": (
+        "What the Daash coach knows about the user: up to 12 short lines they agreed to keep, such "
+        "as goal times, paces they trust or days they can't run, each with its line number."
+    ),
+    "update_coach_notes": (
+        "Save, change or forget one line of what the Daash coach knows about the user, in their "
+        "words, one fact a line. Up to 12 lines of 140 characters.\n\n"
+        "Args:\n"
+        "  note: The line to save, or the new words for line.\n"
+        "  line: A line's number, to change or forget.\n"
+        "  forget: True to forget line."
+    ),
+    "set_race_target": (
+        "Set the user's own target time for a race in their training plan, a finish time or a range "
+        "(\"1:21 to 1:22\", \"sub 3:00\"); \"none\" clears it. Shown with the race wherever the plan "
+        "is read, in place of the plan's own target.\n\n"
+        "Args:\n"
+        "  race: The race's name as the plan lists it.\n"
+        "  target: The finish time or range.\n"
+        "  date: The race's date, YYYY-MM-DD, when two races share a name."
+    ),
 }
 
 
@@ -928,7 +957,7 @@ _TITLES = {"get_plan": "Training plan and progress"}
 # a workout's old steps, or everything a crew kept for the person.
 DESTRUCTIVE = {
     "delete_workout", "remove_plan", "unschedule_workout", "update_workout", "leave_crew", "update_crew",
-    "garmin_official",
+    "garmin_official", "update_coach_notes", "set_race_target",
 }
 # Tools that reach past the person's own account: update_crew can put the
 # crew's week on a page anyone with its link can open.
@@ -978,6 +1007,9 @@ _ANNOTATION_TITLES = {
     "leave_crew": "Leave crew",
     "garmin_official": "Garmin official API (preview)",
     "check_plan": "Check training plan",
+    "get_coach_notes": "Get what the coach knows",
+    "update_coach_notes": "Update what the coach knows",
+    "set_race_target": "Set race target",
 }
 
 
@@ -987,7 +1019,7 @@ def _annotations(name: str) -> ToolAnnotations:
     anything changes in their Garmin account."""
     return ToolAnnotations(
         title=_ANNOTATION_TITLES.get(name),
-        readOnlyHint=name not in WRITES and name not in CREW_WRITES,
+        readOnlyHint=name not in WRITES and name not in CREW_WRITES and name not in NOTE_WRITES,
         destructiveHint=name in DESTRUCTIVE,
         # Every other tool works on the person's own Garmin account, a closed
         # world, not the open web; saying otherwise invites more caution than it needs.
@@ -4220,6 +4252,8 @@ async def get_plan(label: str | None = None) -> dict[str, Any]:
             now, or the most recent one.
     """
     result = await _plan_answer(label)
+    # The runner's own race targets (set_race_target), laid over the plan's on every read (Dec 5).
+    result = coach_memory.with_targets(result, coach_memory.targets(_note_person()))
     if preview.enabled() and isinstance(result, dict) and "error" not in result and result.get("weeks"):
         try:
             result = {**result, **_checked(plan_checks.check_answer(result, clock.today()))}
@@ -5923,6 +5957,84 @@ async def leave_crew(confirm: bool = False) -> dict[str, Any]:
     if not confirm:
         return {"error": "Ask the user to confirm leaving the crew, then call again with confirm=true."}
     return crews.leave()
+
+
+# --------------------------------------------------------------------------
+# What the coach knows, and race targets (Dec 5, coach_memory.py)
+# --------------------------------------------------------------------------
+
+def _note_person() -> str | None:
+    """Whose lines these are: the email fingerprint, or the token without one (as the app's coach keys them)."""
+    token = official.current()
+    if not token or token == "local":
+        return None
+    try:
+        user = store.get_user(token)
+    except Exception:  # noqa: BLE001 - no store here: nobody to remember for
+        return None
+    return (user.email_hash if user and user.email_hash else None) or token
+
+
+NOTE_NEED = {"error": "What the coach knows is kept on the hosted Daash connector, for a signed-in account."}
+
+
+@mcp.tool()
+@tool_errors
+async def get_coach_notes() -> dict[str, Any]:
+    """What the Daash coach knows about the user: up to 12 short lines they agreed to keep (goal
+    times, paces they trust, niggles, days they can't run). The in-app coach reads them before every
+    answer, ahead of Garmin's estimates. Read them before advising on race pacing or targets."""
+    person = _note_person()
+    if not person:
+        return dict(NOTE_NEED)
+    kept = coach_memory.lines(person)
+    return {"lines": [{"line": x["id"], "text": x["text"]} for x in kept], "max_lines": coach_memory.MAX_LINES,
+            "max_chars": coach_memory.MAX_CHARS}
+
+
+@mcp.tool()
+@tool_errors
+async def update_coach_notes(note: str | None = None, line: int | None = None, forget: bool = False) -> dict[str, Any]:
+    """Save, change or forget one line of what the Daash coach knows about the user, so the in-app
+    coach uses what was agreed here ("my half pace is 1:21 to 1:22"). Ask the user first and save
+    only what they agree to, in their words; one fact a line. Up to 12 lines of 140 characters.
+
+    Args:
+        note: The line to save, or the new words for `line`.
+        line: A line's number from get_coach_notes, to change or forget.
+        forget: True to forget `line`.
+    """
+    person = _note_person()
+    if not person:
+        return dict(NOTE_NEED)
+    try:
+        return coach_memory.apply_change(person, note, line, forget, source="assistant")
+    except coach_memory.NoteError as exc:
+        return {"error": str(exc)}
+
+
+@mcp.tool()
+@tool_errors
+async def set_race_target(race: str, target: str, date: str | None = None) -> dict[str, Any]:
+    """Set the user's own target time for a race in their plan, a time or a range ("1:21 to 1:22",
+    "sub 3:00"); "none" clears it. The app, the in-app coach and get_plan show it in place of the
+    plan's. Ask the user first.
+
+    Args:
+        race: The race's name as get_plan lists it.
+        target: The finish time or range.
+        date: The race's date, YYYY-MM-DD, when two races share a name.
+    """
+    person = _note_person()
+    if not person:
+        return dict(NOTE_NEED)
+    try:
+        wanted = coach_memory.clean_target(target)
+        found = coach_memory.find_race(await get_plan(), race, date, clock.today())
+        return {**coach_memory.save_target(person, found, wanted, clock.today(), source="assistant"),
+                "note": "Shown with the race wherever the plan is read, the in-app coach included."}
+    except coach_memory.NoteError as exc:
+        return {"error": str(exc)}
 
 
 @mcp.tool()
