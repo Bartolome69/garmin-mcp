@@ -358,8 +358,9 @@ async def main() -> int:
               str({n: hints[n].title for n in ("get_crew", "join_crew", "update_crew", "leave_crew")}))
         # Nov 30: 30 for everyone, and the eight grouped tools for the password route (a Garmin
         # Connect session) on top, which these accounts have; extended_test.py covers who is offered them.
-        check("all 37 tools are served, each titled: 30, and the seven for the password route",
-              len(hints) == 37 and garmin_server.PASSWORD_ONLY <= set(hints)
+        # Dec 5: and the three for what the coach knows and race targets.
+        check("all 40 tools are served, each titled: 33, and the seven for the password route",
+              len(hints) == 40 and garmin_server.PASSWORD_ONLY <= set(hints)
               and all((a.title or "").strip() for a in hints.values()), str(len(hints)))
 
         # Preview features, per account. Alice is on the list (written the way

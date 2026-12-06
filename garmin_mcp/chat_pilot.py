@@ -56,7 +56,7 @@ from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
 from . import clock
-from . import coach_review, coach_topics, crews, reply_guard
+from . import coach_memory, coach_review, coach_topics, crews, reply_guard
 from . import server as server_mod
 from . import store
 from .bounded import BoundedDict
@@ -240,7 +240,9 @@ READS = ("get_plan", "get_session", "get_activities", "get_activity_details", "g
 WRITES = ("create_workout", "create_strength_workout", "update_workout", "schedule_workout", "unschedule_workout",
           "delete_workout", "create_plan", "remove_plan", "move_session", "count_run",
           # Nov 29: starting, joining, changing and leaving a crew, through the same Confirm card.
-          "join_crew", "update_crew", "leave_crew")
+          "join_crew", "update_crew", "leave_crew",
+          # Dec 5: what the coach knows, and the runner's race targets (coach_memory.py), the same way.
+          "update_coach_notes", "set_race_target")
 # The two writes that already ask first in MCP: a call without confirm only reads back what would go.
 PREVIEWED = ("delete_workout", "remove_plan")
 # Writes whose confirm is the person's yes in MCP but reads nothing back (leave_crew answers an
@@ -249,6 +251,18 @@ PREVIEWED = ("delete_workout", "remove_plan")
 CARD_CONFIRMS = ("update_crew", "leave_crew")
 CREW_TOOLS = ("get_crew", "join_crew", "update_crew", "leave_crew")
 CREW_WRITES = ("join_crew", "update_crew", "leave_crew")
+# Writes kept by Daash, not Garmin: confirmed here or from the app's own Save (api_memory_save).
+NOTE_WRITES = ("update_coach_notes", "set_race_target")
+# Their words for the coach, in place of the connector's (which ask the assistant to check with the user first).
+NOTE_DESCRIPTIONS = {
+    "update_coach_notes": ("Propose saving, changing or forgetting one line of what you know about the runner (the "
+                           "list in your context). Offer it when they tell you something lasting: a goal time, a pace "
+                           "they trust, a niggle, days they can't run. One fact a line, in their words, at most 140 "
+                           "characters; at most 12 lines."),
+    "set_race_target": ("Propose the runner's own target time for a race in the plan: a time or a range (\"1:21 to "
+                        "1:22\", \"sub 3:00\"); \"none\" clears it. Use what the runner says they can run, never "
+                        "Garmin's estimate on its own."),
+}
 WRITE_NOTE = (" In this app nothing changes when you call this: the user sees a card with what it will do and "
               "taps Confirm, so describe it as proposed, not done.")
 # A run made here is shown step by step, exactly as the watch gets it, and the app sends it:
@@ -336,7 +350,8 @@ def tool_specs(user_token: str | None) -> list[dict[str, Any]]:
             # Confirm is the card's job here: the model never passes it.
             params["properties"] = {k: v for k, v in (params.get("properties") or {}).items() if k != "confirm"}
             params["required"] = [r for r in params.get("required") or [] if r != "confirm"]
-        description = (tool.description or "").strip() + (WORKOUT_NOTE if tool.name == "create_workout" else "")
+        description = NOTE_DESCRIPTIONS.get(tool.name) or (tool.description or "").strip()
+        description += WORKOUT_NOTE if tool.name == "create_workout" else ""
         description += WRITE_NOTE if tool.name in WRITES else ""
         description += CONFIRM_NOTE if tool.name in CARD_CONFIRMS else ""
         out.append({"name": tool.name, "description": description, "parameters": params})
@@ -797,6 +812,71 @@ async def summarise(name: str, args: Mapping[str, Any], plan: Mapping[str, Any] 
     return f"Run {name}."
 
 
+def note_proposal(name: str, args: Mapping[str, Any], person: str, plan: Any) -> tuple[dict[str, Any], str]:
+    """A change to what the coach knows, or a race target, checked now: (the call to store, the card's
+    sentence). Raises coach_memory.NoteError with what the model should fix, so no card is made for a
+    change that can't happen."""
+    if name == "update_coach_notes":
+        unknown = set(args) - {"note", "line", "forget"}
+        if unknown:
+            raise coach_memory.NoteError(f"update_coach_notes takes note, line and forget, not {', '.join(sorted(unknown))}.")
+        change = coach_memory.plan_change(person, args.get("note"), args.get("line"), bool(args.get("forget")))
+        stored = {"forget": True, "line": change["line"]} if change["action"] == "forget" else \
+            {"note": change["text"], **({"line": change["line"]} if change["action"] == "change" else {})}
+        return stored, coach_memory.summary(change)
+    unknown = set(args) - {"race", "target", "date"}
+    if unknown:
+        raise coach_memory.NoteError(f"set_race_target takes race, target and date, not {', '.join(sorted(unknown))}.")
+    target = coach_memory.clean_target(args.get("target"))
+    race = coach_memory.find_race(plan, args.get("race"), args.get("date"), _today())
+    stored = {"race": str(race.get("name") or "Race"), "date": str(race["date"])[:10], "target": target or "none"}
+    return stored, coach_memory.target_summary(race, target, _short_date(race["date"]))
+
+
+def apply_note(name: str, args: Mapping[str, Any], person: str) -> dict[str, Any]:
+    """Make a confirmed change to what the coach knows, or a race target. Raises nothing: an error is an answer."""
+    try:
+        if name == "update_coach_notes":
+            return coach_memory.apply_change(person, args.get("note"), args.get("line"), bool(args.get("forget")),
+                                             source="coach")
+        race = {"name": args.get("race"), "date": args.get("date")}
+        return coach_memory.save_target(person, race, coach_memory.clean_target(args.get("target")), _today(),
+                                        source="coach")
+    except coach_memory.NoteError as exc:
+        return {"error": str(exc)}
+    except Exception as exc:  # noqa: BLE001 - reported on the card, never a crash
+        log.exception("chat change %s failed", name)
+        return {"error": f"That couldn't be saved ({type(exc).__name__})."}
+
+
+def note_check(name: str, args: Mapping[str, Any], result: Mapping[str, Any], person: str) -> Check:
+    """A confirmed note or target, read back from Daash's own store."""
+    if name == "update_coach_notes":
+        kept = [x["text"] for x in coach_memory.lines(person)]
+        if args.get("forget"):
+            return Check("confirmed", "it's forgotten", "Daash") if result.get("forgot") not in kept \
+                else Check("differs", "the line is still there", "Daash")
+        return Check("confirmed", "it's saved", "Daash") if args.get("note") in kept \
+            else Check("differs", "the line isn't there", "Daash")
+    saved = next((t for t in coach_memory.targets(person) if t["date"] == args.get("date")), None)
+    wanted = coach_memory.clean_target(args.get("target"))
+    ok = (saved or {}).get("target") == wanted if wanted else saved is None
+    return Check("confirmed", "it's saved", "Daash") if ok else Check("differs", "the target isn't what was asked", "Daash")
+
+
+def _note_result_line(name: str, result: Mapping[str, Any]) -> str:
+    if result.get("error"):
+        return f"That wasn't saved: {result['error']}"
+    if name == "set_race_target":
+        return (f"Done. Your target for {result.get('race')} is {result['target']}." if result.get("target")
+                else f"Done. {result.get('race')} has no target now.")
+    if result.get("forgot"):
+        return f"Done. The coach no longer keeps: “{result['forgot']}”"
+    if result.get("changed"):
+        return f"Done. The coach now keeps: “{result['changed']}”"
+    return f"Done. The coach keeps: “{result.get('saved')}”"
+
+
 CREW_SEES = (" Your crew sees the name you give, your usual running times and the day and distance of your easy and "
              "long runs for the next two weeks; hard sessions show only as “hard”. Nothing else from Garmin is shared.")
 PAGE_SEES = ("Anyone with its link can see members' first names, the days they run this week and next, the time of day "
@@ -1128,6 +1208,8 @@ How to answer:
 - Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
 - Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. A write tool's answer here is always "proposed": say proposed and that it waits for their Confirm. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If you are not sure whether something changed, say so once, briefly, at the end.
 - One change per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. Something that needs an id from an earlier change waits until that change is confirmed.
+- Race times, in this order of trust: the runner's own targets and what they've told you (below), then recent evidence (tempo and threshold paces, recent races), then Garmin's estimate. Always call it "Garmin's estimate"; it is one input, never the answer on its own. For a race with no target, ask what they think they can run and offer to save it as the target (set_race_target).
+- When the runner tells you something lasting (a goal time, a pace they trust, a niggle, days they can't run), offer to save it as a line with update_coach_notes, and change or forget a line that's out of date. Both are proposed changes they Save on a card.
 - The plan's goal, block, races (with their targets) and Garmin's fitness markers are below. Use them before saying something isn't known. A session named like a race or a test (a "Half check", a "Tune-up half") is one of the plan's races or milestones: its target, if it has one, is listed with it. "Sessions so far" counts what's done against what was due, not the whole plan.
 - A run you propose with create_workout is shown step by step, exactly as it goes to the watch. Give every warm-up, cool-down and run step a "pace" or "hr", or "open": true when it is run by feel. Recoveries need none.
 - The crew: a few friends who see each other's easy and long runs (day, distance, time of day; hard sessions only as "hard"). get_crew shows who's running when and the runs that line up. join_crew starts or joins one, update_crew changes it, leave_crew leaves it, each as a proposed change. Before a start or a join, say what the crew will see and ask for anything missing (the name to go by, a friend's code).
@@ -1142,7 +1224,8 @@ def _plan_lines(plan: Any, today: date, frame: Any = None) -> list[str]:
     if not isinstance(plan, Mapping) or plan.get("error"):
         return ["Plan: couldn't be read just now."]
     if plan.get("source") in ("log", "none", "waiting") or not plan.get("weeks"):
-        return ["Plan: nothing planned on the Garmin calendar."]
+        # A race on the calendar with no plan around it is still a race the runner may ask about.
+        return ["Plan: nothing planned on the Garmin calendar."] + _race_lines(plan, today)
     monday = today - timedelta(days=today.weekday())
     lines = _plan_head(plan, monday, frame)
     for label, start in (("This week", monday), ("Next week", monday + timedelta(days=7))):
@@ -1242,8 +1325,9 @@ def _race_lines(plan: Mapping[str, Any], today: date, limit: int = 6) -> list[st
         shown.append(goal)
     rows = []
     for r in shown:
-        bits = [x for x in (r.get("tier"), f"{r['distance_km']:g} km" if r.get("distance_km") else None,
-                            f"target {r['target']}" if r.get("target") else "no target set") if x]
+        target = (f"target {r['target']}" + (", the runner's own" if r.get("target_by") == "runner" else "")
+                  if r.get("target") else "no target set")
+        bits = [x for x in (r.get("tier"), f"{r['distance_km']:g} km" if r.get("distance_km") else None, target) if x]
         rows.append(f"{_short_date(r.get('date'))} {r.get('name')} ({', '.join(bits)})")
     more = len(races) - len(shown)
     return ["Races and milestones ahead:\n  " + "\n  ".join(rows) + (f"\n  and {more} more" if more > 0 else "")]
@@ -1269,7 +1353,8 @@ def _fitness_lines(found: Any) -> list[str]:
     said = [f"{label} {preds[k]['time']}" for k, label in names if isinstance(preds.get(k), Mapping) and preds[k].get("time")]
     if said:
         when = found.get("race_predictions_as_of")
-        bits.append("race predictions " + ", ".join(said) + (f" (as of {_short_date(when)})" if when else ""))
+        bits.append("Garmin's estimates (race predictions, not targets) " + ", ".join(said)
+                    + (f" (as of {_short_date(when)})" if when else ""))
     lt = found.get("lactate_threshold") or {}
     if lt.get("heart_rate_bpm") or lt.get("pace_per_km"):
         bits.append("lactate threshold " + " at ".join(str(x).replace(" ", "") if i else f"{x:g} bpm"
@@ -1402,9 +1487,11 @@ def language_line(lang: str) -> str:
             f"{language.NAMES[lang]}. Workout names and step notes you propose are written in that language too.")
 
 
-def compose(held: coach_review.Held, today: date, lang: str = "en") -> str:
-    """The system prompt from what was read."""
-    context = "\n".join(_lines(_plan_lines, held.plan, today, held.frame) + _lines(_activity_lines, held.activities)
+def compose(held: coach_review.Held, today: date, lang: str = "en", known: str | None = None) -> str:
+    """The system prompt from what was read. `known`: what the runner has told the coach (coach_memory.prompt_block),
+    first, so it ranks above everything Garmin estimates."""
+    context = "\n".join(([known] if known else []) + _lines(_plan_lines, held.plan, today, held.frame)
+                        + _lines(_activity_lines, held.activities)
                         + _lines(_readiness_line, held.readiness) + _lines(_fitness_lines, held.fitness))
     when = f"{app_routes.DAY_NAMES[today.weekday()]} {today.day} {datetime(2000, today.month, 1).strftime('%B')} {today.year}"
     name = clock.zone_name()
@@ -1414,7 +1501,18 @@ def compose(held: coach_review.Held, today: date, lang: str = "en") -> str:
 async def build_system(cfg: Mapping[str, Any], person: str | None = None) -> tuple[str, Any]:
     """The compact system prompt, and the plan it read (kept for this request's summaries)."""
     held = await read_context(cfg, person)
-    return compose(held, _today(), store.language_of(person)), held.plan
+    return compose(held, _today(), store.language_of(person), _known(person)), held.plan
+
+
+def _known(user_token: str | None) -> str | None:
+    """What the runner has told the coach, for the prompt; None when it can't be read (the turn goes on without it)."""
+    if not user_token:
+        return None
+    try:
+        return coach_memory.prompt_block(_person(user_token))
+    except Exception as exc:  # noqa: BLE001 - the coach answers without it rather than not at all
+        log.warning("chat context: coach notes not read (%s)", type(exc).__name__)
+        return None
 
 
 async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: str, ask: Mapping[str, Any] | None,
@@ -1443,7 +1541,7 @@ async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: st
             rv = coach_review.ReviewAsk(coach_review.resolve_latest(held.activities, today, text), rv.day, rv.how)
             if rv.activity_id:
                 early = start(rv.activity_id)
-        base = compose(held, today, store.language_of(person))
+        base = compose(held, today, store.language_of(person), _known(person))
         if rv.activity_id is None:
             # No run in the last few days matches what was typed: the usual flow, with no review structure
             # laid over a question that may not be about a run at all.
@@ -1827,6 +1925,19 @@ class Turn:
 
     async def _propose(self, thread: int, tid: str, name: str, args: dict[str, Any], plan: Any) -> tuple[str, str, bool]:
         """Store a write as a proposed change and show its card. Nothing reaches Garmin here."""
+        if name in NOTE_WRITES:
+            try:
+                args, summary = note_proposal(name, args, self.person, plan)
+            except coach_memory.NoteError as exc:
+                _track("chat_tool_called", {"tool": name, "ok": False})
+                return tid, json.dumps({"error": str(exc)}), True
+            action_id = store.chat_add(thread, self.person, "action", "pending", summary, tool=name, args=args)
+            _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True})
+            self.proposed_tools.add(name)
+            await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending"})
+            return tid, json.dumps({"status": "proposed", "summary": summary,
+                                    "note": "Nothing is saved yet. The runner sees this on a card and taps Save or "
+                                            "Not now. Tell them briefly what you proposed."}), False
         preview = None
         if name in PREVIEWED:
             # Asking without confirm only reads back what would go (server.delete_workout, remove_plan).
@@ -2405,7 +2516,6 @@ async def api_chat_action(request: Request) -> Response:
     row = store.chat_message(action_id, person) if action_id else None
     if row is None or row["role"] != "action" or decision not in ("confirm", "decline", "applied"):
         return app_routes._json({"error": "That change isn't there."}, 404)
-    fresh_since = int(time.time()) - ACTION_TTL
     if decision == "applied":
         # The app sent this workout itself, through its own confirm sheet (/app/api/v1/watch/ops):
         # the proposal is settled without running it again, and the thread is told.
@@ -2424,12 +2534,20 @@ async def api_chat_action(request: Request) -> Response:
             return _settled(store.chat_message(action_id, person))
         _track("chat_write_declined", {"tool": row["tool"]})
         return app_routes._json({"id": action_id, "status": "declined", "message": "Cancelled. Nothing changed."})
+    return await _confirm(row, action_id, person)
+
+
+async def _confirm(row: Mapping[str, Any], action_id: int, person: str) -> Response:
+    """Run one proposed change, once: Confirm on the web app, or Save on a note card in the native app."""
+    fresh_since = int(time.time()) - ACTION_TTL
     if not store.chat_claim_action(action_id, person, "running", not_before=fresh_since):
         current = store.chat_message(action_id, person)
         if current and current["status"] == "pending":
             store.chat_claim_action(action_id, person, "expired")
             return app_routes._json({"error": "That proposal is more than a day old. Ask again.", "status": "expired"}, 409)
         return _settled(current)
+    if row["tool"] in NOTE_WRITES:
+        return _confirm_note(row, action_id, person)
     try:
         result = await asyncio.wait_for(execute(row["tool"], row["args"] or {}), env()["write_timeout"])
     except asyncio.TimeoutError:
@@ -2453,6 +2571,26 @@ async def api_chat_action(request: Request) -> Response:
     answer = {"id": action_id, "status": "done" if ok else "failed", "message": line, "refresh": ok,
               **({"verified": check.verified} if check else {})}
     return app_routes._json(answer if ok else {**answer, "error": line}, 200 if ok else 502)
+
+
+def _confirm_note(row: Mapping[str, Any], action_id: int, person: str) -> Response:
+    """A confirmed change to what the coach knows, or a race target: Daash's own, no Garmin call."""
+    args = row["args"] or {}
+    result = apply_note(row["tool"], args, person)
+    ok = not result.get("error")
+    check = note_check(row["tool"], args, result, person) if ok else None
+    line = _checked_line(_note_result_line(row["tool"], result), check)
+    store.chat_finish(action_id, "failed" if not ok else "done" if check and check.status == "confirmed" else "done_unverified")
+    store.chat_add(store.chat_thread(person), person, "assistant", "done", line)
+    _track("chat_write_confirmed", {"tool": row["tool"], "ok": ok, "readback": check.verified if check else None})
+    if ok and row["tool"] == "update_coach_notes":
+        action = "forget" if args.get("forget") else "change" if args.get("line") else "add"
+        _track("coach_memory_changed", {"action": action, "source": "coach", "lines": len(result.get("lines") or [])})
+    if ok and row["tool"] == "set_race_target":
+        _track("race_target_set", {"source": "coach", "cleared": not result.get("target")})
+    answer = {"id": action_id, "status": "done" if ok else "failed", "message": line, "refresh": ok,
+              **({"verified": check.verified} if check else {})}
+    return app_routes._json(answer if ok else {**answer, "error": line}, 200 if ok else 409)
 
 
 def _settled(row: Mapping[str, Any] | None) -> Response:
@@ -2514,6 +2652,102 @@ def _email_note(token: str, message_id: int, reason: str, note: str, category: s
             f"Sent: {when} UK\nThe question and reply are in the Coach conversations (reply id {message_id}); "
             "python -m garmin_mcp.coach_report lists them.\n")
     return support_mail.send_feedback(f"Daash app feedback: Coach reply (thumbs down) ({platform or '?'})", text)
+
+
+# -- what the coach knows, for the app (Dec 5) ------------------------------------------------
+# You lists the lines, each with Forget. The native app saves a proposed line or race target with
+# /memory/save: its proposals never go through /action's Confirm (that would skip the watch confirm
+# for a Garmin change), and this route takes only these Daash-kept changes.
+#
+# Dec 6: the app's older on-phone Coach memory (Training preferences with the Coach off) merged into
+# this list. So the list, a line added by hand (/memory/add, typed by the runner, so no card), Forget
+# and Clear memory answer anyone signed in, with the Coach or without it (the kill switch keeps the
+# runner's Training preferences); only /memory/save, which settles a Coach card, needs the Coach.
+
+def _memory_gate() -> str | None:
+    """The person for the list: anyone signed in to the hosted server, Coach or not."""
+    token = _who()
+    if not token or token == "local" or not store.get_user(token):
+        return None
+    return _person(token)
+
+
+def _lines_answer(person: str) -> dict[str, Any]:
+    kept = coach_memory.lines(person)
+    return {"lines": [{"id": x["id"], "text": x["text"], "kind": x.get("kind"), "source": x["source"],
+                       "updated_at": x["updated_at"]} for x in kept],
+            "max_lines": coach_memory.MAX_LINES, "max_chars": coach_memory.MAX_CHARS}
+
+
+@mcp.custom_route(PREFIX + "/memory", methods=["GET"])
+async def api_memory(request: Request) -> Response:
+    person = _memory_gate()
+    if person is None:
+        return _not_found()
+    return app_routes._json(_lines_answer(person))
+
+
+@mcp.custom_route(PREFIX + "/memory/add", methods=["POST"])
+async def api_memory_add(request: Request) -> Response:
+    """One line the runner typed on You ({text, kind?}), kept as typed: the same limits as the coach's
+    (12 lines, 140 characters, no duplicates). Refused with a code the app reads: empty, too_long,
+    duplicate, full, kind."""
+    person = _memory_gate()
+    if person is None:
+        return _not_found()
+    body = await _body(request)
+    try:
+        result = coach_memory.apply_change(person, body.get("text"), source="app", kind=body.get("kind"))
+    except coach_memory.NoteError as exc:
+        status = 409 if exc.code in ("duplicate", "full") else 400
+        return app_routes._json({"error": str(exc), "code": exc.code, **_lines_answer(person)}, status)
+    answer = _lines_answer(person)
+    _track("coach_memory_changed", {"action": "add", "source": "app", "lines": len(answer["lines"]),
+                                    "moved": True if body.get("moved") else None})
+    return app_routes._json({"ok": True, "id": result["line"], **answer})
+
+
+@mcp.custom_route(PREFIX + "/memory/save", methods=["POST"])
+async def api_memory_save(request: Request) -> Response:
+    """Save one proposed line or race target (the native app's Save on its card)."""
+    gate = _gate()
+    if gate is None:
+        return _not_found()
+    _, person = gate
+    body = await _body(request)
+    try:
+        action_id = int(body.get("id"))
+    except (TypeError, ValueError):
+        action_id = 0
+    row = store.chat_message(action_id, person) if action_id else None
+    if row is None or row["role"] != "action" or row.get("tool") not in NOTE_WRITES:
+        return app_routes._json({"error": "That change isn't there."}, 404)
+    return await _confirm(row, action_id, person)
+
+
+@mcp.custom_route(PREFIX + "/memory/{line_id:int}", methods=["DELETE"])
+async def api_memory_forget(request: Request) -> Response:
+    """Forget one line, from You. Nothing else changes."""
+    person = _memory_gate()
+    if person is None:
+        return _not_found()
+    if not store.delete_coach_note(person, int(request.path_params["line_id"])):
+        return app_routes._json({"error": "That line isn't there."}, 404)
+    answer = _lines_answer(person)
+    _track("coach_memory_changed", {"action": "forget", "source": "app", "lines": len(answer["lines"])})
+    return app_routes._json({"ok": True, **answer})
+
+
+@mcp.custom_route(PREFIX + "/memory", methods=["DELETE"])
+async def api_memory_clear(request: Request) -> Response:
+    """Clear memory, from You (after its confirm): every line goes. Race targets, the plan and the
+    conversation stay."""
+    person = _memory_gate()
+    if person is None:
+        return _not_found()
+    gone = store.clear_coach_notes(person)
+    _track("coach_memory_changed", {"action": "clear", "source": "app", "lines": 0, "cleared": gone})
+    return app_routes._json({"ok": True, **_lines_answer(person)})
 
 
 @mcp.custom_route(PREFIX + "/new", methods=["POST"])

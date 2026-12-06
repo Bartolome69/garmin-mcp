@@ -25,7 +25,7 @@ import { PERSONA_TODAY_COACH } from '../../testing/persona/today';
 import { contextFrom, dayOf, filterByTag, linkFor, mergeThread, retain, searchThread, tagKey, tagsOf, threadRows, withLinks,
   type CoachMessage, type ServerMessage } from './model';
 import { applyEvent, createSseParser, toEvent, type CoachEvent, type Turn } from './sse';
-import { itemWords, kindLabel, kindsFor, visibleItems, personaMemory } from './memory';
+import { groupLines, kindLabel, kindsFor, memoryItemsStore, moveToServer, personaKnown, shownCount, type MemoryItem, type MemoryKind } from './memory';
 import { defaultCoachApi } from './source';
 import { setSampleDataForTests } from '../../data/sample';
 import { usePersonaWeek } from '../../testing/persona/mocks';
@@ -215,6 +215,32 @@ describe('serverCoachApi against the pilot’s shapes', () => {
     forgetTokenCache();
     await expect(api(streamOf([])).send({ text: 'Hi' }, () => {})).rejects.toBeInstanceOf(NotSignedIn);
   });
+  it('what the coach knows: listed, a line forgotten, added and saved, and memory cleared', async () => {
+    const realFetch = global.fetch;
+    const bodies: { url: string; method?: string; body: unknown }[] = [];
+    global.fetch = (async (url: unknown, init?: RequestInit) => {
+      bodies.push({ url: String(url), method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      const answer = String(url).includes('/memory') ? { lines: [{ id: 4, text: 'Half pace 1:21 to 1:22' }], max_lines: 12 } : { ok: true };
+      return { status: 200, ok: true, json: async () => answer } as unknown as Response;
+    }) as unknown as typeof fetch;
+    try {
+      const coach = serverCoachApi({ base: 'https://d' });
+      // What the coach knows: listed, one line forgotten, a proposed line saved.
+      await expect(coach.knows!()).resolves.toEqual({ lines: [{ id: '4', text: 'Half pace 1:21 to 1:22', kind: null }], maxLines: 12 });
+      await coach.forgetLine!('4');
+      await coach.keep!('31');
+      await coach.addLine!('Left achilles', 'injury');
+      await coach.addLine!('Parkrun Saturdays', null, true);
+      await coach.clearLines!();
+      expect(bodies.map((b) => [b.method ?? 'GET', b.url.replace(/^.*\/app\/api/, ''), b.body])).toEqual([
+        ['GET', '/chat/memory', undefined], ['DELETE', '/chat/memory/4', undefined], ['POST', '/chat/memory/save', { id: 31 }],
+        ['POST', '/chat/memory/add', { text: 'Left achilles', kind: 'injury' }], ['POST', '/chat/memory/add', { text: 'Parkrun Saturdays', moved: true }],
+        ['DELETE', '/chat/memory', undefined],
+      ]);
+    } finally {
+      global.fetch = realFetch;
+    }
+  });
   it('reads a body that can’t stream as one piece', async () => {
     const events: CoachEvent[] = [];
     await readStream({ ...streamOf(['event: delta\ndata: {"text":"a"}\n\n']), body: null }, (e) => events.push(e));
@@ -327,19 +353,72 @@ describe('the stand-in Coach', () => {
   });
 });
 
-describe('memory and preferences', () => {
-  const items = personaMemory(NOW);
-  it('the same items both ways; injuries are "niggles to plan around" with the Coach off, tone only with it on', () => {
+describe('what the coach knows: one list, the server’s', () => {
+  const lines = [...personaKnown(), { id: 'k9', text: 'Strides on Tuesdays', kind: null }];
+  it('the same lines both ways, under their kind; injuries are "niggles to plan around" with the Coach off, tone only with it on', () => {
     expect(kindLabel('injury', true)).toBe('Injuries you mentioned');
     expect(kindLabel('injury', false)).toBe('Niggles to plan around');
     expect(kindsFor(false)).not.toContain('tone');
-    expect(visibleItems(items, true).map((i) => i.kind)).toEqual(['goal', 'days', 'injury', 'preferences', 'tone']);
-    expect(visibleItems(items, false).map((i) => i.kind)).toEqual(['goal', 'days', 'injury', 'preferences']);
+    expect(groupLines(lines, true).map((g) => g.label)).toEqual(['Goal', 'Training days', 'Injuries you mentioned', 'Preferences', 'Tone', 'From your conversations']);
+    expect(groupLines(lines, false).map((g) => g.label)).toEqual(['Goal', 'Training days', 'Niggles to plan around', 'Preferences', 'From your conversations']);
+    expect([shownCount(lines, true), shownCount(lines, false)]).toEqual([6, 5]);
   });
-  it('where an item came from is said only with the Coach on', () => {
-    const chat = items.find((i) => i.source === 'chat')!;
-    expect(itemWords(chat, true)).toBe('Left achilles · 12 Nov · you said in chat');
-    expect(itemWords(chat, false)).toBe('Left achilles · 12 Nov');
+});
+
+describe('the one-time move of the phone’s older memory to the server', () => {
+  const item = (id: string, kind: MemoryKind, text: string, at: number): MemoryItem => ({ id, kind, text, source: 'you', createdAt: at, updatedAt: at });
+  const phone = () => [item('a', 'goal', 'London · 3:15', 1), item('b', 'tone', 'Short   answers', 2), item('c', 'travel', 'Away 1 to 3 Dec', 3)];
+
+  it('copies each up with its kind, oldest first, then removes it from the phone; a second run moves nothing', async () => {
+    const local = memoryItemsStore(phone());
+    const server = new FakeCoach();
+    const first = await moveToServer(local, (t, k, m) => server.addLine(t, k, m));
+    expect(server.added).toEqual([['London · 3:15', 'goal', true], ['Short answers', 'tone', true], ['Away 1 to 3 Dec', 'travel', true]]);
+    expect(first).toMatchObject({ moved: 3, left: [], stopped: false });
+    expect(await local.list()).toEqual([]);
+    const again = await moveToServer(local, (t, k, m) => server.addLine(t, k, m));
+    expect(again.moved).toBe(0);
+    expect(server.known).toHaveLength(3);
+  });
+
+  it('skips a line the server already has (any case), and drops it from the phone', async () => {
+    const local = memoryItemsStore(phone());
+    const server = new FakeCoach({ known: [{ id: 's1', text: 'london · 3:15', kind: null }] });
+    const r = await moveToServer(local, (t, k, m) => server.addLine(t, k, m));
+    expect(server.known.map((l) => l.text)).toEqual(['london · 3:15', 'Short answers', 'Away 1 to 3 Dec']);
+    expect(r).toMatchObject({ moved: 3, left: [] });
+    expect(await local.list()).toEqual([]);
+  });
+
+  it('what doesn’t fit the 12 lines, or is over 140 characters, stays on the phone, with why', async () => {
+    const long = item('d', 'note', 'x'.repeat(141), 4);
+    const local = memoryItemsStore([...phone(), long]);
+    const server = new FakeCoach({ known: Array.from({ length: 11 }, (_, i) => ({ id: `s${i}`, text: `Line ${i}`, kind: null })) });
+    const r = await moveToServer(local, (t, k, m) => server.addLine(t, k, m));
+    expect(server.known).toHaveLength(12);
+    expect(r.left.map((l) => [l.item.id, l.reason])).toEqual([['b', 'full'], ['c', 'full'], ['d', 'too_long']]);
+    expect((await local.list()).map((i) => i.id)).toEqual(['b', 'c', 'd']);
+    // Room made on the server: the next launch moves the next one up.
+    await server.forgetLine('s0');
+    const next = await moveToServer(local, (t, k, m) => server.addLine(t, k, m));
+    expect(next.moved).toBe(1);
+    expect((await local.list()).map((i) => i.id)).toEqual(['c', 'd']);
+  });
+
+  it('offline it stops and keeps everything not yet moved for the next launch, listing none as left over', async () => {
+    const local = memoryItemsStore(phone());
+    const server = new FakeCoach();
+    let calls = 0;
+    const r = await moveToServer(local, async (t, k, m) => {
+      calls += 1;
+      if (calls === 2) throw new Offline();
+      return server.addLine(t, k, m);
+    });
+    expect(r).toMatchObject({ moved: 1, left: [], stopped: true });
+    expect((await local.list()).map((i) => i.id)).toEqual(['b', 'c']);
+    const later = await moveToServer(local, (t, k, m) => server.addLine(t, k, m));
+    expect(later).toMatchObject({ moved: 2, stopped: false });
+    expect(server.known.map((l) => l.kind)).toEqual(['goal', 'tone', 'travel']);
   });
 });
 
@@ -392,5 +471,18 @@ describe('links under a reply (design N08: plain links to Run detail or Session 
   it('the server’s links come through the merge', () => {
     const links = [{ kind: 'session' as const, id: 's2', label: 'See tomorrow’s session' }];
     expect(mergeThread([], [{ id: 1, role: 'assistant', text: 'x', status: 'done', links }])[0].links).toEqual(links);
+  });
+});
+
+describe('the screenshot switch for a full list (?memory=full)', () => {
+  it('only on the web, only with sample data, only when asked; its lines are exactly the limit', () => {
+    const { memoryFullFor, fullKnown, phoneLeftovers } = require('./simMemory') as typeof import('./simMemory');
+    expect(memoryFullFor('web', true, '?memory=full')).toBe(true);
+    expect(memoryFullFor('android', true, '?memory=full')).toBe(false);
+    expect(memoryFullFor('ios', true, '?memory=full')).toBe(false);
+    expect(memoryFullFor('web', false, '?memory=full')).toBe(false);
+    expect(memoryFullFor('web', true, '?insets=pixel')).toBe(false);
+    expect(fullKnown()).toHaveLength(12);
+    expect(phoneLeftovers(1).every((i) => i.text.length <= 140)).toBe(true);
   });
 });

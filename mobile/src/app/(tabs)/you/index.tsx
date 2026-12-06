@@ -14,7 +14,7 @@ import { useFlags } from '../../../flags/FlagsProvider';
 import { useScreenInsets } from '../../../ui/safeArea';
 
 // You (the restyle, N09): the runner, their watch, assistants and Training, then the Coach (its
-// switch, when the server offers it) and Coach memory, or Training preferences with the Coach off,
+// switch, when the server offers it) and one row into What the coach knows (Training preferences with the Coach off),
 // Connections, Activities, settings, privacy, help and Sign out. Sample data says so on every
 // screen (ui/SessionGate.tsx). A development build also has a Debug row; no other build does.
 export default function YouScreen() {

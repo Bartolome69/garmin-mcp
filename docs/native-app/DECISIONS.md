@@ -1099,7 +1099,8 @@ guard, 28 Nov. Built on `claude/native-app-m9`, alongside M10 (Plus).
     Coach on changed for this;
   - You's memory row carries no count.
 - **Memory and Training preferences** (`features/coach/memory.ts`, in SQLite's
-  `memory_items`): the same items with the Coach on and off. The items are goal,
+  `memory_items`; since Dec 6 the server's list, see "Coach memory merged into
+  What the coach knows" below): the same items with the Coach on and off. The items are goal,
   training days, injuries you mentioned (on) or niggles to plan around (off),
   preferences, travel, and notes. Tone and "Clear memory" are the Coach's only:
   with it off they're hidden, not lost. With the Coach on, an item saved from
@@ -1161,7 +1162,8 @@ guard, 28 Nov. Built on `claude/native-app-m9`, alongside M10 (Plus).
     features answer;
   - the model reads the last 14 days plus memory (the pilot reads the last 20
     messages);
-  - `GET/PUT/DELETE /app/api/v1/memory`, and Training preferences feeding plans;
+  - `GET/PUT/DELETE /app/api/v1/memory` (done Dec 6 as `/app/api/chat/memory`, see below), and Training
+    preferences feeding plans;
   - the Coach switch stored per person;
   - the pilot's error words without "AI".
 - **Needs a device build:** streaming over `expo/fetch` (tested here with a
@@ -2915,3 +2917,22 @@ everyone, with nothing to buy. The rule for the removal: nothing may lock for an
   Today fetch again (`planChanged`), the sheet closes and *"Plan removed. Your recorded runs stay."* is announced; Plan shows
   *"No plan yet"*. Fixture mode removes the sample plan for the session (`?removeold=1`, `?removegarmin=1`, `?removefail=1`,
   `?removepartial=1` and `?removeoffline=1` are the browser checks' switches; real data never reads them).
+
+## Coach memory merged into What the coach knows (Dec 6)
+
+- **One list, the server's.** The phone's Coach memory (Training preferences with the Coach off) and the server's
+  "What the coach knows" were two lists; now there is one, kept by the server (`coach_memory.py`, `coach_notes`: 12 lines of
+  140 characters, encrypted, in every Coach prompt). You has one row, *What the coach knows* (*Training preferences* with the
+  Coach off), into one screen (`you/memory.tsx`). The old kinds stay as an optional `kind` on each line (goal, days, injury,
+  preferences, travel, tone, note), drawn as small headings with the old labels; the coach's own lines have none and sit under
+  *From your conversations*. The prompt labels a line with its kind ("4. Goal: …").
+- **By hand.** Add (pick a kind, type one line) saves straight to the server (`POST /app/api/chat/memory/add`, the coach's
+  limits, refusals by code). Each line has Forget; Clear memory (Coach on, behind its confirm) is `DELETE /app/api/chat/memory`.
+  Editing a line in place is gone: Forget and add again. The chat's "Saved to memory" Edit opens the list.
+- **Coach off.** The list, Add, Forget and Clear answer anyone signed in, with the kill switch on too, so Training preferences
+  keep working; only a Coach card's Save needs the Coach. Tone stays hidden with the Coach off. The server unreachable shows
+  the failure, never an empty list.
+- **The move.** On launch the phone's `memory_items` are copied up oldest first and each removed from the phone once kept (a
+  duplicate counts as kept). Offline it stops and tries again next launch. What doesn't fit (over 12 lines, or over 140
+  characters) stays on the phone, listed as *Not saved yet* with Forget, and moves up on a later launch once there is room.
+  `?memory=full` (web, sample data only) shows that state for screenshots.
