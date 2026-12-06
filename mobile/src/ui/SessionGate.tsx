@@ -12,7 +12,7 @@
 //   AppFrame     the "Sample data" strip, on every screen while the sample shows, and nowhere
 //                once a token is on the phone. The screenshot harness's Pixel insets (ui/simInsets.ts,
 //                web and sample data only) draw without the strip, as a signed-in phone does.
-import { Fragment, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { SafeAreaFrameContext, SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -24,6 +24,8 @@ import type { Db } from '../db/types';
 import { resetCoachApi } from '../features/coach/source';
 import { useTheme } from '../theme/ThemeProvider';
 import { simulatedInsets } from './simInsets';
+import { simulatedUnits } from './simUnits';
+import { setUnits } from '../domain/units';
 import { SampleDataLabel } from './StateViews';
 
 /** The version of what the phone caches: a cache an older build wrote (sample answers under the runner's keys) is dropped once. */
@@ -89,6 +91,9 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const { width, height } = useWindowDimensions();
   const { colors } = useTheme();
   const simulated = simulatedInsets(sample);
+  // The screenshot harness's `?units=mi` (web with sample data only): the sample runner reads miles.
+  const miles = simulatedUnits(sample);
+  useLayoutEffect(() => { if (miles) setUnits(miles); }, [miles]);
   if (simulated) {
     return (
       <SafeAreaFrameContext.Provider value={{ x: 0, y: 0, width, height }}>

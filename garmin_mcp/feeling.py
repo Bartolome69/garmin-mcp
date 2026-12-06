@@ -134,7 +134,7 @@ def lighter_run(workout: Mapping[str, Any] | None, mark: str) -> dict[str, Any] 
         return None
     name = str(workout.get("workoutName") or "Workout")
     code = training_plan.label_of(name)
-    bare = re.sub(r"(\d+(?:\.\d+)?)(\s*km)\b", lambda m: f"{round(float(m.group(1)) * LIGHTER_SHARE, 1):g}{m.group(2)}",
+    bare = re.sub(r"(\d+(?:\.\d+)?)(\s*(?:km|mi))\b", lambda m: f"{round(float(m.group(1)) * LIGHTER_SHARE, 1):g}{m.group(2)}",
                   training_plan.strip_tag(name))
     made["workoutName"] = training_plan.tagged(bare, code) if code else bare
     _estimates(made, workout, LIGHTER_SHARE)
@@ -170,7 +170,7 @@ def longer_run(workout: Mapping[str, Any] | None, add_km: float, planned_km: flo
     code = training_plan.label_of(name)
     bare = training_plan.strip_tag(name)
     if share:
-        bare = re.sub(r"(\d+(?:\.\d+)?)(\s*km)\b", lambda m: f"{round(float(m.group(1)) * share, 1):g}{m.group(2)}", bare)
+        bare = re.sub(r"(\d+(?:\.\d+)?)(\s*(?:km|mi))\b", lambda m: f"{round(float(m.group(1)) * share, 1):g}{m.group(2)}", bare)
     made["workoutName"] = training_plan.tagged(bare, code) if code else bare
     _estimates(made, workout, share)
     return made

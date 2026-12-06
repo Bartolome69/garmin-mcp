@@ -33,6 +33,8 @@ import type { SlotView } from './weekStore';
 import type { PlanSummary } from './summary';
 import { announce, useReduceMotion } from '../../ui/motion';
 import { compactNote, noteContext } from '../today/coachNote';
+import { unitText } from '../../domain/units';
+import { useUnits } from '../../ui/useUnits';
 
 export type WeekActions = {
   open: (s: PlanSession) => void;
@@ -314,6 +316,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
   if (drawn.current.weeks !== vm.weeks || drawn.current.slots !== slots) drawn.current = { n: drawn.current.n + 1, weeks: vm.weeks, slots };
 
   // The header never waits for the week's sessions: its title and number are the plan model's, the same as Block's.
+  useUnits();
   const head = weekHeading(model, monday, vm.currentWeek, week?.title ?? '');
   const progress = weekProgress(week, model, monday);
   // The second line: the days ("Next week · 30 Nov to 6 Dec"). With no plan object (an older server) the server's own
@@ -321,7 +324,8 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
   const ownLine = !!model && model.source !== 'block';
   const rangeLine = [head.relativeWord, weekRangeWords(monday)].filter(Boolean).join(' · ');
   const secondLine = ownLine || !week ? rangeLine : head.relativeWord ? `${head.relativeWord} · ${week.summary}` : week.summary;
-  const kmLine = ownLine ? progressKmWords(progress) : null;
+  const kmWords = ownLine ? progressKmWords(progress) : null;
+  const kmLine = kmWords ? unitText(kmWords) : null;  // split into a bold figure and the rest below, so it is turned whole, here
   const hardLine = ownLine ? hardWords(progress) : null;
   const share = ownLine ? progressShare(progress) : null;
   // Next week: the card under this week, while the plan has a week after it.

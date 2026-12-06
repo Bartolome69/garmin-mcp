@@ -1918,6 +1918,53 @@ def remove_plan_checks(client: TestClient, auth: dict) -> None:
         forget_garmin()
 
 
+def units_checks(client: TestClient, auth: dict) -> None:
+    """Dec 5: a Garmin set to miles gets the native app's answers in miles. The sentences Daash writes say miles, the
+    header says so, and every km figure the app draws from (distanceKm, kmLow...) stays km; a km person's answers
+    are as they were, with the header saying km."""
+    km_today = client.get("/app/api/v1/today", headers=auth)
+    km_plan = client.get("/app/api/v1/plan", headers=auth)
+    DEMO.unit_system = "statute_us"
+    try:
+        mi_today = client.get("/app/api/v1/today", headers=auth)
+        mi_plan = client.get("/app/api/v1/plan", headers=auth)
+        mi_run = client.get("/app/api/v1/runs/880001?detail=1", headers=auth)
+        mi_err = client.get("/app/api/v1/runs/abc", headers=auth)
+    finally:
+        DEMO.unit_system = "metric"
+    check("every native answer says its unit: km for a km person, mi for a miles one, errors too",
+          [r.headers.get("X-Daash-Units") for r in (km_today, km_plan)] == ["km", "km"]
+          and [r.headers.get("X-Daash-Units") for r in (mi_today, mi_plan, mi_run, mi_err)] == ["mi"] * 4,
+          str([r.headers.get("X-Daash-Units") for r in (km_today, mi_today, mi_run, mi_err)]))
+    km_s, mi_s = km_today.json()["session"], mi_today.json()["session"]
+    check("Today's meta and legend are in miles for a miles person, and in km for a km person",
+          " km" in km_s["meta"] and "/km" in km_s["meta"] and " mi" in mi_s["meta"] and "km" not in mi_s["meta"]
+          and any(" km" in l for l in km_s["legend"]) and not any("km" in l for l in mi_s["legend"]) and any(" mi" in l for l in mi_s["legend"]),
+          f"{km_s['meta']} / {mi_s['meta']} / {mi_s['legend']}")
+    check("the session's title is its own name, as written, and its structure and watch are unchanged",
+          mi_s["title"] == km_s["title"] and mi_s["structure"] == km_s["structure"] and mi_s["watch"] == km_s["watch"], mi_s["title"])
+    flat = lambda r: [x for w in r.json()["weeks"] for d in w["days"] for x in d["sessions"]]
+    km_rows, mi_rows = flat(km_plan), flat(mi_plan)
+    check("Plan's row subtitles and summaries are in miles, the km figure beside them unchanged",
+          [x["distanceKm"] for x in km_rows] == [x["distanceKm"] for x in mi_rows]
+          and any(" km" in x["sub"] for x in km_rows) and not any("km" in x["sub"] for x in mi_rows) and any(" mi" in x["sub"] for x in mi_rows)
+          and all("km" not in w["summary"] for w in mi_plan.json()["weeks"]) and any(" mi" in w["summary"] for w in mi_plan.json()["weeks"]),
+          str([x["sub"] for x in mi_rows][:3]))
+    steps = [st for x in mi_rows if x.get("detail") for st in x["detail"]["steps"]]
+    km_steps = [st for x in km_rows if x.get("detail") for st in x["detail"]["steps"]]
+    check("the steps' lengths are in miles and their pace targets stay seconds per km, for the app to turn",
+          any(st.get("name", "").endswith(" km") for st in km_steps) and steps and not any(st.get("name", "").endswith(" km") for st in steps)
+          and any(st.get("name", "").endswith(" mi") for st in steps)
+          and json.dumps([st.get("target") for st in steps]) == json.dumps([st.get("target") for st in km_steps]), str(steps[:2]))
+    now = (mi_plan.json().get("block") or {})
+    check("the block's headline and peak are in miles, and its phase km stay km",
+          "km" not in now.get("now", "km") and "km" not in now.get("peak", "km")
+          and (km_plan.json().get("block") or {}).get("phases") == now.get("phases"), f"{now.get('now')} / {now.get('peak')}")
+    detail = mi_run.json().get("detail") or {}
+    check("the run screen's analysis is in miles as before: its unit and pace unit", detail.get("unit") == "mi" and detail.get("pace_unit") == "/mi",
+          str({k: detail.get(k) for k in ("unit", "pace_unit")}))
+
+
 def main() -> int:
     client = TestClient(hosted.build_app(), base_url="http://localhost")
     for path in ROUTES_GET:
@@ -1936,6 +1983,7 @@ def main() -> int:
     auth["Authorization"] = f"Bearer {renewed.get('access_token', '')}"
 
     shape_checks(client, auth)
+    units_checks(client, auth)
     viewed = [e for e in posted("app_viewed") if e["properties"].get("layout") == "native"]
     check("screens opened from the app count as app_viewed with layout native, named without v1",
           {e["properties"].get("screen") for e in viewed} >= {"today", "plan"}, str([e["properties"] for e in viewed][:3]))

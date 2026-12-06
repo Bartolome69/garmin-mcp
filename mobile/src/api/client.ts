@@ -19,6 +19,7 @@ import { API_BASE } from './base';
 import { identityHeaders } from './identity';
 import { ApiError, NotSignedIn, Offline, ReconnectNeeded, SERVER_TROUBLE, TimedOut } from './errors';
 import { getFreshToken, readTokens, recoverFrom401 } from './tokens';
+import { hydrateUnits, noteUnits } from './unitsMemory';
 
 export { API_BASE } from './base';
 export { ACCESS_KEY } from './tokens';
@@ -75,6 +76,7 @@ async function once<T>(path: string, opts: Opts, retried = false): Promise<T> {
   const { method = 'GET', body, timeoutMs = 15000, headers } = opts;
   const token = await getFreshToken();
   if (!token) throw new NotSignedIn();
+  void hydrateUnits();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -86,7 +88,9 @@ async function once<T>(path: string, opts: Opts, retried = false): Promise<T> {
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     }).catch(() => { throw controller.signal.aborted ? new TimedOut() : new Offline(); });
-    const answer = await res.json().catch(() => ({})) as { error?: string; code?: string; provider?: string } & Record<string, unknown>;
+    // The runner's own unit (miles or km), said on every answer (domain/units.ts turns what is drawn).
+    noteUnits(typeof res.headers?.get === 'function' ? res.headers.get('X-Daash-Units') : null);
+        const answer = await res.json().catch(() => ({})) as { error?: string; code?: string; provider?: string } & Record<string, unknown>;
     if (res.status === 401) {
       // Once: refresh (or pick up tokens another request just refreshed), then try again.
       if (!retried && await recoverFrom401(token)) return await once<T>(path, opts, true);

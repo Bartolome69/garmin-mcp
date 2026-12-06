@@ -902,9 +902,44 @@ def turn_checks(client: TestClient, headers: dict) -> None:
     chat_pilot._TURNS.clear()
 
 
+def miles_checks() -> None:
+    """Dec 5: the Coach answers a runner on miles in miles. The context it is given, what a tool answers and the
+    card of a change it proposes are in miles and per mile, and its prompt says so; for a km runner, none of it changes."""
+    today = date(2026, 11, 28)
+    plan = {"weeks": [{"week": 4, "starts": "2026-11-23", "planned_km": 60, "run_km": 40, "sessions": [
+        {"date": "2026-11-24", "day": "Tue", "name": "Easy run", "type": "easy", "status": "ahead", "planned_km": 16.1}]}],
+        "current_plan": {"label": "MAR", "starts": "2026-11-07", "ends": "2027-04-24", "weeks_total": 25, "week": 4},
+        "races": [{"name": "Spring Marathon", "date": "2027-04-24", "tier": "goal", "distance_km": 42.2}]}
+    held = chat_pilot.coach_review.Held(plan, {"activities": []}, {}, {}, None)
+
+    class _Statute:
+        def get(self):
+            return True
+
+    km_prompt = chat_pilot.compose(held, today)
+    real = chat_pilot.app_routes._APP_MILES
+    chat_pilot.app_routes._APP_MILES = _Statute()
+    try:
+        mi_prompt = chat_pilot.compose(held, today)
+        mi_tool = chat_pilot._compact("get_activities", {"runs": [{"distance_km": 16.1, "avg_pace": "5:30 /km"}]}, 1000, today)
+        mi_card = __import__("asyncio").run(chat_pilot.summarise("create_workout", {"name": "x", "steps": [
+            {"type": "interval", "distance_meters": 3000, "pace": ["4:05", "4:15"]}]}, None))
+        mi_card = chat_pilot.share_mod.miles_text(mi_card)
+    finally:
+        chat_pilot.app_routes._APP_MILES = real
+    check("a km runner's prompt is as it was: km figures, no units line", "16.1 km" in km_prompt and "Units:" not in km_prompt, km_prompt[-400:])
+    check("a miles runner's prompt gives its figures in miles and tells the model to answer in miles",
+          "10 mi" in mi_prompt and "16.1 km" not in mi_prompt and "26.2 mi" in mi_prompt and "Units: this runner's Garmin is set to miles" in mi_prompt,
+          mi_prompt[-600:])
+    check("what a tool answers has its pace per mile, and the km figures it names stay km for the prompt's rule to convert",
+          "8:51 /mi" in mi_tool and "/km" not in mi_tool and '"distance_km":16.1' in mi_tool and "named for km" in mi_prompt, mi_tool)
+    check("and the change card they confirm says 1.9 mi", "1.9 mi" in mi_card and "km" not in mi_card, mi_card)
+
+
 def main() -> int:
     adapter_checks()
     context_checks()
+    miles_checks()
     clock_checks()
     ask_checks()
     crew_unit_checks()

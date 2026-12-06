@@ -2060,7 +2060,7 @@ function planDetail(r) {
     // within 15% of the plan, amber beyond it, the same both ways.
     const bits = r.of_line ? [r.of_line, r.done_pace || ""].filter(Boolean)
       : [r.plan_km ? `${D(r.plan_km)} ${U()}` : r.plan_min ? `~${r.plan_min} min` : "",
-        r.done_km ? `${r.done_km} done` : r.done_time ? `${r.done_time} done` : "done", r.done_pace || ""].filter(Boolean);
+        r.done_km ? `${D(r.done_km)} done` : r.done_time ? `${r.done_time} done` : "done", r.done_pace || ""].filter(Boolean);
     const tone = r.out_tone && (r.outcome === "over" || r.outcome === "short") ? ` tone-${esc(r.out_tone)}` : "";
     return `<span class="row-line" title="${esc(label)}"><span class="dot ${esc(r.outcome || "on")}${tone}" aria-hidden="true"></span>
       ${word ? `<span class="out-word ${esc(r.outcome)}${tone}">${esc(word)}</span>` : `<span class="sr-only">${esc(label)}.</span>`}<span class="meta">${esc(bits.join(" · "))}</span></span>

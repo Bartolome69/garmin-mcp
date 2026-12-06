@@ -58,6 +58,7 @@ from . import app as app_routes
 from . import clock
 from . import coach_memory, coach_review, coach_topics, crews, reply_guard
 from . import server as server_mod
+from . import share as share_mod
 from . import store
 from .bounded import BoundedDict
 from .domain import plan_frame
@@ -600,6 +601,8 @@ def _compact(name: str, result: Any, limit: int, today: date) -> str:
     if name == "get_crew" and isinstance(result, Mapping) and not result.get("error"):
         result = _crew_view(result)
     text = json.dumps(_strip(result), separators=(",", ":"), default=str)
+    if app_routes._APP_MILES.get():
+        text = share_mod.miles_text(text)  # what the model reads is what the runner reads: miles, per mile
     if len(text) > limit:
         text = text[:limit] + '..."(cut short: ask for a narrower range if more is needed)"'
     return text
@@ -1487,15 +1490,25 @@ def language_line(lang: str) -> str:
             f"{language.NAMES[lang]}. Workout names and step notes you propose are written in that language too.")
 
 
+MILES_LINE = ("\n\nUnits: this runner's Garmin is set to miles. Say every distance in miles and every pace per mile, "
+              "never km or per km. The figures below are already in miles. In a tool's answer, a sentence is in miles "
+              "too, but a number named for km (distance_km, planned_km, run_km) is km: convert it (1 mile is 1.609 km) "
+              "to one decimal.")
+
+
 def compose(held: coach_review.Held, today: date, lang: str = "en", known: str | None = None) -> str:
     """The system prompt from what was read. `known`: what the runner has told the coach (coach_memory.prompt_block),
     first, so it ranks above everything Garmin estimates."""
     context = "\n".join(([known] if known else []) + _lines(_plan_lines, held.plan, today, held.frame)
                         + _lines(_activity_lines, held.activities)
                         + _lines(_readiness_line, held.readiness) + _lines(_fitness_lines, held.fitness))
+    miles = app_routes._APP_MILES.get()
+    if miles:
+        context = share_mod.miles_text(context)
     when = f"{app_routes.DAY_NAMES[today.weekday()]} {today.day} {datetime(2000, today.month, 1).strftime('%B')} {today.year}"
     name = clock.zone_name()
-    return PROMPT.format(today=when, zone=f" ({name})" if name else "", context=context) + language_line(lang)
+    return PROMPT.format(today=when, zone=f" ({name})" if name else "", context=context) + (MILES_LINE if miles else "") \
+        + language_line(lang)
 
 
 async def build_system(cfg: Mapping[str, Any], person: str | None = None) -> tuple[str, Any]:
@@ -1555,7 +1568,8 @@ async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: st
     if not review.applies:
         # Not a run (a ride, a gym session) or unreadable: the usual flow, and the model can read it itself.
         return base, held.plan, review
-    return base + "\n\n" + review.text + "\n\n" + coach_review.RUN_REVIEW_PROMPT, held.plan, review
+    said = share_mod.miles_text(review.text) if app_routes._APP_MILES.get() else review.text
+    return base + "\n\n" + said + "\n\n" + coach_review.RUN_REVIEW_PROMPT, held.plan, review
 
 
 # -- the conversation as the model sees it --------------------------------------------
@@ -1965,6 +1979,8 @@ class Turn:
                 return tid, json.dumps(made), True
             args, card = made["args"], {"workout": made["workout"], "date": made["date"]}
         summary = await summarise(name, args, plan, preview)
+        if app_routes._APP_MILES.get():
+            summary = share_mod.miles_text(summary)  # the card a runner confirms says miles too
         action_id = store.chat_add(thread, self.person, "action", "pending", summary, tool=name, args=args)
         _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True})
         self.proposed_tools.add(name)

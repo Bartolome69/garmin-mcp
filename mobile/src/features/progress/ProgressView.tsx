@@ -14,7 +14,9 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { shortDate } from '../../domain/format';
+import { mmss, shortDate } from '../../domain/format';
+import { distance, paceSeconds, unitText } from '../../domain/units';
+import { useUnits } from '../../ui/useUnits';
 import { useTheme } from '../../theme/ThemeProvider';
 import { MIN_TOUCH } from '../../ui/Button';
 import { Card } from '../../ui/Card';
@@ -31,7 +33,7 @@ import { GoalBar } from './GoalBar';
 import { LoadChart, LoadLegend } from './LoadChart';
 import { PlanStrip } from './PlanStrip';
 import {
-  driftLine, easyHeadline, peakKmWords, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, longHeadline, qualityHeadline,
+  driftLine, easyHeadline, km1, peakKmWords, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, longHeadline, qualityHeadline,
   type EstimateVM, type Fitness, type FitnessTab, type GarminEstimateVM, type LoadVM, type ProgressVM, type RecordRow, type Tile, type VolumeVM,
 } from './model';
 import { VolumeChart, VolumeLegend } from './VolumeChart';
@@ -171,21 +173,33 @@ function GarminEstimateCard({ g, label }: { g: GarminEstimateVM; label: string }
 
 // -- snapshot -------------------------------------------------------------------------------------------------------
 
+/** A tile's figures, in the runner's unit: km and pace per km underneath (model.ts), miles and per mile for a Garmin set to miles. */
+function tileFigures(t: Tile, miles: boolean): { value: string; of?: string; unit?: string } {
+  if (!miles) return { value: t.value, of: t.of, unit: t.unit };
+  if (t.km != null) return { value: km1(distance(t.km)), of: t.ofKm != null ? `of ${km1(distance(t.ofKm))}` : t.of, unit: 'mi' };
+  if (t.paceKm != null) return { value: mmss(paceSeconds(t.paceKm)), of: t.of, unit: '/mi' };
+  return { value: t.value, of: t.of, unit: t.unit };
+}
+
 function Tiles({ tiles }: { tiles: Tile[] }) {
+  const miles = useUnits() === 'mi';
   return (
     <View testID="snapshot" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-      {tiles.map((t) => (
-        <Card key={t.key} testID={`tile-${t.key}`} style={{ flexGrow: 1, flexBasis: '40%', minWidth: 140, gap: 4 }}>
-          <View accessible accessibilityLabel={t.spoken} style={{ gap: 4 }}>
-            <Text variant="t12" tone="text2">{t.label}</Text>
-            <Text variant="t20" numeric>
-              {t.value}
-              {t.of || t.unit ? <Text variant="t15" tone="text2" numeric>{` ${[t.of, t.unit].filter(Boolean).join(' ')}`}</Text> : null}
-            </Text>
-            {t.sub ? <Text variant="t12" tone="text2" numeric>{t.sub}</Text> : null}
-          </View>
-        </Card>
-      ))}
+      {tiles.map((t) => {
+        const f = tileFigures(t, miles);
+        return (
+          <Card key={t.key} testID={`tile-${t.key}`} style={{ flexGrow: 1, flexBasis: '40%', minWidth: 140, gap: 4 }}>
+            <View accessible accessibilityLabel={unitText(t.spoken)} style={{ gap: 4 }}>
+              <Text variant="t12" tone="text2">{t.label}</Text>
+              <Text variant="t20" numeric>
+                {f.value}
+                {f.of || f.unit ? <Text variant="t15" tone="text2" numeric>{` ${[f.of, f.unit].filter(Boolean).join(' ')}`}</Text> : null}
+              </Text>
+              {t.sub ? <Text variant="t12" tone="text2" numeric>{t.sub}</Text> : null}
+            </View>
+          </Card>
+        );
+      })}
     </View>
   );
 }
@@ -218,7 +232,7 @@ function FitnessCard({ f, first, open }: { f: Fitness; first: boolean; open: Pro
   const detail = tab === 'long' && f.long?.drift?.length ? (
     <View testID="long-detail" style={{ gap: 8 }}>
       {f.long.drift.map((r) => (
-        <View key={r.date} accessible accessibilityLabel={`${shortDate(r.date)}, ${r.km} kilometres, drift ${r.bpm} beats per minute`}
+        <View key={r.date} accessible accessibilityLabel={unitText(`${shortDate(r.date)}, ${r.km} kilometres, drift ${r.bpm} beats per minute`)}
           style={{ flexDirection: 'row', gap: 12 }}>
           <Text variant="t12" tone="muted" numeric style={{ width: 52 }}>{shortDate(r.date)}</Text>
           <Text variant="t15" numeric style={{ flex: 1 }}>{`${r.km} km`}</Text>

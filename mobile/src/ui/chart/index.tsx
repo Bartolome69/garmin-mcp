@@ -8,6 +8,8 @@ import Svg, { Circle, Line, Rect } from 'react-native-svg';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { type as scale } from '../../theme/calm';
+import { unitText } from '../../domain/units';
+import { useUnits } from '../useUnits';
 import { SvgText } from '../SvgText';
 
 /** The width a chart is drawn at before its first layout (and in tests, where nothing lays out). */
@@ -27,6 +29,7 @@ export function ChartFrame({ label, height, width, children, testID }: {
   testID?: string;
 }) {
   if (!label.trim()) throw new Error('ChartFrame needs a label that states the numbers');
+  useUnits();
   const [measured, setMeasured] = useState<number | null>(null);
   const w = width ?? measured ?? CHART_FALLBACK_WIDTH;
   const onLayout = width ? undefined : (e: LayoutChangeEvent) => {
@@ -34,7 +37,7 @@ export function ChartFrame({ label, height, width, children, testID }: {
     if (next > 0 && next !== measured) setMeasured(next);
   };
   return (
-    <View testID={testID} accessible accessibilityRole="image" accessibilityLabel={label} onLayout={onLayout}
+    <View testID={testID} accessible accessibilityRole="image" accessibilityLabel={unitText(label)} onLayout={onLayout}
       style={{ width: width ?? '100%', height }}>
       <Svg width={w} height={height} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {children(w)}

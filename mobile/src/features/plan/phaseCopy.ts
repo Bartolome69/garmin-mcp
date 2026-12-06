@@ -8,6 +8,7 @@
 // the plan frame (planModel.ts) and, for the weeks the app holds, the sessions themselves; the typed optional
 // calendar fields `longKm` and `quality` (no server sends them yet) fill in the weeks it does not hold.
 import { dayDate } from '../../domain/format';
+import { distance, unitName } from '../../domain/units';
 import type { BlockWeek } from './blockModel';
 import type { PlanSession, PlanWeek } from './model';
 import { rangeWords, raceNote, type PhaseInfo, type PlanModel } from './planModel';
@@ -167,7 +168,7 @@ export function typicalOf(f: PhaseFacts): string | null {
 export function successOf(f: PhaseFacts): string | null {
   const marathon = isMarathon(f.raceKm);
   switch (f.kind) {
-    case 'base': return sentence(['easy runs feel easy at a steady heart rate', f.kmHigh != null && !f.kmPartial ? `weekly km reaches ${f.kmHigh}` : null]);
+    case 'base': return sentence(['easy runs feel easy at a steady heart rate', f.kmHigh != null && !f.kmPartial ? (unitName() === 'mi' ? `weekly miles reaches ${Math.round(distance(f.kmHigh))}` : `weekly km reaches ${f.kmHigh}`) : null]);
     case 'endurance': return sentence([f.longHigh != null ? `long run up to ${f.longHigh} km` : 'long runs grow week by week', 'the day after still feels easy']);
     case 'build': return sentence(['threshold sessions hit their pace without a fight', f.longHigh != null ? `long run up to ${f.longHigh} km` : null]);
     case 'peak': return marathon

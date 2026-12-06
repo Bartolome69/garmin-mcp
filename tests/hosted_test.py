@@ -2292,6 +2292,23 @@ async def main() -> int:
         check("it lays out the whole week, rest days too, without repeating a distance the name says",
               "Mon  Rest" in text and "Tue  11 km easy\n" in text and "Wed  Sub-T 3 × 3 km (15.4 km)" in text
               and "This week · 45.2 km" in text and "Your week:" not in text, text)
+        # Dec 5: a Garmin set to miles gets the week's email in miles, subject, text and page; units unreadable, as written.
+        real_as_person = hosted._as_person
+        try:
+            hosted._as_person = lambda token, fn, *a: True
+            mi_subject, mi_text, mi_page = hosted._in_their_miles("tok", subject, text, page_html)
+            hosted._as_person = lambda token, fn, *a: False
+            same = hosted._in_their_miles("tok", subject, text, page_html)
+            hosted._as_person = lambda token, fn, *a: (_ for _ in ()).throw(RuntimeError("no Garmin"))
+            unread = hosted._in_their_miles("tok", subject, text, page_html)
+        finally:
+            hosted._as_person = real_as_person
+        check("the week's email for a Garmin set to miles says miles: its subject, its week, its distances",
+              mi_subject == "Sub-T 3 × 1.9 mi on Wednesday" and "Wed  Sub-T 3 × 1.9 mi (9.6 mi)" in mi_text
+              and "This week · 28.1 mi" in mi_text and "km" not in mi_text.replace("Sub-T", "") and " km" not in mi_page
+              and mi_page != page_html, mi_text[:700])
+        check("and as written for a km person, or when their units can't be read",
+              same == (subject, text, page_html) and unread == (subject, text, page_html))
         _s, lone_text, lone_page = weekly.compose(said, "x", "Claude", in_crew=False)
         check("someone in no crew is asked to start one, by a link that asks Daash for them",
               "Start a Daash crew" in lone_text and "Start a crew</a>" in lone_page
@@ -3244,6 +3261,9 @@ async def main() -> int:
               and _share.miles_text("4:05-4:15 /km") == "6:34-6:50 /mi"
               and _share.miles_text("Averaged 7:08 /km") == "Averaged 11:29 /mi",
               [_share.miles_text(t) for t in ("4:05\u20134:15 /km", "4:05-4:15 /km")])
+        check("a pace said in words, 'around 5:04 per km', goes per mile too",
+              _share.miles_text("Pace by distance, around 5:04 per km") == "Pace by distance, around 8:09 per mile",
+              _share.miles_text("around 5:04 per km"))
         from garmin_mcp import app as _app
         _tok = _app.use_app_miles(True)
         try:
