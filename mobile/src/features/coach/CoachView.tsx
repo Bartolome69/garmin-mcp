@@ -1,5 +1,5 @@
-// The Coach tab (design N08): one conversation under an in-content header (the caps label
-// "Your training, in plain words", the 28 title "Coach", a secondary "New conversation" pill and a
+// The Coach tab (design N08): one conversation under an in-content header (the 28 title
+// "Coach" alone, like Plan and You (Dec 6), a secondary "New conversation" pill and a
 // small More button for search, filter, memory and clear). Messages are words only: the coach's
 // replies are plain 15 pt text on the background (no card, no border, no chart, no source chips),
 // the runner's own words a bordered bubble on the right. When a reply is about a run or a session,
@@ -36,6 +36,7 @@ import type { WatchState } from '../today/model';
 import type { DiffSession, Proposal } from '../watch/model';
 import { MEDICAL } from '../watch/proposals';
 import { inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type ThreadRow } from './model';
+import { replyRuns, replyWords } from './words';
 
 /** Where a proposal stands: still to review, or following its watch operations. */
 export type CardState = {
@@ -113,10 +114,14 @@ const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: Co
   const links = streaming ? [] : m.links ?? [];
   useRenderCount(`coach-row:${m.id}`);
   // Said once it's finished, not token by token (a live region on the text would read every word as it lands).
-  useAnnounce(!streaming && m.text ? `The coach: ${m.text}` : null);
+  useAnnounce(!streaming && m.text ? `The coach: ${replyWords(m.text)}` : null);
   return (
     <View testID={`coach-reply-${m.id}`} style={{ alignSelf: 'stretch', gap: 8 }}>
-      {m.text ? <Text variant="t15" testID={`reply-text-${m.id}`} style={{ lineHeight: 22 }}>{m.text}</Text> : null}
+      {m.text ? (
+        <Text variant="t15" testID={`reply-text-${m.id}`} style={{ lineHeight: 22 }}>
+          {replyRuns(m.text).map((r, i) => (r.bold ? <Text key={i} variant="t15" weight="semibold" style={{ lineHeight: 22 }}>{r.text}</Text> : r.text))}
+        </Text>
+      ) : null}
       {streaming ? (
         <View testID="streaming" accessible accessibilityLabel={m.working ?? 'Writing'} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <ActivityIndicator size="small" color={colors.muted} />
@@ -312,7 +317,6 @@ function Header({ actions, top }: { actions: CoachActions; top: number }) {
     <View testID="coach-header" style={{ paddingTop: top + 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.line }}>
       <View style={{ ...READABLE, paddingHorizontal: layout.screenMargin, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 8 }}>
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 96, gap: 2 }}>
-          <Text variant="label" testID="coach-pilot">Your training, in plain words</Text>
           <Text variant="t28" accessibilityRole="header">Coach</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1, marginLeft: 'auto' }}>
