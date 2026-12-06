@@ -26,7 +26,8 @@ from .cycling import is_ride
 from .formatting import DateError, drop_empty, duration, hr_text, pace_per_km, parse_date
 from .plan import DEFAULT_MPS, category, monday_of, planned_distance_m
 from .progress import Actual, Planned, is_fixed_day, looks_easy, match, match_v2
-from .workouts import WorkoutError, build_strength_workout, build_workout, format_pace
+from .workouts import (TIMED_SPORTS, WorkoutError, build_strength_workout, build_timed_workout, build_workout,
+                       format_pace, timed_minutes)
 
 TAG_SEP = " · "
 LABEL_RE = re.compile(r"^[A-Z0-9]{2,8}$")
@@ -408,6 +409,11 @@ SPORT_WORDS = {
     "bike": "cycling", "ride": "cycling", "cycle": "cycling", "biking": "cycling", "indoor_cycling": "cycling",
     "swim": "swimming", "pool": "swimming",
     "gym": "strength", "weights": "strength", "strength_training": "strength", "lifting": "strength",
+    # Dec 6: a class or mat session, kept as its own kind (workouts.TIMED_SPORTS).
+    "reformer": "pilates", "reformer_pilates": "pilates", "mat_pilates": "pilates", "barre": "pilates",
+    "stretch": "mobility", "stretching": "mobility", "flexibility": "mobility", "foam_rolling": "mobility",
+    "cardio_training": "cardio", "cross_training": "cardio", "elliptical": "cardio", "aerobics": "cardio",
+    "intervals_class": "hiit", "circuit": "hiit", "circuits": "hiit",
 }
 _MONTHS = {m: i for i, m in enumerate(
     ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], start=1)}
@@ -532,6 +538,13 @@ def prepare(
         if raw.get("optional") and not is_optional(name):
             name = f"{name} (optional)"
         sport = str(raw.get("sport") or "running").strip().lower()
+        # Dec 6: "Pilates class" sent as a strength day with no exercises, or with no sport and no
+        # steps, is the class its name says, not an error about exercises or steps.
+        if not raw.get("exercises") and not raw.get("steps") and (sport == "strength" or not raw.get("sport")):
+            named = activity_kind(name)
+            named = "mobility" if named == "yoga" and re.search(r"mobility|stretch", name, re.IGNORECASE) else named
+            if named in TIMED_SPORTS:
+                sport = named
         try:
             if sport == "strength":
                 # A gym session: its exercises from Garmin's catalogue, as
@@ -539,6 +552,9 @@ def prepare(
                 workout, summary, estimated = build_strength_workout(
                     tagged(name, code), raw.get("exercises") or [], None,
                 )
+            elif sport in TIMED_SPORTS:
+                # Pilates, yoga, mobility, cardio, HIIT: a kind and a length, nothing else (Dec 6).
+                workout, summary, estimated = build_timed_workout(tagged(name, code), sport, timed_minutes(raw))
             else:
                 workout, summary, estimated = build_workout(
                     tagged(name, code), sport, raw.get("steps") or [], None,
@@ -1473,13 +1489,17 @@ def plan_focus(items: Iterable[Mapping[str, Any]]) -> str:
     is mostly one of them, "time" for a triathlon (or a swim plan), where
     kilometres of each don't add up to anything."""
     counts: dict[str, int] = defaultdict(int)
+    seen = 0
     for i in items:
+        seen += 1
         sport = activity_kind(i.get("sportTypeKey") or "running")
         if sport in ("run", "ride", "swim"):
             counts[sport] += 1
     total = sum(counts.values())
     if not total:
-        return "run"
+        # Dec 6: a plan of gym days and classes has no kilometres at all; its weeks are drawn in
+        # time, not as six bars reading 0. Nothing scheduled is still a running card.
+        return "time" if seen else "run"
     top = max(counts, key=lambda k: counts[k])
     return top if top != "swim" and counts[top] >= FOCUS_SHARE * total else "time"
 
