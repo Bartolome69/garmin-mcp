@@ -11,7 +11,7 @@ The sample is dated from the phone's own day, so no flow holds a date, a weekday
 written for a design: ids (`open-<date>-<type>`) and words ("Found 56 runs since …", "London
 Marathon, Sun … Apr") are matched by their shape (Maestro reads them as regular expressions).
 `src/dates.test.ts` fails if a date or the old Saturday turns up in these files or in the
-walkthrough docs. Flow 1 needs a day with a hard session planned and flow 4 a day with any
+walkthrough docs. Flow 1 needs next week to have two sessions still to run (it always does) and flow 4 a day with any
 session planned; everything else runs on any day.
 
 Run against a development build, which shows the design's persona and sends to
@@ -23,7 +23,7 @@ maestro test e2e/
 
 | Flow | File |
 |---|---|
-| Today "Make it easier" → confirm → on your watch | `1-easier-on-watch.yaml` |
+| Plan session Swap → new week → confirm → on your watch | `1-swap-on-watch.yaml` |
 | Life happened → new week → confirm | `2-life-happened.yaml` |
 | Send fails → Resend | `3-send-fail-resend.yaml` (needs `EXPO_PUBLIC_DAASH_WATCH=fail`) |
 | Remove from watch | `4-remove-from-watch.yaml` |

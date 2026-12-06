@@ -23,6 +23,20 @@ const SESSION = { date: TODAY, today: true, status: "ahead", kicker: "MON 23 NOV
   watch: { head: "On your watch", sub: "Scheduled." }, easier: { applied: false, label: "Easier", preview: "3 × 2 km" }, assistant: "Claude",
   ask: { claude: "https://claude.ai/new?q=x", chatgpt: "https://chatgpt.com/?q=x", claude_app: "claude://claude.ai/new?q=x" } };
 
+// Dec 5: what the server answers a miles person on Today (the stats in miles, with their unit) and a km person (as before).
+const NEXT = (mi) => ({ date: TODAY, kicker: "NEXT · TODAY", name: "Recovery run 3 mi", type: "easy", type_label: "Easy", colour: "easy",
+  stats: mi ? [{ v: "3", u: "mi", l: "Total" }, { v: "~25", u: "min", l: "Time" }, { v: "9:12\u20139:40", u: "", l: "Pace /mi" }]
+    : [{ v: "4.8", u: "km", l: "Total" }, { v: "~25", u: "min", l: "Time" }, { v: "5:43\u20136:01", u: "", l: "Pace /km" }],
+  segments: [{ w: 4.8, h: 10, colour: "easy", label: mi ? "3 mi" : "4.8 km" }], on_watch: true, schedule_id: 7 });
+const TODAY_SCREEN = (mi) => ({ today: TODAY, kicker: "MON 23 NOV", headline: "This week", assistant: "Claude", next: NEXT(mi),
+  ask: { claude: "https://claude.ai/new?q=x", chatgpt: "https://chatgpt.com/?q=x", claude_app: "claude://claude.ai/new?q=x" } });
+// A week with a done session: its planned and done distances are km underneath, its pace is the server's text.
+const WEEK_SCREEN = (mi) => ({ week: { title: "Week 4", range: "23–29 Nov", current: true, starts: TODAY, days: [
+  { date: TODAY, dow: "MON", n: 23, today: true, sessions: [{ name: "Easy run 8 km", type_label: "Easy", colour: "easy", state: "done", outcome: "on", plan_km: "8", done_km: "7.8",
+    done_pace: mi ? "8:58 /mi" : "5:34/km", activity_id: 5, meta: "Run on Mon" }] },
+  ...[24, 25, 26, 27, 28, 29].map((n) => ({ date: `2026-11-${n}`, dow: "X", n, sessions: [] }))] },
+  block: null, assistant: "Claude", ask: { claude: "https://claude.ai/new?q=x" } });
+
 async function open(browser, units, remembered, hash) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
   await ctx.addInitScript((m) => {
@@ -37,6 +51,8 @@ async function open(browser, units, remembered, hash) {
       const key = `${r.request().method()} ${u.pathname.replace("/app/api/", "")}`;
       const headers = units ? { "X-Daash-Units": units } : {};
       if (key === `GET session/${TODAY}`) return r.fulfill({ json: SESSION, headers });
+      if (key === "GET today") return r.fulfill({ json: TODAY_SCREEN(units === "mi"), headers });
+      if (key === "GET plan") return r.fulfill({ json: WEEK_SCREEN(units === "mi"), headers });
       const run = key.match(/^GET run\/(\d+)/);
       if (run) { const found = Object.values(RUNS).find((x) => String(x.activity_id) === run[1]); if (found) return r.fulfill({ json: found, headers }); }
       return r.fulfill({ json: { error: "not in this test" }, headers });
@@ -108,6 +124,29 @@ function helpers(miles) {
       check(`run ${key}: no page threw an error`, p.errors.length === 0, p.errors.join("; "));
       await p.ctx.close();
     }
+
+    console.log("Today's next-session card, in miles (the reported bug: 4.8 km Total under Recovery run 3 mi)");
+    p = await open(browser, "mi", "", "/today");
+    let stats = await p.page.$$eval(".stats3 > div", (xs) => xs.map((x) => x.textContent.replace(/\s+/g, " ").trim()));
+    check("the stats read 3 mi, ~25 min and a pace per mile", JSON.stringify(stats) === JSON.stringify(["3 miTotal", "~25 minTime", "9:12\u20139:40Pace /mi"]), JSON.stringify(stats));
+    const card = await p.page.evaluate(() => document.querySelector("#screen").innerText.replace(/\s+/g, " "));
+    check("and nothing on Today says km", !/\bkm\b|\/km/.test(card), card.slice(0, 300));
+    check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
+    await p.ctx.close();
+    p = await open(browser, "km", "", "/today");
+    stats = await p.page.$$eval(".stats3 > div", (xs) => xs.map((x) => x.textContent.replace(/\s+/g, " ").trim()));
+    check("a km person's card is as it was: 4.8 km, ~25 min, a pace per km", JSON.stringify(stats) === JSON.stringify(["4.8 kmTotal", "~25 minTime", "5:43\u20136:01Pace /km"]), JSON.stringify(stats));
+    await p.ctx.close();
+
+    console.log("a done session's row on Plan, in miles");
+    p = await open(browser, "mi", "", "/plan");
+    let row = await p.page.evaluate(() => (document.querySelector(".row-line .meta") || {}).textContent || "");
+    check("planned and done are both miles: 8 km is 5 mi, 7.8 km is 4.8, and the pace is per mile", /^5 mi · 4\.8 done · 8:58 \/mi$/.test(row.trim()), row);
+    await p.ctx.close();
+    p = await open(browser, "km", "", "/plan");
+    row = await p.page.evaluate(() => (document.querySelector(".row-line .meta") || {}).textContent || "");
+    check("and in km for a km person, as before", /^8 km · 7\.8 done · 5:34\/km$/.test(row.trim()), row);
+    await p.ctx.close();
 
     console.log("a Garmin set to km");
     p = await open(browser, "km");

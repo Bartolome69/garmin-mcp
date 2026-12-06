@@ -12,8 +12,11 @@ import FIXTURE from '../watch/proposals.fixture.json';
 import type { Proposal } from '../watch/model';
 import { CoachView, type CardState, type CoachActions } from './CoachView';
 import { setKeyboardForTests } from '../../ui/keyboard';
-import { memoryItemsStore } from './memory';
+import { memoryItemsStore, type MemoryItem } from './memory';
 import { MemoryProvider, useMemory, type MemoryContext } from './MemoryProvider';
+import { MemoryView } from './MemoryView';
+import { FakeCoach } from './fake';
+import { CoachApiContext } from './source';
 import { MIN_TOUCH } from '../../ui/Button';
 import { threadRows, withLinks, type CoachMessage } from './model';
 
@@ -38,7 +41,7 @@ const SERVER_STARTERS = ['How did this week go?', 'I’m short on time tomorrow,
 
 function draw({ messages = THREAD, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS,
   showEarlier = false, authFailure = null as 'signedOut' | 'reconnect' | null, cards = { 6: { proposal: EASIER, canReview: true, batch: null } } as Record<string, CardState> } = {}) {
-  const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'review', 'decline', 'inPlan', 'resend', 'showEarlier',
+  const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'whyDown', 'review', 'decline', 'inPlan', 'resend', 'showEarlier',
     'editMemory', 'retryLoad', 'endSearch', 'clearFilter', 'openLink', 'newConversation', 'more', 'stop'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
   return render(
     <ThemeProvider>
@@ -127,102 +130,29 @@ describe(`Messages are words only on ${os}`, () => {
   });
 });
 
-// Dec 4: a thumbs-down offers "What was wrong?", which can be skipped; the words go with the reply's id.
+// Dec 4: thumbs on every reply; a thumbs-down is sent at once, then opens the small "What was wrong?" sheet (one chip and a note).
 describe(`A thumbs-down on ${os}`, () => {
   const reply = () => within(screen.getByTestId('coach-reply-4'));
-  it('sends the thumb at once, then offers the box; there is no box before it', async () => {
+  it('sends the thumb at once, then asks what was wrong in its sheet; no box under the reply', async () => {
     const { actions } = await draw({ showEarlier: true });
-    expect(screen.queryByTestId('reason-input')).toBeNull();
     await fireEvent.press(reply().getByTestId('thumb-down'));
     expect(actions.feedback).toHaveBeenCalledWith('4', 'down');
-    expect(reply().getByText('What was wrong?')).toBeTruthy();
-    expect(screen.getByTestId('reason-input').props.maxLength).toBe(1000);
-  });
-  it('Skip closes it and sends nothing more', async () => {
-    const { actions } = await draw({ showEarlier: true });
-    await fireEvent.press(reply().getByTestId('thumb-down'));
-    await fireEvent.press(screen.getByTestId('reason-skip'));
+    expect(actions.whyDown).toHaveBeenCalledWith('4');
     expect(screen.queryByTestId('reason-input')).toBeNull();
-    expect(actions.feedback).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('reason-chips')).toBeNull();
+    expect(screen.queryByText('What was wrong?')).toBeNull();
   });
-  it('offers four reason chips, none chosen, and the note box under them', async () => {
-    await draw({ showEarlier: true });
-    await fireEvent.press(reply().getByTestId('thumb-down'));
-    for (const [code, label] of [['wrong', 'Wrong'], ['too_generic', 'Too generic'], ['too_long', 'Too long'], ['didnt_answer', 'Didn’t answer']]) {
-      const chip = screen.getByTestId(`reason-chip-${code}`);
-      expect(chip.props.accessibilityLabel).toBe(label);
-      expect(chip.props.accessibilityState).toEqual({ selected: false });
-      expect(StyleSheet.flatten(chip.props.style).minHeight).toBeGreaterThanOrEqual(MIN_TOUCH);
-    }
-    expect(screen.getByTestId('reason-input').props.placeholder).toBe('Anything to add?');
-  });
-  it('a chip is a single choice: the next one replaces it, the same one again clears it', async () => {
-    await draw({ showEarlier: true });
-    await fireEvent.press(reply().getByTestId('thumb-down'));
-    const selected = () => ['wrong', 'too_generic', 'too_long', 'didnt_answer']
-      .filter((c) => screen.getByTestId(`reason-chip-${c}`).props.accessibilityState.selected);
-    await fireEvent.press(screen.getByTestId('reason-chip-wrong'));
-    expect(selected()).toEqual(['wrong']);
-    await fireEvent.press(screen.getByTestId('reason-chip-too_long'));
-    expect(selected()).toEqual(['too_long']);
-    await fireEvent.press(screen.getByTestId('reason-chip-too_long'));
-    expect(selected()).toEqual([]);
-  });
-  it('Send needs a chip or some words', async () => {
-    await draw({ showEarlier: true });
-    await fireEvent.press(reply().getByTestId('thumb-down'));
-    const off = () => { const s = screen.getByTestId('reason-send'); return !!(s.props.accessibilityState?.disabled ?? s.props.disabled); };
-    expect(off()).toBe(true);
-    await fireEvent.press(screen.getByTestId('reason-chip-wrong'));
-    expect(off()).toBe(false);
-    await fireEvent.press(screen.getByTestId('reason-chip-wrong'));
-    expect(off()).toBe(true);
-    await fireEvent.changeText(screen.getByTestId('reason-input'), '   ');
-    expect(off()).toBe(true);
-    await fireEvent.changeText(screen.getByTestId('reason-input'), 'x');
-    expect(off()).toBe(false);
-  });
-  it('a chip and some words go with the reply together, and it says thanks', async () => {
+  it('a thumbs-up is sent and opens nothing', async () => {
     const { actions } = await draw({ showEarlier: true });
-    await fireEvent.press(reply().getByTestId('thumb-down'));
-    await fireEvent.press(screen.getByTestId('reason-chip-too_generic'));
-    await fireEvent.changeText(screen.getByTestId('reason-input'), '  It ignored my knee  ');
-    await fireEvent.press(screen.getByTestId('reason-send'));
-    expect(actions.feedback).toHaveBeenLastCalledWith('4', 'down', { reason: 'too_generic', note: 'It ignored my knee' });
-    expect(screen.queryByTestId('reason-input')).toBeNull();
-    expect(screen.getByTestId('reason-thanks')).toBeTruthy();
-  });
-  it('only a chip sends just the reason', async () => {
-    const { actions } = await draw({ showEarlier: true });
-    await fireEvent.press(reply().getByTestId('thumb-down'));
-    await fireEvent.press(screen.getByTestId('reason-chip-didnt_answer'));
-    await fireEvent.press(screen.getByTestId('reason-send'));
-    expect(actions.feedback).toHaveBeenLastCalledWith('4', 'down', { reason: 'didnt_answer' });
-  });
-  it('only words send just the note', async () => {
-    const { actions } = await draw({ showEarlier: true });
-    await fireEvent.press(reply().getByTestId('thumb-down'));
-    await fireEvent.changeText(screen.getByTestId('reason-input'), 'Too much about my sleep');
-    await fireEvent.press(screen.getByTestId('reason-send'));
-    expect(actions.feedback).toHaveBeenLastCalledWith('4', 'down', { note: 'Too much about my sleep' });
-  });
-  it('Skip with a chip chosen and words typed still sends nothing, and opening again starts clean', async () => {
-    const { actions } = await draw({ showEarlier: true });
-    await fireEvent.press(reply().getByTestId('thumb-down'));
-    await fireEvent.press(screen.getByTestId('reason-chip-wrong'));
-    await fireEvent.changeText(screen.getByTestId('reason-input'), 'half a thought');
-    await fireEvent.press(screen.getByTestId('reason-skip'));
-    expect(actions.feedback).toHaveBeenCalledTimes(1);
-    await fireEvent.press(reply().getByTestId('thumb-down'));
-    expect(screen.getByTestId('reason-chip-wrong').props.accessibilityState).toEqual({ selected: false });
-    expect(screen.getByTestId('reason-input').props.value).toBe('');
-  });
-  it('a thumbs-up closes an open box', async () => {
-    const { actions } = await draw({ showEarlier: true });
-    await fireEvent.press(reply().getByTestId('thumb-down'));
     await fireEvent.press(reply().getByTestId('thumb-up'));
-    expect(screen.queryByTestId('reason-input')).toBeNull();
     expect(actions.feedback).toHaveBeenLastCalledWith('4', 'up');
+    expect(actions.whyDown).not.toHaveBeenCalled();
+  });
+  it('the chosen thumb is the lit one, from the message (kept with the thread, or the server’s rating)', async () => {
+    const msgs: CoachMessage[] = [THREAD[0], { ...THREAD[1], id: '4', feedback: 'down' }];
+    await draw({ messages: msgs, showEarlier: true, cards: {} });
+    expect(reply().getByTestId('thumb-down').props.accessibilityState).toEqual({ selected: true });
+    expect(reply().getByTestId('thumb-up').props.accessibilityState).toEqual({ selected: false });
   });
 });
 
@@ -366,14 +296,81 @@ describe('a reply is words only', () => {
 });
 
 describe('memory', () => {
-  it('two changes before a render both stay (two memory events in one reply)', async () => {
+  const at = (n: number) => NOW + n;
+  const phone = (): MemoryItem[] => [
+    { id: 'p1', kind: 'travel', text: 'Away 1 to 3 Dec', source: 'you', createdAt: at(1), updatedAt: at(1) },
+    { id: 'p2', kind: 'note', text: 'Parkrun Saturdays', source: 'chat', createdAt: at(2), updatedAt: at(2) },
+  ];
+  function mount(fake: FakeCoach, items: MemoryItem[] = []) {
     let ctx: MemoryContext | null = null;
-    function Probe() { ctx = useMemory(); return <RNText>{String(ctx.items.length)}</RNText>; }
-    await render(<MemoryProvider store={memoryItemsStore()} seed={[]}><Probe /></MemoryProvider>);
-    await waitFor(() => expect(ctx!.loaded).toBe(true));
-    await act(async () => { await Promise.all([ctx!.add('travel', 'Travelling 1 to 3 Dec', 'chat', 'a'), ctx!.add('note', 'Treadmill only', 'chat', 'b')]); });
-    expect(ctx!.items.map((i) => i.id)).toEqual(['a', 'b']);
-    await act(async () => { await Promise.all([ctx!.update('a', { text: 'Travelling 1 to 4 Dec' }), ctx!.remove('b')]); });
-    expect(ctx!.items.map((i) => i.text)).toEqual(['Travelling 1 to 4 Dec']);
+    function Probe() { ctx = useMemory(); return <RNText>{String(ctx.lines?.length ?? '-')}</RNText>; }
+    const store = memoryItemsStore(items);
+    render(<CoachApiContext.Provider value={fake}><MemoryProvider store={store}><Probe /></MemoryProvider></CoachApiContext.Provider>);
+    return { get: () => ctx!, store };
+  }
+
+  it('on launch, the phone’s older items move up to the server’s list and leave the phone', async () => {
+    const fake = new FakeCoach({ known: [{ id: 'k1', text: 'Half pace 1:21', kind: null }] });
+    const { get, store } = mount(fake, phone());
+    await waitFor(() => expect(get().lines?.map((l) => l.text)).toEqual(['Half pace 1:21', 'Away 1 to 3 Dec', 'Parkrun Saturdays']));
+    expect(get().lines?.map((l) => l.kind)).toEqual([null, 'travel', 'note']);
+    expect(await store.list()).toEqual([]);
+    expect(get().left).toEqual([]);
+  });
+
+  it('what doesn’t fit stays on the phone as left over, and Forget there removes it from the phone', async () => {
+    const fake = new FakeCoach({ known: Array.from({ length: 12 }, (_, i) => ({ id: `k${i}`, text: `Line ${i}`, kind: null })) });
+    const { get, store } = mount(fake, phone());
+    await waitFor(() => expect(get().left.map((l) => [l.item.id, l.reason])).toEqual([['p1', 'full'], ['p2', 'full']]));
+    await act(async () => { await get().forgetLeft('p1'); });
+    expect(get().left.map((l) => l.item.id)).toEqual(['p2']);
+    expect((await store.list()).map((i) => i.id)).toEqual(['p2']);
+  });
+
+  it('offline: nothing moves, the list is the failure (never an empty list), and the items wait on the phone', async () => {
+    const fake = new FakeCoach({ memoryOffline: true });
+    const { get, store } = mount(fake, phone());
+    await waitFor(() => expect(get().failed).toBe(true));
+    expect(get().lines).toBeNull();
+    expect((await store.list()).map((i) => i.id)).toEqual(['p1', 'p2']);
+    expect(get().left).toEqual([]);
+  });
+
+  it('adds a line by hand with its kind; a refusal says the server’s words; Clear memory clears it all', async () => {
+    const fake = new FakeCoach();
+    const { get } = mount(fake);
+    await waitFor(() => expect(get().lines).toEqual([]));
+    let said: unknown;
+    await act(async () => { said = await get().add('injury', '  Left   achilles '); });
+    expect(said).toEqual({ ok: true });
+    expect(get().lines).toEqual([expect.objectContaining({ text: 'Left achilles', kind: 'injury' })]);
+    await act(async () => { said = await get().add('note', 'left achilles'); });
+    expect(said).toEqual({ ok: false, message: 'That line is already kept.', code: 'duplicate' });
+    await act(async () => { await get().clear(); });
+    expect(get().lines).toEqual([]);
+    expect(fake.known).toEqual([]);
+  });
+
+  it('draws headings by kind, Forget on every line (each named for its line), and the left-over group muted', async () => {
+    const known = [{ id: 'k1', text: 'London · 3:15', kind: 'goal' as const }, { id: 'k2', text: 'Short answers', kind: 'tone' as const },
+      { id: 'k3', text: 'Strides on Tuesdays', kind: null }];
+    const left = [{ item: phone()[0], reason: 'full' as const }];
+    const actions = { forget: jest.fn(), forgetLeft: jest.fn(), add: jest.fn(), clear: jest.fn() };
+    const { rerender } = await render(<ThemeProvider><MemoryView lines={known} failed={false} left={left} coach actions={actions} /></ThemeProvider>);
+    expect(screen.getByTestId('memory-group-goal')).toHaveTextContent(/Goal/i);
+    expect(screen.getByTestId('memory-group-none')).toHaveTextContent(/From your conversations/i);
+    expect(screen.getByTestId('memory-left-full')).toHaveTextContent(/Not saved yet: over the 12-line limit/i);
+    await fireEvent.press(screen.getByLabelText('Forget Goal: London · 3:15'));
+    await fireEvent.press(screen.getByLabelText('Forget Travel, not saved yet: Away 1 to 3 Dec'));
+    expect(actions.forget).toHaveBeenCalledWith('k1');
+    expect(actions.forgetLeft).toHaveBeenCalledWith('p1');
+    // Coach off: Training preferences' words, no tone, no Clear memory.
+    await rerender(<ThemeProvider><MemoryView lines={known} failed={false} left={left} coach={false} actions={actions} /></ThemeProvider>);
+    expect(screen.queryByTestId('memory-group-tone')).toBeNull();
+    expect(screen.queryByTestId('memory-clear')).toBeNull();
+    // The server unreachable: the failure, not an empty list.
+    await rerender(<ThemeProvider><MemoryView lines={null} failed left={[]} coach actions={actions} /></ThemeProvider>);
+    expect(screen.getByTestId('memory-failed')).toHaveTextContent(/Couldn’t load this just now/);
+    expect(screen.queryByTestId('memory-empty')).toBeNull();
   });
 });

@@ -133,6 +133,7 @@ export type RunDetail = {
   when?: string;                      // "Tue 1 Dec · 07:10"
   view?: 'steps' | 'easy' | 'plain';
   has_hr?: boolean;
+  unit?: string;                      // "km" or "mi": what the distances here are in (the server converts a run for a Garmin on miles)
   pace_unit?: string;                 // "/km"
   verdict: string;
   stats: Stat[];

@@ -1,5 +1,5 @@
 // You's stack (build prompt, section 4): You, then Connections and Source priority,
-// with the trust sheets, the widgets setup, Coach memory or Training preferences with its sheets,
+// with the trust sheets, the widgets setup, What the coach knows (Training preferences with the Coach off) with its sheets,
 // then Activities, settings (units, notifications), privacy, help and Sign out. You itself has no app bar; its screens keep the native header;
 // navigation in the text colour, never brand.
 import { Stack } from 'expo-router';
@@ -32,7 +32,7 @@ export default function YouLayout() {
         <Stack.Screen name="trouble" options={sheet} />
         <Stack.Screen name="request" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
         <Stack.Screen name="feedback" options={{ ...sheet, sheetAllowedDetents: [0.85, 1] }} />
-        <Stack.Screen name="memory" options={{ title: 'Coach memory', headerBackTitle: 'You' }} />
+        <Stack.Screen name="memory" options={{ title: 'What the coach knows', headerBackTitle: 'You' }} />
         <Stack.Screen name="memory-edit" options={{ ...sheet, sheetAllowedDetents: [0.7, 1] }} />
         <Stack.Screen name="memory-clear" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
         <Stack.Screen name="activities" options={{ title: 'Activities', headerBackTitle: 'You' }} />

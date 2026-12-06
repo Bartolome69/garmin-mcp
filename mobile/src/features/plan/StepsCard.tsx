@@ -11,6 +11,8 @@ import { Text } from '../../ui/Text';
 import type { SessionType } from '../today/model';
 import { mmss } from '../../domain/format';
 import { paces } from '../../domain/paces';
+import { paceSeconds, paceUnit, unitName, unitText } from '../../domain/units';
+import { useUnits } from '../../ui/useUnits';
 import type { Basis, StepItem, StepRow, Target } from './model';
 
 /** The words for a target, re-stepped Easier (−) or Harder (+) when it's a pace from the basis race. */
@@ -20,7 +22,7 @@ export function targetWords(t: Target, basis: Basis | null, step: number): strin
       const range = step && t.zone && basis
         ? paces(basis.raceKm, basis.raceSeconds, { raceDate: basis.raceDate, step }).zones[t.zone]
         : t.range;
-      return `${mmss(range[0])}–${mmss(range[1])}`;
+      return `${mmss(paceSeconds(range[0]))}–${mmss(paceSeconds(range[1]))}`;  // per km underneath, per mile for a runner on miles
     }
     case 'hr': return `${t.range[0]}–${t.range[1]} bpm`;
     case 'power': return `${t.range[0]}–${t.range[1]} W`;
@@ -31,9 +33,10 @@ export function targetWords(t: Target, basis: Basis | null, step: number): strin
 
 function Step({ row, type, basis, step, first }: { row: StepRow; type: SessionType; basis: Basis | null; step: number; first: boolean }) {
   const { colors } = useTheme();
+  useUnits();
   const target = targetWords(row.target, basis, step);
   return (
-    <View accessible accessibilityLabel={`${row.name}, ${row.detail}${target ? `, ${target.replace('–', ' to ')}${row.target.kind === 'pace' ? ' per km' : ''}` : ''}`}
+    <View accessible accessibilityLabel={`${unitText(`${row.name}, ${row.detail}`)}${target ? `, ${target.replace('–', ' to ')}${row.target.kind === 'pace' ? ` per ${unitName() === 'mi' ? 'mile' : 'km'}` : ''}` : ''}`}  /* the target is already in the runner's unit */
       style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40, paddingVertical: 6, borderTopWidth: first ? 0 : 1, borderTopColor: colors.line }}>
       <View style={{ width: 6, height: 26, borderRadius: 3,
         backgroundColor: row.kind === 'work' ? segmentColour(type) : colors.line }} />
@@ -51,7 +54,8 @@ export function StepsCard({ steps, type, basis, step, header, testID = 'steps' }
   steps: StepItem[]; type: SessionType; basis: Basis | null; step: number; header?: ReactNode; testID?: string;
 }) {
   const { colors } = useTheme();
-  const unit = steps.some((s) => (s.kind === 'repeat' ? s.steps : [s]).some((r) => r.target.kind === 'pace')) ? '/km' : '';
+  useUnits();
+  const unit = steps.some((s) => (s.kind === 'repeat' ? s.steps : [s]).some((r) => r.target.kind === 'pace')) ? paceUnit() : '';
   return (
     <Card testID={testID} style={{ paddingVertical: 10, gap: 2 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 6 }}>

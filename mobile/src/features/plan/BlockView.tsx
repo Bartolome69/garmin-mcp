@@ -26,6 +26,8 @@ import type { PlanSummary } from './summary';
 import type { WeekSlots } from './useWeeks';
 import { PlanHeader } from './PlanHeader';
 import { WeeklyKmChart } from './WeeklyKmChart';
+import { unitWord } from '../../domain/units';
+import { useUnits } from '../../ui/useUnits';
 
 /** A number stays with its unit and the total with its "of", so a line never breaks between "77" and "km" or "12 of" and "25". Drawn only: the words that are spoken and tested keep their plain spaces. */
 export const glue = (words: string): string => words.replace(/ (?=km\b)/g, ' ').replace(/\bof (?=\d)/g, 'of ');
@@ -115,6 +117,7 @@ export function BlockView({ block = null, plan = null, today, weeks: given = [],
   /** No longer drawn: "Change this plan" moved to the Week tab. Accepted so older callers still type-check. */
   onChange?: () => void;
 }) {
+  useUnits();
   const { fontScale } = useWindowDimensions();
   const model = useMemo(() => (plan ? planModel(plan, today) : block ? planFromBlock(block) : null), [plan, block, today]);
   const held = useMemo(() => {
@@ -153,7 +156,7 @@ export function BlockView({ block = null, plan = null, today, weeks: given = [],
         meta={model.raceDay ? <Text testID="block-race" variant="t12" tone="muted" numeric>{`Race day · ${model.raceDay}`}</Text> : null} />
       <View style={{ paddingHorizontal: 20, gap: 16 }}>
       <Card testID="block-card" style={{ gap: 16 }}>
-        <SectionLabel right={<Text variant="t12" tone="muted">Tap a week</Text>}>Weekly km</SectionLabel>
+        <SectionLabel right={<Text variant="t12" tone="muted">Tap a week</Text>}>{`Weekly ${unitWord()}`}</SectionLabel>
         <WeeklyKmChart model={model} weeks={weeks} flags={raceFlags(model, plan)} selected={week.n} onSelect={setSelected}
           label={chartSpoken(model, weeks)} value={panel.spoken} />
         <Rule />

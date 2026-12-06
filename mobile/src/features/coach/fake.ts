@@ -5,7 +5,7 @@
 // Replies are words only (no charts). A reply leads with the reason (what the data shows)
 // and, where there is a decision, ends with the choice; none opens with "Your call"
 // (milestone 14; the server's prompts say the same).
-import { Offline } from '../../api/client';
+import { ApiError, Offline } from '../../api/client';
 import { localToday } from '../../data/today';
 import { addDays, DAYS, parseDate, shortDate, weekday } from '../../domain/format';
 import { defaultEfforts, type Efforts } from '../../domain/paces';
@@ -14,10 +14,12 @@ import { setLength, setReps, template, toWorkout } from '../builder/editor';
 import { planModel, spoken, weekLabel } from '../plan/planModel';
 import { SAMPLE_READINESS } from '../sample/readiness';
 import { sampleProposal } from '../sample/proposals';
+import { sampleRace } from '../sample/race';
 import { rawRuns, sampleRunOf } from '../sample/runs';
 import { sampleToday } from '../sample/today';
 import type { SessionType } from '../today/model';
-import { type CoachApi, type ReplyFeedback, type SendBody, type ThreadAnswer } from './api';
+import { type CoachApi, type KnownAnswer, type KnownLine, type ReplyFeedback, type SendBody, type ThreadAnswer } from './api';
+import { MAX_CHARS, MAX_LINES, oneLine, personaKnown, type MemoryKind } from './memory';
 import type { ServerMessage } from './model';
 import { ERROR_WORDS, type CoachEvent } from './sse';
 
@@ -69,6 +71,19 @@ const last = peaks.length - 1;
 /** The persona's replies, chosen by what's asked. */
 export function scriptFor(body: SendBody, found: Efforts = defaultEfforts()): Script {
   const t = body.text.toLowerCase();
+  // Asked to keep something, or about a target: that, whatever the question was opened from.
+  if (/\b(remember|keep in mind|save that)\b/.test(t)) {
+    const line = 'Half marathon pace agreed: 4:00 to 4:05 per km';
+    return { tools: [],
+      text: 'That’s worth keeping for every answer. I’ve proposed saving it to what I know about you; it waits for your Save.',
+      pending: { tool: 'update_coach_notes', text: `Save to what the coach knows: “${line}”` } };
+  }
+  if (/\btarget\b/.test(t)) {
+    const race = sampleRace(localToday());
+    return { tools: [['get_plan', 'Reading your plan']],
+      text: `Your recent tempo runs back a faster finish than the plan’s ${race.target}. I’ve proposed 3:10 to 3:15 as your target; it waits for your Save.`,
+      pending: { tool: 'set_race_target', text: `Set your target for ${race.name} (${shortDate(race.date)}) to 3:10 to 3:15. It replaces ${race.target}.` } };
+  }
   if (body.context?.kind === 'run' || /\brep\b|wednesday|run club/.test(t)) {
     return { tools: [['get_activity_details', 'Looking at the run']],
       text: `Rep pace averaged 4:01. Your peak heart rate on ${reps[last].label.toLowerCase()} was ${peaks[last]}, ${peaks[last] - peaks[last - 1]} bpm above ${reps[last - 1].label.toLowerCase()}.` };
@@ -124,7 +139,17 @@ export type FakeCoachOptions = {
   clearFails?: boolean;
   /** The paces the Coach builds workouts with: the runner's, as the server would. Default: a 10K of 45:00. */
   efforts?: Efforts;
+  /** What the coach knows at the start (You's list). */
+  known?: KnownLine[];
+  /** The memory routes don't answer (offline): You's list shows its failure, and nothing moves up. */
+  memoryOffline?: boolean;
 };
+
+/** What the sample's coach knows: the persona's lines by kind, and one the coach saved (no kind). Synthetic. */
+export const sampleKnown = (): KnownLine[] => [
+  ...personaKnown(),
+  { id: 'k2', text: 'Left calf gets tight after back-to-back hard days', kind: null },
+];
 
 type Failure = 'offline' | 'error' | 'drop';
 
@@ -136,6 +161,12 @@ export class FakeCoach implements CoachApi {
   feedbacks: [string, string][] = [];
   /** What a runner gave for a thumbs-down: [reply id, the chip and/or the words]. Empty when they gave none. */
   reasons: [string, ReplyFeedback][] = [];
+  /** What the coach knows (You), and the proposals saved from their card. */
+  known: KnownLine[];
+  kept: string[] = [];
+  memoryOffline: boolean;
+  /** Every line sent to /memory/add: [text, kind, moved]. */
+  added: [string, MemoryKind | null, boolean][] = [];
   cleared = 0;
   private failures: Failure[];
   private nextId: number;
@@ -153,6 +184,8 @@ export class FakeCoach implements CoachApi {
     this.offlineThread = !!o.offlineThread;
     this.clearFails = !!o.clearFails;
     this.found = o.efforts ?? defaultEfforts();
+    this.known = [...(o.known ?? [])];
+    this.memoryOffline = !!o.memoryOffline;
     this.nextId = 100 + this.messages.length;
   }
 
@@ -212,6 +245,47 @@ export class FakeCoach implements CoachApi {
     if (detail && (detail.reason || detail.note)) this.reasons.push([id, detail]);
     const m = this.messages.find((x) => String(x.id) === id);
     if (m) m.feedback = value;
+  }
+
+  async knows(): Promise<KnownAnswer> {
+    if (this.memoryOffline) throw new Offline();
+    return { lines: this.known.map((l) => ({ ...l, kind: l.kind ?? null })), maxLines: MAX_LINES };
+  }
+
+  async forgetLine(id: string): Promise<KnownAnswer> {
+    if (this.memoryOffline) throw new Offline();
+    this.known = this.known.filter((l) => l.id !== id);
+    return this.knows();
+  }
+
+  /** The server's checks (coach_memory.py): one line, at most 140 characters, no duplicate, at most 12. */
+  async addLine(text: string, kind: MemoryKind | null, moved = false): Promise<KnownAnswer> {
+    if (this.memoryOffline) throw new Offline();
+    const said = oneLine(text);
+    const refuse = (code: string, words: string, status = 400) => { throw new ApiError(words, status, false, code); };
+    if (!said) refuse('empty', 'Say what to remember, in one short line.');
+    if (said.length > MAX_CHARS) refuse('too_long', `Keep it to one line of at most ${MAX_CHARS} characters (this is ${said.length}). Shorten it and try again.`);
+    if (this.known.some((l) => l.text.toLowerCase() === said.toLowerCase())) refuse('duplicate', 'That line is already kept.', 409);
+    if (this.known.length >= MAX_LINES) refuse('full', `The coach already keeps ${MAX_LINES} lines, the most it keeps. Forget or change one first.`, 409);
+    this.added.push([said, kind, moved]);
+    this.known.push({ id: `k${this.nextId++}`, text: said, kind });
+    return this.knows();
+  }
+
+  async clearLines(): Promise<KnownAnswer> {
+    if (this.memoryOffline) throw new Offline();
+    this.known = [];
+    return this.knows();
+  }
+
+  async keep(id: string) {
+    const m = this.messages.find((x) => String(x.id) === id);
+    if (!m || m.status !== 'pending') return { status: 'failed', message: 'That change isn’t there.' };
+    this.kept.push(id);
+    m.status = 'done';
+    const said = /“(.+)”/.exec(m.text)?.[1];
+    if (m.tool === 'update_coach_notes' && said) this.known.push({ id: `k${this.nextId++}`, text: said, kind: null });
+    return { status: 'done', message: 'Done, and I checked it.' };
   }
 
   async clear() {

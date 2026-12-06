@@ -14,6 +14,8 @@ import type { PlanWeek } from './model';
 import { spoken } from './planModel';
 import type { SlotView } from './weekStore';
 import { fmtKm, nextWeekFigure } from './weekProgress';
+import { distance, unitName } from '../../domain/units';
+import { useUnits } from '../../ui/useUnits';
 
 export const NEXT_WEEK_STATE: Record<Exclude<SlotView['kind'], 'week'>, string> = {
   loading: 'Loading next week.',
@@ -36,6 +38,7 @@ export function NextWeekCard({ title, range, plannedKm, week, state, onSee }: {
   state: Exclude<SlotView['kind'], 'week'> | null;
   onSee: () => void;
 }) {
+  useUnits();
   const sub = [title, range].filter(Boolean).join(' · ');
   return (
     <Card testID="next-week">
@@ -44,7 +47,7 @@ export function NextWeekCard({ title, range, plannedKm, week, state, onSee }: {
           <Text variant="t20" accessibilityRole="header">Next week</Text>
           {plannedKm != null ? (
             <Text testID="next-week-km" variant="t15" tone="text2" numeric>
-              <Text variant="t15" weight="semibold" numeric>{fmtKm(plannedKm)}</Text> km planned
+              <Text variant="t15" weight="semibold" numeric>{fmtKm(distance(plannedKm))}</Text>{` ${unitName()} planned`}
             </Text>
           ) : null}
         </View>

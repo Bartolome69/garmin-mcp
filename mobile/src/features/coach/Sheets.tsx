@@ -1,12 +1,15 @@
 // The Coach's sheets (board P3-Coach-menu): the ⋯ menu, filter by run
 // or session, and the confirm before clearing the conversation. No
-// chevrons: none of these rows opens a screen of its own.
-import { Pressable, View } from 'react-native';
+// chevrons: none of these rows opens a screen of its own. Also (Dec 4) the small sheet a
+// thumbs-down opens: what was wrong, as chips (any number), and an optional note.
+import { useState } from 'react';
+import { Pressable, TextInput, View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Text } from '../../ui/Text';
+import { REPLY_REASONS, type ReplyReason } from './api';
 import type { ContextTag } from './model';
 
 function Row({ icon, title, sub, onPress, testID, first }: {
@@ -42,7 +45,7 @@ export function MenuSheet({ memoryCount, actions }: {
       <List>
         <Row first testID="menu-search" icon="search" title="Search the conversation" sub="Find anything you asked" onPress={actions.search} />
         <Row first={false} testID="menu-filter" icon="link" title="Filter by run or session" sub="Questions tagged to a run or session" onPress={actions.filter} />
-        <Row first={false} testID="menu-memory" icon="info" title="Memory" sub={`${memoryCount} thing${memoryCount === 1 ? '' : 's'} the coach keeps in mind`} onPress={actions.memory} />
+        <Row first={false} testID="menu-memory" icon="info" title="What the coach knows" sub={`${memoryCount} thing${memoryCount === 1 ? '' : 's'} the coach keeps in mind`} onPress={actions.memory} />
         <Row first={false} testID="menu-clear" icon="close" title="Clear conversation" sub="Memory and your plan stay" onPress={actions.clear} />
       </List>
       <Button label="Close" onPress={actions.close} />
@@ -85,6 +88,45 @@ export function ClearSheet({ onClear, onKeep, error = null, busy = false, offlin
       ) : null}
       <Button label={busy ? 'Clearing…' : 'Clear conversation'} kind="danger" onPress={onClear} disabled={busy || offline} />
       <Button label="Keep it" onPress={onKeep} />
+    </View>
+  );
+}
+
+export const WHY_NOTE_MAX = 1000;
+
+/**
+ * After a thumbs-down: one chip for what was wrong (a single choice, the same word set the server keeps: REPLY_REASONS) and an
+ * optional note. Send needs one or the other; Skip sends nothing more.
+ */
+export function WhySheet({ onSend, onSkip }: { onSend: (reason: ReplyReason | null, note: string) => void; onSkip: () => void }) {
+  const { colors } = useTheme();
+  const [chosen, setChosen] = useState<ReplyReason | null>(null);
+  const [note, setNote] = useState('');
+  const ready = chosen !== null || !!note.trim();
+  return (
+    <View testID="why-sheet" style={{ padding: 20, gap: 12 }}>
+      <Text variant="t20" accessibilityRole="header">What was wrong?</Text>
+      <Text variant="t12" tone="muted">Pick the one that fits best. It goes with this reply, to help the coach get better.</Text>
+      <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
+        {REPLY_REASONS.map((t) => {
+          const on = chosen === t.code;
+          return (
+            <Pressable key={t.code} testID={`why-${t.code}`} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={t.label}
+              onPress={() => setChosen(on ? null : t.code)} style={{ minHeight: MIN_TOUCH, justifyContent: 'center' }}>
+              <View style={{ minHeight: 32, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center',
+                backgroundColor: on ? colors.text : 'transparent', borderWidth: 1, borderColor: on ? colors.text : colors.muted }}>
+                <Text variant="t15" tone={on ? 'bg' : 'text'} style={{ fontWeight: '600' }}>{t.label}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+      <TextInput testID="why-note" accessibilityLabel="Anything else about this reply? Optional" value={note} onChangeText={setNote}
+        multiline maxLength={WHY_NOTE_MAX} placeholder="Anything else? Optional" placeholderTextColor={colors.muted}
+        style={{ color: colors.text, fontSize: 15, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: MIN_TOUCH + 4, maxHeight: 120,
+          borderRadius: 16, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line }} />
+      <Button label="Send" kind="primary" testID="why-send" disabled={!ready} onPress={() => onSend(chosen, note.trim())} />
+      <Button label="Skip" testID="why-skip" onPress={onSkip} />
     </View>
   );
 }

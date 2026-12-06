@@ -19,9 +19,22 @@ import { Text } from '../../ui/Text';
 import type { PlanDay, PlanSession } from './model';
 import { opens as rowOpens } from './open';
 import { targetsLine } from './weekProgress';
+import { unitText } from '../../domain/units';
 
 /** How long a press must last before the row lifts. */
 export const LIFT_AFTER_MS = 350;
+
+/** Drawn above the rows beside it while it is held (zIndex, on its day in WeekView: iOS, Android and the web all order by it). */
+export const LIFTED_Z = 10;
+
+/**
+ * An outline on all four sides. The row's divider is a top border (borderTopWidth / borderTopColor), and a side's own width
+ * and colour win over borderWidth / borderColor whatever their order: without the top named here, a held row (and today's
+ * row) kept the 1 pt divider along its top instead of its outline (the Pixel 10 report, Dec 4).
+ */
+export function outline(width: number, color: string) {
+  return { borderWidth: width, borderColor: color, borderTopWidth: width, borderTopColor: color } as const;
+}
 
 export function statusWords(s: PlanSession): string | null {
   if (s.done) return 'Done';
@@ -87,7 +100,7 @@ export function DayRow({ day, session, first, next = false, onOpen, onAction, dr
   const rest = s?.type === 'rest';
   const status = s ? statusWords(s) : null;
   const label = s
-    ? [`${day.dow.charAt(0)}${day.dow.slice(1).toLowerCase()} ${day.day}${today ? ', today' : ''}`, s.title, s.sub.replace(/\/km/g, 'per km'),
+    ? [`${day.dow.charAt(0)}${day.dow.slice(1).toLowerCase()} ${day.day}${today ? ', today' : ''}`, s.title, unitText(s.sub.replace(/\/km/g, 'per km')),
       next ? 'next session' : null, status ?? (s.watch ? 'Not on your watch' : null), note ? `Coach: ${note}` : null].filter(Boolean).join(', ')
     : `${day.dow} ${day.day}, nothing planned`;
 
@@ -115,10 +128,10 @@ export function DayRow({ day, session, first, next = false, onOpen, onAction, dr
       style={[{
         flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 64, paddingVertical: 16, paddingHorizontal: 16,
         borderTopWidth: first ? 0 : 1, borderTopColor: colors.line,
-      }, today && { borderWidth: 1, borderColor: colors.line, borderRadius: layout.cardRadius, paddingVertical: 15, paddingHorizontal: 15 },
+      }, today && { ...outline(1, colors.line), borderRadius: layout.cardRadius, paddingVertical: 15, paddingHorizontal: 15 },
       target && !lifted && { backgroundColor: derived.band, borderRadius: layout.cardRadius },
       lifted && {
-        backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.text, borderRadius: layout.cardRadius, zIndex: 10,
+        backgroundColor: colors.surface, ...outline(2, colors.text), borderRadius: layout.cardRadius, zIndex: LIFTED_Z,
         paddingVertical: 14, paddingHorizontal: 14,
         transform: [{ translateY: translate ?? 0 }],
       }]}

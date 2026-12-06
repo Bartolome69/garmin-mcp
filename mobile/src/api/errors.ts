@@ -20,7 +20,15 @@ export class Offline extends Error {
 }
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number, public retryable: boolean) { super(message); }
+  /** body: the rest of the server's answer, for a route that says more than an error (Not feeling 100%'s watch_failed).
+   *  code: the server's word for why, when it says one (a refused memory line: "duplicate", "full", …); a string here is the code alone. */
+  public body: Record<string, unknown>;
+  public code?: string;
+  constructor(message: string, public status: number, public retryable: boolean, body: Record<string, unknown> | string = {}) {
+    super(message);
+    this.body = typeof body === 'string' ? { code: body } : body;
+    this.code = typeof this.body.code === 'string' ? this.body.code : undefined;
+  }
 }
 
 export const SERVER_TROUBLE = 'Daash didn’t answer. Try again in a moment.';

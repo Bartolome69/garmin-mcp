@@ -7,6 +7,7 @@ import type { Db } from '../db/types';
 import { revoke } from './auth';
 import { postJson } from './client';
 import { clearTokens, readTokens } from './tokens';
+import { forgetUnits } from './unitsMemory';
 
 /** kv keys that belong to the device, not the runner. */
 export const DEVICE_KEYS = ['cache.schema'];
@@ -25,6 +26,7 @@ export async function signOut(db: Db | null): Promise<void> {
   const refresh = (await readTokens().catch(() => null))?.refresh;
   if (refresh) await revoke(refresh);
   await clearTokens();
+  forgetUnits();
   if (db) await clearRunnerData(db);
 }
 

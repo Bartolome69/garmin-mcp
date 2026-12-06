@@ -17,6 +17,9 @@ import { Icon } from '../../ui/Icon';
 import { TYPE_TOKEN } from '../../ui/session/types';
 import { Text } from '../../ui/Text';
 import type { WeekDay } from './model';
+import { fmtKm } from '../plan/weekProgress';
+import { distance, unitName } from '../../domain/units';
+import { useUnits } from '../../ui/useUnits';
 
 // The words a screen reader says for each type (the strip shows short ones).
 const SPOKEN: Partial<Record<WeekDay['type'], string>> = {
@@ -143,6 +146,7 @@ export function WeekStrip({ week, today, onRun, onPlanned }: {
   onRun?: (id: string) => void;
   onPlanned?: (date: string) => void;
 }) {
+  useUnits();
   return (
     <View testID="week" style={{ gap: 8 }}>
       {/* The title keeps its own width and the figures take what is left, wrapping below it when they don't fit. A
@@ -150,8 +154,8 @@ export function WeekStrip({ week, today, onRun, onPlanned }: {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', columnGap: 12, flexWrap: 'wrap' }}>
         <Text variant="t20" accessibilityRole="header" testID="week-heading" style={{ flexShrink: 0 }}>This week</Text>
         <Text variant="t15" tone="text2" numeric testID="week-km" style={{ flexShrink: 1 }}>
-          <Text variant="t15" weight="semibold" numeric>{String(week.doneKm)}</Text>
-          {` of ${week.plannedKm} km`}
+          <Text variant="t15" weight="semibold" numeric>{fmtKm(distance(week.doneKm))}</Text>
+          {` of ${fmtKm(distance(week.plannedKm))} ${unitName()}`}
         </Text>
       </View>
       <Card testID="week-card">
