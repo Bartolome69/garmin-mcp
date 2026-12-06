@@ -79,9 +79,10 @@ describe.each(['dark'] as const)(`The Coach on ${os}, %s`, (scheme) => {
     const behind = await draw({ brand: false });
     expect(primaryFills(behind.toJSON(), scheme)).toBe(0);
   });
-  it('the header: the pilot label, the 28 title, "New conversation" (a secondary pill) and More, each a full target', async () => {
+  it('the header: the 28 title alone (no label over it), "New conversation" (a secondary pill) and More, each a full target', async () => {
     const { actions } = await draw({});
-    expect(screen.getByTestId('coach-pilot')).toHaveTextContent('Your training, in plain words');
+    expect(screen.queryByTestId('coach-pilot')).toBeNull();
+    expect(screen.queryByText('Your training, in plain words')).toBeNull();
     expect(screen.getByRole('header', { name: 'Coach' })).toBeTruthy();
     const pill = StyleSheet.flatten(screen.getByTestId('coach-new').props.style);
     expect([pill.backgroundColor, pill.borderRadius, pill.minHeight >= MIN_TOUCH]).toEqual(['transparent', 999, true]);

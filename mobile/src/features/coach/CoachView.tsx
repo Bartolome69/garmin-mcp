@@ -1,5 +1,5 @@
-// The Coach tab (design N08): one conversation under an in-content header (the caps label
-// "Your training, in plain words", the 28 title "Coach", a secondary "New conversation" pill and a
+// The Coach tab (design N08): one conversation under an in-content header (the 28 title
+// "Coach" alone, like Plan and You (Dec 6), a secondary "New conversation" pill and a
 // small More button for search, filter, memory and clear). Messages are words only: the coach's
 // replies are plain 15 pt text on the background (no card, no border, no chart, no source chips),
 // the runner's own words a bordered bubble on the right. When a reply is about a run or a session,
@@ -312,7 +312,6 @@ function Header({ actions, top }: { actions: CoachActions; top: number }) {
     <View testID="coach-header" style={{ paddingTop: top + 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.line }}>
       <View style={{ ...READABLE, paddingHorizontal: layout.screenMargin, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 8 }}>
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 96, gap: 2 }}>
-          <Text variant="label" testID="coach-pilot">Your training, in plain words</Text>
           <Text variant="t28" accessibilityRole="header">Coach</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1, marginLeft: 'auto' }}>

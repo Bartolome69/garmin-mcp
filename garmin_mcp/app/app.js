@@ -4711,7 +4711,7 @@ function drawChat() {
   document.body.dataset.screen = "chat";
   const typing = document.activeElement && document.activeElement.id === "chat-input";
   $("screen").innerHTML = `<div class="chat-wrap">
-    <header class="section-head" style="align-items:center"><div class="stack-tight"><span class="kicker">Your training, in plain words</span><h1 class="headline">Coach</h1></div>
+    <header class="section-head" style="align-items:center"><h1 class="headline">Coach</h1>
       <button type="button" class="pill" id="chat-new" style="height:36px;font-size:13.5px" ${CS.busy ? "disabled" : ""}>New conversation</button></header>
     <div class="chat-log" id="chat-log">${chatLog()}</div>
     <form class="chat-bar" id="chat-form" autocomplete="off"><div class="chat-bar-in">
