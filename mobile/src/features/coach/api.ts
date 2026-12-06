@@ -31,7 +31,7 @@
 // sent a workout the Coach proposed, it says so with {decision: "applied"}: the server settles
 // the proposal as done without running it and the thread records "Sent from the app" (an older
 // server answers 404, which the app ignores).
-import { ApiError, API_BASE, deleteJson, getJson, NotSignedIn, Offline, postJson, TimedOut } from '../../api/client';
+import { ApiError, API_BASE, deleteJson, getJson, NotSignedIn, Offline, postJson, TimedOut, zoneHeader } from '../../api/client';
 import { identityHeaders } from '../../api/identity';
 import { getFreshToken, recoverFrom401 } from '../../api/tokens';
 import { localToday } from '../../data/today';
@@ -134,7 +134,7 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
       // never read the message, so one more try after a refresh can't ask the model twice.
       const post = async (token: string, controller: AbortController) => fetch(`${base}${CHAT}/send`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday(), ...identityHeaders() },
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday(), ...zoneHeader(), ...identityHeaders() },
         body: JSON.stringify(body),
         signal: controller.signal,
       }).catch(() => { throw controller.signal.aborted ? new TimedOut() : new Offline(); });

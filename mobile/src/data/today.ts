@@ -17,6 +17,11 @@ export function localToday(now?: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** This phone's IANA time zone ("Asia/Seoul"), or '' where the device won't say. Sent beside the date, so the server can work out the runner's day if the date is missing. */
+export function localZone(): string {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; }
+}
+
 /** The Monday of the week a day is in (weeks start on Monday). */
 export function mondayOf(iso: string): string {
   return addDays(iso, -weekday(iso));

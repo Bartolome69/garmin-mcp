@@ -659,143 +659,135 @@ exports[`The Coach on ios, dark one thread: older days collapsed, today with its
           <View
             style={
               {
-                "gap": 6,
+                "flexDirection": "row",
+                "gap": 8,
+                "marginLeft": -10,
               }
             }
           >
             <View
-              style={
+              accessibilityLabel="Helpful"
+              accessibilityRole="button"
+              accessibilityState={
                 {
-                  "flexDirection": "row",
-                  "gap": 8,
-                  "marginLeft": -10,
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": undefined,
+                  "expanded": undefined,
+                  "selected": true,
                 }
               }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderRadius": 22,
+                  "height": 44,
+                  "justifyContent": "center",
+                  "width": 44,
+                }
+              }
+              testID="thumb-up"
             >
-              <View
-                accessibilityLabel="Helpful"
-                accessibilityRole="button"
-                accessibilityState={
-                  {
-                    "busy": undefined,
-                    "checked": undefined,
-                    "disabled": undefined,
-                    "expanded": undefined,
-                    "selected": true,
-                  }
-                }
-                accessibilityValue={
-                  {
-                    "max": undefined,
-                    "min": undefined,
-                    "now": undefined,
-                    "text": undefined,
-                  }
-                }
-                accessible={true}
-                collapsable={false}
-                focusable={true}
-                onBlur={[Function]}
-                onClick={[Function]}
-                onFocus={[Function]}
-                onResponderGrant={[Function]}
-                onResponderMove={[Function]}
-                onResponderRelease={[Function]}
-                onResponderTerminate={[Function]}
-                onResponderTerminationRequest={[Function]}
-                onStartShouldSetResponder={[Function]}
+              <ViewManagerAdapter_SymbolModule
+                accessible={false}
+                animated={false}
+                colors={[]}
+                importantForAccessibility="no-hide-descendants"
+                name="hand.thumbsup"
+                size={17}
                 style={
                   {
-                    "alignItems": "center",
-                    "backgroundColor": "rgba(244, 243, 238, 0.1)",
-                    "borderRadius": 22,
-                    "height": 44,
-                    "justifyContent": "center",
-                    "width": 44,
+                    "height": 17,
+                    "width": 17,
                   }
                 }
-                testID="thumb-up"
-              >
-                <ViewManagerAdapter_SymbolModule
-                  accessible={false}
-                  animated={false}
-                  colors={[]}
-                  importantForAccessibility="no-hide-descendants"
-                  name="hand.thumbsup"
-                  size={17}
-                  style={
-                    {
-                      "height": 17,
-                      "width": 17,
-                    }
-                  }
-                  tint={4294243310}
-                  tintColor="#F4F3EE"
-                  type="monochrome"
-                />
-              </View>
-              <View
-                accessibilityLabel="Not helpful"
-                accessibilityRole="button"
-                accessibilityState={
-                  {
-                    "busy": undefined,
-                    "checked": undefined,
-                    "disabled": undefined,
-                    "expanded": undefined,
-                    "selected": false,
-                  }
+                tint={4294243310}
+                tintColor="#F4F3EE"
+                type="monochrome"
+              />
+            </View>
+            <View
+              accessibilityLabel="Not helpful"
+              accessibilityRole="button"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": undefined,
+                  "expanded": undefined,
+                  "selected": false,
                 }
-                accessibilityValue={
-                  {
-                    "max": undefined,
-                    "min": undefined,
-                    "now": undefined,
-                    "text": undefined,
-                  }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
                 }
-                accessible={true}
-                collapsable={false}
-                focusable={true}
-                onBlur={[Function]}
-                onClick={[Function]}
-                onFocus={[Function]}
-                onResponderGrant={[Function]}
-                onResponderMove={[Function]}
-                onResponderRelease={[Function]}
-                onResponderTerminate={[Function]}
-                onResponderTerminationRequest={[Function]}
-                onStartShouldSetResponder={[Function]}
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "transparent",
+                  "borderRadius": 22,
+                  "height": 44,
+                  "justifyContent": "center",
+                  "width": 44,
+                }
+              }
+              testID="thumb-down"
+            >
+              <ViewManagerAdapter_SymbolModule
+                accessible={false}
+                animated={false}
+                colors={[]}
+                importantForAccessibility="no-hide-descendants"
+                name="hand.thumbsdown"
+                size={17}
                 style={
                   {
-                    "alignItems": "center",
-                    "backgroundColor": "transparent",
-                    "borderRadius": 22,
-                    "height": 44,
-                    "justifyContent": "center",
-                    "width": 44,
+                    "height": 17,
+                    "width": 17,
                   }
                 }
-                testID="thumb-down"
-              >
-                <ViewManagerAdapter_SymbolModule
-                  accessible={false}
-                  animated={false}
-                  colors={[]}
-                  importantForAccessibility="no-hide-descendants"
-                  name="hand.thumbsdown"
-                  size={17}
-                  style={
-                    {
-                      "height": 17,
-                      "width": 17,
-                    }
-                  }
-                  tint={4291084987}
-                  tintColor="#C4C2BB"
-                  type="monochrome"
-                />
-              </View>
+                tint={4291084987}
+                tintColor="#C4C2BB"
+                type="monochrome"
+              />
             </View>
           </View>
         </View>

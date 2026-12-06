@@ -17,6 +17,7 @@ import { DbContext } from '../db/DbContext';
 import { kv } from '../db/kv';
 import type { Db } from '../db/types';
 import { FlagsProvider, type CoachChoiceStore, type FlagsFetcher, type FlagsStore } from '../flags/FlagsProvider';
+import { Not100Provider, Not100Toast } from '../features/today/Not100Provider';
 import { WatchToast } from '../features/watch/WatchToast';
 import { WatchProvider } from '../features/watch/WatchProvider';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
@@ -70,7 +71,10 @@ export default function RootLayout() {
           <SessionGate>
             <FlagsProvider store={flagsStore} fetcher={flagsFetcher} choice={coachChoice}>
               <WatchProvider>
-                <Root />
+                {/* Not feeling 100%'s change, toast and Retry: over Today and Plan alike (a session's screen opens it too). */}
+                <Not100Provider>
+                  <Root />
+                </Not100Provider>
               </WatchProvider>
             </FlagsProvider>
           </SessionGate>
@@ -106,6 +110,7 @@ function Root() {
       {/* Android is edge to edge: whatever scrolls up goes under the status bar's colour, not under its clock. */}
       <StatusBarScrim />
       <WatchToast />
+      <Not100Toast />
     </AppFrame>
   );
 }

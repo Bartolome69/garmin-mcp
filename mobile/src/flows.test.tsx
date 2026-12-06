@@ -3,7 +3,7 @@
 // E2E runner (Maestro or Detox) needs a simulator; these are the same flows in
 // Jest, and mobile/e2e/ holds them as Maestro flows for a device.
 //
-//   1. Today "Make it easier" → confirm → on your watch
+//   1. Plan session "Swap" → new week → confirm → on your watch
 //   2. Life happened → new week → confirm
 //   3. Send fails → Resend → sent
 //   4. Remove from watch (from the toast, and from a session)
@@ -25,7 +25,6 @@ import PlanSession from './app/(tabs)/plan/session/[id]';
 import TodayLayout from './app/(tabs)/today/_layout';
 import TodayIndex from './app/(tabs)/today/index';
 import TodayNewWeek from './app/(tabs)/today/new-week';
-import TodayOptions from './app/(tabs)/today/options';
 import TodayReadiness from './app/(tabs)/today/readiness';
 import YouLayout from './app/(tabs)/you/_layout';
 import YouIndex from './app/(tabs)/you/index';
@@ -66,7 +65,6 @@ function app(garmin: FakeGarmin, clock?: () => number) {
     '(tabs)/today/_layout': TodayLayout,
     '(tabs)/today/index': TodayIndex,
     '(tabs)/today/readiness': TodayReadiness,
-    '(tabs)/today/options': TodayOptions,
     '(tabs)/today/new-week': TodayNewWeek,
     '(tabs)/plan/_layout': PlanLayout,
     '(tabs)/plan/index': PlanIndex,
@@ -92,38 +90,32 @@ async function openSession(g: FakeGarmin, id: string) {
   await screen.findByTestId('session');
 }
 
-describe('1. Today "Make it easier" → confirm → on your watch', () => {
-  it('proposes the easier day, lists exactly what changes, sends it, and follows it to the watch', async () => {
+describe('1. Plan session "Swap" → new week → confirm → on your watch', () => {
+  it('lists exactly what changes, sends it, and follows it to the watch', async () => {
     const g = garmin();
-    await renderRouter(app(g), { initialUrl: '/today' });
-    // Not feeling 100% opens the other ways to spend the day; on a back-off day Make it easier is its primary.
-    await press('button-Not feeling 100%');
-    await press('button-Make it easier');
+    // The persona's Friday tempo trades days with Saturday's strength (the move sheet in swap mode, then the new week).
+    await openSession(g, '2026-11-27-tempo');
+    await press('button-Swap');
+    await press('button-Sat 28 · Full body (runner)');
 
-    expect(await screen.findByTestId('diff-kicker')).toHaveTextContent('Make it easier · today');
-    expect(screen.getByTestId('diff-title')).toHaveTextContent('1 session changes');
-    expect(screen.getByTestId('diff-subtitle')).toHaveTextContent('54 → 50 km this week. Next week unchanged.');
-    expect(screen.getByLabelText('FRI 27: 3 × 2 km at threshold, becomes Easy 6 km, Easy · 6 km')).toBeTruthy();
+    expect(await screen.findByTestId('diff-kicker')).toHaveTextContent('Swap · Fri 27 and Sat 28');
+    expect(screen.getByTestId('diff-title')).toHaveTextContent('2 sessions change');
     expect(g.sent).toHaveLength(0); // nothing sent from the diff
     await press('button-Review watch changes');
 
     const sheet = within(await screen.findByTestId('confirm-sheet'));
-    expect(sheet.getByText('1 change on your watch')).toBeTruthy();
+    expect(sheet.getByText('4 changes on your watch')).toBeTruthy();
     expect(sheet.getByText('This is exactly what Forerunner 965 gets. Nothing else on the watch changes.')).toBeTruthy();
-    expect(sheet.getByLabelText('Replace, Fri 27, 3 × 2 km at threshold, with Easy 6 km')).toBeTruthy();
+    expect(sheet.getByLabelText('Remove, Fri 27, 3 × 2 km at threshold')).toBeTruthy();
+    expect(sheet.getByLabelText('Add, Sat 28, 3 × 2 km at threshold')).toBeTruthy();
     expect(sheet.getByText('Connected to Garmin · synced 07:02')).toBeTruthy();
     expect(g.sent).toHaveLength(0); // nor from the sheet, until confirmed
-    await press('button-Confirm and send 1 change');
+    await press('button-Confirm and send 4 changes');
 
-    // Back on Today: the new session, sending.
-    const card = () => within(screen.getByTestId('session-card'));
-    expect(await card().findByText('Easy 6 km')).toBeTruthy();
-    expect(card().getByLabelText('Sending')).toBeTruthy();
+    // Sent, in the order the confirm listed: each remove before its day's add.
     await pump();
-    expect(g.sent.map((o) => [o.kind, o.sessionId])).toEqual([['replace', '2026-11-27-tempo']]);
-    expect(card().getByLabelText('Changed · arrives at next sync')).toBeTruthy();
+    expect(g.sent.map((o) => [o.kind, o.date])).toEqual([['remove', '2026-11-27'], ['add', '2026-11-27'], ['remove', '2026-11-28'], ['add', '2026-11-28']]);
     await pump();
-    expect(card().getByLabelText(/^On your watch · \d\d:\d\d$/)).toBeTruthy();
     // The only toast: the way back.
     const toast = within(screen.getByTestId('send-toast'));
     expect(toast.getByText('Changed your mind?')).toBeTruthy();
@@ -267,16 +259,20 @@ describe('5. Each change of a send is said once', () => {
     return { words: () => spy.mock.calls.map((c) => c[0]), done: () => spy.mockRestore() };
   };
 
-  it('on Today: sending, then accepted with the way back, then on the watch', async () => {
+  it('on a swap: sending, then accepted with the way back, then on the watch', async () => {
     const g = garmin();
     await renderRouter(app(g), { initialUrl: '/today' });
+    await screen.findByTestId('session-card');
+    await act(async () => { router.push('/plan'); });
+    await screen.findByTestId('week-title');
+    await act(async () => { router.push({ pathname: '/plan/session/[id]', params: { id: '2026-11-27-tempo' } }); });
+    await screen.findByTestId('session');
     const a = said();
     try {
-      await press('button-Not feeling 100%');
-      await press('button-Make it easier');
+      await press('button-Swap');
+      await press('button-Sat 28 · Full body (runner)');
       await press('button-Review watch changes');
-      await press('button-Confirm and send 1 change');
-      await within(screen.getByTestId('session-card')).findByLabelText('Sending');
+      await press('button-Confirm and send 4 changes');
       await pump();
       await pump();
       await pump(); // nothing new: nothing said
