@@ -6093,7 +6093,7 @@ async def get_connection_status() -> dict[str, Any]:
 
     Reports which credentials are present and whether the cached session is
     usable. Never returns the password or the cached token itself. Also
-    where the Daash app is.
+    where Daash's app is: https://daash.run/app.
     """
     client = _official_client()
     if client is not None and client.alone:

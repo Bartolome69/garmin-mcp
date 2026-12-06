@@ -224,7 +224,8 @@ def test_guidance() -> None:
     check("with links that open the app's front screen and its Coach",
           "/app/#/today" in str(app.get("open_signed_in")) and "/app/#/coach" in str(app.get("coach")), app)
     described = server.get_connection_status.__doc__ or ""
-    check("and the tool says so in its description", "Daash app" in described, described)
+    check("and the tool's description carries the app's address, for a chat that reads no instructions",
+          "https://daash.run/app" in described, described)
 
     spec = importlib.util.spec_from_file_location("chat_replay", ROOT / "scripts" / "chat_replay.py")
     replay = importlib.util.module_from_spec(spec)
