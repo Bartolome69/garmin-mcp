@@ -87,6 +87,40 @@ export type Alignment = { status: 'matched' | 'loose' | 'none'; extra_laps: numb
 
 export type Completion = { status: 'partial'; reps_done: number; reps_planned: number; not_run: string[] };
 
+/** A race, by the server (garmin_mcp/race_result.py): present only for a run that was one. Every word and number is its. */
+export type RaceGoal = {
+  goal_time: string;                  // "1:25"
+  actual_time: string;                // "1:21:33"
+  time_delta: string;                 // "3:27 under goal"
+  goal_pace: string;                  // "3:59 /km"
+  actual_pace: string;
+  pace_delta: string;                 // "10 s/km quicker"
+  beat: boolean;
+};
+
+/** One km (or mile) against the goal pace: delta_s is negative when ahead of it. */
+export type RaceRow = { label: string; target: string; pace: string; delta_s: number; delta: string; ahead: boolean | null; hr?: number };
+
+export type RaceResult = {
+  /** The one celebratory line, which also stands in as the run's `verdict`. */
+  headline: string;
+  /** Which true facts it rests on, by name: beat_goal, pb, negative_split, even_pacing, strong_finish, finish. */
+  facts: string[];
+  name: string | null;
+  has_goal: boolean;
+  beat_goal: boolean;
+  finish: string;
+  avg_pace: string;
+  /** Only with a goal (the race's target in the plan): goal against actual, and each km against the goal pace. */
+  goal?: RaceGoal;
+  rows?: RaceRow[];
+  rows_label?: string;                // "Goal pace"
+  rows_unit?: string;                 // "km" or "mi"
+  story?: { text: string; kind: 'negative' | 'even' | 'slight_fade' | 'fade'; first_half: string; second_half: string; delta_s: number };
+  recovery: { head: string; text: string };
+  ask: { label: string };
+};
+
 export type RunDetail = {
   activity_id: number;
   date?: string;
@@ -115,6 +149,8 @@ export type RunDetail = {
   completion?: Completion;
   partial_of?: { date: string; name: string; planned_km: number; ran_km: number };
   effect?: Effect;
+  /** A race: the headline (also `verdict`), goal against actual, how it unfolded, recovery. Absent for any other run. */
+  race?: RaceResult;
   share_url?: string;
   share_text?: string;
   credit?: string;                    // "Garmin Forerunner 265"
@@ -163,8 +199,9 @@ export function chipType(detail: Pick<RunDetail, 'type' | 'colour'>): SessionTyp
  * run, else the same question in the app's words from the run's own day and name, so the way in is
  * there for everyone with the Coach on (a server that keeps the run's question for some people).
  */
-export function runQuestion(d: Pick<RunDetail, 'coach' | 'when' | 'name'>): string {
+export function runQuestion(d: Pick<RunDetail, 'coach' | 'when' | 'name' | 'race'>): string {
   if (d.coach?.text) return d.coach.text;
+  if (d.race) return `How did my ${d.race.name ?? 'race'} go? What should I take from it, and how should I recover?`;
   const day = (d.when ?? '').split(' · ')[0];
   return day ? `How did my run on ${day} (${d.name}) go against the plan?` : `How did my run (${d.name}) go against the plan?`;
 }

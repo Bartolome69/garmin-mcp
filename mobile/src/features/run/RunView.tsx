@@ -7,9 +7,10 @@
 // "Ask the coach". Share is the small icon in the header (RunScreen). Every word and number is the
 // server's (model.ts); the status word and the comparison sentence are read from its numbers there.
 // A section whose data the server left out is not drawn, and a value the run lacks is "—".
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { ScrollView, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
+import { track } from '../../analytics/analytics';
 import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button } from '../../ui/Button';
@@ -21,6 +22,7 @@ import { TypeTag } from '../../ui/session/TypeTag';
 import { Status } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import { EasyCheck, EffectCard } from './Cards';
+import { RaceCards } from './RaceCards';
 import { shown } from './format';
 import { EasyTrendNote, WhatItShows } from './Insights';
 import { chipType, runStatus, type RunDetail, type RunResponse, type Stat } from './model';
@@ -31,6 +33,7 @@ import { distance, unitName } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
 
 export const ASK_ABOUT_RUN = 'Ask the coach about this run';
+export const ASK_ABOUT_RACE = 'Ask the coach about the race';
 
 // From here the four stat tiles go two by two: a pace and its planned range need the room.
 const WRAP_AT = 1.5;
@@ -99,6 +102,7 @@ function Detail({ d, coach, onAsk }: { d: RunDetail; coach: boolean; onAsk: () =
           ) : null}
         </Card>
       ) : null}
+      {d.race ? <RaceCards race={d.race} /> : null}
       {rows ? (
         <Card testID="planned-and-run">
           <SectionLabel right={plan ? <Text variant="t12" tone="muted" numeric>{`target ${plan}`}</Text> : undefined}>Planned and run</SectionLabel>
@@ -114,7 +118,7 @@ function Detail({ d, coach, onAsk }: { d: RunDetail; coach: boolean; onAsk: () =
       {coach ? (
         // The screen's one primary, and only with the Coach on and the server's question for the run.
         <View testID="coach-ask">
-          <Button kind="primary" full label={ASK_ABOUT_RUN} onPress={onAsk} />
+          <Button kind="primary" full label={d.race ? ASK_ABOUT_RACE : ASK_ABOUT_RUN} onPress={onAsk} />
         </View>
       ) : null}
     </>
@@ -149,6 +153,12 @@ export function RunView({ res, coach, onAsk, onScrolled }: {
 }) {
   const { colors } = useTheme();
   const under = useRef(false);
+  // race_result_viewed: once per view of a race (not per render), two yes/no answers and nothing the card said.
+  const race = res.detail?.race;
+  const raceId = res.detail?.activity_id;
+  useEffect(() => {
+    if (race) track('race_result_viewed', { beat_goal: race.beat_goal === true, has_goal: race.has_goal === true });
+  }, [raceId, !!race]); // eslint-disable-line react-hooks/exhaustive-deps
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const now = e.nativeEvent.contentOffset.y > 0;
     if (now !== under.current) { under.current = now; onScrolled?.(now); }

@@ -266,6 +266,7 @@ button.n100-ask { width: 100%; background: transparent; font: inherit; text-alig
 .splits-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .splits-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 9px 14px; font-size: 14px; }
 .splits-row:not(.head) { border-top: 1px solid var(--hairline); }
+.race-row { grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
 .effect { padding: 14px; display: flex; gap: 12px; align-items: flex-start; }
 
 /* plan */
