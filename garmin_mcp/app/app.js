@@ -4659,8 +4659,11 @@ async function showChat() {
   }
 }
 
+// A reply's words as drawn: bold pairs as bold, a list line with a bullet, no heading marks, never a stray "**"
+// (the native app does the same in features/coach/words.ts).
 function chatText(t) {
-  return esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").split(/\n{2,}/)
+  return esc(t).replace(/^[ \t]*#{1,6}[ \t]+/gm, "").replace(/^[ \t]*[-*][ \t]+/gm, "• ")
+    .replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>").replace(/\*\*/g, "").split(/\n{2,}/)
     .map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 }
 

@@ -36,6 +36,7 @@ import type { WatchState } from '../today/model';
 import type { DiffSession, Proposal } from '../watch/model';
 import { MEDICAL } from '../watch/proposals';
 import { inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type ThreadRow } from './model';
+import { replyRuns, replyWords } from './words';
 
 /** Where a proposal stands: still to review, or following its watch operations. */
 export type CardState = {
@@ -113,10 +114,14 @@ const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: Co
   const links = streaming ? [] : m.links ?? [];
   useRenderCount(`coach-row:${m.id}`);
   // Said once it's finished, not token by token (a live region on the text would read every word as it lands).
-  useAnnounce(!streaming && m.text ? `The coach: ${m.text}` : null);
+  useAnnounce(!streaming && m.text ? `The coach: ${replyWords(m.text)}` : null);
   return (
     <View testID={`coach-reply-${m.id}`} style={{ alignSelf: 'stretch', gap: 8 }}>
-      {m.text ? <Text variant="t15" testID={`reply-text-${m.id}`} style={{ lineHeight: 22 }}>{m.text}</Text> : null}
+      {m.text ? (
+        <Text variant="t15" testID={`reply-text-${m.id}`} style={{ lineHeight: 22 }}>
+          {replyRuns(m.text).map((r, i) => (r.bold ? <Text key={i} variant="t15" weight="semibold" style={{ lineHeight: 22 }}>{r.text}</Text> : r.text))}
+        </Text>
+      ) : null}
       {streaming ? (
         <View testID="streaming" accessible accessibilityLabel={m.working ?? 'Writing'} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <ActivityIndicator size="small" color={colors.muted} />
