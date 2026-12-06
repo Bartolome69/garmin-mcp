@@ -309,16 +309,18 @@ def share_text(name: str, when: str | None, verdict: str | None) -> str:
 # -- a race (Dec 5) -------------------------------------------------------------------------
 
 def plan_races(plan: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """The races the person has: the plan's (Garmin's calendar and milestones, and a target the runner told the
-    coach once PR #71 lays it over them) and the goal they set in the app's own plan."""
+    """The races the person has: the plan's (Garmin's calendar and milestones), with a target the runner told the
+    coach laid over them, and the goal they set in the app's own plan."""
     races = [dict(r) for r in (plan or {}).get("races") or [] if isinstance(r, Mapping)]
     try:
-        from . import native, store
+        from . import coach_memory, native, store
 
         goal = (store.native_plan(native._person()) or {}).get("goal")
         if isinstance(goal, Mapping) and goal.get("date"):
             races.append({"name": goal.get("name"), "date": str(goal["date"])[:10], "distance_km": goal.get("km"),
                           "target": goal.get("target")})
+        # What the runner told the coach (set_race_target, Coach memory) wins over the target the plan was made with.
+        races = (coach_memory.with_targets({"races": races}, coach_memory.targets(native._person())) or {}).get("races") or races
     except Exception:  # noqa: BLE001 - the plan's races alone, never a failed run screen
         pass
     return races

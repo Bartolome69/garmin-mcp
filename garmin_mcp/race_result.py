@@ -23,9 +23,8 @@ and nothing else, can read what the headline rests on. No model is called and no
 A PB is claimed only when Garmin's own personal record for that distance is this very run
 (run_detail.personal_best_for). No goal and no PB are ever assumed.
 
-TODO(coach-memory, PR #71): a target the runner told the coach is kept as native_prefs "race_targets"
-and laid over the plan's races wherever get_plan is read, so it reaches `races[].target` here with no
-change. A range ("1:21 to 1:22") is not one time and is read as no goal for now.
+A target the runner told the coach (Coach memory) is kept as native_prefs "race_targets"
+and run_detail.plan_races lays it over the plan's races, so it reaches `races[].target` here. A range ("1:21 to 1:22") is not one time and is read as no goal for now.
 """
 
 from __future__ import annotations

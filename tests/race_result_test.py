@@ -320,6 +320,18 @@ check("no exclamation marks, no em dashes, no emoji, no medical words, one celeb
       all(not re.search(r"[!—\U0001F300-\U0001FAFF☀-➿]|medical|diagnos|injur|overtrain", w, re.I) for w in allwords))
 check("every headline is one sentence ending in a full stop", all(c["headline"].endswith(".") and c["headline"].count(". ") <= 1 for c in allcards))
 
+# A goal the runner told the coach (Coach memory) reaches the race result, over the plan's own target.
+from garmin_mcp import coach_memory, native, run_detail  # noqa: E402
+
+_saved = (native._person, coach_memory.targets)
+native._person = lambda: "someone"
+coach_memory.targets = lambda person: [{"date": "2026-11-29", "target": "1:21:30"}]
+try:
+    told = run_detail.plan_races({"races": [{"name": "Battersea Half", "date": "2026-11-29", "distance_km": 21.1, "target": "1:25"}]})
+finally:
+    native._person, coach_memory.targets = _saved
+check("what the runner told the coach wins over the plan's target", told and told[0]["target"] == "1:21:30", told)
+
 print()
 if FAILED:
     print(f"{len(FAILED)} failed: " + "; ".join(FAILED))
