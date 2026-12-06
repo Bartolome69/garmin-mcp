@@ -229,7 +229,8 @@ def _pace_target(pace: Any) -> tuple[dict[str, Any], tuple[float, float], str]:
         "displayOrder": 6,
     }
     described = f" @ {format_pace(bounds[0])}-{format_pace(bounds[1])}"
-    return target, (speeds[0], speeds[1]), described
+    # Garmin expects speeds as (faster first, slower second) for correct watch display
+    return target, (speeds[1], speeds[0]), described
 
 
 # A heart-rate cap alone (Nov 17): Garmin's steps only hold a range, so a

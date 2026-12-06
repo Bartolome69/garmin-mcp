@@ -106,8 +106,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "RepeatGroupDTO",
@@ -363,8 +363,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "RepeatGroupDTO",
@@ -396,8 +396,8 @@
             "workoutTargetTypeKey": "pace.zone",
             "displayOrder": 6
            },
-           "targetValueOne": 3.8461538461538463,
-           "targetValueTwo": 4.0
+           "targetValueOne": 4.0,
+           "targetValueTwo": 3.8461538461538463
           },
           {
            "type": "ExecutableStepDTO",
@@ -450,8 +450,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         }
        ]
       }
@@ -660,8 +660,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "RepeatGroupDTO",
@@ -693,8 +693,8 @@
             "workoutTargetTypeKey": "pace.zone",
             "displayOrder": 6
            },
-           "targetValueOne": 3.5714285714285716,
-           "targetValueTwo": 3.7037037037037037
+           "targetValueOne": 3.7037037037037037,
+           "targetValueTwo": 3.5714285714285716
           },
           {
            "type": "ExecutableStepDTO",
@@ -747,8 +747,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         }
        ]
       }
@@ -957,8 +957,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "RepeatGroupDTO",
@@ -990,8 +990,8 @@
             "workoutTargetTypeKey": "pace.zone",
             "displayOrder": 6
            },
-           "targetValueOne": 3.5714285714285716,
-           "targetValueTwo": 3.7037037037037037
+           "targetValueOne": 3.7037037037037037,
+           "targetValueTwo": 3.5714285714285716
           },
           {
            "type": "ExecutableStepDTO",
@@ -1044,8 +1044,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         }
        ]
       }
@@ -1254,8 +1254,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "RepeatGroupDTO",
@@ -1287,8 +1287,8 @@
             "workoutTargetTypeKey": "pace.zone",
             "displayOrder": 6
            },
-           "targetValueOne": 3.5714285714285716,
-           "targetValueTwo": 3.7037037037037037
+           "targetValueOne": 3.7037037037037037,
+           "targetValueTwo": 3.5714285714285716
           },
           {
            "type": "ExecutableStepDTO",
@@ -1341,8 +1341,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         }
        ]
       }
@@ -1531,8 +1531,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "ExecutableStepDTO",
@@ -1554,8 +1554,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 3.0303030303030303,
-         "targetValueTwo": 3.236245954692557
+         "targetValueOne": 3.236245954692557,
+         "targetValueTwo": 3.0303030303030303
         },
         {
          "type": "ExecutableStepDTO",
@@ -1577,8 +1577,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 3.5714285714285716,
-         "targetValueTwo": 3.7037037037037037
+         "targetValueOne": 3.7037037037037037,
+         "targetValueTwo": 3.5714285714285716
         }
        ]
       }
@@ -1728,8 +1728,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "ExecutableStepDTO",
@@ -1751,8 +1751,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 3.3444816053511706,
-         "targetValueTwo": 3.4602076124567476
+         "targetValueOne": 3.4602076124567476,
+         "targetValueTwo": 3.3444816053511706
         }
        ]
       }
@@ -1918,8 +1918,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "RepeatGroupDTO",
@@ -2004,8 +2004,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         }
        ]
       }
@@ -2208,8 +2208,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "RepeatGroupDTO",
@@ -2294,8 +2294,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         }
        ]
       }
@@ -2578,8 +2578,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "ExecutableStepDTO",
@@ -2601,8 +2601,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 3.8461538461538463,
-         "targetValueTwo": 4.0
+         "targetValueOne": 4.0,
+         "targetValueTwo": 3.8461538461538463
         },
         {
          "type": "ExecutableStepDTO",
@@ -2645,8 +2645,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 3.8461538461538463,
-         "targetValueTwo": 4.0
+         "targetValueOne": 4.0,
+         "targetValueTwo": 3.8461538461538463
         },
         {
          "type": "ExecutableStepDTO",
@@ -2689,8 +2689,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 3.8461538461538463,
-         "targetValueTwo": 4.0
+         "targetValueOne": 4.0,
+         "targetValueTwo": 3.8461538461538463
         },
         {
          "type": "ExecutableStepDTO",
@@ -2733,8 +2733,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 3.8461538461538463,
-         "targetValueTwo": 4.0
+         "targetValueOne": 4.0,
+         "targetValueTwo": 3.8461538461538463
         },
         {
          "type": "ExecutableStepDTO",
@@ -2777,8 +2777,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 3.8461538461538463,
-         "targetValueTwo": 4.0
+         "targetValueOne": 4.0,
+         "targetValueTwo": 3.8461538461538463
         },
         {
          "type": "ExecutableStepDTO",
@@ -2800,8 +2800,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         }
        ]
       }
@@ -3099,8 +3099,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "RepeatGroupDTO",
@@ -3132,8 +3132,8 @@
             "workoutTargetTypeKey": "pace.zone",
             "displayOrder": 6
            },
-           "targetValueOne": 4.048582995951417,
-           "targetValueTwo": 4.219409282700422
+           "targetValueOne": 4.219409282700422,
+           "targetValueTwo": 4.048582995951417
           },
           {
            "type": "ExecutableStepDTO",
@@ -3186,8 +3186,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         }
        ]
       }
@@ -3396,8 +3396,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "RepeatGroupDTO",
@@ -3429,8 +3429,8 @@
             "workoutTargetTypeKey": "pace.zone",
             "displayOrder": 6
            },
-           "targetValueOne": 3.5714285714285716,
-           "targetValueTwo": 3.7037037037037037
+           "targetValueOne": 3.7037037037037037,
+           "targetValueTwo": 3.5714285714285716
           },
           {
            "type": "ExecutableStepDTO",
@@ -3483,8 +3483,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         }
        ]
       }
@@ -3738,8 +3738,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6666666666666665,
-         "targetValueTwo": 2.73972602739726
+         "targetValueOne": 2.73972602739726,
+         "targetValueTwo": 2.6666666666666665
         }
        ]
       }
@@ -3901,8 +3901,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "RepeatGroupDTO",
@@ -3934,8 +3934,8 @@
             "workoutTargetTypeKey": "pace.zone",
             "displayOrder": 6
            },
-           "targetValueOne": 3.3444816053511706,
-           "targetValueTwo": 3.4602076124567476
+           "targetValueOne": 3.4602076124567476,
+           "targetValueTwo": 3.3444816053511706
           },
           {
            "type": "ExecutableStepDTO",
@@ -3957,8 +3957,8 @@
             "workoutTargetTypeKey": "pace.zone",
             "displayOrder": 6
            },
-           "targetValueOne": 2.6109660574412534,
-           "targetValueTwo": 2.949852507374631
+           "targetValueOne": 2.949852507374631,
+           "targetValueTwo": 2.6109660574412534
           }
          ],
          "endCondition": {
@@ -3990,8 +3990,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         }
        ]
       }
@@ -4198,8 +4198,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "ExecutableStepDTO",
@@ -4221,8 +4221,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 3.5714285714285716,
-         "targetValueTwo": 3.7037037037037037
+         "targetValueOne": 3.7037037037037037,
+         "targetValueTwo": 3.5714285714285716
         },
         {
          "type": "ExecutableStepDTO",
@@ -4265,8 +4265,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         }
        ]
       }
@@ -4464,8 +4464,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "RepeatGroupDTO",
@@ -4551,8 +4551,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         }
        ]
       }
@@ -4763,8 +4763,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         },
         {
          "type": "RepeatGroupDTO",
@@ -4796,8 +4796,8 @@
             "workoutTargetTypeKey": "pace.zone",
             "displayOrder": 6
            },
-           "targetValueOne": 4.048582995951417,
-           "targetValueTwo": 4.219409282700422
+           "targetValueOne": 4.219409282700422,
+           "targetValueTwo": 4.048582995951417
           },
           {
            "type": "ExecutableStepDTO",
@@ -4850,8 +4850,8 @@
           "workoutTargetTypeKey": "pace.zone",
           "displayOrder": 6
          },
-         "targetValueOne": 2.6109660574412534,
-         "targetValueTwo": 2.949852507374631
+         "targetValueOne": 2.949852507374631,
+         "targetValueTwo": 2.6109660574412534
         }
        ]
       }

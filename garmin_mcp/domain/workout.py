@@ -422,8 +422,8 @@ def garmin_steps(steps: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
             out["endConditionValue"] = value
         if "pace" in st:
             fast, slow = (_pace_seconds(p) for p in st["pace"])
-            # Garmin keeps a pace as speeds in metres a second, the slower first.
-            out.update(targetType=_target_type("pace.zone"), targetValueOne=1000.0 / slow, targetValueTwo=1000.0 / fast)
+            # Garmin keeps a pace as speeds in metres a second, the faster first.
+            out.update(targetType=_target_type("pace.zone"), targetValueOne=1000.0 / fast, targetValueTwo=1000.0 / slow)
         elif "hr" in st:
             how, found = _hr(st["hr"])
             out["targetType"] = _target_type("heart.rate.zone")

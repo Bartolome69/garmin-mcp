@@ -95,11 +95,11 @@ def main() -> int:
 
     # The widening rule is one rule, wherever a pace is written.
     for case in cases["paceBounds"]:
-        _, (slow_speed, fast_speed), words = workouts._pace_target(case["pace"])
+        _, (fast_speed, slow_speed), words = workouts._pace_target(case["pace"])
         fast, slow = case["bounds"]
         check(f"pace {case['pace']!r} goes on the watch as {fast}-{slow} s/km, in whole seconds",
-              (slow_speed, fast_speed) == (1000.0 / slow, 1000.0 / fast)
-              and words == f" @ {workouts.format_pace(fast)}-{workouts.format_pace(slow)}", f"{slow_speed} {fast_speed} {words}")
+              (fast_speed, slow_speed) == (1000.0 / fast, 1000.0 / slow)
+              and words == f" @ {workouts.format_pace(fast)}-{workouts.format_pace(slow)}", f"{fast_speed} {slow_speed} {words}")
     again = [rules.widen(*(1000.0 / v for v in workouts._pace_target(c["pace"])[1])) == tuple(c["bounds"]) for c in cases["paceBounds"]]
     check("and every one of them reads back from Garmin's speeds as it was written", all(again))
     efforts = paces.default_efforts()
