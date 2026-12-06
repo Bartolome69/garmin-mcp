@@ -26,6 +26,15 @@ end because the AI Coach module would build on them.
   screen), `X-Daash-Ahead: 1` (prefetch, not counted as a screen view),
   `X-Daash-From` / `X-Daash-Link` (where a link came from), `X-Daash-Fresh: 1`
   (pull to refresh: skip the server's memory of Garmin's answers).
+- **The phone's own day (Dec 4).** The native app sends `X-Daash-Today: YYYY-MM-DD` (its local date) and
+  `X-Daash-Timezone` (its IANA zone, e.g. `Asia/Seoul`) on every call; neither is analytics, neither is logged or sent
+  to PostHog. Today, Plan's sessions and the not100 routes all work "today" out in one place (`clock.person_today`), in order:
+  (1) the date, only when it is a real date within one day of the server's UTC date, else ignored; (2) the zone, when it names
+  a real IANA zone (anything else, or over 64 characters, is ignored); (3) the zone stored for the person (where their phone
+  said it was when they turned notifications on, else where their watch was); (4) the server's own day, as before. A Seoul
+  runner at 07:00 is on the server's previous UTC day until 09:00, so without this their today's session was offered as
+  tomorrow's and the past-session rule ("That day has passed") ran a day behind. The web app sends neither header, so it keeps
+  working from the stored zone as before.
 - **Shape notes**: answers are *screen-shaped*. They carry finished wording
   (`kicker`, `headline`, `verdict`, `type_label`, `sub`) and a colour **name**
   (`colour: "easy" | "hard" | "long" | "strength" | "race" | "rec"`), never a hex.
@@ -67,6 +76,11 @@ Claude/ChatGPT connectors (`_finish` keeps one identity per email).
 | GET | `/app/api/not100/{date}` | `?schedule_id&from=today\|session&prominent=1` | `date`, `name`, `schedule_id`, `type`, `type_label`, `colour`, `day`, `title`, `sub`, `options[]` (each: `choice`, `label`, `said` or `unavailable`, `spans[]` for days off, `ask`) — **what each choice would change, before anything changes** | Not feeling 100% sheet |
 | POST | `/app/api/not100/{date}` | `{choice: original\|lighter\|easy\|swap\|skip\|days_off, days?, schedule_id?, retry?}` | `{message, watch, watch_said, sessions, undo[]}`; `502 {error, watch_failed:true, detail}` (nothing changed) | Not feeling 100% |
 | POST | `/app/api/not100-undo` | `{undo: [{remove?, delete?, put?: {workout_id, date}}]}` (the steps the change answered with; at most 30) | `{message, watch_said}` | Undo toast |
+
+`GET /app/api/v1/plan` and `v1/plan/week`: a Garmin session that is today's or later, not run, not a race
+carries `scheduleId` (the id its not100 routes take) and `not100: {prominent}` (`prominent` is false there; only Today's own
+session stands out on a back-off day). Plan's session screen shows *Not feeling 100%* from it; the routes above are the same,
+with `from=session`.
 | POST | `/app/api/match` | `{action: session\|extra\|undo, activity_id, schedule_id?}` | `{message, watch_said?}`; `404` when match-v2 is off for the person | Run counted as… |
 | POST | `/app/api/partial` | `{choice: leave\|add\|skip\|reopen, schedule_id}` | `{message, watch_said?, undo?}` | After a partial run |
 | GET | `/app/api/race-prompt` | — | `{}` or a card: `key`, `case` (no_plan\|close\|after), `weeks_out`, `name`, `when`, `title`, `sub`, `facts[]`, `cta`, `row_sub`, `mode` (card\|row) | Today's race card |
@@ -149,7 +163,8 @@ it. `mobile/src/api/auth.ts` opens `/authorize` in an `expo-web-browser` auth se
 PKCE (S256), swaps the code at `/token`, keeps both tokens in expo-secure-store, refreshes
 before expiry and once on a `401` (one refresh in flight), and revokes on sign out. Every
 native route the app calls is under `/app/api/v1/`, plus the existing `/app/api/features`,
-`/app/api/chat*` and `/app/api/you/delete`. The list below is the analysis that led there
+`/app/api/chat*`, `/app/api/you/delete` and (Dec 4, Today's Not feeling 100%) `/app/api/not100/{date}` and
+`/app/api/not100-undo`. The list below is the analysis that led there
 (it proposed a private-use `run.daash.app:` scheme; the existing `daash` scheme was kept).
 
 **What native needs.**

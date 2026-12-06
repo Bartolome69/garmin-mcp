@@ -108,8 +108,9 @@ function howItWent(d: RunDetail): string | null {
     return `${run.length - off.length} of ${reps.length} reps on target${first?.miss_text ? `; ${first.label.toLowerCase()} was ${first.miss_text}` : ''}.`;
   }
   // The distance as the server wrote it ("8.0"), else its number.
-  const kmStat = statOf(d, (l) => l === 'km')?.v;
-  const km = kmStat ? `${kmStat} km` : d.km != null ? `${d.km} km` : null;
+  const dist = d.unit ?? 'km';  // already in the runner's unit
+  const kmStat = statOf(d, (l) => l === dist)?.v;
+  const km = kmStat ? `${kmStat} ${dist}` : d.km != null ? `${d.km} ${dist}` : null;
   const pace = statOf(d, (l) => l.startsWith('/') && /avg/.test(l));
   const hr = statOf(d, (l) => l.startsWith('bpm') && /avg/.test(l));
   if (km && pace) {

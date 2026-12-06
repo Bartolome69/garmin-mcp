@@ -11,7 +11,7 @@ import { peakText, planModel, weekNumberOf, weekRangeWords, weekTitle } from '..
 import type { SessionType } from '../today/model';
 import { rowAt, samplePlan, weekAt, type SamplePlan, type SampleWeek } from './plan';
 import { sampleMorningRun, sampleRuns } from './runs';
-import { planSession } from './sessions';
+import { planSession, sampleScheduleId } from './sessions';
 import { watchFor } from './today';
 
 const COACH_NOTES: Partial<Record<SessionType, string>> = {
@@ -44,7 +44,11 @@ function weekView(plan: SamplePlan, monday: string, today: string, coach: boolea
         distanceKm: run.totalKm, done: true, runId: run.id, watch: null, detail: null }];
       doneKm += run.totalKm; doneN += 1; plannedN += 1;
     } else if (row) {
-      const s = planSession(row, plan.basis, watchFor(plan, date), past);
+      const planned = planSession(row, plan.basis, watchFor(plan, date), past);
+      // Not feeling 100%, as the server offers it (the same rule as Today's card): a session on the watch's calendar, today or
+      // later, not a race. Only Today's own session stands out, on a back-off day; a session's screen never does.
+      const s = !past && row.type !== 'race' && planned.watch?.state === 'on_watch'
+        ? { ...planned, scheduleId: sampleScheduleId(date), not100: { prominent: false } } : planned;
       sessions = [coach && s.detail && COACH_NOTES[row.type] ? { ...s, detail: { ...s.detail, coachNote: COACH_NOTES[row.type] } } : s];
       plannedN += 1;
       if (past) { doneKm += row.km; doneN += 1; }

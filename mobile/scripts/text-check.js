@@ -11,7 +11,8 @@
 //   - Today (mid-plan, and the day before week 1): the readiness card, the Coach line and the
 //     week strip;
 //   - onboarding's result (the import) and the plan reveal;
-//   - the send toast, the one the Make it easier send ends on.
+//   - the send toast, the one a Swap from a session's screen ends on;
+//   - Not feeling 100% from Today's card (its days off open) and the toast its change ends on.
 //
 // On every screen: no word is broken across lines (a word wider than its box), nothing is
 // clipped or cut to one line with an ellipsis or a line clamp, and nothing ends outside the
@@ -122,15 +123,39 @@ async function toReveal(page, base) {
   await page.waitForSelector(pick('ob-reveal'), { timeout: 20000 });
 }
 
-/** Today, Not feeling 100%, Make it easier, the watch confirm, Confirm and send: the toast the send ends on. */
+/** A session's Swap, a day picked, the new week, the watch confirm, Confirm and send: the toast the send ends on. */
 async function toToast(page, base) {
-  await page.goto(`${base}/today`);
-  await page.waitForSelector(pick('week'), { timeout: 20000 });
-  await tapId(page, 'button-Not feeling 100%');
-  await tapId(page, 'button-Make it easier');
+  await page.goto(`${base}/plan/session/2027-01-27-tempo`);
+  await page.waitForSelector(pick('session'), { timeout: 20000 });
+  await tapId(page, 'button-Swap');
+  await page.waitForSelector(pick('move-sheet'), { timeout: 20000 });
+  // The first day that has a session to trade with (the others are disabled).
+  await page.locator('[data-testid^="button-"][data-testid*=" · "]:not([aria-disabled="true"])').first().dispatchEvent('click', undefined, { timeout: 20000 });
   await tapId(page, 'button-Review watch changes');
   await tapStarting(page, 'button-Confirm and send');
   await page.waitForSelector(pick('send-toast'), { timeout: 30000 });
+}
+
+/** Today, Not feeling 100%: the server's choices for the next session, then the quiet link's days off, 3 picked. */
+async function toNot100(page, base) {
+  await page.goto(`${base}/today`);
+  await page.waitForSelector(pick('week'), { timeout: 20000 });
+  await tapId(page, 'button-Not feeling 100%');
+  await page.waitForSelector(pick('not100-choices'), { timeout: 20000 });
+  await tapId(page, 'not100-more');
+  await tapId(page, 'not100-days-3');
+  await page.waitForSelector(pick('not100-span'), { timeout: 20000 });
+}
+
+/** Today, Not feeling 100%, Lighter run, Change my week: the toast with the watch's words and Undo. */
+async function toNot100Toast(page, base) {
+  await page.goto(`${base}/today`);
+  await page.waitForSelector(pick('week'), { timeout: 20000 });
+  await tapId(page, 'button-Not feeling 100%');
+  await page.waitForSelector(pick('not100-choices'), { timeout: 20000 });
+  await tapId(page, 'not100-lighter');
+  await tapId(page, 'button-Change my week');
+  await page.waitForSelector(pick('not100-toast'), { timeout: 30000 });
 }
 
 /** The Coach on an empty conversation (chips show on an empty thread only): New conversation, then Clear conversation. */
@@ -166,6 +191,8 @@ const CASES = [
   { name: 'Onboarding: the plan reveal', go: toReveal, root: 'ob-reveal', shot: 'ob-reveal' },
   { name: 'Onboarding: week 1 sent', go: toLanded, root: 'ob-landed', shot: 'ob-landed' },
   { name: 'Send toast', go: toToast, root: 'send-toast', shot: 'send-toast' },
+  { name: 'Not feeling 100%, days off', go: toNot100, root: 'not100-sheet', shot: 'not100' },
+  { name: 'Not feeling 100% toast', go: toNot100Toast, root: 'not100-toast', shot: 'not100-toast' },
 ];
 
 (async () => {

@@ -1,0 +1,66 @@
+// The runner's unit (domain/units.ts): the conversions at the edge, the same words as the server's miles_text.
+import { afterEach, describe, expect, it } from '@jest/globals';
+
+import { distance, distanceText, KM_PER_MI, milesText, paceSeconds, perUnit, setUnits, unitName, unitText, unitWord, paceUnit } from './units';
+
+afterEach(() => { setUnits('km'); });
+
+describe('milesText', () => {
+  it.each([
+    ['6.9 km easy', '4.3 mi easy'],
+    ['Long run 24 km', 'Long run 14.9 mi'],
+    ['10.7 of 11.2 km', '6.6 of 7 mi'],
+    ['3 × 2 km at threshold', '3 × 1.2 mi at threshold'],
+    ['20 to 32 km a week', '12.4 to 19.9 mi a week'],
+    ['20 to 32 km/week', '12.4 to 19.9 mi/week'],
+    ['8–10 km', '5–6.2 mi'],
+    ['4:05–4:15 /km', '6:34–6:50 /mi'],
+    ['5:04 /km', '8:09 /mi'],
+    ['5:04 per km', '8:09 per mile'],
+    ['24 s/km', '39 s/mi'],
+    ['12 kilometres', '7.5 miles'],
+    ['Rep pace /km', 'Rep pace /mi'],
+    ['reached 80% of their planned km.', 'reached 80% of their planned miles.'],
+  ])('%s is %s', (km, mi) => { expect(milesText(km)).toBe(mi); });
+
+  it('leaves what is not a km figure alone', () => {
+    for (const t of ['Easy 30 min', '12 km/h', 'Skm',  '5 kmh', 'bpm 140', 'Tuesday']) expect(milesText(t)).toBe(t);
+  });
+
+  it('never touches miles already written (a server answer that was converted)', () => {
+    for (const t of ['8.7 mi', '6:34 /mi', '5 of 6 miles']) expect(milesText(t)).toBe(t);
+  });
+});
+
+describe('the switch', () => {
+  it('is km until told, ignores what it does not know, and says whether it changed', () => {
+    expect(unitName()).toBe('km');
+    expect(setUnits(null)).toBe(false);
+    expect(setUnits('furlongs')).toBe(false);
+    expect(setUnits('km')).toBe(false);
+    expect(setUnits('mi')).toBe(true);
+    expect(unitName()).toBe('mi');
+    expect(setUnits('mi')).toBe(false);
+  });
+
+  it('leaves km exactly as it was', () => {
+    expect(distance(24)).toBe(24);
+    expect(distanceText(24)).toBe('24 km');
+    expect(distanceText(6.5)).toBe('6.5 km');
+    expect(unitText('6.9 km easy 5:04 /km')).toBe('6.9 km easy 5:04 /km');
+    expect(perUnit()).toBe(1);
+    expect(paceSeconds(300)).toBe(300);
+    expect([unitWord(), paceUnit()]).toEqual(['km', '/km']);
+  });
+
+  it('turns every figure for miles', () => {
+    setUnits('mi');
+    expect(distance(24)).toBe(14.9);
+    expect(distanceText(10)).toBe('6.2 mi');
+    expect(distanceText(KM_PER_MI * 5)).toBe('5 mi');
+    expect(unitText('6.9 km easy')).toBe('4.3 mi easy');
+    expect(perUnit()).toBe(KM_PER_MI);
+    expect(Math.round(paceSeconds(300))).toBe(483);
+    expect([unitWord(), paceUnit()]).toEqual(['miles', '/mi']);
+  });
+});

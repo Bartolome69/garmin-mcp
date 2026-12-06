@@ -7,7 +7,7 @@
 // anything changes), then "Ask the coach" (the one primary), "New workout" and "Life happened", the
 // Next week card and "Change this plan" ("Change or remove this plan" when the server can remove it).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, FlatList, Pressable, View } from 'react-native';
+import { Animated, Easing, FlatList, Pressable, View } from 'react-native';
 
 import { addDays } from '../../domain/format';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -19,7 +19,7 @@ import { IconButton } from '../../ui/IconButton';
 import { Mark } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
-import { DayRow } from './DayRow';
+import { DayRow, LIFTED_Z } from './DayRow';
 import type { PlanSession, PlanVM, PlanWeek } from './model';
 import { canMove } from './moves';
 import { NextWeekCard } from './NextWeekCard';
@@ -33,6 +33,8 @@ import type { SlotView } from './weekStore';
 import type { PlanSummary } from './summary';
 import { announce, useReduceMotion } from '../../ui/motion';
 import { compactNote, noteContext } from '../today/coachNote';
+import { unitText } from '../../domain/units';
+import { useUnits } from '../../ui/useUnits';
 
 export type WeekActions = {
   open: (s: PlanSession) => void;
@@ -105,7 +107,11 @@ function WeekPage({ week, today, width, actions, onDragging, offscreen, noteFor 
       {week.days.map((day, i) => {
         const rows = day.sessions.length ? day.sessions : [null];
         return (
-          <View key={day.date} testID={`day-${day.date}`} onLayout={(e) => { layouts.current[day.date] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}>
+          // The day holding the held row is drawn over the days around it while it is dragged: zIndex counts among siblings, so it is
+          // set here on the day, not only on the row inside its Pressable (where it had no siblings). Android orders drawing by zIndex
+          // too; no elevation (it would draw a shadow, and the design has none).
+          <View key={day.date} testID={`day-${day.date}`} onLayout={(e) => { layouts.current[day.date] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}
+            style={lifted && lifted.from === day.date ? { zIndex: LIFTED_Z } : undefined}>
             {rows.map((s, j) => {
               const movable = !!s && canMove(s, today);
               const isLifted = !!s && lifted?.id === s.id;
@@ -167,6 +173,27 @@ export const STATE_WORDS: Partial<Record<SlotView['kind'] | 'loaded' | 'retrying
 
 const ROW = 64;
 const PAGE_MIN = 7 * ROW;
+/** How long the pager takes to grow or shrink to the next week's height. */
+export const PAGER_RESIZE_MS = 220;
+const PAGE_MEASURE = { alignSelf: 'flex-start' } as const;
+
+/**
+ * The pager's height: the week shown's own (measured), animated from one week's to the next's. Null until the first is measured
+ * (the list then sizes itself). Reduce Motion: it changes at once.
+ */
+export function usePagerHeight(target: number | undefined, reduceMotion: boolean): Animated.Value | null {
+  const value = useRef<Animated.Value | null>(null);
+  if (value.current == null && target) value.current = new Animated.Value(target);
+  useEffect(() => {
+    const v = value.current;
+    if (!v || !target) return;
+    if (reduceMotion) { v.setValue(target); return; }
+    const run = Animated.timing(v, { toValue: target, duration: PAGER_RESIZE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false });
+    run.start();
+    return () => run.stop();
+  }, [target, reduceMotion]);
+  return value.current;
+}
 
 /**
  * The page of a week that is not in the window and has no sessions to draw: seven skeleton rows while it loads (never a blank),
@@ -255,8 +282,9 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
   const week = byStart.get(monday) ?? null;
   const last = mondays.length - 1;
 
-  // Reduce Motion: the week changes in place instead of sliding.
+  // Reduce Motion: the week changes in place instead of sliding, and the pager's height jumps instead of animating.
   const reduceMotion = useReduceMotion();
+  const pagerHeight = usePagerHeight(heights[monday], reduceMotion);
   const go = useCallback((to: string) => {
     const i = mondays.indexOf(to);
     if (i < 0) return;
@@ -288,6 +316,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
   if (drawn.current.weeks !== vm.weeks || drawn.current.slots !== slots) drawn.current = { n: drawn.current.n + 1, weeks: vm.weeks, slots };
 
   // The header never waits for the week's sessions: its title and number are the plan model's, the same as Block's.
+  useUnits();
   const head = weekHeading(model, monday, vm.currentWeek, week?.title ?? '');
   const progress = weekProgress(week, model, monday);
   // The second line: the days ("Next week · 30 Nov to 6 Dec"). With no plan object (an older server) the server's own
@@ -295,7 +324,8 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
   const ownLine = !!model && model.source !== 'block';
   const rangeLine = [head.relativeWord, weekRangeWords(monday)].filter(Boolean).join(' · ');
   const secondLine = ownLine || !week ? rangeLine : head.relativeWord ? `${head.relativeWord} · ${week.summary}` : week.summary;
-  const kmLine = ownLine ? progressKmWords(progress) : null;
+  const kmWords = ownLine ? progressKmWords(progress) : null;
+  const kmLine = kmWords ? unitText(kmWords) : null;  // split into a bold figure and the rest below, so it is turned whole, here
   const hardLine = ownLine ? hardWords(progress) : null;
   const share = ownLine ? progressShare(progress) : null;
   // Next week: the card under this week, while the plan has a week after it.
@@ -372,6 +402,8 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
         </View>
       ) : null}
 
+      {/* As tall as the week shown, animating to the next week's height on a swipe: a short week leaves no gap under it. */}
+      <Animated.View testID="week-pager" style={pagerHeight != null ? { height: pagerHeight } : undefined}>
       <FlatList
         ref={list}
         data={mondays}
@@ -395,11 +427,14 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
           const page = w ? <WeekPage week={w} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} noteFor={noteFor} />
             : v!.kind === 'week' ? <WeekPage week={v!.week} today={vm.today} width={width} actions={actions} onDragging={setDrag} offscreen={offscreen} noteFor={noteFor} />
               : <StatePage view={v!} width={width} offscreen={offscreen} past={item < vm.currentWeek} onRetry={() => slots?.retry(item)} />;
-          return <View onLayout={(e) => measured(item, e.nativeEvent.layout.height)}>{page}</View>;
+          // alignSelf flex-start: a horizontal list's cell is a row that stretches its children to the tallest page, so without it
+          // every page measured as tall as the longest week (on the phone; the web build happened to measure each page's own).
+          return <View testID={`week-page-${item}`} style={PAGE_MEASURE} onLayout={(e) => measured(item, e.nativeEvent.layout.height)}>{page}</View>;
         }}
         accessibilityLabel="Weeks"
-        style={heights[monday] ? { height: heights[monday] } : undefined}
+        style={pagerHeight != null ? { flexGrow: 0, height: '100%' } : undefined}
       />
+      </Animated.View>
 
       <View style={{ paddingHorizontal: layout.screenMargin, gap: 16 }}>
         {pending?.kind === 'warn' ? (

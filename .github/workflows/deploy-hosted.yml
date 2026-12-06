@@ -170,6 +170,7 @@ jobs:
       # app reads the answers through a generated file; this fails when it drifts.
       - name: Run analysis
         run: |
+          python tests/race_result_test.py
           python tests/run_detail_test.py
           python scripts/run_detail_fixtures.py --check
 
@@ -201,6 +202,7 @@ jobs:
           node tests/app_run_extra_test.js
           node tests/app_run_strides_test.js
           node tests/app_run_detail_test.js
+          node tests/app_race_test.js
           node tests/app_getplan_test.js
           node tests/app_match_test.js
           node tests/app_pwa_test.js

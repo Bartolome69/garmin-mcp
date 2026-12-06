@@ -2,16 +2,14 @@
 //  - Readiness: what Today's readiness card no longer holds (design brief, N01): Garmin's number in its ring
 //    with the decision's word and how many signals are below usual, the Coach's observation and "Ask why"
 //    (Coach on only), then the signal that was tapped, its 14 nights and how readiness is worked out.
-//  - Not feeling 100%: the other ways to spend the day. The server's recommended action is the sheet's one
-//    primary ("Make it easier" on a back-off day, else "Go as planned"); Swap a day and Rest and recover are rows.
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
-import { Button, MIN_TOUCH } from '../../ui/Button';
+import { Button } from '../../ui/Button';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
 import { coachText } from '../coach/lines';
-import type { Readiness, Signal, TodayOption } from './model';
+import type { Readiness, Signal } from './model';
 import { ReadinessRing } from './ReadinessStrip';
 import { SignalChart } from './SignalChart';
 
@@ -86,52 +84,6 @@ export function ReadinessSheet({ signal, onDone, coach = true, readiness, onAskW
       </View>
       <Text variant="t12" tone="muted">{coach ? SAME_EITHER_WAY : FIXED_RULES}</Text>
       <Button label="Done" onPress={onDone} />
-    </SheetBody>
-  );
-}
-
-/** The sheet's choices: the recommended one first (its primary), then the server's others. */
-export function optionsFor(options: TodayOption[], recommended: Readiness['recommended'] | null): { primary: TodayOption | null; rest: TodayOption[] } {
-  if (!recommended) return { primary: null, rest: options };
-  const primary: TodayOption = recommended.kind === 'easier'
-    ? { kind: 'easier', title: recommended.label, sub: 'An easier session, see the new week first' }
-    : options.find((o) => o.kind === 'as_planned') ?? { kind: 'as_planned', title: recommended.label, sub: '' };
-  return { primary, rest: options.filter((o) => o.kind !== primary.kind) };
-}
-
-export function OptionsSheet({ options, recommended = null, onChoose, onCancel }: {
-  options: TodayOption[];
-  /** The server's recommended action, when something is planned: the sheet's one primary. */
-  recommended?: Readiness['recommended'] | null;
-  onChoose: (o: TodayOption) => void; onCancel: () => void;
-}) {
-  const { colors, derived } = useTheme();
-  const { primary, rest } = optionsFor(options, recommended);
-  return (
-    <SheetBody testID="options-sheet">
-      <Text variant="t20" accessibilityRole="header">Not feeling 100%?</Text>
-      {primary ? (
-        <View style={{ gap: 4 }}>
-          <Button label={primary.title} kind="primary" onPress={() => onChoose(primary)} />
-          {primary.sub ? <Text variant="t12" tone="muted" numeric style={{ textAlign: 'center' }}>{primary.sub}</Text> : null}
-        </View>
-      ) : null}
-      {rest.length ? (
-        <View style={{ backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: 12, overflow: 'hidden' }}>
-          {rest.map((o, i) => (
-            <Pressable key={o.kind} accessibilityRole="button" accessibilityLabel={`${o.title}. ${o.sub}`} testID={`option-${o.kind}`}
-              onPress={() => onChoose(o)}
-              style={({ pressed }) => ({ minHeight: Math.max(56, MIN_TOUCH), paddingHorizontal: 14, paddingVertical: 12,
-                justifyContent: 'center', borderTopWidth: i ? 1 : 0, borderTopColor: colors.line,
-                backgroundColor: pressed ? derived.pressed : 'transparent' })}>
-              <Text variant="t15" weight="semibold">{o.title}</Text>
-              <Text variant="t15" tone="muted" numeric>{o.sub}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-      <Text variant="t12" tone="muted">Any change to the watch is confirmed first.</Text>
-      <Button label="Cancel" onPress={onCancel} />
     </SheetBody>
   );
 }

@@ -22,7 +22,7 @@ import asyncio
 from datetime import date, datetime, timedelta
 from typing import Any, Awaitable, Callable, Mapping, Sequence
 
-from . import analysis, run_view, units
+from . import analysis, race_result, run_view, units
 from . import server as server_mod
 from . import share as share_mod
 from .formatting import drop_empty
@@ -54,6 +54,8 @@ LIKE_WAIT_S = 3
 PARTIAL_MIN_SHARE = 0.4
 # What the run screens call a run that was Garmin's own easy.
 EASY_KINDS = ("easy", "recovery", "long")
+# The seconds Garmin's personal records are given before a race goes without a PB.
+RECORDS_WAIT_S = 3
 
 
 class RunUnavailable(Exception):
@@ -304,6 +306,64 @@ def share_text(name: str, when: str | None, verdict: str | None) -> str:
     return f"{name}, {when}: {verdict}" if when and verdict else f"{name}: {verdict}" if verdict else name
 
 
+# -- a race (Dec 5) -------------------------------------------------------------------------
+
+def plan_races(plan: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The races the person has: the plan's (Garmin's calendar and milestones), with a target the runner told the
+    coach laid over them, and the goal they set in the app's own plan."""
+    races = [dict(r) for r in (plan or {}).get("races") or [] if isinstance(r, Mapping)]
+    try:
+        from . import native, store
+
+        goal = (store.native_plan(native._person()) or {}).get("goal")
+        if isinstance(goal, Mapping) and goal.get("date"):
+            races.append({"name": goal.get("name"), "date": str(goal["date"])[:10], "distance_km": goal.get("km"),
+                          "target": goal.get("target")})
+    except Exception:  # noqa: BLE001 - the plan's races alone, never a failed run screen
+        pass
+    try:
+        from . import coach_memory, native
+
+        # What the runner told the coach (set_race_target, Coach memory) wins over the target the plan was made with.
+        races = (coach_memory.with_targets({"races": races}, coach_memory.targets(native._person())) or {}).get("races") or races
+    except Exception:  # noqa: BLE001 - no coach targets laid over, never a failed run screen
+        pass
+    return races
+
+
+async def personal_best_for(activity_id: int, km: float) -> str | None:
+    """The distance word ("half marathon") when Garmin's personal record for that distance is this very run,
+    else None: a PB is only said when Garmin's record names this activity."""
+    type_id = race_result.record_type_for(km)
+    if type_id is None:
+        return None
+    try:
+        records = await asyncio.wait_for(server_mod._call(lambda c: c.get_personal_record()), RECORDS_WAIT_S)
+    except Exception:  # noqa: BLE001 - no PB said rather than a wrong one
+        return None
+    for record in records if isinstance(records, list) else []:
+        if (isinstance(record, Mapping) and record.get("typeId") == type_id
+                and str(record.get("activityType") or "running") == "running"
+                and str(record.get("activityId") or "") == str(activity_id)):
+            return race_result.pb_label(km)
+    return None
+
+
+def race_name(plan_race: Mapping[str, Any] | None, activity_name: Any) -> str | None:
+    """What to call the race: the plan's name for it, else the run's own name unless the watch made it up."""
+    from . import app as app_mod
+
+    named = str((plan_race or {}).get("name") or "").strip()
+    if named:
+        return app_mod._display(named)
+    own = app_mod._display(activity_name).strip() if activity_name else ""
+    return None if not own or race_result.GENERIC_NAME.fullmatch(own) else own
+
+
+def race_question(name: str | None) -> str:
+    return f"How did my {name or 'race'} go? What should I take from it, and how should I recover?"
+
+
 # -- the run ----------------------------------------------------------------------------
 
 async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, Any]]] | None = None,
@@ -358,6 +418,10 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
     run_day = str((row or {}).get("done_on") or (row or {}).get("date") or (started.date().isoformat() if started else ""))[:10]
     laps_in = [l for l in analysis._laps(laps) if l["metres"] or l["seconds"]]
     ran_km = sum(l["metres"] for l in laps_in) / 1000
+    # A race (Dec 5): Garmin's event type or a race tag, a race in the plan on the day, or a name that says so.
+    how, plan_race = race_result.signals({**(activity or {}), "activityName": (activity or {}).get("activityName")
+                                          or flat.get("activityName")}, run_day, ran_km, plan_races(plan),
+                                         (row or {}).get("type"))
     # A run on the day of a session the plan lists as missed may be part of it.
     missed = missed_session(sessions, activity_id, started.date().isoformat() if started else "") if not row else None
     # The last session like this one, read while this one's workout is: its
@@ -365,7 +429,7 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
     like = asyncio.create_task(last_like(plan, row, activity_id)) if row and row.get("type") in LIKE_NAMES else None
     # And the easy runs of 3 to 7 weeks before, for its easy running against them (Nov 14).
     kind_now = (row or {}).get("type")
-    easy_by_garmin = run_view.garmin_reads_easy(flat)
+    easy_by_garmin = run_view.garmin_reads_easy(flat) and not how
     then = (asyncio.create_task(easy_before(run_day))
             if kind_now in EASY_KINDS or (not row and not missed and easy_by_garmin) else None)
     try:
@@ -384,7 +448,7 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
     details = server_mod.run_brief(activity or {}, laps, recording,
                                    share_mod.plan_context(plan, activity_id, workout), device, miles)
     summary = details.get("summary") or {}
-    kind = (row or {}).get("type") or (partial and missed.get("type")) or summary.get("type")
+    kind = (row or {}).get("type") or (partial and missed.get("type")) or ("race" if how else None) or summary.get("type")
     result = analysis.analyse(workout if (row or partial) else None, laps, kind, recording, story=True)
     if partial and (result.get("alignment") or {}).get("status") == "none":
         # The laps can't be made to line up with that session: this is a run that isn't on the plan.
@@ -422,6 +486,16 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
         name, planned_line = share_mod.miles_text(name), share_mod.miles_text(planned_line)
         if result.get("verdict"):
             result["verdict"] = share_mod.miles_text(result["verdict"])
+    race = None
+    if how:
+        goal_s = race_result.goal_seconds((plan_race or {}).get("target"), ran_km)
+        race = race_result.view(
+            name=race_name(plan_race, (activity or {}).get("activityName") or summary.get("name")), how=how,
+            rows=result.get("splits") or [], total_s=result.get("seconds") or 0, goal_s=goal_s,
+            pb_for=await personal_best_for(activity_id, ran_km), has_hr=bool(result.get("has_hr")))
+        if race:
+            # The flat summary line gives way to the headline; the rest of the card is `race`.
+            result["verdict"] = race["headline"]
     when = None
     if started:
         when = f"{app_mod._short_date(started.date())} · {started.strftime('%H:%M')}"
@@ -436,17 +510,23 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
         "name": name, "planned_line": planned_line, **t, "view": view,
         **{k: v for k, v in result.items() if k != "short"},
         "unit": units.unit(), "pace_unit": "/mi" if miles else "/km",
+        "race": race,
         "compare": line, "easy_trend": trend,
         "partial_of": partial,
         "effect": done, "share_url": share,
-        "share_text": share_text(name, app_mod._short_date(started.date()) if started else None, verdict),
+        # A race's headline already names the race.
+        "share_text": (verdict if race and race["name"] else
+                       share_text(name, app_mod._short_date(started.date()) if started else None, verdict)),
         # The run's own watch, for Garmin's credit by its title (Nov 10).
         "credit": share_mod.attribution(device),
         # Nov 9: an easy session run harder than its target says so here.
         "easy_check": app_mod.easy_check.card(details.get("easy_check")),
         "assistant": app_mod.assistant(),
-        "ask": app_mod._ask_links(f"Use Daash to look at my run {activity_id} ({name}). How did it go against the plan?"),
-        "coach": (app_mod._coach(f"How did my run{app_mod._on_day(run_day)} ({name}) go against the plan?",
+        "ask": app_mod._ask_links(
+            f"Use Daash to look at my race {activity_id} ({race['name'] or name}). How did it go, and how should I recover?"
+            if race else f"Use Daash to look at my run {activity_id} ({name}). How did it go against the plan?"),
+        "coach": (app_mod._coach(race_question(race["name"]) if race
+                                 else f"How did my run{app_mod._on_day(run_day)} ({name}) go against the plan?",
                                  activity_id=activity_id, date=app_mod._day_of(run_day) and run_day) if coach else None),
     })
 

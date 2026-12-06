@@ -196,6 +196,20 @@ function D(km) {
   return Math.round(Number(km) / KM_PER_MI * 10) / 10;
 }
 
+// The phone's own date and time zone, sent with every call so "today" is the runner's day wherever they are
+// (the server uses it within a day of its own clock, else the stored zone). Never anything else about the person.
+function clockHeaders() {
+  const out = {};
+  try {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    out["X-Daash-Today"] = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone) out["X-Daash-Timezone"] = zone;
+  } catch (e) { /* no Intl: the server falls back to the stored zone */ }
+  return out;
+}
+
 async function api(path, options = {}, retry = true) {
   // A session moved here is a moment the app earned its place (pwa-v2).
   if (options.method === "POST" && /^session\/[\d-]+\/move$/.test(path)) {
@@ -216,7 +230,7 @@ async function apiCall(path, options = {}, retry = true) {
   if (pulled) pullFresh = null;
   const res = await fetch(API + path, {
     ...options,
-    headers: { Authorization: `Bearer ${token.access}`, "X-Daash-Layout": desktop() ? "desktop" : "phone",
+    headers: { Authorization: `Bearer ${token.access}`, "X-Daash-Layout": desktop() ? "desktop" : "phone", ...clockHeaders(),
       // Opened from the home screen rather than a browser tab (Nov 10: who keeps it).
       ...(homeScreen() ? { "X-Daash-Home": "1" } : {}),
       // Fetched ahead of a tap: not counted as a screen opened.
@@ -389,7 +403,7 @@ function shapeBar(segments, height = 22, labels = true) {
   return `<div class="stack-tight"><div class="shape" style="height:${height}px" role="img" aria-label="Shape of the session">${bars}</div>${text}</div>`;
 }
 
-function askLink(data, label) {
+function askLink(data, label, coachLabel) {
   const app = data.assistant === "ChatGPT" ? "chatgpt" : "claude";
   const name = data.assistant === "ChatGPT" ? "ChatGPT" : "Claude";
   // No question to ask, no button: an empty link reopens the app on Today.
@@ -399,8 +413,8 @@ function askLink(data, label) {
   if (coachOn(data)) {
     // The Coach pilot: Ask the coach first, and the way to Claude or ChatGPT, unchanged, under it.
     const open = `<a class="ask-open" href="${esc(href)}" target="_blank" rel="noopener"${inApp}>Open in ${name}${ICON.out()}</a>`;
-    return { href, name, coach: true, open, button: coachButton(data.coach),
-      html: `<span class="ask-coach">${coachButton(data.coach)}${open}</span>` };
+    return { href, name, coach: true, open, button: coachButton(data.coach, undefined, coachLabel),
+      html: `<span class="ask-coach">${coachButton(data.coach, undefined, coachLabel)}${open}</span>` };
   }
   return { href, name, html: `<a class="pill red tall" href="${esc(href)}" target="_blank" rel="noopener"${inApp}>${esc(label || `Ask ${name}`)}${ICON.out()}</a>` };
 }
@@ -1424,13 +1438,15 @@ function shareSheet(d, where) {
 
 function analysisView(d, from, panel = false) {
   const back = from === "plan" ? "Plan" : "Today";
-  const ask = askLink(d, `Ask ${d.assistant === "ChatGPT" ? "ChatGPT" : "Claude"} about it`);
+  const ask = d.race ? askLink(d, "Ask about the race", d.race.ask?.label)
+    : askLink(d, `Ask ${d.assistant === "ChatGPT" ? "ChatGPT" : "Claude"} about it`);
   if (panel) return analysisPanel(d, ask);
   const parts = [`<a class="back" href="${backHref(from)}">${ICON.left()}${back}</a>`,
     // Nov 22: a run past its plan leads with what was run; the plan in a muted line under it.
     `<header class="stack-8"><span class="kicker">${esc(d.kicker)}</span><h1 class="title-xl">${esc(d.name)}</h1>${d.planned_line ? `<span class="meta planned-line">${esc(d.planned_line)}</span>` : ""}${credit(d)}</header>`,
     `<p class="verdict">${esc(d.verdict)}</p>`,
     statsRow(d.stats)];
+  if (d.race) parts.push(raceView(d.race));
   const chart = runChart(d.chart, d.colour);
   if (chart && !d.planned_and_run) parts.push(`<section class="stack"><span class="section-title">${esc(d.chart_title || (MILES ? "Mile by mile" : "Km by km"))}</span>${chart}</section>`);
   if (d.planned_and_run) {
@@ -1463,6 +1479,50 @@ function analysisView(d, from, panel = false) {
   }
   parts.push(`<div class="actions2">${d.share_url ? `<a class="pill tall" href="${esc(d.share_url)}" target="_blank" rel="noopener">${ICON.share()}Share this ${d.ride ? "ride" : "run"}</a>` : `<span></span>`}${ask.html}</div>`);
   return parts.join("");
+}
+
+// A race (Dec 5): goal against actual, how it unfolded, the km against the goal pace, and what to do next.
+// Everything is the server's words and numbers (race_result.py); this lays them out. Each part is drawn only
+// when the server sent it: no goal, no "Goal vs actual" and no goal-pace rows, never a placeholder.
+function raceView(r) {
+  if (!r) return "";
+  const out = [];
+  if (r.goal) {
+    const g = r.goal;
+    out.push(`<section class="stack race-goal"><span class="section-title">Goal vs actual</span><div class="card table">
+      <div class="splits-row head"><span></span><span>GOAL</span><span>ACTUAL</span></div>
+      <div class="splits-row"><span class="meta" style="font-size:14px">Time</span><span>${esc(g.goal_time)}</span><span style="font-weight:600">${esc(g.actual_time)}</span></div>
+      <div class="splits-row"><span class="meta" style="font-size:14px">Avg pace</span><span>${esc(g.goal_pace)}</span><span style="font-weight:600">${esc(g.actual_pace)}</span></div>
+      <div class="splits-row race-delta"><span class="meta" style="font-size:14px">Difference</span><span style="grid-column:span 2;font-weight:600${g.beat ? "" : ";color:var(--hard)"}">${esc(g.time_delta)} · ${esc(g.pace_delta)}</span></div>
+      </div></section>`);
+  }
+  if (r.story) {
+    const good = r.story.kind === "negative" || r.story.kind === "even";
+    out.push(`<section class="stack race-story"><span class="section-title">How it unfolded</span><div class="card insights"><div class="insight"><span class="ic" style="background:var(--${good ? "easy" : "muted"})" aria-hidden="true">${good ? "✓" : "•"}</span><span>${esc(r.story.text)}</span></div></div></section>`);
+  }
+  if (r.rows && r.rows.length) {
+    out.push(`<div class="card table race-rows"><button class="splits-toggle" aria-expanded="false" aria-controls="race-rows" id="race-rows-toggle">
+      <span class="strong">${esc(r.rows_label || "Goal pace")}<span style="font-weight:500;color:var(--muted)"> · by ${esc(r.rows_unit || "km")}</span></span>
+      <span class="meta" style="display:flex;align-items:center;gap:6px;font-size:13.5px"><span id="race-rows-word">Show</span>${ICON.down()}</span></button>
+      <div id="race-rows" hidden><div class="splits-row head race-row"><span>${esc((r.rows_unit || "km").toUpperCase())}</span><span>TARGET</span><span>ACTUAL</span><span style="text-align:right">VS</span></div>
+      ${r.rows.map((x) => `<div class="splits-row race-row"><span class="meta" style="font-size:14px">${esc(x.label)}</span><span class="meta">${esc(x.target)}</span><span style="font-weight:600">${esc(x.pace)}</span><span class="${x.ahead === false ? "soft" : ""}" style="text-align:right;font-size:13px">${esc(x.delta)}</span></div>`).join("")}</div></div>`);
+  }
+  if (r.recovery) {
+    out.push(`<section class="stack race-recovery"><span class="section-title">${esc(r.recovery.head)}</span><div class="card insights"><div class="insight"><span class="ic" style="background:var(--muted)" aria-hidden="true">↺</span><span>${esc(r.recovery.text)}</span></div></div></section>`);
+  }
+  return out.join("");
+}
+
+// race_result_viewed, once per view of a race result (a redraw of the same view, or the same race again within a
+// few seconds, is not another): two yes/no answers, never the race, its time or its pace.
+const RACE_SEEN = { id: null, at: 0 };
+function raceViewed(d, seen) {
+  if (!d || !d.race || (seen && seen.done)) return;
+  if (seen) seen.done = true;
+  const now = Date.now();
+  if (RACE_SEEN.id === d.activity_id && now - RACE_SEEN.at < 5000) return;
+  RACE_SEEN.id = d.activity_id; RACE_SEEN.at = now;
+  track("race_result_viewed", { beat_goal: d.race.beat_goal === true, has_goal: d.race.has_goal === true });
 }
 
 // The run's numbers, each with what was planned in small grey under it where the plan set one (Nov 22).
@@ -1659,6 +1719,7 @@ function analysisPanel(d, ask) {
   return `<h2 class="title-xl" style="font-size:32px">${esc(d.name)}</h2>${d.planned_line ? `<span class="meta planned-line">${esc(d.planned_line)}</span>` : ""}${credit(d)}
     <p class="verdict" style="font-size:19px">${esc(d.verdict)}</p>
     ${statsRow(d.stats)}
+    ${d.race ? raceView(d.race) : ""}
     ${runChart(d.chart, d.colour)}
     ${insightsView(d.insights)}${compareView(d.compare)}${trendView(d.easy_trend)}
     <div class="panel-two">${rows ? `<section class="stack-8"><span class="strong">Planned and run</span><div class="card table">${rows}</div>${d.alignment && d.alignment.note ? `<span class="meta align-note">${esc(d.alignment.note)}</span>` : ""}</section>` : ""}
@@ -1682,6 +1743,7 @@ async function showPanel(kind, id, params) {
   holder.hidden = false;
   $("panel-close").onclick = closePanel;
   const sid = params.get("sid");
+  const seen = { done: false };
   const path = kind === "session" ? `session/${id}${sid ? `?schedule_id=${encodeURIComponent(sid)}` : ""}` : `run/${encodeURIComponent(id)}`;
   const draw = (d) => {
     if (kind === "session" && d.done && d.activity_id) { location.replace(`#/run/${d.activity_id}?from=${params.get("from") || "today"}${params.get("week") ? `&week=${encodeURIComponent(params.get("week"))}` : ""}`); return; }
@@ -1689,6 +1751,16 @@ async function showPanel(kind, id, params) {
     $("panel-kicker").textContent = d.kicker || "";
     $("panel-kicker").classList.toggle("red", !!d.today);
     $("panel-body").innerHTML = kind === "run" ? analysisView(d, "today", true) : d.rest ? restView(d, "today").replace(/<a class="back"[^]*?<\/a>/, "") : previewView(d, "today", true);
+    if (kind === "run") {
+      raceViewed(d, seen);
+      const rt = $("race-rows-toggle");
+      if (rt) rt.onclick = () => {
+        const open = rt.getAttribute("aria-expanded") !== "true";
+        rt.setAttribute("aria-expanded", String(open));
+        $("race-rows").hidden = !open;
+        $("race-rows-word").textContent = open ? "Hide" : "Show";
+      };
+    }
     wire($("panel-body"));
   };
   const hit = cache.get(path);
@@ -1720,9 +1792,18 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("pane
 
 async function showRun(id, params) {
   tabs(params.get("from") === "plan" ? "plan" : "today");
+  const seen = { done: false };
   return show(`run/${encodeURIComponent(id)}`, (d) => {
     $("screen").innerHTML = analysisView(d, params.get("from"));
+    raceViewed(d, seen);
     store.set(LOOKED, "1");
+    const rt = $("race-rows-toggle");
+    if (rt) rt.onclick = () => {
+      const open = rt.getAttribute("aria-expanded") !== "true";
+      rt.setAttribute("aria-expanded", String(open));
+      $("race-rows").hidden = !open;
+      $("race-rows-word").textContent = open ? "Hide" : "Show";
+    };
     const t = $("splits-toggle");
     if (t) t.onclick = () => {
       const open = t.getAttribute("aria-expanded") !== "true";
@@ -2046,7 +2127,7 @@ function planDetail(r) {
     // within 15% of the plan, amber beyond it, the same both ways.
     const bits = r.of_line ? [r.of_line, r.done_pace || ""].filter(Boolean)
       : [r.plan_km ? `${D(r.plan_km)} ${U()}` : r.plan_min ? `~${r.plan_min} min` : "",
-        r.done_km ? `${r.done_km} done` : r.done_time ? `${r.done_time} done` : "done", r.done_pace || ""].filter(Boolean);
+        r.done_km ? `${D(r.done_km)} done` : r.done_time ? `${r.done_time} done` : "done", r.done_pace || ""].filter(Boolean);
     const tone = r.out_tone && (r.outcome === "over" || r.outcome === "short") ? ` tone-${esc(r.out_tone)}` : "";
     return `<span class="row-line" title="${esc(label)}"><span class="dot ${esc(r.outcome || "on")}${tone}" aria-hidden="true"></span>
       ${word ? `<span class="out-word ${esc(r.outcome)}${tone}">${esc(word)}</span>` : `<span class="sr-only">${esc(label)}.</span>`}<span class="meta">${esc(bits.join(" · "))}</span></span>
@@ -2883,6 +2964,7 @@ function youView(d) {
       .map((g) => `${g.title === "Account" ? appearanceRow() + pushRow(d) : ""}<section class="stack-8"><span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">${esc(g.title.toUpperCase())}</span>
       <div class="card" style="overflow:hidden">${g.rows.map((r, i) => youRow(r, d, i)).join("")}</div></section>`).join("")}
     ${d.groups.some((g) => g.title === "Account") ? "" : appearanceRow() + pushRow(d)}
+    ${CHAT ? `<section class="stack-8" id="you-knows">${knowsView(null)}</section>` : ""}
     <p class="small" style="text-align:center">Daash 0.1 · <a href="${esc(d.privacy)}" target="_blank" rel="noopener">Privacy</a><br>Daash is independent and not made or endorsed by Garmin.</p>`;
 }
 
@@ -3029,6 +3111,39 @@ async function signOut() {
   signInView("Signed out.");
 }
 
+// What the coach knows (Dec 5), for the Coach pilot's people: the short lines they agreed to keep,
+// from the Coach or from Claude on the connector, each with Forget. The server keeps them.
+// A line may say what it's about (the native app's kinds, Dec 6): shown as a small muted label.
+const KNOWS_EMPTY = "Nothing yet. When you tell the coach something worth keeping, like a goal time or a pace you trust, it asks before saving it here.";
+const KNOWS_KINDS = { goal: "Goal", days: "Training days", injury: "Injuries you mentioned", preferences: "Preferences",
+  travel: "Travel", tone: "Tone", note: "Added by you" };
+function knowsView(lines, failed) {
+  const body = lines && lines.length
+    ? lines.map((l, i) => `<div class="you-row ${i ? "" : "first"}"><span class="grow" style="font-size:15px">${KNOWS_KINDS[l.kind]
+        ? `<span class="meta" style="display:block;font-size:12.5px">${esc(KNOWS_KINDS[l.kind])}</span>` : ""}${esc(l.text)}</span>
+        <button type="button" class="mini-btn" data-forget="${esc(String(l.id))}" aria-label="Forget ${esc(l.text)}">Forget</button></div>`).join("")
+    : `<div class="you-row first"><span class="grow meta" style="font-size:14px;line-height:1.45">${esc(lines ? KNOWS_EMPTY
+        : failed ? "Couldn't load this just now. Open You again to retry." : "Loading what the coach knows.")}</span></div>`;
+  return `<span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">WHAT THE COACH KNOWS</span>
+    <div class="card" style="overflow:hidden">${body}</div>
+    ${lines && lines.length ? `<span class="meta" style="font-size:12.5px;padding-left:2px">The coach reads these before every answer, ahead of Garmin's estimates.</span>` : ""}`;
+}
+async function loadKnows() {
+  const holder = document.getElementById("you-knows");
+  if (!holder) return;
+  const draw = (lines, failed) => {
+    holder.innerHTML = knowsView(lines, failed);
+    holder.querySelectorAll("[data-forget]").forEach((b) => {
+      b.onclick = async () => {
+        b.disabled = true;
+        try { draw((await api(`chat/memory/${b.dataset.forget}`, { method: "DELETE" })).lines); }
+        catch (e) { b.disabled = false; toast(e.message); }
+      };
+    });
+  };
+  try { draw((await api("chat/memory")).lines); } catch { draw(null, true); }
+}
+
 async function showYou() {
   tabs("you");
   base = "you";
@@ -3054,6 +3169,7 @@ async function showYou() {
           return b.dataset.you === "times" ? timesSheet(d) : b.dataset.you === "delete" ? deleteSheet() : signOutSheet();
         };
     });
+    loadKnows();
   }, (e) => failed(e.message, showYou));
 }
 
@@ -4756,7 +4872,7 @@ async function chatReasonSubmit(e) {
 async function chatPost(path, body, retry = true) {
   const res = await fetch(API + path, { method: "POST", body: JSON.stringify(body),
     headers: { Authorization: `Bearer ${token.access}`, "Content-Type": "application/json", Accept: "text/event-stream",
-      "X-Daash-Layout": desktop() ? "desktop" : "phone" } });
+      "X-Daash-Layout": desktop() ? "desktop" : "phone", ...clockHeaders() } });
   if (res.status === 401) {
     if (retry && await refreshed()) return chatPost(path, body, false);
     token.clear();

@@ -5,6 +5,7 @@
 // ever made up. The extras are typed and optional: today's server sends none of them, sample data
 // sends synthetic ones (progress.fixture.json).
 import { addDays, dayDate, finishTime, mmss, parseDate, shortDate } from '../../domain/format';
+import { distance, unitWord } from '../../domain/units';
 import { mondayOf } from '../../data/today';
 import { stripSegments, type StripSegment } from '../plan/blockModel';
 import { trimWeek, type LoadWeek, type PlanVM } from '../plan/model';
@@ -67,7 +68,10 @@ export type PlanWithProgress = PlanVM & { progress?: ProgressExtras | null };
 
 // -- the view model -------------------------------------------------------------------------------------------------
 
-export type Tile = { key: string; label: string; value: string; unit?: string; of?: string; sub: string | null; spoken: string };
+/** One snapshot tile. value, of and unit are in km; where one is a distance or a pace, the figure it comes from rides
+ *  along (km, ofKm, paceKm: km, or seconds per km) so the view can draw it in the runner's unit. */
+export type Tile = { key: string; label: string; value: string; unit?: string; of?: string; sub: string | null; spoken: string;
+  km?: number; ofKm?: number; paceKm?: number };
 
 export type EstimateVM = {
   kind: 'estimate';
@@ -147,7 +151,7 @@ export const NOT_ENOUGH = 'Not enough data yet';
 
 const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const monthOf = (iso: string): string => MONTHS_LONG[parseDate(iso).m - 1];
-const km1 = (n: number): string => (Math.round(n * 10) / 10).toFixed(Number.isInteger(Math.round(n * 10) / 10) ? 0 : 1);
+export const km1 = (n: number): string => (Math.round(n * 10) / 10).toFixed(Number.isInteger(Math.round(n * 10) / 10) ? 0 : 1);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const pct = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(Math.round(n))}%`;
 /** A pace a runner reads: "3:41 /km". */
@@ -313,7 +317,7 @@ function tilesOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: reado
     const doneKm = ran ? ran[0] : sessions.filter((s) => s.done).reduce((a, s) => a + (s.distanceKm ?? 0), 0);
     const planned = m.weekList[m.currentWeek - 1]?.km ?? null;
     if (planned != null) {
-      tiles.push({ key: 'week', label: 'This week', value: km1(doneKm), of: `of ${km1(planned)}`, unit: 'km', sub: 'done of planned',
+      tiles.push({ key: 'week', label: 'This week', value: km1(doneKm), of: `of ${km1(planned)}`, unit: 'km', km: doneKm, ofKm: planned, sub: 'done of planned',
         spoken: `This week, ${km1(doneKm)} of ${km1(planned)} kilometres done of planned` });
     }
     if (sessions.length) {
@@ -325,7 +329,7 @@ function tilesOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: reado
     const mine = dated.filter((r) => mondayOf(r.date) === thisMonday && r.date <= today);
     const kmNow = mine.reduce((a, r) => a + r.totalKm, 0);
     const sub = before && startDay ? `from Garmin · plan starts ${startDay}` : 'from Garmin';
-    tiles.push({ key: 'week', label: 'This week', value: km1(kmNow), unit: 'km', sub, spoken: `This week, ${km1(kmNow)} kilometres, ${sub.replace(' · ', ', ')}` });
+    tiles.push({ key: 'week', label: 'This week', value: km1(kmNow), unit: 'km', km: kmNow, sub, spoken: `This week, ${km1(kmNow)} kilometres, ${sub.replace(' · ', ', ')}` });
     tiles.push({ key: 'sessions', label: 'Runs this week', value: String(mine.length), sub: m ? null : 'no plan yet',
       spoken: `Runs this week, ${mine.length}` });
   }
@@ -337,12 +341,12 @@ function tilesOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: reado
     const when = hasDate(longest) ? shortDate(longest.date) : null;
     const label = inBlock && inBlock.length ? 'Longest run this block' : 'Longest run';
     const sub = inBlock && inBlock.length ? when : ['last 12 weeks', when].filter(Boolean).join(' · ');
-    tiles.push({ key: 'longest', label, value: km1(longest.totalKm), unit: 'km', sub, spoken: `${label}, ${km1(longest.totalKm)} kilometres${when ? `, ${when}` : ''}` });
+    tiles.push({ key: 'longest', label, value: km1(longest.totalKm), unit: 'km', km: longest.totalKm, sub, spoken: `${label}, ${km1(longest.totalKm)} kilometres${when ? `, ${when}` : ''}` });
   }
   const best = extras?.bestSession;
   if (best) {
     const sub = `${best.title} · ${shortDate(best.date)}`;
-    tiles.push({ key: 'best', label: 'Best session this month', value: mmss(best.paceSeconds), unit: '/km', sub,
+    tiles.push({ key: 'best', label: 'Best session this month', value: mmss(best.paceSeconds), unit: '/km', paceKm: best.paceSeconds, sub,
       spoken: `Best session this month, ${mmss(best.paceSeconds)} per kilometre, ${sub.replace(' · ', ', ')}` });
   }
   return tiles;
@@ -425,8 +429,9 @@ export function longHeadline(l: LongFitness): string {
 }
 
 export function longSpoken(l: LongFitness): string {
-  const rows = l.weeks.map((w) => `week ${w.n} ${w.km != null ? `${km1(w.km)} run` : ''}${w.plannedKm != null ? `${w.km != null ? ', ' : ''}${km1(w.plannedKm)} planned` : ''}`.trim());
-  return `Longest run each week against the plan: ${rows.join('; ')}.` + (l.peak ? ` Peak ${range(l.peak.low, l.peak.high)} kilometres in ${l.peak.from === l.peak.to ? 'week' : 'weeks'} ${range(l.peak.from, l.peak.to)}.` : '');
+  const u = (n: number) => km1(distance(n));  // bare figures: in the runner's unit, with the unit said in words
+  const rows = l.weeks.map((w) => `week ${w.n} ${w.km != null ? `${u(w.km)} run` : ''}${w.plannedKm != null ? `${w.km != null ? ', ' : ''}${u(w.plannedKm)} planned` : ''}`.trim());
+  return `Longest run each week against the plan: ${rows.join('; ')}.` + (l.peak ? ` Peak ${range(Math.round(distance(l.peak.low)), Math.round(distance(l.peak.high)))} ${unitWord() === 'km' ? 'kilometres' : 'miles'} in ${l.peak.from === l.peak.to ? 'week' : 'weeks'} ${range(l.peak.from, l.peak.to)}.` : '');
 }
 
 /** "Cardiac drift: +4 bpm on the last long run, falling from +7." (rows newest first) */
@@ -509,8 +514,9 @@ function volumeOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: read
 export const CONSISTENCY = 0.8;
 
 export function volumeSpoken(v: VolumeVM): string {
-  const rows = v.weeks.map((w) => `${shortDate(w.start)} ${km1(w.done)}${w.current ? ' so far' : ''}${w.planned != null ? ` of ${km1(w.planned)} planned` : ''}${w.up ? ', more than 10% up' : ''}`);
-  return `Weekly kilometres, ${plural(v.weeks.length, 'week')}: ${rows.join('; ')}. Average ${v.average} km.${v.consistency ? ` ${v.consistency}` : ''}`;
+  const u = (n: number) => km1(distance(n));  // bare figures: in the runner's unit, with the unit said in words
+  const rows = v.weeks.map((w) => `${shortDate(w.start)} ${u(w.done)}${w.current ? ' so far' : ''}${w.planned != null ? ` of ${u(w.planned)} planned` : ''}${w.up ? ', more than 10% up' : ''}`);
+  return `Weekly ${unitWord() === 'km' ? 'kilometres' : 'miles'}, ${plural(v.weeks.length, 'week')}: ${rows.join('; ')}. Average ${v.average} km.${v.consistency ? ` ${v.consistency}` : ''}`;
 }
 
 /** The x-axis labels a volume chart writes: the first week, then every fourth, and this week ("14 Sep", "12 Oct", …). */

@@ -1,10 +1,11 @@
 // Plan's stack: the tab (its own in-content title "Plan", no native header: design N05),
-// a session's detail, the Move sheet, the workout builder, and the steps that open from them.
+// a session's detail, the Move sheet, Not feeling 100% (the sheet Today's card opens too), the workout builder, and the steps that open from them.
 // Navigation uses the text colour, never brand.
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 
 import { PlanProvider } from '../../../features/plan/PlanProvider';
+import { Not100Scope } from '../../../features/today/Not100Provider';
 import { useTheme } from '../../../theme/ThemeProvider';
 
 // A sheet opened straight from a link sits over the tab's first screen, not on its own.
@@ -14,6 +15,7 @@ export default function PlanLayout() {
   const { colors } = useTheme();
   return (
     <PlanProvider>
+      <Not100Scope>
       <Stack screenOptions={{
         headerShadowVisible: false,
         headerStyle: { backgroundColor: colors.bg },
@@ -36,10 +38,16 @@ export default function PlanLayout() {
           sheetCornerRadius: Platform.OS === 'android' ? 28 : undefined, headerShown: false,
           contentStyle: { backgroundColor: colors.surface },
         }} />
+        <Stack.Screen name="not100" options={{
+          presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: 'fitToContents',
+          sheetCornerRadius: Platform.OS === 'android' ? 28 : undefined, headerShown: false,
+          contentStyle: { backgroundColor: colors.surface },
+        }} />
         <Stack.Screen name="new-week" options={{ title: 'New week', headerBackTitle: 'Plan' }} />
         <Stack.Screen name="builder" options={{ title: 'New workout', headerBackTitle: 'Plan' }} />
         <Stack.Screen name="run/[id]" options={{ title: '', headerBackTitle: 'Plan' }} />
       </Stack>
+      </Not100Scope>
     </PlanProvider>
   );
 }

@@ -18,6 +18,8 @@ import { NOTIFICATION_KINDS, type NotificationKind, type NotificationPrefs } fro
 import { READABLE } from '../../ui/Screen';
 import { SectionLabel } from '../../ui/SectionLabel';
 import { Row, RowsCard } from '../connections/YouView';
+import { distanceText } from '../../domain/units';
+import { useUnits } from '../../ui/useUnits';
 
 export const INDEPENDENT = 'Daash is independent and not endorsed by any watch maker.';
 export const APP_VERSION = `Daash ${Constants.expoConfig?.version ?? ''}`.trim();
@@ -173,6 +175,7 @@ export function HelpView({ actions }: { actions: { trouble: () => void; see: () 
 
 /** Recent runs, newest first; each opens its post-run screen. */
 export function ActivitiesView({ runs, onOpen }: { runs: RunListItem[]; onOpen: (id: string) => void }) {
+  useUnits();
   if (!runs.length) {
     return (
       <Page testID="activities">
@@ -186,12 +189,12 @@ export function ActivitiesView({ runs, onOpen }: { runs: RunListItem[]; onOpen: 
       <ListGroup>
         {runs.map((r) => (
           <Pressable key={r.id} testID={`activity-${r.id}`} accessibilityRole="button" onPress={() => onOpen(r.id)}
-            accessibilityLabel={`${r.typeLabel}, ${r.title}, ${r.when}, ${r.totalKm} km, ${r.duration}`}
+            accessibilityLabel={`${r.typeLabel}, ${r.title}, ${r.when}, ${distanceText(r.totalKm)}, ${r.duration}`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 12, paddingHorizontal: 16 }}>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <TypeTag type={r.type} label={r.typeLabel} size={12} testID={`activity-type-${r.id}`} />
-              <Text variant="t15" weight="semibold">{r.title}</Text>
-              <Text variant="t12" tone="muted" numeric>{`${r.when} · ${r.totalKm} km · ${r.duration}`}</Text>
+              <Text variant="t15" weight="semibold" own>{r.title}</Text>
+              <Text variant="t12" tone="muted" numeric>{`${r.when} · ${distanceText(r.totalKm)} · ${r.duration}`}</Text>
             </View>
             <Icon name="chevronRight" size={16} tone="muted" />
           </Pressable>

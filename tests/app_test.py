@@ -441,6 +441,13 @@ def feeling_rule_checks() -> None:
           and made["workoutName"].startswith("Long run 9.6 km") and training_plan.label_of(made["workoutName"]) == "MAR"
           and made["workoutSegments"][0]["workoutSteps"][0]["targetValueOne"] == long["workoutSegments"][0]["workoutSteps"][0]["targetValueOne"]
           and "Made easier in Daash from workout 9." in made["description"], str(made.get("workoutName")))
+    # Dec 5: a session written in miles ("Easy run 3 mi") shrinks its name's distance too, in miles.
+    in_mi = dict(long, workoutName="Long run 7.5 mi · MAR")
+    made_mi = feeling.lighter_run(in_mi, "Made easier in Daash from workout")
+    check("Lighter run takes a name in miles down with it: 7.5 mi to 6 mi, not left at 7.5 mi",
+          made_mi["workoutName"].startswith("Long run 6 mi") and training_plan.label_of(made_mi["workoutName"]) == "MAR"
+          and feeling.lighter_run(dict(long, workoutName="Easy 40 min · MAR"), "m")["workoutName"].startswith("Easy 40 min"),
+          str(made_mi.get("workoutName")))
     easy = feeling.make_it_easy({"workoutId": 8, "workoutName": "3 x 3 km · MAR"}, 63, ["5:15", "5:40"], "Made easier in Daash from workout")
     check("Make it easy is an easy run of the same time, keeping the plan's code",
           easy["workoutName"].startswith("Easy run 63 min") and training_plan.label_of(easy["workoutName"]) == "MAR"
@@ -1936,6 +1943,83 @@ def get_plan_checks() -> None:
           q.get("active") is False and q.get("done_7d") == 0 and q.get("ahead_14d") == 0, str(q))
 
 
+def units_checks() -> None:
+    """Dec 5 (a runner on miles): every figure a person reads is in their unit. The next-session card's stats said
+    "4.8 km Total" and "Repeat pace /km" under a workout named in miles; the km people's answers stay as they were."""
+    from garmin_mcp import share, units
+
+    email = "miles-runner@example.test"
+    user_token = store.save_user(session_mod.mask_email(email), '{"di_token": "x"}',
+                                 email_hash=store.email_fingerprint(email), email=email)
+    token = secrets.token_urlsafe(32)
+    store.save_oauth_token(token, kind="access", client_id="test", subject=user_token, scopes="",
+                           resource=None, expires_at=int(time.time()) + 3600)
+    client = TestClient(hosted.build_app(), base_url="http://localhost")
+    auth = {"Authorization": f"Bearer {token}"}
+
+    class _Statute:
+        def get(self):
+            return True
+
+    def as_miles(path: str):
+        """The route as a Garmin set to miles answers it: the unit the demo account reports, read by the server."""
+        DEMO.unit_system = "statute_us"
+        try:
+            return client.get(path, headers=auth)
+        finally:
+            DEMO.unit_system = "metric"
+
+    km_today = client.get("/app/api/today", headers=auth)
+    mi_today = as_miles("/app/api/today")
+    km_next, mi_next = km_today.json().get("next") or {}, mi_today.json().get("next") or {}
+    km_stats = {s["l"]: s for s in km_next.get("stats") or []}
+    mi_stats = {s["l"].replace("/mi", "/km"): s for s in mi_next.get("stats") or []}
+    check("a km person's next-session stats are as they were: km total, minutes, a pace per km",
+          km_stats.get("Total", {}).get("u") == "km" and any("/km" in k for k in km_stats), str(km_next.get("stats")))
+    total = mi_stats.get("Total") or {}
+    check("a miles person's Total is in miles with unit mi, one decimal: the km figure over 1.609344",
+          total.get("u") == "mi" and km_stats.get("Total")
+          and float(total["v"]) == round(float(km_stats["Total"]["v"]) / units.KM_PER_MI, 1), f"{total} {km_stats.get('Total')}")
+    check("its Time is unchanged and no stat says km or per km",
+          mi_stats.get("Time") == km_stats.get("Time") and not any("km" in str(v) for s in mi_next["stats"] for v in s.values()),
+          str(mi_next.get("stats")))
+    rep_km = next((s for s in km_next["stats"] if "pace" in s["l"].lower() or "target" in s["l"].lower()), None)
+    rep_mi = next((s for s in mi_next["stats"] if "pace" in s["l"].lower() or "target" in s["l"].lower()), None)
+    check("the repeat pace is the km pace over the mile, both ends of a window, labelled per mile",
+          rep_km and rep_mi and rep_mi["l"].endswith("/mi") and rep_mi["v"] == share.miles_text(rep_km["v"] + " /km").replace(" /mi", ""),
+          f"{rep_km} {rep_mi}")
+    km_labels = [x.get("label") for x in km_next.get("segments") or []]
+    mi_labels = [x.get("label") for x in mi_next.get("segments") or []]
+    check("the shape bar's labels agree with the stats in miles",
+          any(l.endswith(" km") for l in km_labels) and all(l.endswith(" mi") for l in mi_labels if l)
+          and [x["w"] for x in km_next["segments"]] == [x["w"] for x in mi_next["segments"]], f"{km_labels} {mi_labels}")
+    check("the km figure behind it is not rounded away: 3 mi is 4.8 km, which reads 3 mi",
+          round(4.828 / units.KM_PER_MI, 1) == 3.0 and app_routes._in_unit(4.8) == 4.8
+          and f"{app_routes._stats({'km': 4.828}, 'easy', None)[0]['v']}" == "4.8", "")
+    real = app_routes._APP_MILES
+    app_routes._APP_MILES = _Statute()
+    try:
+        check("_stats for 4.8 km on miles is 3 mi, and a strength session has no distance to turn",
+              app_routes._stats({"km": 4.828, "minutes": 25}, "easy", None)[0] == {"v": "3", "u": "mi", "l": "Total"}
+              and app_routes._stats({"minutes": 30}, "strength", None)[0]["u"] == "min", "")
+        asked = app_routes._ask("claude", "Use Daash to look at my 3 x 3 km session. I run about 50 km a week now.")
+    finally:
+        app_routes._APP_MILES = real
+    from urllib.parse import unquote
+    check("the question sent to Claude from the app is in miles for a miles person, as typed otherwise",
+          "31.1 mi a week" in unquote(asked) and " km" not in unquote(asked).replace("3 x 3 km", "")
+          and "50 km a week" in unquote(app_routes._ask("claude", "I run about 50 km a week now.")), unquote(asked))
+    # the week's rows: a done session's distance ("7.8 done") is one the page converts, so it stays km underneath
+    real = app_routes._APP_MILES
+    app_routes._APP_MILES = _Statute()
+    try:
+        row = json.loads(app_routes._json({"done_km": "7.8", "done_pace": "5:34/km", "plan_km": "8"}).body)
+    finally:
+        app_routes._APP_MILES = real
+    check("a done row's distance is still km underneath, for the page's D(), and its pace is per mile",
+          row == {"done_km": "7.8", "done_pace": "8:58 /mi", "plan_km": "8"}, str(row))
+
+
 def main() -> int:
     extra_checks()
     feeling_rule_checks()
@@ -1944,6 +2028,7 @@ def main() -> int:
     strides_checks()
     easier_checks()
     api_checks()
+    units_checks()
     assistant_checks()
     get_plan_checks()
     build_checks()

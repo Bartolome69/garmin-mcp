@@ -1,0 +1,60 @@
+# What the coach knows · android
+# /you/memory
+
+## dark · 100% · Coach on | dark · 200% · Coach on
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "What the coach knows"
+text "The coach reads these before every answer, ahead of Garmin’s estimates. Forget anything; nothing here changes your numbers."
+header "Goal"
+text "Goal: London Marathon · Sun 25 Apr · 3:15"
+button "Forget Goal: London Marathon · Sun 25 Apr · 3:15"
+header "Training days"
+text "Training days: 6 a week · long run Sunday"
+button "Forget Training days: 6 a week · long run Sunday"
+header "Injuries you mentioned"
+text "Injuries you mentioned: Left achilles · 7 Jan"
+button "Forget Injuries you mentioned: Left achilles · 7 Jan"
+header "Preferences"
+text "Preferences: Mornings · km · no treadmill intervals"
+button "Forget Preferences: Mornings · km · no treadmill intervals"
+header "Tone"
+text "Tone: Short answers, numbers first"
+button "Forget Tone: Short answers, numbers first"
+header "From your conversations"
+text "From your conversations: Left calf gets tight after back-to-back hard days"
+button "Forget From your conversations: Left calf gets tight after back-to-back hard days"
+text "6 of 12 lines kept"
+button "Add something to remember"
+button "Clear memory. Plan, runs and conversation stay"
+text "Daash doesn't give medical advice. If you're unwell or hurt, check with a doctor or physio."
+
+## dark · 100% · Coach off | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Training preferences"
+text "Kept with your account. Forget anything; nothing here changes your numbers."
+header "Goal"
+text "Goal: London Marathon · Sun 25 Apr · 3:15"
+button "Forget Goal: London Marathon · Sun 25 Apr · 3:15"
+header "Training days"
+text "Training days: 6 a week · long run Sunday"
+button "Forget Training days: 6 a week · long run Sunday"
+header "Niggles to plan around"
+text "Niggles to plan around: Left achilles · 7 Jan"
+button "Forget Niggles to plan around: Left achilles · 7 Jan"
+header "Preferences"
+text "Preferences: Mornings · km · no treadmill intervals"
+button "Forget Preferences: Mornings · km · no treadmill intervals"
+header "From your conversations"
+text "From your conversations: Left calf gets tight after back-to-back hard days"
+button "Forget From your conversations: Left calf gets tight after back-to-back hard days"
+text "6 of 12 lines kept"
+button "Add a preference"
+text "Daash doesn't give medical advice. If you're unwell or hurt, check with a doctor or physio."

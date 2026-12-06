@@ -7,6 +7,8 @@ import { View } from 'react-native';
 import { G, Line, Polyline, Rect } from 'react-native-svg';
 
 import { mmss } from '../../domain/format';
+import { paceSeconds, perUnit } from '../../domain/units';
+import { useUnits } from '../../ui/useUnits';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AxisText, Bar, ChartFrame, chartTop, Dot, Gridlines, gridSteps } from '../../ui/chart';
 import { Text } from '../../ui/Text';
@@ -36,8 +38,8 @@ export function EasyChart({ e }: { e: EasyFitness }) {
         return (
           <>
             <Gridlines ys={[y(lo), y(hi)]} x0={LEFT} x1={w} />
-            <AxisText x={0} y={y(lo) + 4} anchor="start">{mmss(lo)}</AxisText>
-            <AxisText x={0} y={y(hi) + 4} anchor="start">{mmss(hi)}</AxisText>
+            <AxisText x={0} y={y(lo) + 4} anchor="start">{mmss(paceSeconds(lo))}</AxisText>
+            <AxisText x={0} y={y(hi) + 4} anchor="start">{mmss(paceSeconds(hi))}</AxisText>
             <Polyline points={paces.map((p, i) => `${x(i)},${y(p)}`).join(' ')} fill="none" stroke={colors.text} strokeWidth={2} strokeLinejoin="round" />
             <Dot x={x(last)} y={y(paces[last])} r={5} kind="now" />
             <AxisText x={LEFT} y={H - 4} anchor="start">{shortDate(e.points[0].date)}</AxisText>
@@ -93,8 +95,8 @@ export function QualityChart({ k }: { k: QualityKind }) {
           <>
             <AxisText x={LEFT} y={10} anchor="start">Rep pace /km</AxisText>
             <Gridlines ys={[py(plo), py(phi)]} x0={LEFT} x1={w} />
-            <AxisText x={0} y={py(plo) + 4} anchor="start">{mmss(plo)}</AxisText>
-            <AxisText x={0} y={py(phi) + 4} anchor="start">{mmss(phi)}</AxisText>
+            <AxisText x={0} y={py(plo) + 4} anchor="start">{mmss(paceSeconds(plo))}</AxisText>
+            <AxisText x={0} y={py(phi) + 4} anchor="start">{mmss(paceSeconds(phi))}</AxisText>
             {paces.map((p, i) => <Dot key={`p${i}`} x={x(i)} y={py(p)} r={4} />)}
             <AxisText x={LEFT} y={82} anchor="start">Rep HR bpm</AxisText>
             <Gridlines ys={[hy(hhi), hy(hlo)]} x0={LEFT} x1={w} />
@@ -111,7 +113,9 @@ export function QualityChart({ k }: { k: QualityKind }) {
 }
 
 export function LongChart({ l }: { l: LongFitness }) {
-  const max = Math.max(...l.weeks.map((w) => Math.max(w.km ?? 0, w.plannedKm ?? 0)), l.peak?.high ?? 0, 1);
+  useUnits();
+  const per = perUnit();  // the figures are km underneath; the bars and gridlines read the runner's unit
+  const max = Math.max(...l.weeks.map((w) => Math.max(w.km ?? 0, w.plannedKm ?? 0)), l.peak?.high ?? 0, 1) / per;
   const top = chartTop(max);
   const H = 130, BASE = H - 20, TOP = 18;
   const n = l.weeks.length;
@@ -122,7 +126,8 @@ export function LongChart({ l }: { l: LongFitness }) {
         const slot = (w - 24) / n;
         const bar = Math.max(3, Math.min(14, slot * 0.6));
         const cx = (wn: number) => 24 + (wn - 1) * slot + slot / 2;
-        const y = (km: number) => BASE - (km / top) * (BASE - TOP);
+        const yu = (value: number) => BASE - (value / top) * (BASE - TOP);
+        const y = (km: number) => yu(km / per);
         return (
           <>
             {l.peak ? (
@@ -131,8 +136,8 @@ export function LongChart({ l }: { l: LongFitness }) {
                 <AxisText x={w} y={10} anchor="end">{`peak ${peakKmWords(l.peak)}`}</AxisText>
               </>
             ) : null}
-            <Gridlines ys={gridSteps(max).map(y)} x0={24} x1={w} />
-            {gridSteps(max).map((g) => <AxisText key={g} x={0} y={y(g) + 4} anchor="start">{String(g)}</AxisText>)}
+            <Gridlines ys={gridSteps(max).map(yu)} x0={24} x1={w} />
+            {gridSteps(max).map((g) => <AxisText key={g} x={0} y={yu(g) + 4} anchor="start">{String(g)}</AxisText>)}
             {l.weeks.map((wk) => (
               <G key={wk.n}>
                 {wk.km != null ? <Bar x={cx(wk.n) - bar / 2} y={y(wk.km)} width={bar} height={BASE - y(wk.km)} />

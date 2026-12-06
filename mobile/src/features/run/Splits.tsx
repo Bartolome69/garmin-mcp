@@ -49,7 +49,7 @@ export function Splits({ d, rows }: { d: RunDetail; rows: Split[] }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const table = splitTable(d, rows);
-  const total = d.km != null ? `${d.km} km` : null;
+  const total = d.km != null ? `${d.km} ${d.unit ?? 'km'}` : null;
   const kms = table.items.filter((x) => x.kind === 'split').length;
   const count = `${kms} ${kms === 1 ? 'row' : 'rows'}`;
   return (

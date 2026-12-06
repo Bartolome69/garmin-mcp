@@ -2282,8 +2282,8 @@ def weekly_message(base: str, user_token: str, fingerprint: str, said: dict[str,
     if said is None:
         # Connected, with no plan and no runs: the one note for that (Dec 2).
         return weekly.compose_empty(unsubscribe, into_app)
-    return weekly.compose(said, unsubscribe, oauth.app_for_user(user_token), ask, in_crew=crewed,
-                          into_app=into_app)
+    return _in_their_miles(user_token, *weekly.compose(said, unsubscribe, oauth.app_for_user(user_token), ask,
+                                                       in_crew=crewed, into_app=into_app))  # type: ignore[return-value]
 
 
 def weekly_email_seed() -> None:
@@ -2469,6 +2469,7 @@ def first_run_email(garmin_user_id: str, activities: list[dict], send: Callable[
     subject, text, page_html = weekly.compose_first_run(
         newest, unsubscribe, oauth.app_for_user(link.user_token), ask,
         history=history_url(base, garmin_user_id) if base else None)
+    subject, text, page_html = _in_their_miles(link.user_token, subject, text, page_html)
     try:
         (send or functools.partial(support_mail.send_weekly, kind="lifecycle"))(email, subject, text, page_html, unsubscribe)
     except OSError:
@@ -2685,6 +2686,17 @@ def _in_their_units(owner: str, message: dict[str, Any]) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 - the notification goes out in km rather than not at all
         log.debug("could not read units for a notification", exc_info=True)
     return message
+
+
+def _in_their_miles(user_token: str, *parts: str) -> tuple[str, ...]:
+    """An email's parts (subject, text, html) in miles for a Garmin set to miles (Dec 5); as written otherwise,
+    and as written whenever their units can't be read."""
+    try:
+        if _as_person(user_token, server_mod._in_miles):
+            return tuple(share_mod_text(part) for part in parts)
+    except Exception:  # noqa: BLE001 - the email goes out in km rather than not at all
+        log.debug("could not read units for an email", exc_info=True)
+    return parts
 
 
 def share_mod_text(text: Any) -> Any:
@@ -6226,12 +6238,14 @@ class SessionBinding:
         # The app's screens read "today" on the person's clock too (clock.py);
         # a tool call works its own out, in the server's call_tool.
         zone_token = clock.use(await server_mod._user_zone()) if for_app else None
-        sent_token = None
+        sent_token = sent_zone_token = None
         if for_app:
-            # The phone's own date (X-Daash-Today) is read once here, so the Coach and every screen
-            # work from the same day (chat_pilot, native).
+            # The phone's own date (X-Daash-Today) and time zone (X-Daash-Timezone) are read once here, so the Coach, Not
+            # feeling 100% and every screen work from the same day (clock.person_today). Never logged or counted.
             sent_token = clock.use_sent(next((v.decode("latin-1") for k, v in scope.get("headers", [])
                                               if k.lower() == b"x-daash-today"), None))
+            sent_zone_token = clock.use_sent_zone(next((v.decode("latin-1") for k, v in scope.get("headers", [])
+                                                        if k.lower() == b"x-daash-timezone"), None))
         miles_token = app_routes.use_app_miles(await server_mod._in_miles()) if for_app else None
         agent_token = _REQUEST_AGENT.set(next((v.decode("latin-1") for k, v in scope.get("headers", [])
                                                if k.lower() == b"user-agent"), ""))
@@ -6241,6 +6255,8 @@ class SessionBinding:
             _REQUEST_AGENT.reset(agent_token)
             if miles_token is not None:
                 app_routes.reset_app_miles(miles_token)
+            if sent_zone_token is not None:
+                clock.reset_sent_zone(sent_zone_token)
             if sent_token is not None:
                 clock.reset_sent(sent_token)
             if zone_token is not None:

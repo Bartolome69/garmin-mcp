@@ -13,6 +13,8 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, View, type AccessibilityActionEvent, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import Svg, { G, Line, Path, Rect } from 'react-native-svg';
 
+import { perUnit } from '../../domain/units';
+import { useUnits } from '../../ui/useUnits';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AxisText, Bar, chartTop, CHART_FALLBACK_WIDTH, Dot, Gridlines, gridSteps } from '../../ui/chart';
 import { Text } from '../../ui/Text';
@@ -26,6 +28,8 @@ export type KmChartLayout = {
   /** One per week 1..M: the bar's left edge and width. */
   bars: { n: number; x: number; w: number }[];
   y: (km: number) => number;
+  /** The same height for a figure already in the runner's unit (a gridline's value). */
+  yu: (value: number) => number;
   base: number;
   grid: number[];
   labels: number[];
@@ -40,16 +44,19 @@ export function kmChartLayout(model: PlanModel, weeks: BlockWeek[], width: numbe
   const slot = Math.max(1, (width - x0 - 2) / M);
   const w = Math.max(2, slot * CHART.bar);
   const bars = Array.from({ length: M }, (_, i) => ({ n: i + 1, x: x0 + slot * i + (slot - w) / 2, w }));
-  const max = Math.max(1, ...weeks.flatMap((k) => [k.km ?? 0, k.run ?? 0, k.plannedWas ?? 0]));
+  // Drawn in the runner's unit: the bars are km underneath and the gridlines say 10, 20, 30 of whichever they read.
+  const per = perUnit();
+  const max = Math.max(1, ...weeks.flatMap((k) => [k.km ?? 0, k.run ?? 0, k.plannedWas ?? 0])) / per;
   const top = chartTop(max);
   const base = CHART.flags + CHART.bars;
-  const y = (km: number) => base - (Math.max(0, km) / top) * CHART.bars;
+  const yu = (value: number) => base - (Math.max(0, value) / top) * CHART.bars;
+  const y = (km: number) => yu(km / per);
   const strip = stripSegments(model).map((s) => {
     const sx = x0 + slot * (s.from - 1) + 0.5;
     const sw = Math.max(0, slot * (s.to - s.from + 1) - 1);
     return { key: s.key, label: stripLabel(s.label, sw), spoken: stripSpoken(s), x: sx, w: sw, index: s.index };
   });
-  return { width, slot, x0, bars, y, base, grid: gridSteps(max).filter((v) => v <= top), labels: xLabels(M, slot), strip };
+  return { width, slot, x0, bars, y, yu, base, grid: gridSteps(max).filter((v) => v <= top), labels: xLabels(M, slot), strip };
 }
 
 const flagPath = (x: number, top: number) => `M ${x} ${top} L ${x} ${top + 18} M ${x} ${top} L ${x + 8} ${top} L ${x + 6} ${top + 3} L ${x + 8} ${top + 6} L ${x} ${top + 6}`;
@@ -97,6 +104,7 @@ export function WeeklyKmChart({ model, weeks, flags, selected, onSelect, label, 
   value: string;
   testID?: string;
 }) {
+  useUnits();  // redraws in miles when the server says the runner reads them (the layout reads the unit)
   const { colors, derived } = useTheme();
   const [measured, setMeasured] = useState<number | null>(null);
   const width = measured ?? CHART_FALLBACK_WIDTH;
@@ -125,8 +133,8 @@ export function WeeklyKmChart({ model, weeks, flags, selected, onSelect, label, 
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={onAction}
         style={{ width: '100%', height: CHART_HEIGHT }}>
         <Svg width={width} height={CHART_HEIGHT} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-          <Gridlines ys={L.grid.map(L.y)} x0={L.x0} x1={width - 2} />
-          {L.grid.map((v) => <AxisText key={`g${v}`} x={L.x0 - 4} y={L.y(v) + 4} anchor="end">{`${v}`}</AxisText>)}
+          <Gridlines ys={L.grid.map(L.yu)} x0={L.x0} x1={width - 2} />
+          {L.grid.map((v) => <AxisText key={`g${v}`} x={L.x0 - 4} y={L.yu(v) + 4} anchor="end">{`${v}`}</AxisText>)}
           {now ? <Bar kind="band" x={L.bars[now.n - 1].x - (L.slot - L.bars[now.n - 1].w) / 2} y={CHART.flags - 4} width={L.slot} height={CHART.bars + 4} /> : null}
           {weeks.map((w) => {
             const b = L.bars[w.n - 1];

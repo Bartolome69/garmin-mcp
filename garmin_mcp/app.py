@@ -175,17 +175,28 @@ def _stats(totals: Mapping[str, Any] | None, kind: str | None, workout: Mapping[
         ] if s]
     out = []
     if totals.get("km"):
-        out.append({"v": f"{totals['km']:g}", "u": "km", "l": "Total"})
+        # In the person's own unit (Dec 5): a Garmin set to miles read "4.8 km Total" under "Recovery run 3 mi".
+        out.append({"v": f"{_in_unit(totals['km']):g}", "u": "mi" if _APP_MILES.get() else "km", "l": "Total"})
     if totals.get("minutes"):
         out.append({"v": f"~{totals['minutes']}", "u": "min", "l": "Time"})
     rep = totals.get("rep")
     if rep:
         hard = kind in HARD_TYPES
+        value, label = str(rep["value"]).replace("/km", ""), str(rep["label"])
+        if _APP_MILES.get():
+            # A pace is per km (or a window of two); "4:05-4:15" is "6:34-6:50", and its label says per mile.
+            value = str(share_mod.miles_text(f"{value} /km")).replace(" /mi", "")
+            label = label.replace("/km", "/mi")
         # "Repeat" spelled out: the session screen is where the word first comes up (Nov 13).
-        out.append({"v": str(rep["value"]).replace("/km", ""), "u": "",
-                    "l": rep["label"].replace("Rep pace", "Repeat pace").replace("Rep target", "Repeat target") if hard
-                    else rep["label"].replace("Rep pace", "Pace").replace("Rep target", "Target")})
+        out.append({"v": value, "u": "",
+                    "l": label.replace("Rep pace", "Repeat pace").replace("Rep target", "Repeat target") if hard
+                    else label.replace("Rep pace", "Pace").replace("Rep target", "Target")})
     return out
+
+
+def _in_unit(km: Any) -> float:
+    """A distance in km as the person reads it: one decimal, in miles for a Garmin set to miles (units.py)."""
+    return round(float(km) / (units.KM_PER_MI if _APP_MILES.get() else 1.0), 1)
 
 
 def _step_rows(steps: Any, kind: str | None, indent: int = 0) -> list[dict[str, Any]]:
@@ -226,7 +237,13 @@ def _step_rows(steps: Any, kind: str | None, indent: int = 0) -> list[dict[str, 
     return rows
 
 
+def _in_words(prompt: str) -> str:
+    """A question written in km, in miles for a Garmin set to miles: it goes to Claude or ChatGPT as typed."""
+    return share_mod.miles_text(prompt) if _APP_MILES.get() else prompt
+
+
 def _ask(app: str, prompt: str) -> str:
+    prompt = _in_words(prompt)
     base = "https://claude.ai/new?q=" if app == "claude" else "https://chatgpt.com/?q="
     return base + quote(prompt, safe="")
 
@@ -235,7 +252,7 @@ def _ask_links(prompt: str) -> dict[str, str]:
     # claude_app opens the same new chat in Claude's desktop app, which takes
     # claude://claude.ai/<path> as that page; the app falls back to the web.
     return {"claude": _ask("claude", prompt), "chatgpt": _ask("chatgpt", prompt),
-            "claude_app": "claude://claude.ai/new?q=" + quote(prompt, safe="")}
+            "claude_app": "claude://claude.ai/new?q=" + quote(_in_words(prompt), safe="")}
 
 
 def coach_on() -> bool:
@@ -2127,7 +2144,7 @@ async def _feeling_parts(day: str, schedule_id: int | None):
     if chosen.get("type") == "race":
         raise EditError("Races stay where they are.")
     d = date.fromisoformat(day)
-    if d < clock.today():
+    if d < clock.phone_today():
         raise EditError("That day has passed.")
     totals = training_plan.session_totals(workout, training_plan.easy_speed(plan)) if workout else None
     return plan, chosen, workout, d, totals or {}
@@ -2175,7 +2192,8 @@ def _totals_after(plan: Mapping[str, Any], off: list[Mapping[str, Any]]) -> list
         if not planned:
             continue
         gone = sum(_km_of(s) for s in off if _day_of(s["date"]) - timedelta(days=_day_of(s["date"]).weekday()) == monday)
-        this = monday == clock.today() - timedelta(days=clock.today().weekday())
+        today = clock.phone_today()
+        this = monday == today - timedelta(days=today.weekday())
         out.append({"label": "This week" if this else f"Week of {monday.day} {MONTHS[monday.month - 1]}",
                     "from": round(planned), "to": round(max(0.0, planned - gone))})
     return out
@@ -2186,12 +2204,12 @@ def _race_said(plan: Mapping[str, Any]) -> Mapping[str, Any] | None:
     goal = _goal_race(plan)
     if goal and not any(r.get("date") == goal.get("date") for r in races):
         races.append(goal)
-    return feeling.next_race(races, clock.today())
+    return feeling.next_race(races, clock.phone_today())
 
 
 async def not_100_options(day: str, schedule_id: int | None = None) -> dict[str, Any]:
     """What each choice would do to the session being looked at, said before anything changes."""
-    today = clock.today()
+    today = clock.phone_today()
     plan, chosen, workout, d, totals = await _feeling_parts(day, schedule_id)
     kind = chosen.get("type")
     name = _display(chosen.get("name"))
@@ -2385,7 +2403,7 @@ async def not_100_apply(day: str, schedule_id: int | None, choice: str, days: in
     Half a change is put back if Garmin refuses a step, so a failure leaves
     the week, and the watch, as they were.
     """
-    today = clock.today()
+    today = clock.phone_today()
     plan, chosen, workout, d, totals = await _feeling_parts(day, schedule_id)
     kind = chosen.get("type")
     name = _display(chosen.get("name"))
@@ -2528,9 +2546,11 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
     "push_clicked": {"type": _PUSH_TYPES},
     # Dec 5: the Coach and app baseline. Where the Coach was opened from, as a known word.
     "coach_opened": {"entry": ("today", "plan", "run", "tab")},
+    # Dec 5: the race result card was drawn. Two yes/no answers and nothing the card said: no name, time or pace.
+    "race_result_viewed": {"beat_goal": bool, "has_goal": bool},
 }
 # These two also carry where it came from and the person's language (never anything they wrote).
-PLATFORM_EVENTS = ("app_opened", "coach_opened")
+PLATFORM_EVENTS = ("app_opened", "coach_opened", "race_result_viewed")
 # The screens a view can name: the app's own GET routes.
 APP_SCREENS = {"today", "session", "run", "plan", "crew", "you", "build"}
 

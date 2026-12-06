@@ -81,6 +81,7 @@ export default function SessionScreen() {
           ask: () => router.push({ pathname: '/coach', params: { session: sid, label: `${dayLabel(session.date)} · ${session.title}`, entry: 'plan' } }),
           share: () => router.push({ pathname: '/plan/share', params: { id: sid, where: 'session' } }),
           move: () => router.push({ pathname: '/plan/move', params: { id: sid } }),
+          not100: () => router.push({ pathname: '/plan/not100', params: { id: sid } }),
           swap: () => router.push({ pathname: '/plan/move', params: { id: sid, mode: 'swap' } }),
           skip: () => {
             const p = skipProposal(session);

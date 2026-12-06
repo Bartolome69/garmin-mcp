@@ -52,7 +52,7 @@ async function open(browser, hash, o = {}) {
     Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { controller: null, addEventListener() {},
       register: async () => ({}), ready: Promise.resolve({ pushManager: { getSubscription: async () => null, subscribe: async () => sub } }) } });
   }, o);
-  const posts = [], events = [];
+  const posts = [], events = [], heads = [];
   await ctx.route("**/*", async (r) => {
     const u = new URL(r.request().url());
     if (u.hostname !== "localhost") return r.fulfill({ status: 200, body: "" });
@@ -60,6 +60,7 @@ async function open(browser, hash, o = {}) {
     if (u.pathname === "/app/api/event") { events.push(JSON.parse(r.request().postData() || "{}")); return r.fulfill({ json: { ok: true } }); }
     if (u.pathname.startsWith("/app/api/")) {
       const key = `${method} ${u.pathname.replace("/app/api/", "")}`;
+      heads.push({ key, ...r.request().headers() });
       if (method === "POST") posts.push({ key, body: JSON.parse(r.request().postData() || "{}") });
       if (key === "GET today") return r.fulfill({ json: TODAY_SCREEN });
       if (key === "GET plan") return r.fulfill({ json: WEEK });
@@ -81,7 +82,7 @@ async function open(browser, hash, o = {}) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`http://localhost/app/${o.search || ""}#${hash}`);
   await page.waitForTimeout(900);
-  return { ctx, page, posts, events, errors };
+  return { ctx, page, posts, events, errors, heads };
 }
 const named = (p, n) => p.events.filter((e) => e.name === n).map((e) => e.properties);
 async function planTwice(p) {
@@ -95,6 +96,8 @@ async function planTwice(p) {
     console.log("Android Chrome");
     let p = await open(browser, "/today", { opens: 0 });
     await planTwice(p);
+    const t = p.heads.find((h) => h.key === "GET today") || {};
+    check("each call carries the phone's own date and time zone", /^\d{4}-\d{2}-\d{2}$/.test(t["x-daash-today"] || "") && !!t["x-daash-timezone"], JSON.stringify(t));
     check("never on a first open, however often the plan is seen", !(await p.page.$("#sheet .sheet")));
     check("app_opened, from the web, not the installed app", JSON.stringify(named(p, "app_opened")) === JSON.stringify([{ source: "web", standalone: false }]),
       JSON.stringify(p.events));

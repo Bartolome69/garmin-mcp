@@ -23,6 +23,8 @@ import {
   initial, needsReconnect, paceWords, sinceWords, syncedWords, watchProvider, youSummary, zonesWords,
   type ConnectionsVM, type Provider, type TrainingSettings,
 } from './model';
+import { unitName } from '../../domain/units';
+import { useUnits } from '../../ui/useUnits';
 
 export const WATCH_LINE = 'Workouts go to your watch. Runs, sleep and readiness come back from Garmin.';
 
@@ -147,13 +149,14 @@ function TrustCard({ p, primary, brand, onReconnect }: { p: Provider; primary: b
 
 /** Training as Garmin has it; what the server does not send reads "From Garmin". */
 export function TrainingRows({ training, today }: { training?: TrainingSettings | null; today: string }) {
+  useUnits();
   const t = training ?? {};
   const zones = zonesWords(t.zones);
   const pace = paceWords(t.thresholdPace);
   const updated = t.thresholdUpdated && /^\d{4}-\d{2}-\d{2}$/.test(t.thresholdUpdated) ? t.thresholdUpdated : null;
   return (
     <RowsCard testID="you-training">
-      <Row testID="training-units" title="Units" sub="From Garmin" value={t.units ?? 'km'} />
+      <Row testID="training-units" title="Units" sub="From Garmin" value={unitName() === 'mi' ? 'Miles' : (t.units ?? 'km')} />
       <Row testID="training-week" title="Week starts" value={t.weekStarts ?? 'Monday'} />
       <Row testID="training-zones" title="Heart rate zones" sub={zones} value="From Garmin" />
       {pace
@@ -187,9 +190,9 @@ export function CoachRows({ available, coach, onToggle, onOpen }: {
               sub="Answers questions about your plan and runs. Off hides it everywhere; no number changes." />
           </View>
         ) : null}
-        <Row testID="row-memory" title={coach ? 'Coach memory' : 'Training preferences'}
-          sub={coach ? 'What the coach keeps in mind' : 'What you’ve told Daash'}
-          label={coach ? 'Coach memory. What the coach keeps in mind' : 'Training preferences. What you’ve told Daash'} onPress={onOpen} />
+        <Row testID="row-memory" title={coach ? 'What the coach knows' : 'Training preferences'}
+          sub={coach ? 'Read before every answer' : 'What you’ve told Daash'}
+          label={coach ? 'What the coach knows. Read before every answer' : 'Training preferences. What you’ve told Daash'} onPress={onOpen} />
       </RowsCard>
     </Section>
   );

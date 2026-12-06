@@ -13,7 +13,7 @@ import { failureKind, failureProvider, type FailureKind } from '../../data/resou
 import { useFlags } from '../../flags/FlagsProvider';
 import { CoachUnavailable, type CoachApi, type ReplyFeedback } from './api';
 import { useMemory } from './MemoryProvider';
-import type { MemoryKind } from './memory';
+import { MEMORY_KINDS, type MemoryKind } from './memory';
 import { mergeThread, retain, type CoachMessage, type ContextTag } from './model';
 import { CoachApiContext, defaultCoachApi } from './source';
 import { applyEvent, ERROR_WORDS, type Turn } from './sse';
@@ -45,8 +45,14 @@ export type CoachContext = {
   decline: (id: string) => Promise<void>;
   /** A workout the Coach proposed was sent from the app: settle its card, and tell the server so the thread says so. */
   applied: (id: string) => Promise<void>;
-  /** A thumb on a reply; a thumbs-down may carry the runner's words for what was wrong (sent a second time, same thumb). */
+  /** Save a proposed line or race target (isNoteTool): Daash keeps it, nothing goes to the watch. */
+  keep: (id: string) => Promise<void>;
+  /** A thumb on a reply; a thumbs-down may carry a reason chip and the runner's words for what was wrong (sent a second time, same thumb). */
   feedback: (id: string, value: 'up' | 'down', detail?: ReplyFeedback) => Promise<void>;
+  /** The quiet toast over the conversation ("Thanks. That helps." after a thumbs-down's reasons), until it goes. */
+  toast: string | null;
+  showToast: (words: string) => void;
+  dismissToast: () => void;
   /** Clears the thread once the server has; false (and the thread kept) if it couldn't. */
   clear: () => Promise<boolean>;
   /** A proposal card's staged proposal, so the card can follow it through the watch queue. */
@@ -84,6 +90,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
   const [searching, setSearching] = useState(false);
   const [filter, setFilter] = useState<ContextTag | null>(null);
   const [showEarlier, setShowEarlier] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const local = useRef(0);
   const abort = useRef<AbortController | null>(null);
 
@@ -158,7 +165,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
         turn = r.turn;
         commit(r.thread, false);
         if (e.type === 'start') started = true;
-        if (e.type === 'memory') memory.add((e.kind as MemoryKind) || 'note', e.text, 'chat', e.id).catch(() => {});
+        if (e.type === 'memory') memory.add(MEMORY_KINDS.includes(e.kind as MemoryKind) ? e.kind as MemoryKind : 'note', e.text).catch(() => {});
       }, controller.signal), stopped]);
       // A stream that ended without "done" or "error": what was written stays, marked cut off.
       commit(ref.current.map((m) => (m.id === turn.replyId && m.status === 'streaming'
@@ -214,10 +221,27 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       // An older server answers 404 for this: the card is settled on the phone either way.
       try { await api.decide(id, 'applied'); } catch { /* nothing to undo */ }
     },
+    keep: async (id) => {
+      const before = ref.current;
+      if (!api.keep) return;
+      commit(before.map((m) => (m.id === id ? { ...m, status: 'running' } : m)));
+      try {
+        const answer = await api.keep(id);
+        commit(ref.current.map((m) => (m.id === id ? { ...m, status: answer.status === 'done' ? 'done' : 'failed' } : m)));
+        // The thread's own line about it ("Done, and I checked it") comes with the next load.
+        refresh().catch(() => {});
+      } catch {
+        commit(before);
+      }
+    },
     feedback: async (id, value, detail) => {
+      // Kept on the phone with the thread, so the chosen thumb stays lit after a reload even when the server sends no rating back.
       commit(ref.current.map((m) => (m.id === id ? { ...m, feedback: value } : m)));
       await api.feedback(id, value, detail).catch(() => {});
     },
+    toast,
+    showToast: (words) => setToast(words),
+    dismissToast: () => setToast(null),
     clear: async () => {
       // Clear conversation: the thread goes once the server's has (else the next load brings it back);
       // memory and the plan stay.
@@ -235,7 +259,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       commit(ref.current.map((m) => (m.id === messageId ? { ...m, proposalId } : m)));
     },
     searching, setSearching, query, setQuery, filter, setFilter, showEarlier, setShowEarlier,
-  }), [messages, starters, loaded, failure, provider, error, streaming, context, refresh, send, commit, api, searching, query, filter, showEarlier]);
+  }), [messages, starters, loaded, failure, provider, error, streaming, context, refresh, send, commit, api, searching, query, filter, showEarlier, toast]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

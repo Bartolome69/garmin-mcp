@@ -29,8 +29,11 @@ export const XL_FONT_SCALE = 1.5;
 export type TodayActions = {
   /** A readiness column: the readiness sheet on that signal. */
   signal: (key: SignalKey) => void;
-  /** Not feeling 100%: the other ways to spend the day (Make it easier, Swap a day, Rest and recover). */
+  /** Not feeling 100% (when the server offers it): the server's choices for the next session, in a sheet. */
   options: () => void;
+  /** A Not feeling 100% change Garmin refused: send it again, or stop saying so. */
+  retryNot100?: () => void;
+  dismissNot100?: () => void;
   /** The Readiness column: the sheet on the signal that is lowest (the ring, the reasons, how it works). */
   how: () => void;
   openSession: () => void;
@@ -51,7 +54,7 @@ export type TodayActions = {
 
 // Memoised: the screen keeps its props the same while nothing Today shows changed (a watch-queue
 // tick for another day's session, a refresh that brought the same day), so it doesn't redraw.
-export const TodayView = memo(function TodayView({ vm, coach = false, note = null, brand, fontScale, fresh, refreshing, error, actions, failure = null, provider = null, topInset = 0, bottomInset = 0, os = Platform.OS }: {
+export const TodayView = memo(function TodayView({ vm, coach = false, note = null, brand, fontScale, fresh, refreshing, error, actions, failure = null, provider = null, not100Failed = null, topInset = 0, bottomInset = 0, os = Platform.OS }: {
   vm: TodayVM;
   /** The Coach switch: with it on, the coach card (today's note and "Ask the coach"); off, nothing of the Coach's. */
   coach?: boolean;
@@ -68,6 +71,8 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
   failure?: FailureKind | null;
   /** With failure 'reconnect': the provider the server named. */
   provider?: string | null;
+  /** A Not feeling 100% change for the next session that Garmin refused (nothing changed): its card says so. */
+  not100Failed?: { label: string } | null;
   /** Android draws no app bar over Today: the status bar's height, so the header starts under it. */
   topInset?: number;
   /** Android: the gesture bar's height, so the last card clears it. */
@@ -104,7 +109,8 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
       {vm.session ? (
         <SessionCard session={vm.session} today={vm.date} brand={brand} stack={xl} onOpen={actions.openSession}
           onShare={actions.share && vm.session.date >= vm.date ? actions.share : undefined}
-          onOptions={actions.options} onMove={actions.move} />
+          onOptions={vm.session.not100 ? actions.options : undefined} prominent={!!vm.session.not100?.prominent}
+          failed={not100Failed} onRetry={actions.retryNot100} onDismissFailed={actions.dismissNot100} onMove={actions.move} />
       ) : null}
       {vm.planStart ? <PlanStartCard start={vm.planStart} planned={!!vm.session} onFill={() => actions.fillWeek?.()} />
         : vm.session ? null

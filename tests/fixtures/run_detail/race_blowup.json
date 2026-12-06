@@ -1,0 +1,180 @@
+{
+ "_about": "Synthetic: a 10 km race named Park 10k race, no tag, no plan, no goal: the second half about 8 percent slower than the first.",
+ "world": "race_blowup",
+ "now": "2026-12-05T18:00:00+00:00",
+ "run": 7002,
+ "workouts": {},
+ "calendar": [],
+ "activities": [
+  {
+   "activityId": 7002,
+   "activityName": "Park 10k race",
+   "activityType": {
+    "typeKey": "running"
+   },
+   "startTimeLocal": "2026-12-05 09:00:00",
+   "distance": 10000.0,
+   "duration": 2597.0,
+   "movingDuration": 2593.0,
+   "averageHR": 173,
+   "maxHR": 187,
+   "trainingEffectLabel": "TEMPO",
+   "laps": [
+    {
+     "lapIndex": 1,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 250.0,
+     "movingDuration": 250.0,
+     "averageHR": 165,
+     "maxHR": 169
+    },
+    {
+     "lapIndex": 2,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 249.0,
+     "movingDuration": 249.0,
+     "averageHR": 167,
+     "maxHR": 171
+    },
+    {
+     "lapIndex": 3,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 250.0,
+     "movingDuration": 250.0,
+     "averageHR": 169,
+     "maxHR": 173
+    },
+    {
+     "lapIndex": 4,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 251.0,
+     "movingDuration": 251.0,
+     "averageHR": 170,
+     "maxHR": 174
+    },
+    {
+     "lapIndex": 5,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 250.0,
+     "movingDuration": 250.0,
+     "averageHR": 172,
+     "maxHR": 176
+    },
+    {
+     "lapIndex": 6,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 262.0,
+     "movingDuration": 262.0,
+     "averageHR": 174,
+     "maxHR": 178
+    },
+    {
+     "lapIndex": 7,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 268.0,
+     "movingDuration": 268.0,
+     "averageHR": 176,
+     "maxHR": 180
+    },
+    {
+     "lapIndex": 8,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 270.0,
+     "movingDuration": 270.0,
+     "averageHR": 177,
+     "maxHR": 181
+    },
+    {
+     "lapIndex": 9,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 272.0,
+     "movingDuration": 272.0,
+     "averageHR": 179,
+     "maxHR": 183
+    },
+    {
+     "lapIndex": 10,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 275.0,
+     "movingDuration": 275.0,
+     "averageHR": 181,
+     "maxHR": 185
+    }
+   ],
+   "recording": {
+    "segments": [
+     [
+      1000,
+      250,
+      163,
+      167
+     ],
+     [
+      1000,
+      249,
+      165,
+      169
+     ],
+     [
+      1000,
+      250,
+      167,
+      171
+     ],
+     [
+      1000,
+      251,
+      168,
+      172
+     ],
+     [
+      1000,
+      250,
+      170,
+      174
+     ],
+     [
+      1000,
+      262,
+      172,
+      176
+     ],
+     [
+      1000,
+      268,
+      174,
+      178
+     ],
+     [
+      1000,
+      270,
+      175,
+      179
+     ],
+     [
+      1000,
+      272,
+      177,
+      181
+     ],
+     [
+      1000,
+      275,
+      179,
+      183
+     ]
+    ]
+   }
+  }
+ ]
+}

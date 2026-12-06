@@ -56,6 +56,13 @@ export type TodaySession = {
   /** Typed placeholders: the session's distance and time, for the card's two numbers (hidden when absent; meta is never parsed). */
   km?: number | null;
   minutes?: number | null;
+  /** The Garmin calendar's id for it, which Not feeling 100%'s routes take (sent with not100). */
+  scheduleId?: number | null;
+  /**
+   * Not feeling 100%, when the server offers it (today's or a later session, on Garmin, not run, not a race): the card's
+   * button and its sheet (not100.ts). prominent: it stands out, on a back-off day. Absent: no button.
+   */
+  not100?: { prominent: boolean } | null;
 };
 
 /**
@@ -84,8 +91,6 @@ export type WeekDay = {
   runId?: string | null;
 };
 
-export type TodayOption = { kind: 'as_planned' | 'easier' | 'swap' | 'rest'; title: string; sub: string };
-
 export type TodayVM = {
   date: string;
   kicker: string[];              // phrases: ["Fri 27 Nov", "Week 4 of 21"]; wrapped only between them
@@ -95,7 +100,6 @@ export type TodayVM = {
   week: { doneKm: number; plannedKm: number; activeWeeks: number; days: WeekDay[];
     /** Typed placeholder: one line about the week's shape, under the strip (hidden when absent). */
     summary?: string | null };
-  options: TodayOption[];
   /** Typed placeholder: a run recorded today (the Done today card). */
   done?: DoneToday | null;
   /** Typed placeholder: the watch's name, under the title (hidden when unknown, never invented). */

@@ -18,6 +18,7 @@ import type { Pending } from './PlanProvider';
 import { memoryStore } from '../watch/store';
 import { FakeGarmin } from '../watch/transport';
 import { WatchProvider } from '../watch/WatchProvider';
+import { setUnits } from '../../domain/units';
 
 const os = Platform.OS;
 const actions = (): PlanActions => ({
@@ -83,6 +84,16 @@ describe.each(['dark'] as const)(`Plan · Week on ${os}, %s`, (scheme) => {
     for (const d of WEEK4.days) expect(page.getByTestId(`row-${d.sessions[0].id}`)).toBeTruthy();
     expect(page.getByText('3 × 2 km at threshold')).toBeTruthy();
     expect(page.getByText('Tempo · 10 km · 4:23–4:28 /km')).toBeTruthy();
+  });
+
+  it('a runner on miles reads the week\'s progress in miles (the bold figure and the rest turned together), and the rows in miles', async () => {
+    setUnits('mi');
+    try {
+      await draw(PERSONA_PLAN, {});
+      expect(screen.getByTestId('week-km')).toHaveTextContent(/^[\d.]+ of [\d.]+ mi$/);
+      expect(screen.getByTestId('week-progress').props.accessibilityLabel).toMatch(/ mi, \d of \d hard$/);
+      expect(within(screen.getByTestId('week-2026-11-23')).getByText('Tempo · 6.2 mi · 7:03–7:11 /mi')).toBeTruthy();
+    } finally { setUnits('km'); }
   });
 
   it('status icons are distinct shapes with words: Done, On your watch', async () => {
