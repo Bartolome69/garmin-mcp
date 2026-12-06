@@ -313,15 +313,20 @@ def plan_races(plan: Mapping[str, Any]) -> list[dict[str, Any]]:
     coach laid over them, and the goal they set in the app's own plan."""
     races = [dict(r) for r in (plan or {}).get("races") or [] if isinstance(r, Mapping)]
     try:
-        from . import coach_memory, native, store
+        from . import native, store
 
         goal = (store.native_plan(native._person()) or {}).get("goal")
         if isinstance(goal, Mapping) and goal.get("date"):
             races.append({"name": goal.get("name"), "date": str(goal["date"])[:10], "distance_km": goal.get("km"),
                           "target": goal.get("target")})
+    except Exception:  # noqa: BLE001 - the plan's races alone, never a failed run screen
+        pass
+    try:
+        from . import coach_memory, native
+
         # What the runner told the coach (set_race_target, Coach memory) wins over the target the plan was made with.
         races = (coach_memory.with_targets({"races": races}, coach_memory.targets(native._person())) or {}).get("races") or races
-    except Exception:  # noqa: BLE001 - the plan's races alone, never a failed run screen
+    except Exception:  # noqa: BLE001 - no coach targets laid over, never a failed run screen
         pass
     return races
 
