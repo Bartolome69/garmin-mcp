@@ -4659,8 +4659,11 @@ async function showChat() {
   }
 }
 
+// A reply's words as drawn: bold pairs as bold, a list line with a bullet, no heading marks, never a stray "**"
+// (the native app does the same in features/coach/words.ts).
 function chatText(t) {
-  return esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").split(/\n{2,}/)
+  return esc(t).replace(/^[ \t]*#{1,6}[ \t]+/gm, "").replace(/^[ \t]*[-*][ \t]+/gm, "• ")
+    .replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>").replace(/\*\*/g, "").split(/\n{2,}/)
     .map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 }
 
@@ -4711,7 +4714,7 @@ function drawChat() {
   document.body.dataset.screen = "chat";
   const typing = document.activeElement && document.activeElement.id === "chat-input";
   $("screen").innerHTML = `<div class="chat-wrap">
-    <header class="section-head" style="align-items:center"><div class="stack-tight"><span class="kicker">Your training, in plain words</span><h1 class="headline">Coach</h1></div>
+    <header class="section-head" style="align-items:center"><h1 class="headline">Coach</h1>
       <button type="button" class="pill" id="chat-new" style="height:36px;font-size:13.5px" ${CS.busy ? "disabled" : ""}>New conversation</button></header>
     <div class="chat-log" id="chat-log">${chatLog()}</div>
     <form class="chat-bar" id="chat-form" autocomplete="off"><div class="chat-bar-in">

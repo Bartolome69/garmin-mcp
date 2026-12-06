@@ -7,7 +7,6 @@ sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
-text "Your training, in plain words"
 header "Coach"
 button "New conversation"
 button "Conversation options"

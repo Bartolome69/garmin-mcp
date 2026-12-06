@@ -69,11 +69,12 @@ function problemsIn() {
   const box = (id) => { const el = Array.from(root.querySelectorAll(`[data-testid="${id}"]`)).filter(visible).pop(); return el && el.getBoundingClientRect(); };
   const overlap = (a, b) => a && b && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
   const title = Array.from(root.querySelectorAll('[role="heading"]')).filter(visible).find((el) => el.textContent.trim() === 'Coach');
-  const pilot = box('coach-pilot'), pill = box('coach-new'), more = box('coach-more');
-  if (!title || !pilot || !pill || !more) problems.push('the header is missing a part');
+  const pill = box('coach-new'), more = box('coach-more');
+  if (!title || !pill || !more) problems.push('the header is missing a part');
+  if (box('coach-pilot')) problems.push('a label sits over the title: the header is "Coach" alone');
   else {
     const t = title.getBoundingClientRect();
-    for (const [name, b] of [['the pilot label', pilot], ['the title', t]]) {
+    for (const [name, b] of [['the title', t]]) {
       if (overlap(b, pill)) problems.push(`"New conversation" sits on ${name}`);
       if (overlap(b, more)) problems.push(`More sits on ${name}`);
     }

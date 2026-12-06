@@ -48,29 +48,6 @@ exports[`The Coach on ios, dark one thread: older days collapsed, today with its
         }
       >
         <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 1,
-                "lineHeight": 16,
-                "textTransform": "uppercase",
-              },
-              {
-                "color": "#9A9892",
-              },
-              false,
-              false,
-              undefined,
-            ]
-          }
-          testID="coach-pilot"
-        >
-          Your training, in plain words
-        </Text>
-        <Text
           accessibilityRole="header"
           maxFontSizeMultiplier={2}
           style={
