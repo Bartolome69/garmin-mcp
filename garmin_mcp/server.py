@@ -4453,7 +4453,9 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         for wid in wanted
     ])
     for wid, detail in zip(wanted, details):
-        if isinstance(detail, GarminError):
+        # A sign-in or connection failure is the whole answer's failure. A workout Garmin says is gone
+        # (a calendar entry left behind when its workout was deleted) is one session without its detail.
+        if isinstance(detail, GarminError) and not isinstance(detail, GarminNotFound):
             raise detail
         if isinstance(detail, Exception):
             continue

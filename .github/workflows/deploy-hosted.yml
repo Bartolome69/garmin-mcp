@@ -159,6 +159,11 @@ jobs:
       - name: User languages
         run: python tests/user_language_test.py
 
+      # A calendar entry left pointing at a deleted workout (Garmin answers 404 for it) must not fail
+      # the whole plan read behind Today and Plan; a connection failure on the same lookup still does.
+      - name: Plan with a deleted workout
+        run: python tests/plan_missing_workout_test.py
+
       # The sign-in pages in Korean (garmin_mcp/i18n.py): which language a request gets, every
       # sentence has a Korean version with the same links, none left in English, English unchanged.
       - name: Sign-in languages
