@@ -657,7 +657,8 @@ def build_workout(
     sport_key = str(sport or "running").strip().lower()
     if sport_key not in SPORTS:
         raise WorkoutError(
-            f"Unknown sport {sport!r}. Use one of: {', '.join(sorted(SPORTS))}."
+            f"Unknown sport {sport!r}. Use one of: {', '.join(sorted(SPORTS))}; in a plan also strength "
+            f"(with exercises) and {', '.join(sorted(TIMED_SPORTS))} (with minutes)."
         )
 
     model_cls, default_pace = SPORTS[sport_key]
@@ -695,6 +696,92 @@ def build_workout(
     where = f", {pool:g} m pool" if pool is not None else ""
     summary = "\n".join([f"{name} ({sport_key}{where}, about {total})", *builder.lines])
     return workout, summary, estimated
+
+
+# --------------------------------------------------------------------------
+# Timed sessions: Pilates, yoga, mobility, cardio, HIIT (Dec 6)
+# --------------------------------------------------------------------------
+#
+# A class or a mat session has no distance, pace or exercise list: it is a kind and a length.
+# A plan with one in it could not be created at all ("Unknown sport 'pilates'"), so a glute
+# strength block with Pilates twice a week came back as prose with no card. Each is one timed
+# step under Garmin's own sport type for it (the ids are garminconnect's SportType).
+
+TIMED_SPORTS: dict[str, tuple[int, str]] = {
+    "pilates": (int(gw.SportType.PILATES), "pilates"),
+    "yoga": (int(gw.SportType.YOGA), "yoga"),
+    "mobility": (int(gw.SportType.MOBILITY), "mobility"),
+    "cardio": (int(gw.SportType.CARDIO_TRAINING), "cardio_training"),
+    "hiit": (int(gw.SportType.HIIT), "hiit"),
+}
+TIMED_DEFAULT_MINUTES = 30
+TIMED_MIN_MINUTES, TIMED_MAX_MINUTES = 5, 240
+
+
+def timed_minutes(raw: Mapping[str, Any]) -> float:
+    """How long a timed session is, in minutes, from the spellings chats use; 30 when it doesn't say."""
+    for key in (*MINUTES_KEYS, "duration", "length", "time"):
+        value = raw.get(key)
+        if value in (None, ""):
+            continue
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value)
+        text = str(value).strip().lower()
+        clock = _clock_seconds(text)
+        if clock:
+            return clock / 60
+        found = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:min|mins|minutes|m)?", text)
+        if found:
+            return float(found.group(1))
+        raise WorkoutError(f"Could not read {value!r} as a length. Use minutes, e.g. \"minutes\": 30.")
+    seconds = raw.get("duration_seconds")
+    if isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and seconds > 0:
+        return float(seconds) / 60
+    # Steps given anyway: their timed ones, added up.
+    total = 0.0
+    for step in raw.get("steps") or []:
+        if isinstance(step, Mapping):
+            try:
+                total += timed_minutes({k: v for k, v in step.items() if k != "steps"}) if any(
+                    step.get(k) not in (None, "") for k in (*MINUTES_KEYS, "duration", "duration_seconds")) else 0.0
+            except WorkoutError:
+                continue
+    return total or float(TIMED_DEFAULT_MINUTES)
+
+
+def build_timed_workout(name: str, sport: str, minutes: float, description: str | None = None) -> tuple[Any, str, int]:
+    """A Pilates, yoga, mobility, cardio or HIIT session of a set length: (workout, summary, seconds)."""
+    if not name or not str(name).strip():
+        raise WorkoutError("The workout needs a name.")
+    key = str(sport or "").strip().lower()
+    if key not in TIMED_SPORTS:
+        raise WorkoutError(f"Unknown sport {sport!r}. Use one of: {', '.join(sorted(TIMED_SPORTS))}.")
+    try:
+        minutes = float(minutes)
+    except (TypeError, ValueError) as exc:
+        raise WorkoutError("A session's length is a number of minutes, e.g. 30.") from exc
+    if not TIMED_MIN_MINUTES <= minutes <= TIMED_MAX_MINUTES:
+        raise WorkoutError(f"A {minutes:g} minute session is outside {TIMED_MIN_MINUTES} to {TIMED_MAX_MINUTES} minutes.")
+    seconds = int(round(minutes * 60))
+    sport_id, sport_key = TIMED_SPORTS[key]
+    sport_type = {"sportTypeId": sport_id, "sportTypeKey": sport_key}
+    step = gw.ExecutableStep(
+        stepOrder=1,
+        stepType={"stepTypeId": gw.StepType.INTERVAL, "stepTypeKey": "interval", "displayOrder": 3},
+        endCondition={"conditionTypeId": gw.ConditionType.TIME, "conditionTypeKey": "time",
+                      "displayOrder": 2, "displayable": True},
+        endConditionValue=float(seconds),
+        targetType={"workoutTargetTypeId": gw.TargetType.NO_TARGET, "workoutTargetTypeKey": "no.target",
+                    "displayOrder": 1},
+    )
+    workout = gw.BaseWorkout(
+        workoutName=language.clip(name, language.NAME_MAX),
+        sportType=sport_type,
+        description=description,
+        estimatedDurationInSecs=seconds,
+        workoutSegments=[gw.WorkoutSegment(segmentOrder=1, sportType=sport_type, workoutSteps=[step])],
+    )
+    return workout, f"{name} ({key}, {minutes:g} min)", seconds
 
 
 # --------------------------------------------------------------------------

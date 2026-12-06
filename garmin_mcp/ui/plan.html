@@ -1076,7 +1076,9 @@
     // Easy always, then the rest in order of effort as they appear; an easy
     // ride or a plain run is easy, and an old sub is threshold.
     if (present.sub || present.intervals) present.threshold = true;
-    var legend = ["easy", "threshold", "race", "long", "strength", "swim"].filter(function (k) { return k === "easy" || present[k]; });
+    // Dec 6: a plan with no running or riding in it (gym days, Pilates) has no Easy to show.
+    var endurance = ["easy", "run", "ride", "threshold", "race", "long", "swim"].some(function (k) { return present[k]; });
+    var legend = ["easy", "threshold", "race", "long", "strength", "swim"].filter(function (k) { return k === "easy" ? (endurance || !present.strength) : present[k]; });
     return el("div", { class: "pane chart" + (scroll ? " long" : "") }, [
       el("div", { class: "stats" }, [
         el("span", {}, [el("strong", { text: stats.lead }), " " + stats.left]),

@@ -123,6 +123,38 @@ _INSTRUCTIONS = (
 )
 
 
+# Dec 6, from a live test in ChatGPT: the chat knew of no app, a plan with gym days and Pilates
+# came back as text with no card, and a plan for someone with sciatica who was breastfeeding
+# opened with no word of caution. Said to every account, on either route.
+APP_ADDRESS = "https://daash.run/app"
+APP_INSTALL = (
+    "on an iPhone open it in Safari, tap Share, then Add to Home Screen; on Android open it in Chrome, "
+    "tap the menu, then Add to Home screen (or Install app)"
+)
+_APP_GUIDE = (
+    " Daash has its own app: a web app at " + APP_ADDRESS + " with Today, Plan, Coach and each run in "
+    "detail, which installs to the home screen (" + APP_INSTALL + "). Native iPhone and Android apps are "
+    "coming. Asked whether Daash has an app, say yes, give that address and how to add it to the home "
+    "screen; get_connection_status answers with a link that opens it signed in. When an answer carries a "
+    "link into the app (app.url, app_url), give that one, not daash.run."
+)
+_PLAN_GUIDE = (
+    " A plan need not be running. Strength, Pilates, yoga, mobility, cardio and HIIT sessions go in "
+    "create_plan too (exercises for strength; a sport and minutes for the rest), and it answers with the "
+    "same plan card. Asked for a plan of any kind, agree it with the user, then call create_plan so they "
+    "get the card: never leave a plan as text alone. If create_plan answers with an error, fix what it "
+    "names and call it again."
+)
+_HEALTH_GUIDE = (
+    " If the user mentions an injury, pain, sciatica, a back problem, pregnancy, being postpartum or "
+    "breastfeeding, a medical condition or medication: still help, gently. Open with one short line "
+    "suggesting they check with a GP or physio before starting, keep the plan conservative (low "
+    "intensity and load, slow progression, nothing that provokes symptoms), and say to stop and get it "
+    "checked if pain gets worse. Never diagnose."
+)
+_INSTRUCTIONS += _APP_GUIDE + _PLAN_GUIDE + _HEALTH_GUIDE
+
+
 # For someone who signed up through Garmin's own page, the account Daash reads
 # is Garmin's official API alone. These tools need Garmin Connect, so they
 # aren't listed for them; called anyway, they say so.
@@ -198,6 +230,7 @@ _OFFICIAL_INSTRUCTIONS = (
     "carry credit, Garmin's required attribution: name it once when you show their "
     "figures or advice drawn from them (\"from your Garmin Forerunner 265\")."
 )
+_OFFICIAL_INSTRUCTIONS += _APP_GUIDE + _PLAN_GUIDE + _HEALTH_GUIDE
 # Set per request by the hosted server: whether the person asking has only
 # Garmin's official API behind them.
 _ALONE: ContextVar[bool] = ContextVar("daash_official_alone", default=False)
@@ -3102,7 +3135,7 @@ def monday_of(day: str) -> str:
 # With the plan in a chat, so "where's the app?" has an answer (Nov 3: asked
 # in ChatGPT, the model knew of no app and offered daash.run).
 APP_NOTE = (
-    "The Daash app: this plan, today's session and their crew, on their phone or computer. "
+    "The Daash app: this plan, today's session, the Coach and their crew, on their phone or computer. "
     "This link opens it signed in (once, within 15 minutes). Give it when they ask for Daash's app, "
     "the companion app or a link to their plan, and no other address for it. Don't offer it unasked."
 )
@@ -6039,13 +6072,28 @@ async def set_race_target(race: str, target: str, date: str | None = None) -> di
         return {"error": str(exc)}
 
 
+def app_info(tool: str) -> dict[str, Any]:
+    """The Daash app, for a chat that asks whether there is one: where it is, how to add it, and a way in."""
+    return drop_empty({
+        "address": APP_ADDRESS,
+        "what": "Daash's web app: Today, Plan, Coach and each run in detail. Native iPhone and Android apps are coming.",
+        "add_to_home_screen": APP_INSTALL[0].upper() + APP_INSTALL[1:] + ".",
+        # Single-use, signed in: for this person, now. The address above is the one to keep.
+        "open_signed_in": app_link("today", "chat", tool=tool),
+        "coach": app_link("coach", "chat", tool=tool),
+        "note": ("Asked whether Daash has an app, say yes and give address and add_to_home_screen. "
+                 "open_signed_in and coach open it already signed in, once, within 15 minutes."),
+    })
+
+
 @mcp.tool()
 @tool_errors
 async def get_connection_status() -> dict[str, Any]:
     """Check whether the server is logged in to Garmin Connect.
 
     Reports which credentials are present and whether the cached session is
-    usable. Never returns the password or the cached token itself.
+    usable. Never returns the password or the cached token itself. Also
+    where the Daash app is.
     """
     client = _official_client()
     if client is not None and client.alone:
@@ -6060,11 +6108,11 @@ async def get_connection_status() -> dict[str, Any]:
         if not official.can_write(client.user_token):
             status["note"] = ("Putting workouts on the watch was left off when this account approved Daash in "
                               "Garmin. It can be turned on in Garmin Connect's connected apps settings.")
-        return status
+        return {**status, "daash_app": app_info("get_connection_status")}
     status = await anyio.to_thread.run_sync(session.status)
     if preview.enabled():
         status["preview_features"] = "on"
-    return status
+    return {**status, "daash_app": app_info("get_connection_status")}
 
 
 # The grouped tools for the password route register themselves on the server above.
