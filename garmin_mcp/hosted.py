@@ -298,6 +298,27 @@ def _source(request: Request) -> str | None:
     return clean or None
 
 
+# Set by the app's sign-in page from the link that opened it (daash.run's
+# "Open the app"), and read on the Garmin sign-in that follows, including
+# after Garmin's own page sends the browser back. Six hours: long enough to
+# finish signing in, not a later visit. A value that is not a short token
+# is ignored, so nothing typed can ride along.
+UTM_SOURCE_COOKIE = "daash_utm_source"
+UTM_MEDIUM_COOKIE = "daash_utm_medium"
+_UTM_COOKIES = (("utm_source", UTM_SOURCE_COOKIE), ("utm_medium", UTM_MEDIUM_COOKIE))
+
+
+def _visit_utm(request: Request | None) -> dict[str, str]:
+    if request is None:
+        return {}
+    found: dict[str, str] = {}
+    for key, cookie in _UTM_COOKIES:
+        value = analytics.utm_value(request.cookies.get(cookie, ""))
+        if value:
+            found[key] = value
+    return found
+
+
 def _with_source(request: Request, properties: dict[str, Any]) -> dict[str, Any]:
     source = _source(request)
     return {**properties, **({"source": source} if source else {}), **_where(request), **_split_arm(request),
@@ -420,6 +441,7 @@ def _sign_in_succeeded(request: Request, email: str, flow: str, *, mfa: bool = F
         **_signin_context(None, flow), "login_route": route, "mfa": mfa,
         **({"time_to_success_seconds": round(time.time() - began[0], 1),
             "earlier_failures": began[1]} if began else {}),
+        **_visit_utm(request),
     }), visitor=_visitor(request), email=account_email or email)
 
 
@@ -4373,6 +4395,7 @@ def _official_connected(request: Request, user_token: str, parked: dict[str, Any
     # The funnel's sign-in step, for Garmin's page: the approval came back.
     analytics.capture("sign_in_succeeded", (user.email_hash if user else None) or None, _with_source(request, {
         "via": "oauth", "login_route": "official", **({"app": app, "ai_client": app} if app else {}),
+        **_visit_utm(request),
     }), visitor=_visitor(request), email=store.email_for(user_token))
     analytics.capture("connector_connected", (user.email_hash if user else None) or None, _with_source(request, {
         "account": user.email_masked if user else None,

@@ -3526,6 +3526,86 @@ async def sign_in_verify(request: Request) -> Response:
     return _json(_tokens(accounts[-1]))
 
 
+# The sign-in page, before anyone has a token. variant and the two utm tokens
+# only; a sentence or an address is dropped rather than trimmed into something
+# that could be sent. A few a minute per address, so the count can't be run up.
+SIGNIN_VARIANTS = ("new_first", "returning_first")
+SIGNIN_METHODS = ("garmin", "email_code")
+_SIGNIN_HITS: dict[str, list[float]] = BoundedDict(5000)
+
+
+def _signin_platform(request: Request) -> str:
+    from . import hosted
+
+    system = hosted._device(request).get("os")
+    if system == "ios":
+        return "ios"
+    if system == "android":
+        return "android"
+    return "desktop"
+
+
+def _signin_room(request: Request) -> bool:
+    from . import hosted
+
+    now = time.time()
+    addr = hosted._client_address(request)
+    recent = [t for t in _SIGNIN_HITS.get(addr, []) if t > now - 600]
+    if len(recent) >= 30:
+        _SIGNIN_HITS[addr] = recent
+        return False
+    recent.append(now)
+    _SIGNIN_HITS[addr] = recent
+    return True
+
+
+def _stamp_visit(response: JSONResponse, request: Request, name: str, value: str, max_age: int) -> None:
+    """Remember a token for the Garmin redirect. Skipped when this browser already has it."""
+    if not value or request.cookies.get(name) == value:
+        return
+    response.set_cookie(name, value, max_age=max_age, path="/", secure=request.url.scheme == "https",
+                        httponly=False, samesite="lax")
+
+
+@mcp.custom_route(SIGN_IN_PREFIX + "event", methods=["POST"])
+async def sign_in_event(request: Request) -> Response:
+    """app_signin_viewed and app_signin_clicked, from the page, with no token yet."""
+    from . import analytics, hosted
+
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    body = body if isinstance(body, dict) else {}
+    name = str(body.get("name") or "")
+    variant = body.get("variant")
+    method = body.get("method")
+    ok = (name in ("app_signin_viewed", "app_signin_clicked") and variant in SIGNIN_VARIANTS
+          and (name == "app_signin_viewed" or method in SIGNIN_METHODS) and _signin_room(request))
+    # What this page says, else the cookie kept for the Garmin redirect.
+    source = (analytics.utm_value(str(body.get("utm_source") or ""))
+              or analytics.utm_value(request.cookies.get(hosted.UTM_SOURCE_COOKIE, "")))
+    medium = (analytics.utm_value(str(body.get("utm_medium") or ""))
+              or analytics.utm_value(request.cookies.get(hosted.UTM_MEDIUM_COOKIE, "")))
+    visitor = analytics.visitor_id(request.cookies.get(hosted.VISITOR_COOKIE, "")) or analytics.visitor_id(str(body.get("visitor") or ""))
+    props = {"variant": variant, "platform": _signin_platform(request)}
+    if name == "app_signin_clicked":
+        props["method"] = method
+    if source:
+        props["utm_source"] = source
+    if medium:
+        props["utm_medium"] = medium
+    if ok:
+        analytics.capture_as(name, visitor, props)
+    response = _json({"ok": ok})
+    if ok:
+        _stamp_visit(response, request, hosted.UTM_SOURCE_COOKIE, source or "", 6 * 3600)
+        _stamp_visit(response, request, hosted.UTM_MEDIUM_COOKIE, medium or "", 6 * 3600)
+        if visitor and not analytics.visitor_id(request.cookies.get(hosted.VISITOR_COOKIE, "")):
+            _stamp_visit(response, request, hosted.VISITOR_COOKIE, visitor, 30 * 86400)
+    return response
+
+
 # -- building a plan: the six steps, the preview, and sending it to Garmin ------------------
 # What Garmin knows fills each step in; the plan itself is made by
 # plan_builder from the answers, the same way every time, and nothing is

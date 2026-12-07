@@ -226,6 +226,7 @@ jobs:
           node tests/app_pwa_test.js
           node tests/app_chat_test.js
           node tests/app_miles_test.js
+          node tests/app_signin_test.js
           node tests/app_share_test.js
           # Dec 7: the share icon on a Plan row (real server, the marketing athlete; needs time-machine, installed above).
           node tests/app_plan_share_test.js
