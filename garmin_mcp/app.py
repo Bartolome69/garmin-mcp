@@ -3063,6 +3063,9 @@ def pwa_on(user_token: str | None) -> bool:
 _EVENT_KEYS = ("to", "opens", "where", "method", "choice", "saved",
                # A session shared as an image, and whether its targets (paces, heart rate) were in it.
                "include_targets",
+               # Dec 7: where it was shared from (today_card, plan_row, session), in place of the old
+               # button names in "where"; "where" is still read from an app that hasn't updated.
+               "source",
                # The plan builder: where it was opened from, how far, what was picked, what got in the way.
                "from", "step", "resumed", "action", "reason", "days", "style", "amount", "gentle", "races", "dist",
                "replace", "open", "level", "typed", "goal", "verdict", "weeks")

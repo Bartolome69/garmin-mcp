@@ -43,8 +43,17 @@ function startServer() {
   });
 }
 
+// "READY" is printed just before the server starts listening, so wait until it answers.
+async function listening(url) {
+  for (let i = 0; i < 100; i += 1) {
+    try { await fetch(url.split("#")[0]); return; } catch (e) { await new Promise((r) => setTimeout(r, 200)); }
+  }
+  throw new Error("the server never answered at " + url);
+}
+
 (async () => {
   const { child, url } = await startServer();
+  await listening(url);
   const base = url.split("#")[0];
   const problems = [];
   const browser = await chromium.launch();
