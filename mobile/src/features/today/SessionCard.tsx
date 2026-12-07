@@ -1,5 +1,5 @@
-// The next session (design brief, N01): its caps label ("Next · Tomorrow"), the watch status and the small
-// share icon; the type tag; the title (28) with a chevron, which opens the session; its distance and time
+// The next session (design brief, N01): its caps label and the watch status on one line at the left
+// ("Next · Today · On your watch"), and the share icon alone at the top right (Dec 7); the type tag; the title (28) with a chevron, which opens the session; its distance and time
 // when the server sends them; the workout bar; then the screen's one primary, "See the session", and two
 // secondary buttons side by side: "Not feeling 100%" (the web app's sheet, only when the server offers it; it stands
 // out on a back-off day, with the warning colour and its icon, never acting by itself) and "Move". A Not feeling 100%
@@ -11,7 +11,7 @@ import { track } from '../../analytics/analytics';
 import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Icon } from '../../ui/Icon';
-import { IconButton } from '../../ui/IconButton';
+import { IconButton, SHARE_GLYPH } from '../../ui/IconButton';
 import { structureSegments, WorkoutBar } from '../../ui/session/WorkoutBar';
 import { TypeTag } from '../../ui/session/TypeTag';
 import { WatchStatus } from '../../ui/session/WatchStatus';
@@ -62,17 +62,20 @@ export function SessionCard({ session, today, brand = true, stack = false, promi
   const hasMin = session.minutes != null && session.minutes > 0;
   return (
     <Card testID="session-card">
-      {/* The label, then the watch status and the share icon at the right; they wrap among themselves, never cut. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 12, rowGap: 4, minHeight: 24 }}>
-        <Text variant="label" testID="next-label">{nextLabel(session, today)}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
+      {/* One line at the left: the label, a dot, the watch status ("Next · Today · On your watch"); they wrap among themselves, never cut.
+          The top right is the share icon alone (Dec 7): 20 pt, muted, in a 44 pt square that hangs outside the line so the card is no taller. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: 8, minHeight: 24 }}>
+        <View testID="next-line" style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 6, rowGap: 4, flex: 1, minWidth: 0 }}>
+          <Text variant="label" testID="next-label">{nextLabel(session, today)}</Text>
+          {/* The dot is for the eye: a screen reader goes from the label to the watch status. */}
+          <Text variant="label" tone="muted" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">·</Text>
           <View style={{ flexShrink: 1 }}><WatchStatus state={session.watch.state} at={session.watch.at} /></View>
-          {onShare ? (
-            // The small share icon (design brief: share is always a small icon button): 36 drawn, 44 with its slop, never accent.
-            <IconButton icon="share" variant="small" label="Share run" testID="share-run" style={{ marginVertical: -6, marginRight: -8, zIndex: 1 }}
-              onPress={() => { track('today_share_tapped', { where: 'next_run' }); onShare(); }} />
-          ) : null}
         </View>
+        {onShare ? (
+          <IconButton icon="share" variant="share" label="Share this session" testID="share-run"
+            style={{ marginVertical: -(MIN_TOUCH - 24) / 2, marginRight: -(MIN_TOUCH - SHARE_GLYPH) / 2, zIndex: 1 }}
+            onPress={() => { track('today_share_tapped', { source: 'today_card' }); onShare(); }} />
+        ) : null}
       </View>
       <View style={{ gap: 2 }}>
         <TypeTag type={session.type} label={session.typeLabel} />

@@ -7,15 +7,14 @@ import { localToday } from '../../../data/today';
 import { allSessions, findSession } from '../../../features/plan/model';
 import { usePlan } from '../../../features/plan/PlanProvider';
 import { isUpcoming } from '../../../features/share/model';
-import { ShareSheet, type ShareWhere } from '../../../features/share/ShareSheet';
+import { SHARE_SOURCES, ShareSheet } from '../../../features/share/ShareSheet';
 import { LoadState } from '../../../ui/StateViews';
 import { Screen } from '../../../ui/Screen';
 import { Text } from '../../../ui/Text';
 
-const WHERE: ShareWhere[] = ['session', 'today', 'tomorrow'];
-
 export default function ShareScreen() {
-  const { id, date, where } = useLocalSearchParams<{ id?: string; date?: string; where?: string }>();
+  // ?source= says where the share was started (today_card, plan_row, session), for the share event.
+  const { id, date, source } = useLocalSearchParams<{ id?: string; date?: string; source?: string }>();
   const plan = usePlan();
   const router = useRouter();
   const vm = plan.shown;
@@ -27,6 +26,6 @@ export default function ShareScreen() {
   if (!session || session.done || session.type === 'rest' || !isUpcoming(session.date, localToday())) {
     return <Screen testID="share-missing"><Text variant="t15" tone="muted">This session isn’t in your plan any more.</Text></Screen>;
   }
-  const from = WHERE.find((w) => w === where) ?? 'session';
-  return <ShareSheet session={session} today={localToday()} where={from} onClose={() => router.back()} />;
+  const from = SHARE_SOURCES.find((w) => w === source) ?? 'session';
+  return <ShareSheet session={session} today={localToday()} source={from} onClose={() => router.back()} />;
 }

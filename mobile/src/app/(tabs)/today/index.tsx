@@ -51,7 +51,7 @@ export default function TodayScreen() {
     options: () => router.push('/today/not100'),
     retryNot100: () => { if (data?.session) n100.retry(data.session.date).catch(() => {}); },
     dismissNot100: () => { if (data?.session) n100.dismissFailed(data.session.date); },
-    share: () => data?.session && router.push({ pathname: '/plan/share', params: { id: data.session.id, where: 'today' } }),
+    share: () => data?.session && router.push({ pathname: '/plan/share', params: { id: data.session.id, source: 'today_card' } }),
     openSession: () => data?.session && router.push({ pathname: '/plan/session/[id]', params: { id: data!.session.id } }),
     // The Move sheet the Plan tab opens, for the next session.
     move: () => data?.session && router.push({ pathname: '/plan/move', params: { id: data!.session.id } }),

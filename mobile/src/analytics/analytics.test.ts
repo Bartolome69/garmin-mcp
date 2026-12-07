@@ -27,8 +27,8 @@ describe('what goes to the server', () => {
     expect(JSON.stringify(p)).not.toMatch(/knee|52|5:10|Jo/);
   });
   it('events the server does not know are not sent at all', () => {
-    expect(serverPayload('share_session', { where: 'session' })).toBeNull();
-    expect(serverPayload('today_share_tapped', { where: 'next_run' })).toBeNull();
+    expect(serverPayload('share_session', { source: 'session' })).toBeNull();
+    expect(serverPayload('today_share_tapped', { source: 'today_card' })).toBeNull();
   });
 });
 
@@ -36,7 +36,7 @@ describe('the sink', () => {
   it('posts the payload to /app/api/event, once, and nothing else', () => {
     const post = jest.fn(async (_path: string, _body: unknown) => ({ ok: true }));
     serverSink(post)('coach_opened', { entry: 'plan' });
-    serverSink(post)('share_session', { where: 'today' });
+    serverSink(post)('share_session', { source: 'today_card' });
     expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenCalledWith('/app/api/event', { name: 'coach_opened', properties: { entry: 'plan' } });
   });

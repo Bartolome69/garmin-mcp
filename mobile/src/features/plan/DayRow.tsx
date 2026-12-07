@@ -9,7 +9,9 @@ import { ActivityIndicator, Animated, PanResponder, Pressable, View, type Layout
 
 import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
+import { MIN_TOUCH } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
+import { IconButton, SHARE_GLYPH } from '../../ui/IconButton';
 import { TYPE_TOKEN } from '../../ui/session/types';
 import { TypeTag } from '../../ui/session/TypeTag';
 import { watchWords } from '../../ui/session/WatchStatus';
@@ -73,13 +75,15 @@ export type DragHandlers = {
   onEnd: () => void;
 };
 
-export function DayRow({ day, session, first, next = false, onOpen, onAction, drag, lifted = false, dropping, target = false, translate, onLayout, note = null }: {
+export function DayRow({ day, session, first, next = false, onOpen, onShare, onAction, drag, lifted = false, dropping, target = false, translate, onLayout, note = null }: {
   day: PlanDay;
   session: PlanSession | null;
   first: boolean;
   /** The next session to run: the white ring before its type. */
   next?: boolean;
   onOpen?: (s: PlanSession) => void;
+  /** Share this session as an image (Dec 7): the small icon at the row's top right, for a session still to come. Absent, no icon. */
+  onShare?: (s: PlanSession) => void;
   /** The accessibility moves: -1 a day earlier, +1 a day later. */
   onAction?: (s: PlanSession, by: -1 | 1) => void;
   drag?: DragHandlers;
@@ -149,6 +153,15 @@ export function DayRow({ day, session, first, next = false, onOpen, onAction, dr
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Lead s={s} next={next} />
               <TypeTag type={s.type} testID={`type-${s.id}`} />
+              {onShare && !lifted ? (
+                // The same share icon as Today's Next card: 20 pt, muted, in a 44 pt square that hangs outside the line, so the row is no taller.
+                // It is a button inside the row's own button: a tap on it shares, a tap anywhere else opens the session.
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                  <IconButton icon="share" variant="share" label="Share this session" testID={`share-${s.id}`}
+                    style={{ marginVertical: -(MIN_TOUCH - 18) / 2, marginRight: -(MIN_TOUCH - SHARE_GLYPH) / 2, zIndex: 1 }}
+                    onPress={() => onShare(s)} />
+                </View>
+              ) : null}
             </View>
             <Text variant="t15" weight="semibold">{s.title}</Text>
             <Text variant="t12" tone="text2" numeric>{dropping ? `${s.typeLabel} · ${dropping}` : targetsLine(s)}</Text>
@@ -174,8 +187,16 @@ export function DayRow({ day, session, first, next = false, onOpen, onAction, dr
         accessibilityRole={opens ? 'button' : undefined}
         accessibilityLabel={label}
         accessibilityHint={movable ? 'Hold and drag to move, or use the actions' : undefined}
-        accessibilityActions={movable ? [{ name: 'earlier', label: 'Move a day earlier' }, { name: 'later', label: 'Move a day later' }] : undefined}
-        onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'earlier') onAction?.(s, -1); if (e.nativeEvent.actionName === 'later') onAction?.(s, 1); }}
+        // The share icon sits inside this button, where a screen reader may not reach it: the same share is an action of the row.
+        accessibilityActions={movable || onShare ? [
+          ...(movable ? [{ name: 'earlier', label: 'Move a day earlier' }, { name: 'later', label: 'Move a day later' }] : []),
+          ...(onShare ? [{ name: 'share', label: 'Share this session' }] : []),
+        ] : undefined}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === 'earlier') onAction?.(s, -1);
+          if (e.nativeEvent.actionName === 'later') onAction?.(s, 1);
+          if (e.nativeEvent.actionName === 'share') onShare?.(s);
+        }}
         onPress={opens ? () => onOpen?.(s) : undefined}
         onLongPress={drag ? () => { started.current = true; drag.onStart(s.id); } : undefined}
         // A long press let go without moving puts the row back down. When the pan

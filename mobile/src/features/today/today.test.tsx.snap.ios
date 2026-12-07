@@ -343,48 +343,74 @@ exports[`Today at 200% text on ios stacks the readiness columns and the session'
         style={
           {
             "alignItems": "center",
-            "columnGap": 12,
+            "columnGap": 8,
             "flexDirection": "row",
-            "flexWrap": "wrap",
             "justifyContent": "space-between",
             "minHeight": 24,
-            "rowGap": 4,
           }
         }
       >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 1,
-                "lineHeight": 16,
-                "textTransform": "uppercase",
-              },
-              {
-                "color": "#9A9892",
-              },
-              false,
-              false,
-              undefined,
-            ]
-          }
-          testID="next-label"
-        >
-          Next · Tomorrow
-        </Text>
         <View
           style={
             {
               "alignItems": "center",
+              "columnGap": 6,
+              "flex": 1,
               "flexDirection": "row",
-              "flexShrink": 1,
-              "gap": 4,
+              "flexWrap": "wrap",
+              "minWidth": 0,
+              "rowGap": 4,
             }
           }
+          testID="next-line"
         >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 1,
+                  "lineHeight": 16,
+                  "textTransform": "uppercase",
+                },
+                {
+                  "color": "#9A9892",
+                },
+                false,
+                false,
+                undefined,
+              ]
+            }
+            testID="next-label"
+          >
+            Next · Tomorrow
+          </Text>
+          <Text
+            accessibilityElementsHidden={true}
+            importantForAccessibility="no-hide-descendants"
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 1,
+                  "lineHeight": 16,
+                  "textTransform": "uppercase",
+                },
+                {
+                  "color": "#9A9892",
+                },
+                false,
+                false,
+                undefined,
+              ]
+            }
+          >
+            ·
+          </Text>
           <View
             style={
               {
@@ -452,82 +478,81 @@ exports[`Today at 200% text on ios stacks the readiness columns and the session'
               </Text>
             </View>
           </View>
-          <View
-            accessibilityLabel="Share run"
-            accessibilityRole="button"
-            accessibilityState={
-              {
-                "busy": undefined,
-                "checked": undefined,
-                "disabled": undefined,
-                "expanded": undefined,
-                "selected": undefined,
-              }
+        </View>
+        <View
+          accessibilityLabel="Share this session"
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
             }
-            accessibilityValue={
-              {
-                "max": undefined,
-                "min": undefined,
-                "now": undefined,
-                "text": undefined,
-              }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
             }
-            accessible={true}
-            collapsable={false}
-            focusable={true}
-            hitSlop={4}
-            onBlur={[Function]}
-            onClick={[Function]}
-            onFocus={[Function]}
-            onResponderGrant={[Function]}
-            onResponderMove={[Function]}
-            onResponderRelease={[Function]}
-            onResponderTerminate={[Function]}
-            onResponderTerminationRequest={[Function]}
-            onStartShouldSetResponder={[Function]}
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            [
+              {
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderRadius": 22,
+                "justifyContent": "center",
+                "minHeight": 44,
+                "minWidth": 44,
+              },
+              {
+                "height": 44,
+                "width": 44,
+              },
+              false,
+              false,
+              {
+                "marginRight": -12,
+                "marginVertical": -10,
+                "zIndex": 1,
+              },
+            ]
+          }
+          testID="share-run"
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="square.and.arrow.up"
+            size={20}
             style={
-              [
-                {
-                  "alignItems": "center",
-                  "backgroundColor": "transparent",
-                  "borderRadius": 18,
-                  "justifyContent": "center",
-                  "minHeight": 36,
-                  "minWidth": 36,
-                },
-                {
-                  "height": 36,
-                  "width": 36,
-                },
-                false,
-                false,
-                {
-                  "marginRight": -8,
-                  "marginVertical": -6,
-                  "zIndex": 1,
-                },
-              ]
-            }
-            testID="share-run"
-          >
-            <ViewManagerAdapter_SymbolModule
-              accessible={false}
-              animated={false}
-              colors={[]}
-              importantForAccessibility="no-hide-descendants"
-              name="square.and.arrow.up"
-              size={18}
-              style={
-                {
-                  "height": 18,
-                  "width": 18,
-                }
+              {
+                "height": 20,
+                "width": 20,
               }
-              tint={4294243310}
-              tintColor="#F4F3EE"
-              type="monochrome"
-            />
-          </View>
+            }
+            tint={4288321682}
+            tintColor="#9A9892"
+            type="monochrome"
+          />
         </View>
       </View>
       <View

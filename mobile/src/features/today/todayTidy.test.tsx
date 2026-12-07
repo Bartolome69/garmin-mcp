@@ -68,12 +68,12 @@ afterEach(() => { events.length = 0; });
 describe(`The share icon on the next-run card on ${os}`, () => {
   const icon = () => screen.getByTestId('share-run');
   const rest = () => StyleSheet.flatten(icon().props.style);
-  // The pressed look: the style the control has while a finger is down on it.
-  const held = async () => { await grab(icon()); const s = StyleSheet.flatten(icon().props.style); await release(icon()); return s; };
 
-  it('is one icon button named "Share run": no label text, no Share pill, no "Share tomorrow" button', async () => {
+  
+
+  it('is one icon button named "Share this session": no label text, no Share pill, no "Share tomorrow" button', async () => {
     await draw(PUSH_DAY);
-    expect(icon().props.accessibilityLabel).toBe('Share run');
+    expect(icon().props.accessibilityLabel).toBe('Share this session');
     expect(icon().props.accessibilityRole).toBe('button');
     expect(within(icon()).queryAllByText(/./)).toHaveLength(0);
     expect(screen.queryByText('Share')).toBeNull();
@@ -83,35 +83,71 @@ describe(`The share icon on the next-run card on ${os}`, () => {
     expect(screen.getAllByLabelText(/share/i)).toHaveLength(1);
   });
 
-  it('is quiet: no fill and no border at rest, in the quiet text colour (never accent, never red)', async () => {
+  it('is quiet at rest (no fill, no border, the muted colour) and the accent only while a finger is on it; never red', async () => {
     for (const scheme of ['dark'] as const) {
       const { toJSON } = await draw(PUSH_DAY, {});
+      const drawn = () => JSON.stringify(nodes(screen.toJSON()).find((n) => n.props?.testID === 'share-run'));
       expect(rest().backgroundColor).toBe('transparent');
       expect(rest().borderWidth).toBeUndefined();
-      expect((await held()).backgroundColor).toBe(derived.pressed);
-      const drawn = JSON.stringify(nodes(toJSON()).find((n) => n.props?.testID === 'share-run'));
-      expect(drawn).toContain(colors.text);
-      expect(drawn).not.toContain(colors.accent);
-      expect(drawn).not.toContain(colors.dangerFill);
+      expect(drawn()).toContain(colors.muted);
+      expect(drawn()).not.toContain(colors.accent);
+      expect(drawn()).not.toContain(colors.dangerFill);
       expect(redMarks(toJSON(), scheme)).toEqual([]);
       // It doesn't compete: the one primary is still "See the session".
       expect(accentButtons(toJSON(), scheme)).toBe(1);
+      // A finger on it: the glyph turns to the accent on the quiet pressed tile, and nothing is red.
+      await grab(icon());
+      expect(drawn()).toContain(colors.accent);
+      expect(drawn()).not.toContain(colors.muted);
+      expect(drawn()).not.toContain(colors.dangerFill);
+      expect(rest().backgroundColor).toBe(derived.pressed);
+      await release(icon());
       await screen.unmount();
     }
   });
 
-  it('is the small icon button (36 drawn) with a 44 (48 on Android) target, last in the card\'s first row, above the title', async () => {
+  it('is a 20 pt glyph in a 44 (48 on Android) square, alone at the right of the card\'s first row, above the title', async () => {
     const { toJSON } = await draw(PUSH_DAY);
-    expect(rest().width).toBe(36);
-    const slop = icon().props.hitSlop;
-    expect(rest().width + 2 * slop).toBeGreaterThanOrEqual(44);
-    expect(rest().height + 2 * slop).toBeGreaterThanOrEqual(44);
+    const target = Platform.OS === 'android' ? 48 : 44;
+    expect(rest().width).toBe(target);
+    expect(rest().height).toBe(target);
+    expect(JSON.stringify(nodes(toJSON()).find((n) => n.props?.testID === 'share-run'))).toMatch(/"(width|size|fontSize)":20\b/);
     expect(smallTargets(toJSON()).filter((s) => s.startsWith('share-run'))).toEqual([]);
     const row = nodes(toJSON()).find((n) => (n.children ?? []).some((c) => typeof c === 'object' && c.props?.testID === 'share-run')) as Node;
     expect(StyleSheet.flatten(row.props.style).flexDirection).toBe('row');
-    expect((row.children as Node[]).at(-1)!.props.testID).toBe('share-run');
+    // Two things in the row: the label line at the left, the share icon at the right. The watch status is no longer beside the icon.
+    expect((row.children as Node[]).map((c) => c.props.testID)).toEqual(['next-line', 'share-run']);
     const ids = nodes(toJSON()).map((n) => n.props?.testID).filter(Boolean);
     expect(ids.indexOf('share-run')).toBeLessThan(ids.indexOf('session-open'));
+  });
+
+  it('the label line reads "Next · Fri", then the watch status, on the left: label, dot, watch icon and words in one row', async () => {
+    const { toJSON } = await draw(PUSH_DAY);
+    const line = nodes(toJSON()).find((n) => n.props?.testID === 'next-line') as Node;
+    expect(StyleSheet.flatten(line.props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    const inside = nodes(line).map((n) => n.props?.testID).filter(Boolean);
+    expect(inside.indexOf('next-label')).toBeGreaterThanOrEqual(0);
+    expect(inside.findIndex((id) => String(id).startsWith('watch-'))).toBeGreaterThan(inside.indexOf('next-label'));
+    expect(within(screen.getByTestId('next-line')).getByText(/On your watch/)).toBeTruthy();
+    // The dot between them is for the eye only.
+    const dot = nodes(line).find((n) => (n.children ?? []).includes('·')) as Node;
+    expect(dot.props.importantForAccessibility).toBe('no-hide-descendants');
+  });
+
+  it('leaves three buttons on the card: "See the session" full width, then "Not feeling 100%" and "Move" side by side; no Share button', async () => {
+    const a = { ...actions(), move: jest.fn() };
+    await draw({ ...PUSH_DAY, session: { ...PUSH_DAY.session!, not100: PUSH_DAY.session!.not100 ?? ({ prominent: false } as never) } }, { a });
+    const card = within(screen.getByTestId('session-card'));
+    // Four buttons in all: the share icon (named, no words) and the three with words. None of them says "Share".
+    expect(card.getAllByRole('button')).toHaveLength(4);
+    expect(card.getByLabelText('Share this session')).toBeTruthy();
+    for (const words of ['See the session', 'Not feeling 100%', 'Move']) expect(card.getByText(words)).toBeTruthy();
+    expect(card.queryByText(/^Share/)).toBeNull();
+    const pair = card.getByText('Move');
+    let row: any = pair;
+    while (row && !(StyleSheet.flatten(row.props?.style)?.flexDirection === 'row' && within(row).queryByText('Not feeling 100%'))) row = row.parent;
+    expect(row).toBeTruthy();
+    expect(within(row).queryByText('See the session')).toBeNull();
   });
 
   it('is drawn above the title, so the part of its target that hangs below the row is the icon\'s, not the session link\'s', async () => {
@@ -120,11 +156,11 @@ describe(`The share icon on the next-run card on ${os}`, () => {
     expect(rest().zIndex ?? 0).toBeGreaterThan(StyleSheet.flatten(title.props.style)?.zIndex ?? 0);
   });
 
-  it('runs the share handler once and counts the tap once, with nothing but where it was', async () => {
+  it('runs the share handler once and counts the tap once, with nothing but its source', async () => {
     const { a } = await draw(PUSH_DAY);
     await fireEvent.press(icon());
     expect(a.share).toHaveBeenCalledTimes(1);
-    expect(events).toEqual([['today_share_tapped', { where: 'next_run' }]]);
+    expect(events).toEqual([['today_share_tapped', { source: 'today_card' }]]);
   });
 
   it('is not there for a session that has passed', async () => {
