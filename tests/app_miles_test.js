@@ -37,7 +37,45 @@ const WEEK_SCREEN = (mi) => ({ week: { title: "Week 4", range: "23–29 Nov", cu
   ...[24, 25, 26, 27, 28, 29].map((n) => ({ date: `2026-11-${n}`, dow: "X", n, sessions: [] }))] },
   block: null, assistant: "Claude", ask: { claude: "https://claude.ai/new?q=x" } });
 
-async function open(browser, units, remembered, hash) {
+// The race-plan chart (BAR-111): week 2 is labelled 37 km and week 4 is 51 km. Those are the
+// numbers the server puts on the bars. A miles runner should read 23 and 31.7.
+function racePlan() {
+  const bar = (n, planned, extra) => ({
+    n, starts: extra.starts, planned, run: extra.run || 0,
+    h: Math.round(planned / 51 * 1000) / 1000,
+    rh: extra.run ? Math.round(extra.run / 51 * 1000) / 1000 : 0,
+    past: !!extra.past, current: !!extra.current, label: extra.label || "", show_n: 1, phase: extra.phase,
+  });
+  return {
+    today: "2026-12-08",
+    week: {
+      title: "Week 2", range: "8–14 Dec", current: true, starts: "2026-12-08", planned: 37, done: 20,
+      days: [
+        { date: "2026-12-08", dow: "MON", n: 8, today: true, sessions: [
+          { name: "Easy run", type_label: "Easy", colour: "easy", state: "done", plan_km: "12", done_km: "11.2", schedule_id: 1, activity_id: 9 }] },
+        { date: "2026-12-09", dow: "TUE", n: 9, sessions: [
+          { name: "Hills", type_label: "Hills", colour: "hard", state: "ahead", plan_km: "25", schedule_id: 2 }] },
+      ],
+    },
+    block: {
+      title: "8 weeks to race day",
+      bars: [
+        bar(1, 30, { starts: "2026-12-01", past: true, run: 28, phase: "Base" }),
+        bar(2, 37, { starts: "2026-12-08", current: true, run: 20, label: "37", phase: "Bridge" }),
+        bar(3, 40, { starts: "2026-12-15", phase: "Bridge" }),
+        bar(4, 51, { starts: "2026-12-22", label: "51", phase: "Bridge" }),
+        bar(5, 22, { starts: "2026-12-29", phase: "Taper" }),
+      ],
+      phases: [{ label: "Base", weeks: 1 }, { label: "Bridge", weeks: 3, current: true }, { label: "Taper", weeks: 1 }],
+      verdict: "Early days. Nothing to compare with the plan yet.",
+      name: "Your plan", dates: "Started 1 Dec · race 25 Jan",
+      ask: { claude: "https://claude.ai/new?q=x" },
+    },
+    assistant: "Claude", ask: { claude: "https://claude.ai/new?q=x" },
+  };
+}
+
+async function open(browser, units, remembered, hash, planBody) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
   await ctx.addInitScript((m) => {
     localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y");
@@ -52,7 +90,7 @@ async function open(browser, units, remembered, hash) {
       const headers = units ? { "X-Daash-Units": units } : {};
       if (key === `GET session/${TODAY}`) return r.fulfill({ json: SESSION, headers });
       if (key === "GET today") return r.fulfill({ json: TODAY_SCREEN(units === "mi"), headers });
-      if (key === "GET plan") return r.fulfill({ json: WEEK_SCREEN(units === "mi"), headers });
+      if (key === "GET plan") return r.fulfill({ json: planBody || WEEK_SCREEN(units === "mi"), headers });
       const run = key.match(/^GET run\/(\d+)/);
       if (run) { const found = Object.values(RUNS).find((x) => String(x.activity_id) === run[1]); if (found) return r.fulfill({ json: found, headers }); }
       return r.fulfill({ json: { error: "not in this test" }, headers });
@@ -146,6 +184,36 @@ function helpers(miles) {
     p = await open(browser, "km", "", "/plan");
     row = await p.page.evaluate(() => (document.querySelector(".row-line .meta") || {}).textContent || "");
     check("and in km for a km person, as before", /^8 km · 7\.8 done · 5:34\/km$/.test(row.trim()), row);
+    await p.ctx.close();
+
+    console.log("the race-plan weekly chart (BAR-111): 37 km and 51 km on the bars");
+    const plan = racePlan();
+    p = await open(browser, "mi", "", "/plan/block", plan);
+    let labels = await p.page.$$eval(".bar-label", (xs) => xs.map((x) => x.textContent.trim()));
+    let unit = await p.page.$eval(".block-card .section-head .meta", (x) => x.textContent.trim());
+    let aria = await p.page.$$eval(".bar-col", (xs) => xs.map((x) => x.getAttribute("aria-label")));
+    check("the heading says mi per week and the bar numbers are miles: 37 km is 23, 51 km is 31.7",
+      unit === "mi per week" && JSON.stringify(labels) === JSON.stringify(["23", "31.7"]), `${unit} ${JSON.stringify(labels)}`);
+    check("the week's name says the same miles, not the raw kilometres",
+      aria[1] === "Week 2: 12.4 of 23 mi" && aria[3] === "Week 4: 31.7 mi planned", JSON.stringify(aria));
+    await p.page.click('.bar-col[data-week="2026-12-08"]');
+    await p.page.waitForFunction(() => /12\.4 of 23 mi/.test(document.body.innerText));
+    let sheet = await p.page.$eval("#sheet", (x) => x.innerText.replace(/\s+/g, " "));
+    check("tapping the week shows its total and its sessions in miles",
+      /12\.4 of 23 mi/.test(sheet) && /7\.5 mi/.test(sheet) && /15\.5 mi/.test(sheet) && !/\bkm\b/.test(sheet), sheet.slice(0, 400));
+    check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
+    await p.ctx.close();
+    p = await open(browser, "km", "", "/plan/block", plan);
+    labels = await p.page.$$eval(".bar-label", (xs) => xs.map((x) => x.textContent.trim()));
+    unit = await p.page.$eval(".block-card .section-head .meta", (x) => x.textContent.trim());
+    aria = await p.page.$$eval(".bar-col", (xs) => xs.map((x) => x.getAttribute("aria-label")));
+    check("a km person's bars stay 37 and 51, and the heading says km per week",
+      unit === "km per week" && JSON.stringify(labels) === JSON.stringify(["37", "51"])
+      && aria[1] === "Week 2: 20 of 37 km" && aria[3] === "Week 4: 51 km planned", `${unit} ${JSON.stringify(labels)} ${aria[1]} | ${aria[3]}`);
+    await p.page.click('.bar-col[data-week="2026-12-08"]');
+    await p.page.waitForFunction(() => /20 of 37 km/.test(document.body.innerText));
+    sheet = await p.page.$eval("#sheet", (x) => x.innerText.replace(/\s+/g, " "));
+    check("and the tapped week stays in km", /20 of 37 km/.test(sheet) && /12 km/.test(sheet) && /25 km/.test(sheet), sheet.slice(0, 300));
     await p.ctx.close();
 
     console.log("a Garmin set to km");
