@@ -1854,18 +1854,23 @@ async def main() -> int:
             # next), so ask for enough weeks to reach back to them from today.
             from datetime import date as _pd, timedelta as _ptd
             this_monday = _pd.today() - _ptd(days=_pd.today().weekday())
-            prog_weeks = (this_monday - _pd(2026, 9, 14)).days // 7 + 1
+            # get_progress reports 12 weeks at most, so from Dec 7 2026 the stub's
+            # dates start to fall out of its window: expect only what is still in it.
+            prog_weeks = min((this_monday - _pd(2026, 9, 14)).days // 7 + 1, 12)
+            earliest = (this_monday - _ptd(weeks=prog_weeks - 1)).isoformat()
+            session_in = int("2026-09-24" >= earliest)
+            runs_in = sum(d >= earliest for d in ("2026-09-20", "2026-09-21", "2026-09-22"))
             prog = payload(await sess.call_tool("get_progress", {"weeks": prog_weeks}))
             check("progress reports the planned session",
-                  prog.get("planned") == 1, str(prog)[:200])
+                  prog.get("planned") == session_in, str(prog)[:200])
             # The stub's session is scheduled two days after its nearest run,
             # which is outside the one-day window — so it is missed, and the
             # runs that did happen are unplanned rather than silently credited.
             check("a session two days from any run is missed",
-                  prog.get("completed") == 0 and len(prog.get("missed", [])) == 1,
+                  prog.get("completed") == 0 and len(prog.get("missed", [])) == session_in,
                   str(prog.get("missed"))[:160])
             check("the runs that happened are reported as unplanned",
-                  len(prog.get("unplanned", [])) == 3,
+                  len(prog.get("unplanned", [])) == runs_in,
                   str(len(prog.get("unplanned", []))))
             check("weeks are rolled up", len(prog.get("weeks", [])) == prog_weeks
                   and prog["weeks"][-1]["current"] is True,
