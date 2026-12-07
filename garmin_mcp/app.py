@@ -183,8 +183,10 @@ def _stats(totals: Mapping[str, Any] | None, kind: str | None, workout: Mapping[
     if rep:
         hard = kind in HARD_TYPES
         value, label = str(rep["value"]).replace("/km", ""), str(rep["label"])
-        if _APP_MILES.get():
-            # A pace is per km (or a window of two); "4:05-4:15" is "6:34-6:50", and its label says per mile.
+        if _APP_MILES.get() and "/mi" not in label:
+            # Still per km: convert the clocks. A window already written per mile
+            # (session_totals, one round from the stored speed) is left as it is,
+            # or 10:30 would be read as per km and become 16:54.
             value = str(share_mod.miles_text(f"{value} /km")).replace(" /mi", "")
             label = label.replace("/km", "/mi")
         # "Repeat" spelled out: the session screen is where the word first comes up (Nov 13).

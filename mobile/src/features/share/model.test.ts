@@ -3,6 +3,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { addDays, dayDate } from '../../domain/format';
+import { KM_PER_MI, setUnits } from '../../domain/units';
 import { PINNED_TODAY as TODAY } from '../../testing/sample';
 import type { PlanSession, SessionDetail, StepItem, StepRow } from '../plan/model';
 import { dateLineOf, hasTargetsIn, noun, shareCardOf, timeOf, titleOf } from './model';
@@ -217,5 +218,17 @@ describe('units', () => {
     expect(distanceWords(11)).toBe('11 km');
     expect(distanceWords(42.2)).toBe('42.2 km');
     expect(paceRange([245, 255])).toBe('4:05–4:15 /km');
+  });
+  it('rounds a mile pace once, and keeps a 0.5 mi cool-down on the image', () => {
+    setUnits('mi');
+    try {
+      expect(paceRange([630 / KM_PER_MI, 675 / KM_PER_MI])).toBe('10:30–11:15 /mi');
+      const cool = session({
+        steps: [row('cooldown', '0.5 mi', 'Easy'), row('work', '4.5 mi', 'Easy', pace(630 / KM_PER_MI, 675 / KM_PER_MI))],
+      });
+      expect(texts(cool, opts({ targets: true }))).toEqual(['Cool-down 0.5 mi easy', '4.5 mi easy · 10:30–11:15 /mi']);
+    } finally {
+      setUnits('km');
+    }
   });
 });

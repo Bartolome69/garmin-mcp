@@ -279,13 +279,24 @@ def _secs(text: str) -> int | None:
     return int(m.group(1)) * 60 + int(m.group(2)) if m else None
 
 
-def _pace_range(text: Any) -> tuple[int, int] | None:
-    """'3:59–4:09/km' or '4:05 /km' as (fast, slow) seconds per km."""
-    found = re.findall(r"(\d+:\d{2})", str(text or ""))
-    if not found or "/km" not in str(text):
+def _pace_range(text: Any) -> tuple[float, float] | None:
+    """'3:59–4:09/km', '4:05 /km' or '10:30–11:15 /mi' as (fast, slow) seconds per km.
+
+    A mile clock is turned back into seconds per km without rounding, so the app
+    can multiply by the mile factor and land on the same second (10:30 stays 10:30).
+    """
+    raw = str(text or "")
+    found = re.findall(r"(\d+:\d{2})", raw)
+    per_mile = bool(re.search(r"/\s*mi\b|per mile\b", raw))
+    per_km = bool(re.search(r"/\s*km\b|per km\b", raw))
+    if not found or not (per_mile or per_km):
         return None
     values = [v for v in (_secs(f) for f in found[:2]) if v]
-    return (min(values), max(values)) if values else None
+    if not values:
+        return None
+    if per_mile:
+        values = [v / units.KM_PER_MI for v in values]
+    return (min(values), max(values))
 
 
 def _numbers(text: Any, unit: str) -> tuple[int, int] | None:
@@ -675,19 +686,29 @@ def _step_rows(parts: Mapping[str, Any] | None, zones: Mapping[str, tuple[int, i
     return out
 
 
+def _shown_pace(rng: tuple[float, float]) -> str:
+    """A pace range in the person's unit, rounded once there."""
+    if units.miles():
+        from .formatting import pace_window
+        return pace_window(rng[0], rng[1])
+    return pace_engine.pace_range_words((round(rng[0]), round(rng[1])))
+
+
 def _pace_words(s: Mapping[str, Any], parts: Mapping[str, Any] | None) -> str | None:
     rep = ((parts or {}).get("totals") or {}).get("rep")
     steady = s.get("type") in ("easy", "long", "recovery")
-    if steady and _pace_range(s.get("target")):
+    found = _pace_range(s.get("target"))
+    if steady and found:
         # A long run's pace is its running pace, not the range across its faster finish too.
-        return pace_engine.pace_range_words(_pace_range(s.get("target")))
+        return _shown_pace(found)
     if rep and rep.get("value"):
-        rng = _pace_range(str(rep["value"]) + "/km")
+        unit = "/mi" if "/mi" in str(rep.get("label") or "") else "/km"
+        rng = _pace_range(f"{rep['value']} {unit}")
         if rng:
-            return pace_engine.pace_range_words(rng)
+            return _shown_pace(rng)
     rng = _pace_range(s.get("target")) if s.get("target") else None
     if rng:
-        return pace_engine.pace_range_words(rng)
+        return _shown_pace(rng)
     if s.get("pace"):
         return pace_engine.pace_range_words(tuple(s["pace"]))
     return None
@@ -893,7 +914,7 @@ async def _coach_line(surface: str, inputs: Any, scope: str = "") -> str | None:
 def _target_words(t: Mapping[str, Any]) -> str | None:
     kind, rng = t.get("kind"), t.get("range")
     if kind == "pace" and rng:
-        words = pace_engine.pace_range_words(tuple(rng))
+        words = _shown_pace(tuple(rng))
         return f"{pace_engine.ZONE_WORDS.get(t.get('zone'), '')} {words}".strip()
     if kind == "hr" and rng:
         return f"{rng[0]}–{rng[1]} bpm"
