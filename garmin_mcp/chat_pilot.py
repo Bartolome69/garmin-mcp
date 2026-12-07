@@ -63,7 +63,7 @@ from . import store
 from .bounded import BoundedDict
 from .domain import plan_frame
 from .domain import workout as workout_rules
-from .formatting import parse_date
+from .formatting import drop_empty, parse_date
 from .server import mcp
 
 try:  # mcp >= 2.2 ships httpx2; older installs have httpx (as google_oauth.py does)
@@ -270,7 +270,9 @@ WRITE_NOTE = (" In this app nothing changes when you call this: the user sees a 
 # so its steps are structured and whole before the card is made (domain/workout.py).
 WORKOUT_NOTE = (" For a run, every warm-up, cool-down and run step carries \"pace\" (min:sec per km) or \"hr\", or says "
                 "\"open\": true when it is run by feel; recoveries need none. A step's \"note\" (\"Walk\", \"Strides\", "
-                "\"Uphill\") shows on the watch.")
+                "\"Uphill\") shows on the watch."
+                " A gym, Pilates, yoga, mobility, cardio or HIIT session is not a run: set sport to strength, pilates, "
+                "yoga, mobility, cardio or hiit and give each step duration_seconds.")
 OPEN_HINT = ('Give each run step "pace" (min:sec per km) or "hr", or "open": true when it is run by feel. '
              "Then call create_workout again with the whole workout.")
 CONFIRM_NOTE = " Leave out confirm: the card's Confirm is the user's yes."
@@ -1207,6 +1209,7 @@ Today is {today}{zone}. Dates for tools are YYYY-MM-DD.
 
 How to answer:
 - Short: two to five sentences or a few short lines. Plain words, no exclamation marks, no emoji, no headings.
+- Plain text only. The app draws your words as written: no Markdown, no asterisks for bold, no headings, no labels like "Race:" in bold. A short list is fine when it helps: one item per line, each starting with "- ".
 - Lead with the reason: what the data shows. End with the choice the runner has. Never open with "Your call" or any verdict before the reason.
 - Use the tools for any figure, date or plan detail. Never make up numbers. Prefer one well-chosen call over many.
 - Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
@@ -1216,9 +1219,12 @@ How to answer:
 - When the runner tells you something lasting (a goal time, a pace they trust, a niggle, days they can't run), offer to save it as a line with update_coach_notes, and change or forget a line that's out of date. Both are proposed changes they Save on a card.
 - The plan's goal, block, races (with their targets) and Garmin's fitness markers are below. Use them before saying something isn't known. A session named like a race or a test (a "Half check", a "Tune-up half") is one of the plan's races or milestones: its target, if it has one, is listed with it. "Sessions so far" counts what's done against what was due, not the whole plan.
 - A run you propose with create_workout is shown step by step, exactly as it goes to the watch. Give every warm-up, cool-down and run step a "pace" or "hr", or "open": true when it is run by feel. Recoveries need none.
+- A gym, Pilates, yoga, mobility, cardio or HIIT session is not a run. create_workout takes it with sport strength (a gym or weights session), pilates, yoga, mobility, cardio or hiit, and duration_seconds on each step (3600 is one hour). Named exercises (sets and reps) go to create_strength_workout. Left as running, the watch gets a run and the week counts that time as miles.
+- When a week's planned distance is incomplete (a run ends on the lap button, so the total leaves that session out), do not say one week is a number of miles more or less than another. Say the total leaves that session out.
 - The crew: a few friends who see each other's easy and long runs (day, distance, time of day; hard sessions only as "hard"). get_crew shows who's running when and the runs that line up. join_crew starts or joins one, update_crew changes it, leave_crew leaves it, each as a proposed change. Before a start or a join, say what the crew will see and ask for anything missing (the name to go by, a friend's code).
 - Check time arithmetic before comparing times. Turn hours and minutes into minutes (1h25 is 85 minutes, 1h35 is 95), do the sum, then compare with the target. A range that crosses a target (1h25 to 1h35 against 90 minutes) is neither under nor over it: say it crosses it, and say which end is on which side. Show the minutes when you compare.
-- No medical or injury advice. If they mention pain, injury or illness, suggest easing off and checking with a physio or doctor, and don't prescribe training through it.
+- Health (Dec 6). If they mention an injury, pain, sciatica, a back problem, pregnancy, being postpartum or breastfeeding, a medical condition or medication: still help, gently. Open with one short line suggesting they check with a GP or physio before starting, keep what you suggest conservative (low intensity and load, slow progression, nothing that provokes symptoms), and say to stop and get it checked if pain gets worse. Never diagnose, and never prescribe training through pain or illness.
+- Daash's app is this one: a web app at https://daash.run/app (Today, Plan, Coach, each run), which adds to the home screen from the browser's Share or menu. Native iPhone and Android apps are coming. A plan can be strength, Pilates, yoga, mobility, cardio or HIIT as well as running: create_plan takes those sessions (exercises for strength; a sport and minutes for the rest).
 
 What Daash can see right now (tools have the latest):
 {context}"""
@@ -1243,7 +1249,18 @@ def _plan_lines(plan: Any, today: date, frame: Any = None) -> list[str]:
             rows.append(f"{s.get('day', '')} {str(s.get('date', ''))[:10]} {app_routes._display(s.get('name'))}{km} "
                         f"({s.get('type') or s.get('kind') or 'run'}, {s.get('status') or 'planned'}{', ' + ids if ids else ''})")
         head = f"{label} (from {start.isoformat()}"
-        head += f", {week['planned_km']:g} km planned" if week.get("planned_km") else ""
+        if week.get("distance_incomplete"):
+            km = week.get("planned_km")
+            if km:
+                head += (
+                    f", at least {km:g} km planned, incomplete: a run ends on the lap button, "
+                    "so this is not the full distance and must not be compared with another week "
+                    "as a mileage difference"
+                )
+            else:
+                head += ", incomplete: a run ends on the lap button, so there is no mileage total to compare"
+        elif week.get("planned_km"):
+            head += f", {week['planned_km']:g} km planned"
         head += f", {week['run_km']:g} km run so far)" if week.get("run_km") is not None else ")"
         lines.append(head + ":\n  " + ("\n  ".join(rows) if rows else "nothing planned"))
     lines += _race_lines(plan, today) + _check_lines(plan, today)
@@ -2647,10 +2664,13 @@ async def api_chat_feedback(request: Request) -> Response:
     # coach_feedback (Dec 5): the rating, a thumbs-down's reason word and what the question was about; never
     # the words. It fires when a rating is first given or changed, and again when a reason is added to it.
     category = store.chat_pair_category(message_id, person)
+    # Dec 7: where it was rated (pwa, ios, android), as coach_message_sent says where it was asked,
+    # so ratings split between the web app and the native one.
+    where = app_routes._platform(request)
     if before[0] != value:
-        _track("coach_feedback", {"rating": rating, "category": category})
+        _track("coach_feedback", drop_empty({"rating": rating, "category": category, "platform": where}))
     if value < 0 and reason and reason != before[1]:
-        _track("coach_feedback", {"rating": rating, "reason": reason, "category": category})
+        _track("coach_feedback", drop_empty({"rating": rating, "reason": reason, "category": category, "platform": where}))
     # A note goes to support too (never the question or the reply: those stay here, for 90 days).
     if value < 0 and note:
         await asyncio.to_thread(_email_note, token, message_id, reason, note, category,

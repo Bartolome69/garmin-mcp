@@ -1336,6 +1336,58 @@ def _with_card_check(name: str, result: Any, user: store.User) -> Any:
     return {**result, "_card": card_seen_url(base, user.email_hash, view)}
 
 
+# Dec 6: did a plan request come back as the plan card, and of what kind; and which answers carried
+# a link into the app. Words and counts only: never a plan's name, a goal or anything a person typed.
+PLAN_CARD_TOOLS = ("create_plan", "get_plan")
+_ENDURANCE_KINDS = {"run", "ride", "swim", "walk", "hike"}
+
+
+def plan_type_of(result: Any) -> str | None:
+    """running, strength or mixed, from the sessions a plan answer lists; None when it lists none."""
+    if not isinstance(result, dict):
+        return None
+    kinds = {str(s.get("kind") or s.get("sport") or "run")
+             for w in result.get("weeks") or [] if isinstance(w, dict)
+             for s in w.get("sessions") or [] if isinstance(s, dict)}
+    if not kinds:
+        return None
+    endurance = kinds & _ENDURANCE_KINDS
+    if endurance == kinds:
+        return "running"
+    return "mixed" if endurance else "strength"
+
+
+def _plan_card_event(name: str, result: Any, person: str, user: store.User) -> None:
+    if name not in PLAN_CARD_TOOLS:
+        return
+    returned = isinstance(result, dict) and "error" not in result and bool(result.get("weeks"))
+    # get_plan with nothing scheduled answers with the training log, which is not a plan asked for.
+    if name == "get_plan" and not returned:
+        return
+    analytics.capture("plan_card_returned", person, drop_empty({
+        "returned": returned, "tool": name, "plan_type": plan_type_of(result) if returned else None,
+        "account": user.email_masked}))
+
+
+def app_links_in(result: Any) -> list[str]:
+    """Which app screens an answer links to: plan, run, session, home, coach."""
+    if not isinstance(result, dict):
+        return []
+    found = []
+    for url in ((result.get("app") or {}).get("url") if isinstance(result.get("app"), dict) else None,
+                result.get("app_url"),
+                *((result.get("daash_app") or {}).get(k) for k in ("open_signed_in", "coach"))):
+        screen = re.search(r"/app/#/([a-z]+)", str(url or ""))
+        if screen:
+            found.append({"today": "home"}.get(screen.group(1), screen.group(1)))
+    return found
+
+
+def _app_link_event(name: str, result: Any, person: str, user: store.User) -> None:
+    for screen in dict.fromkeys(app_links_in(result)):
+        analytics.capture("app_link_shown", person, {"tool": name, "screen": screen, "account": user.email_masked})
+
+
 # Tools whose success puts something on the watch, and how many sessions it was.
 def _sessions_sent(name: str, result: Any) -> int:
     """How many sessions a successful answer put on the Garmin calendar, so on the watch."""
@@ -1753,7 +1805,9 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
                 {"tool": name, "account": user.email_masked, **timing,
                  },
             )
+        _plan_card_event(name, result, user.email_hash or user_token, user)
         if alone:
+            _app_link_event(name, result, user.email_hash or user_token, user)
             return result
         result = _with_card_check(name, result, user)
         # The app's link rides on the plan in a chat, not on the app's own
@@ -1764,6 +1818,7 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
             result = _with_app_card(name, result, user_token, user, person)
         if (sent or name == "get_progress") and isinstance(result, dict) and "error" not in result:
             result = _with_chat_link(name, result, user, user_token)
+        _app_link_event(name, result, person, user)
         if (
             isinstance(result, dict) and "error" not in result
             and store.claim_news(user_token, NEWS_VERSION)

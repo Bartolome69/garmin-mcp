@@ -230,8 +230,28 @@ def _heartbeat_forever() -> None:
             log.exception("worker heartbeat failed")
 
 
+def tidy_official() -> dict[str, Any]:
+    """The official data tidy-up, timed, with official_tidy saying how long it took and how much it wrote."""
+    from . import analytics, official_data
+    started = time.monotonic()
+    props: dict[str, Any] = {"ok": True, "$process_person_profile": False}
+    try:
+        props["dropped"] = official_data.tidy()
+        props.update(official_data.last_tidy)
+    except Exception:  # noqa: BLE001 - a tidy-up never stops the worker
+        log.exception("official data tidy failed")
+        props["ok"] = False
+    props["seconds"] = round(time.monotonic() - started, 1)
+    log.info("worker: official data tidy took %.1fs (%s)", props["seconds"], props)
+    try:
+        analytics.capture("official_tidy", "daash-server", props)
+    except Exception:  # noqa: BLE001
+        pass
+    return props
+
+
 def main() -> None:
-    from . import hosted, official, official_data, backfill, store
+    from . import hosted, official, backfill, store
 
     logging.basicConfig(level=logging.INFO)
     for handler in logging.getLogger().handlers:
@@ -254,10 +274,6 @@ def main() -> None:
     if hosted.WEEKLY_EMAIL:
         hosted.weekly_email_seed()
     if official.configured():
-        try:
-            official_data.tidy()
-        except Exception:  # noqa: BLE001
-            log.exception("official data tidy failed")
         if backfill.ENABLED:
             try:
                 store.reopen_backfills(backfill.VERSION)
@@ -269,6 +285,9 @@ def main() -> None:
     schedule(every)
     log.info("worker: running %s", ", ".join(sorted(every)))
     threading.Thread(target=_heartbeat_forever, name="worker-heartbeat", daemon=True).start()
+    if official.configured():
+        # Beside the jobs, never before them: a slow tidy must not hold up a start (Dec 7).
+        threading.Thread(target=tidy_official, name="official-tidy", daemon=True).start()
     with ThreadPoolExecutor(max_workers=RUNNERS, thread_name_prefix="job") as pool:
         while not _stop.is_set():
             try:

@@ -475,6 +475,36 @@ f.src = "card.html";</script></body>`);
       /8h/.test(text) && /1h 30m/.test(text) && /10 km/.test(text) && !/480 km/.test(text), text.slice(0, 400));
     await page.close();
 
+    // Dec 6: a plan with no running in it, as create_plan answers for "glute strength, 30 minute sessions,
+    // Pilates twice a week". No distance, no pace, and nothing drawn as a run.
+    console.log("a strength and Pilates plan");
+    for (const width of [390, 760]) {
+      fs.writeFileSync(path.join(dir, "host.html"), host({ label: "GL", name: "Glute strength", goal: "Stronger glutes in 6 weeks", measure: "time",
+        starts: md(7), ends: md(47), weeks_total: 6, sessions_total: 30, completed: 0, missed: 0, remaining: 30,
+        weeks: [1, 2, 3, 4, 5, 6].map((n) => ({ week: n, starts: md(7 * n), planned_min: 135, sessions: [
+          { date: md(7 * n), day: "Mon", name: "Glute strength A", type: "strength", sport: "strength", kind: "strength", status: "ahead", planned_min: 25, workout_id: 1, schedule_id: 10 * n },
+          { date: md(7 * n + 1), day: "Tue", name: "Pilates", type: "other", sport: "other", kind: "pilates", status: "ahead", planned_min: 30, workout_id: 2, schedule_id: 10 * n + 1 },
+          { date: md(7 * n + 2), day: "Wed", name: "Glute strength B", type: "strength", sport: "strength", kind: "strength", status: "ahead", planned_min: 25, workout_id: 3, schedule_id: 10 * n + 2 },
+          { date: md(7 * n + 5), day: "Sat", name: "Pilates", type: "other", sport: "other", kind: "pilates", status: "ahead", planned_min: 30, workout_id: 2, schedule_id: 10 * n + 3 }] })),
+        next_session: { date: md(7), day: "Mon", name: "Glute strength A", type: "strength", sport: "strength", kind: "strength", status: "ahead", planned_min: 25, workout_id: 1, schedule_id: 10 },
+        _card: SEEN }));
+      page = await browser.newPage({ viewport: { width: Math.max(width, 420), height: 1100 } });
+      page.on("pageerror", (e) => errors.push(e.message));
+      await listen(page);
+      await page.goto("file://" + path.join(dir, "host.html"));
+      await page.evaluate((w) => { document.getElementById("f").style.width = w + "px"; }, width);
+      await page.waitForTimeout(1200);
+      card = page.frames()[1];
+      text = await card.evaluate(() => document.body.innerText);
+      check(`at ${width}px the card draws the plan: its name, both kinds of session and their lengths`,
+        /Glute strength/.test(text) && /Pilates/.test(text) && /Strength/.test(text) && /30m/.test(text) && /25m/.test(text), text.slice(0, 400));
+      check(`at ${width}px nothing is drawn as distance or pace, and the weeks aren't six zeros`,
+        !/\bkm\b|\/km|\bmi\b/.test(text) && !/\n0\nW1/.test(text) && /2h 15m|2\.3/.test(text), text.slice(0, 400));
+      check(`at ${width}px the legend names Strength and no Easy running`,
+        await card.evaluate(() => { const l = [...document.querySelectorAll(".legend span")].map((x) => x.textContent.trim()); return l.includes("Strength") && !l.includes("Easy"); }));
+      await page.close();
+    }
+
     console.log("a workout in miles");
     fs.writeFileSync(path.join(dir, "host.html"), host({ ...SESSION, units: "mi", _card: SEEN }, "session.html"));
     page = await browser.newPage({ viewport: { width: 420, height: 1100 } });

@@ -159,6 +159,21 @@ jobs:
       - name: User languages
         run: python tests/user_language_test.py
 
+      # A calendar entry left pointing at a deleted workout (Garmin answers 404 for it) must not fail
+      # the whole plan read behind Today and Plan; a connection failure on the same lookup still does.
+      - name: Plan with a deleted workout
+        run: python tests/plan_missing_workout_test.py
+
+      # Dec 6: a plan of gym days and Pilates is created and comes back as the plan card, in time not km;
+      # the chat is told Daash has an app and where; the health line; plan_card_returned and app_link_shown.
+      - name: Non-running plans, the app in a chat, the health line
+        run: python tests/plan_nonrunning_test.py
+
+      # BAR-110: a gym hour is saved as that sport, non-running adds no planned miles,
+      # and a lap-button hill session marks the week's mileage incomplete.
+      - name: Strength sessions and planned miles
+        run: python tests/bar110_test.py
+
       # The sign-in pages in Korean (garmin_mcp/i18n.py): which language a request gets, every
       # sentence has a Korean version with the same links, none left in English, English unchanged.
       - name: Sign-in languages

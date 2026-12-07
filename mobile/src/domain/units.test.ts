@@ -22,6 +22,11 @@ describe('milesText', () => {
     ['12 kilometres', '7.5 miles'],
     ['Rep pace /km', 'Rep pace /mi'],
     ['reached 80% of their planned km.', 'reached 80% of their planned miles.'],
+    // Block glues the number to its unit. The space is non-breaking; the miles figure stays glued too.
+    ['19 of\u00a060\u00a0km', '11.8 of\u00a037.3\u00a0mi'],
+    ['Week 22 · 77\u00a0km', 'Week 22 · 47.8\u00a0mi'],
+    ['80 to 100\u00a0km/week', '49.7 to 62.1\u00a0mi/week'],
+    ['12\u00a0km/h', '12\u00a0km/h'],
   ])('%s is %s', (km, mi) => { expect(milesText(km)).toBe(mi); });
 
   it('leaves what is not a km figure alone', () => {
