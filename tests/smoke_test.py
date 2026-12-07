@@ -1854,19 +1854,25 @@ async def main() -> int:
             # next), so ask for enough weeks to reach back to them from today.
             from datetime import date as _pd, timedelta as _ptd
             this_monday = _pd.today() - _ptd(days=_pd.today().weekday())
-            prog_weeks = (this_monday - _pd(2026, 9, 14)).days // 7 + 1
+            # Dec 7: get_progress reaches 12 weeks back at most, and from that Monday the stub's
+            # first run (20 Sep) was 13 weeks old, so "3 unplanned runs" failed on unchanged code
+            # and would have blocked every deploy. What is expected is what the window still holds.
+            prog_weeks = min((this_monday - _pd(2026, 9, 14)).days // 7 + 1, 12)
+            window_start = this_monday - _ptd(weeks=prog_weeks - 1)
+            runs_in = sum(1 for d in (_pd(2026, 9, 20), _pd(2026, 9, 21), _pd(2026, 9, 22)) if d >= window_start)
+            planned_in = 1 if _pd(2026, 9, 24) >= window_start else 0
             prog = payload(await sess.call_tool("get_progress", {"weeks": prog_weeks}))
             check("progress reports the planned session",
-                  prog.get("planned") == 1, str(prog)[:200])
+                  prog.get("planned") == planned_in, str(prog)[:200])
             # The stub's session is scheduled two days after its nearest run,
             # which is outside the one-day window — so it is missed, and the
             # runs that did happen are unplanned rather than silently credited.
             check("a session two days from any run is missed",
-                  prog.get("completed") == 0 and len(prog.get("missed", [])) == 1,
+                  prog.get("completed") == 0 and len(prog.get("missed", [])) == planned_in,
                   str(prog.get("missed"))[:160])
             check("the runs that happened are reported as unplanned",
-                  len(prog.get("unplanned", [])) == 3,
-                  str(len(prog.get("unplanned", []))))
+                  len(prog.get("unplanned", [])) == runs_in,
+                  f"{len(prog.get('unplanned', []))}, expected {runs_in}")
             check("weeks are rolled up", len(prog.get("weeks", [])) == prog_weeks
                   and prog["weeks"][-1]["current"] is True,
                   str(prog.get("weeks"))[:200])
