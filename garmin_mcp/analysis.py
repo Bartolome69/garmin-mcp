@@ -722,7 +722,7 @@ def _planned_metres_about(steps: Sequence[Mapping[str, Any]],
     from .plan import planned_distance_m
 
     estimate = planned_distance_m(dict(workout))
-    if estimate < set_m or set_m / estimate < ABOUT_MIN_SHARE:
+    if not estimate or estimate < set_m or set_m / estimate < ABOUT_MIN_SHARE:
         return None, False
     return estimate, True
 

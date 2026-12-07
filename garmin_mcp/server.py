@@ -61,8 +61,12 @@ from .workouts import (
     SPORTS,
     WorkoutError,
     build_strength_workout,
+    build_timed_steps,
     build_workout,
+    canonical_sport,
+    drop_run_targets,
     find_exercises as search_exercises,
+    is_session_sport,
     uses_ftp,
 )
 
@@ -144,6 +148,8 @@ _PLAN_GUIDE = (
     "same plan card. Asked for a plan of any kind, agree it with the user, then call create_plan so they "
     "get the card: never leave a plan as text alone. If create_plan answers with an error, fix what it "
     "names and call it again."
+    " A single gym, Pilates, yoga, mobility, cardio or HIIT session is create_workout with that sport "
+    "(strength for a gym session) and duration_seconds, saved as that sport rather than a run."
 )
 _HEALTH_GUIDE = (
     " If the user mentions an injury, pain, sciatica, a back problem, pregnancy, being postpartum or "
@@ -517,6 +523,8 @@ _DESCRIPTIONS = {
         "those the earlier answer goes stale. Don't call it for a "
         "specific question about a run, sleep, readiness, recovery, fitness or "
         "shoes.\n\n"
+        "A week with distance_incomplete leaves a lap-button run out of planned_km, "
+        "so that figure is not comparable with another week.\n\n"
         "Args:\n"
         "  label: The code of a plan made with create_plan, e.g. \"HM\". Omit "
         "it for the plan running now, or the calendar."
@@ -656,7 +664,11 @@ OFFICIAL_DESCRIPTIONS = {
     ),
     "create_workout": (
         "Create a new structured workout in the user's Garmin workout library. It never edits an "
-        "existing one. A workout reaches the watch once it is scheduled on a date.\n\n"
+        "existing one. A workout reaches the watch once it is scheduled on a date. "
+        "A gym, strength, Pilates, yoga, mobility, cardio or HIIT session uses this with that sport "
+        "and duration_seconds on each step (3600 is one hour). It is saved as that Garmin sport, "
+        "not a run, and it adds no distance to the weekly running total. A gym or weights session's "
+        "sport is strength.\n\n"
         "Args:\n"
         "  name: Shown in Garmin Connect and on the watch.\n"
         "  steps: Ordered steps, each with \"type\" (warmup, interval, recovery, rest, cooldown "
@@ -673,7 +685,9 @@ OFFICIAL_DESCRIPTIONS = {
         "\"steps\": [{\"type\": \"interval\", \"distance_meters\": 1000, \"pace\": \"4:05\"}, "
         "{\"type\": \"recovery\", \"duration_seconds\": 90}]}, "
         "{\"type\": \"cooldown\", \"duration_seconds\": 600}]\n"
-        "  sport: running (default), cycling, swimming, walking or hiking.\n"
+        "  sport: running (default), cycling, swimming, walking, hiking, strength, pilates, yoga, "
+        "mobility, cardio or hiit. strength, pilates, yoga, mobility, cardio and hiit are timed: "
+        "each step has duration_seconds or until_lap, and no distance_meters.\n"
         "  description: Optional note stored with the workout.\n"
         "  pool_length_meters: For a swim, 25 (default) or 50.\n\n"
         "A swim's steps are whole pool lengths (100, 200...), each with an optional \"stroke\": "
@@ -692,7 +706,8 @@ OFFICIAL_DESCRIPTIONS = {
         "  name: New name. Omit to keep the current one.\n"
         "  steps: New step list, in the same shape as when creating a workout, replacing the old "
         "one entirely. Omit to keep it.\n"
-        "  sport: Only with steps, and only to change the sport.\n"
+        "  sport: Only with steps, and only to change the sport. strength, pilates, yoga, mobility, "
+        "cardio or hiit saves it as that timed session.\n"
         "  description: New note. Omit to keep the current one.\n"
         "  pool_length_meters: For a swim, a new pool length. Omit to keep it."
     ),
@@ -782,7 +797,10 @@ OFFICIAL_DESCRIPTIONS = {
         "day either side of its date, or any day that week when started from its workout on the "
         "watch; a strength session counts when any strength activity is recorded in its week. "
         "The result also says where the user is: a block under way, about to start or just "
-        "done, a race ahead with nothing scheduled, regular running, or getting going.\n\n"
+        "done, a race ahead with nothing scheduled, regular running, or getting going. "
+        "A week with distance_incomplete leaves a lap-button run out of planned_km. That figure "
+        "is a lower bound, not the week's full mileage, and not a figure for a week-to-week "
+        "mileage comparison.\n\n"
         "Args:\n"
         "  label: The code of a plan Daash created, e.g. \"HM\". Omit it for the plan running "
         "now, or the calendar around this week."
@@ -3169,6 +3187,24 @@ async def _in_zones(steps: Any, sport: str | None = None) -> Any:
     return zones.resolve(steps, hr, watts)
 
 
+async def _built(name: str, sport: str, steps: list[dict[str, Any]], description: str | None,
+                 pool: float | None):
+    """The workout model for create_workout and update_workout.
+
+    A gym hour, Pilates, yoga, mobility, cardio or HIIT is a timed session under
+    that Garmin sport. Heart-rate zones still resolve; pace and power do not,
+    and a distance step is refused rather than saved as a run.
+    """
+    sport_key = canonical_sport(sport)
+    if is_session_sport(sport_key):
+        if pool is not None:
+            raise WorkoutError("'pool_length_meters' only applies to swimming workouts.")
+        steps = await _in_zones(drop_run_targets(steps), sport_key)
+        return build_timed_steps(name, sport_key, steps, description)
+    steps = await _in_zones(steps, sport_key)
+    return build_workout(name, sport_key, steps, description, pool, await _ftp_for(steps))
+
+
 @mcp.tool()
 @tool_errors
 async def create_workout(
@@ -3183,6 +3219,10 @@ async def create_workout(
 
     With date ('tomorrow', YYYY-MM-DD) it's also scheduled, so on the watch,
     in one call; without, schedule_workout does that.
+
+    A gym, Pilates, yoga, mobility, cardio or HIIT session uses that sport
+    (strength for a gym hour) and duration_seconds. It is saved as that sport,
+    not a run. Named exercises go to create_strength_workout.
 
     Args:
         name: Shown in Garmin Connect and on the watch.
@@ -3213,7 +3253,10 @@ async def create_workout(
             {"type": "repeat", "times": 5, "steps": [{"type": "interval",
             "distance_meters": 1000, "pace": "4:05"}, {"type": "recovery",
             "duration_seconds": 90}]}, {"type": "cooldown", "duration_seconds": 600}]
-        sport: running (default), cycling, swimming, walking or hiking.
+        sport: running (default), cycling, swimming, walking, hiking, or a timed
+            session that is not a run: strength (a gym hour), pilates, yoga,
+            mobility, cardio or hiit. Timed steps use duration_seconds (3600 is
+            one hour), not distance_meters.
         description: Optional note stored with the workout.
         pool_length_meters: For a swim, 25 (default) or 50; the watch counts
             lengths with it.
@@ -3231,9 +3274,7 @@ async def create_workout(
     "rest", "duration_seconds": 15}]}, {"type": "cooldown", "distance_meters":
     200, "stroke": "any"}]
     """
-    steps = await _in_zones(steps, sport)
-    ftp = await _ftp_for(steps)
-    workout, summary, estimated = build_workout(name, sport, steps, description, pool_length_meters, ftp)
+    workout, summary, estimated = await _built(name, sport, steps, description, pool_length_meters)
     payload = workout.to_dict()
 
     result = await _call(lambda c: c.upload_workout(payload)) or {}
@@ -3247,7 +3288,7 @@ async def create_workout(
     made = {
         "workout_id": workout_id,
         "name": name,
-        "sport": str(sport).lower(),
+        "sport": (payload.get("sportType") or {}).get("sportTypeKey") or canonical_sport(sport),
         "estimated_duration": duration(estimated),
         "summary": summary,
     }
@@ -3293,7 +3334,8 @@ async def update_workout(
         workout_id: The workoutId from get_plan, list_workouts or create_workout.
         name: New name. Omit to keep the current one.
         steps: New step list, replacing the old one entirely. Omit to keep it.
-        sport: Only needed with steps, and only to change the sport.
+        sport: Only needed with steps, and only to change the sport, including
+            strength, pilates, yoga, mobility, cardio or hiit.
         description: New note. Omit to keep the current one.
         pool_length_meters: For a swim, a new pool length. Omit to keep it.
     """
@@ -3327,14 +3369,12 @@ async def update_workout(
         if pool is None and new_sport == "swimming":
             kept = swimming.pool(existing)
             pool = kept[0] if kept and kept[1] == "m" else None
-        steps = await _in_zones(steps, new_sport)
-        workout, summary, estimated = build_workout(
+        workout, summary, estimated = await _built(
             new_name,
             new_sport,
             steps,
             description if description is not None else existing.get("description"),
             pool,
-            await _ftp_for(steps),
         )
         payload = workout.to_dict()
     else:
@@ -3352,7 +3392,7 @@ async def update_workout(
         {
             "workout_id": workout_id,
             "name": new_name,
-            "sport": str(sport or current_sport).lower(),
+            "sport": (payload.get("sportType") or {}).get("sportTypeKey") or str(sport or current_sport).lower(),
             "estimated_duration": duration(estimated),
             "summary": summary,
             # What was there before, so the change can be said exactly.
@@ -4465,7 +4505,10 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
             wid = item.get("workoutId")
             if item["date"][:10] <= today.isoformat() and wid and wid not in lookup_ids:
                 lookup_ids.append(wid)
+    from .plan import distance_incomplete
+
     goal, seconds, metres = None, {}, {}
+    open_ids: set[Any] = set()
     shapes: dict[Any, list[dict[str, Any]]] = {}
     efforts: dict[Any, str | None] = {}
     phases: dict[Any, str] = {}
@@ -4496,6 +4539,8 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         seconds[wid] = float(detail.get("estimatedDurationInSecs") or 0)
         if weekly_km:
             metres[wid] = training_plan.planned_metres(detail)
+        if distance_incomplete(detail):
+            open_ids.add(wid)
         shape = training_plan.workout_shape(detail)
         if shape:
             shapes[wid] = shape
@@ -4544,7 +4589,7 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         result = _mark_unread(await _with_next_steps(training_plan.summarise_calendar(
             sessions, activities, today, planned_seconds=seconds,
             planned_metres=metres, weekly_km=weekly_km, shapes=shapes, phases=phases, efforts=efforts,
-            matching=matched,
+            matching=matched, open_workouts=open_ids,
         )), metres, seconds)
         await _after_matching(matched, result, items, today)
         if context:
@@ -4567,7 +4612,8 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     extra = {"planned_metres": metres, "weekly_km": True} if weekly_km else {}
     result = _mark_unread(await _with_next_steps(training_plan.summarise(
         code, sessions, activities, today, goal=goal, planned_seconds=seconds,
-        shapes=shapes, phases=phases, efforts=efforts, matching=matched, **extra
+        shapes=shapes, phases=phases, efforts=efforts, matching=matched,
+        open_workouts=open_ids, **extra
     )), metres, seconds)
     await _after_matching(matched, result, items, today)
     result.update(meta)

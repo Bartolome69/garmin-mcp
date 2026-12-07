@@ -152,6 +152,48 @@ finally:
     worker.web_busy = real_busy
 check("while busy, the backfill doesn't ask Garmin and tries again in 30 s", asked == {"next_in": 30}, str(asked))
 
+print("\na slow tidy-up at start")
+from garmin_mcp import analytics, backfill, hosted, official, official_data  # noqa: E402
+
+wipe()
+release, seen_while_tidying, sent = threading.Event(), {}, []
+old = (official.configured, official_data.tidy, backfill.ENABLED, worker.recurring, analytics.capture, hosted.WEEKLY_EMAIL)
+official.configured = lambda: True
+backfill.ENABLED = False
+hosted.WEEKLY_EMAIL = False
+worker.recurring = lambda: {}
+analytics.capture = lambda event, who, props=None, **_k: sent.append((event, props))
+
+
+def slow_tidy() -> int:
+    seen_while_tidying["started"] = True
+    release.wait(10)
+    return 0
+
+
+def watch() -> None:
+    deadline = time.time() + 8
+    while time.time() < deadline and not (seen_while_tidying.get("started") and worker._last_dispatch_ok[0]):
+        time.sleep(0.05)
+    seen_while_tidying["dispatching"] = bool(worker._last_dispatch_ok[0]) and not release.is_set()
+    release.set()
+    time.sleep(0.3)
+    worker._stop.set()
+
+
+official_data.tidy = slow_tidy
+worker._last_dispatch_ok[0] = 0.0
+worker._stop.clear()
+threading.Thread(target=watch, daemon=True).start()
+worker.main()
+official.configured, official_data.tidy, backfill.ENABLED, worker.recurring, analytics.capture, hosted.WEEKLY_EMAIL = old
+worker._stop.clear()
+check("the worker takes jobs while the tidy-up is still going", seen_while_tidying.get("started") is True
+      and seen_while_tidying.get("dispatching") is True, str(seen_while_tidying))
+tidied = [p for e, p in sent if e == "official_tidy"]
+check("and says how long the tidy-up took, with no one's data", len(tidied) == 1 and tidied[0]["ok"] is True
+      and set(tidied[0]) <= {"ok", "dropped", "seen", "rewritten", "seconds", "$process_person_profile"}, str(tidied))
+
 print("\nthe web process with a worker beside it")
 started: list[str] = []
 saved = (hosted._start_background_threads, hosted.refuse_wrong_key)
