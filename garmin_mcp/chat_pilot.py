@@ -637,16 +637,16 @@ def _mins(seconds: float) -> str:
     return f"{m} min" if m < 90 else f"{m // 60} h {m % 60:02d} min"
 
 
-def _step_text(step: Mapping[str, Any]) -> str:
+def _step_text(step: Mapping[str, Any], *, swim: bool = False) -> str:
     kind = str(step.get("type") or "step").lower()
     if kind == "repeat":
-        inner = ", ".join(_step_text(s) for s in step.get("steps") or [])
+        inner = ", ".join(_step_text(s, swim=swim) for s in step.get("steps") or [])
         return f"{step.get('times', '?')} × ({inner})"
     if step.get("duration_seconds"):
         size = _mins(float(step["duration_seconds"]))
     elif step.get("distance_meters"):
-        meters = float(step["distance_meters"])
-        size = f"{meters / 1000:g} km" if meters >= 1000 else f"{meters:g} m"
+        from .formatting import step_distance
+        size = step_distance(float(step["distance_meters"]), metres_fmt="g", swim=swim)
     else:
         size = "to the lap button"
     target = step.get("pace") or step.get("hr")
@@ -768,7 +768,8 @@ async def summarise(name: str, args: Mapping[str, Any], plan: Mapping[str, Any] 
                     preview: Mapping[str, Any] | None = None) -> str:
     """What a proposed change will do, in a sentence a runner can check before tapping Confirm."""
     if name == "create_workout":
-        steps = "; ".join(_step_text(s) for s in args.get("steps") or [])
+        swim = str(args.get("sport") or "running").lower() == "swimming"
+        steps = "; ".join(_step_text(s, swim=swim) for s in args.get("steps") or [])
         where = f"put it on {_day_text(args['date'])} (it goes to your watch)" if args.get("date") else \
             "save it to your Garmin workouts (not scheduled yet)"
         return f"Create the workout “{args.get('name', 'Workout')}” and {where}." + (f" Steps: {steps}." if steps else "")

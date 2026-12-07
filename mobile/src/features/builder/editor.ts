@@ -17,6 +17,7 @@
 //   problemsOf(state)      validate() with the field each problem points at
 
 import { mmss, roundHalfUp } from '../../domain/format';
+import { stepDistance } from '../../domain/units';
 import { EFFORT_WORDS, effortOf, type Effort, type Efforts } from '../../domain/paces';
 import { isRepeat, receivedOrNull, validate, widen, WORKOUT_SCHEMA, type Problem, type WorkoutRepeat, type WorkoutStep, type WorkoutV1 } from '../../domain/workout';
 import type { SessionType } from '../today/model';
@@ -105,7 +106,7 @@ export function convertLength(role: Role, l: Length, by: Length['by'], secondsPe
 const g = (x: number) => String(Number(x.toPrecision(6)));
 
 export function lengthWords(l: Length): string {
-  if (l.by === 'distance') return l.metres >= 1000 ? `${g(l.metres / 1000)} km` : `${l.metres} m`;
+  if (l.by === 'distance') return stepDistance(l.metres, `${g(l.metres / 1000)} km`, `${l.metres} m`);
   const s = l.seconds;
   if (s % 60 === 0) return `${s / 60} min`;
   return s < 120 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;

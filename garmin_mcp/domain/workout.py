@@ -422,8 +422,8 @@ def garmin_steps(steps: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
             out["endConditionValue"] = value
         if "pace" in st:
             fast, slow = (_pace_seconds(p) for p in st["pace"])
-            # Garmin keeps a pace as speeds in metres a second, the faster first.
-            out.update(targetType=_target_type("pace.zone"), targetValueOne=1000.0 / fast, targetValueTwo=1000.0 / slow)
+            # Garmin keeps a pace as speeds in metres a second, the slower first.
+            out.update(targetType=_target_type("pace.zone"), targetValueOne=1000.0 / slow, targetValueTwo=1000.0 / fast)
         elif "hr" in st:
             how, found = _hr(st["hr"])
             out["targetType"] = _target_type("heart.rate.zone")
@@ -551,10 +551,10 @@ STEP_LABELS = {"warmup": "Warm-up", "cooldown": "Cool-down", "interval": "Run", 
 
 
 def amount_words(st: Mapping[str, Any]) -> str:
-    """'1 km', '800 m', '10 min', '90 s', '2 min 30 s', 'until lap'."""
+    """'1 km', '800 m', '0.5 mi', '10 min', '90 s', '2 min 30 s', 'until lap'."""
     if "distance_meters" in st:
-        m = st["distance_meters"]
-        return f"{m / 1000:g} km" if m >= 1000 else f"{m:g} m"
+        from ..formatting import step_distance
+        return step_distance(st["distance_meters"], metres_fmt="g")
     if "duration_seconds" in st:
         s = int(st["duration_seconds"])
         if s % 60 == 0:

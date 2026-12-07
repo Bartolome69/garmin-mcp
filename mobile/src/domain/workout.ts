@@ -12,6 +12,7 @@
 // Pure: no React, no network.
 
 import { mmss, roundHalfUp } from './format';
+import { stepDistance } from './units';
 
 export const WORKOUT_SCHEMA = 'daash.workout.v1';
 export const STEP_TYPES = ['warmup', 'interval', 'recovery', 'rest', 'cooldown'] as const;
@@ -462,7 +463,10 @@ const g = (x: number) => String(Number(x.toPrecision(6)));
 
 /** "1 km", "800 m", "10 min", "90 s", "2 min 30 s", "until lap". */
 export function amountWords(st: WorkoutStep): string {
-  if (st.distance_meters != null) return st.distance_meters >= 1000 ? `${g(st.distance_meters / 1000)} km` : `${g(st.distance_meters)} m`;
+  if (st.distance_meters != null) {
+    const m = st.distance_meters;
+    return stepDistance(m, `${g(m / 1000)} km`, `${g(m)} m`);
+  }
   if (st.duration_seconds != null) {
     const s = Math.trunc(st.duration_seconds);
     if (s % 60 === 0) return `${s / 60} min`;

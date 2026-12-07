@@ -52,7 +52,7 @@ from . import analytics, conditions, crews, easy_check, strength, cycling, offic
 from . import garmin_cache
 from . import plan_builder
 from . import matching
-from . import clock, coach_memory, day_ranges, tools_v2
+from . import clock, coach_memory, day_ranges, tools_v2, units
 from . import gate as gate_mod
 from . import session as session_mod
 from .session import GarminError, GarminNotFound, mask_email, session
@@ -1258,8 +1258,9 @@ def _app_tool(view: str, note: str = VIEW_NOTE):
 
 MILES_NOTE = (
     "The user's Garmin is set to miles: the card shows miles and paces per mile, so say "
-    "distances and paces in miles too. The numbers here are in km; a pace given to a "
-    "workout may be per mile, as \"8:00/mi\"."
+    "distances and paces in miles too. A workout's steps (each step's distance and pace) "
+    "are already in miles. Other numbers here are in km; a pace given to a workout may "
+    "be per mile, as \"8:00/mi\"."
 )
 
 
@@ -1271,6 +1272,20 @@ async def _in_miles() -> bool:
     except Exception:  # noqa: BLE001 - the answer stands in km without it
         return False
     return str(system or "").lower().startswith("statute")
+
+
+@contextlib.asynccontextmanager
+async def _steps_in_miles():
+    """Step distances and paces in a tool answer follow the Garmin unit.
+
+    App screens set the same flag for the whole request. A tool call does not,
+    and the rest of its answer stays in km, which MILES_NOTE tells the model.
+    """
+    token = units.use(await _in_miles())
+    try:
+        yield
+    finally:
+        units.reset(token)
 
 
 # Where each person is, for their own "today" (clock.py), kept for hours: the
@@ -2919,7 +2934,8 @@ async def get_workout(workout_id: int) -> dict[str, Any]:
     detail = await _read(("workout", wid), WORKOUT_MEMORY, lambda c: c.get_workout_by_id(wid)) or {}
     if not detail:
         return {"error": f"No workout {wid} in this Garmin account."}
-    steps = training_plan.workout_steps(detail)
+    async with _steps_in_miles():
+        steps = training_plan.workout_steps(detail)
     return drop_empty({
         "workout_id": wid,
         "name": detail.get("workoutName"),
@@ -2998,8 +3014,9 @@ async def get_session(date: str = "today") -> dict[str, Any]:
     detail = None
     if wid:
         detail = await _read(("workout", int(wid)), WORKOUT_MEMORY, lambda c: c.get_workout_by_id(int(wid))) or None
-    change = _recent_change(wid, training_plan.workout_steps(detail)) if wid and detail else None
-    card = training_plan.session_card(answer, day, today, detail, change)
+    async with _steps_in_miles():
+        change = _recent_change(wid, training_plan.workout_steps(detail)) if wid and detail else None
+        card = training_plan.session_card(answer, day, today, detail, change)
     # The same session in the companion app, for the card's Open in Daash.
     link = None if card.get("rest") else app_link("plan", "card", week=monday_of(day), focus=day, tool="get_session")
     if link:
@@ -3200,7 +3217,8 @@ async def create_workout(
     """
     steps = await _in_zones(steps, sport)
     ftp = await _ftp_for(steps)
-    workout, summary, estimated = build_workout(name, sport, steps, description, pool_length_meters, ftp)
+    async with _steps_in_miles():
+        workout, summary, estimated = build_workout(name, sport, steps, description, pool_length_meters, ftp)
     payload = workout.to_dict()
 
     result = await _call(lambda c: c.upload_workout(payload)) or {}
@@ -3295,14 +3313,15 @@ async def update_workout(
             kept = swimming.pool(existing)
             pool = kept[0] if kept and kept[1] == "m" else None
         steps = await _in_zones(steps, new_sport)
-        workout, summary, estimated = build_workout(
-            new_name,
-            new_sport,
-            steps,
-            description if description is not None else existing.get("description"),
-            pool,
-            await _ftp_for(steps),
-        )
+        async with _steps_in_miles():
+            workout, summary, estimated = build_workout(
+                new_name,
+                new_sport,
+                steps,
+                description if description is not None else existing.get("description"),
+                pool,
+                await _ftp_for(steps),
+            )
         payload = workout.to_dict()
     else:
         payload = dict(existing)
@@ -3314,7 +3333,9 @@ async def update_workout(
         estimated = existing.get("estimatedDurationInSecs")
 
     await _call(lambda c: c.update_workout(workout_id, payload))
-    _remember_change(workout_id, current_name, existing)
+    async with _steps_in_miles():
+        _remember_change(workout_id, current_name, existing)
+        replaced = training_plan.workout_steps(existing) if steps is not None else None
     return drop_empty(
         {
             "workout_id": workout_id,
@@ -3323,7 +3344,7 @@ async def update_workout(
             "estimated_duration": duration(estimated),
             "summary": summary,
             # What was there before, so the change can be said exactly.
-            "replaced_steps": training_plan.workout_steps(existing) if steps is not None else None,
+            "replaced_steps": replaced,
             "changed": [
                 k for k, v in (("name", name), ("steps", steps), ("description", description))
                 if v is not None
@@ -4691,7 +4712,8 @@ async def _with_next_steps(result: dict[str, Any]) -> dict[str, Any]:
         detail = await _read(("workout", wid), WORKOUT_MEMORY, lambda c: c.get_workout_by_id(wid)) or {}
     except Exception:  # noqa: BLE001 - the plan matters more than its next step list
         return result
-    steps = training_plan.workout_steps(detail)
+    async with _steps_in_miles():
+        steps = training_plan.workout_steps(detail)
     if steps:
         nxt["steps"] = steps
         target = training_plan.main_target(steps)

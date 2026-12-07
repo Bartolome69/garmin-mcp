@@ -77,7 +77,7 @@ export function titleOf(title: string, targets: boolean): string {
   return t.replace(/\s+/g, ' ').trim();
 }
 
-const AMOUNT = /(\d+(?:\.\d+)?)\s*(km|min|m|s)\b/;
+const AMOUNT = /(\d+(?:\.\d+)?)\s*(km|mi|min|m|s)\b/;
 
 /** "15 min", "1 km", "400 m", "20 s" out of a step's words; null when it has no amount ("until lap"). */
 function amountIn(...texts: string[]): string | null {

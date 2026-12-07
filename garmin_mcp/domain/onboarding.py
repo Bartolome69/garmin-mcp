@@ -195,8 +195,8 @@ def step_pace(st: dict[str, Any]) -> tuple[int, int] | None:
 
 def amount(st: dict[str, Any]) -> str:
     if st.get("distance_meters"):
-        m = float(st["distance_meters"])
-        return f"{m / 1000:g} km" if m >= 1000 else f"{m:g} m"
+        from ..formatting import step_distance
+        return step_distance(float(st["distance_meters"]), metres_fmt="g")
     if st.get("duration_seconds"):
         secs = int(st["duration_seconds"])
         return f"{secs // 60} min" if secs >= 60 and secs % 60 == 0 else f"{secs} s" if secs < 60 else mmss(secs)
