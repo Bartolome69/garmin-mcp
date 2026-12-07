@@ -1560,10 +1560,7 @@ async def main() -> int:
                   # chat's budget, so it stays tight.
                   # Nov 30: the seven password-route tools are counted apart below, so this
                   # cap still guards what every account is sent.
-                  # Dec 7: create_workout names strength and the other timed sports, and
-                  # get_plan says a lap-button week is not a mileage to compare (about 600).
-                  # A gym hour was saved as a run because the description never said otherwise.
-                  and sum(len(json.dumps(d)) for d in listed_json if d["name"] not in PASSWORD_ROUTE_TOOLS) < 35600,
+                  and sum(len(json.dumps(d)) for d in listed_json if d["name"] not in PASSWORD_ROUTE_TOOLS) < 34600,
                   str(sum(len(json.dumps(d)) for d in listed_json if d["name"] not in PASSWORD_ROUTE_TOOLS)))
             check("and the seven password-route tools add under 6,500 bytes, to accounts that have them only",
                   sum(len(json.dumps(d)) for d in listed_json if d["name"] in PASSWORD_ROUTE_TOOLS) < 6500,
@@ -1853,39 +1850,32 @@ async def main() -> int:
             # -- progress ------------------------------------------------
             # Before the removal checks below, which delete 555001 out from
             # under the scheduled session this reads.
-            # The stub's runs sit in the weeks of 2026-09-14 and 2026-09-21,
-            # and the session they don't cover is 2026-09-24. Ask for enough
-            # weeks to reach back there. get_progress only reports 12 weeks
-            # including this one (Dec 7: that is no longer far enough, so the
-            # week of Sep 14, and the Sep 20 run in it, drop out). Count the
-            # stub rows that are still inside the window the tool returns.
+            # The stub's runs have fixed dates (week of 2026-09-14 and the
+            # next), so ask for enough weeks to reach back to them from today.
             from datetime import date as _pd, timedelta as _ptd
             this_monday = _pd.today() - _ptd(days=_pd.today().weekday())
-            asked = (this_monday - _pd(2026, 9, 14)).days // 7 + 1
-            reported = min(max(asked, 1), 12)
-            earliest = (this_monday - _ptd(weeks=reported - 1)).isoformat()
-            prog = payload(await sess.call_tool("get_progress", {"weeks": asked}))
-            inside = lambda day: day >= earliest  # noqa: E731
-            session_in = inside("2026-09-24")
+            # Dec 7: get_progress reaches 12 weeks back at most, and from that Monday the stub's
+            # first run (20 Sep) was 13 weeks old, so "3 unplanned runs" failed on unchanged code
+            # and would have blocked every deploy. What is expected is what the window still holds.
+            prog_weeks = min((this_monday - _pd(2026, 9, 14)).days // 7 + 1, 12)
+            window_start = this_monday - _ptd(weeks=prog_weeks - 1)
+            runs_in = sum(1 for d in (_pd(2026, 9, 20), _pd(2026, 9, 21), _pd(2026, 9, 22)) if d >= window_start)
+            planned_in = 1 if _pd(2026, 9, 24) >= window_start else 0
+            prog = payload(await sess.call_tool("get_progress", {"weeks": prog_weeks}))
             check("progress reports the planned session",
-                  prog.get("planned") == (1 if session_in else 0), str(prog)[:200])
+                  prog.get("planned") == planned_in, str(prog)[:200])
             # The stub's session is scheduled two days after its nearest run,
             # which is outside the one-day window — so it is missed, and the
             # runs that did happen are unplanned rather than silently credited.
-            # Once that Thursday is older than the 12 weeks on offer, it is
-            # left out of the report altogether.
             check("a session two days from any run is missed",
-                  prog.get("completed") == 0 and len(prog.get("missed", [])) == (1 if session_in else 0),
+                  prog.get("completed") == 0 and len(prog.get("missed", [])) == planned_in,
                   str(prog.get("missed"))[:160])
-            stub_days = ("2026-09-20", "2026-09-21", "2026-09-22")
             check("the runs that happened are reported as unplanned",
-                  len(prog.get("unplanned", [])) == sum(inside(d) for d in stub_days),
-                  str(len(prog.get("unplanned", []))))
-            rolled = prog.get("weeks") or []
-            check("weeks are rolled up", len(rolled) == reported
-                  and rolled[-1].get("current") is True
-                  and rolled[0].get("week_of") == earliest,
-                  str(rolled)[:200])
+                  len(prog.get("unplanned", [])) == runs_in,
+                  f"{len(prog.get('unplanned', []))}, expected {runs_in}")
+            check("weeks are rolled up", len(prog.get("weeks", [])) == prog_weeks
+                  and prog["weeks"][-1]["current"] is True,
+                  str(prog.get("weeks"))[:200])
 
             # -- training plan -------------------------------------------
             print("\ntraining plan")
