@@ -169,6 +169,11 @@ jobs:
       - name: Non-running plans, the app in a chat, the health line
         run: python tests/plan_nonrunning_test.py
 
+      # BAR-110: a gym hour is saved as that sport, non-running adds no planned miles,
+      # and a lap-button hill session marks the week's mileage incomplete.
+      - name: Strength sessions and planned miles
+        run: python tests/bar110_test.py
+
       # The sign-in pages in Korean (garmin_mcp/i18n.py): which language a request gets, every
       # sentence has a Korean version with the same links, none left in English, English unchanged.
       - name: Sign-in languages

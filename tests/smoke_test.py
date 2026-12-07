@@ -1560,7 +1560,10 @@ async def main() -> int:
                   # chat's budget, so it stays tight.
                   # Nov 30: the seven password-route tools are counted apart below, so this
                   # cap still guards what every account is sent.
-                  and sum(len(json.dumps(d)) for d in listed_json if d["name"] not in PASSWORD_ROUTE_TOOLS) < 34600,
+                  # Dec 7: create_workout names strength and the other timed sports, and
+                  # get_plan says a lap-button week is not a mileage to compare (about 600).
+                  # A gym hour was saved as a run because the description never said otherwise.
+                  and sum(len(json.dumps(d)) for d in listed_json if d["name"] not in PASSWORD_ROUTE_TOOLS) < 35600,
                   str(sum(len(json.dumps(d)) for d in listed_json if d["name"] not in PASSWORD_ROUTE_TOOLS)))
             check("and the seven password-route tools add under 6,500 bytes, to accounts that have them only",
                   sum(len(json.dumps(d)) for d in listed_json if d["name"] in PASSWORD_ROUTE_TOOLS) < 6500,

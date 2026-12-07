@@ -741,7 +741,7 @@ class FakeGarmin:
             return {"workoutId": int(workout_id), "workoutName": up.get("workoutName"),
                     "description": up.get("description"),
                     "estimatedDurationInSecs": up.get("estimatedDurationInSecs"),
-                    "sportType": {"sportTypeKey": "running"},
+                    "sportType": up.get("sportType") or {"sportTypeKey": "running"},
                     "workoutSegments": up.get("workoutSegments") or []}
         known = {w["workoutId"] for w in self.workouts} | {555002}
         if int(workout_id) not in known:

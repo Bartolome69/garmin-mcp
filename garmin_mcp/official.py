@@ -664,7 +664,11 @@ def training_workout(model: Any, sport: str | None = None) -> dict:
     key = (sport or _key(_field(model, "sportType"), "sportTypeKey") or "").lower()
     api_sport = _SPORTS.get(key)
     if api_sport is None:
-        raise OfficialError(f"The official API doesn't take {key or 'that kind of'} workouts yet.")
+        raise OfficialError(
+            f"The official API doesn't take {key or 'that kind of'} workouts yet. "
+            "It is not saved as a run. It takes running, cycling, swimming, "
+            "strength_training, cardio_training, yoga, pilates and hiit."
+        )
     swim = api_sport == "LAP_SWIMMING"
     segments = _field(model, "workoutSegments") or []
     order = [0]
