@@ -22,8 +22,9 @@ from collections import defaultdict
 from datetime import date, timedelta
 from typing import Any, Iterable, Mapping, Sequence
 
+from . import units
 from .cycling import is_ride
-from .formatting import DateError, drop_empty, duration, hr_text, pace_per_km, parse_date
+from .formatting import DateError, drop_empty, duration, hr_text, pace_bounds_clocks, pace_per_km, pace_window, parse_date, step_distance
 from .plan import DEFAULT_MPS, category, monday_of, planned_distance_m
 from .progress import Actual, Planned, is_fixed_day, looks_easy, match, match_v2
 from .workouts import (TIMED_SPORTS, WorkoutError, build_strength_workout, build_timed_workout, build_workout,
@@ -289,8 +290,8 @@ _STEP_LABELS = {
 }
 
 
-def _amount(step: Mapping[str, Any]) -> str | None:
-    """How long a step lasts, as the watch counts it."""
+def _amount(step: Mapping[str, Any], *, swim: bool = False) -> str | None:
+    """How long a step lasts, as the person reads it (miles when their Garmin is)."""
     kind = ((step.get("endCondition") or {}).get("conditionTypeKey") or "").lower()
     value = float(step.get("endConditionValue") or 0)
     if kind == "time" and value:
@@ -299,7 +300,7 @@ def _amount(step: Mapping[str, Any]) -> str | None:
             return f"{minutes} min"
         return f"{int(round(value))} s" if value < 120 else f"{minutes}:{secs:02d}"
     if kind == "distance" and value:
-        return f"{value / 1000:g} km" if value >= 1000 else f"{value:.0f} m"
+        return step_distance(value, swim=swim)
     if kind == "reps" and value:
         return f"{value:.0f} reps"
     if kind in ("lap.button", "lap_button"):
@@ -312,9 +313,10 @@ def _target(step: Mapping[str, Any]) -> str | None:
     key = ((step.get("targetType") or {}).get("workoutTargetTypeKey") or "").lower()
     one, two = step.get("targetValueOne"), step.get("targetValueTwo")
     if key == "pace.zone" and one and two:
-        # Stored as speeds in m/s: the faster speed is the quicker pace.
+        # Stored as speeds in m/s. Round once in the unit being shown: a whole
+        # second per km first is what turned 10:30 /mi into 10:29.
         quick, slow = sorted((1000.0 / float(one), 1000.0 / float(two)))
-        return f"{format_pace(quick)[:-3]}\u2013{format_pace(slow)}"
+        return pace_window(quick, slow)
     if key == "heart.rate.zone" and one and two:
         return hr_text(one, two)
     if key == "heart.rate.zone" and step.get("zoneNumber"):
@@ -360,7 +362,7 @@ def workout_steps(workout: Mapping[str, Any] | None) -> list[dict[str, Any]] | N
             out.append(drop_empty({
                 "kind": kind,
                 "label": label,
-                "amount": _amount(step),
+                "amount": _amount(step, swim=work == "Swim"),
                 "target": _target(step),
                 "note": (step.get("description") or "").strip() or None,
             }))
@@ -2189,8 +2191,9 @@ def session_totals(workout: Mapping[str, Any] | None, easy_mps: float | None = N
     if paced:
         speeds = [float(v) for s in paced for v in (s.get("targetValueOne"), s.get("targetValueTwo")) if v]
         quick, slow = 1000.0 / max(speeds), 1000.0 / min(speeds)
-        rep = {"label": "Rep pace /km", "value": f"{format_pace(quick)[:-3]}–{format_pace(slow)[:-3]}"
-               if round(quick) != round(slow) else format_pace(quick)[:-3]}
+        fast_c, slow_c = pace_bounds_clocks(quick, slow)
+        rep = {"label": "Rep pace /mi" if units.miles() else "Rep pace /km",
+               "value": f"{fast_c}–{slow_c}" if fast_c != slow_c else fast_c}
     elif targets:
         rep = {"label": "Rep target", "value": _target(targets[0])}
     return drop_empty({

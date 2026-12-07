@@ -24,7 +24,8 @@ TARGET_PACE_ZONE = 6
 
 from . import language, swimming, tools_v2
 from .domain import workout as workout_rules
-from .formatting import HR_CAP_FLOOR
+from . import units
+from .formatting import HR_CAP_FLOOR, step_distance
 
 # Sport name -> (workout model, default pace seconds per km used for estimates)
 SPORTS: dict[str, tuple[type, float]] = {
@@ -233,6 +234,8 @@ def _pace_target(pace: Any) -> tuple[dict[str, Any], tuple[float, float], str]:
         "displayOrder": 6,
     }
     described = f" @ {format_pace(bounds[0])}-{format_pace(bounds[1])}"
+    # Slower speed first. Garmin Connect showed 10:30–11:15 with this order; the
+    # official Training API takes the two speeds as low and high and ignores order.
     return target, (speeds[0], speeds[1]), described
 
 
@@ -523,7 +526,8 @@ class _Builder:
                 raise WorkoutError("'distance_meters' must be positive.")
             condition = "distance"
             self.estimated_seconds += value / 1000.0 * pace_for_estimate
-            amount = f"{value / 1000:.2f} km".rstrip("0").rstrip(".")
+            amount = (step_distance(value) if units.miles()
+                      else f"{value / 1000:.2f} km".rstrip("0").rstrip("."))
         else:
             value = float(duration)
             if value <= 0:

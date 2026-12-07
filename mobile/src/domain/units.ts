@@ -13,6 +13,7 @@
 // "3.7 mi easy" for a miles runner without each screen knowing. A runner's own words (a session's title, a
 // run's name) are drawn with `own` and left as written.
 export const KM_PER_MI = 1.609344;
+export const MILE_M = 1609.344;
 
 export type Unit = 'km' | 'mi';
 
@@ -105,3 +106,17 @@ export function milesText(text: string): string {
 
 /** A sentence in the runner's unit: as written for km, in miles for miles. */
 export const unitText = (text: string): string => (current === 'mi' ? milesText(text) : text);
+
+/**
+ * A step's distance in the runner's unit. `kmText` and `metresText` are the kilometre
+ * wording (kept exactly, including "800 m" under a kilometre). A miles runner reads every
+ * step in miles, including a cool-down under a kilometre: 805 m is 0.5 mi, not 805 m.
+ * From a mile up that is one decimal, as milesText turns "12 km" into "7.5 mi".
+ * Under a mile it is two decimals, so 400 m is 0.25 mi.
+ */
+export function stepDistance(metres: number, kmText: string, metresText: string): string {
+  if (!isMiles()) return metres >= 1000 ? kmText : metresText;
+  const miles = metres / MILE_M;
+  const text = (miles >= 1 ? miles.toFixed(1) : miles.toFixed(2)).replace(/0+$/, '').replace(/\.$/, '');
+  return `${text} mi`;
+}

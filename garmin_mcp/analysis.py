@@ -18,7 +18,7 @@ import re
 from typing import Any, Mapping, Sequence
 
 from . import stream, units
-from .formatting import drop_empty, hr_text
+from .formatting import drop_empty, hr_text, pace_bounds_clocks, step_distance
 
 # Within this many seconds per km of a pace range still counts as on it: the
 # watch's own pace alert is coarser than that.
@@ -118,7 +118,7 @@ def _amount(step: Mapping[str, Any]) -> str | None:
     cond = ((step.get("endCondition") or {}).get("conditionTypeKey") or "").lower()
     value = float(step.get("endConditionValue") or 0)
     if cond == "distance" and value:
-        return f"{value / 1000:g} km" if value >= 1000 else f"{value:.0f} m"
+        return step_distance(value)
     if cond == "time" and value:
         return f"{int(value)} s" if value < 120 else f"{int(value // 60)} min"
     return None
@@ -932,12 +932,22 @@ def _mi_stat(stat: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _mile_clocks(lo: float, hi: float) -> str:
+    """A planned pace from its raw seconds per km, rounded once per mile."""
+    fast, slow = pace_bounds_clocks(lo, hi)
+    return f"{fast}–{slow}" if fast != slow else fast
+
+
 def _mi_row(row: Mapping[str, Any]) -> dict[str, Any]:
     """A planned-and-run row for a person on miles: its pace, a pace target, and a strides row's pace range."""
     out = dict(row)
     if out.get("pace"):
         out["pace"] = _mi_pace(out["pace"])
-    if isinstance(out.get("target"), str) and _PACE_RANGE.match(out["target"]):
+    raw = out.get("_target")
+    if isinstance(raw, Mapping) and raw.get("kind") == "pace" and raw.get("lo") and raw.get("hi"):
+        # From the stored speed, not from a clock already rounded per km.
+        out["target"] = _mile_clocks(float(raw["lo"]), float(raw["hi"]))
+    elif isinstance(out.get("target"), str) and _PACE_RANGE.match(out["target"]):
         out["target"] = _mi_pace(out["target"])
     if out.get("kind") == "strides" and isinstance(out.get("note"), str):
         out["note"] = re.sub(r"\d{1,2}:\d{2}[\u2013-]\d{1,2}:\d{2}", lambda m: _mi_pace(m.group(0)), out["note"])
@@ -1026,6 +1036,11 @@ def analyse(workout: Mapping[str, Any] | None, raw_laps: Any, kind: str | None =
         shown_whole = whole_km(laps, recording, units.MILE_M) if len(reps) < 2 else []
         shown_plan = shown_plan / units.KM_PER_MI if shown_plan else shown_plan
         stats = [_mi_stat(t) for t in stats]
+        if aim and aim.get("kind") == "pace" and aim.get("lo") and aim.get("hi"):
+            body = _mile_clocks(float(aim["lo"]), float(aim["hi"]))
+            for tile in stats:
+                if str(tile.get("l") or "").startswith("/mi") and tile.get("plan"):
+                    tile["plan"] = f"{body} {aim_word}"
         # From the metres, not from the km tile's rounded figure (8.8 km is 5.4 mi, not 5.5).
         if stats and stats[0]["l"] == "mi":
             stats[0]["v"] = f"{total_m / units.MILE_M:.1f}"

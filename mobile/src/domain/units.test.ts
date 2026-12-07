@@ -1,7 +1,8 @@
 // The runner's unit (domain/units.ts): the conversions at the edge, the same words as the server's miles_text.
 import { afterEach, describe, expect, it } from '@jest/globals';
 
-import { distance, distanceText, KM_PER_MI, milesText, paceSeconds, perUnit, setUnits, unitName, unitText, unitWord, paceUnit } from './units';
+import { mmss } from './format';
+import { distance, distanceText, KM_PER_MI, milesText, paceSeconds, perUnit, setUnits, stepDistance, unitName, unitText, unitWord, paceUnit } from './units';
 
 afterEach(() => { setUnits('km'); });
 
@@ -56,6 +57,19 @@ describe('the switch', () => {
     expect(perUnit()).toBe(1);
     expect(paceSeconds(300)).toBe(300);
     expect([unitWord(), paceUnit()]).toEqual(['km', '/km']);
+  });
+
+  it('shows a half-mile cool-down as 0.5 mi, and 10:30 /mi survives the conversion', () => {
+    expect(stepDistance(804.672, '0.805 km', '805 m')).toBe('805 m');
+    setUnits('mi');
+    expect(stepDistance(804.672, '0.805 km', '805 m')).toBe('0.5 mi');
+    expect(stepDistance(805, '0.805 km', '805 m')).toBe('0.5 mi');
+    expect(stepDistance(1609.344, '1.61 km', '1609 m')).toBe('1 mi');
+    expect(stepDistance(4.5 * 1609.344, '7.24 km', '7242 m')).toBe('4.5 mi');
+    expect(stepDistance(400, '0.4 km', '400 m')).toBe('0.25 mi');
+    expect(stepDistance(12000, '12 km', '12000 m')).toBe('7.5 mi');
+    expect(mmss(paceSeconds(630 / KM_PER_MI))).toBe('10:30');
+    expect(mmss(paceSeconds(675 / KM_PER_MI))).toBe('11:15');
   });
 
   it('turns every figure for miles', () => {
