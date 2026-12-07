@@ -31,6 +31,8 @@ const token = {
   save(t) {
     memory.access = t.access_token; store.set("daash.access", t.access_token);
     if (t.refresh_token) { memory.refresh = t.refresh_token; store.set("daash.refresh", t.refresh_token); }
+    // Survives sign-out, so this device keeps the returning sign-in order.
+    store.set("daash.had_session", "1");
   },
   clear() { delete memory.access; delete memory.refresh; store.drop("daash.access"); store.drop("daash.refresh"); store.drop("daash.pilot"); store.drop("daash.coach_q"); cache.clear(); },
 };
@@ -3647,6 +3649,82 @@ async function switchKind(kind) {
   } catch (e) { if (e instanceof SignedOut) return route(); toast(e.message); }
 }
 
+// Dec 7: a new visitor (from daash.run's "Open the app", or a device that has
+// never signed in) sees Garmin first. A device that already has Daash keeps
+// the email code first. The two functions below are the whole rule.
+function cleanUtm(value) {
+  const clean = String(value ?? "").trim().toLowerCase();
+  return /^[a-z0-9._-]{1,40}$/.test(clean) ? clean : "";
+}
+
+// new_first: Garmin's button leads. returning_first: the email code leads.
+function signInVariant(opts) {
+  if (opts.utmMedium === "home_app" || (!opts.hasSession && !opts.knownEmail)) return "new_first";
+  return "returning_first";
+}
+// SIGNIN_VARIANT_END
+
+const GARMIN_NOTE = "Connects your Garmin account through Garmin’s own sign-in. Daash never sees your password. You can add Claude or ChatGPT later.";
+const HAD_EMAIL = "daash.had_email";
+let signInFrozen = null;
+let signInNoted = false;
+
+function stampUtm(source, medium) {
+  const secure = location.protocol === "https:" ? "; Secure" : "";
+  const write = (name, value) => { if (value) document.cookie = `${name}=${value}; Path=/; Max-Age=21600; SameSite=Lax${secure}`; };
+  write("daash_utm_source", source);
+  write("daash_utm_medium", medium);
+}
+
+function visitId() {
+  const m = document.cookie.match(/(?:^|; )daash_vid=([A-Za-z0-9-]{8,64})/);
+  if (m) return m[1];
+  let id = store.get("daash.vid");
+  if (!id || !/^[A-Za-z0-9-]{8,64}$/.test(id)) {
+    id = (crypto.randomUUID && crypto.randomUUID()) || b64url(crypto.getRandomValues(new Uint8Array(16)));
+    store.set("daash.vid", id);
+  }
+  const secure = location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `daash_vid=${id}; Path=/; Max-Age=2592000; SameSite=Lax${secure}`;
+  return id;
+}
+
+function signInVisit() {
+  if (signInFrozen) return signInFrozen;
+  const params = new URLSearchParams(location.search);
+  let utmSource = cleanUtm(params.get("utm_source"));
+  let utmMedium = cleanUtm(params.get("utm_medium"));
+  if (!utmSource && !utmMedium) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("daash.utm") || "{}");
+      utmSource = cleanUtm(saved.source);
+      utmMedium = cleanUtm(saved.medium);
+    } catch { /* private mode: this visit only */ }
+  }
+  if (utmSource || utmMedium) {
+    try { sessionStorage.setItem("daash.utm", JSON.stringify({ source: utmSource, medium: utmMedium })); } catch { /* private mode */ }
+    stampUtm(utmSource, utmMedium);
+  }
+  const hasSession = !!(store.get("daash.access") || store.get("daash.refresh") || store.get("daash.had_session") || store.get("daash.initial"));
+  const knownEmail = store.get(HAD_EMAIL) === "1";
+  signInFrozen = { utmSource, utmMedium, variant: signInVariant({ utmMedium, hasSession, knownEmail }) };
+  return signInFrozen;
+}
+
+// The sign-in page has no token yet, so this does not go through track().
+// variant, the two utm tokens, and (on a click) garmin or email_code. Nothing typed.
+function postSignIn(name, visit, method) {
+  const body = { name, visitor: visitId(), variant: visit.variant };
+  if (visit.utmSource) body.utm_source = visit.utmSource;
+  if (visit.utmMedium) body.utm_medium = visit.utmMedium;
+  if (method) body.method = method;
+  return fetch(API + "sign-in/event", {
+    method: "POST", keepalive: true,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => {});
+}
+
 function signInView(message, step = "start", email = "") {
   signInSeen = true;
   $("tabs").hidden = true;
@@ -3702,33 +3780,45 @@ function signInView(message, step = "start", email = "") {
     $("other").onclick = () => signInView(null, "start");
     return;
   }
-  $("screen").innerHTML = `<div class="signin">${head}
-    ${building ? `<h1 class="headline">A running plan for your watch, built in two minutes.</h1>
+  // #/build already leads with Garmin. Everywhere else, the visit decides.
+  const visit = signInVisit();
+  const garminFirst = building || visit.variant === "new_first";
+  if (!signInNoted) { signInNoted = true; postSignIn("app_signin_viewed", visit); }
+  const headLine = building
+    ? `<h1 class="headline">A running plan for your watch, built in two minutes.</h1>
     <p class="why">Sign in with Garmin Connect™, answer six questions, and Daash puts the plan on your Garmin calendar. No chat needed.</p>`
     : `<h1 class="headline">Your plan, from Claude or ChatGPT, on your watch.</h1>
-    <p class="why">See today's session, check how a run went, and move or ease a session. The changes reach your watch and the chat.</p>`}
-    ${note}${homeScreen() ? `<div class="card pad meta" style="line-height:1.5">On your home screen, Daash keeps its own sign-in, apart from your browser's. Sign in once here and it stays signed in.</div>` : ""}
-    ${building ? `<button class="pill red tall" id="garmin">Sign in with Garmin Connect™</button>
-    <p class="small">Connects your Garmin account, so the plan can go on your calendar. The next page is either Daash’s, where you type your Garmin email and password and they are sent to Garmin, or Garmin’s own sign-in page, where Daash never sees the password. You can add Claude or ChatGPT later.</p>
-    <div class="or"><span>Already use Daash?</span></div>` : ""}
-    <form id="email-form" class="stack"><label class="field-label" for="email">${building ? "Your email" : "Already use Daash? Your email"}</label>
+    <p class="why">See today's session, check how a run went, and move or ease a session. The changes reach your watch and the chat.</p>`;
+  const garminBtn = `<button class="pill ${garminFirst ? "red " : ""}tall" id="garmin">Sign in with Garmin Connect™</button>
+    <p class="small">${GARMIN_NOTE}</p>`;
+  const emailBlock = `<form id="email-form" class="stack"><label class="field-label" for="email">${garminFirst ? "Your email" : "Already use Daash? Your email"}</label>
       <input id="email" class="field" type="email" autocomplete="email" value="${esc(email)}" required>
-      <button class="pill ${building ? "" : "red "}tall" type="submit">Email me a code</button></form>
+      <button class="pill ${garminFirst ? "" : "red "}tall" type="submit">Email me a code</button></form>
     <p class="small">The email your Daash account is under, usually your Garmin one. Your plan, crew and settings are waiting.</p>
-    ${homeScreen() ? `<button class="pill" id="have-code">Have a code from your browser?</button>` : ""}
-    ${building ? "" : `<div class="or"><span>New to Daash?</span></div>
-    <button class="pill tall" id="garmin">Sign in with Garmin Connect™</button>
-    <p class="small">Connects your Garmin account. The next page is either Daash’s, where you type your Garmin email and password and they are sent to Garmin, or Garmin’s own sign-in page, where Daash never sees the password. You can add Claude or ChatGPT later.</p>`}${foot}</div>`;
+    ${homeScreen() ? `<button class="pill" id="have-code">Have a code from your browser?</button>` : ""}`;
+  const order = garminFirst
+    ? `${garminBtn}<div class="or"><span>Already use Daash?</span></div>${emailBlock}`
+    : `${emailBlock}<div class="or"><span>New to Daash?</span></div>${garminBtn}`;
+  $("screen").innerHTML = `<div class="signin">${head}
+    ${headLine}
+    ${note}${homeScreen() ? `<div class="card pad meta" style="line-height:1.5">On your home screen, Daash keeps its own sign-in, apart from your browser's. Sign in once here and it stays signed in.</div>` : ""}
+    ${order}${foot}</div>`;
   $("email-form").onsubmit = async (e) => {
     e.preventDefault();
     const address = $("email").value.trim();
+    // The address stays on this page. The flag only says this device has used the email code.
+    store.set(HAD_EMAIL, "1");
     e.target.querySelector("button").disabled = true;
+    postSignIn("app_signin_clicked", signInVisit(), "email_code");
     try { await signInPost("email", { email: address }); signInView(null, "code", address); }
     catch (err) { signInView(err.message, "start", address); }
   };
   if ($("have-code")) $("have-code").onclick = () => signInView(null, "pair");
   $("garmin").onclick = async () => {
     $("garmin").disabled = true;
+    const going = signInVisit();
+    stampUtm(going.utmSource, going.utmMedium);
+    try { await postSignIn("app_signin_clicked", going, "garmin"); } catch { /* the sign-in still goes */ }
     try { await signIn(); } catch (err) { signInView(err.message); }
   };
 }

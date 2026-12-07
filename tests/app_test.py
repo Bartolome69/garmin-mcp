@@ -1170,6 +1170,44 @@ def api_checks() -> None:
           and ("magic_link", "expired") in failed,
           str(failed))
 
+    # The sign-in page, before a token: which order was shown, and the visit that opened it.
+    # A sentence or an address is not a utm token and is not recorded.
+    junk = client.post("/app/api/sign-in/event", json={
+        "name": "app_signin_clicked", "method": "email_code", "variant": "returning_first",
+        "utm_source": "please email me at a@b.com", "utm_medium": "home_app", "visitor": "not an id"})
+    clicked = posted("app_signin_clicked")
+    check("a click records the method, and a sentence or address in utm is dropped",
+          junk.status_code == 200 and junk.json().get("ok") is True and clicked
+          and clicked[-1]["properties"].get("method") == "email_code"
+          and clicked[-1]["properties"].get("variant") == "returning_first"
+          and clicked[-1]["properties"].get("utm_medium") == "home_app"
+          and "utm_source" not in clicked[-1]["properties"]
+          and clicked[-1]["distinct_id"] == "anonymous"
+          and "a@b.com" not in json.dumps(clicked[-1]), str(clicked[-1])[:400])
+    visitor = "11111111-1111-4111-8111-111111111111"
+    client.cookies.clear()
+    seen = client.post("/app/api/sign-in/event", json={
+        "name": "app_signin_viewed", "variant": "new_first", "utm_source": "daash.run", "utm_medium": "home_app",
+        "visitor": visitor, "email": "person@example.com", "note": "hello there"},
+        headers={"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"})
+    viewed = posted("app_signin_viewed")
+    check("a new visitor's sign-in page is recorded without a token",
+          seen.status_code == 200 and seen.json().get("ok") is True and viewed
+          and viewed[-1]["distinct_id"] == visitor
+          and viewed[-1]["properties"].get("variant") == "new_first"
+          and viewed[-1]["properties"].get("utm_source") == "daash.run"
+          and viewed[-1]["properties"].get("utm_medium") == "home_app"
+          and viewed[-1]["properties"].get("platform") == "ios"
+          and "email" not in viewed[-1]["properties"] and "person@example.com" not in json.dumps(viewed[-1])
+          and "hello" not in json.dumps(viewed[-1]), str(viewed[-1])[:400])
+    check("the visit is kept in cookies for the Garmin redirect",
+          seen.cookies.get("daash_utm_source") == "daash.run" and seen.cookies.get("daash_utm_medium") == "home_app"
+          and seen.cookies.get("daash_vid") == visitor, str(seen.headers.get("set-cookie")))
+    before = len(posted("app_signin_viewed"))
+    bad = client.post("/app/api/sign-in/event", json={"name": "app_signin_viewed", "variant": "whatever", "utm_source": "daash.run"})
+    check("an unknown order is not recorded", bad.status_code == 200 and bad.json().get("ok") is False
+          and len(posted("app_signin_viewed")) == before, bad.text[:120])
+
     # Signing in with Garmin from the app: Daash's own client goes straight back, no consent page.
     fake_garmin._FakeHttp.dumps = lambda self: '{"di_token": "x"}'
     hosted._ATTEMPTS.clear()  # the email checks above count as sign-in attempts from this address
@@ -1182,10 +1220,15 @@ def api_checks() -> None:
         "code_challenge_method": "S256", "state": "s1", "resource": "http://localhost/mcp"}), follow_redirects=False)
     flow = urllib.parse.parse_qs(urllib.parse.urlparse(r.headers.get("location", "")).query).get("flow", [""])[0]
     check("the app's Garmin sign-in starts at Daash's page", bool(flow), f"{r.status_code} {r.headers.get('location', '')[:80]}")
-    r = client.post("/connect", data={"email": email, "password": "pw", "flow": flow}, follow_redirects=False)
+    r = client.post("/connect", data={"email": email, "password": "pw", "flow": flow}, follow_redirects=False,
+                    headers={"Cookie": "daash_utm_source=daash.run; daash_utm_medium=home_app"})
     back = r.headers.get("location", "")
     check("and comes straight back with a code, no consent page",
           r.status_code in (302, 303) and back.startswith(callback + "?code="), f"{r.status_code} {back[:80]} {r.text[:80]}")
+    succeeded = [e["properties"] for e in posted("sign_in_succeeded")]
+    check("sign_in_succeeded keeps the visit's utm, and not the address",
+          any(p.get("utm_source") == "daash.run" and p.get("utm_medium") == "home_app" and "email" not in p
+              and email not in json.dumps(p) for p in succeeded), str(succeeded)[:300])
     got = urllib.parse.parse_qs(urllib.parse.urlparse(back).query)
     r = client.post("/token", data={"grant_type": "authorization_code", "code": got.get("code", [""])[0],
                                     "redirect_uri": callback, "client_id": "daash-app", "code_verifier": verifier})

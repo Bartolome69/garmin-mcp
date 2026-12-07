@@ -529,6 +529,7 @@ div.n100-choice { cursor: default; }
 #code { font-family: var(--mono); font-size: 22px; letter-spacing: 0.3em; }
 .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; margin-top: 4px; }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--hairline); }
+.signin > .pill, .signin .stack > .pill { width: 100%; }
 
 /* ---- desktop, 1024px and wider ------------------------------------------- */
 /* One width for every desktop screen and the bar above it, so a wide window
