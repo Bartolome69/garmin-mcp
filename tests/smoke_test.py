@@ -1560,7 +1560,10 @@ async def main() -> int:
                   # chat's budget, so it stays tight.
                   # Nov 30: the seven password-route tools are counted apart below, so this
                   # cap still guards what every account is sent.
-                  and sum(len(json.dumps(d)) for d in listed_json if d["name"] not in PASSWORD_ROUTE_TOOLS) < 34600,
+                  # Dec 7: create_workout names strength and the other timed sports, and
+                  # get_plan says a lap-button week is not a mileage to compare (about 600).
+                  # A gym hour was saved as a run because the description never said otherwise.
+                  and sum(len(json.dumps(d)) for d in listed_json if d["name"] not in PASSWORD_ROUTE_TOOLS) < 35600,
                   str(sum(len(json.dumps(d)) for d in listed_json if d["name"] not in PASSWORD_ROUTE_TOOLS)))
             check("and the seven password-route tools add under 6,500 bytes, to accounts that have them only",
                   sum(len(json.dumps(d)) for d in listed_json if d["name"] in PASSWORD_ROUTE_TOOLS) < 6500,
@@ -1854,7 +1857,10 @@ async def main() -> int:
             # next), so ask for enough weeks to reach back to them from today.
             from datetime import date as _pd, timedelta as _ptd
             this_monday = _pd.today() - _ptd(days=_pd.today().weekday())
-            prog_weeks = (this_monday - _pd(2026, 9, 14)).days // 7 + 1
+            # get_progress reports at most 12 weeks. Past that, the oldest of the
+            # stub's three activities (20 Sep) falls outside the window.
+            prog_weeks = min(12, (this_monday - _pd(2026, 9, 14)).days // 7 + 1)
+            earliest = (this_monday - _ptd(weeks=prog_weeks - 1)).isoformat()
             prog = payload(await sess.call_tool("get_progress", {"weeks": prog_weeks}))
             check("progress reports the planned session",
                   prog.get("planned") == 1, str(prog)[:200])
@@ -1865,7 +1871,8 @@ async def main() -> int:
                   prog.get("completed") == 0 and len(prog.get("missed", [])) == 1,
                   str(prog.get("missed"))[:160])
             check("the runs that happened are reported as unplanned",
-                  len(prog.get("unplanned", [])) == 3,
+                  len(prog.get("unplanned", [])) == sum(
+                      d >= earliest for d in ("2026-09-20", "2026-09-21", "2026-09-22")),
                   str(len(prog.get("unplanned", []))))
             check("weeks are rolled up", len(prog.get("weeks", [])) == prog_weeks
                   and prog["weeks"][-1]["current"] is True,

@@ -19,7 +19,7 @@ from datetime import date, timedelta
 from typing import Any, Iterable, Mapping, Sequence
 
 from . import training_plan
-from .plan import monday_of
+from .plan import distance_incomplete, monday_of
 from .training_plan import CUTBACK_SHARE, KEY_SESSION_TYPES
 
 # Section 3, the right-hand column.
@@ -122,6 +122,7 @@ def _session(name: str, day: date, sport_key: str, workout: Mapping[str, Any] | 
     run = kind == "run"
     totals = training_plan.session_totals(workout) or {} if run else {}
     shape = training_plan.workout_shape(workout) if run else None
+    incomplete = bool(run and workout and distance_incomplete(dict(workout)))
     return {
         "date": day.isoformat(),
         "name": name,
@@ -130,6 +131,7 @@ def _session(name: str, day: date, sport_key: str, workout: Mapping[str, Any] | 
         "planned_km": round(training_plan.planned_metres(dict(workout or {})) / 1000, 1) if run else None,
         "planned_min": totals.get("minutes"),
         "shape": shape,
+        "distance_incomplete": True if incomplete else None,
     }
 
 
@@ -178,10 +180,15 @@ def _runs(week: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 
 def _week_km(week: Mapping[str, Any]) -> float | None:
-    """The week's planned running, or None when some of it isn't known (a
-    workout get_plan hasn't read)."""
+    """The week's planned running, or None when some of it isn't known.
+
+    Unknown means a workout get_plan hasn't read, or a run that ends on the
+    lap button, so the number on the week is a lower bound and not one to
+    compare with another week.
+    """
     runs = _runs(week)
-    if week.get("unread") or any(s.get("planned_km") is None for s in runs):
+    if (week.get("unread") or week.get("distance_incomplete")
+            or any(s.get("planned_km") is None or s.get("distance_incomplete") for s in runs)):
         return None
     return round(sum(float(s["planned_km"]) for s in runs), 1)
 

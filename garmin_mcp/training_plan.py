@@ -1272,14 +1272,33 @@ def summarise_log(activities: Iterable[Mapping[str, Any]], today: date, weeks: i
     })
 
 
+def _keeps_distance(sport: str) -> bool:
+    """A run, ride, swim, walk or hike has a distance of its own. A gym hour does not."""
+    if not sport or "run" in sport or is_ride(sport):
+        return True
+    return any(word in sport for word in ("swim", "walk", "hike"))
+
+
 def planned_metres(workout: Mapping[str, Any]) -> float:
     """How far a workout is meant to be: Garmin's own figure, else its steps
-    added up, a ride's timed steps at riding speed rather than running."""
+    added up, a ride's timed steps at riding speed rather than running.
+
+    A strength session or a class adds nothing, even when Garmin has filled in
+    a distance. That figure is a running pace times the minutes, and it was
+    landing in the weekly running total (Dec 7). A swim, walk or hike keeps
+    the distance its steps name, and never a running pace for a timed step.
+    """
+    sport = ((workout.get("sportType") or {}).get("sportTypeKey") or "").lower()
+    if not _keeps_distance(sport):
+        return 0.0
     given = float(workout.get("estimatedDistanceInMeters") or 0)
     if given > 0:
         return given
-    sport = ((workout.get("sportType") or {}).get("sportTypeKey") or "").lower()
-    return planned_distance_m(dict(workout), RIDE_MPS if is_ride(sport) else None)
+    if is_ride(sport):
+        return planned_distance_m(dict(workout), RIDE_MPS)
+    if not sport or "run" in sport:
+        return planned_distance_m(dict(workout))
+    return planned_distance_m(dict(workout), keep_distance=True)
 
 
 # --------------------------------------------------------------------------
@@ -1419,7 +1438,10 @@ def card_extras(result: dict[str, Any], milestones: Sequence[Mapping[str, Any]] 
         if 0 < i < len(weeks) - 1:
             here, before, after = (w.get("planned_km") or w.get("planned_min") or 0 for w in (week, weeks[i - 1], weeks[i + 1]))
             if here and before and after and here < CUTBACK_SHARE * min(before, after):
-                week["cutback"] = True
+                # A lap-button run makes this week's mileage a lower bound, so the
+                # dip may be the missing hills rather than a planned cutback.
+                if not any(w.get("distance_incomplete") for w in (week, weeks[i - 1], weeks[i + 1])):
+                    week["cutback"] = True
     # A phase's short name for a band too narrow for the whole: its initial,
     # or its first two letters when another phase shares it (Base, Build).
     labels = [str(p.get("label") or "") for p in result.get("phases") or []]
@@ -1448,6 +1470,7 @@ def summarise_calendar(
     phases: Mapping[Any, str] | None = None,
     efforts: Mapping[Any, str | None] | None = None,
     matching: Mapping[str, Any] | None = None,
+    open_workouts: Iterable[Any] | None = None,
 ) -> dict[str, Any]:
     """The calendar read as a plan: what was scheduled around now, against what was run.
 
@@ -1457,7 +1480,7 @@ def summarise_calendar(
     """
     result = summarise("", items, activities, today, planned_seconds=planned_seconds,
                        planned_metres=planned_metres, weekly_km=weekly_km, shapes=shapes, phases=phases,
-                       efforts=efforts, through=today, matching=matching)
+                       efforts=efforts, through=today, matching=matching, open_workouts=open_workouts)
     result.pop("label", None)
     # Phases stay: weeks of a plan made here band by its phases, any other
     # week is left blank.
@@ -1518,6 +1541,15 @@ def _add_distance(week: dict[str, Any], actual: Sequence[Actual], extra: Sequenc
     run = sum(a.metres for a in actual if a.sport == "run" and start <= a.day < end)
     week["planned_km"] = round(planned, 1) if planned else None
     week["run_km"] = round(run / 1000, 1)
+    # A lap-button run (hill repeats with no distance) is missing from planned_km.
+    # The number stays, as a lower bound; the flag says it is not the full week.
+    if any(s.get("distance_incomplete") and not s.get("optional") and s.get("sport") == "run"
+           for s in week["sessions"]):
+        week["distance_incomplete"] = True
+        week["distance_note"] = (
+            "planned_km leaves out a run that ends on the lap button, so it is not the full week "
+            "and is a poor figure for a week-to-week mileage comparison."
+        )
     if focus == "ride":
         week["ride_km"] = round(sum(a.metres for a in actual if a.kind == "ride" and start <= a.day < end) / 1000, 1)
     if focus == "time":
@@ -1626,6 +1658,7 @@ def summarise(
     efforts: Mapping[Any, str | None] | None = None,
     through: date | None = None,
     matching: Mapping[str, Any] | None = None,
+    open_workouts: Iterable[Any] | None = None,
 ) -> dict[str, Any]:
     """The plan week by week, each session marked done, missed, today or ahead.
 
@@ -1641,6 +1674,7 @@ def summarise(
     """
     planned_seconds = planned_seconds or {}
     planned_metres = planned_metres or {}
+    open_ids = set(open_workouts or ())
     shapes = shapes or {}
     phases = phases or {}
     efforts = efforts or {}
@@ -1759,6 +1793,11 @@ def summarise(
                     if weekly_km and planned_metres.get(item.get("workoutId"))
                     and (category(sport_key) == "run" or focus == "ride" and is_ride(sport_key))
                     else None
+                ),
+                # Hill repeats that end on the lap button: planned_km above is
+                # only the steps that named a distance.
+                "distance_incomplete": (
+                    True if wid in open_ids and category(sport_key) == "run" else None
                 ),
                 # Every session's planned time, read from its workout: what
                 # a triathlon is measured in, and a gym session's size.
