@@ -44,7 +44,7 @@ from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Re
 from . import analytics, clock, backfill, crews, geo, hooks, i18n, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly, welcome
 from . import memwatch, uptime
 from . import heard as heard_mod
-from . import day_ranges, tools_v2
+from . import day_ranges, support, tools_v2
 from . import app as app_routes
 from . import server as server_mod
 from .bounded import BoundedDict, BoundedSet
@@ -1705,6 +1705,32 @@ def _with_app_card(name: str, result: dict, user_token: str, user: store.User, p
             "app": {**(result.get("app") or {}), "url": link, "note": server_mod.app_card_note()}}
 
 
+# Answers that didn't go cleanly, in whole or in part: no ask beside them.
+_TROUBLE_KEYS = ("error", "errors", "failed", "not_created", "question", "stopped")
+
+
+def _with_support(name: str, result: Any, sent: int, person: str, user: store.User, now: float | None = None) -> Any:
+    """Right after a win (Dec 7): one line for the assistant to pass on, saying how to back Daash.
+
+    A workout that just reached the watch, a race just run or a best just set.
+    Only for an account seven or more days old, at most once in 30 days
+    (shared with the app's card, and reset by closing that), never on an
+    answer that failed or carries another ask, and never when what was asked
+    or answered touches an injury or a health matter.
+    """
+    if not isinstance(result, dict) or any(result.get(k) for k in _TROUBLE_KEYS):
+        return result
+    placement = "watch_send" if sent else next(iter(server_mod.wins()), None)
+    if not placement or any(k in result for k in ("app_card", "whats_new", "tip", "first_day", "crew_offer")):
+        return result
+    if support.health_in(server_mod.call_args(), result if sent else None):
+        return result
+    if not support.claim(person, user.created_at, int(now or time.time())):
+        return result
+    analytics.capture("support_prompt_shown", person, {"surface": "chat", "placement": placement, "tool": name})
+    return {**result, "support": support.chat_prompt(placement)}
+
+
 # The apps that show only what the model writes (Nov 13): no cards for them.
 NO_CARDS = {"Gemini", "Gemini CLI", "Grok"}
 
@@ -1874,6 +1900,8 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
                 "stage": "first_day", "offer_kind": "tomorrow", "tool": name,
                 "login_route": login_route(alone), "hours_since_connect": hours_since_connect(user)}))
             return {**result, "first_day": FIRST_DAY_NOTE}
+        # Last, so it never rides with the news, the tip or the app's card: how to back Daash.
+        result = _with_support(name, result, sent, person, user)
         if (
             name == "get_plan" and isinstance(result, dict) and "error" not in result
             # One ask per answer: not on the answer that brings up the app.
@@ -4680,6 +4708,30 @@ def weekly_ask_url(base: str, email_hash: str, app: str, kind: str, monday: str)
     """The email's link into a chat, by way of /email/ask so the click is counted."""
     return (f"{base}/email/ask?u={email_hash}&s={store.unsubscribe_signature(email_hash)}"
             f"&a={app.lower()}&q={kind}&w={monday}")
+
+
+# What fetches a link to preview it, not to follow it: not counted as a click.
+_PREVIEWERS = re.compile(r"bot|crawl|spider|preview|fetch|slurp|facebookexternalhit|whatsapp|curl|python|"
+                         r"okhttp|headless|monitor", re.IGNORECASE)
+
+
+@mcp.custom_route("/back/{kind}", methods=["GET", "HEAD"])
+async def back_daash(request: Request) -> Response:
+    """A chat's link to back Daash (Dec 7): count the click, then on to Stripe.
+
+    No sign-in and nothing about the person: which link (a beer or the
+    monthly) and where it was shown. Anything unknown goes to daash.run.
+    """
+    kind = str(request.path_params.get("kind") or "")
+    if kind not in support.TYPES:
+        return RedirectResponse("https://daash.run", status_code=302)
+    placement = request.query_params.get("p")
+    placement = placement if placement in support.PLACEMENTS else "about"
+    if request.method == "GET" and not _PREVIEWERS.search(request.headers.get("user-agent", "") or "bot"):
+        analytics.capture_as("support_link_clicked", None, {
+            "type": kind, "surface": "chat", "placement": placement, "$process_person_profile": False})
+    return RedirectResponse(support.link(kind, "chat", placement), status_code=302,
+                            headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
 
 
 @mcp.custom_route("/email/open", methods=["GET"])

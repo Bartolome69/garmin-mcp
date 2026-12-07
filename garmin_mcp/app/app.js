@@ -216,7 +216,7 @@ async function api(path, options = {}, retry = true) {
   // A session moved here is a moment the app earned its place (pwa-v2).
   if (options.method === "POST" && /^session\/[\d-]+\/move$/.test(path)) {
     const done = apiCall(path, options, retry);
-    done.then(() => setTimeout(() => installMoment("edit"), 1500), () => {});
+    done.then(() => { setTimeout(() => installMoment("edit"), 1500); setTimeout(backMoment, 3200); }, () => {});
     return done;
   }
   return apiCall(path, options, retry);
@@ -2982,6 +2982,9 @@ function youView(d) {
       <div class="card" style="overflow:hidden">${g.rows.map((r, i) => youRow(r, d, i)).join("")}</div></section>`).join("")}
     ${d.groups.some((g) => g.title === "Account") ? "" : appearanceRow() + pushRow(d)}
     ${CHAT ? `<section class="stack-8" id="you-knows">${knowsView(null)}</section>` : ""}
+    ${d.support ? `<section class="stack-8"><div class="card" style="overflow:hidden"><button class="you-row first" data-you="back">
+      <span class="grow"><span style="font-size:15px;font-weight:500">Back Daash 🍺</span>
+        <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(d.support.line)}</span></span>${ICON.right(16, "var(--muted)")}</button></div></section>` : ""}
     <p class="small" style="text-align:center">Daash 0.1 · <a href="${esc(d.privacy)}" target="_blank" rel="noopener">Privacy</a><br>Daash is independent and not made or endorsed by Garmin.</p>`;
 }
 
@@ -3005,6 +3008,49 @@ function sheet(html, wire) {
   // The sheet's own choice of where to start (a name to type) wins over its first button.
   const first = holder.querySelector("button");
   if (first && !holder.contains(document.activeElement)) first.focus();
+}
+
+// Back Daash (Dec 7): a beer or a few pounds a month, on Stripe. Always there on You; and a card
+// right after a workout reaches the watch, which the server allows only for an account a week old
+// or more, and not within 30 days of the last one shown or closed (in a chat or here).
+function backOptions(s) {
+  return `<div class="stack-8">${s.options.map((o, i) => `<a class="pill tall ${i ? "" : "light"}" href="${esc(o.url)}" target="_blank" rel="noopener" data-back="${esc(o.type)}">${esc(o.label)}</a>`).join("")}</div>`;
+}
+
+function wireBack(root, placement) {
+  root.querySelectorAll("[data-back]").forEach((a) => {
+    a.addEventListener("click", () => track("support_link_clicked", { type: a.dataset.back, placement }));
+  });
+}
+
+function backSheet(s) {
+  track("support_prompt_shown", { placement: "you" });
+  sheet(`<div class="stack-tight" style="gap:6px"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Back Daash 🍺</span>
+      <span class="meta" style="line-height:1.45">${esc(s.line)}</span></div>
+    ${backOptions(s)}
+    <div class="pills"><button class="pill" data-close>Close</button></div>`, (holder) => wireBack(holder, "you"));
+}
+
+async function backMoment() {
+  if (!token.access || $("sheet").innerHTML || document.getElementById("back-card")) return;
+  let s;
+  try { s = await api("support", { method: "POST", body: JSON.stringify({ action: "claim" }) }); } catch { return; }
+  if (!s || !s.show || document.getElementById("back-card")) return;
+  const card = document.createElement("div");
+  card.id = "back-card";
+  card.className = "back-card";
+  card.setAttribute("role", "region");
+  card.setAttribute("aria-label", "Back Daash");
+  card.innerHTML = `<div class="back-head"><span class="grow"><span class="strong">Back Daash 🍺</span>
+      <span class="meta" style="font-size:13.5px;line-height:1.4">${esc(s.line)}</span></span>
+      <button type="button" class="back-x" aria-label="Close" data-back-close>${ICON.close ? ICON.close(18) : "×"}</button></div>
+    ${backOptions(s)}`;
+  document.body.appendChild(card);
+  wireBack(card, "watch_send");
+  card.querySelector("[data-back-close]").onclick = () => {
+    card.remove();
+    api("support", { method: "POST", body: JSON.stringify({ action: "dismiss" }) }).catch(() => {});
+  };
 }
 
 function timesSheet(d) {
@@ -3175,6 +3221,7 @@ async function showYou() {
             return showYou();
           }
           if (b.dataset.you === "feedback") return feedbackSheet();
+          if (b.dataset.you === "back") return backSheet(d.support);
           if (b.dataset.you === "pair") return pairSheet();
           if (b.dataset.you === "push") {
             if (PWA && !pushIsOn()) return pushAsk("you");
@@ -3498,6 +3545,8 @@ async function pwaOpen() {
   }
   const source = openSource();
   track("app_opened", { source, standalone: homeScreen(), ...(openTool ? { tool: openTool } : {}) });
+  // Opened from the chat's answer that put a workout on the watch: the moment to say how to back Daash.
+  if (openTool && SENT_TOOLS.includes(openTool)) setTimeout(backMoment, 3200);
   // Asked ahead, so the screen's own request keeps where the open came from.
   try { pushInfo = await api("push", { ahead: true }); } catch { pushInfo = null; }
   PWA = !!(pushInfo && pushInfo.pwa);
@@ -4688,7 +4737,7 @@ function buildSendView(step) {
     B.poll = setTimeout(async () => {
       try { B.job = await api("build/send"); } catch (e) { if (e instanceof SignedOut) return route(); }
       if (!location.hash.startsWith("#/build/sending")) return;
-      if (B.job.state === "done") { cache.clear(); store.drop(BUILD_KEY); go("done"); }
+      if (B.job.state === "done") { cache.clear(); store.drop(BUILD_KEY); go("done"); setTimeout(backMoment, 2500); }
       else if (B.job.state === "error") go("error");
       else buildSendView("sending");
     }, 900);

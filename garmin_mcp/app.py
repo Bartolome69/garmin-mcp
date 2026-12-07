@@ -40,7 +40,7 @@ from . import share as share_mod
 from .formatting import drop_empty
 from .bounded import BoundedDict
 from .server import mcp
-from . import clock
+from . import clock, support
 
 log = logging.getLogger(__name__)
 
@@ -1930,6 +1930,8 @@ async def you_payload() -> dict[str, Any]:
         "assistant": assistant(), "ask": _ask_links(goal_prompt), "coach": _coach(goal_coach),
         "privacy": PRIVACY,
         "heads_up": store.heads_up_for(user_token) if user_token else None,
+        # Dec 7: the Back Daash row and its sheet.
+        "support": support.app_options("you"),
     })
 
 
@@ -2555,7 +2557,12 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
     "coach_opened": {"entry": ("today", "plan", "run", "tab")},
     # Dec 5: the race result card was drawn. Two yes/no answers and nothing the card said: no name, time or pace.
     "race_result_viewed": {"beat_goal": bool, "has_goal": bool},
+    # Dec 7: backing Daash. The You row's sheet opened, and a tap on either option; known words only.
+    "support_prompt_shown": {"placement": ("you",)},
+    "support_link_clicked": {"type": ("beer", "monthly"), "placement": ("you", "watch_send")},
 }
+# These two say they came from the app, as the chat's say "chat".
+SUPPORT_EVENTS = ("support_prompt_shown", "support_link_clicked")
 # These two also carry where it came from and the person's language (never anything they wrote).
 PLATFORM_EVENTS = ("app_opened", "coach_opened", "race_result_viewed")
 # The screens a view can name: the app's own GET routes.
@@ -2860,7 +2867,8 @@ async def api_event(request: Request) -> Response:
                     keep[key] = value
             elif value in allowed:
                 keep[key] = value
-        extra = ({"platform": _platform(request), "lang": _lang_of_request()} if name in PLATFORM_EVENTS else {})
+        extra = ({"platform": _platform(request), "lang": _lang_of_request()} if name in PLATFORM_EVENTS
+                 else {"surface": "app"} if name in SUPPORT_EVENTS else {})
         _track(name, drop_empty({**keep, "layout": _layout(request), "home_screen": _home(request), **extra}))
         return _json({"ok": True})
     if name == "ready":
@@ -2881,6 +2889,35 @@ async def api_event(request: Request) -> Response:
     keep = {k: str(v)[:40] for k, v in said.items() if k in _EVENT_KEYS}
     _track(f"app_{name}", drop_empty({**keep, "layout": _layout(request), "home_screen": _home(request)}))
     return _json({"ok": True})
+
+
+# -- Back Daash (Dec 7) -------------------------------------------------------------------
+# The card after a workout reaches the watch. The app asks here whether to show it: seven days
+# since the person first connected, and not shown or closed in the last 30, in a chat or here.
+
+@mcp.custom_route(API_PREFIX + "support", methods=["POST"])
+@_safe
+async def api_support(request: Request) -> Response:
+    from . import official
+
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    action = (body or {}).get("action")
+    token = official.current() or ""
+    user = store.get_user(token) if token else None
+    if user is None or action not in ("claim", "dismiss"):
+        return _json({"error": "Unknown."}, 400)
+    person = user.email_hash or token
+    if action == "dismiss":
+        store.dismiss_support_prompt(person)
+        _track("support_prompt_dismissed", {"surface": "app", "placement": "watch_send"})
+        return _json({"ok": True})
+    if not support.claim(person, user.created_at, int(time.time())):
+        return _json({"show": False})
+    _track("support_prompt_shown", {"surface": "app", "placement": "watch_send"})
+    return _json({"show": True, **support.app_options("watch_send")})
 
 
 # -- Send feedback (Dec 5) ----------------------------------------------------------------

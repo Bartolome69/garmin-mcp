@@ -52,7 +52,7 @@ from . import analytics, conditions, crews, easy_check, strength, cycling, offic
 from . import garmin_cache
 from . import plan_builder
 from . import matching
-from . import clock, coach_memory, day_ranges, tools_v2, units
+from . import clock, coach_memory, day_ranges, support, tools_v2, units
 from . import gate as gate_mod
 from . import session as session_mod
 from .session import GarminError, GarminNotFound, mask_email, session
@@ -141,6 +141,8 @@ _APP_GUIDE = (
     "coming. Asked whether Daash has an app, say yes, give that address and how to add it to the home "
     "screen; get_connection_status answers with a link that opens it signed in. When an answer carries a "
     "link into the app (app.url, app_url), give that one, not daash.run."
+    " Daash is free. Asked how to support, pay for or back it, call get_connection_status and give the "
+    "two links in support_daash. When an answer carries support.say, do what support.note says."
 )
 _PLAN_GUIDE = (
     " A plan need not be running. Strength, Pilates, yoga, mobility, cardio and HIIT sessions go in "
@@ -1748,6 +1750,34 @@ def _name_sport(workout_id: Any, sport: str | None) -> None:
             sent["sport"] = sport
 
 
+# A win in the tool call in progress (Dec 7): a race just run, a personal best
+# just set. For the hosted server, which may then say how to back Daash
+# (support.py). Set by tool_errors for calls from the chat; None anywhere else.
+_WINS: ContextVar["list[str] | None"] = ContextVar("daash_wins", default=None)
+# How fresh a race or a PB must be to count: reading last spring's race isn't the moment.
+WIN_WITHIN_DAYS = 7
+
+
+def wins() -> list[str]:
+    return list(_WINS.get() or [])
+
+
+def _note_win(kind: str) -> None:
+    found = _WINS.get()
+    if found is not None and kind not in found:
+        found.append(kind)
+
+
+def _recent(day: Any) -> bool:
+    """Whether a date Garmin gave (a local time, or milliseconds) is within the last few days."""
+    try:
+        when = (datetime.fromtimestamp(float(day) / 1000, timezone.utc).date() if isinstance(day, (int, float))
+                else date_cls.fromisoformat(str(day)[:10]))
+    except (ValueError, OverflowError, OSError):
+        return False
+    return 0 <= (clock.today() - when).days <= WIN_WITHIN_DAYS
+
+
 # The arguments of the tool call being answered, as the chat sent them.
 CALL_ARGS: ContextVar[dict[str, Any]] = ContextVar("daash_call_args", default={})
 
@@ -1782,7 +1812,7 @@ def tool_errors(fn):
     @functools.wraps(fn)
     async def wrapper(*args, **kwargs):
         inside, depth = hooks.enter()
-        traced = sends = request = args_token = v2_token = None
+        traced = sends = won = request = args_token = v2_token = None
         try:
             if inside:
                 # Called by another tool, not the chat: its answer, unreported.
@@ -1799,6 +1829,7 @@ def tool_errors(fn):
                 return {"error": str(paused)}
             traced = tracing.start(fn.__name__)
             sends = _ON_WATCH.set([])
+            won = _WINS.set([])
             # The reads this tool makes count as one of the person's requests (gate.py).
             request = gate_mod.REQUEST.set(uuid.uuid4().hex)
             result = await answer(*args, **kwargs)
@@ -1827,6 +1858,8 @@ def tool_errors(fn):
                 tracing.finish(traced)
             if sends is not None:
                 _ON_WATCH.reset(sends)
+            if won is not None:
+                _WINS.reset(won)
             if request is not None:
                 gate_mod.REQUEST.reset(request)
             hooks.leave(depth)
@@ -2633,6 +2666,10 @@ async def _activity_details(activity_id: int, together: bool = False) -> dict[st
     laps = (splits or {}).get("lapDTOs") or []
 
     flat = _flat_activity(summary)
+    # A race just run (Garmin's event type or tag, or its name): a win, for support.py.
+    from . import race_result
+    if race_result.looks_like_race({**summary, **flat}) and _recent(flat.get("startTimeLocal")):
+        _note_win("race_result")
 
     type_key = (flat.get("activityType") or {}).get("typeKey")
     if swimming.is_swim(type_key):
@@ -3828,6 +3865,9 @@ async def get_profile() -> dict[str, Any]:
         known = RUNNING_RECORDS.get(type_id)
         if known and record.get("activityType") == "running":
             key, kind = known
+            # A best over a race distance set in the last few days: a win, for support.py.
+            if type_id in (3, 4, 5, 6) and _recent(first_present(record, "prStartTimeGmt", "prStartTimeLocal")):
+                _note_win("pb")
             running[key] = (
                 duration(value) if kind == "time" else f"{km(value)} km"
             )
@@ -6161,7 +6201,7 @@ async def get_connection_status() -> dict[str, Any]:
 
     Reports which credentials are present and whether the cached session is
     usable. Never returns the password or the cached token itself. Also
-    where Daash's app is: https://daash.run/app.
+    where Daash's app is (https://daash.run/app) and how to back Daash.
     """
     client = _official_client()
     if client is not None and client.alone:
@@ -6176,11 +6216,11 @@ async def get_connection_status() -> dict[str, Any]:
         if not official.can_write(client.user_token):
             status["note"] = ("Putting workouts on the watch was left off when this account approved Daash in "
                               "Garmin. It can be turned on in Garmin Connect's connected apps settings.")
-        return {**status, "daash_app": app_info("get_connection_status")}
+        return {**status, "daash_app": app_info("get_connection_status"), "support_daash": support.about()}
     status = await anyio.to_thread.run_sync(session.status)
     if preview.enabled():
         status["preview_features"] = "on"
-    return {**status, "daash_app": app_info("get_connection_status")}
+    return {**status, "daash_app": app_info("get_connection_status"), "support_daash": support.about()}
 
 
 # The grouped tools for the password route register themselves on the server above.
