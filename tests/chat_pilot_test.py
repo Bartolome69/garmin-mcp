@@ -1390,6 +1390,13 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
         check("a thumbs-down fires coach_feedback with the rating and the category and no reason yet",
               r.status_code == 200 and len(cf) == n_events + 1 and cf[-1]["properties"].get("rating") == "down"
               and cf[-1]["properties"].get("category") == cat and "reason" not in cf[-1]["properties"], str(cf[-1:]))
+        check("and it says where it was rated: the native app's platform here, pwa from the web app (Dec 7)",
+              cf[-1]["properties"].get("platform") == "ios", str(cf[-1:]))
+        client.post("/app/api/chat/feedback", headers=bart, json={"id": reply_id, "value": "up"})
+        check("  a rating from the web app is pwa", posted("coach_feedback")[-1]["properties"].get("platform") == "pwa",
+              str(posted("coach_feedback")[-1:]))
+        client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "down"})
+        n_events = len(posted("coach_feedback")) - 1
         r = client.post("/app/api/chat/feedback", headers=ios, json={
             "id": reply_id, "value": "down", "reason": "too_long", "note": "It rambled about my knee"})
         cf = posted("coach_feedback")

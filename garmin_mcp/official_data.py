@@ -185,8 +185,11 @@ def trim(kind: str, item: dict) -> dict | None:
         return None
     item = {k: v for k, v in item.items() if k not in _DROP_FIELDS.get(kind, ())}
     if kind == "activityDetails":
-        samples, laps = item.pop("samples", None), item.pop("laps", None)
+        samples = item.pop("samples", None)
+        # Only a raw detail still has its samples. One trimmed already keeps the laps worked
+        # out then: until Dec 7 the tidy-up at each start took them away again.
         if isinstance(samples, list):
+            laps = item.pop("laps", None)
             kms, out_laps = _splits(samples, laps if isinstance(laps, list) else [], item.get("summary"))
             item["splits"], item["laps"] = kms or None, out_laps or None
             points = [s for s in samples if isinstance(s, dict)]
@@ -266,17 +269,31 @@ def keep(kind: str, item: dict) -> dict | None:
     return trim(kind, item)
 
 
+# What the last tidy() looked at and wrote, for the worker's official_tidy event.
+last_tidy = {"seen": 0, "rewritten": 0}
+
+
 def tidy() -> int:
-    """Bring what was kept before trimming into line: drop other kinds, trim the rest."""
+    """Bring what was kept before trimming into line: drop other kinds, trim the rest.
+
+    Only rows that change are written. Until Dec 7 every row that had a start time was
+    encrypted and written again on every start, one transaction each, so the pass got
+    slower as history grew and the worker ran no jobs until it finished.
+    """
     dropped = store.drop_official_kinds(KEPT | OWN)
+    seen = rewritten = 0
     for garmin_user_id, kind, summary_id, start, data in store.all_official_summaries(("activityDetails", "dailies",
                                                                                          "sleeps", "hrv", "stressDetails")):
+        seen += 1
         trimmed = keep(kind, data)
         # Details kept before their start was read from inside the summary.
+        found = None
         if start is None and isinstance(data.get("summary"), dict):
-            start = data["summary"].get("startTimeInSeconds")
-        if trimmed is not None and (trimmed != data or start is not None):
-            store.save_official_summaries(garmin_user_id, kind, [(summary_id, start, trimmed)])
+            found = data["summary"].get("startTimeInSeconds")
+        if trimmed is not None and (trimmed != data or found is not None):
+            store.save_official_summaries(garmin_user_id, kind, [(summary_id, start if found is None else found, trimmed)])
+            rewritten += 1
+    last_tidy.update(seen=seen, rewritten=rewritten)
     return dropped
 
 
