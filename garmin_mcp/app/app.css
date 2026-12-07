@@ -139,10 +139,10 @@ button.n100-ask { width: 100%; background: transparent; font: inherit; text-alig
 .n100-ask-open { align-self: flex-start; min-height: 28px; }
 /* The next session's buttons: each as wide as its words, the spare shared; on the
    narrowest phones See the session takes a row of its own. */
+/* Dec 7: See the session on a row of its own, then Not feeling 100% and Move side by side. */
 .next-pills { flex-wrap: wrap; }
-.next-pills > * { flex: 1 0 auto; padding: 0 14px; }
-.next-pills > .light { flex-grow: 1.6; }
-@media (max-width: 359px) { .next-pills > .light { flex-basis: 100%; } }
+.next-pills > * { flex: 1 1 auto; min-width: 0; padding: 0 14px; white-space: nowrap; }
+.next-pills > .light { flex: 1 0 100%; }
 
 .link-button { all: unset; box-sizing: border-box; cursor: pointer; }
 .back { align-self: flex-start; margin: -10px 0 -6px -8px; height: 44px; padding: 0 8px; border: 0; background: transparent;
@@ -150,7 +150,17 @@ button.n100-ask { width: 100%; background: transparent; font: inherit; text-alig
 
 /* the next session */
 .next-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.watch-tag { display: flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 12px; color: var(--ink-2); }
+.watch-tag { display: flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+/* The label line: NEXT · TODAY · on your watch, wrapping under itself on a narrow phone. */
+.next-label { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; min-width: 0; }
+/* The share glyph alone: 20 px in a 44 px target, muted, the accent while pressed. The negative margin
+   lets the target reach past the card's padding without moving the label line. */
+.share-icon { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none;
+  margin: -12px -12px -12px 0; border-radius: 999px; color: var(--muted); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.share-icon:active, .share-icon.pressed { color: var(--accent); }
+.share-icon:focus-visible { outline: 2px solid var(--ink); outline-offset: -6px; }
+.plan-row .grip { flex-direction: column; gap: 2px; }
+.plan-row .share-icon { margin: -8px -10px -8px -6px; }
 .next-name { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; text-decoration: none; color: var(--ink); }
 .next-name:hover { color: var(--ink); }
 .type-label { font-size: 13px; font-weight: 600; }
@@ -234,7 +244,10 @@ button.n100-ask { width: 100%; background: transparent; font: inherit; text-alig
 .watch-row { padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
 .watch-icon { width: 36px; height: 36px; border-radius: 999px; background: var(--sunken); color: var(--muted); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .actions3 { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 8px; }
-.actions2 { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.actions2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
+/* Dec 7: on a 360px phone "Ask the coach about the race" is wider than its share of the row, and the
+   page scrolled sideways by 6px. Narrower than 380px, each button takes a row of its own. */
+@media (max-width: 379px) { .actions2 { grid-template-columns: minmax(0, 1fr); } }
 .footnote { font-size: 12.5px; color: var(--muted); text-align: center; margin-top: -8px; }
 .also { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 

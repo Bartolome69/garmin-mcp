@@ -953,7 +953,12 @@ async def _season_weeks(plan: Mapping[str, Any], season: Mapping[str, Any] | Non
     if not season:
         return weeks
     last_monday = season["last"] - timedelta(days=season["last"].weekday())
-    if weeks and max(weeks) >= last_monday.isoformat():
+    # Dec 7: the calendar answer also reaches only three weeks back, so from week 5 of a block its
+    # first weeks were missing and the Block chart drew them empty (no bar, nothing planned, nothing
+    # run). The plan is read whole when either end is past what the calendar holds.
+    first_monday = season.get("first_monday")
+    reaches_back = not first_monday or (bool(weeks) and min(weeks) <= first_monday.isoformat())
+    if weeks and max(weeks) >= last_monday.isoformat() and reaches_back:
         return weeks
     labels = [b["label"] for b in season["blocks"] if b.get("label")]
     # Every block at once; one after another, each was a whole plan read's wait.
@@ -3060,6 +3065,9 @@ def pwa_on(user_token: str | None) -> bool:
 _EVENT_KEYS = ("to", "opens", "where", "method", "choice", "saved",
                # A session shared as an image, and whether its targets (paces, heart rate) were in it.
                "include_targets",
+               # Dec 7: where it was shared from (today_card, plan_row, session), in place of the old
+               # button names in "where"; "where" is still read from an app that hasn't updated.
+               "source",
                # The plan builder: where it was opened from, how far, what was picked, what got in the way.
                "from", "step", "resumed", "action", "reason", "days", "style", "amount", "gentle", "races", "dist",
                "replace", "open", "level", "typed", "goal", "verdict", "weeks")

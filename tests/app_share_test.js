@@ -369,8 +369,8 @@ const PACE = /\d:\d{2}|bpm|\bHR\b|\d+ W\b/;
     await redrawn(p.page, () => p.page.click('[data-look="light"]'));
     check("Light is the other look", same(await corner(), [0xF5, 0xF4, 0xF0]) && (await p.page.getAttribute('[data-look="light"]', "aria-checked")) === "true", await corner());
     const events = p.seen.filter((r) => r.key === "event" && JSON.parse(r.body).name === "share_session");
-    check("share_session was counted once, with only where and include_targets", events.length === 1
-      && same(JSON.parse(events[0].body), { name: "share_session", properties: { where: "session", include_targets: "on" } }), events.map((e) => e.body));
+    check("share_session was counted once, with only source and include_targets", events.length === 1
+      && same(JSON.parse(events[0].body), { name: "share_session", properties: { source: "session", include_targets: "on" } }), events.map((e) => e.body));
     check("no page error", p.errors.length === 0, p.errors.join("; "));
 
     console.log("nothing leaves the page to make it");
@@ -410,7 +410,7 @@ const PACE = /\d:\d{2}|bpm|\bHR\b|\d+ W\b/;
     check("the toast says Image saved", (await p.page.textContent("#toast")) === "Image saved", await p.page.textContent("#toast"));
     check("and the sheet is closed", (await p.page.locator("#share-img").count()) === 0);
     const saved = p.seen.filter((r) => r.key === "event" && /share_session/.test(r.body));
-    check("a save is counted once the same way", saved.length === 1 && same(JSON.parse(saved[0].body).properties, { where: "session", include_targets: "on" }), saved.map((e) => e.body));
+    check("a save is counted once the same way", saved.length === 1 && same(JSON.parse(saved[0].body).properties, { source: "session", include_targets: "on" }), saved.map((e) => e.body));
     await p.ctx.close();
 
     // -- where the buttons are -------------------------------------------------------
@@ -436,63 +436,70 @@ const PACE = /\d:\d{2}|bpm|\bHR\b|\d+ W\b/;
     check("and opens the sheet", /Share this session/.test(await p.page.textContent("#sheet")));
     await p.ctx.close();
 
-    console.log("Today, tomorrow's session is next");
-    const tom = { "2026-12-01": SESSIONS["2026-12-01"], "2026-12-03": SESSIONS["2026-12-03"] };
-    p = await open(browser, { hash: "#/today", todayPayload: todayScreen(TODAY, "2026-12-01", tom) });
-    let pills = await p.page.locator('.next-pills [data-share]').allTextContents();
-    check("the card's own pill says tomorrow's run", same(pills.map((t) => t.trim()), ["Share tomorrow's run"]), pills);
-    check("and no second row", (await p.page.locator(".share-row").count()) === 0);
-    check("its name says so", (await p.page.getByRole("button", { name: "Share tomorrow's run as an image" }).count()) === 1);
-    await p.page.click('.next-pills [data-share]');
-    await picture(p.page);
-    s = await sheetOf(p.page);
-    check("it opens tomorrow's picture", s.kicker === "TOMORROW · TUE 1 DEC");
-    await p.page.click("#share-go");
-    await p.page.waitForTimeout(300);
-    const where = p.seen.filter((r) => r.key === "event" && /share_session/.test(r.body)).map((r) => JSON.parse(r.body).properties.where);
-    check("counted as tomorrow", same(where, ["tomorrow"]), where);
-    await p.ctx.close();
-
-    console.log("Today, today's session is next and tomorrow has one");
+    // Dec 7: one small share icon at the Next card's top right, for that card's session. The old
+    // Share pill and the "Share tomorrow's run" row are gone; tomorrow is shared from its Plan row.
+    console.log("Today, the Next card's share icon");
     const both = { [TODAY]: SESSIONS[TODAY], "2026-12-01": SESSIONS["2026-12-01"] };
     p = await open(browser, { hash: "#/today", todayPayload: todayScreen(TODAY, TODAY, both) });
-    pills = await p.page.locator('.next-pills [data-share]').allTextContents();
-    check("the card says plain Share", same(pills.map((t) => t.trim()), ["Share"]), pills);
-    const row = p.page.locator(".share-row [data-share]");
-    check("a quiet row under it offers tomorrow's run", (await row.count()) === 1 && (await row.textContent()).trim() === "Share tomorrow's run");
-    const rb = await row.boundingBox();
-    check("44 px high, outlined", rb.height >= 44 && (await row.evaluate((b) => b.classList.contains("pill") && !b.classList.contains("light") && !b.classList.contains("red"))));
+    const icon = p.page.locator('.next-top [data-share="today_card"]');
+    check("one share icon, at the card's top right", (await icon.count()) === 1 && (await p.page.locator("#screen [data-share]").count()) === 1);
+    check("it is named Share this session", (await p.page.getByRole("button", { name: "Share this session", exact: true }).count()) === 1);
+    const ib = await icon.boundingBox();
+    const glyph = await icon.locator("svg").boundingBox();
+    check("a 20 px glyph in a 44 px target", ib.width >= 44 && ib.height >= 44 && Math.round(glyph.width) === 20 && Math.round(glyph.height) === 20,
+      JSON.stringify([ib.width, ib.height, glyph.width, glyph.height]));
+    const cardBox = await p.page.locator('section[aria-label="Next session"]').boundingBox();
+    check("the target stays inside the card", ib.x >= cardBox.x && ib.x + ib.width <= cardBox.x + cardBox.width + 0.5 && ib.y >= cardBox.y - 0.5,
+      JSON.stringify([ib, cardBox]));
+    check("muted until pressed", await icon.evaluate((b) => getComputedStyle(b).color === getComputedStyle(document.querySelector(".meta")).color));
+    check("no Share pill on the card, and no row under it",
+      (await p.page.locator(".next-pills [data-share], .next-pills .share-pill").count()) === 0 && (await p.page.locator(".share-row").count()) === 0
+      && !/Share tomorrow/.test(await p.page.textContent("#screen")));
+    const label = (await p.page.locator(".next-label").innerText()).replace(/\s+/g, " ").trim();
+    // This test's card is labelled plain NEXT; on a real Today it reads NEXT · TODAY · on your watch.
+    check("the watch line sits in the label, after it", /^NEXT · on your watch$/i.test(label), label);
+    const lb = await p.page.locator(".next-label").boundingBox();
+    check("label on the left, icon on the right, on one line", lb.x + lb.width <= ib.x + 1 && Math.abs((lb.y + lb.height / 2) - (ib.y + ib.height / 2)) < 12,
+      JSON.stringify([lb, ib]));
+    const pills = await p.page.$$eval(".next-pills > *", (xs) => xs.map((x) => { const r = x.getBoundingClientRect(); return { t: x.textContent.trim(), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; }));
+    const inner = await p.page.locator(".next-pills").boundingBox();
+    // No Share among them. Not feeling 100% joins Move on the second row when it is offered (app_not100_test.js).
+    check("See the session is full width, with Move on the row under it, each 44 px high",
+      same(pills.map((x) => x.t), ["See the session", "Move"]) && Math.abs(pills[0].w - inner.width) <= 1
+      && pills[1].y > pills[0].y && pills.every((x) => x.h === 44), JSON.stringify(pills));
     check("one filled pill on Today", (await p.page.locator("#screen .pill.light, #screen .pill.red").count()) === 1);
     check("nothing scrolls sideways at 390", await p.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await row.click();
+    await icon.click();
     await picture(p.page);
     s = await sheetOf(p.page);
-    check("the row opens tomorrow's picture", s.kicker === "TOMORROW · TUE 1 DEC" && same(s.title, ["Intervals 5 × 1 km"]), s);
+    check("it opens this session's picture, the same sheet as before", /Share this session/.test(await p.page.textContent("#sheet")) && s.kicker === "TODAY · MON 30 NOV", s.kicker);
+    await p.page.click("#share-go");
+    await p.page.waitForTimeout(300);
+    let told = p.seen.filter((r) => r.key === "event" && /share_session/.test(r.body)).map((r) => JSON.parse(r.body).properties);
+    check("counted once as share_session with source today_card, and no old button name",
+      told.length === 1 && told[0].source === "today_card" && !("where" in told[0]) && same(Object.keys(told[0]).sort(), ["include_targets", "source"]), JSON.stringify(told));
     await p.ctx.close();
 
-    console.log("Today, a Sunday: tomorrow is next week");
-    const sun = "2026-11-29";
-    const sunday = { [sun]: { ...SESSIONS["2026-11-29"], name: "Long run 17 km", type: "long", type_label: "Long", colour: "long" }, [TODAY]: SESSIONS[TODAY] };
-    p = await open(browser, { hash: "#/today", today: sun, todayPayload: { ...todayScreen(sun, sun, sunday), today: sun } });
-    check("the row is there, found in next week's calendar", (await p.page.locator(".share-row [data-share]").count()) === 1);
+    console.log("Today at 360 px, and when tomorrow's session is next");
+    p = await open(browser, { hash: "#/today", todayPayload: todayScreen(TODAY, TODAY, both), viewport: { width: 360, height: 800 } });
+    const narrow = await p.page.$$eval(".next-pills > *", (xs) => xs.map((x) => { const r = x.getBoundingClientRect(); return { t: x.textContent.trim(), y: Math.round(r.y), h: Math.round(r.height) }; }));
+    check("at 360 px the buttons are still 44 px high, the primary above the rest",
+      narrow.length === 2 && narrow[1].y > narrow[0].y && narrow.every((x) => x.h === 44), JSON.stringify(narrow));
+    check("nothing scrolls sideways at 360", await p.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await p.ctx.close();
-
-    console.log("Today, tomorrow is a rest day");
-    const rest = { [TODAY]: SESSIONS[TODAY], "2026-12-02": SESSIONS["2026-12-02"] };
-    p = await open(browser, { hash: "#/today", todayPayload: todayScreen(TODAY, TODAY, rest) });
-    check("no row, and the card says plain Share", (await p.page.locator(".share-row").count()) === 0
-      && same((await p.page.locator(".next-pills [data-share]").allTextContents()).map((t) => t.trim()), ["Share"]));
-    await p.ctx.close();
-    const done = { [TODAY]: SESSIONS[TODAY], "2026-12-01": { ...SESSIONS["2026-12-01"], state: "done" }, "2026-12-02": SESSIONS["2026-12-02"] };
-    p = await open(browser, { hash: "#/today", todayPayload: todayScreen(TODAY, TODAY, done) });
-    check("or a session already done", (await p.page.locator(".share-row").count()) === 0);
+    const tom = { "2026-12-01": SESSIONS["2026-12-01"], "2026-12-03": SESSIONS["2026-12-03"] };
+    p = await open(browser, { hash: "#/today", todayPayload: todayScreen(TODAY, "2026-12-01", tom) });
+    check("the icon shares the card's own session, which is tomorrow's", (await p.page.locator('.next-top [data-share="today_card"]').getAttribute("data-day")) === "2026-12-01");
+    await p.page.click('.next-top [data-share]');
+    await picture(p.page);
+    s = await sheetOf(p.page);
+    check("and opens tomorrow's picture", s.kicker === "TOMORROW · TUE 1 DEC", s.kicker);
     await p.ctx.close();
     p = await open(browser, { hash: "#/today", todayPayload: todayScreen(TODAY, TODAY, both), sessions: {} });
-    await p.page.click('.next-pills [data-share]');
+    await p.page.click('.next-top [data-share]');
     await p.page.waitForTimeout(400);
     check("a session that can't be fetched says so and opens nothing", (await p.page.textContent("#toast")) === "Couldn't get that session. Try again." && (await p.page.locator("#share-img").count()) === 0,
       await p.page.textContent("#toast"));
-    check("and the button works again", await p.page.locator('.next-pills [data-share]').isEnabled());
     await p.ctx.close();
 
     // -- names, targets, zoom --------------------------------------------------------

@@ -847,6 +847,14 @@ def api_checks() -> None:
     check("with only where and whether its targets were in it",
           shared and shared[-1]["properties"].get("where") == "tomorrow" and shared[-1]["properties"].get("include_targets") == "off"
           and not {"title", "date", "schedule_id"} & set(shared[-1]["properties"]), str(shared[-1]["properties"]) if shared else "")
+    # Dec 7: where it was shared from is "source" (today_card, plan_row, session), in place of the old button names.
+    r = client.post("/app/api/event", headers=auth, json={"name": "share_session", "properties": {
+        "source": "plan_row", "include_targets": "on", "title": "Tempo 8 km", "date": "2026-12-01"}})
+    shared = posted("app_share_session")
+    check("a share from a Plan row is recorded with its source, and still no title or date",
+          r.status_code == 200 and shared and shared[-1]["properties"].get("source") == "plan_row"
+          and "where" not in shared[-1]["properties"] and not {"title", "date"} & set(shared[-1]["properties"]),
+          str(shared[-1]["properties"]) if shared else r.text[:120])
     check("an unknown event is refused", client.post("/app/api/event", headers=auth, json={"name": "anything"}).status_code == 400)
     check("and nothing is recorded without a token", client.post("/app/api/event", json={"name": "installed"}).status_code == 401)
 

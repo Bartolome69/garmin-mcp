@@ -86,20 +86,20 @@ describe('from the session screen', () => {
     expect(card().bg).toBe(colors.bg);
   });
 
-  it('Share captures the card, sends its file, and counts it with where and whether paces were on', async () => {
-    const io = await open(`/plan/share?id=${SAMPLE_IDS.nextTempo}&where=session`);
+  it('Share captures the card, sends its file, and counts it with its source and whether paces were on', async () => {
+    const io = await open(`/plan/share?id=${SAMPLE_IDS.nextTempo}&source=session`);
     await screen.findByTestId('share-sheet');
     await press('share-send');
     await screen.findByTestId('share-send');
     expect(io.captured).toEqual([{ hadView: true }]);
     expect(io.shared).toEqual(['file:///tmp/daash-session.png']);
-    expect(events).toEqual([['share_session', { where: 'session', include_targets: true }]]);
+    expect(events).toEqual([['share_session', { source: 'session', include_targets: true }]]);
     expect(screen.queryByTestId('share-status')).toBeNull();
     // paces off, again
     await press('share-paces-row');
     await press('share-send');
     await screen.findByTestId('share-send');
-    expect(events[1]).toEqual(['share_session', { where: 'session', include_targets: false }]);
+    expect(events[1]).toEqual(['share_session', { source: 'session', include_targets: false }]);
     // no words, ids or dates in what was counted
     expect(JSON.stringify(events)).not.toMatch(/\d{4}|Tempo|km/);
   });
@@ -158,7 +158,7 @@ describe('from the session screen', () => {
 
   it('with no real share path in the app (the device\'s own, over the mocked modules), the sheet works', async () => {
     // No fake: the device's share (react-native-view-shot and expo-sharing, mocked in setup.ts).
-    await renderRouter(app('dark', true), { initialUrl: `/plan/share?id=${SAMPLE_IDS.nextTempo}&where=today` });
+    await renderRouter(app('dark', true), { initialUrl: `/plan/share?id=${SAMPLE_IDS.nextTempo}&source=today_card` });
     await screen.findByTestId('share-sheet');
     await press('share-send');
     const sharing = jest.requireMock('expo-sharing') as { shareAsync: jest.Mock };
@@ -166,15 +166,15 @@ describe('from the session screen', () => {
     await screen.findByTestId('share-send');
     expect(shot.captureRef).toHaveBeenCalledWith(expect.anything(), { format: 'png', quality: 1, result: 'tmpfile', ...(Platform.OS === 'ios' ? { width: 1080 / PixelRatio.get(), height: 1350 / PixelRatio.get() } : { width: 1080, height: 1350 }) });
     expect(sharing.shareAsync).toHaveBeenCalledWith('file:///tmp/session.png', { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Share session' });
-    expect(events).toEqual([['share_session', { where: 'today', include_targets: true }]]);
+    expect(events).toEqual([['share_session', { source: 'today_card', include_targets: true }]]);
   });
 });
 
 describe('from Today', () => {
-  it('the next-run card has a ghost share icon that opens the sheet for that session', async () => {
+  it('the next-run card has a share icon that opens the sheet for that session', async () => {
     await open('/today');
     const icon = await screen.findByTestId('share-run');
-    expect(icon.props.accessibilityLabel).toBe('Share run');
+    expect(icon.props.accessibilityLabel).toBe('Share this session');
     expect(icon.props.accessibilityRole).toBe('button');
     await press('share-run');
     await screen.findByTestId('share-sheet');
@@ -183,7 +183,7 @@ describe('from Today', () => {
     await press('share-send');
     await screen.findByTestId('share-send');
     // Tapping the icon is counted once, with nothing but where it was; the share itself is counted when the sheet resolves.
-    expect(events).toEqual([['today_share_tapped', { where: 'next_run' }], ['share_session', { where: 'today', include_targets: true }]]);
+    expect(events).toEqual([['today_share_tapped', { source: 'today_card' }], ['share_session', { source: 'today_card', include_targets: true }]]);
   });
 
   it('the Share pill and the "Share tomorrow\u2019s run" button are gone', async () => {
@@ -193,6 +193,42 @@ describe('from Today', () => {
     expect(screen.queryByTestId('share-tomorrow')).toBeNull();
     expect(screen.queryByText('Share tomorrow\u2019s run')).toBeNull();
     expect(screen.queryByText('Share')).toBeNull();
+  });
+});
+
+// Dec 7: with "Share tomorrow's run" gone from Today, a coming session is shared from its row in Plan.
+describe('from a row in Plan', () => {
+  it('a session still to come has the share icon on its row; it opens the sheet for that session and is counted as plan_row', async () => {
+    await open('/plan');
+    const icon = await screen.findByTestId(`share-${SAMPLE_IDS.today}`);
+    expect(icon.props.accessibilityLabel).toBe('Share this session');
+    expect(icon.props.accessibilityRole).toBe('button');
+    const size = StyleSheet.flatten(icon.props.style);
+    expect(size.width).toBe(Platform.OS === 'android' ? 48 : 44);
+    expect(size.height).toBe(Platform.OS === 'android' ? 48 : 44);
+    await press(`share-${SAMPLE_IDS.today}`);
+    await screen.findByTestId('share-sheet');
+    expect(card().text).toContain("Intervals 5 × 1 km");
+    // The row itself was not opened: the sheet is over Plan, not over the session's screen.
+    expect(screen.queryByTestId('session')).toBeNull();
+    await press('share-send');
+    await screen.findByTestId('share-send');
+    expect(events).toEqual([['share_session', { source: 'plan_row', include_targets: true }]]);
+  });
+
+  it('the row says so to a screen reader too, as one of its actions, and the action shares', async () => {
+    await open('/plan');
+    const row = await screen.findByTestId(`open-${SAMPLE_IDS.today}`);
+    expect((row.props.accessibilityActions as { name: string; label: string }[]).find((a) => a.name === 'share')?.label).toBe('Share this session');
+    await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'share' } });
+    expect(await screen.findByTestId('share-sheet')).toBeTruthy();
+  });
+
+  it('a recorded run and a rest day have no share icon on their rows', async () => {
+    await open('/plan');
+    await screen.findByTestId(`share-${SAMPLE_IDS.today}`);
+    expect(screen.queryByTestId(`share-${SAMPLE_IDS.runTue}`)).toBeNull();
+    expect(screen.queryByTestId(`share-${addDays(PINNED_TODAY, 1)}-rest`)).toBeNull();
   });
 });
 

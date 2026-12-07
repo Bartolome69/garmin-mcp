@@ -3,7 +3,7 @@
 // out), at 360 and 390 pt wide, in the browser's own text size and at twice that (the words are zoomed by
 // text-check.js's mechanism), dark only, on a day with a done run, today, planned days and a rest day:
 //   - the week card's title reads "This week" whole, on one line, clear of the figures, never cut or ellipsised;
-//   - the share icon on the next-run card is the small icon button: 36 x 36 drawn, its hit slop (4 a side, which the web
+//   - the share icon on the next-run card is a 20 pt glyph in a 44 x 44 square (Dec 7; it was 36 drawn with hit slop, which the web
 //     build doesn't draw) making the target 44 x 44; at 100% text it sits in the card's top right; at every size it is clear
 //     of the label, the watch status and the title, and there is no "Share" pill and no "Share tomorrow" button;
 //   - every day of the week strip is a whole column at least 44 wide and 44 tall, none overlapping another, all inside the
@@ -151,9 +151,9 @@ const pick = (id) => `[data-testid="${id}"]`;
       // -- the share icon ---------------------------------------------------------------------
       const s = by['share-run'];
       const card = by['session-card'];
-      const SLOP = 4;   // IconButton's small variant: (44 - 36) / 2 a side, as hitSlop
+      const SLOP = 0;   // IconButton's share variant (Dec 7): the whole 44 pt square is drawn as the target, with no hit slop
       check(!s.missing && s.width + 2 * SLOP >= 44 && s.height + 2 * SLOP >= 44, `${where}: the share icon's target is ${Math.round(s.width + 2 * SLOP)} x ${Math.round(s.height + 2 * SLOP)} (${Math.round(s.width)} drawn; at least 44 x 44)`);
-      check(s.label === 'Share run' && s.role === 'button', `${where}: it is a button named "${s.label}"`);
+      check(s.label === 'Share this session' && s.role === 'button', `${where}: it is a button named "${s.label}"`);
       check(s.text === '', `${where}: it has no label text ("${s.text}")`);
       if (run.scale === 1) check(s.right <= card.right + 0.5 && card.right - s.right <= 20 && s.top < card.top + 30, `${where}: it sits at the card's top right (${Math.round(card.right - s.right)} from the right edge, ${Math.round(s.top - card.top)} from the top)`);
       check(!intersects(s, by['session-open']), `${where}: it does not overlap the title`);
@@ -164,7 +164,7 @@ const pick = (id) => `[data-testid="${id}"]`;
         const r = (el) => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
         return Array.from(row.firstElementChild.querySelectorAll('*')).filter((el) => !el.children.length && el.textContent.trim()).map((el) => ({ text: el.textContent.trim(), ...r(el) }));
       }, 'share-run');
-      check(headerRow.every((w) => !intersects(w, s)), `${where}: the chip and the watch status are clear of it (${headerRow.map((w) => w.text).join(', ')})`);
+      check(headerRow.every((w) => !intersects(w, s)), `${where}: the label and the watch status, on the left, are clear of it (${headerRow.map((w) => w.text).join(', ')})`);
       check(f.pills === 0 && f.shareWords === 0, `${where}: no Share pill and no "Share tomorrow" button (${f.pills} buttons, ${f.shareWords} words)`);
 
       check(inside(s, card), `${where}: it sits inside the card`);

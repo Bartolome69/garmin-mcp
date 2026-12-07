@@ -19,11 +19,12 @@ import type { CardView } from './native';
 import { hasTargetsIn, noun, shareCardOf } from './model';
 import { ShareCardPreview } from './ShareCard';
 
-export type ShareWhere = 'session' | 'today' | 'tomorrow';
+/** Where a share was started: the icon on Today's Next card, the icon on a Plan row, or a session's own screen. */
+export type ShareSource = 'today_card' | 'plan_row' | 'session';
+export const SHARE_SOURCES: ShareSource[] = ['today_card', 'plan_row', 'session'];
 
-
-export function ShareSheet({ session, today, where, onClose }: {
-  session: PlanSession; today: string; where: ShareWhere; onClose: () => void;
+export function ShareSheet({ session, today, source, onClose }: {
+  session: PlanSession; today: string; source: ShareSource; onClose: () => void;
 }) {
   const { colors } = useTheme();
   const io = useShareIO();
@@ -60,7 +61,7 @@ export function ShareSheet({ session, today, where, onClose }: {
       // The system sheet was opened and closed without an error. The platforms resolve a cancel and a send the
       // same way, so this counts shares started, cancels included. Where and whether targets were on: no words,
       // ids or dates.
-      track('share_session', { where, include_targets: targets });
+      track('share_session', { source, include_targets: targets });
     } catch {
       setStatus('Sharing didn’t work. Try again.');
     } finally {

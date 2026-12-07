@@ -48,7 +48,7 @@ const ICON = {
   check: (s = 12) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" style="stroke:var(--on-tag)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`,
   watch: (s = 18) => svg('<circle cx="12" cy="12" r="6"/><polyline points="12 10 12 12 13 13"/><path d="m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05"/><path d="m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05"/>', s),
   grip: () => svg('<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>', 14),
-  share: () => svg('<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/>', 16),
+  share: (size = 16) => svg('<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/>', size),
   save: () => svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>', 16),
   today: () => svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', 20),
   plan: () => svg('<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>', 20),
@@ -696,15 +696,12 @@ function todayParts(d) {
     const open = `#/session/${n.date}?from=today`;
     // Red only when the session is today (Nov 13): red is for today and the main action.
     const now = n.date === d.today;
-    // Tomorrow's session says so on its own card; otherwise a quiet row under the card offers it.
-    const tomorrow = shTomorrow(d);
-    const isTomorrow = !!d.today && n.date === shDay(d.today, 1);
-    const shareText = isTomorrow ? `Share tomorrow's ${shVerb(n.type)}` : "Share";
-    const shareRow = !isTomorrow && tomorrow
-      ? `<div class="share-row">${shBtn("tomorrow", tomorrow.date, tomorrow.sid, `Share tomorrow's ${shVerb(tomorrow.type)}`, `Share tomorrow's ${shVerb(tomorrow.type)} as an image`)}</div>` : "";
+    // Dec 7: sharing is one small icon at the card's top right, for this card's session; the watch
+    // line sits with the label on the left. Tomorrow's session is shared from its row in Plan.
     p.next = `<section class="card ${now ? "red" : "pad stack next-plain"}" aria-label="Next session">
-      <div class="next-top"><span class="kicker ${now ? "red" : ""}" style="font-weight:500;letter-spacing:0.08em">${esc(n.kicker)}</span>
-        ${n.on_watch ? `<span class="watch-tag">${ICON.watch(13)}on your watch</span>` : ""}</div>
+      <div class="next-top"><span class="next-label"><span class="kicker ${now ? "red" : ""}" style="font-weight:500;letter-spacing:0.08em">${esc(n.kicker)}</span>
+        ${n.on_watch ? `<span class="watch-tag"><span aria-hidden="true">·</span>${ICON.watch(13)}on your watch</span>` : ""}</span>
+        ${shIcon("today_card", n.date, n.schedule_id)}</div>
       <a class="next-name" href="${open}"><span class="stack-tight" style="gap:2px;min-width:0">
         <span class="type-label c-${esc(n.colour)}">${esc(n.type_label)}</span><span class="next-title">${esc(n.name)}</span></span>
         ${ICON.right(22, now ? "var(--red-text)" : "var(--ink-2)")}</a>
@@ -712,10 +709,9 @@ function todayParts(d) {
       ${shapeBar(n.segments)}
       <div class="pills next-pills"><a class="pill light" href="${open}">See the session</a>
         ${n.not_100 ? notButton(n, "today") : ""}
-        ${shBtn(isTomorrow ? "tomorrow" : "today", n.date, n.schedule_id, shareText, isTomorrow ? `${shareText} as an image` : SHARE_LABEL)}
         <button class="pill" data-act="move" data-day="${n.date}" data-sid="${n.schedule_id || ""}" data-name="${esc(n.name)}">Move</button></div>
       ${failedLine(n.date)}
-    </section>${shareRow}`;
+    </section>`;
   } else if (!d.empty) {
     p.next = `<div class="card pad stack-tight"><span class="strong">Nothing else planned</span><span class="meta">The plan on your Garmin calendar has no more sessions.</span></div>`;
   }
@@ -1326,19 +1322,17 @@ async function shareRender(model, look) {
 }
 
 // Where the buttons are, and what they read.
-const shVerb = (type) => (type === "strength" || type === "other" || type === "swim" ? "session" : type === "ride" ? "ride" : "run");
 const SHARE_LABEL = "Share this session as an image";
-const shBtn = (where, day, sid, text = "Share", label = SHARE_LABEL) =>
-  `<button type="button" class="pill share-pill" data-share="${where}" data-day="${esc(day)}" data-sid="${esc(sid || "")}" aria-label="${esc(label)}">${ICON.share()}${esc(text)}</button>`;
-// The first session on tomorrow's date that is still to do, or null on a rest day.
-function shTomorrow(d) {
-  const tomorrow = d.today ? shDay(d.today, 1) : null;
-  const cell = tomorrow && (d.calendar || []).flatMap((w) => w.days || []).find((x) => x.date === tomorrow);
-  const chip = cell && (cell.chips || []).find((c) => !["done", "missed", "skipped"].includes(c.state));
-  return chip ? { date: tomorrow, sid: chip.schedule_id, type: chip.type } : null;
-}
+// `source` is where it was shared from, and what share_session says: today_card, plan_row or session.
+const shBtn = (source, day, sid, text = "Share", label = SHARE_LABEL) =>
+  `<button type="button" class="pill share-pill" data-share="${source}" data-day="${esc(day)}" data-sid="${esc(sid || "")}" aria-label="${esc(label)}">${ICON.share()}${esc(text)}</button>`;
+// The small one (Dec 7): the glyph alone at 20 px in a 44 px target, on Today's Next card and on a Plan row.
+// A span, not a button, because a Plan row is a link and a button can't sit inside one.
+const SHARE_ICON_LABEL = "Share this session";
+const shIcon = (source, day, sid) =>
+  `<span role="button" tabindex="0" class="share-icon" data-share="${source}" data-day="${esc(day)}" data-sid="${esc(sid || "")}" aria-label="${SHARE_ICON_LABEL}">${ICON.share(20)}</span>`;
 
-async function shareSession({ date, sid, where, button }) {
+async function shareSession({ date, sid, source, button }) {
   const path = `session/${date}${sid ? `?schedule_id=${encodeURIComponent(sid)}` : ""}`;
   let d = cache.get(path);
   // A saved copy from before the steps carried their kind is asked for again.
@@ -1353,10 +1347,10 @@ async function shareSession({ date, sid, where, button }) {
     if (button) button.disabled = false;
   }
   if (!shareModel(d, { today: isoToday(), paces: true }).shareable) return toast("That session can't be shared.");
-  return shareSheet(d, where);
+  return shareSheet(d, source);
 }
 
-function shareSheet(d, where) {
+function shareSheet(d, source) {
   const S = { paces: true, look: "dark", seq: 0, url: "", file: null, can: false, name: `daash-session-${d.date}.png` };
   const model = () => shareModel(d, { today: isoToday(), paces: S.paces });
   const first = model();
@@ -1395,7 +1389,7 @@ function shareSheet(d, where) {
         if (mine === S.seq) status.textContent = "Couldn't make the image on this device.";
       }
     };
-    const told = () => track("share_session", { where, include_targets: S.paces && first.hasTargets ? "on" : "off" });
+    const told = () => track("share_session", { source, include_targets: S.paces && first.hasTargets ? "on" : "off" });
     const save = () => {
       const a = document.createElement("a");
       a.href = S.url; a.download = S.name;
@@ -1816,10 +1810,21 @@ async function showRun(id, params) {
 
 // -- edits: the same writes Claude makes --------------------------------------
 
-function wire(root) {
+// The share buttons and icons under a root: Today, a session, and Plan's rows (which wire nothing else here).
+function wireShare(root) {
   root.querySelectorAll("[data-share]").forEach((b) => {
-    b.onclick = () => shareSession({ date: b.dataset.day, sid: b.dataset.sid, where: b.dataset.share, button: b });
+    // The icon can sit inside a Plan row, which is a link and can be dragged: neither should happen from it.
+    const go = (e) => { e.preventDefault(); e.stopPropagation(); shareSession({ date: b.dataset.day, sid: b.dataset.sid, source: b.dataset.share, button: b }); };
+    b.onclick = go;
+    if (b.classList.contains("share-icon")) {
+      b.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") go(e); };
+      ["pointerdown", "touchstart", "mousedown"].forEach((name) => b.addEventListener(name, (e) => e.stopPropagation(), { passive: true }));
+    }
   });
+}
+
+function wire(root) {
+  wireShare(root);
   root.querySelectorAll("[data-act]").forEach((b) => {
     b.onclick = () => act(b.dataset.act, b.dataset.day, b.dataset.sid, b);
   });
@@ -2157,7 +2162,13 @@ function planRow(r, day, first, week) {
         watch_failed: r.state !== "done" && !!failedOn(day.date) && failedOn(day.date).name === r.name })}
       ${matchInline(r)}
       ${r.segments ? `<span class="mini-shape">${r.segments.map((g) => `<i class="bg-${esc(g.colour)}" style="flex-grow:${g.w};height:${Math.max(3, Math.round(g.h * 0.45))}px"></i>`).join("")}</span>` : ""}</span>
-    <span class="grip" aria-hidden="true">${r.movable ? ICON.grip() : ""}</span></a>`;
+    <span class="grip">${planShare(r, day)}<span aria-hidden="true">${r.movable ? ICON.grip() : ""}</span></span></a>`;
+}
+
+// A session still to come is shared from its row (Dec 7: tomorrow's run no longer has a pill on Today).
+function planShare(r, day) {
+  const ahead = !["done", "extra"].includes(r.state) && r.outcome !== "missed" && r.outcome !== "skipped" && r.schedule_id && day.date >= isoToday();
+  return ahead ? shIcon("plan_row", day.date, r.schedule_id) : "";
 }
 
 // Nov 27 (matching version 2): one small muted line under the stats, only
@@ -2490,6 +2501,7 @@ async function showPlan(view, params, quiet = false) {
     }
     fitPhases($("screen"));
     if (desktop() || view !== "block") holdToMove($("plan-list"), d.today);
+    if ($("plan-list")) wireShare($("plan-list"));
     if (desktop() || view !== "block") spotlight(params.get("focus"));
     document.querySelectorAll(".bar-col[data-week]").forEach((b) => { b.onclick = () => weekSheet(b.dataset.week); });
     const rm = document.querySelector("[data-remove-plan]");

@@ -33,11 +33,14 @@ import type { SlotView } from './weekStore';
 import type { PlanSummary } from './summary';
 import { announce, useReduceMotion } from '../../ui/motion';
 import { compactNote, noteContext } from '../today/coachNote';
+import { isUpcoming } from '../share/model';
 import { unitText } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
 
 export type WeekActions = {
   open: (s: PlanSession) => void;
+  /** Share a session still to come as an image: the icon on its row (Dec 7). Absent, no row has the icon. */
+  share?: (s: PlanSession) => void;
   move: (id: string, to: string) => void;
   moveAnyway: () => void;
   keep: () => void;
@@ -123,6 +126,8 @@ function WeekPage({ week, today, width, actions, onDragging, offscreen, noteFor 
                   first={i === 0 && j === 0}
                   next={!!s && s.id === next}
                   onOpen={actions.open}
+                  // The share sheet's own rule (app/(tabs)/plan/share.tsx): a session still to come, never a rest day or a recorded run.
+                  onShare={actions.share && s && !s.done && s.type !== 'rest' && isUpcoming(s.date, today) ? actions.share : undefined}
                   onAction={movable ? (x, by) => actions.move(x.id, addDays(x.date, by)) : undefined}
                   drag={movable ? drag(day.date) : undefined}
                   lifted={isLifted}

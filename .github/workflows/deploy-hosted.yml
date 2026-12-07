@@ -148,6 +148,9 @@ jobs:
         run: |
           pip install --only-binary :all: time-machine==2.16.0
           python tests/app_test.py
+          # Dec 7: from week 5 of a plan the Block chart drew the first weeks empty. Run here because
+          # it needs the same clock library; its athlete is the marketing screenshots' one.
+          python tests/plan_block_early_weeks_test.py
 
       # The welcome series (garmin_mcp/welcome.py): each email goes to the right people at the
       # right time, once, and nothing goes with the flag off or in a dry run.
@@ -224,6 +227,8 @@ jobs:
           node tests/app_chat_test.js
           node tests/app_miles_test.js
           node tests/app_share_test.js
+          # Dec 7: the share icon on a Plan row (real server, the marketing athlete; needs time-machine, installed above).
+          node tests/app_plan_share_test.js
 
   # The real Garmin checks on the new code, run while the tests run: neither
   # needs the other, and together they were half of every deploy's wait.
