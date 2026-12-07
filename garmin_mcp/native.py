@@ -372,7 +372,13 @@ async def _device() -> dict[str, Any]:
 def _synced_at(device: Mapping[str, Any]) -> datetime | None:
     ms = device.get("lastUsedDeviceUploadTime") or device.get("lastSyncTime")
     try:
-        return datetime.fromtimestamp(float(ms) / 1000) if ms else None
+        if not ms:
+            return None
+        # Use the user's own timezone (from their phone or Garmin profile), else UTC.
+        # Before this fix, fromtimestamp() defaulted to the server's local timezone (Europe/London),
+        # so a US runner saw UK time on the You summary/profile page.
+        tz = clock.zone() or timezone.utc
+        return datetime.fromtimestamp(float(ms) / 1000, tz=tz)
     except (TypeError, ValueError, OSError):
         return None
 
