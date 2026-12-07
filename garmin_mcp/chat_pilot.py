@@ -63,7 +63,7 @@ from . import store
 from .bounded import BoundedDict
 from .domain import plan_frame
 from .domain import workout as workout_rules
-from .formatting import parse_date
+from .formatting import drop_empty, parse_date
 from .server import mcp
 
 try:  # mcp >= 2.2 ships httpx2; older installs have httpx (as google_oauth.py does)
@@ -2648,10 +2648,13 @@ async def api_chat_feedback(request: Request) -> Response:
     # coach_feedback (Dec 5): the rating, a thumbs-down's reason word and what the question was about; never
     # the words. It fires when a rating is first given or changed, and again when a reason is added to it.
     category = store.chat_pair_category(message_id, person)
+    # Dec 7: where it was rated (pwa, ios, android), as coach_message_sent says where it was asked,
+    # so ratings split between the web app and the native one.
+    where = app_routes._platform(request)
     if before[0] != value:
-        _track("coach_feedback", {"rating": rating, "category": category})
+        _track("coach_feedback", drop_empty({"rating": rating, "category": category, "platform": where}))
     if value < 0 and reason and reason != before[1]:
-        _track("coach_feedback", {"rating": rating, "reason": reason, "category": category})
+        _track("coach_feedback", drop_empty({"rating": rating, "reason": reason, "category": category, "platform": where}))
     # A note goes to support too (never the question or the reply: those stay here, for 90 days).
     if value < 0 and note:
         await asyncio.to_thread(_email_note, token, message_id, reason, note, category,
