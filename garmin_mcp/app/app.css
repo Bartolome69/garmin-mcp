@@ -234,7 +234,10 @@ button.n100-ask { width: 100%; background: transparent; font: inherit; text-alig
 .watch-row { padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
 .watch-icon { width: 36px; height: 36px; border-radius: 999px; background: var(--sunken); color: var(--muted); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .actions3 { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 8px; }
-.actions2 { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.actions2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
+/* Dec 7: on a 360px phone "Ask the coach about the race" is wider than its share of the row, and the
+   page scrolled sideways by 6px. Narrower than 380px, each button takes a row of its own. */
+@media (max-width: 379px) { .actions2 { grid-template-columns: minmax(0, 1fr); } }
 .footnote { font-size: 12.5px; color: var(--muted); text-align: center; margin-top: -8px; }
 .also { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
