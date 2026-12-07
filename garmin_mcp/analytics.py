@@ -142,6 +142,16 @@ def visitor_id(value: str | None) -> str | None:
     return value if _VISITOR.fullmatch(value) else None
 
 
+# A campaign token on an event: daash.run, home_app. A sentence, an address,
+# or anything else is dropped whole, not trimmed into something sendable.
+_UTM = re.compile(r"^[a-z0-9._-]{1,40}$")
+
+
+def utm_value(raw: str | None) -> str | None:
+    clean = (raw or "").strip().lower()
+    return clean if _UTM.fullmatch(clean) else None
+
+
 def _identify(who: str, visitor: str | None = None, email: str | None = None) -> dict[str, Any] | None:
     """$identify for a person who has just connected (Nov 14).
 
@@ -193,6 +203,19 @@ def capture(event: str, subject: str | None = None, properties: dict[str, Any] |
     payload = _payload(event, subject, who, properties)
     link = _identify(who, visitor_id(visitor), email) if subject else None
     threading.Thread(target=_post_all, args=([link, payload] if link else [payload],), daemon=True).start()
+
+
+def capture_as(event: str, who: str | None, properties: dict[str, Any] | None = None) -> None:
+    """One event for a visitor who has not signed in.
+
+    `who` is used as the PostHog distinct id only when it is already one
+    (letters, digits and dashes, as posthog-js makes them). Otherwise the
+    event is anonymous. Nothing here is attached to a profile.
+    """
+    if not KEY:
+        return
+    distinct = visitor_id(who) or "anonymous"
+    threading.Thread(target=_post, args=(_payload(event, None, distinct, properties),), daemon=True).start()
 
 
 def capture_now(event: str, subject: str | None = None, properties: dict[str, Any] | None = None) -> None:
