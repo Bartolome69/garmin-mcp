@@ -240,6 +240,17 @@ CREATE TABLE IF NOT EXISTS watch_sends (
 );
 """
 
+# Backing Daash (Dec 7): when each person was last shown the ask, in a chat or in
+# the app, and when they last closed it. One row per person, so the two share a
+# cap however many sign-ins they've had.
+SUPPORT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS support_prompts (
+    person        TEXT PRIMARY KEY,
+    shown_at      INTEGER,
+    dismissed_at  INTEGER
+);
+"""
+
 # The Daash app offered on a workout push (Nov 23): the first push, and once
 # more a week or more later for someone who hasn't opened the app. Keyed like
 # watch_sends, so it's once per person, however many sign-ins they've had.
@@ -593,6 +604,7 @@ def _connect() -> sqlite3.Connection:
     conn.executescript(PUSH_SCHEMA)
     conn.executescript(WATCH_SCHEMA)
     conn.executescript(APP_PUSH_SCHEMA)
+    conn.executescript(SUPPORT_SCHEMA)
     conn.executescript(PLAN_CHOICE_SCHEMA)
     conn.executescript(EMAIL_SENDS_SCHEMA)
     conn.executescript(USAGE_WEEKS_SCHEMA)
@@ -2125,6 +2137,51 @@ def claim_app_push(person: str, opened_since: Callable[[int], bool], now: int | 
     return "reminder" if claimed else None
 
 
+def first_seen(person: str) -> int | None:
+    """When this person first connected, whichever sign-in it was; None if never recorded."""
+    with _connect() as conn:
+        row = conn.execute("SELECT first_at FROM people_ever WHERE person = ?", (person,)).fetchone()
+    return int(row[0]) if row and row[0] else None
+
+
+def support_prompt_due(person: str, every: int, now: int | None = None) -> bool:
+    """Whether the ask to back Daash may be shown: not shown and not closed within ``every`` seconds."""
+    if not person:
+        return False
+    now = int(time.time()) if now is None else now
+    with _connect() as conn:
+        row = conn.execute("SELECT shown_at, dismissed_at FROM support_prompts WHERE person = ?", (person,)).fetchone()
+    return not row or max(row[0] or 0, row[1] or 0) <= now - every
+
+
+def claim_support_prompt(person: str, every: int, now: int | None = None) -> bool:
+    """True when the ask may be shown now, and it is then counted as shown.
+
+    One statement, like claim_app_offer, so a chat answer and the app at the
+    same moment can't both show it.
+    """
+    if not person:
+        return False
+    now = int(time.time()) if now is None else now
+    with _connect() as conn:
+        return conn.execute(
+            "INSERT INTO support_prompts (person, shown_at) VALUES (?, ?) "
+            "ON CONFLICT(person) DO UPDATE SET shown_at = excluded.shown_at "
+            "WHERE COALESCE(support_prompts.shown_at, 0) <= ? AND COALESCE(support_prompts.dismissed_at, 0) <= ?",
+            (person, now, now - every, now - every),
+        ).rowcount > 0
+
+
+def dismiss_support_prompt(person: str, now: int | None = None) -> None:
+    """They closed the ask: nothing for the next cap from now, in a chat or in the app."""
+    if not person:
+        return
+    now = int(time.time()) if now is None else now
+    with _connect() as conn:
+        conn.execute("INSERT INTO support_prompts (person, dismissed_at) VALUES (?, ?) "
+                     "ON CONFLICT(person) DO UPDATE SET dismissed_at = excluded.dismissed_at", (person, now))
+
+
 PLAN_CHOICES = ("chat", "app")
 
 
@@ -2239,6 +2296,7 @@ def forget_usage(user_token: str, email_hash: str | None) -> None:
         conn.execute("DELETE FROM heard_from WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM welcome_emails WHERE user_id IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM plans_made WHERE person IN (?, ?)", (user_token, email_hash or user_token))
+        conn.execute("DELETE FROM support_prompts WHERE person IN (?, ?)", (user_token, email_hash or user_token))
 
 
 def save_heard_from(person: str, answer: str, assistant: str | None = None, where: str = "",
