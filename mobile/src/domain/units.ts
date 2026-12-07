@@ -84,7 +84,10 @@ const PACE_PER = /\b(\d{1,2}):(\d{2}) per km\b/g;
  */
 export function milesText(text: string): string {
   if (!/km|kilomet/.test(text)) return text;
-  let out = text;
+  // Block glues a number to "km" with a non-breaking space so the line doesn't break there. Treat that
+  // space as a normal one while converting, then glue the miles figure back the same way.
+  const tied = text.includes('\u00a0');
+  let out = tied ? text.replace(/\u00a0/g, ' ') : text;
   out = out.replace(OF, (_m, a: string, b: string) => `${mi(a)} of ${mi(b)} ${/kilomet/.test(_m) ? 'miles' : 'mi'}`);
   out = out.replace(TO_WEEK, (_m, a: string, b: string) => `${mi(a)} to ${mi(b)} mi/week`);
   out = out.replace(WEEK, (_m, a: string) => `${mi(a)} mi/week`);
@@ -95,7 +98,9 @@ export function milesText(text: string): string {
   out = out.replace(PACE_RANGE, (_m, m1: string, s1: string, dash: string, m2: string, s2: string) => `${clock(m1, s1)}${dash}${clock(m2, s2)} /mi`);
   out = out.replace(PACE_PER, (_m, m1: string, s1: string) => `${clock(m1, s1)} per mile`);
   out = out.replace(PACE, (_m, m1: string, s1: string) => `${clock(m1, s1)} /mi`);
-  return out.replace(/\bper (?:km|kilometre)\b/g, 'per mile').replace(/\b(planned|Weekly|weekly) km\b/g, (_m, w: string) => `${w} miles`).replace(/\/km\b/g, '/mi');  // a pace unit on its own ("Rep pace /km")
+  out = out.replace(/\bper (?:km|kilometre)\b/g, 'per mile').replace(/\b(planned|Weekly|weekly) km\b/g, (_m, w: string) => `${w} miles`).replace(/\/km\b/g, '/mi');  // a pace unit on its own ("Rep pace /km")
+  // Put the glue back on whatever unit the figure ended on, including a km figure this left alone (km/h).
+  return tied ? out.replace(/ (?=(?:mi|miles|km|kilometres)\b)/g, '\u00a0').replace(/\bof (?=\d)/g, 'of\u00a0') : out;
 }
 
 /** A sentence in the runner's unit: as written for km, in miles for miles. */

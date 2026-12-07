@@ -26,7 +26,7 @@ import type { PlanSummary } from './summary';
 import type { WeekSlots } from './useWeeks';
 import { PlanHeader } from './PlanHeader';
 import { WeeklyKmChart } from './WeeklyKmChart';
-import { unitWord } from '../../domain/units';
+import { unitText, unitWord } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
 
 /** A number stays with its unit and the total with its "of", so a line never breaks between "77" and "km" or "12 of" and "25". Drawn only: the words that are spoken and tested keep their plain spaces. */
@@ -66,7 +66,7 @@ function Phases({ model, plan, weeks, today }: { model: PlanModel; plan: PlanSum
             {i ? <Rule /> : null}
             <AccordionRow testID={`phase-${p.name}`} label={p.current ? `${p.name} · now` : p.name} value={c.weeks}
               sub={isOpen ? c.goal : c.goalLine}
-              spoken={c.spoken} expanded={isOpen} onToggle={() => setOpen((o) => ({ ...o, [p.name]: !o[p.name] }))}>
+              spoken={unitText(c.spoken)} expanded={isOpen} onToggle={() => setOpen((o) => ({ ...o, [p.name]: !o[p.name] }))}>
               <Detail testID={`phase-${p.name}-detail`} lines={[
                 c.dates,
                 c.typical ? `Typical week: ${c.typical}` : null,
@@ -78,7 +78,7 @@ function Phases({ model, plan, weeks, today }: { model: PlanModel; plan: PlanSum
         );
       }) : one ? (
         <AccordionRow testID="phase-0" label={one.current ? `${one.title} · now` : one.title}
-          spoken={one.spoken} expanded={oneOpen} onToggle={() => setOneOpen((o) => !o)}>
+          spoken={unitText(one.spoken)} expanded={oneOpen} onToggle={() => setOneOpen((o) => !o)}>
           <Detail testID="phase-0-detail" lines={[one.dates, one.km, one.raceNote]} />
         </AccordionRow>
       ) : null}
@@ -158,7 +158,7 @@ export function BlockView({ block = null, plan = null, today, weeks: given = [],
       <Card testID="block-card" style={{ gap: 16 }}>
         <SectionLabel right={<Text variant="t12" tone="muted">Tap a week</Text>}>{`Weekly ${unitWord()}`}</SectionLabel>
         <WeeklyKmChart model={model} weeks={weeks} flags={raceFlags(model, plan)} selected={week.n} onSelect={setSelected}
-          label={chartSpoken(model, weeks)} value={panel.spoken} />
+          label={unitText(chartSpoken(model, weeks))} value={unitText(panel.spoken)} />
         <Rule />
         <Phases model={model} plan={plan} weeks={weeks} today={today ?? localToday()} />
         <Rule />
@@ -166,12 +166,12 @@ export function BlockView({ block = null, plan = null, today, weeks: given = [],
       </Card>
       {/* The coach line, under the card: the card is the first block, where Week's "This week" is. */}
       {note ? (onAsk
-        ? <Card variant="row" testID="block-note" label={note} hint="Opens the coach" onPress={onAsk} icon={<Icon name="coach" size={20} tone="text2" />}>
+        ? <Card variant="row" testID="block-note" label={unitText(note)} hint="Opens the coach" onPress={onAsk} icon={<Icon name="coach" size={20} tone="text2" />}>
             <Text variant="t15" numeric>{glue(note)}</Text>
           </Card>
         : <Card testID="block-note">
             {/* The same words as the row the coach opens from, said once, so the screen says one thing with the Coach on or off. */}
-            <View accessible accessibilityLabel={note} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View accessible accessibilityLabel={unitText(note)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Icon name="coach" size={20} tone="text2" />
               <Text variant="t15" numeric style={{ flex: 1 }}>{glue(note)}</Text>
             </View>
@@ -180,7 +180,7 @@ export function BlockView({ block = null, plan = null, today, weeks: given = [],
         <View testID="block-stats" style={{ flexDirection: fontScale >= STACK_FROM ? 'column' : 'row', flexWrap: 'wrap', gap: 16 }}>
           {stats.map((s) => (
             <Card key={s.id} testID={s.id} style={{ flexGrow: 1, flexBasis: 140, minWidth: 0, gap: 4 }}>
-              <View accessible accessibilityLabel={`${s.label}, ${s.value}`} style={{ gap: 4 }}>
+              <View accessible accessibilityLabel={unitText(`${s.label}, ${s.value}`)} style={{ gap: 4 }}>
                 <Text variant="t12" tone="muted">{s.label}</Text>
                 <Text variant="t20" numeric>{glue(s.value)}</Text>
               </View>

@@ -11,6 +11,7 @@ import { join } from 'path';
 import { AccessibilityInfo, FlatList, Platform, processColor, StyleSheet } from 'react-native';
 
 import { daysBetween, mondayOf } from '../../data/today';
+import { setUnits, unitText } from '../../domain/units';
 import { addDays } from '../../domain/format';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors, sessionType } from '../../theme/calm';
@@ -216,6 +217,28 @@ describe.each(LENGTHS)(`Block of a %i-week plan on ${os}`, (M) => {
     expect(screen.getByTestId('block-week-km')).toHaveTextContent(`0 of ${km} km`);
     await fireEvent.press(screen.getByTestId('block-open-week'));
     expect(onOpen).toHaveBeenCalledWith(monday);
+  });
+
+  it('a runner on miles reads the tapped week, the chart and the coach line in miles', async () => {
+    setUnits('mi');
+    try {
+      await render(wrap(<BlockView block={vm.block} plan={plan} today={PINNED_TODAY} weeks={vm.weeks} />));
+      const km = model.weekList[plan.currentWeek - 1].km as number;
+      const panel = screen.getByTestId('block-week-km');
+      expect(panel).toHaveTextContent(unitText(`0 of ${km} km`));
+      expect(panel).not.toHaveTextContent(/\bkm\b/);
+      const chart = screen.getByTestId('block-timeline');
+      const laid = blockWeeks(model, vm.weeks);
+      expect(chart.props.accessibilityLabel).toBe(unitText(chartSpoken(model, laid)));
+      expect(chart.props.accessibilityLabel).not.toMatch(/\d+(?:\.\d+)? km\b/);
+      expect(chart.props.accessibilityValue.text).toBe(unitText(weekPanel(laid[plan.currentWeek - 1]).spoken));
+      expect(chart.props.accessibilityValue.text).not.toMatch(/\d+(?:\.\d+)? km\b/);
+      const note = String(within(screen.getByTestId('block-note')).getByText(/^Volume/).props.children).replace(/\u00a0/g, ' ');
+      expect(note).toBe(unitText(`Volume builds to ${plan.peakKm} km in week ${plan.peakWeek}, then tapers for London Marathon.`));
+      expect(screen.getByText('Weekly miles')).toBeTruthy();
+    } finally {
+      setUnits('km');
+    }
   });
 
   it('has no Plus row, no lock and no "Change the plan" button (the link moved to Week)', async () => {

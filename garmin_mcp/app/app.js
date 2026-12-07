@@ -2323,17 +2323,20 @@ function blockView(d) {
   // outlined; this week is outlined with what's done so far filled in. A race
   // week carries a flag, large for the goal race (A), small for the others (B).
   const FLAG = (size) => svg('<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5z" fill="currentColor"/>', size, 'stroke-width="2.2"');
+  // The number above a bar, and the button's name, are the week's distance. It arrives in km
+  // (the heading already says "mi per week"); D() shows it in the person's unit. 37 km is 23 mi,
+  // 51 km is 31.7 mi. A km person's label stays the server's rounded figure.
+  const shown = (km) => (MILES ? D(km) : Math.round(Number(km) || 0));
   const bars = b.bars.map((x) => {
     const plan = Math.max(4, px(x.h)), run = x.rh ? Math.max(3, px(x.rh)) : 0;
     const top = Math.max(x.past ? run : plan, run);
     const flagSize = x.race ? (x.race.tier === "A" ? 16 : 11) : 0;
     const flag = x.race ? `<span class="race-flag ${x.race.tier === "A" ? "a" : "b"}" style="bottom:${top + 3}px" title="${esc(x.race.name)} · ${esc(x.race.date)}">${FLAG(flagSize)}</span>` : "";
-    // The km label sits above the bar, and above its flag when it has one.
-    const label = x.label ? `<span class="bar-label ${x.current ? "now" : ""}" style="bottom:${top + (flagSize ? flagSize + 6 : 4)}px">${esc(x.label)}</span>` : "";
+    const label = x.label ? `<span class="bar-label ${x.current ? "now" : ""}" style="bottom:${top + (flagSize ? flagSize + 6 : 4)}px">${esc(MILES ? shown(x.planned) : x.label)}</span>` : "";
     const shape = x.past
       ? `${run ? `<span class="fill" style="height:${run}px"></span>` : ""}${x.planned ? `<span class="target" style="bottom:${plan}px"></span>` : ""}`
       : `<span class="plan ${x.current ? "now" : ""}" style="height:${plan}px"></span>${run ? `<span class="fill ${x.current ? "now" : ""}" style="height:${run}px"></span>` : ""}`;
-    const said = `Week ${x.n}${x.race ? `, ${x.race.name}` : ""}: ${x.past || x.current ? `${Math.round(D(x.run))} of ` : ""}${Math.round(D(x.planned))} ${U()}${x.past || x.current ? "" : " planned"}`;
+    const said = `Week ${x.n}${x.race ? `, ${x.race.name}` : ""}: ${x.past || x.current ? `${shown(x.run)} of ` : ""}${shown(x.planned)} ${U()}${x.past || x.current ? "" : " planned"}`;
     return `<button type="button" class="bar-col" data-week="${esc(x.starts)}" aria-label="${esc(said)}">
       <span class="track">${shape}${flag}${label}</span></button>`;
   }).join("");
