@@ -1950,12 +1950,35 @@ def units_checks(client: TestClient, auth: dict) -> None:
           and any(" km" in x["sub"] for x in km_rows) and not any("km" in x["sub"] for x in mi_rows) and any(" mi" in x["sub"] for x in mi_rows)
           and all("km" not in w["summary"] for w in mi_plan.json()["weeks"]) and any(" mi" in w["summary"] for w in mi_plan.json()["weeks"]),
           str([x["sub"] for x in mi_rows][:3]))
+
+    def _same_targets(mi: list, km: list) -> bool:
+        """The same targets step for step, repeats included. A pace range is still seconds per km,
+        but for a miles person it is the mile clock turned back unrounded (BAR-108), so it sits
+        within a second of the km person's whole seconds and lands on a whole second per mile."""
+        if len(mi) != len(km):
+            return False
+        for a, b in zip(mi, km):
+            ta, tb = a.get("target") or {}, b.get("target") or {}
+            ra, rb = ta.get("range"), tb.get("range")
+            if ta.get("kind") == "pace" and tb.get("kind") == "pace" and ra and rb:
+                if {k: v for k, v in ta.items() if k != "range"} != {k: v for k, v in tb.items() if k != "range"}:
+                    return False
+                if any(abs(x - y) >= 1 for x, y in zip(ra, rb)):
+                    return False
+                if any(abs(x * 1.609344 - round(x * 1.609344)) > 0.01 for x in ra):
+                    return False
+            elif ta != tb:
+                return False
+            if not _same_targets(a.get("steps") or [], b.get("steps") or []):
+                return False
+        return True
+
     steps = [st for x in mi_rows if x.get("detail") for st in x["detail"]["steps"]]
     km_steps = [st for x in km_rows if x.get("detail") for st in x["detail"]["steps"]]
     check("the steps' lengths are in miles and their pace targets stay seconds per km, for the app to turn",
           any(st.get("name", "").endswith(" km") for st in km_steps) and steps and not any(st.get("name", "").endswith(" km") for st in steps)
           and any(st.get("name", "").endswith(" mi") for st in steps)
-          and json.dumps([st.get("target") for st in steps]) == json.dumps([st.get("target") for st in km_steps]), str(steps[:2]))
+          and _same_targets(steps, km_steps), str(steps[:2]))
     now = (mi_plan.json().get("block") or {})
     check("the block's headline and peak are in miles, and its phase km stay km",
           "km" not in now.get("now", "km") and "km" not in now.get("peak", "km")
