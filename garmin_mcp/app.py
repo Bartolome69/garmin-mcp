@@ -24,7 +24,7 @@ import re
 import os
 import threading
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import quote
@@ -1837,7 +1837,9 @@ USUAL_TIMES = [(code, said[:1].upper() + said[1:]) for code, said in crews._TIME
 
 def _synced(ms: Any, today: date) -> str | None:
     try:
-        at = datetime.fromtimestamp(float(ms) / 1000)
+        # On the person's own clock, like native._synced_at (BAR-109): with no zone argument the server's
+        # own (UTC) is used, and 7:46 PM on a Monday in California read "03:46, Tue".
+        at = datetime.fromtimestamp(float(ms) / 1000, tz=clock.zone() or timezone.utc)
     except (TypeError, ValueError, OSError):
         return None
     return f"Synced {at.strftime('%H:%M')}" + (" today" if at.date() == today else f", {_short_date(at.date())}")
@@ -1881,7 +1883,7 @@ async def you_payload() -> dict[str, Any]:
                   "name": me.get("name"), "times": me.get("times")}
     name = (member or {}).get("name") or (full_name if isinstance(full_name, str) else "")
     name = str(name).split(" ")[0] if name else (user.email_masked if user else "You")
-    since = datetime.fromtimestamp(user.created_at) if user else None
+    since = datetime.fromtimestamp(user.created_at, tz=clock.zone() or timezone.utc) if user else None
 
     apps = {oauth.app_for_client(c) for c in store.clients_for(user_token)} if user_token else set()
     threshold = (fitness.get("lactate_threshold") or {})
