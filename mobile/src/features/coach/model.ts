@@ -9,11 +9,12 @@ import type { WorkoutV1 } from '../../domain/workout';
 import type { Proposal } from '../watch/model';
 import type { ProposalRequest } from '../watch/proposals';
 
-export type Role = 'user' | 'assistant' | 'action' | 'memory';
+export type Role = 'user' | 'assistant' | 'action' | 'memory' | 'handoff';
 export type MessageStatus =
   | 'sending' | 'sent' | 'not_sent'                         // the runner's message
   | 'streaming' | 'done' | 'partial' | 'failed'             // a reply
-  | 'pending' | 'running' | 'declined' | 'expired';         // a proposed change (done/failed too)
+  | 'pending' | 'running' | 'declined' | 'expired'          // a proposed change (done/failed too)
+  | 'shown';                                                // a handoff's buttons
 
 export type ContextKind = 'today' | 'readiness' | 'run' | 'session' | 'proposal';
 /** Where a question was asked from: "About · Wed 25 · 6 × 800 m", "From Today · Back off". */
@@ -55,7 +56,38 @@ export type CoachMessage = {
   flags?: GuardKind[];
   /** "Saved to memory": the memory item it made. */
   memoryId?: string | null;
+  /** A proposed change's days, before and after (Dec 8): session names, [] for a rest day. */
+  diff?: DiffDays | null;
+  /** A plan Coach doesn't build (Dec 8, role handoff): its two buttons. */
+  handoff?: Handoff | null;
 };
+
+/** The days a change touches, as the server worked them out from the plan: what's there now, and after. */
+export type DiffDays = { date: string; label: string; before: string[]; after: string[] }[];
+
+/**
+ * A whole plan, a race build or a block (garmin_mcp/coach_scope.py): Coach answers in a sentence and hands it
+ * on. primary opens the plan builder (prefilled when the message named the race or its day); secondary opens
+ * Claude or ChatGPT when the runner has connected one, else the connect guide.
+ */
+export type Handoff = {
+  reason: 'race' | 'block' | 'new_goal';
+  has_plan: boolean;
+  prefill: { dist?: string; km?: number; name?: string; date?: string; month?: string };
+  primary: { target: 'plan_builder'; label: string; replace: boolean };
+  secondary: { target: 'llm'; label: string; connected: boolean; assistant: string | null; url: string; note: string | null };
+};
+export type HandoffTarget = 'plan_builder' | 'llm';
+
+/** Where Build it in Plan goes: the plan builder's goal step, with the race filled in as far as the message said. */
+export function handoffRoute(h: Handoff): { pathname: '/onboarding/goal'; params: Record<string, string> } {
+  const p = h.prefill ?? {};
+  const params: Record<string, string> = { from: 'plan', coach: '1' };
+  if (p.name) params.race_name = p.name;
+  if (p.km) params.race_km = String(p.dist === 'marathon' ? 42.195 : p.dist === 'half' ? 21.0975 : p.km);
+  if (p.date) params.race_date = p.date;
+  return { pathname: '/onboarding/goal', params };
+}
 
 /** A message as the server's GET /app/api/chat sends it (chat_pilot._view), plus what the v1 adds. */
 export type ServerMessage = {
@@ -75,9 +107,11 @@ export type ServerMessage = {
   request?: ProposalRequest | null;
   workout?: WorkoutV1 | null;
   date?: string | null;
+  diff?: DiffDays | null;
+  handoff?: Handoff | null;
 };
 
-const ROLES: Role[] = ['user', 'assistant', 'action', 'memory'];
+const ROLES: Role[] = ['user', 'assistant', 'action', 'memory', 'handoff'];
 
 /** The server's thread over what the phone has: the server's words and statuses win, the phone keeps what only it knows. */
 export function mergeThread(local: CoachMessage[], server: ServerMessage[]): CoachMessage[] {
@@ -101,6 +135,8 @@ export function mergeThread(local: CoachMessage[], server: ServerMessage[]): Coa
       request: s.request ?? mine?.request ?? null,
       workout: s.workout ?? mine?.workout ?? null,
       date: s.date ?? mine?.date ?? null,
+      diff: s.diff ?? (s.status === 'pending' ? mine?.diff : null) ?? null,
+      handoff: s.handoff ?? mine?.handoff ?? null,
       working: null,
       // The phone's second-line check, on every reply it shows.
       flags: role === 'assistant' ? guardKinds(text) : undefined,

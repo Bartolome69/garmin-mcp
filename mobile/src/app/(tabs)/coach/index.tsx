@@ -1,12 +1,13 @@
 import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
+import { Linking } from 'react-native';
 
 import { track } from '../../../analytics/analytics';
 import { validate } from '../../../domain/workout';
 
 import { useCoach } from '../../../features/coach/CoachProvider';
 import { CoachView, type CardState } from '../../../features/coach/CoachView';
-import { contextFrom, filterByTag, hhmm, inPlanFor, searchThread, tagKey, threadRows, withLinks, type CoachMessage } from '../../../features/coach/model';
+import { contextFrom, filterByTag, handoffRoute, hhmm, inPlanFor, searchThread, tagKey, threadRows, withLinks, type CoachMessage } from '../../../features/coach/model';
 import type { WatchOp } from '../../../features/watch/queue';
 import { useWatch } from '../../../features/watch/WatchProvider';
 import { useFlags } from '../../../flags/FlagsProvider';
@@ -156,6 +157,13 @@ export default function CoachScreen() {
           openLink: (l) => router.push(l.kind === 'run' ? { pathname: '/plan/run/[id]', params: { id: l.id } } : { pathname: '/plan/session/[id]', params: { id: l.id } }),
           newConversation: () => router.push('/coach/clear'),
           more: () => router.push('/coach/menu'),
+          // A plan Coach doesn't build (Dec 8): counted on the server, then the builder or their assistant.
+          handoff: (m, target) => {
+            if (!m.handoff) return;
+            coach.handoff(m.id, target);
+            if (target === 'plan_builder') router.push(handoffRoute(m.handoff));
+            else Linking.openURL(m.handoff.secondary.url).catch(() => {});
+          },
         }}
       />
       {coach.toast ? (

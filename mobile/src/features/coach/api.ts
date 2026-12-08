@@ -8,6 +8,7 @@
 //   POST /app/api/chat/feedback   {id, value: "up" | "down", reason?, note?}  (only with "down": reason is one of wrong,
 //                                 too_generic, too_long, didnt_answer; note is the runner's own words, at most 1000 characters)
 //   POST /app/api/chat/new        the pilot's fresh thread: the app's "Clear conversation"
+//   POST /app/api/chat/handoff    {id, target: "plan_builder" | "llm"}: a handoff button was tapped (counted, nothing else)
 //   GET  /app/api/chat/memory     what the coach knows: {lines: [{id, text, kind, source, updated_at}], max_lines, max_chars}
 //                                 (kind: goal, days, injury, preferences, travel, tone, note, or null). The list,
 //                                 Add, Forget and Clear answer with the Coach off too (Training preferences).
@@ -37,7 +38,7 @@ import { getFreshToken, recoverFrom401 } from '../../api/tokens';
 import { localToday } from '../../data/today';
 import type { MemoryKind } from './memory';
 import { MEMORY_KINDS } from './memory';
-import type { ContextTag, ServerMessage } from './model';
+import type { ContextTag, HandoffTarget, ServerMessage } from './model';
 import { createSseParser, toEvent, type CoachEvent } from './sse';
 
 export const CHAT = '/app/api/chat';
@@ -83,6 +84,8 @@ export interface CoachApi {
   clearLines?(): Promise<KnownAnswer>;
   /** Save a proposed line or race target (isNoteTool): Daash keeps it, nothing goes to the watch. */
   keep?(id: string): Promise<{ status: string; message?: string }>;
+  /** A handoff's button was tapped (coach_handoff_clicked). Optional: a stand-in without it counts nothing. */
+  handoff?(id: string, target: HandoffTarget): Promise<void>;
 }
 
 type ServerLines = { lines?: { id: number | string; text: string; kind?: string | null }[]; max_lines?: number };
@@ -176,5 +179,6 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
     addLine: async (text, kind, moved) => known(await postJson<ServerLines>(`${CHAT}/memory/add`, { text, ...(kind ? { kind } : {}), ...(moved ? { moved: true } : {}) })),
     clearLines: async () => known(await deleteJson<ServerLines>(`${CHAT}/memory`)),
     keep: (id) => postJson(`${CHAT}/memory/save`, { id: Number(id) }),
+    handoff: async (id, target) => { await postJson(`${CHAT}/handoff`, { id: Number(id), target }); },
   };
 }

@@ -36,13 +36,13 @@ const THREAD: CoachMessage[] = [
 
 const SHORT_STARTERS = ['Why Back off?', 'How’s my week?', 'Move Sunday'];
 // The live server's starters (garmin_mcp/chat_pilot.py STARTERS): the longest is wider than a 360 dp screen on one line.
-const SERVER_STARTERS = ['How did this week go?', 'I’m short on time tomorrow, adjust', 'Move my long run to Saturday',
+const SERVER_STARTERS = ['Put a 30 min easy run on my watch', 'I’m short on time tomorrow, adjust', 'Move my long run to Saturday',
   'Am I recovered enough for a hard session today?', 'What’s on my plan this weekend?'];
 
 function draw({ messages = THREAD, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS,
   showEarlier = false, authFailure = null as 'signedOut' | 'reconnect' | null, cards = { 6: { proposal: EASIER, canReview: true, batch: null } } as Record<string, CardState> } = {}) {
   const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'whyDown', 'review', 'decline', 'inPlan', 'resend', 'showEarlier',
-    'editMemory', 'retryLoad', 'endSearch', 'clearFilter', 'openLink', 'newConversation', 'more', 'stop'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
+    'editMemory', 'retryLoad', 'endSearch', 'clearFilter', 'openLink', 'newConversation', 'more', 'stop', 'handoff'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
   return render(
     <ThemeProvider>
       <CoachView rows={threadRows(withLinks(messages), NOW, showEarlier)} empty={!messages.length} starters={starters}
@@ -154,6 +154,45 @@ describe(`A thumbs-down on ${os}`, () => {
     await draw({ messages: msgs, showEarlier: true, cards: {} });
     expect(reply().getByTestId('thumb-down').props.accessibilityState).toEqual({ selected: true });
     expect(reply().getByTestId('thumb-up').props.accessibilityState).toEqual({ selected: false });
+  });
+});
+
+// Coach's planning scope (Dec 8): a plan it doesn't build is two buttons under a short reply; a one-off or a move
+// shows its days before and after. Invented examples only.
+describe(`The Coach's handoff and before-and-after on ${os}`, () => {
+  const HANDOFF: CoachMessage[] = [
+    { id: '20', role: 'user', text: 'make me a marathon plan for April', status: 'sent', at: NOW - 60_000 },
+    { id: '21', role: 'assistant', text: 'Plan builds a marathon block for you. For something unusual, ask Claude or ChatGPT.', status: 'done', at: NOW - 60_000 },
+    { id: '22', role: 'handoff', text: '', status: 'shown', at: NOW - 60_000, handoff: {
+      reason: 'race', has_plan: false, prefill: { dist: 'marathon', km: 42.2, name: 'Marathon', month: '2027-04' },
+      primary: { target: 'plan_builder', label: 'Build it in Plan', replace: false },
+      secondary: { target: 'llm', label: 'Ask Claude or ChatGPT', connected: false, assistant: null, url: 'https://daash.run/',
+        note: 'For a custom or unusual block: connect Daash to Claude or ChatGPT, then ask there.' } } },
+  ];
+
+  it('two buttons, Build it in Plan first, each telling the screen which was tapped; the note under them', async () => {
+    const { actions } = await draw({ messages: HANDOFF, cards: {} });
+    expect(screen.getByTestId('handoff-plan')).toBeTruthy();
+    expect(within(screen.getByTestId('handoff-22')).getByText('Build it in Plan')).toBeTruthy();
+    expect(within(screen.getByTestId('handoff-22')).getByText('Ask Claude or ChatGPT')).toBeTruthy();
+    expect(screen.getByTestId('handoff-note-22')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('handoff-plan'));
+    await fireEvent.press(screen.getByTestId('handoff-llm'));
+    expect((actions.handoff as jest.Mock).mock.calls.map(([m, t]) => [(m as CoachMessage).id, t])).toEqual([['22', 'plan_builder'], ['22', 'llm']]);
+  });
+
+  it('a one-off shows its day as it is and as it will be, until it is settled', async () => {
+    const oneoff: CoachMessage = { id: '30', role: 'action', text: 'Create the workout “6 × 800 m” and put it on Thursday 10 Dec.', status: 'pending', at: NOW,
+      tool: 'create_workout', diff: [{ date: '2026-12-10', label: 'Thursday 10 Dec', before: ['Easy 8 km'], after: ['Easy 8 km', '6 × 800 m'] }] };
+    await draw({ messages: [oneoff], cards: { 30: { proposal: null, canReview: false, batch: null } } });
+    expect(within(screen.getByTestId('proposal-diff-30')).getByLabelText('Thursday 10 Dec: Easy 8 km, becomes Easy 8 km, 6 × 800 m')).toBeTruthy();
+    await draw({ messages: [{ ...oneoff, status: 'declined' }], cards: { 30: { proposal: null, canReview: false, batch: null } } });
+    expect(screen.queryByTestId('proposal-diff-30')).toBeNull();
+  });
+
+  it('the box says what Coach is for', async () => {
+    await draw({ messages: [], cards: {} });
+    expect(screen.getByTestId('composer').props.placeholder).toBe('Move a session, add a one-off, or check your data');
   });
 });
 

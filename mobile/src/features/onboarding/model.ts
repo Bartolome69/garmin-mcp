@@ -145,3 +145,11 @@ export function goalValid(g: Goal | null, today: string): boolean {
   return g.name.trim().length > 0 && g.km > 0 && parseRaceDate(g.date) === g.date && g.date > today
     && (g.target == null || raceSeconds(g.target, g.km) != null);
 }
+
+/** The race the Coach's message named, as the goal step's starting point; null when it named none. */
+export function coachGoal(name?: string, km?: string, date?: string): Goal | null {
+  const distance = Number(km);
+  if (!name && !date && !(distance > 0)) return null;
+  return { kind: 'race', name: name ?? '', date: /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ? date as string : '',
+    km: distance > 0 ? distance : 42.195, target: null };
+}

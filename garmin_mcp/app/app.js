@@ -4296,6 +4296,14 @@ async function showBuild(step, params = new URLSearchParams()) {
     B.answers = resumed ? saved.answers : freshAnswers(B.inputs);
     B.did = new Set();
   }
+  // From Coach (Dec 8): the race and day the message named. A race Garmin already has on that day (or
+  // that month, at that distance) becomes the goal; a day it doesn't have is added as the goal; with only
+  // a distance or a month, the races step opens Add a race with what is known, for the day to be picked.
+  if (params.get("coach") === "1" && (params.get("dist") || params.get("date") || params.get("month"))) {
+    coachPrefill(params);
+    saveAnswers();
+    history.replaceState(null, "", "#/build");
+  }
   // From the card on Today: that race is the goal, and any other A becomes a B.
   if (chosen && B.answers.races.some((r) => r.key === chosen)) {
     B.answers.races.forEach((r) => { if (r.key === chosen) r.tier = "A"; else if (r.tier === "A") r.tier = "B"; });
@@ -4607,6 +4615,7 @@ function drawBuild() {
   }
   wireBuild();
   askAhead();
+  if (s === "2" && B.coachRace) { const pre = B.coachRace; B.coachRace = null; addRaceSheet(pre); }
 }
 
 function editSheet() {
@@ -4635,21 +4644,38 @@ function editSheet() {
   });
 }
 
-function addRaceSheet() {
-  let dist = "10k";
+function coachPrefill(params) {
+  const a = B.answers, dist = params.get("dist"), when = params.get("date"), month = params.get("month");
+  const km = dist === "ultra" ? 50 : (DISTS.find((x) => x[0] === dist) || [])[2];
+  const near = (r) => !km || Math.abs(r.km - km) < 0.6 || (dist === "ultra" && r.km > 42.2);
+  const hit = a.races.find((r) => !outside(r) && ((when && r.date === when) || (!when && month && r.date.startsWith(month) && km && near(r))));
+  const goal = (r) => { a.races.forEach((x) => { if (x !== r && x.tier === "A") x.tier = "B"; }); r.tier = "A"; a.open = false; settle(r.id); };
+  if (hit) return goal(hit);
+  if (when && km) {
+    const race = { id: `u${Date.now()}`, name: params.get("name") || DISTS.find((x) => x[0] === dist)?.[1] || "Race", date: when, km,
+      meta: `${(DISTS.find((x) => x[0] === dist) || ["", "Ultra"])[1]} · added`, tier: "A" };
+    if (!outside(race)) { a.races.push(race); return goal(race); }
+  }
+  // Not enough for a race of its own: the races step asks for the rest.
+  B.coachRace = { name: params.get("name") || "", dist: km ? dist : null, month: when ? when.slice(0, 7) : month };
+}
+
+function addRaceSheet(pre = {}) {
+  let dist = pre.dist || "10k";
   const min = B.inputs.window?.from || B.inputs.today, max = B.inputs.window?.to || "";
   const body = () => `<span class="b-grip"></span><div class="b-split" style="align-items:center"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Add a race</span>
       <button type="button" class="b-close" aria-label="Close" data-close>${svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>')}</button></div>
-    <label class="stack-8"><span class="field-label">Name</span><input class="field" id="race-name" maxlength="60" placeholder="Riverside 10K"></label>
-    <label class="stack-8"><span class="field-label">Date</span><input class="field" id="race-date" type="date" min="${min}" ${max ? `max="${max}"` : ""}></label>
+    <label class="stack-8"><span class="field-label">Name</span><input class="field" id="race-name" maxlength="60" placeholder="Riverside 10K" value="${esc(pre.name || "")}"></label>
+    <label class="stack-8"><span class="field-label">Date</span><input class="field" id="race-date" type="date" min="${min}" ${max ? `max="${max}"` : ""}>
+      ${pre.month ? `<span class="meta">Pick the day in ${esc(MON[Number(pre.month.slice(5, 7)) - 1])} ${esc(pre.month.slice(0, 4))}.</span>` : ""}</label>
     <div class="stack-8"><span class="field-label">Distance</span>${seg([...DISTS.map(([id, l]) => [id, l]), ["ultra", "Ultra"]], dist, "dist", "small")}</div>
-    <label class="stack-8" id="ultra-km" hidden><span class="field-label">How far</span>
+    <label class="stack-8" id="ultra-km" ${dist === "ultra" ? "" : "hidden"}><span class="field-label">How far</span>
       <span class="b-km"><input class="field" id="race-km" type="number" inputmode="numeric" min="${MILES ? 27 : 43}" max="${MILES ? 155 : 250}" step="1" value="${MILES ? 31 : 50}"><span class="meta">${U()}</span></span></label>
     <button type="button" class="pill tall light" data-save>Add it</button>`;
   sheet(body(), (holder, close) => {
     const dialog = holder.querySelector(".sheet");
     dialog.setAttribute("aria-label", "Add a race");
-    dialog.querySelector("#race-name").focus();
+    dialog.querySelector(pre.name ? "#race-date" : "#race-name").focus();
     const wire = () => {
       dialog.querySelectorAll('[data-b="dist"]').forEach((b) => { b.onclick = () => { dist = b.dataset.v;
         dialog.querySelectorAll('[data-b="dist"]').forEach((x) => x.setAttribute("aria-checked", String(x.dataset.v === dist)));
@@ -4866,13 +4892,44 @@ function chatText(t) {
 const ACTION_SAID = { pending: "Waiting for you", running: "Making the change…", done: "Done", failed: "Didn't go through",
   declined: "Cancelled", expired: "Expired, nothing changed" };
 
+// A proposed change's days, before and after (Dec 8): what's on each day now, struck through, and what will be.
+function chatDiff(diff) {
+  if (!Array.isArray(diff) || !diff.length) return "";
+  const said = (list) => (list && list.length ? list.join(", ") : "Rest");
+  return `<div class="chat-diff stack-8">${diff.map((d) => `<div class="chat-diff-day" aria-label="${esc(`${d.label}: ${said(d.before)}, becomes ${said(d.after)}`)}">
+      <span class="strong">${esc(d.label)}</span><span class="chat-diff-before">${esc(said(d.before))}</span><span aria-hidden="true">→</span>
+      <span class="chat-diff-after">${esc(said(d.after))}</span></div>`).join("")}</div>`;
+}
+
+// Where Build it in Plan goes: the builder, prefilled with the race and its day when the message named them,
+// and in place of the plan running now only when the runner chooses it there (replace=1 starts it next Monday).
+function handoffHref(h) {
+  const q = new URLSearchParams({ coach: "1", from: "coach" });
+  if (h.primary && h.primary.replace) q.set("replace", "1");
+  const p = h.prefill || {};
+  ["dist", "date", "month", "name"].forEach((k) => { if (p[k]) q.set(k, p[k]); });
+  return `#/build?${q}`;
+}
+
+// A plan Coach doesn't build: two buttons, the app's plan builder first.
+function chatHandoff(m) {
+  const h = m.handoff || {};
+  if (!h.primary || !h.secondary) return "";
+  return `<div class="chat-handoff stack-8" data-handoff="${m.id}">
+    <div class="pills"><a class="pill light tall" href="${esc(handoffHref(h))}" data-handoff-target="plan_builder" data-id="${m.id}">${esc(h.primary.label)}</a>
+      <a class="pill tall" href="${esc(h.secondary.url)}" target="_blank" rel="noopener" data-direct data-handoff-target="llm" data-id="${m.id}">${esc(h.secondary.label)}</a></div>
+    ${h.secondary.note ? `<span class="meta">${esc(h.secondary.note)}</span>` : ""}</div>`;
+}
+
 function chatMessage(m) {
   if (m.role === "user") return `<div class="msg me">${chatText(m.text)}</div>`;
+  if (m.role === "handoff") return chatHandoff(m);
   if (m.role === "action") {
     const pending = m.status === "pending";
     return `<div class="card pad stack chat-action ${pending ? "" : "settled"}" data-status="${esc(m.status)}">
       <span class="kicker">${pending ? "Proposed change" : esc(ACTION_SAID[m.status] || m.status)}</span>
       <span class="chat-action-text">${esc(m.text)}</span>
+      ${pending ? chatDiff(m.diff) : ""}
       ${pending ? `<div class="pills"><button type="button" class="pill" data-act="decline" data-id="${m.id}">Decline</button>
         <button type="button" class="pill light" data-act="confirm" data-id="${m.id}">Confirm</button></div>
         <span class="meta">Nothing changes on Garmin until you confirm.</span>` : ""}
@@ -4914,7 +4971,7 @@ function drawChat() {
       <button type="button" class="pill" id="chat-new" style="height:36px;font-size:13.5px" ${CS.busy ? "disabled" : ""}>New conversation</button></header>
     <div class="chat-log" id="chat-log">${chatLog()}</div>
     <form class="chat-bar" id="chat-form" autocomplete="off"><div class="chat-bar-in">
-      <textarea id="chat-input" class="field" rows="1" maxlength="2000" placeholder="Ask about your training" aria-label="Message to Coach"></textarea>
+      <textarea id="chat-input" class="field" rows="1" maxlength="2000" placeholder="Move a session, add a one-off, or check your data" aria-label="Message to Coach"></textarea>
       <button type="submit" class="pill light" id="chat-send" ${CS.busy ? "disabled" : ""}>${CS.busy ? "…" : "Send"}</button></div></form></div>`;
   const input = $("chat-input");
   const grow = () => {
@@ -5027,6 +5084,12 @@ function watchViewport() {
 }
 
 function chatClick(e) {
+  const link = e.target.closest("a[data-handoff-target]");
+  if (link) {
+    // Counted on the server (coach_handoff_clicked), then the link goes where it goes.
+    api("chat/handoff", { method: "POST", body: JSON.stringify({ id: Number(link.dataset.id), target: link.dataset.handoffTarget }), read: true }).catch(() => {});
+    return;
+  }
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.starter) return chatSend(b.dataset.starter, true);
@@ -5121,7 +5184,8 @@ async function chatSend(text, starter, ask) {
         if (event === "start") { mine.id = data.user_id; live.id = data.id; }
         else if (event === "delta") { live.text += data.text || ""; live.label = null; }
         else if (event === "tool") live.label = data.label;
-        else if (event === "pending") CS.messages.push({ id: data.id, role: "action", text: data.text, status: "pending", tool: data.tool });
+        else if (event === "pending") CS.messages.push({ id: data.id, role: "action", text: data.text, status: "pending", tool: data.tool, diff: data.diff });
+        else if (event === "handoff") CS.messages.push({ id: data.id, role: "handoff", text: "", status: "shown", handoff: data });
         else if (event === "done") { live.status = data.status || "done"; live.text = live.text.trim(); }
         else if (event === "error") { live.status = live.text ? "partial" : "failed"; CS.error = { message: data.message, retry: data.code !== "config" }; }
         drawLog();

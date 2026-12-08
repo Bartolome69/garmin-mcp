@@ -56,7 +56,7 @@ from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
 from . import clock
-from . import coach_memory, coach_review, coach_topics, crews, reply_guard
+from . import coach_memory, coach_review, coach_scope, coach_topics, crews, reply_guard
 from . import server as server_mod
 from . import share as share_mod
 from . import store
@@ -164,8 +164,9 @@ REASON_MAX = 1000
 REASONS = ("wrong", "too_generic", "too_long", "didnt_answer")
 # How long a proposed change can wait for Confirm: after a day the plan may have moved on.
 ACTION_TTL = 24 * 3600
+# The empty conversation's chips (Dec 8): what Coach is for, a one-off and changes to the plan there.
 STARTERS = (
-    "How did this week go?",
+    "Put a 30 min easy run on my watch",
     "I'm short on time tomorrow, adjust",
     "Move my long run to Saturday",
     "Am I recovered enough for a hard session today?",
@@ -257,6 +258,13 @@ PREVIEWED = ("delete_workout", "remove_plan")
 CARD_CONFIRMS = ("update_crew", "leave_crew")
 CREW_TOOLS = ("get_crew", "join_crew", "update_crew", "leave_crew")
 CREW_WRITES = ("join_crew", "update_crew", "leave_crew")
+# Coach doesn't build plans (Dec 8, coach_scope.py): a whole plan, a race build or a block is the app's
+# plan builder's, or Claude's or ChatGPT's. Never offered to the model; a card stored before this still runs.
+OUT_OF_SCOPE = ("create_plan",)
+# A one-off: a single workout in a message, so a "plan" can't be made one session at a time.
+ONE_OFFS = ("create_workout", "create_strength_workout")
+ONE_OFF_LIMIT = ("One workout per message: that one is proposed. Coach makes single sessions and changes to the plan "
+                 "that's there; a block of sessions is built in Plan. Say so, and offer the next one after this is confirmed.")
 # Writes kept by Daash, not Garmin: confirmed here or from the app's own Save (api_memory_save).
 NOTE_WRITES = ("update_coach_notes", "set_race_target")
 # Their words for the coach, in place of the connector's (which ask the assistant to check with the user first).
@@ -330,6 +338,8 @@ def _crews_on() -> bool:
 
 
 def _offered(name: str, user_token: str | None) -> bool:
+    if name in OUT_OF_SCOPE:
+        return False
     if name == "count_run":
         return _match_on(user_token)
     if name in CREW_TOOLS:
@@ -823,6 +833,131 @@ async def summarise(name: str, args: Mapping[str, Any], plan: Mapping[str, Any] 
     return f"Run {name}."
 
 
+# -- before and after (Dec 8) ---------------------------------------------------------------------
+# A one-off or a change to the plan shows the days it touches as they are and as they'll be, worked out by
+# rule from the plan already read and the stored call: what the runner checks before tapping Confirm.
+# Kept with the stored call (DIFF_KEY) so the card shows it again, and taken off before the call runs.
+
+DIFF_KEY = "_diff"
+
+
+def _iso_day(value: Any) -> str | None:
+    raw = str(value or "").strip()
+    try:
+        return parse_date(raw, default_today=False) if raw else None
+    except Exception:  # noqa: BLE001 - a day the tool itself will refuse has no before and after
+        return None
+
+
+def _day_titles(plan: Mapping[str, Any] | None, day: str) -> list[str]:
+    out = []
+    for w in (plan or {}).get("weeks") or []:
+        for s in w.get("sessions") or []:
+            if str(s.get("date"))[:10] == day:
+                out.append(app_routes._display(s.get("name")) or "Session")
+    return out
+
+
+def _diff_day(day: str, before: list[str], after: list[str]) -> dict[str, Any]:
+    return {"date": day, "label": _day_text(day), "before": before, "after": after}
+
+
+async def change_diff(name: str, args: Mapping[str, Any], plan: Mapping[str, Any] | None) -> list[dict[str, Any]] | None:
+    """The days a change touches, before and after: session names, an empty list for a rest day."""
+    if not isinstance(plan, Mapping) or plan.get("error"):
+        plan = None
+    if name in ("create_workout", "create_strength_workout"):
+        day = _iso_day(args.get("date"))
+        if not day:
+            return None
+        before = _day_titles(plan, day)
+        return [_diff_day(day, before, before + [app_routes._display(args.get("name")) or "Workout"])]
+    if name == "schedule_workout":
+        day = _iso_day(args.get("date"))
+        if not day:
+            return None
+        before = _day_titles(plan, day)
+        return [_diff_day(day, before, before + [await _workout_name(args.get("workout_id"))])]
+    if name in ("move_session", "unschedule_workout"):
+        frm = _iso_day(args.get("date"))
+        s = _plan_session(plan, frm, args.get("schedule_id"))
+        frm = frm or (str(s.get("date"))[:10] if s else None)
+        if not frm:
+            return None
+        title = app_routes._display((s or {}).get("name")) or app_routes._display(args.get("name")) or "Session"
+        before = _day_titles(plan, frm) or [title]
+        after = list(before)
+        if title in after:
+            after.remove(title)
+        days = [_diff_day(frm, before, after)]
+        to = _iso_day(args.get("to")) if name == "move_session" else None
+        if to and to != frm:
+            there = _day_titles(plan, to)
+            days.append(_diff_day(to, there, there + [title]))
+        return days
+    return None
+
+
+def _stored(args: Mapping[str, Any]) -> dict[str, Any]:
+    """A stored call as it runs: without the card's own before and after."""
+    return {k: v for k, v in args.items() if k != DIFF_KEY}
+
+
+# -- handing a plan on (Dec 8, coach_scope.py) -------------------------------------------------------
+# A whole plan, a race build or a block: a short reply and two buttons, never workouts.
+
+HANDOFF_TARGETS = ("plan_builder", "llm")
+# Where "Ask Claude or ChatGPT" goes for someone who hasn't connected Daash to either yet.
+CONNECT_GUIDE_URL = os.environ.get("COACH_CONNECT_GUIDE_URL", "").strip() or "https://daash.run/"
+HANDOFF_NOTE = ("\n\nThis message asks for a whole training plan, a race build or a multi-week block. You don't build those, "
+                "and there are no tools for this message. Answer in one or two short sentences, no more: Plan builds it "
+                "for them{what}, and for a custom or unusual block they can ask Claude or ChatGPT. Two buttons under "
+                "your reply do both, so give no links, steps or questions, and suggest no workouts.{has_plan}")
+HANDOFF_HAS_PLAN = (" They already have a plan running: say so, and that starting a new plan in Plan sets up the new one "
+                    "rather than you changing this one here.")
+HANDOFF_LINE = "Coach makes single sessions and changes to your plan. A whole plan is built in Plan, or ask Claude or ChatGPT for a custom block."
+HANDOFF_LINE_HAS_PLAN = ("You already have a plan running, and Coach makes single sessions and changes to it. To start "
+                         "a new plan, use Plan, or ask Claude or ChatGPT for a custom block.")
+
+
+def _goal_words(prefill: Mapping[str, Any]) -> str:
+    """What the builder starts from, in words: "a Marathon in April 2027", "a race on 26 April"."""
+    what = f"a {prefill['name']}" if prefill.get("name") else ""
+    if prefill.get("date"):
+        d = date.fromisoformat(prefill["date"])
+        when = f"on {d.day} {datetime(2000, d.month, 1).strftime('%B')} {d.year}"
+    elif prefill.get("month"):
+        y, m = prefill["month"].split("-")
+        when = f"in {datetime(2000, int(m), 1).strftime('%B')} {y}"
+    else:
+        when = ""
+    if what and when:
+        return f"{what} {when}"
+    return what or (f"a race {when}" if when else "")
+
+
+def handoff_payload(intent: "coach_scope.Intent", plan: Any, assistant: str | None) -> dict[str, Any]:
+    """The two buttons, worked out on the server so the web app and the native app say the same."""
+    running = coach_scope.has_plan(plan, _today())
+    goal = _goal_words(intent.prefill)
+    ask = (f"Use Daash to build me a training plan for {goal}. Ask me anything you need first." if goal
+           else app_routes.BUILD_ASK)
+    llm_url = None
+    if assistant in ("Claude", "ChatGPT"):
+        from urllib.parse import quote
+
+        llm_url = ("https://chatgpt.com/?q=" if assistant == "ChatGPT" else "https://claude.ai/new?q=") + quote(ask)
+    return {
+        "reason": intent.reason, "has_plan": running, "prefill": dict(intent.prefill),
+        "primary": {"target": "plan_builder", "label": "Start a new plan in Plan" if running else "Build it in Plan",
+                    "replace": running},
+        "secondary": {"target": "llm", "label": "Ask Claude or ChatGPT", "connected": llm_url is not None,
+                      "assistant": assistant if llm_url else None, "url": llm_url or CONNECT_GUIDE_URL,
+                      "note": (f"Daash is connected to {assistant}: ask there for a custom or unusual block."
+                               if llm_url else "For a custom or unusual block: connect Daash to Claude or ChatGPT, then ask there.")},
+    }
+
+
 def note_proposal(name: str, args: Mapping[str, Any], person: str, plan: Any) -> tuple[dict[str, Any], str]:
     """A change to what the coach knows, or a race target, checked now: (the call to store, the card's
     sentence). Raises coach_memory.NoteError with what the model should fix, so no card is made for a
@@ -1244,7 +1379,8 @@ How to answer:
 - The crew: a few friends who see each other's easy and long runs (day, distance, time of day; hard sessions only as "hard"). get_crew shows who's running when and the runs that line up. join_crew starts or joins one, update_crew changes it, leave_crew leaves it, each as a proposed change. Before a start or a join, say what the crew will see and ask for anything missing (the name to go by, a friend's code).
 - Check time arithmetic before comparing times. Turn hours and minutes into minutes (1h25 is 85 minutes, 1h35 is 95), do the sum, then compare with the target. A range that crosses a target (1h25 to 1h35 against 90 minutes) is neither under nor over it: say it crosses it, and say which end is on which side. Show the minutes when you compare.
 - Health (Dec 6). If they mention an injury, pain, sciatica, a back problem, pregnancy, being postpartum or breastfeeding, a medical condition or medication: still help, gently. Open with one short line suggesting they check with a GP or physio before starting, keep what you suggest conservative (low intensity and load, slow progression, nothing that provokes symptoms), and say to stop and get it checked if pain gets worse. Never diagnose, and never prescribe training through pain or illness.
-- Daash's app is this one: a web app at https://daash.run/app (Today, Plan, Coach, each run), which adds to the home screen from the browser's Share or menu. Native iPhone and Android apps are coming. A plan can be strength, Pilates, yoga, mobility, cardio or HIIT as well as running: create_plan takes those sessions (exercises for strength; a sport and minutes for the rest).
+- What you plan (Dec 8): one-off sessions ("40 min tempo tomorrow", "an easy 30 on my watch"), one workout at a time, and changes to the plan that's there (move, swap, skip, shorten). You don't build a whole plan, a race build or a multi-week block, and you don't regenerate the plan: that's the app's plan builder (Plan) or Claude or ChatGPT. If asked, say so in a sentence and point them to Plan; never make one session after another to stand in for a plan.
+- Daash's app is this one: a web app at https://daash.run/app (Today, Plan, Coach, each run), which adds to the home screen from the browser's Share or menu. Native iPhone and Android apps are coming.
 
 What Daash can see right now (tools have the latest):
 {context}"""
@@ -1676,8 +1812,14 @@ def _view(row: Mapping[str, Any]) -> dict[str, Any]:
                            "status": row["status"]}
     if row["role"] == "assistant" and row.get("feedback") is not None:
         out["feedback"] = "up" if row["feedback"] > 0 else "down"
+    if row["role"] == "handoff":
+        out["handoff"] = row.get("args") or {}
+        return out
     if row["role"] == "action":
         out["tool"] = row.get("tool")
+        diff = (row.get("args") or {}).get(DIFF_KEY) if isinstance(row.get("args"), Mapping) else None
+        if diff and out["status"] == "pending":
+            out["diff"] = diff
         if row["status"] == "done_unverified":
             out["status"] = "done"
         if row["status"] == "pending" and row.get("created_at", 0) < time.time() - ACTION_TTL:
@@ -1778,6 +1920,9 @@ class Turn:
         self.held: dict[str, Any] | None = None
         # The writes proposed in this turn, for the reply guard (reply_guard.py).
         self.proposed_tools: set[str] = set()
+        # A message asking for a whole plan or a block (coach_scope.Intent), and whether a plan is running.
+        self.handoff: coach_scope.Intent | None = None
+        self.handoff_running = False
         self.guard = reply_guard.StreamGuard(lambda: frozenset(self.proposed_tools))
         self.assistant_id: int | None = None
         self.user_id: int | None = None
@@ -1919,12 +2064,19 @@ class Turn:
                                         "latency_ms": int((time.monotonic() - built) * 1000)})
         if reviewing and self.review.details is not None:
             self.held = {"id": self.review.activity_id, "details": self.review.details}
+        # A whole plan, a race build or a block (coach_scope.py): the buttons go out first, so they're there
+        # even if the reply fails, and the model answers in a sentence or two with no tools at all.
+        self.handoff = None if (self.ask or self.starter or reviewing) else coach_scope.plan_intent(self.text, _today())
+        if self.handoff is not None:
+            running = await self._handoff(thread, self.handoff, plan)
+            system += HANDOFF_NOTE.format(what=f" ({_goal_words(self.handoff.prefill)})" if self.handoff.prefill else "",
+                                          has_plan=HANDOFF_HAS_PLAN if running else "")
         said = self.text
         if self.ask:
             said = f"{said}\n\n{ask_note(self.ask.get('where'), self.ask.get('context') or {}, held=self.held is not None)}"
         history = _history(_recent(earlier, cfg["context_days"]), max(0, cfg["context_messages"] - 1), _today()) \
             + [{"role": "user", "text": said}]
-        provider = make_provider(cfg, system, tool_specs(self.user_token), history)
+        provider = make_provider(cfg, system, [] if self.handoff else tool_specs(self.user_token), history)
         timeout = httpx.Timeout(cfg["provider_timeout"], connect=10.0)
         widened = False
         wrap_up = ""   # why the model was asked to answer without more tools: "size" or "steps"
@@ -1989,6 +2141,10 @@ class Turn:
                                               "review": bool(self.review and self.review.applies),
                                               "proposed": bool(self.proposed_tools)})
         status = "partial" if call.stop in CUT_STOPS else "done"
+        if self.handoff is not None and not self.answer.strip():
+            # The buttons are already there: one plain line above them, never an empty bubble.
+            self._put(HANDOFF_LINE_HAS_PLAN if self.handoff_running else HANDOFF_LINE)
+            status = "done"
         if (status == "partial" or wrap_up) and not self.answer.strip():
             # Never an empty bubble with "(cut off)" under it: say what happened and what to do. Saved as
             # failed, which the app draws as the line alone.
@@ -1998,6 +2154,21 @@ class Turn:
         self.close(status)
         await self.emit("done", {"id": self.assistant_id, "status": status, "usage": self.usage})
 
+    async def _handoff(self, thread: int, intent: "coach_scope.Intent", plan: Any) -> bool:
+        """Store and show the two buttons for a plan Coach doesn't build. Returns whether a plan is running."""
+        try:
+            assistant = oauth_app_for(self.user_token)
+        except Exception:  # noqa: BLE001 - not known: the connect guide
+            assistant = None
+        payload = handoff_payload(intent, plan, assistant)
+        self.handoff_running = payload["has_plan"]
+        hid = store.chat_add(thread, self.person, "handoff", "shown", "", args=payload)
+        await self.emit("handoff", {"id": hid, **payload})
+        for target in HANDOFF_TARGETS:
+            # One event a button shown, so each button's clicks can be read against its own showings.
+            _track("coach_handoff_shown", {"target": target, "reason": intent.reason})
+        return payload["has_plan"]
+
     async def _tool(self, thread: int, t: Mapping[str, Any], plan: Any) -> tuple[str, str, bool]:
         """Run one read, or store one proposed write. Returns what the model is told."""
         name, args = str(t.get("name") or ""), t.get("args") if isinstance(t.get("args"), dict) else {}
@@ -2006,6 +2177,10 @@ class Turn:
         self.tools_used.append(name)
         if t.get("invalid"):
             return t["id"], json.dumps({"error": "Those arguments weren't valid JSON. Try again."}), True
+        if self.handoff is not None:
+            # A plan Coach hands on: nothing is read or proposed for it, whatever the model asks for.
+            _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "handoff"})
+            return t["id"], json.dumps({"error": "No tools for this message. Answer in a sentence or two."}), True
         # The loop guard (hosted._within_loop_guard, per turn here): a cap on calls, and the same call twice is refused.
         if self.tool_calls > self.cfg["max_tool_calls"]:
             _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "limit"})
@@ -2023,6 +2198,9 @@ class Turn:
         if problem:
             _track("chat_tool_called", {"tool": name, "ok": False})
             return t["id"], json.dumps({"error": problem}), True
+        if name in ONE_OFFS and self.proposed_tools & set(ONE_OFFS):
+            _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "one_off"})
+            return t["id"], json.dumps({"error": ONE_OFF_LIMIT}), True
         if name in WRITES:
             return await self._propose(thread, t["id"], name, args, plan)
         if name == "get_activity_details" and self.held and str(args.get("activity_id")).strip() == str(self.held["id"]):
@@ -2082,6 +2260,14 @@ class Turn:
         summary = await summarise(name, args, plan, preview)
         if app_routes._APP_MILES.get():
             summary = share_mod.miles_text(summary)  # the card a runner confirms says miles too
+        try:
+            diff = await change_diff(name, args, plan)
+        except Exception as exc:  # noqa: BLE001 - the card goes out with its words alone
+            log.info("chat change diff not made: %s", type(exc).__name__)
+            diff = None
+        if diff:
+            card["diff"] = diff
+            args = {**args, DIFF_KEY: diff}
         action_id = store.chat_add(thread, self.person, "action", "pending", summary, tool=name, args=args)
         _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True})
         self.proposed_tools.add(name)
@@ -2147,6 +2333,7 @@ async def _stream(turn: Turn) -> AsyncIterator[bytes]:
 
 async def execute(name: str, args: Mapping[str, Any]) -> dict[str, Any]:
     """Run one stored change exactly as it was proposed. Raises nothing: an error is an answer."""
+    args = _stored(args)
     try:
         if name == "move_session":
             return await app_routes.move(str(args["date"]), str(args["to"]), args.get("schedule_id"))
@@ -2645,6 +2832,7 @@ async def api_chat_action(request: Request) -> Response:
             f" on {_day_text(args['date'])}." if args.get("date") else ".")
         store.chat_add(store.chat_thread(person), person, "assistant", "done", line)
         _track("chat_write_applied", {"tool": row["tool"]})
+        _oneoff_created(row, "app_confirm")
         return app_routes._json({"id": action_id, "status": "done", "message": line, "refresh": True})
     if decision == "decline":
         if not store.chat_claim_action(action_id, person, "declined"):
@@ -2673,7 +2861,7 @@ async def _confirm(row: Mapping[str, Any], action_id: int, person: str) -> Respo
     ok = not (isinstance(result, dict) and result.get("error"))
     result = result if isinstance(result, dict) else {"error": "No answer from Garmin."}
     # Read back what the write says it did, so "Done" is only said for a change that is there.
-    check = await readback(row["tool"], row["args"] or {}, result) if ok else None
+    check = await readback(row["tool"], _stored(row["args"] or {}), result) if ok else None
     line = _result_line(row["tool"], result, check)
     # "done" is the status of a change that was read back and matched; one Garmin took but that could not be
     # confirmed is stored as done_unverified (the app shows it as done: its line says what the read-back found).
@@ -2685,9 +2873,27 @@ async def _confirm(row: Mapping[str, Any], action_id: int, person: str) -> Respo
         app_routes._watch_sent(f"chat_{row['tool']}", 1)
     if ok and row["tool"] == "create_plan":
         app_routes._watch_sent("chat_create_plan", len((row["args"] or {}).get("sessions") or []))
+    if ok and row["tool"] in ONE_OFFS:
+        _oneoff_created(row, "coach_confirm")
     answer = {"id": action_id, "status": "done" if ok else "failed", "message": line, "refresh": ok,
               **({"verified": check.verified} if check else {})}
     return app_routes._json(answer if ok else {**answer, "error": line}, 200 if ok else 502)
+
+
+def _oneoff_created(row: Mapping[str, Any], via: str) -> None:
+    """A one-off workout Coach proposed is on Garmin: what kind, whether it has a day, and how it was confirmed."""
+    args = row.get("args") or {}
+    sport = "strength" if row.get("tool") == "create_strength_workout" else str(args.get("sport") or "running").lower()
+    _track("coach_oneoff_created", {"sport": sport, "scheduled": bool(args.get("date")), "via": via})
+
+
+def oauth_app_for(user_token: str | None) -> str | None:
+    """Claude or ChatGPT, whichever this person used Daash from last; None when neither."""
+    if not user_token:
+        return None
+    from . import oauth
+
+    return oauth.app_for_user(user_token)
 
 
 def _confirm_note(row: Mapping[str, Any], action_id: int, person: str) -> Response:
@@ -2716,6 +2922,27 @@ def _settled(row: Mapping[str, Any] | None) -> Response:
             "expired": "That proposal has expired. Ask again."}
     status = (row or {}).get("status", "")
     return app_routes._json({"error": said.get(status, "That change isn't there."), "status": status}, 409)
+
+
+@mcp.custom_route(PREFIX + "/handoff", methods=["POST"])
+async def api_chat_handoff(request: Request) -> Response:
+    """A handoff button was tapped (Build it in Plan, or Ask Claude or ChatGPT): counted, nothing else.
+    The app opens the builder or the link itself."""
+    gate = _gate()
+    if gate is None:
+        return _not_found()
+    _, person = gate
+    body = await _body(request)
+    target = str(body.get("target") or "")
+    try:
+        hid = int(body.get("id"))
+    except (TypeError, ValueError):
+        hid = 0
+    row = store.chat_message(hid, person) if hid else None
+    if row is None or row["role"] != "handoff" or target not in HANDOFF_TARGETS:
+        return app_routes._json({"error": "That isn't there."}, 404)
+    _track("coach_handoff_clicked", {"target": target})
+    return app_routes._json({"ok": True})
 
 
 @mcp.custom_route(PREFIX + "/feedback", methods=["POST"])

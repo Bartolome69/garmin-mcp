@@ -1264,7 +1264,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
         accessibilityLabel="Message the coach"
         multiline={true}
         onChangeText={[Function]}
-        placeholder="Ask about your training"
+        placeholder="Move a session, add a one-off, or check your data"
         placeholderTextColor="#9A9892"
         rows={1}
         style={

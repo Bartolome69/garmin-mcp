@@ -14,7 +14,7 @@ import { useFlags } from '../../flags/FlagsProvider';
 import { CoachUnavailable, type CoachApi, type ReplyFeedback } from './api';
 import { useMemory } from './MemoryProvider';
 import { MEMORY_KINDS, type MemoryKind } from './memory';
-import { mergeThread, retain, type CoachMessage, type ContextTag } from './model';
+import { mergeThread, retain, type CoachMessage, type ContextTag, type HandoffTarget } from './model';
 import { CoachApiContext, defaultCoachApi } from './source';
 import { applyEvent, ERROR_WORDS, type Turn } from './sse';
 
@@ -47,6 +47,8 @@ export type CoachContext = {
   applied: (id: string) => Promise<void>;
   /** Save a proposed line or race target (isNoteTool): Daash keeps it, nothing goes to the watch. */
   keep: (id: string) => Promise<void>;
+  /** A handoff's button was tapped (Dec 8): counted on the server, nothing else. Never throws. */
+  handoff: (id: string, target: HandoffTarget) => void;
   /** A thumb on a reply; a thumbs-down may carry a reason chip and the runner's words for what was wrong (sent a second time, same thumb). */
   feedback: (id: string, value: 'up' | 'down', detail?: ReplyFeedback) => Promise<void>;
   /** The quiet toast over the conversation ("Thanks. That helps." after a thumbs-down's reasons), until it goes. */
@@ -205,6 +207,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
     messages, starters, loaded, failure, provider, error, streaming, context, setContext, refresh,
     send: (text, opts) => send(text, opts),
     stop: () => { abort.current?.abort(); },
+    handoff: (id, target) => { api.handoff?.(id, target).catch(() => {}); },
     sendAgain: async (id) => {
       const m = ref.current.find((x) => x.id === id && x.status === 'not_sent');
       if (!m || streaming) return;

@@ -35,7 +35,7 @@ import { TextLink } from '../../ui/TextLink';
 import type { WatchState } from '../today/model';
 import type { DiffSession, Proposal } from '../watch/model';
 import { MEDICAL } from '../watch/proposals';
-import { inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type ThreadRow } from './model';
+import { inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type DiffDays, type HandoffTarget, type ThreadRow } from './model';
 import { replyRuns, replyWords } from './words';
 
 /** Where a proposal stands: still to review, or following its watch operations. */
@@ -74,6 +74,8 @@ export type CoachActions = {
   newConversation: () => void;
   /** The header's More button: search, filter, memory, clear. */
   more: () => void;
+  /** A handoff's button (Dec 8): the plan builder, or Claude or ChatGPT (their link, or the connect guide). */
+  handoff?: (m: CoachMessage, target: HandoffTarget) => void;
 };
 
 export function flagWords(flags: GuardKind[]): string | null {
@@ -223,7 +225,12 @@ const ProposalNote = memo(function ProposalNote({ m, card, actions }: { m: Coach
             </View>
           ))}
         </View>
-      ) : <Text variant="t15" testID={`proposal-text-${m.id}`} style={{ lineHeight: 22 }}>{m.text}</Text>}
+      ) : (
+        <>
+          <Text variant="t15" testID={`proposal-text-${m.id}`} style={{ lineHeight: 22 }}>{m.text}</Text>
+          {pending && m.diff?.length ? <DiffRows id={m.id} days={m.diff} /> : null}
+        </>
+      )}
 
       {card.batch ? (
         <View testID={`proposal-sent-${m.id}`} style={{ gap: 4 }}>
@@ -263,6 +270,39 @@ const ProposalNote = memo(function ProposalNote({ m, card, actions }: { m: Coach
     </View>
   );
 }, (a, b) => a.m === b.m && a.actions === b.actions && sameCard(a.card, b.card));
+
+const namesOf = (list: string[]) => (list.length ? list.join(', ') : 'Rest');
+
+/** A change's days as the server worked them out (Dec 8): what's there now, struck through, then what will be. */
+function DiffRows({ id, days }: { id: string; days: DiffDays }) {
+  return (
+    <View testID={`proposal-diff-${id}`} style={{ gap: 4 }}>
+      {days.map((d) => (
+        <View key={d.date} accessible accessibilityLabel={`${d.label}: ${namesOf(d.before)}, becomes ${namesOf(d.after)}`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 }}>
+          <Text variant="label" style={{ width: 52 }} maxFontSizeMultiplier={1.5}>{d.label.split(' ').slice(0, 2).join(' ')}</Text>
+          <Text variant="t15" tone="muted" style={{ flex: 1, textDecorationLine: 'line-through' }}>{namesOf(d.before)}</Text>
+          <Text variant="t15" weight="semibold" style={{ flex: 1 }}>{namesOf(d.after)}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** A plan Coach doesn't build (Dec 8): the reply above says why; Build it in Plan first, then Ask Claude or ChatGPT. */
+const HandoffNote = memo(function HandoffNote({ m, actions }: { m: CoachMessage; actions: CoachActions }) {
+  const h = m.handoff;
+  if (!h) return null;
+  return (
+    <View testID={`handoff-${m.id}`} style={{ alignSelf: 'stretch', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Button label={h.primary.label} kind="primary" small testID="handoff-plan" onPress={() => actions.handoff?.(m, 'plan_builder')} />
+        <Button label={h.secondary.label} small testID="handoff-llm" onPress={() => actions.handoff?.(m, 'llm')} />
+      </View>
+      {h.secondary.note ? <Text variant="t12" tone="muted" testID={`handoff-note-${m.id}`}>{h.secondary.note}</Text> : null}
+    </View>
+  );
+});
 
 const MemoryNote = memo(function MemoryNote({ m, actions }: { m: CoachMessage; actions: CoachActions }) {
   const onEdit = () => m.memoryId && actions.editMemory(m.memoryId);
@@ -402,6 +442,7 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
     if (m.role === 'user') return <Question m={m} actions={actions} blocked={blocked} />;
     if (m.role === 'assistant') return <Reply m={m} actions={actions} />;
     if (m.role === 'memory') return <MemoryNote m={m} actions={actions} />;
+    if (m.role === 'handoff') return <HandoffNote m={m} actions={actions} />;
     return <ProposalNote m={m} card={cards[m.id] ?? NO_CARD} actions={actions} />;
   };
 
@@ -486,7 +527,7 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
         ) : null}
         <View style={{ ...READABLE, flexDirection: 'row', alignItems: 'center', gap: 8, ...pad }}>
           <TextInput testID="composer" value={text} onChangeText={setText} multiline rows={1} autoFocus={draft ? true : undefined}
-            placeholder={offline ? 'The coach needs a connection' : 'Ask about your training'} placeholderTextColor={colors.muted}
+            placeholder={offline ? 'The coach needs a connection' : 'Move a session, add a one-off, or check your data'} placeholderTextColor={colors.muted}
             accessibilityLabel="Message the coach"
             style={{ flex: 1, color: colors.text, fontSize: 15, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: MIN_TOUCH + 4, maxHeight: 120,
               borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }} />
