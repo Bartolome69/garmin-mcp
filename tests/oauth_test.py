@@ -250,6 +250,23 @@ async def main() -> int:
           "Claude is an AI assistant, made by Anthropic" in consent_body("https://claude.ai/api/mcp/auth_callback", "Claude")
           and "ChatGPT is an AI assistant, made by OpenAI" in chatgpt_page)
 
+    # The Daash phone app (Nov 29): the same first-party client as the web app,
+    # back to its own scheme, so no consent screen; the scheme is reserved.
+    native = hosted.oauth.NATIVE_CALLBACK
+    web = hosted.oauth.app_callback()
+    check("the phone app's callback is recognised and named as the Daash app",
+          hosted.oauth.recognised_redirect(native) and hosted.oauth.app_for_redirect(native) == "Daash app")
+    mine = lambda uri, client=hosted.oauth.APP_CLIENT_ID: {"client_id": client, "params": SimpleNamespace(redirect_uri=uri)}
+    check("Daash's own client is first party back to either of its callbacks, and only those",
+          hosted.oauth.first_party(mine(native)) and hosted.oauth.first_party(mine(web))
+          and not hosted.oauth.first_party(mine("https://evil.example/cb"))
+          and not hosted.oauth.first_party(mine(native, "someone-else"))
+          and hosted.oauth.native_app(mine(native)) and not hosted.oauth.native_app(mine(web)))
+    hosted.oauth.ensure_app_client()
+    registered_app = json.loads(store.load_oauth_client(hosted.oauth.APP_CLIENT_ID) or "{}")
+    check("the app's client lists the web callback first, as before, then the phone's",
+          registered_app.get("redirect_uris") == [web, native], str(registered_app.get("redirect_uris")))
+
     app = hosted.build_app()
     routes = sorted({getattr(r, "path", "") for r in app.routes})
     for needed in ("/authorize", "/token", "/register", "/revoke", "/mcp"):
@@ -340,6 +357,15 @@ async def main() -> int:
               hosted.connect_client("python-httpx/0.27 (x)") == "python-httpx"
               and hosted.connect_client("Mozilla/5.0 (iPhone)") == "browser"
               and hosted.connect_client("Claude-User/1.0") == "Claude")
+        for strict in ("", "1"):
+            os.environ["GARMIN_MCP_STRICT_REDIRECTS"] = strict
+            code, body, _ = await run(lambda: http("POST", "/register", {
+                "client_name": "Daash", "redirect_uris": ["daash://oauth/callback"],
+                "grant_types": ["authorization_code"], "response_types": ["code"],
+                "token_endpoint_auth_method": "none"}, as_json=True))
+            check(f"no other client may register the phone app's scheme (strict {'on' if strict else 'off'})",
+                  code == 400 and json.loads(body).get("error") == "invalid_redirect_uri", f"{code} {body[:120]}")
+        os.environ.pop("GARMIN_MCP_STRICT_REDIRECTS", None)
         check("ordinary requests aren't steps",
               hosted.connect_step_for("/mcp", "POST", True, 200) is None
               and hosted.connect_step_for("/connect", "GET", False, 200) is None
@@ -398,12 +424,22 @@ async def main() -> int:
 
         # -- 4b. approve ------------------------------------------------
         before_heard = len(reported)
+        check("the consent page offers the follow-up for an AI pick, optional, 500 characters",
+              'name=ai_prompt' in body and 'maxlength=500' in body and "What did you ask it?" in body)
         code, body, headers = await run(lambda: http("POST", "/oauth/consent", {
             "consent": consent_token, "decision": "allow", "heard": "chatgpt",
+            "ai_prompt": "how do I get my garmin data into chatgpt? mail bob@example.com or call +44 7700 900123",
         }, headers={"Cookie": "daash_src=ChatGPT.com; other=1"}))
         heard = [props for event, props in reported[before_heard:] if event == "heard_from"]
         check("a tapped chip goes through with the Allow press, with the website's source cookie",
               len(heard) == 1 and heard[0].get("answer") == "chatgpt" and heard[0].get("source") == "chatgpt.com", str(heard))
+        check("the heard_from event carries the assistant and what they asked, with the email and phone stripped",
+              heard[0].get("ai_assistant") == "ChatGPT"
+              and heard[0].get("ai_prompt") == "how do I get my garmin data into chatgpt? mail [email] or call [phone]", str(heard))
+        kept = store.heard_from_rows(0)
+        check("and it is kept beside the answer, stripped the same way, for one person",
+              len(kept) == 1 and kept[0]["assistant"] == "ChatGPT" and "bob@" not in kept[0]["ai_prompt"]
+              and "7700" not in kept[0]["ai_prompt"], str(kept))
         back = headers.get("location", "")
         parsed = urllib.parse.parse_qs(urllib.parse.urlparse(back).query)
         auth_code = parsed.get("code", [""])[0]

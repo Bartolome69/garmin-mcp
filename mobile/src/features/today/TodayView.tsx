@@ -1,0 +1,131 @@
+// Today, drawn from its view model (design brief, N01 and N02). Pure: no data fetching, no navigation, so the
+// tests render it on both platforms, Coach on and off, at 200%. In order: the header (caps label, the title in
+// 28, the watch's name), Done today (when the server sends today's run), the next session with the screen's one
+// primary ("See the session"), Readiness, This week.
+import { memo } from 'react';
+import { Platform, RefreshControl, ScrollView, View } from 'react-native';
+
+import type { Freshness } from '../../data/freshness';
+import type { FailureKind } from '../../data/resource';
+import { layout } from '../../theme/calm';
+import { useTheme } from '../../theme/ThemeProvider';
+import { useRenderCount } from '../../ui/hooks';
+import { FailureBanner, LoadState } from '../../ui/StateViews';
+import { Card } from '../../ui/Card';
+import { Text } from '../../ui/Text';
+import { CoachNoteCard } from './CoachNoteCard';
+import type { CoachNote } from './coachNote';
+import { DoneTodayCard } from './DoneTodayCard';
+import { kickerFor, kickerText, type SignalKey, type TodayVM } from './model';
+import { PlanStartCard } from './PlanStartCard';
+import { ReadinessCard } from './ReadinessStrip';
+import { SessionCard } from './SessionCard';
+import { WeekStrip } from './WeekStrip';
+import { READABLE } from '../../ui/Screen';
+
+/** Above this text size the layout switches: the readiness columns stack, the session's buttons stack. */
+export const XL_FONT_SCALE = 1.5;
+
+export type TodayActions = {
+  /** A readiness column: the readiness sheet on that signal. */
+  signal: (key: SignalKey) => void;
+  /** Not feeling 100% (when the server offers it): the server's choices for the next session, in a sheet. */
+  options: () => void;
+  /** A Not feeling 100% change Garmin refused: send it again, or stop saying so. */
+  retryNot100?: () => void;
+  dismissNot100?: () => void;
+  /** The Readiness column: the sheet on the signal that is lowest (the ring, the reasons, how it works). */
+  how: () => void;
+  openSession: () => void;
+  /** Move the next session to another day of its week. */
+  move?: () => void;
+  /** Share the next run as an image (the small icon on its card). */
+  share?: () => void;
+  /** "Fill this week", when the plan starts later: stages the offered sessions for the confirm. */
+  fillWeek?: () => void;
+  /** A done day in the week strip, or the Done today card: its run. */
+  openRun?: (id: string) => void;
+  /** A planned day in the week strip (today or later): that day's planned session. */
+  openPlanned?: (date: string) => void;
+  /** The coach card's link: the Coach, with today's run (or session) as the question's context. Only with the Coach on. */
+  askCoach?: () => void;
+  refresh: () => void;
+};
+
+// Memoised: the screen keeps its props the same while nothing Today shows changed (a watch-queue
+// tick for another day's session, a refresh that brought the same day), so it doesn't redraw.
+export const TodayView = memo(function TodayView({ vm, coach = false, note = null, brand, fontScale, fresh, refreshing, error, actions, failure = null, provider = null, not100Failed = null, topInset = 0, bottomInset = 0, os = Platform.OS }: {
+  vm: TodayVM;
+  /** The Coach switch: with it on, the coach card (today's note and "Ask the coach"); off, nothing of the Coach's. */
+  coach?: boolean;
+  /** Today's coach note (coachNote.ts): after the Done today card once the run is read back, else under the session. */
+  note?: CoachNote | null;
+  /** false while a sheet is open over Today */
+  brand: boolean;
+  fontScale: number;
+  fresh: Freshness | null;
+  refreshing: boolean;
+  error: string | null;
+  actions: TodayActions;
+  /** Garmin sign-in lapsed or signed out: the banner, first thing inside the scroll view. */
+  failure?: FailureKind | null;
+  /** With failure 'reconnect': the provider the server named. */
+  provider?: string | null;
+  /** A Not feeling 100% change for the next session that Garmin refused (nothing changed): its card says so. */
+  not100Failed?: { label: string } | null;
+  /** Android draws no app bar over Today: the status bar's height, so the header starts under it. */
+  topInset?: number;
+  /** Android: the gesture bar's height, so the last card clears it. */
+  bottomInset?: number;
+  os?: string;
+}) {
+  const { colors } = useTheme();
+  useRenderCount('TodayView');
+  const xl = fontScale >= XL_FONT_SCALE;
+  const ios = os === 'ios';
+  return (
+    <ScrollView
+      testID="today"
+      contentInsetAdjustmentBehavior="automatic"
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: (ios ? 8 : 16) + topInset, paddingBottom: 24 + bottomInset, gap: layout.cardGap }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={actions.refresh} tintColor={colors.muted} colors={[colors.text]} progressViewOffset={topInset} />}
+    >
+      {/* Inside the scroll view, so on iOS the safe area insets it with the rest of the screen. */}
+      <FailureBanner failure={failure} provider={provider} style={{ marginHorizontal: 0, marginTop: 0 }} onSignedIn={actions.refresh} />
+      <View testID="today-header" style={{ gap: 4 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 8, flexWrap: 'wrap' }}>
+          <Text variant="label" testID="kicker" numeric style={{ flexShrink: 1 }}>{kickerText(kickerFor(vm))}</Text>
+          {fresh ? <Text variant="t12" tone="muted" numeric testID="freshness">{fresh.label}</Text> : null}
+        </View>
+        <Text variant="t28" accessibilityRole="header" numeric>{vm.title}</Text>
+        {vm.watch?.name ? <Text variant="t15" tone="text2" testID="watch-name">{vm.watch.name}</Text> : null}
+      </View>
+      {error ? (
+        <Text variant="t12" tone="muted" testID="refresh-error">{`Couldn’t refresh just now. ${fresh?.label ?? ''}`.trim()}</Text>
+      ) : null}
+      {vm.done && actions.openRun ? <DoneTodayCard done={vm.done} onOpen={() => actions.openRun!(vm.done!.runId)} /> : null}
+      {coach && (note?.when === 'after' || (!note && vm.done)) ? <CoachNoteCard note={note} onAsk={actions.askCoach} /> : null}
+      {vm.session ? (
+        <SessionCard session={vm.session} today={vm.date} brand={brand} stack={xl} onOpen={actions.openSession}
+          onShare={actions.share && vm.session.date >= vm.date ? actions.share : undefined}
+          onOptions={vm.session.not100 ? actions.options : undefined} prominent={!!vm.session.not100?.prominent}
+          failed={not100Failed} onRetry={actions.retryNot100} onDismissFailed={actions.dismissNot100} onMove={actions.move} />
+      ) : null}
+      {vm.planStart ? <PlanStartCard start={vm.planStart} planned={!!vm.session} onFill={() => actions.fillWeek?.()} />
+        : vm.session ? null
+          : <Card testID="session-card"><Text variant="t15" weight="semibold">Rest day</Text>
+            <Text variant="t12" tone="muted">Nothing planned today. Rest counts toward your active week.</Text></Card>}
+      {coach && (note?.when === 'before' || (!note && !vm.done)) ? <CoachNoteCard note={note} onAsk={actions.askCoach} /> : null}
+      <ReadinessCard readiness={vm.readiness} stacked={xl} onReadiness={actions.how} onSignal={actions.signal} />
+      <WeekStrip week={vm.week} today={vm.date} onRun={actions.openRun} onPlanned={actions.openPlanned} />
+    </ScrollView>
+  );
+});
+
+/** No day to draw yet: a skeleton while it loads, or why not (offline, Garmin sign-in, signed out, the server). */
+export function TodayEmpty({ error, onRetry, failure = null, provider = null, what = 'today', testID = 'today' }: {
+  error: string | null; onRetry: () => void; failure?: FailureKind | null; provider?: string | null; what?: string; testID?: string;
+}) {
+  return <LoadState what={what} failure={failure} provider={provider} error={error} onRetry={onRetry} testID={testID} />;
+}

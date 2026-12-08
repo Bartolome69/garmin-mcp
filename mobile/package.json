@@ -1,0 +1,97 @@
+{
+  "name": "daash-mobile",
+  "version": "1.0.0",
+  "main": "expo-router/entry",
+  "dependencies": {
+    "@expo/metro-runtime": "~58.0.17",
+    "expo": "58.0.24",
+    "expo-asset": "~58.0.21",
+    "expo-constants": "~58.0.16",
+    "expo-crypto": "58.0.8",
+    "expo-font": "~58.0.12",
+    "expo-linking": "~58.0.17",
+    "expo-notifications": "58.1.9",
+    "expo-router": "~58.0.31",
+    "expo-secure-store": "~58.0.3",
+    "expo-sharing": "58.0.23",
+    "expo-splash-screen": "~58.0.14",
+    "expo-sqlite": "~58.0.16",
+    "expo-status-bar": "~58.0.5",
+    "expo-symbols": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "expo-updates": "58.0.22",
+    "expo-web-browser": "58.0.8",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-reanimated": "4.7.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
+    "react-native-svg": "^15.16.0",
+    "react-native-view-shot": "6.1.1",
+    "react-native-web": "^0.21.4",
+    "react-native-worklets": "0.13.0"
+  },
+  "devDependencies": {
+    "@jest/globals": "^30.5.2",
+    "@react-native/jest-preset": "~0.88.1",
+    "@testing-library/react-native": "^14.1.0",
+    "@types/node": "^22.20.7",
+    "@types/react": "~19.3.0",
+    "jest": "^30.5.2",
+    "jest-expo": "~58.0.14",
+    "playwright": "1.63.0",
+    "react-test-renderer": "19.3.0",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "typecheck": "tsc --noEmit",
+    "tokens": "node scripts/check-tokens.js",
+    "tokens:check": "node scripts/check-tokens.js",
+    "test": "jest",
+    "lint:colours": "node scripts/check-colours.js",
+    "layout": "node scripts/layout.js",
+    "layout:block": "node scripts/layout.js --only block-check.js",
+    "test:tz": "node scripts/tz-check.js",
+    "check": "npm run tokens:check && npm run lint:colours && npm run typecheck && npm test -- --ci && npm run test:tz"
+  },
+  "private": true,
+  "jest": {
+    "projects": [
+      {
+        "displayName": "ios",
+        "preset": "jest-expo/ios",
+        "testMatch": [
+          "<rootDir>/src/**/*.test.ts?(x)",
+          "<rootDir>/scripts/**/*.test.js"
+        ],
+        "setupFiles": [
+          "<rootDir>/src/testing/setup.ts"
+        ],
+        "setupFilesAfterEnv": [
+          "<rootDir>/src/testing/after.ts"
+        ]
+      },
+      {
+        "displayName": "android",
+        "preset": "jest-expo/android",
+        "testMatch": [
+          "<rootDir>/src/**/*.test.ts?(x)",
+          "<rootDir>/scripts/**/*.test.js"
+        ],
+        "setupFiles": [
+          "<rootDir>/src/testing/setup.ts"
+        ],
+        "setupFilesAfterEnv": [
+          "<rootDir>/src/testing/after.ts"
+        ]
+      }
+    ],
+    "testTimeout": 30000,
+    "workerIdleMemoryLimit": "1200MB"
+  }
+}

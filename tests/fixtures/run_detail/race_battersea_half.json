@@ -1,0 +1,425 @@
+{
+ "_about": "Synthetic: invented runner and ids. Sun 6 Dec: a half marathon, 21.3 km in 1:21:33 (3:50 /km), first half about 3:54 and the second about 3:45, heart rate 158 to 184. Tagged race on Garmin, in the plan with a 1:25 goal.",
+ "world": "race_battersea_half",
+ "now": "2026-12-06T18:00:00+00:00",
+ "run": 7001,
+ "workouts": {
+  "201": {
+   "workoutName": "Easy run 8 km · HM",
+   "sportType": {
+    "sportTypeId": 1,
+    "sportTypeKey": "running",
+    "displayOrder": 1
+   },
+   "estimatedDurationInSecs": 2560,
+   "description": "Plan HM: Battersea Half, 2026-10-05 to 2026-12-06.\nBlock: Half marathon\nMilestones: Battersea Half, 2026-12-06, 1:25, tier:goal",
+   "workoutSegments": [
+    {
+     "segmentOrder": 1,
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSteps": [
+      {
+       "type": "ExecutableStepDTO",
+       "stepOrder": 1,
+       "stepType": {
+        "stepTypeId": 3,
+        "stepTypeKey": "interval",
+        "displayOrder": 3
+       },
+       "endCondition": {
+        "conditionTypeId": 3,
+        "conditionTypeKey": "distance",
+        "displayOrder": 3,
+        "displayable": true
+       },
+       "endConditionValue": 8000.0,
+       "targetType": {
+        "workoutTargetTypeId": 1,
+        "workoutTargetTypeKey": "no.target",
+        "displayOrder": 1
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "calendar": [
+  {
+   "id": 9101,
+   "itemType": "workout",
+   "date": "2026-12-02",
+   "workoutId": 201,
+   "title": "Easy run 8 km · HM",
+   "sportTypeKey": "running"
+  },
+  {
+   "id": 9102,
+   "itemType": "workout",
+   "date": "2026-12-04",
+   "workoutId": 201,
+   "title": "Easy run 8 km · HM",
+   "sportTypeKey": "running"
+  }
+ ],
+ "activities": [
+  {
+   "activityId": 7001,
+   "activityName": "Battersea Half",
+   "activityType": {
+    "typeKey": "running"
+   },
+   "startTimeLocal": "2026-12-06 09:00:00",
+   "distance": 21300.0,
+   "duration": 4893.0,
+   "movingDuration": 4889.0,
+   "averageHR": 171,
+   "maxHR": 190,
+   "trainingEffectLabel": "TEMPO",
+   "laps": [
+    {
+     "lapIndex": 1,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 236.0,
+     "movingDuration": 236.0,
+     "averageHR": 158,
+     "maxHR": 162
+    },
+    {
+     "lapIndex": 2,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 235.0,
+     "movingDuration": 235.0,
+     "averageHR": 159,
+     "maxHR": 163
+    },
+    {
+     "lapIndex": 3,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 234.0,
+     "movingDuration": 234.0,
+     "averageHR": 161,
+     "maxHR": 165
+    },
+    {
+     "lapIndex": 4,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 235.0,
+     "movingDuration": 235.0,
+     "averageHR": 162,
+     "maxHR": 166
+    },
+    {
+     "lapIndex": 5,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 233.0,
+     "movingDuration": 233.0,
+     "averageHR": 163,
+     "maxHR": 167
+    },
+    {
+     "lapIndex": 6,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 236.0,
+     "movingDuration": 236.0,
+     "averageHR": 164,
+     "maxHR": 168
+    },
+    {
+     "lapIndex": 7,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 234.0,
+     "movingDuration": 234.0,
+     "averageHR": 166,
+     "maxHR": 170
+    },
+    {
+     "lapIndex": 8,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 233.0,
+     "movingDuration": 233.0,
+     "averageHR": 167,
+     "maxHR": 171
+    },
+    {
+     "lapIndex": 9,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 235.0,
+     "movingDuration": 235.0,
+     "averageHR": 168,
+     "maxHR": 172
+    },
+    {
+     "lapIndex": 10,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 234.0,
+     "movingDuration": 234.0,
+     "averageHR": 170,
+     "maxHR": 174
+    },
+    {
+     "lapIndex": 11,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 232.0,
+     "movingDuration": 232.0,
+     "averageHR": 171,
+     "maxHR": 175
+    },
+    {
+     "lapIndex": 12,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 231.0,
+     "movingDuration": 231.0,
+     "averageHR": 172,
+     "maxHR": 176
+    },
+    {
+     "lapIndex": 13,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 229.0,
+     "movingDuration": 229.0,
+     "averageHR": 174,
+     "maxHR": 178
+    },
+    {
+     "lapIndex": 14,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 227.0,
+     "movingDuration": 227.0,
+     "averageHR": 175,
+     "maxHR": 179
+    },
+    {
+     "lapIndex": 15,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 226.0,
+     "movingDuration": 226.0,
+     "averageHR": 176,
+     "maxHR": 180
+    },
+    {
+     "lapIndex": 16,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 225.0,
+     "movingDuration": 225.0,
+     "averageHR": 178,
+     "maxHR": 182
+    },
+    {
+     "lapIndex": 17,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 224.0,
+     "movingDuration": 224.0,
+     "averageHR": 179,
+     "maxHR": 183
+    },
+    {
+     "lapIndex": 18,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 223.0,
+     "movingDuration": 223.0,
+     "averageHR": 180,
+     "maxHR": 184
+    },
+    {
+     "lapIndex": 19,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 222.0,
+     "movingDuration": 222.0,
+     "averageHR": 181,
+     "maxHR": 185
+    },
+    {
+     "lapIndex": 20,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 221.0,
+     "movingDuration": 221.0,
+     "averageHR": 183,
+     "maxHR": 187
+    },
+    {
+     "lapIndex": 21,
+     "intensityType": "INTERVAL",
+     "distance": 1000.0,
+     "duration": 220.0,
+     "movingDuration": 220.0,
+     "averageHR": 184,
+     "maxHR": 188
+    },
+    {
+     "lapIndex": 22,
+     "intensityType": "INTERVAL",
+     "distance": 300.0,
+     "duration": 68.0,
+     "movingDuration": 68.0,
+     "averageHR": 186,
+     "maxHR": 190
+    }
+   ],
+   "recording": {
+    "segments": [
+     [
+      1000,
+      236,
+      156,
+      160
+     ],
+     [
+      1000,
+      235,
+      157,
+      161
+     ],
+     [
+      1000,
+      234,
+      159,
+      163
+     ],
+     [
+      1000,
+      235,
+      160,
+      164
+     ],
+     [
+      1000,
+      233,
+      161,
+      165
+     ],
+     [
+      1000,
+      236,
+      162,
+      166
+     ],
+     [
+      1000,
+      234,
+      164,
+      168
+     ],
+     [
+      1000,
+      233,
+      165,
+      169
+     ],
+     [
+      1000,
+      235,
+      166,
+      170
+     ],
+     [
+      1000,
+      234,
+      168,
+      172
+     ],
+     [
+      1000,
+      232,
+      169,
+      173
+     ],
+     [
+      1000,
+      231,
+      170,
+      174
+     ],
+     [
+      1000,
+      229,
+      172,
+      176
+     ],
+     [
+      1000,
+      227,
+      173,
+      177
+     ],
+     [
+      1000,
+      226,
+      174,
+      178
+     ],
+     [
+      1000,
+      225,
+      176,
+      180
+     ],
+     [
+      1000,
+      224,
+      177,
+      181
+     ],
+     [
+      1000,
+      223,
+      178,
+      182
+     ],
+     [
+      1000,
+      222,
+      179,
+      183
+     ],
+     [
+      1000,
+      221,
+      181,
+      185
+     ],
+     [
+      1000,
+      220,
+      182,
+      186
+     ],
+     [
+      300,
+      68,
+      185,
+      187
+     ]
+    ]
+   },
+   "eventType": {
+    "typeId": 9,
+    "typeKey": "race"
+   }
+  }
+ ]
+}

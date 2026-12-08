@@ -243,14 +243,47 @@ def send_alert(subject: str, text: str) -> bool:
     return True
 
 
-def send_weekly(to: str, subject: str, text: str, page: str, unsubscribe: str, kind: str = "weekly") -> None:
-    """Send one Monday email (or another update, by `kind`). Raises OSError if Resend couldn't take it."""
+def send_feedback(subject: str, text: str, reply_to: str | None = None) -> bool:
+    """Feedback from the app, to the inbox support@daash.run is passed on to (FEEDBACK_TO, else
+    SUPPORT_FORWARD_TO). `reply_to` is the person's address, only when they ticked OK to contact me.
+    False when there's nowhere to send it or Resend couldn't take it; the feedback is kept either way."""
+    to = os.environ.get("FEEDBACK_TO", "").strip() or os.environ.get("SUPPORT_FORWARD_TO", "").strip()
+    if not to or not can_send():
+        log.warning("feedback not emailed, no inbox set")
+        return False
+    message: dict[str, Any] = {"from": FROM, "to": [to], "subject": subject, "text": text}
+    if reply_to:
+        message["reply_to"] = reply_to
+    try:
+        _request("POST", "/emails", message)
+    except urllib.error.URLError as exc:
+        log.warning("feedback email not sent: %s", type(exc).__name__)
+        return False
+    _counted("feedback")
+    return True
+
+
+# The welcome series comes from the support address, so a reply reaches Bart (SUPPORT_FORWARD_TO).
+WELCOME_FROM = os.environ.get("WELCOME_FROM", "Bart from Daash <support@daash.run>")
+
+
+def send_weekly(to: str, subject: str, text: str, page: str, unsubscribe: str, kind: str = "weekly",
+                sender: str | None = None, email_key: str | None = None) -> None:
+    """Send one Monday email (or another update, by `kind`). Raises OSError if Resend couldn't take it.
+
+    Resend's click tracking, which rewrites a link to its own address first, is a setting of the
+    sending domain, not of one message: the send call has no switch for it. The Monday email's
+    app links go through /email/open, which counts the click itself, so the domain's click
+    tracking should be off for them to open straight from the email.
+    """
     message = {
-        "from": CODE_FROM,
+        "from": sender or CODE_FROM,
         "to": [to],
         "subject": subject,
         "text": text,
         "html": page,
+        # Resend's own tag, so a kind of email can be told apart in its dashboard and webhooks.
+        "tags": [{"name": "kind", "value": kind}] + ([{"name": "email_key", "value": email_key}] if email_key else []),
         # Mail apps show their own unsubscribe button from these.
         "headers": {"List-Unsubscribe": f"<{unsubscribe}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"},
     }

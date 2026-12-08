@@ -23,6 +23,7 @@ from typing import Any
 
 from .formatting import duration, km, pace_per_km
 from .session import session
+from . import clock
 
 log = logging.getLogger(__name__)
 
@@ -50,13 +51,24 @@ def category(type_key: str) -> str:
     return "other"
 
 
-def planned_distance_m(workout: dict[str, Any], speed_mps: float | None = None) -> float:
+def planned_distance_m(workout: dict[str, Any], speed_mps: float | None = None, *,
+                       keep_distance: bool = False) -> float:
     """Estimate how far a scheduled workout is, by walking its steps.
 
     Garmin's calendar carries no distance for a planned session, so it has to be
     derived. Distance steps count directly; time steps are converted using their
     own pace target where they have one.
+
+    A workout that is not a run adds nothing unless the caller passes a speed
+    (a ride's timed steps, at riding speed) or keep_distance (a swim's own
+    metres, for matching). A strength hour must not become miles at an easy
+    running pace (Dec 7). An empty sport stays a run, which is what a workout
+    written before sports were set still is.
     """
+    sport = str(((workout or {}).get("sportType") or {}).get("sportTypeKey") or "").lower()
+    running = (not sport) or ("run" in sport)
+    if not running and speed_mps is None and not keep_distance:
+        return 0.0
     total = 0.0
 
     def walk(steps: list[dict[str, Any]]) -> None:
@@ -75,13 +87,72 @@ def planned_distance_m(workout: dict[str, Any], speed_mps: float | None = None) 
             elif condition == "time":
                 one, two = step.get("targetValueOne"), step.get("targetValueTwo")
                 target = (step.get("targetType") or {}).get("workoutTargetTypeKey")
-                speed = (one + two) / 2 if target == "pace.zone" and one and two else speed_mps or DEFAULT_MPS
+                if target == "pace.zone" and one and two:
+                    speed = (one + two) / 2
+                elif speed_mps is not None:
+                    speed = speed_mps
+                elif running:
+                    speed = DEFAULT_MPS
+                else:
+                    # A timed strength or swim step has no running pace to borrow.
+                    continue
                 total += value * speed
 
     segments = workout.get("workoutSegments") or []
     for segment in segments:
         walk(segment.get("workoutSteps") or [])
     return total
+
+
+# A step that ends when the lap button is pressed has no distance and no time.
+_OPEN_CONDITIONS = {"lap.button", "lap_button"}
+# A recovery or a rest to the lap button sits between measured reps. The reps
+# already say how far; the walk-back does not make the week's mileage unknown.
+_OPEN_SKIP = {"recovery", "rest"}
+
+
+def distance_incomplete(workout: dict[str, Any] | None) -> bool:
+    """Whether a run's planned distance leaves out a step that ends on the lap button.
+
+    Hill repeats set to end on the lap button have no distance and no time, so
+    they add nothing. A warm-up and a cool-down that do have a distance still
+    count, and the week is a lower bound, not the full distance. A recovery
+    between measured reps does not open the week. Anything that is not a run
+    is never a gap in the running mileage.
+    """
+    if not workout:
+        return False
+    sport = str(((workout.get("sportType") or {}).get("sportTypeKey") or "")).lower()
+    if sport and "run" not in sport:
+        return False
+
+    found = False
+
+    def walk(steps: list[dict[str, Any]]) -> None:
+        nonlocal found
+        for step in steps or []:
+            if found:
+                return
+            # A repeat is not itself a lap-button step; the reps inside it may be.
+            if step.get("type") == "RepeatGroupDTO" or step.get("numberOfIterations"):
+                walk(step.get("workoutSteps") or step.get("steps") or [])
+                continue
+            kind = step.get("stepType")
+            if isinstance(kind, dict):
+                kind = kind.get("stepTypeKey")
+            kind = str(kind or step.get("type") or "other").lower()
+            if kind in _OPEN_SKIP or kind == "repeat":
+                continue
+            end = step.get("endCondition") or {}
+            cond = str(end.get("conditionTypeKey") or "").lower() if isinstance(end, dict) else ""
+            if cond in _OPEN_CONDITIONS:
+                found = True
+
+    for segment in workout.get("workoutSegments") or []:
+        walk(segment.get("workoutSteps") or [])
+        if found:
+            break
+    return found
 
 
 DEFAULT_CONFIG = {"weekly_target_km": 50}
@@ -112,7 +183,7 @@ def collect(run: Any = None) -> dict[str, Any]:
     to Garmin's official API for an account on it.
     """
     run = run or session.run
-    today = date.today()
+    today = clock.today()
     history_start = monday_of(today) - timedelta(weeks=max(WEEK_STRIP, MONTH_STRIP * 5))
     start = monday_of(today) - timedelta(weeks=WEEKS_BACK)
     end = monday_of(today) + timedelta(weeks=WEEKS_FORWARD + 1) - timedelta(days=1)

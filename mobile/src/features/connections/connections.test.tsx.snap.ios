@@ -1,0 +1,2704 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`snapshot: Connections on ios: connections-ios 1`] = `
+<RCTScrollView
+  contentContainerStyle={
+    {
+      "alignSelf": "center",
+      "gap": 16,
+      "maxWidth": 680,
+      "paddingHorizontal": 20,
+      "paddingVertical": 16,
+      "width": "100%",
+    }
+  }
+  contentInsetAdjustmentBehavior="automatic"
+  style={
+    {
+      "backgroundColor": "#161614",
+      "flex": 1,
+    }
+  }
+  testID="connections"
+>
+  <View>
+    <View
+      style={
+        {
+          "backgroundColor": "#222220",
+          "borderRadius": 16,
+          "gap": 12,
+          "padding": 16,
+        }
+      }
+      testID="provider-garmin"
+    >
+      <View
+        style={
+          {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "gap": 12,
+          }
+        }
+      >
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
+              "borderRadius": 20,
+              "height": 40,
+              "justifyContent": "center",
+              "width": 40,
+            }
+          }
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="watch.analog"
+            size={17}
+            style={
+              {
+                "height": 17,
+                "width": 17,
+              }
+            }
+            tint={4291084987}
+            tintColor="#C4C2BB"
+            type="monochrome"
+          />
+        </View>
+        <View
+          accessibilityLabel="Garmin, Live, Connected to Garmin · Forerunner 965 · synced 07:02"
+          accessible={true}
+          style={
+            {
+              "flex": 1,
+              "gap": 2,
+              "minWidth": 0,
+            }
+          }
+        >
+          <View
+            style={
+              {
+                "alignItems": "center",
+                "flexDirection": "row",
+                "flexWrap": "wrap",
+                "gap": 8,
+              }
+            }
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#F4F3EE",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  undefined,
+                ]
+              }
+            >
+              Garmin
+            </Text>
+            <View
+              accessibilityLabel="Live"
+              accessibilityRole="text"
+              accessible={true}
+              style={
+                {
+                  "alignItems": "center",
+                  "alignSelf": "flex-start",
+                  "flexDirection": "row",
+                  "gap": 6,
+                  "maxWidth": "100%",
+                }
+              }
+            >
+              <View
+                accessibilityElementsHidden={true}
+                accessible={false}
+                importantForAccessibility="no-hide-descendants"
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "#8CC08F",
+                    "borderRadius": 8,
+                    "height": 16,
+                    "justifyContent": "center",
+                    "width": 16,
+                  }
+                }
+              >
+                <ViewManagerAdapter_SymbolModule
+                  accessible={false}
+                  animated={false}
+                  colors={[]}
+                  importantForAccessibility="no-hide-descendants"
+                  name="checkmark"
+                  size={11}
+                  style={
+                    {
+                      "height": 11,
+                      "width": 11,
+                    }
+                  }
+                  tint={4279637524}
+                  tintColor="#161614"
+                  type="monochrome"
+                />
+              </View>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
+                      "lineHeight": 16,
+                    },
+                    {
+                      "color": "#8CC08F",
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                    {
+                      "fontVariant": [
+                        "tabular-nums",
+                      ],
+                    },
+                    {
+                      "flexShrink": 1,
+                      "fontWeight": "600",
+                    },
+                  ]
+                }
+              >
+                Live
+              </Text>
+            </View>
+          </View>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#9A9892",
+                },
+                false,
+                {
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                },
+                undefined,
+              ]
+            }
+            testID="status-garmin"
+          >
+            Connected to Garmin · Forerunner 965 · synced 07:02
+          </Text>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "columnGap": 12,
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "rowGap": 4,
+          }
+        }
+      >
+        <View
+          accessibilityLabel="Activities, yes"
+          accessible={true}
+          style={
+            {
+              "alignItems": "center",
+              "flexDirection": "row",
+              "gap": 4,
+            }
+          }
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="checkmark"
+            size={17}
+            style={
+              {
+                "height": 17,
+                "width": 17,
+              }
+            }
+            tint={4294243310}
+            tintColor="#F4F3EE"
+            type="monochrome"
+          />
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                false,
+                false,
+                undefined,
+              ]
+            }
+          >
+            Activities
+          </Text>
+        </View>
+        <View
+          accessibilityLabel="Sleep and HRV, yes"
+          accessible={true}
+          style={
+            {
+              "alignItems": "center",
+              "flexDirection": "row",
+              "gap": 4,
+            }
+          }
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="checkmark"
+            size={17}
+            style={
+              {
+                "height": 17,
+                "width": 17,
+              }
+            }
+            tint={4294243310}
+            tintColor="#F4F3EE"
+            type="monochrome"
+          />
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                false,
+                false,
+                undefined,
+              ]
+            }
+          >
+            Sleep and HRV
+          </Text>
+        </View>
+        <View
+          accessibilityLabel="Send workouts, yes"
+          accessible={true}
+          style={
+            {
+              "alignItems": "center",
+              "flexDirection": "row",
+              "gap": 4,
+            }
+          }
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="checkmark"
+            size={17}
+            style={
+              {
+                "height": 17,
+                "width": 17,
+              }
+            }
+            tint={4294243310}
+            tintColor="#F4F3EE"
+            type="monochrome"
+          />
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                false,
+                false,
+                undefined,
+              ]
+            }
+          >
+            Send workouts
+          </Text>
+        </View>
+      </View>
+    </View>
+    <View
+      style={
+        {
+          "backgroundColor": "#222220",
+          "borderRadius": 16,
+          "gap": 12,
+          "padding": 16,
+        }
+      }
+      testID="provider-intervals"
+    >
+      <View
+        style={
+          {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "gap": 12,
+          }
+        }
+      >
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
+              "borderRadius": 20,
+              "height": 40,
+              "justifyContent": "center",
+              "width": 40,
+            }
+          }
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="watch.analog"
+            size={17}
+            style={
+              {
+                "height": 17,
+                "width": 17,
+              }
+            }
+            tint={4291084987}
+            tintColor="#C4C2BB"
+            type="monochrome"
+          />
+        </View>
+        <View
+          accessibilityLabel="COROS, Via Intervals.icu, Reconnect needed · last synced Tue"
+          accessible={true}
+          style={
+            {
+              "flex": 1,
+              "gap": 2,
+              "minWidth": 0,
+            }
+          }
+        >
+          <View
+            style={
+              {
+                "alignItems": "center",
+                "flexDirection": "row",
+                "flexWrap": "wrap",
+                "gap": 8,
+              }
+            }
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#F4F3EE",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  undefined,
+                ]
+              }
+            >
+              COROS
+            </Text>
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#C4C2BB",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  undefined,
+                ]
+              }
+            >
+              Via Intervals.icu
+            </Text>
+          </View>
+          <View
+            style={
+              {
+                "alignItems": "center",
+                "flexDirection": "row",
+                "gap": 6,
+              }
+            }
+          >
+            <ViewManagerAdapter_SymbolModule
+              accessible={false}
+              animated={false}
+              colors={[]}
+              importantForAccessibility="no-hide-descendants"
+              name="exclamationmark.triangle"
+              size={17}
+              style={
+                {
+                  "height": 17,
+                  "width": 17,
+                }
+              }
+              tint={4293444447}
+              tintColor="#E8C35F"
+              type="monochrome"
+            />
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#E8C35F",
+                  },
+                  false,
+                  false,
+                  {
+                    "flexShrink": 1,
+                  },
+                ]
+              }
+              testID="status-intervals"
+            >
+              Reconnect needed · last synced Tue
+            </Text>
+          </View>
+        </View>
+        <View
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            [
+              {
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderColor": "#9A9892",
+                "borderRadius": 12,
+                "borderWidth": 1,
+                "flexBasis": "auto",
+                "flexDirection": "row",
+                "flexGrow": 0,
+                "gap": 6,
+                "justifyContent": "center",
+                "minHeight": 48,
+                "opacity": 1,
+                "paddingHorizontal": 14,
+              },
+              undefined,
+            ]
+          }
+          testID="button-Reconnect"
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                {
+                  "fontWeight": "600",
+                },
+                false,
+                {
+                  "textAlign": "center",
+                },
+              ]
+            }
+          >
+            Reconnect
+          </Text>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "columnGap": 12,
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "rowGap": 4,
+          }
+        }
+      >
+        <View
+          accessibilityLabel="Activities, yes"
+          accessible={true}
+          style={
+            {
+              "alignItems": "center",
+              "flexDirection": "row",
+              "gap": 4,
+            }
+          }
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="checkmark"
+            size={17}
+            style={
+              {
+                "height": 17,
+                "width": 17,
+              }
+            }
+            tint={4294243310}
+            tintColor="#F4F3EE"
+            type="monochrome"
+          />
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                false,
+                false,
+                undefined,
+              ]
+            }
+          >
+            Activities
+          </Text>
+        </View>
+        <View
+          accessibilityLabel="Sleep, no"
+          accessible={true}
+          style={
+            {
+              "alignItems": "center",
+              "flexDirection": "row",
+              "gap": 4,
+            }
+          }
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="xmark"
+            size={17}
+            style={
+              {
+                "height": 17,
+                "width": 17,
+              }
+            }
+            tint={4288321682}
+            tintColor="#9A9892"
+            type="monochrome"
+          />
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#9A9892",
+                },
+                false,
+                false,
+                {
+                  "textDecorationLine": "line-through",
+                },
+              ]
+            }
+          >
+            Sleep
+          </Text>
+        </View>
+        <View
+          accessibilityLabel="Send workouts, no"
+          accessible={true}
+          style={
+            {
+              "alignItems": "center",
+              "flexDirection": "row",
+              "gap": 4,
+            }
+          }
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="xmark"
+            size={17}
+            style={
+              {
+                "height": 17,
+                "width": 17,
+              }
+            }
+            tint={4288321682}
+            tintColor="#9A9892"
+            type="monochrome"
+          />
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#9A9892",
+                },
+                false,
+                false,
+                {
+                  "textDecorationLine": "line-through",
+                },
+              ]
+            }
+          >
+            Send workouts
+          </Text>
+        </View>
+      </View>
+    </View>
+    <View
+      style={
+        {
+          "backgroundColor": "#222220",
+          "borderRadius": 16,
+          "gap": 12,
+          "padding": 16,
+        }
+      }
+      testID="provider-health"
+    >
+      <View
+        style={
+          {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "gap": 12,
+          }
+        }
+      >
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "backgroundColor": "rgba(244, 243, 238, 0.1)",
+              "borderRadius": 20,
+              "height": 40,
+              "justifyContent": "center",
+              "width": 40,
+            }
+          }
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="watch.analog"
+            size={17}
+            style={
+              {
+                "height": 17,
+                "width": 17,
+              }
+            }
+            tint={4291084987}
+            tintColor="#C4C2BB"
+            type="monochrome"
+          />
+        </View>
+        <View
+          accessibilityLabel="Apple Watch, Via Apple Health, Reads only · synced 06:58"
+          accessible={true}
+          style={
+            {
+              "flex": 1,
+              "gap": 2,
+              "minWidth": 0,
+            }
+          }
+        >
+          <View
+            style={
+              {
+                "alignItems": "center",
+                "flexDirection": "row",
+                "flexWrap": "wrap",
+                "gap": 8,
+              }
+            }
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 15,
+                    "fontWeight": "400",
+                    "lineHeight": 22,
+                  },
+                  {
+                    "color": "#F4F3EE",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  undefined,
+                ]
+              }
+            >
+              Apple Watch
+            </Text>
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  },
+                  {
+                    "color": "#C4C2BB",
+                  },
+                  {
+                    "fontWeight": "600",
+                  },
+                  false,
+                  undefined,
+                ]
+              }
+            >
+              Via Apple Health
+            </Text>
+          </View>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#9A9892",
+                },
+                false,
+                {
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                },
+                undefined,
+              ]
+            }
+            testID="status-health"
+          >
+            Reads only · synced 06:58
+          </Text>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "columnGap": 12,
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "rowGap": 4,
+          }
+        }
+      >
+        <View
+          accessibilityLabel="Activities, yes"
+          accessible={true}
+          style={
+            {
+              "alignItems": "center",
+              "flexDirection": "row",
+              "gap": 4,
+            }
+          }
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="checkmark"
+            size={17}
+            style={
+              {
+                "height": 17,
+                "width": 17,
+              }
+            }
+            tint={4294243310}
+            tintColor="#F4F3EE"
+            type="monochrome"
+          />
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                false,
+                false,
+                undefined,
+              ]
+            }
+          >
+            Activities
+          </Text>
+        </View>
+        <View
+          accessibilityLabel="Sleep, yes"
+          accessible={true}
+          style={
+            {
+              "alignItems": "center",
+              "flexDirection": "row",
+              "gap": 4,
+            }
+          }
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="checkmark"
+            size={17}
+            style={
+              {
+                "height": 17,
+                "width": 17,
+              }
+            }
+            tint={4294243310}
+            tintColor="#F4F3EE"
+            type="monochrome"
+          />
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                false,
+                false,
+                undefined,
+              ]
+            }
+          >
+            Sleep
+          </Text>
+        </View>
+        <View
+          accessibilityLabel="Send workouts, no"
+          accessible={true}
+          style={
+            {
+              "alignItems": "center",
+              "flexDirection": "row",
+              "gap": 4,
+            }
+          }
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="xmark"
+            size={17}
+            style={
+              {
+                "height": 17,
+                "width": 17,
+              }
+            }
+            tint={4288321682}
+            tintColor="#9A9892"
+            type="monochrome"
+          />
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#9A9892",
+                },
+                false,
+                false,
+                {
+                  "textDecorationLine": "line-through",
+                },
+              ]
+            }
+          >
+            Send workouts
+          </Text>
+        </View>
+      </View>
+    </View>
+    <View
+      style={
+        {
+          "backgroundColor": "#222220",
+          "borderRadius": 16,
+          "overflow": "hidden",
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 0,
+          }
+        }
+      >
+        <View
+          accessibilityLabel="Source priority, Garmin first · 2 duplicate runs merged"
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            {
+              "backgroundColor": "transparent",
+            }
+          }
+          testID="row-priority"
+        >
+          <View
+            style={
+              {
+                "alignItems": "center",
+                "flexDirection": "row",
+                "flexWrap": "wrap",
+                "gap": 12,
+                "minHeight": 56,
+                "paddingHorizontal": 16,
+                "paddingVertical": 10,
+              }
+            }
+          >
+            <View
+              style={
+                {
+                  "flex": 1,
+                  "minWidth": 140,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    false,
+                    undefined,
+                  ]
+                }
+              >
+                Source priority
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
+                      "lineHeight": 16,
+                    },
+                    {
+                      "color": "#9A9892",
+                    },
+                    false,
+                    false,
+                    undefined,
+                  ]
+                }
+              >
+                Garmin first · 2 duplicate runs merged
+              </Text>
+            </View>
+            <ViewManagerAdapter_SymbolModule
+              accessible={false}
+              animated={false}
+              colors={[]}
+              importantForAccessibility="no-hide-descendants"
+              name="chevron.right"
+              size={16}
+              style={
+                {
+                  "height": 16,
+                  "width": 16,
+                }
+              }
+              tint={4288321682}
+              tintColor="#9A9892"
+              type="monochrome"
+            />
+          </View>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 1,
+          }
+        }
+      >
+        <View
+          testID="row-coming"
+        >
+          <View
+            style={
+              {
+                "alignItems": "center",
+                "flexDirection": "row",
+                "flexWrap": "wrap",
+                "gap": 12,
+                "minHeight": 56,
+                "paddingHorizontal": 16,
+                "paddingVertical": 10,
+              }
+            }
+          >
+            <View
+              style={
+                {
+                  "flex": 1,
+                  "minWidth": 140,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    false,
+                    undefined,
+                  ]
+                }
+              >
+                Polar, Suunto
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "letterSpacing": 0.24,
+                      "lineHeight": 16,
+                    },
+                    {
+                      "color": "#9A9892",
+                    },
+                    false,
+                    false,
+                    undefined,
+                  ]
+                }
+              >
+                Coming soon
+              </Text>
+            </View>
+            <View
+              accessibilityRole="button"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": false,
+                  "expanded": undefined,
+                  "selected": undefined,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                [
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "transparent",
+                    "borderColor": "#9A9892",
+                    "borderRadius": 12,
+                    "borderWidth": 1,
+                    "flexBasis": "auto",
+                    "flexDirection": "row",
+                    "flexGrow": 0,
+                    "gap": 6,
+                    "justifyContent": "center",
+                    "minHeight": 48,
+                    "opacity": 1,
+                    "paddingHorizontal": 14,
+                  },
+                  undefined,
+                ]
+              }
+              testID="button-Tell me when"
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                    false,
+                    {
+                      "textAlign": "center",
+                    },
+                  ]
+                }
+              >
+                Tell me when
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 1,
+          }
+        }
+      >
+        <View
+          testID="row-request"
+        >
+          <View
+            style={
+              {
+                "alignItems": "center",
+                "flexDirection": "row",
+                "flexWrap": "wrap",
+                "gap": 12,
+                "minHeight": 56,
+                "paddingHorizontal": 16,
+                "paddingVertical": 10,
+              }
+            }
+          >
+            <View
+              style={
+                {
+                  "flex": 1,
+                  "minWidth": 140,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    false,
+                    false,
+                    undefined,
+                  ]
+                }
+              >
+                Don’t see your device?
+              </Text>
+            </View>
+            <View
+              accessibilityRole="button"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": undefined,
+                  "expanded": undefined,
+                  "selected": undefined,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                [
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "transparent",
+                    "borderColor": "#9A9892",
+                    "borderRadius": 12,
+                    "borderWidth": 1,
+                    "flexBasis": "auto",
+                    "flexDirection": "row",
+                    "flexGrow": 0,
+                    "gap": 6,
+                    "justifyContent": "center",
+                    "minHeight": 48,
+                    "opacity": 1,
+                    "paddingHorizontal": 14,
+                  },
+                  undefined,
+                ]
+              }
+              testID="button-Request it"
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "fontSize": 15,
+                      "fontWeight": "400",
+                      "lineHeight": 22,
+                    },
+                    {
+                      "color": "#F4F3EE",
+                    },
+                    {
+                      "fontWeight": "600",
+                    },
+                    false,
+                    {
+                      "textAlign": "center",
+                    },
+                  ]
+                }
+              >
+                Request it
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+    </View>
+    <View>
+      <View
+        accessibilityLabel="What Daash can and can’t see"
+        accessibilityRole="button"
+        accessibilityState={
+          {
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": false,
+            "expanded": undefined,
+            "selected": undefined,
+          }
+        }
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+        style={
+          [
+            {
+              "alignItems": "center",
+              "alignSelf": "flex-start",
+              "flexDirection": "row",
+              "gap": 4,
+              "minHeight": 44,
+              "opacity": 1,
+            },
+            undefined,
+          ]
+        }
+        testID="link-see"
+      >
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
+              },
+              {
+                "color": "#F4F3EE",
+              },
+              {
+                "fontWeight": "600",
+              },
+              {
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+              },
+              {
+                "flexShrink": 1,
+                "fontWeight": "600",
+              },
+            ]
+          }
+        >
+          What Daash can and can’t see
+        </Text>
+        <ViewManagerAdapter_SymbolModule
+          accessible={false}
+          animated={false}
+          colors={[]}
+          importantForAccessibility="no-hide-descendants"
+          name="chevron.right"
+          size={16}
+          style={
+            {
+              "height": 16,
+              "width": 16,
+            }
+          }
+          tint={4288321682}
+          tintColor="#9A9892"
+          type="monochrome"
+        />
+      </View>
+      <View
+        accessibilityLabel="Trouble connecting?"
+        accessibilityRole="button"
+        accessibilityState={
+          {
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": false,
+            "expanded": undefined,
+            "selected": undefined,
+          }
+        }
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+        style={
+          [
+            {
+              "alignItems": "center",
+              "alignSelf": "flex-start",
+              "flexDirection": "row",
+              "gap": 4,
+              "minHeight": 44,
+              "opacity": 1,
+            },
+            undefined,
+          ]
+        }
+        testID="link-trouble"
+      >
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
+              },
+              {
+                "color": "#F4F3EE",
+              },
+              {
+                "fontWeight": "600",
+              },
+              {
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+              },
+              {
+                "flexShrink": 1,
+                "fontWeight": "600",
+              },
+            ]
+          }
+        >
+          Trouble connecting?
+        </Text>
+        <ViewManagerAdapter_SymbolModule
+          accessible={false}
+          animated={false}
+          colors={[]}
+          importantForAccessibility="no-hide-descendants"
+          name="chevron.right"
+          size={16}
+          style={
+            {
+              "height": 16,
+              "width": 16,
+            }
+          }
+          tint={4288321682}
+          tintColor="#9A9892"
+          type="monochrome"
+        />
+      </View>
+    </View>
+    <Text
+      maxFontSizeMultiplier={2}
+      style={
+        [
+          {
+            "fontSize": 12,
+            "fontWeight": "500",
+            "letterSpacing": 0.24,
+            "lineHeight": 16,
+          },
+          {
+            "color": "#9A9892",
+          },
+          false,
+          false,
+          undefined,
+        ]
+      }
+    >
+      “Connected to” means you linked your own account. Daash is independent and not endorsed by any watch maker.
+    </Text>
+  </View>
+</RCTScrollView>
+`;
+
+exports[`snapshot: Source priority on ios: priority-ios 1`] = `
+<RCTScrollView
+  contentContainerStyle={
+    {
+      "alignSelf": "center",
+      "gap": 16,
+      "maxWidth": 680,
+      "paddingHorizontal": 20,
+      "paddingVertical": 16,
+      "width": "100%",
+    }
+  }
+  contentInsetAdjustmentBehavior="automatic"
+  style={
+    {
+      "backgroundColor": "#161614",
+      "flex": 1,
+    }
+  }
+  testID="priority"
+>
+  <View>
+    <Text
+      maxFontSizeMultiplier={2}
+      style={
+        [
+          {
+            "fontSize": 12,
+            "fontWeight": "500",
+            "letterSpacing": 0.24,
+            "lineHeight": 16,
+          },
+          {
+            "color": "#9A9892",
+          },
+          false,
+          false,
+          undefined,
+        ]
+      }
+    >
+      When two sources send the same run, Daash keeps the one higher on this list and hides the other. Drag to reorder.
+    </Text>
+    <View
+      style={
+        {
+          "borderRadius": 16,
+          "overflow": "hidden",
+        }
+      }
+      testID="priority-list"
+    >
+      <View
+        accessibilityActions={
+          [
+            {
+              "label": "Move down",
+              "name": "moveDown",
+            },
+          ]
+        }
+        accessibilityHint="Swipe up or down to move it"
+        accessibilityLabel="1, Garmin, Activities, sleep, HRV"
+        accessible={true}
+        onAccessibilityAction={[Function]}
+        style={
+          {
+            "alignItems": "center",
+            "backgroundColor": "#222220",
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 0,
+            "flexDirection": "row",
+            "gap": 12,
+            "minHeight": 64,
+            "paddingHorizontal": 16,
+            "transform": [
+              {
+                "translateY": 0,
+              },
+            ],
+            "zIndex": 0,
+          }
+        }
+        testID="source-0"
+      >
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 1,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              },
+              {
+                "color": "#9A9892",
+              },
+              false,
+              {
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+              },
+              {
+                "textTransform": "none",
+                "width": 16,
+              },
+            ]
+          }
+        >
+          1
+        </Text>
+        <View
+          style={
+            {
+              "flex": 1,
+              "minWidth": 0,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                false,
+                false,
+                undefined,
+              ]
+            }
+          >
+            Garmin
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#9A9892",
+                },
+                false,
+                false,
+                undefined,
+              ]
+            }
+          >
+            Activities, sleep, HRV
+          </Text>
+        </View>
+        <View
+          onMoveShouldSetResponder={[Function]}
+          onMoveShouldSetResponderCapture={[Function]}
+          onResponderEnd={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderReject={[Function]}
+          onResponderRelease={[Function]}
+          onResponderStart={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          onStartShouldSetResponderCapture={[Function]}
+          style={
+            {
+              "alignItems": "center",
+              "height": 44,
+              "justifyContent": "center",
+              "width": 44,
+            }
+          }
+          testID="grip-0"
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="line.3.horizontal"
+            size={17}
+            style={
+              {
+                "height": 17,
+                "width": 17,
+              }
+            }
+            tint={4288321682}
+            tintColor="#9A9892"
+            type="monochrome"
+          />
+        </View>
+      </View>
+      <View
+        accessibilityActions={
+          [
+            {
+              "label": "Move up",
+              "name": "moveUp",
+            },
+            {
+              "label": "Move down",
+              "name": "moveDown",
+            },
+          ]
+        }
+        accessibilityHint="Swipe up or down to move it"
+        accessibilityLabel="2, Apple Health, Activities, sleep"
+        accessible={true}
+        onAccessibilityAction={[Function]}
+        style={
+          {
+            "alignItems": "center",
+            "backgroundColor": "#222220",
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 1,
+            "flexDirection": "row",
+            "gap": 12,
+            "minHeight": 64,
+            "paddingHorizontal": 16,
+            "transform": [
+              {
+                "translateY": 0,
+              },
+            ],
+            "zIndex": 0,
+          }
+        }
+        testID="source-1"
+      >
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 1,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              },
+              {
+                "color": "#9A9892",
+              },
+              false,
+              {
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+              },
+              {
+                "textTransform": "none",
+                "width": 16,
+              },
+            ]
+          }
+        >
+          2
+        </Text>
+        <View
+          style={
+            {
+              "flex": 1,
+              "minWidth": 0,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                false,
+                false,
+                undefined,
+              ]
+            }
+          >
+            Apple Health
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#9A9892",
+                },
+                false,
+                false,
+                undefined,
+              ]
+            }
+          >
+            Activities, sleep
+          </Text>
+        </View>
+        <View
+          onMoveShouldSetResponder={[Function]}
+          onMoveShouldSetResponderCapture={[Function]}
+          onResponderEnd={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderReject={[Function]}
+          onResponderRelease={[Function]}
+          onResponderStart={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          onStartShouldSetResponderCapture={[Function]}
+          style={
+            {
+              "alignItems": "center",
+              "height": 44,
+              "justifyContent": "center",
+              "width": 44,
+            }
+          }
+          testID="grip-1"
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="line.3.horizontal"
+            size={17}
+            style={
+              {
+                "height": 17,
+                "width": 17,
+              }
+            }
+            tint={4288321682}
+            tintColor="#9A9892"
+            type="monochrome"
+          />
+        </View>
+      </View>
+      <View
+        accessibilityActions={
+          [
+            {
+              "label": "Move up",
+              "name": "moveUp",
+            },
+          ]
+        }
+        accessibilityHint="Swipe up or down to move it"
+        accessibilityLabel="3, COROS via Intervals.icu, Activities"
+        accessible={true}
+        onAccessibilityAction={[Function]}
+        style={
+          {
+            "alignItems": "center",
+            "backgroundColor": "#222220",
+            "borderTopColor": "#3A3936",
+            "borderTopWidth": 1,
+            "flexDirection": "row",
+            "gap": 12,
+            "minHeight": 64,
+            "paddingHorizontal": 16,
+            "transform": [
+              {
+                "translateY": 0,
+              },
+            ],
+            "zIndex": 0,
+          }
+        }
+        testID="source-2"
+      >
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 1,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              },
+              {
+                "color": "#9A9892",
+              },
+              false,
+              {
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+              },
+              {
+                "textTransform": "none",
+                "width": 16,
+              },
+            ]
+          }
+        >
+          3
+        </Text>
+        <View
+          style={
+            {
+              "flex": 1,
+              "minWidth": 0,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                false,
+                false,
+                undefined,
+              ]
+            }
+          >
+            COROS via Intervals.icu
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 12,
+                  "fontWeight": "500",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                },
+                {
+                  "color": "#9A9892",
+                },
+                false,
+                false,
+                undefined,
+              ]
+            }
+          >
+            Activities
+          </Text>
+        </View>
+        <View
+          onMoveShouldSetResponder={[Function]}
+          onMoveShouldSetResponderCapture={[Function]}
+          onResponderEnd={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderReject={[Function]}
+          onResponderRelease={[Function]}
+          onResponderStart={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          onStartShouldSetResponderCapture={[Function]}
+          style={
+            {
+              "alignItems": "center",
+              "height": 44,
+              "justifyContent": "center",
+              "width": 44,
+            }
+          }
+          testID="grip-2"
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="line.3.horizontal"
+            size={17}
+            style={
+              {
+                "height": 17,
+                "width": 17,
+              }
+            }
+            tint={4288321682}
+            tintColor="#9A9892"
+            type="monochrome"
+          />
+        </View>
+      </View>
+    </View>
+    <Text
+      accessibilityRole="header"
+      maxFontSizeMultiplier={2}
+      style={
+        [
+          {
+            "fontSize": 12,
+            "fontWeight": "500",
+            "letterSpacing": 1,
+            "lineHeight": 16,
+            "textTransform": "uppercase",
+          },
+          {
+            "color": "#9A9892",
+          },
+          false,
+          false,
+          {
+            "flexShrink": 1,
+          },
+        ]
+      }
+    >
+      Merged this month
+    </Text>
+    <View
+      style={
+        [
+          {
+            "backgroundColor": "#222220",
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
+          },
+          {
+            "gap": 8,
+          },
+        ]
+      }
+      testID="merge-g-1126|h-1126"
+    >
+      <View
+        style={
+          {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "gap": 8,
+            "justifyContent": "space-between",
+          }
+        }
+      >
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
+              },
+              {
+                "color": "#F4F3EE",
+              },
+              {
+                "fontWeight": "600",
+              },
+              {
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+              },
+              undefined,
+            ]
+          }
+        >
+          Thu 26 · 9.2 km
+        </Text>
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              },
+              {
+                "color": "#C4C2BB",
+              },
+              {
+                "fontWeight": "600",
+              },
+              false,
+              undefined,
+            ]
+          }
+        >
+          Kept Garmin
+        </Text>
+      </View>
+      <Text
+        maxFontSizeMultiplier={2}
+        style={
+          [
+            {
+              "fontSize": 12,
+              "fontWeight": "500",
+              "letterSpacing": 0.24,
+              "lineHeight": 16,
+            },
+            {
+              "color": "#9A9892",
+            },
+            false,
+            {
+              "fontVariant": [
+                "tabular-nums",
+              ],
+            },
+            undefined,
+          ]
+        }
+      >
+        Also came from Apple Health. Started 12 s apart, distances 0.3% apart. Hidden, not deleted.
+      </Text>
+      <View
+        style={
+          {
+            "alignSelf": "flex-start",
+          }
+        }
+      >
+        <View
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            [
+              {
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderColor": "#9A9892",
+                "borderRadius": 12,
+                "borderWidth": 1,
+                "flexBasis": "auto",
+                "flexDirection": "row",
+                "flexGrow": 0,
+                "gap": 6,
+                "justifyContent": "center",
+                "minHeight": 48,
+                "opacity": 1,
+                "paddingHorizontal": 14,
+              },
+              undefined,
+            ]
+          }
+          testID="button-These are different runs"
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                {
+                  "fontWeight": "600",
+                },
+                false,
+                {
+                  "textAlign": "center",
+                },
+              ]
+            }
+          >
+            These are different runs
+          </Text>
+        </View>
+      </View>
+    </View>
+    <View
+      style={
+        [
+          {
+            "backgroundColor": "#222220",
+            "borderRadius": 16,
+            "gap": 12,
+            "padding": 16,
+          },
+          {
+            "gap": 8,
+          },
+        ]
+      }
+      testID="merge-g-1122|i-1122"
+    >
+      <View
+        style={
+          {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "gap": 8,
+            "justifyContent": "space-between",
+          }
+        }
+      >
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 15,
+                "fontWeight": "400",
+                "lineHeight": 22,
+              },
+              {
+                "color": "#F4F3EE",
+              },
+              {
+                "fontWeight": "600",
+              },
+              {
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+              },
+              undefined,
+            ]
+          }
+        >
+          Sun 22 · 16.0 km
+        </Text>
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            [
+              {
+                "fontSize": 12,
+                "fontWeight": "500",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              },
+              {
+                "color": "#C4C2BB",
+              },
+              {
+                "fontWeight": "600",
+              },
+              false,
+              undefined,
+            ]
+          }
+        >
+          Kept Garmin
+        </Text>
+      </View>
+      <Text
+        maxFontSizeMultiplier={2}
+        style={
+          [
+            {
+              "fontSize": 12,
+              "fontWeight": "500",
+              "letterSpacing": 0.24,
+              "lineHeight": 16,
+            },
+            {
+              "color": "#9A9892",
+            },
+            false,
+            {
+              "fontVariant": [
+                "tabular-nums",
+              ],
+            },
+            undefined,
+          ]
+        }
+      >
+        Also came from COROS via Intervals.icu. Started 20 s apart, distances 0.3% apart. Hidden, not deleted.
+      </Text>
+      <View
+        style={
+          {
+            "alignSelf": "flex-start",
+          }
+        }
+      >
+        <View
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            [
+              {
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderColor": "#9A9892",
+                "borderRadius": 12,
+                "borderWidth": 1,
+                "flexBasis": "auto",
+                "flexDirection": "row",
+                "flexGrow": 0,
+                "gap": 6,
+                "justifyContent": "center",
+                "minHeight": 48,
+                "opacity": 1,
+                "paddingHorizontal": 14,
+              },
+              undefined,
+            ]
+          }
+          testID="button-These are different runs"
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              [
+                {
+                  "fontSize": 15,
+                  "fontWeight": "400",
+                  "lineHeight": 22,
+                },
+                {
+                  "color": "#F4F3EE",
+                },
+                {
+                  "fontWeight": "600",
+                },
+                false,
+                {
+                  "textAlign": "center",
+                },
+              ]
+            }
+          >
+            These are different runs
+          </Text>
+        </View>
+      </View>
+    </View>
+    <Text
+      maxFontSizeMultiplier={2}
+      style={
+        [
+          {
+            "fontSize": 12,
+            "fontWeight": "500",
+            "letterSpacing": 0.24,
+            "lineHeight": 16,
+          },
+          {
+            "color": "#9A9892",
+          },
+          false,
+          {
+            "fontVariant": [
+              "tabular-nums",
+            ],
+          },
+          undefined,
+        ]
+      }
+      testID="match-window"
+    >
+      Two runs count as the same when they start within 1 minute and their distance is within 2%.
+    </Text>
+  </View>
+</RCTScrollView>
+`;

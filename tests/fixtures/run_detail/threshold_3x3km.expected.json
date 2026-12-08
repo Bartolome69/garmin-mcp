@@ -1,0 +1,366 @@
+{
+ "activity_id": 5001,
+ "date": "2026-11-25",
+ "kicker": "WED 25 NOV · 07:05 · QUALITY",
+ "when": "Wed 25 Nov · 07:05",
+ "name": "Threshold 3 × 3 km",
+ "type": "threshold",
+ "type_label": "Quality",
+ "colour": "hard",
+ "view": "steps",
+ "verdict": "Hit all three reps on target. Heart rate held steady across them.",
+ "stats": [
+  {
+   "v": "13.6",
+   "l": "km"
+  },
+  {
+   "v": "1:00:41",
+   "l": "time"
+  },
+  {
+   "v": "3:52",
+   "l": "/km reps",
+   "plan": "3:48–3:58 planned"
+  },
+  {
+   "v": "166",
+   "l": "bpm reps"
+  }
+ ],
+ "planned_and_run": [
+  {
+   "label": "Warm up",
+   "kind": "warmup",
+   "note": "2 km",
+   "amount": "2 km",
+   "duration": "10:40",
+   "target": "120–145 bpm",
+   "pace": "5:20",
+   "hr": 128,
+   "colour": "easy"
+  },
+  {
+   "label": "Rep 1",
+   "kind": "interval",
+   "rep": 1,
+   "note": "3 km",
+   "amount": "3 km",
+   "duration": "11:38",
+   "target": "3:48–3:58",
+   "pace": "3:53",
+   "hr": 164,
+   "colour": "hard"
+  },
+  {
+   "label": "Recovery",
+   "kind": "recovery",
+   "compact": true,
+   "amount": "90 s",
+   "duration": "1:30",
+   "pace": "7:54",
+   "hr": 150,
+   "colour": "easy"
+  },
+  {
+   "label": "Rep 2",
+   "kind": "interval",
+   "rep": 2,
+   "note": "3 km",
+   "amount": "3 km",
+   "duration": "11:37",
+   "target": "3:48–3:58",
+   "pace": "3:52",
+   "hr": 166,
+   "colour": "hard"
+  },
+  {
+   "label": "Recovery",
+   "kind": "recovery",
+   "compact": true,
+   "amount": "90 s",
+   "duration": "1:30",
+   "pace": "7:54",
+   "hr": 150,
+   "colour": "easy"
+  },
+  {
+   "label": "Rep 3",
+   "kind": "interval",
+   "rep": 3,
+   "note": "3 km",
+   "amount": "3 km",
+   "duration": "11:36",
+   "target": "3:48–3:58",
+   "pace": "3:52",
+   "hr": 168,
+   "colour": "hard"
+  },
+  {
+   "label": "Recovery",
+   "kind": "recovery",
+   "compact": true,
+   "amount": "90 s",
+   "duration": "1:30",
+   "pace": "7:54",
+   "hr": 148,
+   "colour": "easy"
+  },
+  {
+   "label": "Cool down",
+   "kind": "cooldown",
+   "note": "2 km",
+   "amount": "2 km",
+   "duration": "10:40",
+   "target": "120–145 bpm",
+   "pace": "5:20",
+   "hr": 140,
+   "colour": "easy"
+  }
+ ],
+ "matched": true,
+ "has_hr": true,
+ "alignment": {
+  "status": "matched",
+  "extra_laps": 0,
+  "joined": 0
+ },
+ "splits": [
+  {
+   "km": "1",
+   "time": "5:21",
+   "seconds": 321,
+   "pace": "5:21",
+   "hr": 127
+  },
+  {
+   "km": "2",
+   "time": "5:20",
+   "seconds": 320,
+   "pace": "5:20",
+   "hr": 130
+  },
+  {
+   "km": "3",
+   "time": "3:52",
+   "seconds": 232,
+   "pace": "3:52",
+   "hr": 163
+  },
+  {
+   "km": "4",
+   "time": "3:52",
+   "seconds": 232,
+   "pace": "3:52",
+   "hr": 164
+  },
+  {
+   "km": "5",
+   "time": "3:52",
+   "seconds": 232,
+   "pace": "3:52",
+   "hr": 165
+  },
+  {
+   "km": "6",
+   "time": "3:52",
+   "seconds": 232,
+   "pace": "3:52",
+   "hr": 165
+  },
+  {
+   "km": "7",
+   "time": "3:53",
+   "seconds": 233,
+   "pace": "3:53",
+   "hr": 166
+  },
+  {
+   "km": "8",
+   "time": "3:52",
+   "seconds": 232,
+   "pace": "3:52",
+   "hr": 167
+  },
+  {
+   "km": "9",
+   "time": "3:52",
+   "seconds": 232,
+   "pace": "3:52",
+   "hr": 167
+  },
+  {
+   "km": "10",
+   "time": "3:52",
+   "seconds": 232,
+   "pace": "3:52",
+   "hr": 168
+  },
+  {
+   "km": "11",
+   "time": "3:52",
+   "seconds": 232,
+   "pace": "3:52",
+   "hr": 169
+  },
+  {
+   "km": "12",
+   "time": "5:20",
+   "seconds": 320,
+   "pace": "5:20",
+   "hr": 139
+  },
+  {
+   "km": "13",
+   "time": "5:21",
+   "seconds": 321,
+   "pace": "5:21",
+   "hr": 141
+  },
+  {
+   "km": "Recoveries",
+   "time": "4:30",
+   "seconds": 270,
+   "pace": "4:30 for 0.6 km",
+   "hr": 149,
+   "rest": true
+  }
+ ],
+ "km": 13.6,
+ "seconds": 3641,
+ "chart": {
+  "mode": "steps",
+  "parts": [
+   {
+    "k": "easy",
+    "s": 640,
+    "p": 320,
+    "hr": 128,
+    "label": "Warm-up",
+    "on": null,
+    "w": 0.1758,
+    "y": 0.7031,
+    "pace": "5:20",
+    "hr_text": "128 bpm"
+   },
+   {
+    "k": "work",
+    "s": 698,
+    "p": 233,
+    "hr": 164,
+    "label": "Rep 1",
+    "on": true,
+    "w": 0.1917,
+    "y": 0.3733,
+    "pace": "3:53",
+    "hr_text": "164 bpm"
+   },
+   {
+    "k": "rec",
+    "s": 90,
+    "p": 474,
+    "hr": 150,
+    "label": null,
+    "on": null,
+    "w": 0.0247,
+    "y": 0.9467,
+    "pace": "7:54",
+    "hr_text": "150 bpm"
+   },
+   {
+    "k": "work",
+    "s": 697,
+    "p": 232,
+    "hr": 166,
+    "label": "Rep 2",
+    "on": true,
+    "w": 0.1914,
+    "y": 0.344,
+    "pace": "3:52",
+    "hr_text": "166 bpm"
+   },
+   {
+    "k": "rec",
+    "s": 90,
+    "p": 474,
+    "hr": 150,
+    "label": null,
+    "on": null,
+    "w": 0.0247,
+    "y": 0.9467,
+    "pace": "7:54",
+    "hr_text": "150 bpm"
+   },
+   {
+    "k": "work",
+    "s": 696,
+    "p": 232,
+    "hr": 168,
+    "label": "Rep 3",
+    "on": true,
+    "w": 0.1912,
+    "y": 0.344,
+    "pace": "3:52",
+    "hr_text": "168 bpm"
+   },
+   {
+    "k": "rec",
+    "s": 90,
+    "p": 474,
+    "hr": 148,
+    "label": null,
+    "on": null,
+    "w": 0.0247,
+    "y": 0.9467,
+    "pace": "7:54",
+    "hr_text": "148 bpm"
+   },
+   {
+    "k": "easy",
+    "s": 640,
+    "p": 320,
+    "hr": 140,
+    "label": "Cool-down",
+    "on": null,
+    "w": 0.1758,
+    "y": 0.7031,
+    "pace": "5:20",
+    "hr_text": "140 bpm"
+   }
+  ],
+  "band": {
+   "kind": "pace",
+   "lo": 228,
+   "hi": 238,
+   "text": "3:48–3:58",
+   "top": 0.2267,
+   "bottom": 0.52
+  },
+  "caption": "All three reps inside the target: 3:53, 3:52 and 3:52.",
+  "floor": 1.0
+ },
+ "insights": [
+  {
+   "kind": "evenness",
+   "head": "Even pacing",
+   "tone": "good",
+   "value": 1,
+   "text": "Rep paces within 1 s/km of each other (3:52 to 3:53)."
+  }
+ ],
+ "unit": "km",
+ "pace_unit": "/km",
+ "effect": {
+  "head": "Counts as done",
+  "sub": "The rest of the week stays as planned."
+ },
+ "share_url": "https://garmin.daash.run/share/#eyJ2IjoxLCJydW4iOjEsInQiOiJUaHJlc2hvbGQgM8Kgw5fCoDPCoGttIiwicyI6IldlZG5lc2RheSAyNSBOb3YiLCJrIjoiUnVuIHJlY2FwIiwiYyI6InRocmVzaG9sZCIsImYiOltbIjEzLjYiLCJrbSJdLFsiMTowMDo0MSIsInRpbWUiXSxbIjQ6MjgiLCIva20gYXZlcmFnZSJdLFsiMTUyIiwiYnBtIGF2ZXJhZ2UiXV0sImwiOltbNjQwLDMyMCwwLDIuMCwxMjhdLFs2OTgsMjMzLDEsMy4wLDE2NF0sWzkwLDQ3NCwwLDAuMTksMTUwXSxbNjk3LDIzMiwxLDMuMCwxNjZdLFs5MCw0NzQsMCwwLjE5LDE1MF0sWzY5NiwyMzIsMSwzLjAsMTY4XSxbOTAsNDc0LDAsMC4xOSwxNDhdLFs2NDAsMzIwLDAsMi4wLDE0MF1dLCJhIjoyNjgsIm4iOltbImMiLCJSZXBzIGF0IDM6NTMsIDM6NTIsIDM6NTIgL2ttIMK3IGhlYXJ0IHJhdGUgMTY0LCAxNjYsIDE2OCJdXSwiZyI6Ikdhcm1pbiBGb3JlcnVubmVyIDI2NSIsInBsIjp7Im4iOiJUaHJlc2hvbGQgMyDDlyAzIGttIiwidHkiOiJ0aHJlc2hvbGQiLCJrIjoxMy45LCJ0ZyI6IjM6NDjigJMzOjU4L2ttIn19",
+ "share_text": "Threshold 3 × 3 km, Wed 25 Nov: Hit all three reps on target. Heart rate held steady across them.",
+ "credit": "Garmin Forerunner 265",
+ "assistant": "Claude",
+ "ask": {
+  "claude": "https://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205001%20%28Threshold%203%20%C3%97%203%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
+  "chatgpt": "https://chatgpt.com/?q=Use%20Daash%20to%20look%20at%20my%20run%205001%20%28Threshold%203%20%C3%97%203%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F",
+  "claude_app": "claude://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20run%205001%20%28Threshold%203%20%C3%97%203%20km%29.%20How%20did%20it%20go%20against%20the%20plan%3F"
+ }
+}

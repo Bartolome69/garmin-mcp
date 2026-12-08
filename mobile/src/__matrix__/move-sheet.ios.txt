@@ -1,0 +1,19 @@
+# Move sheet · ios
+# /plan/move?id=2027-02-02-tempo
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0 (behind the sheet: 0 on 1 screen)
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Move Tempo 3 × 10 min"
+text "Any change to the watch is confirmed first."
+button "Mon 1"
+button "Tue 2" [disabled]
+button "Wed 3"
+button "Thu 4"
+button "Fri 5"
+button "Sat 6"
+button "Sun 7"
+button "Cancel"

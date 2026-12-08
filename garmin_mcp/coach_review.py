@@ -1,0 +1,1115 @@
+"""Run reviews for the web Coach chat: the context a good review needs, assembled before the model is called.
+
+Until now a run review reached the model as "How did my run go?" plus a tool it
+had to call itself, and the raw answer of that tool (every split, every key)
+came back to it. It echoed the splits. A coach does something else: she knows
+what the session was for, what the race is and how far off, where the block is,
+what comes next, how the last few sessions of this kind went and how the
+runner is today, and says what the run means.
+
+This module is that knowledge, as a compact labelled block of plain text (about
+1,000 tokens at most): never JSON, never an id, never a link. It is split so
+that nearly all of it is pure and runs offline from the fixtures in
+tests/fixtures/coach_review/:
+
+    detect(text, ask, starter)   is this message a run review, and which run (pure)
+    resolve_latest(...)          the latest run in a few days, from rows already read (pure)
+    gather(...)                  the only I/O: the run, its workout, the similar sessions' laps
+    build(raw, today)            the block, with the observations worked out by rule (pure)
+
+What it reads, and what it costs: the plan, the recent activities, readiness
+and fitness are what the chat already read for its system prompt (Held); the
+run itself is what the model would have asked for anyway (and is handed to the
+Turn so the model's own call is answered from it); the planned workout is
+usually cached; and for a hard or long run the laps of at most three earlier
+sessions, in parallel, kept 24 hours per person in a bounded map.
+
+The block states observations, never causes: "heart rate rose 9 bpm across the
+reps", not "because of ...". Heat, humidity and wind are measured conditions and
+are named as such. tests/coach_review_test.py runs the Coach's own reply guard
+(domain/coach_guard) over every fixture's block to hold that line.
+
+The native app's run debrief (coach_lines.py) is a different surface with its own
+hard limits and is untouched; this builder is its natural follow-up input.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+import time
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from typing import Any, Iterable, Mapping, Sequence
+
+from . import server as server_mod
+from . import training_plan
+from .domain import plan_frame
+from .bounded import BoundedDict
+
+log = logging.getLogger(__name__)
+
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+DAY_WORDS = {"monday": 0, "mon": 0, "tuesday": 1, "tue": 1, "tues": 1, "wednesday": 2, "wed": 2,
+             "thursday": 3, "thu": 3, "thur": 3, "thurs": 3, "friday": 4, "fri": 4, "saturday": 5, "sat": 5,
+             "sunday": 6, "sun": 6}
+
+# The most characters of block the model is given: about 1,100 tokens.
+MAX_CHARS = 4500
+# Types whose earlier sessions are worth their laps (a fast first rep, a drifting long run).
+LAP_TYPES = ("threshold", "intervals", "race", "long")
+SIMILAR_MAX = 3
+NEXT_MAX = 5
+# A first rep this much quicker than the last is a pattern worth naming; a drift this big likewise.
+QUICK_FIRST_S = 4
+DRIFT_BPM = 4
+# Earlier sessions do not change: their laps are kept a day, and a session with no laps (or none readable)
+# is remembered too, for a day or, when the read failed, five minutes, so a review never re-reads them.
+SIMILAR_TTL = 24 * 3600
+SIMILAR_FAILED_TTL = 300
+_SIMILAR: BoundedDict = BoundedDict(2000)   # (person, activity id) -> (when, summary or None, ttl)
+
+
+# -- is this message a run review? ----------------------------------------------------------
+
+# What a message must say to be a run review typed in free text. A review phrase on its own is not
+# enough ("review my race plan", "how was my sleep before the race", "analyze my session history"):
+# it has to be about a run the person did, named by a word only a run has, or by "workout"/"session"
+# with "my" and a recent day, and not about another sport, sleep, the plan or the crew.
+RUN_OBJ = (r"(?:run|runs|ran|long run|easy run|recovery run|tempo(?: run)?|intervals?|threshold(?: run)?|parkrun|shakeout"
+           r"|fartlek|hill repeats|track session|speed ?work)")
+WEAK_OBJ = r"(?:workout|session)"
+OWNER = r"(?:my|our|the|that|this|today'?s|yesterday'?s|last night'?s|(?:mon|tues|wednes|thurs|fri|satur|sun)day'?s)"
+_GAP = r"[^?.!]{0,25}?"
+REVIEW_PATTERNS = tuple(re.compile(p, re.I) for p in (
+    rf"\bhow (?:was|were|did|is)\b{_GAP}\b{OWNER}\b{_GAP}\b{RUN_OBJ}\b",
+    rf"\b(?:review|rate|analy[sz]e|critique|grade|break down)\b{_GAP}\b{OWNER}\b{_GAP}\b{RUN_OBJ}\b",
+    rf"\b(?:thoughts on|what do you make of|talk me through|walk me through)\b{_GAP}\b{OWNER}?\b{_GAP}\b{RUN_OBJ}\b",
+    rf"\bwas (?:it|that|my|the)\b{_GAP}\b{RUN_OBJ}\b{_GAP}\b(?:too \w+|ok|okay|good|fast|slow|hot|right|easy|hard)\b",
+    rf"\bhow (?:was|did) (?:my|today'?s|yesterday'?s) {WEAK_OBJ}\b",
+))
+# Another subject, or not a run done: the plan, sleep, the crew, another sport, a future session.
+NOT_A_RUN_REVIEW = re.compile(
+    r"\b(?:gym|strength|weights?|lifting|ride|rides|riding|cycling|bike|swim|swimming|yoga|pilates|hike|hiking|sleep|crew|friends?"
+    r"|race plan|training plan|plan for|my plan|history|tomorrow|next week|upcoming)\b", re.I)
+# A question about the week or the plan as a whole is not about one run. "plan" alone is not here:
+# the app's own ask is "How did my run on Sun 22 Nov (Easy run) go against the plan?".
+WEEK_WORDS = re.compile(r"\b(this|my|the|last|next) week\b|\btraining going\b|\bam i on track\b|\bhow am i doing\b", re.I)
+
+
+@dataclass(frozen=True)
+class ReviewAsk:
+    """What a turn is about, decided before any model call."""
+    activity_id: int | None
+    day: date | None
+    how: str   # "ask" (the run screen's Ask the coach) or "text" (typed)
+
+
+def detect(text: str, ask: Mapping[str, Any] | None, starter: bool) -> ReviewAsk | None:
+    """A ReviewAsk when this message is a run review, else None (the usual flow)."""
+    if starter:
+        return None
+    if ask:
+        ctx = ask.get("context") or {}
+        if ctx.get("activity_id"):
+            day = None
+            try:
+                day = date.fromisoformat(str(ctx.get("date")))
+            except ValueError:
+                pass
+            return ReviewAsk(int(ctx["activity_id"]), day, "ask")
+        return None
+    said = (text or "").replace("\u2019", "'")
+    if WEEK_WORDS.search(said) or NOT_A_RUN_REVIEW.search(said):
+        return None
+    if any(rx.search(said) for rx in REVIEW_PATTERNS):
+        return ReviewAsk(None, None, "text")
+    return None
+
+
+def _run_type(kind: Any) -> bool:
+    return "run" in str(kind or "").lower()
+
+
+def _day_in(text: str, today: date) -> date | None:
+    """The day a message names ("yesterday", "on Sunday", "1 Dec"), or None when it names none."""
+    low = (text or "").lower()
+    if re.search(r"\byesterday\b", low):
+        return today - timedelta(days=1)
+    if re.search(r"\b(today|this morning|tonight|this evening|just now)\b", low):
+        return today
+    m = re.search(r"\b(\d{1,2})\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)", low)
+    if m:
+        for year in (today.year, today.year - 1):
+            try:
+                d = date(year, MONTHS.index(m.group(2).capitalize()) + 1, int(m.group(1)))
+            except ValueError:
+                continue
+            if d <= today:
+                return d
+    for word, wd in DAY_WORDS.items():
+        if re.search(rf"\b{word}\b", low):
+            # The latest such weekday, today included.
+            return today - timedelta(days=(today.weekday() - wd) % 7)
+    return None
+
+
+def resolve_latest(activities: Any, today: date, text: str = "", max_days: int = 3) -> int | None:
+    """The run to review when the message names none: from the activities the chat already read.
+
+    Runs from the last `max_days` days only; a day named in the text ("yesterday", "Sunday") picks
+    that day's run, else the most recent. None when no run is that recent.
+    """
+    rows = activities.get("activities") if isinstance(activities, Mapping) else None
+    found: list[tuple[date, str, int]] = []
+    for a in rows or []:
+        if not isinstance(a, Mapping) or not _run_type(a.get("type")) or not a.get("activity_id"):
+            continue
+        try:
+            day = date.fromisoformat(str(a.get("start_local"))[:10])
+        except ValueError:
+            continue
+        if 0 <= (today - day).days <= max_days:
+            found.append((day, str(a.get("start_local")), int(a["activity_id"])))
+    if not found:
+        return None
+    named = _day_in(text, today)
+    if named is not None:
+        # A day was named: that day's run, or none (not another day's).
+        same = sorted((f for f in found if f[0] == named), key=lambda f: f[1], reverse=True)
+        return same[0][2] if same else None
+    return max(found, key=lambda f: f[1])[2]
+
+
+# -- what was read ------------------------------------------------------------------------------
+
+@dataclass
+class Held:
+    """What the chat's system prompt already read: no second read of any of it."""
+    plan: Any
+    activities: Any
+    readiness: Any
+    fitness: Any
+    # The frame the app's Plan, Block and Today read (native.leading_frame), so a plan made in the app
+    # is counted the same here. None: the Garmin calendar's own frame, as read.
+    frame: Any = None
+
+
+@dataclass
+class Review:
+    text: str
+    parts: dict[str, Any] = field(default_factory=dict)
+    activity_id: int | None = None
+    chars: int = 0
+    details: dict | None = None
+    similar_calls: int = 0
+    # What the rules read from the run (see _Block.basis_line): "cut", "quick", "slow_hot", "slow", "inside" or
+    # "none"; the observations behind it ("firstrep", "hrrise", "drift"); and whether readiness is low.
+    lean: str = "none"
+    flags: frozenset = frozenset()
+    low_readiness: bool = False
+    notable: bool = False
+    race_name: str = ""
+
+    @property
+    def applies(self) -> bool:
+        return bool(self.text)
+
+    def parts_text(self) -> str:
+        """Which parts the block had, for the analytics event: "run,plan,goal,similar:2"."""
+        out = []
+        for key, value in self.parts.items():
+            if key == "similar":
+                out.append(f"similar:{value}")
+            elif value:
+                out.append(key)
+        return ",".join(out)
+
+
+async def read_details(activity_id: int) -> Any:
+    return await server_mod.get_activity_details(activity_id)
+
+
+async def read_workout(workout_id: Any) -> Any:
+    return await server_mod.get_workout(int(workout_id))
+
+
+async def read_splits(activity_id: int) -> Any:
+    # The same cached read the run screen makes (app.py: today_splits), so an earlier session costs nothing
+    # when its screen was opened.
+    aid = int(activity_id)
+    return await server_mod._read(("today_splits", aid), SIMILAR_TTL, lambda c: c.get_activity_splits(aid))
+
+
+async def _quiet(coro: Any, seconds: float) -> Any:
+    """A read that may fail: a part left out, never the turn."""
+    try:
+        return await asyncio.wait_for(coro, seconds)
+    except Exception as exc:  # noqa: BLE001 - the block says what could not be read
+        log.info("run review read failed: %s", type(exc).__name__)
+        return {"error": type(exc).__name__}
+
+
+def _ok(value: Any) -> bool:
+    return isinstance(value, Mapping) and not value.get("error")
+
+
+# -- the plan's rows ----------------------------------------------------------------------------
+
+def _sessions(plan: Any) -> list[dict[str, Any]]:
+    if not isinstance(plan, Mapping):
+        return []
+    return [s for w in plan.get("weeks") or [] if isinstance(w, Mapping)
+            for s in w.get("sessions") or [] if isinstance(s, Mapping)]
+
+
+def find_row(plan: Any, activity_id: Any) -> dict[str, Any] | None:
+    """The planned session this run was matched to."""
+    if not activity_id:
+        return None
+    return next((s for s in _sessions(plan) if str(s.get("activity_id")) == str(activity_id)), None)
+
+
+def _row_day(s: Mapping[str, Any]) -> date | None:
+    try:
+        return date.fromisoformat(str(s.get("done_on") or s.get("date"))[:10])
+    except ValueError:
+        return None
+
+
+def similar_rows(plan: Any, row: Mapping[str, Any] | None, activity_id: Any, before: date | None,
+                 limit: int = SIMILAR_MAX) -> list[dict[str, Any]]:
+    """The last `limit` done sessions of the same type before this run, newest first."""
+    if not row or not row.get("type"):
+        return []
+    out = []
+    for s in _sessions(plan):
+        if s.get("type") != row.get("type") or not str(s.get("status") or "").startswith("done"):
+            continue
+        if str(s.get("activity_id")) == str(activity_id) or not s.get("activity_id"):
+            continue
+        day = _row_day(s)
+        if day is None or (before is not None and day >= before):
+            continue
+        out.append(s)
+    out.sort(key=lambda s: _row_day(s) or date.min, reverse=True)
+    return out[:limit]
+
+
+# -- numbers ------------------------------------------------------------------------------------
+
+def _pace_s(text: Any) -> int | None:
+    m = re.match(r"\s*(\d{1,2}):(\d{2})\b", str(text or ""))
+    return int(m.group(1)) * 60 + int(m.group(2)) if m else None
+
+
+def _mmss(seconds: float) -> str:
+    s = int(round(seconds))
+    return f"{s // 60}:{s % 60:02d}"
+
+
+def _pace_text(seconds: float) -> str:
+    return f"{_mmss(seconds)} /km"
+
+
+def _num(value: Any) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _mean(values: Iterable[float]) -> float | None:
+    vals = [v for v in values if v is not None]
+    return sum(vals) / len(vals) if vals else None
+
+
+def _dt(d: date | None, year: bool = False) -> str:
+    if d is None:
+        return "an unknown day"
+    return f"{DAYS[d.weekday()]} {d.day} {MONTHS[d.month - 1]}" + (f" {d.year}" if year else "")
+
+
+def _name(value: Any) -> str:
+    return training_plan.strip_tag(str(value or "Workout")).strip() or "Workout"
+
+
+def _list_words(items: Sequence[Any]) -> str:
+    items = [str(i) for i in items]
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _reps_words(idx: Sequence[int]) -> str:
+    return ("rep " if len(idx) == 1 else "reps ") + _list_words(idx)
+
+
+def _is_stride(km: float | None, secs: float | None) -> bool:
+    # server.STRIDE_LAP_*: bursts of 30 s or less and 200 m or less are strides, not the session's reps.
+    return bool(km is not None and secs is not None and km <= 0.2 and secs <= 30)
+
+
+# A rep, as this module reads one: its distance, pace in seconds per km and average heart rate.
+Rep = dict[str, Any]
+
+
+def reps_from_splits(splits: Any) -> list[Rep]:
+    """The work reps of this run's own splits (server._summarise_lap rows marked interval)."""
+    out: list[Rep] = []
+    for row in splits or []:
+        if not isinstance(row, Mapping) or row.get("intensity") != "interval":
+            continue
+        pace, km = _pace_s(row.get("pace_per_km")), _num(row.get("distance_km"))
+        if pace is None or not km:
+            continue
+        if _is_stride(km, pace * km):
+            continue
+        out.append({"km": km, "pace": pace, "hr": _num(row.get("avg_hr"))})
+    return out
+
+
+def plain_rows(splits: Any) -> list[tuple[float, float | None, float]]:
+    """(pace, hr, km) of the unmarked laps of a steady run, for heart rate drift."""
+    out = []
+    for row in splits or []:
+        if not isinstance(row, Mapping) or row.get("intensity") in ("interval", "recovery", "rest", "warmup", "cooldown"):
+            continue
+        pace, km = _pace_s(row.get("pace_per_km")), _num(row.get("distance_km"))
+        if pace is not None and km and km >= 0.5:
+            out.append((float(pace), _num(row.get("avg_hr")), km))
+    return out
+
+
+def drift_of(rows: Sequence[tuple[float, float | None, float]]) -> dict[str, float] | None:
+    """Heart rate in the second half of a steady run against the first, with pace within 4 s/km.
+    Only for 6 km or more of laps with heart rate; None when pace itself moved or there is too little."""
+    rows = [r for r in rows if r[1]]
+    if len(rows) < 6 or sum(r[2] for r in rows) < 6:
+        return None
+    half = len(rows) // 2
+    first, second = rows[:half], rows[half:]
+    p1, p2 = _mean(r[0] for r in first), _mean(r[0] for r in second)
+    if p1 is None or p2 is None or abs(p1 - p2) > 4:
+        return None
+    return {"bpm": round(_mean(r[1] for r in second) - _mean(r[1] for r in first)), "pace": round(_mean([p1, p2]))}
+
+
+def lap_summary(raw: Any) -> dict[str, Any] | None:
+    """What an earlier session's raw laps (Garmin's lapDTOs) say: its reps and its drift. Small enough to keep."""
+    laps = raw.get("lapDTOs") if isinstance(raw, Mapping) else None
+    if not isinstance(laps, list) or not laps:
+        return None
+    reps: list[Rep] = []
+    plain: list[tuple[float, float | None, float]] = []
+    for lap in laps:
+        if not isinstance(lap, Mapping):
+            continue
+        metres = _num(lap.get("distance"))
+        secs = _num(lap.get("duration")) or _num(lap.get("movingDuration"))
+        if not metres or not secs:
+            continue
+        kind = str(lap.get("intensityType") or "").lower()
+        pace, hr = secs / (metres / 1000.0), _num(lap.get("averageHR"))
+        if kind == "interval":
+            if not _is_stride(metres / 1000.0, secs):
+                reps.append({"km": round(metres / 1000.0, 2), "pace": round(pace), "hr": round(hr) if hr else None})
+        elif kind not in ("recovery", "rest", "warmup", "cooldown") and metres >= 500:
+            plain.append((pace, hr, metres / 1000.0))
+    drift = drift_of(plain)
+    out = {"reps": reps[:16], "drift": drift["bpm"] if drift else None}
+    return out if out["reps"] or out["drift"] is not None else {"reps": [], "drift": None}
+
+
+# -- gather: the only I/O ---------------------------------------------------------------------------
+
+async def gather(rv: ReviewAsk, held: Held, *, person: str | None = None, today: date,
+                 seconds: float = 8.0, details: Any = None) -> dict[str, Any]:
+    """Everything the block needs that the chat has not already read.
+
+    `details` is the run's own read, when the caller started it early (a task or coroutine).
+    Any read that fails leaves its part out. Returns the raw dict build() takes.
+    """
+    raw: dict[str, Any] = {"plan": held.plan, "activities": held.activities, "readiness": held.readiness,
+                           "fitness": held.fitness, "today": today, "details": None, "workout": None,
+                           "similar": {}, "similar_calls": 0, "frame": held.frame}
+    aid = rv.activity_id
+    if not aid:
+        return raw
+    if details is None:
+        details = _quiet(read_details(aid), seconds)
+    found = await details
+    if _ok(found):
+        raw["details"] = found
+    row = find_row(held.plan, aid)
+    jobs: dict[str, Any] = {}
+    if row and row.get("workout_id"):
+        jobs["workout"] = _quiet(read_workout(row["workout_id"]), seconds)
+    run_day = None
+    summary = (found or {}).get("summary") if isinstance(found, Mapping) else None
+    if isinstance(summary, Mapping):
+        try:
+            run_day = date.fromisoformat(str(summary.get("start_local"))[:10])
+        except ValueError:
+            run_day = None
+    run_day = run_day or rv.day or (_row_day(row) if row else None)
+    sims = similar_rows(held.plan, row, aid, run_day)
+    fetch: list[int] = []
+    if row and row.get("type") in LAP_TYPES:
+        now = time.monotonic()
+        for s in sims:
+            sid = int(s["activity_id"])
+            kept = _SIMILAR.get((person, sid)) if person else None
+            if kept and now - kept[0] < kept[2]:
+                if kept[1] is not None:
+                    raw["similar"][sid] = kept[1]
+            else:
+                fetch.append(sid)
+        for sid in fetch:
+            jobs[f"s{sid}"] = _quiet(read_splits(sid), min(seconds, 3.0))
+    if jobs:
+        done = dict(zip(jobs, await asyncio.gather(*jobs.values())))
+        if _ok(done.get("workout")):
+            raw["workout"] = done["workout"]
+        for sid in fetch:
+            laps = done.get(f"s{sid}")
+            if _ok(laps):
+                # Read fine: its summary, or an empty one when it has no laps (kept all the same).
+                summary_ = lap_summary(laps) or {"reps": [], "drift": None}
+                raw["similar"][sid] = summary_
+                if person:
+                    _SIMILAR[(person, sid)] = (time.monotonic(), summary_, SIMILAR_TTL)
+            elif person:
+                _SIMILAR[(person, sid)] = (time.monotonic(), None, SIMILAR_FAILED_TTL)
+        raw["similar_calls"] = len(fetch)
+    return raw
+
+
+# -- build: the block ---------------------------------------------------------------------------------
+
+def _steps_text(steps: Any) -> str:
+    kinds = {"warmup": "warm-up", "cooldown": "cool-down", "recovery": "recovery", "rest": "rest",
+             "interval": "run", "other": "run"}
+
+    def one(step: Mapping[str, Any]) -> str:
+        if step.get("kind") == "repeat":
+            inner = ", ".join(one(s) for s in step.get("steps") or [] if isinstance(s, Mapping))
+            return f"{step.get('times', '?')} x ({inner})"
+        label = kinds.get(str(step.get("kind")), "run")
+        amount = step.get("amount") or ""
+        target = str(step.get("target") or "").replace("–", "-")
+        return f"{amount} {label}".strip() + (f" at {target}" if target else "")
+
+    return ", ".join(one(s) for s in steps or [] if isinstance(s, Mapping))
+
+
+def _planned_reps(steps: Any) -> int | None:
+    total = 0
+    for s in steps or []:
+        if isinstance(s, Mapping) and s.get("kind") == "repeat":
+            has_work = any(isinstance(i, Mapping) and i.get("kind") in ("interval", "other") for i in s.get("steps") or [])
+            if has_work:
+                total += int(s.get("times") or 0)
+    return total or None
+
+
+def _target_window(target: Any) -> tuple[int, int] | None:
+    m = re.search(r"(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})", str(target or ""))
+    if not m:
+        return None
+    a, b = int(m.group(1)) * 60 + int(m.group(2)), int(m.group(3)) * 60 + int(m.group(4))
+    return min(a, b), max(a, b)
+
+
+def _hr_target(target: Any) -> tuple[int, int] | None:
+    text = str(target or "").replace("–", "-")
+    cap = re.search(r"up to\s*(\d{2,3})\s*bpm", text)
+    if cap:
+        return 0, int(cap.group(1))
+    m = re.search(r"(\d{2,3})\s*-\s*(\d{2,3})\s*bpm", text)
+    return (min(int(m.group(1)), int(m.group(2))), max(int(m.group(1)), int(m.group(2)))) if m else None
+
+
+def _notable(w: Mapping[str, Any]) -> bool:
+    temp, dew, hum, wind = (_num(w.get(k)) for k in ("temperature_c", "dew_point_c", "humidity_pct", "wind_kmh"))
+    return bool((temp is not None and (temp >= 20 or temp <= 2)) or (dew is not None and dew >= 15)
+                or (hum is not None and hum >= 70 and temp is not None and temp >= 18)
+                or (wind is not None and wind >= 20))
+
+
+class _Block:
+    """One review's sections, each a list of lines, so a budget can drop them from the bottom."""
+
+    def __init__(self, raw: Mapping[str, Any]) -> None:
+        self.raw = raw
+        self.today: date = raw["today"]
+        self.parts: dict[str, Any] = {}
+        self.flags: set[str] = set()
+        self.race_name = ""
+        details = raw.get("details") if _ok(raw.get("details")) else None
+        self.details: Mapping[str, Any] | None = details
+        self.summary: Mapping[str, Any] = (details or {}).get("summary") or {}
+        self.aid = (details or {}).get("activity_id") or self.summary.get("activity_id")
+        self.row = find_row(raw.get("plan"), self.aid)
+        self.workout = raw.get("workout") if _ok(raw.get("workout")) else None
+        self.steps = (self.workout or {}).get("steps")
+        self.target = self._target_of()
+        try:
+            self.run_day: date | None = date.fromisoformat(str(self.summary.get("start_local"))[:10])
+        except ValueError:
+            self.run_day = None
+        self.reps = reps_from_splits((details or {}).get("splits"))
+        self.drift = drift_of(plain_rows((details or {}).get("splits"))) if not self.reps else None
+        self.sims = similar_rows(raw.get("plan"), self.row, self.aid, self.run_day)
+
+    def _target_of(self) -> Any:
+        """What the session is about, in one target: its work reps' for a hard session; for an easy or long
+        run its own step's (strides at the end are an extra, not what the run is held to)."""
+        main = (self.workout or {}).get("main_target")
+        if (self.row or {}).get("type") in ("easy", "recovery", "long"):
+            for step in (self.workout or {}).get("steps") or []:
+                if isinstance(step, Mapping) and step.get("kind") not in ("repeat", "warmup", "cooldown", "recovery", "rest") \
+                        and step.get("target"):
+                    return step["target"]
+        return main
+
+    # -- the run -----------------------------------------------------------------------------------
+    def run_lines(self) -> list[str]:
+        if not self.details or not self.summary:
+            self.parts["run"] = False
+            return ["Run: it could not be read just now."]
+        self.parts["run"] = True
+        row = self.row
+        if row:
+            moved = str(row.get("status")) == "done, moved"
+            what = f"a planned {row.get('type') or 'run'} session, " + \
+                   (f"moved from {_dt(date.fromisoformat(str(row['date'])[:10]))}" if moved and row.get("date")
+                    else "done on its day")
+            name = _name(row.get("name"))
+        else:
+            what, name = "not on the plan (an extra run)", _name(self.summary.get("name"))
+        return [f'Run: "{name}", {_dt(self.run_day)}, {what}.']
+
+    def planned_line(self) -> str:
+        row = self.row
+        if self.workout:
+            self.parts["planned"] = True
+            bits = [f"{self.workout['estimated_distance_km']:g} km"] if _num(self.workout.get("estimated_distance_km")) else []
+            if self.workout.get("estimated_duration"):
+                bits.append(str(self.workout["estimated_duration"]))
+            text = _steps_text(self.steps) or _name(self.workout.get("name"))
+            return f"Planned: {text}" + (f" ({', '.join(bits)})" if bits else "") + "."
+        if row:
+            self.parts["planned"] = True
+            km = f", {row['planned_km']:g} km" if _num(row.get("planned_km")) else ""
+            return f"Planned: {_name(row.get('name'))}{km}; its steps and targets could not be read."
+        self.parts["planned"] = False
+        return "Planned: not on the plan, so there is no target."
+
+    def actual_lines(self) -> list[str]:
+        s = self.summary
+        if not s:
+            return []
+        self.parts["actual"] = True
+        bits = []
+        if _num(s.get("distance_km")):
+            bits.append(f"{s['distance_km']:g} km")
+        if s.get("pace_per_km"):
+            bits.append("average " + str(s["pace_per_km"]).replace("/km", "/km"))
+        hr = (s.get("heart_rate") or {}).get("average_bpm")
+        if hr:
+            bits.append(f"average heart rate {hr:g}")
+        lines = ["Ran: " + ", ".join(bits) + "." if bits else "Ran: the figures were not recorded."]
+        reps = self.reps
+        if len(reps) >= 2:
+            avg = _mean(r["pace"] for r in reps)
+            hrs = [r["hr"] for r in reps if r["hr"]]
+            line = f"Reps: {len(reps)} x {_mean(r['km'] for r in reps):.1f} km averaging {_pace_text(avg)}"
+            line += f" at {round(_mean(hrs))} bpm" if hrs else ""
+            line += ". Rep paces " + ", ".join(_mmss(r["pace"]) for r in reps) + "."
+            if len(hrs) == len(reps):
+                line += " Rep heart rates " + ", ".join(f"{h:g}" for h in hrs) + "."
+            lines.append(line)
+        elif len(reps) == 1:
+            r = reps[0]
+            lines.append(f"Work block: {r['km']:.1f} km at {_pace_text(r['pace'])}" + (f", {r['hr']:g} bpm" if r["hr"] else "") + ".")
+        elif isinstance((self.details or {}).get("reps"), Mapping):
+            agg = self.details["reps"]
+            n = int(agg.get("count") or 0)
+            if n >= 2:
+                lines.append(f"Reps: {n} x about {_num(agg.get('total_km')) / n:.1f} km averaging {agg.get('avg_pace_per_km')}"
+                             + (f" at {agg['avg_hr']:g} bpm" if agg.get("avg_hr") else "")
+                             + " (per-rep paces were not marked).")
+        return lines
+
+    # -- what the numbers show: by rule, never a cause ---------------------------------------------------
+    def observations(self) -> list[str]:
+        out: list[str] = []
+        self.flags = set()
+        s, row = self.summary, self.row
+        planned_km = _num((row or {}).get("planned_km")) or _num((self.workout or {}).get("estimated_distance_km"))
+        ran_km = _num(s.get("distance_km"))
+        if planned_km and ran_km and ran_km < 0.8 * planned_km:
+            out.append(f"Cut short: {ran_km:g} km of {planned_km:g} km planned.")
+            self.flags.add("cut")
+        planned_reps = _planned_reps(self.steps)
+        if planned_reps and self.reps and len(self.reps) < planned_reps:
+            out.append(f"Only {len(self.reps)} of {planned_reps} planned reps were done.")
+            self.flags.add("cut")
+        window = _target_window(self.target)
+        hr_window = _hr_target(self.target)
+        if window and self.reps:
+            out.append(self._reps_vs(window))
+        elif window and _pace_s(s.get("pace_per_km")):
+            p = _pace_s(s.get("pace_per_km"))
+            lo, hi = window
+            word = (f"{lo - p} s/km quicker than the range" if p < lo else f"{p - hi} s/km slower than the range"
+                    if p > hi else "inside the range")
+            out.append(f"Average pace was {word}.")
+            self.flags.add("quick" if p < lo else "slow" if p > hi else "inside")
+        elif hr_window and not self.reps:
+            hr = _num((s.get("heart_rate") or {}).get("average_bpm"))
+            low, top = hr_window
+            if hr:
+                what = self._hr_range(hr_window)
+                if hr > top:
+                    out.append(f"Average heart rate was {round(hr - top)} bpm over the top of its {what} target.")
+                    self.flags.add("quick")
+                elif low and hr < low:
+                    out.append(f"Average heart rate was {round(low - hr)} bpm under the bottom of its {what} target.")
+                    self.flags.add("inside")
+                elif low:
+                    out.append(f"Average heart rate sat inside its {what} target.")
+                    self.flags.add("inside")
+                else:
+                    out.append(f"Average heart rate stayed {round(top - hr)} bpm under its {what}.")
+                    self.flags.add("inside")
+        check = (self.details or {}).get("easy_check")
+        if isinstance(check, Mapping) and check.get("verdict"):
+            if check["verdict"] == "too_hard":
+                out.append(f"Daash's easy check: ran harder than easy, {check.get('detail') or 'over its target'}.")
+                self.flags.add("quick")
+            else:
+                out.append("Daash's easy check: it stayed easy against its target.")
+        reps = self.reps
+        if len(reps) >= 3:
+            delta = reps[-1]["pace"] - reps[0]["pace"]
+            if abs(delta) >= QUICK_FIRST_S:
+                out.append(f"The first rep was {abs(delta)} s/km {'quicker' if delta > 0 else 'slower'} than the last.")
+                if delta >= QUICK_FIRST_S:
+                    self.flags.add("firstrep")
+                    if delta >= 2 * QUICK_FIRST_S:
+                        self.flags.add("quick")
+        if len(reps) >= 2 and reps[0]["hr"] and reps[-1]["hr"]:
+            rise = round(reps[-1]["hr"] - reps[0]["hr"])
+            if abs(rise) >= 3:
+                out.append(f"Heart rate {'rose' if rise > 0 else 'fell'} {abs(rise)} bpm across the reps.")
+                if rise > 0:
+                    self.flags.add("hrrise")
+        if self.drift:
+            bpm = self.drift["bpm"]
+            if bpm >= DRIFT_BPM:
+                out.append(f"Heart rate averaged {bpm} bpm higher in the second half than the first, at an even pace.")
+                self.flags.add("drift")
+            else:
+                out.append(f"Heart rate held steady across the run: the second half within {max(bpm, 0)} bpm of the first, at an even pace.")
+        return out
+
+    def basis_line(self) -> str:
+        """The read of the session by rule, so the verdict follows the numbers: a quick opening rep is not
+        "Spot on", an effort overrun in mild weather is not "Slightly hot". Never a cause. Called after
+        observations() and conditions_line()."""
+        key = self.lean_key()
+        lean = {
+            "cut": "not completed as planned: open with \"Cut short\" or \"Missed\", whatever the pace was",
+            "quick": ("above what the session asked (pace or heart rate over its target, or a quick opening rep): "
+                      "open with a caution such as \"A touch quick\", never \"Spot on\""),
+            "slow_hot": "slower than the range in notable conditions: \"Slightly hot\" fits",
+            "slow": "slower than the range in mild conditions: \"A touch slow\", not a heat verdict",
+            "inside": "inside its target: \"Spot on\" or \"Solid and steady\" fits",
+            "none": "no target to judge against: judge by heart rate and the last runs. Open with a plain verdict such as 'Steady' or 'Solid and steady'; keep any point to watch for the bullets, never as the verdict",
+        }[key]
+        if "drift" in self.flags:
+            lean += "; the heart rate drift is notable, so call it worth watching"
+        if self._low_readiness():
+            lean += ("; readiness is low in the block below: say so as an observation and suggest easing the next hard "
+                     "session as a suggestion, not a change")
+        return "Verdict basis (by rule): " + lean + "."
+
+    def lean_key(self) -> str:
+        f, hot = self.flags, bool(self.parts.get("conditions"))
+        if "cut" in f:
+            return "cut"
+        if "quick" in f:
+            return "quick"
+        if "slow" in f:
+            return "slow_hot" if hot else "slow"
+        return "inside" if "inside" in f else "none"
+
+    def _low_readiness(self) -> bool:
+        r = self.raw.get("readiness")
+        if not _ok(r):
+            return False
+        rd, hrv = r.get("readiness") or {}, r.get("hrv") or {}
+        return (str(rd.get("level") or "").lower() in ("low", "poor") or str(hrv.get("status") or "").lower() in ("low", "poor", "unbalanced")
+                or (rd.get("score") is not None and float(rd["score"]) < 40))
+
+    @staticmethod
+    def _hr_range(window: tuple[int, int]) -> str:
+        return f"{window[1]} bpm cap" if window[0] == 0 else f"{window[0]}-{window[1]} bpm"
+
+    def _reps_vs(self, window: tuple[int, int]) -> str:
+        lo, hi = window
+        quick, slow, inside = [], [], []
+        for i, r in enumerate(self.reps, 1):
+            if r["pace"] < lo:
+                quick.append((i, lo - r["pace"]))
+            elif r["pace"] > hi:
+                slow.append((i, r["pace"] - hi))
+            else:
+                inside.append(i)
+        if quick:
+            self.flags.add("quick")
+        if slow:
+            self.flags.add("slow")
+        if not quick and not slow:
+            self.flags.add("inside")
+        if len(self.reps) == 1:
+            word = (f"{quick[0][1]} s/km quicker than" if quick else f"{slow[0][1]} s/km slower than" if slow else "inside")
+            return f"The work block was {word} the target range."
+        if len(inside) == len(self.reps):
+            return f"All {len(self.reps)} reps were inside the target range."
+        bits = []
+        if quick:
+            bits.append(f"{_reps_words([i for i, _ in quick])} quicker than the range, by "
+                        f"{_list_words([d for _, d in quick])} s/km")
+        if slow:
+            bits.append(f"{_reps_words([i for i, _ in slow])} slower than the range, by "
+                        f"{_list_words([d for _, d in slow])} s/km")
+        if inside:
+            bits.append(f"{_reps_words(inside)} inside it")
+        return "Against the target range: " + "; ".join(bits) + "."
+
+    def conditions_line(self) -> str:
+        w = (self.details or {}).get("weather")
+        if not isinstance(w, Mapping) or not w:
+            self.parts["conditions"] = False
+            return "Weather: not recorded."
+        if not _notable(w):
+            self.parts["conditions"] = False
+            return "Conditions: mild, nothing notable."
+        self.parts["conditions"] = True
+        bits = []
+        if _num(w.get("temperature_c")) is not None:
+            bits.append(f"{w['temperature_c']:g} C" + (f", feels {w['feels_like_c']:g}" if _num(w.get("feels_like_c")) is not None else ""))
+        if _num(w.get("dew_point_c")) is not None:
+            bits.append(f"dew point {w['dew_point_c']:g}")
+        if _num(w.get("humidity_pct")) is not None:
+            bits.append(f"humidity {w['humidity_pct']:g}%")
+        if _num(w.get("wind_kmh")) is not None:
+            bits.append(f"wind {w['wind_kmh']:g} km/h")
+        line = "Conditions: " + ", ".join(bits) + "."
+        if w.get("effect"):
+            line += f" Daash's note on them: {str(w['effect']).rstrip('.').lower()}."
+        return line
+
+    # -- the race, the block, what is next -----------------------------------------------------------------
+    def goal(self) -> tuple[date | None, str, int | None]:
+        """(race day, the goal line, days to go) from the plan's goal race, else its goal text."""
+        plan = self.raw.get("plan")
+        races = [r for r in (plan or {}).get("races") or [] if isinstance(r, Mapping)] if isinstance(plan, Mapping) else []
+        upcoming = []
+        for r in races:
+            try:
+                d = date.fromisoformat(str(r.get("date"))[:10])
+            except ValueError:
+                continue
+            if d >= self.today:
+                upcoming.append((d, r))
+        upcoming.sort(key=lambda x: x[0])
+        goal = next(((d, r) for d, r in upcoming if r.get("tier") == "goal"), None)
+        if goal:
+            d, r = goal
+            togo = (d - self.today).days
+            self.race_name = _name(r.get("name"))
+            bits = [_name(r.get("name"))]
+            if _num(r.get("distance_km")) and not re.search(r"\d", str(r.get("name"))):
+                bits.append(f"{r['distance_km']:g} km")
+            bits.append(f"target {r['target']}" if r.get("target") else "no target time set")
+            bits.append(_dt(d, year=True))
+            bits.append("race day is today" if togo == 0 else f"{togo} day{'s' if togo != 1 else ''} to go")
+            self.parts["goal"] = True
+            return d, "Goal: " + ", ".join(bits) + ".", togo
+        cur = (plan or {}).get("current_plan") if isinstance(plan, Mapping) else None
+        if isinstance(cur, Mapping) and cur.get("goal"):
+            self.parts["goal"] = True
+            return None, f"Goal: {cur['goal']} (no dated race in the plan).", None
+        self.parts["goal"] = False
+        return None, "Goal: no goal race is set in the plan.", None
+
+    def phase(self, race_day: date | None, togo: int | None) -> str:
+        plan = self.raw.get("plan")
+        cur = (plan or {}).get("current_plan") if isinstance(plan, Mapping) else None
+        if not isinstance(cur, Mapping) or not cur:
+            self.parts["phase"] = False
+            return "Plan: calendar sessions only, so no block phase to name."
+        monday = self.today - timedelta(days=self.today.weekday())
+        # The plan frame's week, total and phases (a week's place in the whole plan, as the app's Plan,
+        # Block and Today print it), not the calendar window's; without a plan to frame, as read.
+        frame = self.raw.get("frame") or (
+            plan_frame.from_garmin(plan, plan_frame.season_of(plan)) if isinstance(plan, Mapping) else None)
+        if frame:
+            week_no, total = frame.number(monday), frame.total
+            label = frame.phase_of(monday)
+            phases = [(p.name, p.from_week, p.to_week) for p in frame.phases]
+        else:
+            week_no = next((w.get("week") for w in plan.get("weeks") or [] if isinstance(w, Mapping)
+                            and w.get("starts") == monday.isoformat()), None) or cur.get("week")
+            found = [p for p in plan.get("phases") or [] if isinstance(p, Mapping)]
+            label = next((p.get("label") for p in found if week_no and (p.get("from_week") or 0) <= week_no <= (p.get("to_week") or 0)), None)
+            phases = [(p.get("label"), p.get("from_week"), p.get("to_week")) for p in found]
+            total = cur.get("weeks_total")
+        if togo is not None and 0 <= togo <= 7:
+            head = "race week"
+        elif (str(label or "").lower() == "taper") or (togo is not None and 8 <= togo <= 14):
+            head = "taper"
+        elif label:
+            head = f"{label} phase"
+        else:
+            head = "block phase not named"
+        head += f", week {week_no} of {total}" if week_no and total else ""
+        self.parts["phase"] = True
+        line = f"Plan: {head}"
+        if phases:
+            line += " (" + ", ".join(f"{name} {a}-{b}" for name, a, b in phases) + ")"
+        line += "."
+        if plan.get("completed") is not None and plan.get("missed") is not None:
+            line += f" Sessions so far: {plan['completed']} done, {plan['missed']} missed."
+        return line
+
+    def next_lines(self, limit: int = NEXT_MAX) -> list[str]:
+        rows = [s for s in _sessions(self.raw.get("plan")) if s.get("status") in ("today", "ahead")
+                and not s.get("optional") and str(s.get("activity_id")) != str(self.aid)]
+        rows.sort(key=lambda s: (str(s.get("date")), str(s.get("name"))))
+        if not rows:
+            self.parts["next"] = False
+            return ["Next: nothing is planned ahead on the calendar."]
+        self.parts["next"] = True
+        items = []
+        for s in rows[:limit]:
+            try:
+                d = _dt(date.fromisoformat(str(s["date"])[:10]))
+            except (KeyError, ValueError):
+                d = "a day"
+            km = f" {s['planned_km']:g} km" if _num(s.get("planned_km")) and not re.search(r"\d\s*(k|km|mi)\b", str(s.get("name")), re.I) else ""
+            items.append(f"{d} {_name(s.get('name'))}{km}")
+        return ["Next: " + "; ".join(items) + "."]
+
+    # -- the last sessions of this kind -------------------------------------------------------------------------
+    def similar_lines(self, per_rep: bool = True) -> list[str]:
+        kind = (self.row or {}).get("type")
+        if not self.row:
+            self.parts["similar"] = 0
+            return ["Last similar sessions: none matched, as this run was not on the plan."]
+        if not self.sims:
+            self.parts["similar"] = 0
+            return [f"Last similar sessions: no earlier {kind} session in the last three weeks."]
+        self.parts["similar"] = len(self.sims)
+        lines = [f"Last {len(self.sims)} {kind} session{'s' if len(self.sims) != 1 else ''} (newest first):"]
+        for s in self.sims:
+            summ = (self.raw.get("similar") or {}).get(int(s["activity_id"]))
+            lines.append("  " + self._sim_line(s, summ, per_rep))
+        lines += self._against()
+        return lines
+
+    def _sim_line(self, s: Mapping[str, Any], summ: Mapping[str, Any] | None, per_rep: bool) -> str:
+        head = f'{_dt(_row_day(s))} "{_name(s.get("name"))}": '
+        reps = (summ or {}).get("reps") or []
+        if len(reps) == 1:
+            r = reps[0]
+            return head + f"work block at {_pace_text(r['pace'])}" + (f", {r['hr']:g} bpm" if r["hr"] else "")
+        if len(reps) >= 2:
+            hrs = [r["hr"] for r in reps if r["hr"]]
+            text = f"{len(reps)} reps averaging {_pace_text(_mean(r['pace'] for r in reps))}"
+            text += f" at {round(_mean(hrs))} bpm" if hrs else ""
+            if per_rep:
+                text += "; rep paces " + ", ".join(_mmss(r["pace"]) for r in reps)
+            return head + text
+        bits = []
+        if _num(s.get("actual_km")):
+            bits.append(f"{s['actual_km']:g} km")
+        if s.get("actual_pace"):
+            bits.append(str(s["actual_pace"]))
+        if s.get("actual_bpm"):
+            bits.append(f"{s['actual_bpm']:g} bpm")
+        text = ", ".join(bits) or "figures not kept"
+        if (summ or {}).get("drift") is not None:
+            text += f"; heart rate drift {summ['drift']} bpm"
+        return head + text
+
+    def _against(self) -> list[str]:
+        sims = self.sims
+        known = self.raw.get("similar") or {}
+        sim_reps = [(known.get(int(s["activity_id"])) or {}).get("reps") or [] for s in sims]
+        sim_reps = [r for r in sim_reps if len(r) >= 1]
+        if len(self.reps) >= 1 and sim_reps:
+            unit = "reps" if len(self.reps) >= 2 else "work block"
+            theirs = _mean(_mean(r["pace"] for r in reps) for reps in sim_reps)
+            gap = theirs - _mean(r["pace"] for r in self.reps)
+            text = (f"Against those: this run's {unit} averaged the same pace as those" if abs(gap) < 2 else
+                    f"Against those: this run's {unit} averaged {round(abs(gap))} s/km {'quicker' if gap > 0 else 'slower'} than those")
+            my_hr = _mean(r["hr"] for r in self.reps)
+            their_hr = _mean(_mean(r["hr"] for r in reps) for reps in sim_reps if any(r["hr"] for r in reps))
+            if my_hr and their_hr:
+                text += ", at " + _beats(my_hr - their_hr)
+            if len(self.reps) < 3:
+                return [text + "."]
+            quick = sum(1 for reps in sim_reps if len(reps) >= 3 and reps[-1]["pace"] - reps[0]["pace"] >= QUICK_FIRST_S)
+            mine_quick = self.reps[-1]["pace"] - self.reps[0]["pace"] >= QUICK_FIRST_S
+            if quick == 0:
+                pat = f"None of the {len(sim_reps)} had a quick first rep" + (", and this one did." if mine_quick else ".")
+            else:
+                pat = (f"A quick first rep turned up in {quick} of those {len(sim_reps)}"
+                       + (", and in this one." if mine_quick else ", but not in this one."))
+            return [text + ".", pat]
+        mine_pace = _pace_s(self.summary.get("pace_per_km"))
+        mine_hr = _num((self.summary.get("heart_rate") or {}).get("average_bpm"))
+        paces = [p for p in (_pace_s(s.get("actual_pace")) for s in sims) if p]
+        hrs = [h for h in (_num(s.get("actual_bpm")) for s in sims) if h]
+        if not (mine_pace and paces):
+            return []
+        gap = _mean(paces) - mine_pace
+        text = ("Against those: this run's pace matched their average" if abs(gap) < 2 else
+                f"Against those: this run's pace was {round(abs(gap))} s/km {'quicker' if gap > 0 else 'slower'} than their average")
+        if mine_hr and hrs:
+            text += ", at " + _beats(mine_hr - _mean(hrs))
+        out = [text + "."]
+        drifts = [(known.get(int(s["activity_id"])) or {}).get("drift") for s in sims]
+        drifts = [d for d in drifts if d is not None]
+        if self.drift and drifts:
+            big = sum(1 for d in drifts if d >= DRIFT_BPM)
+            if self.drift["bpm"] >= DRIFT_BPM:
+                out.append(f"A heart rate drift of {DRIFT_BPM} bpm or more is new: none of those {len(drifts)} had it."
+                           if big == 0 else f"Heart rate drifted {DRIFT_BPM} bpm or more in {big} of those {len(drifts)} as well.")
+            else:
+                out.append(f"Heart rate drifted {DRIFT_BPM} bpm or more in {big} of those {len(drifts)}, but not in this one."
+                           if big else "There was no heart rate drift in those, or in this one.")
+        return out
+
+    # -- readiness ---------------------------------------------------------------------------------------------
+    def readiness_lines(self, full: bool = True) -> list[str]:
+        r = self.raw.get("readiness")
+        if not _ok(r):
+            self.parts["readiness"] = False
+            return ["Readiness: not available."]
+        bits = []
+        rd = r.get("readiness") or {}
+        if rd.get("score") is not None:
+            bits.append(f"score {rd['score']:g}" + (f" ({str(rd['level']).lower()})" if rd.get("level") else ""))
+        hrv = r.get("hrv") or {}
+        if full and hrv.get("status"):
+            t = f"HRV {str(hrv['status']).lower()}"
+            if hrv.get("last_night_ms") is not None:
+                t += f", {hrv['last_night_ms']:g} ms last night"
+                t += f" against a weekly {hrv['weekly_avg_ms']:g}" if hrv.get("weekly_avg_ms") is not None else ""
+            bits.append(t)
+        sleep = r.get("sleep") or {}
+        if full and (sleep.get("total") or sleep.get("score") is not None):
+            bits.append("sleep " + ", ".join(x for x in (str(sleep.get("total") or "").replace(" 00s", ""),
+                                                         f"score {sleep['score']:g}" if sleep.get("score") is not None else "") if x))
+        if full and rd.get("recovery_time_hours") is not None:
+            bits.append(f"recovery time {rd['recovery_time_hours']:g} h")
+        rhr = r.get("resting_hr") or {}
+        if full and rhr.get("today") is not None and rhr.get("seven_day_avg") is not None:
+            bits.append(f"resting heart rate {rhr['today']:g} against a 7-day average of {rhr['seven_day_avg']:g}")
+        ts = r.get("training_status") or {}
+        if ts.get("status"):
+            bits.append(f"training status {str(ts['status']).lower()}")
+        if full and ts.get("ratio_status"):
+            bits.append(f"acute to chronic load {str(ts['ratio_status']).lower()}")
+        if not bits:
+            self.parts["readiness"] = False
+            return ["Readiness: not available."]
+        self.parts["readiness"] = True
+        after = ""
+        if self.run_day is not None and self.run_day < self.today:
+            after = " (today's reading, after the run)"
+        elif self.run_day == self.today:
+            after = " (today)"
+        return [f"Readiness{after}: " + "; ".join(bits) + "."]
+
+
+def _beats(delta: float) -> str:
+    """A heart rate difference in words: "about 3 bpm higher heart rate", or "about the same heart rate"."""
+    n = round(abs(delta))
+    return "about the same heart rate" if n < 2 else f"about {n} bpm {'higher' if delta > 0 else 'lower'} heart rate"
+
+
+def build(raw: Mapping[str, Any], today: date | None = None, *, miles: bool = False) -> Review:
+    """The block, from what was read. Pure: the same raw gives the same text. `miles` is reserved:
+    the block speaks km, like the rest of the chat."""
+    raw = dict(raw)
+    raw["today"] = today or raw.get("today") or date.today()
+    b = _Block(raw)
+    if not b.details:
+        # Nothing about the run could be read: no structured review without it.
+        return Review(text="", parts={"run": False}, activity_id=b.aid, chars=0, details=None)
+    if b.summary.get("type") and not _run_type(b.summary.get("type")):
+        return Review(text="", parts={"not_a_run": True}, activity_id=b.aid, chars=0, details=b.details)
+    race_day, goal_line, togo = b.goal()
+    text = ""
+    for level in range(5):
+        text = _assemble(b, race_day, goal_line, togo, level=level)
+        if len(text) <= MAX_CHARS:
+            break
+    else:
+        text = text[:MAX_CHARS].rsplit("\n", 1)[0]
+    return Review(text=text, parts=dict(b.parts), activity_id=b.aid, chars=len(text), details=b.details,
+                  similar_calls=int(raw.get("similar_calls") or 0), lean=b.lean_key(), flags=frozenset(b.flags),
+                  low_readiness=b._low_readiness(), notable=bool(b.parts.get("conditions")),
+                  race_name=b.race_name)
+
+
+def _assemble(b: _Block, race_day: date | None, goal_line: str, togo: int | None, level: int) -> str:
+    """The block at a budget level: 0 everything; 1 readiness down to a line; 2 no per-rep lists of earlier
+    sessions; 3 three next sessions; 4 no readiness."""
+    lines = ["The run to review (read just now by Daash: interpret it, don't read it back)"]
+    lines += b.run_lines()
+    lines.append(b.planned_line())
+    lines += b.actual_lines()
+    obs = b.observations()
+    if obs:
+        lines.append("What the numbers show: " + " ".join(obs))
+    lines.append(b.conditions_line())
+    lines.append(b.basis_line())
+    lines.append(goal_line)
+    lines.append(b.phase(race_day, togo))
+    lines += b.similar_lines(per_rep=level < 2)
+    lines += b.next_lines(limit=NEXT_MAX if level < 3 else 3)
+    if level < 4:
+        lines += b.readiness_lines(full=level < 1)
+    else:
+        b.parts["readiness"] = False
+    return "\n".join(lines)
+
+
+# -- the system prompt for a review turn ------------------------------------------------------------------
+
+RUN_REVIEW_PROMPT = """The message above is a run review. Daash has already read the run and what surrounds it: it is the block "The run to review" above. Answer from that block. Don't call get_activity_details, get_plan or get_readiness again for what it holds; call a tool only for something it doesn't have, and never twice for the same run.
+
+Write it the way a good coach talks to a runner after a session, not as a report. This reply replaces the short-answer rule above. It has exactly this shape, in plain text with no headings and no bold:
+Line 1: exactly one sentence, under 35 words, with one full stop at its very end and none before. Join the verdict and the reason with a comma: the verdict in two or three words, then why it matters in this phase of the plan (name the phase; near the race, the weeks or days to go). Anything more goes in the bullets, never a second sentence on line 1. Take the verdict from the block's "Verdict basis" and "What the numbers show" lines: inside its targets is "Spot on" or "Solid and steady"; over what the session asked (quicker than its range, heart rate over its cap, a quick opening rep) is "A touch quick", never "Spot on"; not completed is "Cut short" or "Missed". "Slightly hot" is only for notable conditions in the block, never for an effort overrun in mild weather.
+Then two or three lines that each start with "- ". Each one says what something means, in words, and agrees with "What the numbers show" (if the first rep was quicker than the last, don't say the effort stayed level). Cover: what the pace and heart rate say about fitness and fatigue, as observations; the day's conditions when they were notable, as conditions; and one pattern against the last similar sessions (a quick first rep, heart rate climbing, the same pace at fewer beats), in words ("a few seconds quicker", "a few beats lower", "steadier than the last two"). A pattern that is new against those sessions is "worth watching"; never call a rise "normal" or "common", and don't reassure about the body.
+One thing to work on: one specific cue for the next session like this one, tied to the goal race (name the race; not its pace or time). It names the pattern from this session (the opening rep, the climbing heart rate, the cap on an easy day), not a stock line about patience.
+What's next: the next sessions by day and kind only, then whether the plan stands. It stands when the run went to plan. When the session was cut short or missed, or the block shows low readiness or a strained load, say what you would ease or swap as a suggestion and offer to propose it. Say readiness as an observation ("readiness was low today"), not as the reason for anything.
+
+The number rule matters most. The whole reply may hold at most five numbers: count every time, pace, heart rate, distance, date and count of days or weeks (the race's name does not count). Most of the reply should have none. Use a number only where it proves the point you just made, once, never as a list, never a range, never a column of paces or heart rates. A bullet with no number at all is usually the best one. "What's next" and "One thing to work on" carry no distances, dates or paces. If a line would only repeat figures from the block, say what they mean instead.
+Plain, warm, confident, and short: 90 to 140 words in all, never more than 150. No exclamation marks, no emoji, no comparing with other runners.
+Say what the data shows, not why a body did something: heat, humidity and wind are conditions you can name ("it was warm and humid"), but never say sleep, HRV, readiness, stress or load caused or explains anything, never say what a fade or a rise "looks like", and don't use "because of", "due to" or "that's why" about the runner's body. No medical or injury advice; if they mention pain or illness, suggest easing off and checking with a physio or doctor.
+A review makes no changes. Never say you saved, scheduled, updated, moved or deleted anything; if you would change something, say it is a suggestion and offer to propose it, which the runner confirms on a card.
+If the block lacks something that would change your read (no similar sessions, no weather, no readiness, the run wasn't on the plan), say so once, in one short sentence at the very end. Never make it the main point.
+
+The shape. Square brackets are placeholders to fill from this run's block; no wording is to be copied from it:
+[Verdict in two or three words], [why it matters in this phase of the plan, naming the phase or the days to go].
+- [what the effort and heart rate mean for fitness or fatigue, agreeing with the block]
+- [the conditions, only when the block calls them notable]
+- [one pattern against the last similar sessions, in words]
+One thing to work on: [a cue for the pattern in this session, tied to the named race].
+What's next: [the next sessions by day and kind]. [The plan stands, or: I would ease something, as a suggestion, and offer to propose it.]"""

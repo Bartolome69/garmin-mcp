@@ -250,6 +250,94 @@ from garmin_mcp import telemetry  # noqa: E402
 telemetry.take()
 check("a conflict isn't an error", hosted.error_category("That workout is already on the calendar") == "conflict")
 
+print("\nthe disk check in the server")
+emails.clear()
+hosted._DISK = memwatch.DiskWatch(warn_pct=70, warn_every=12 * 3600)
+real_disk = memwatch.disk_figures
+memwatch.disk_figures = lambda path: {"disk_used_pct": 82.0, "disk_free_mb": 180, "disk_total_mb": 1000}
+beat = hosted.vitals_once(now=5000, figures={"rss_mb": 300})
+hosted.vitals_once(now=5060, figures={"rss_mb": 300})
+check("a volume past 70% emails once, saying what to do", len(emails) == 1 and "82% full" in emails[0][0]
+      and "fly volumes extend" in emails[0][1] and "12 hours" in emails[0][1], str(emails))
+check("the heartbeat carries how full it is", beat.get("disk_used_pct") == 82.0 and beat.get("disk_free_mb") == 180, str(beat))
+memwatch.disk_figures = real_disk
+
+print("\nthe database write check")
+emails.clear()
+hosted._WRITES = memwatch.WriteWatch(warn_every=7200)
+real_probe = hosted.store.write_probe
+hosted.store.write_probe = lambda: False
+beat1 = hosted.vitals_once(now=9000, figures={"rss_mb": 300})
+check("one failed write: no email yet", not any("cannot write" in e[0] for e in emails))
+beat2 = hosted.vitals_once(now=9060, figures={"rss_mb": 300})
+hosted.vitals_once(now=9120, figures={"rss_mb": 300})
+check("two in a row: one email, not repeated each minute",
+      sum("cannot write" in e[0] for e in emails) == 1 and "fly volumes extend" in [e for e in emails if "cannot write" in e[0]][0][1], str(emails))
+check("the heartbeat says the write failed", beat2.get("db_write_ok") is False, str(beat2))
+hosted.store.write_probe = real_probe
+beat3 = hosted.vitals_once(now=9180, figures={"rss_mb": 300})
+check("and ok again once it can", beat3.get("db_write_ok") is True)
+w = memwatch.WriteWatch(warn_every=7200)
+check("a failure after a success starts counting again; 2 hours between emails",
+      [w.should_warn(ok, t) for ok, t in [(False, 0), (True, 60), (False, 120), (False, 180), (False, 240), (False, 7381)]]
+      == [False, False, False, True, False, True])
+from starlette.testclient import TestClient  # noqa: E402
+client_deep = TestClient(hosted.mcp.streamable_http_app())
+r_ok = client_deep.get("/health/deep")
+hosted.store.write_probe = lambda: False
+r_bad = client_deep.get("/health/deep")
+hosted.store.write_probe = real_probe
+check("/health/deep?fail=1 answers 503 as a failed write would, whatever the database says",
+      client_deep.get("/health/deep?fail=1").status_code == 503 and client_deep.get("/health/deep").status_code == 200)
+check("/health/deep is 200 when the database takes a write and 503 when it can't; /health stays ok",
+      r_ok.status_code == 200 and r_bad.status_code == 503 and client_deep.get("/health").status_code == 200,
+      f"{r_ok.status_code} {r_bad.status_code}")
+
+print("\nheartbeat pings to the outside monitor")
+from garmin_mcp import uptime, worker  # noqa: E402
+sent_urls: list[str] = []
+real_urlopen = uptime.urllib.request.urlopen
+
+
+class _Ok:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+uptime.urllib.request.urlopen = lambda req, timeout=None: sent_urls.append(req.full_url) or _Ok()
+for k in uptime.ENV.values():
+    os.environ.pop(k, None)
+check("no URL set: nothing is sent", uptime.ping("web", wait=True) is False and not sent_urls)
+os.environ[uptime.ENV["web"]] = "https://uptime.example/api/v1/heartbeat/secret-token"
+check("a URL set: one ping, to that URL", uptime.ping("web", wait=True) is True and sent_urls == [os.environ[uptime.ENV["web"]]])
+os.environ[uptime.ENV["worker"]] = "http://insecure.example/x"
+check("a URL that isn't https is ignored", uptime.ping("worker", wait=True) is False)
+sent_urls.clear()
+hosted._WRITES = memwatch.WriteWatch(warn_every=7200)
+hosted.store.write_probe = lambda: True
+hosted.vitals_once(now=20000, figures={"rss_mb": 300})
+import threading as _t  # noqa: E402
+for th in [t for t in _t.enumerate() if t.name == "uptime-ping"]:
+    th.join(2)
+check("the web process pings when its write check passes", len(sent_urls) == 1, str(sent_urls))
+sent_urls.clear()
+hosted.store.write_probe = lambda: False
+hosted.vitals_once(now=20060, figures={"rss_mb": 300})
+for th in [t for t in _t.enumerate() if t.name == "uptime-ping"]:
+    th.join(2)
+check("and says nothing when the write fails: silence is the alarm", not sent_urls, str(sent_urls))
+hosted.store.write_probe = real_probe
+uptime.urllib.request.urlopen = lambda req, timeout=None: (_ for _ in ()).throw(OSError("down"))
+check("a ping that fails is dropped without a word of the URL", uptime.ping("web", wait=True) is True)
+uptime.urllib.request.urlopen = real_urlopen
+for k in uptime.ENV.values():
+    os.environ.pop(k, None)
+check("the worker's pings stop when its dispatcher hasn't got through a pass for 90 seconds",
+      time.time() - worker._last_dispatch_ok[0] >= worker.DISPATCH_STALE_S)
+
 print()
 if failures:
     print(f"{len(failures)} check(s) failed: {', '.join(failures)}")

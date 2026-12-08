@@ -13,16 +13,19 @@ happened against the targets, not what it means for anyone's body. A miss is
 
 from __future__ import annotations
 
+import math
+import re
 from typing import Any, Mapping, Sequence
 
-from . import stream
-from .formatting import drop_empty, hr_text
+from . import stream, units
+from .formatting import drop_empty, hr_text, pace_bounds_clocks, step_distance
 
 # Within this many seconds per km of a pace range still counts as on it: the
 # watch's own pace alert is coarser than that.
 PACE_GRACE_S = 2.0
-# A rep's heart rate this far above the earlier reps' is worth a sentence.
-DRIFT_BPM = 4
+# A drift in heart rate: the last rep's, this many bpm or more above the mean of the reps before
+# it. One rule for the verdict and the rep insights (1 Dec), so the two never disagree.
+HR_DRIFT_BPM = 4
 # A lap this short at the end is the stub a watch adds when it's saved.
 STUB_METRES = 50.0
 # Kilometre splits within this spread read as even.
@@ -47,12 +50,27 @@ def _word(n: int) -> str:
     return _WORDS[n] if 0 <= n < len(_WORDS) else str(n)
 
 
+def hr_drift(hrs: Sequence[float]) -> int | None:
+    """How many bpm the last of these heart rates (the reps', in order) is above the mean of
+    the ones before it, rounded half up as heart rates are shown, when that is HR_DRIFT_BPM or
+    more; None otherwise, and with fewer than two. The verdict and the rep insights both ask here."""
+    if len(hrs) < 2:
+        return None
+    gap = math.floor(hrs[-1] - sum(hrs[:-1]) / len(hrs[:-1]) + 0.5)
+    return gap if gap >= HR_DRIFT_BPM else None
+
+
 def clock(seconds: float) -> str:
     """42:48, or 1:01:18 past the hour."""
     s = int(round(seconds))
     h, rest = divmod(s, 3600)
     m, s = divmod(rest, 60)
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+def _time(seconds: float) -> str | None:
+    """clock(), or None for no time at all: a lap the watch gave no duration is a missing value, never 0:00."""
+    return clock(seconds) if round(seconds) > 0 else None
 
 
 def pace(seconds_per_km: float | None) -> str | None:
@@ -100,7 +118,7 @@ def _amount(step: Mapping[str, Any]) -> str | None:
     cond = ((step.get("endCondition") or {}).get("conditionTypeKey") or "").lower()
     value = float(step.get("endConditionValue") or 0)
     if cond == "distance" and value:
-        return f"{value / 1000:g} km" if value >= 1000 else f"{value:.0f} m"
+        return step_distance(value)
     if cond == "time" and value:
         return f"{int(value)} s" if value < 120 else f"{int(value // 60)} min"
     return None
@@ -162,6 +180,27 @@ def _joined(laps: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             "hr": _weighted_hr(laps), "mark": laps[0].get("mark", "")}
 
 
+def _take(step: Mapping[str, Any], laps: Sequence[Mapping[str, Any]], i: int
+          ) -> tuple[dict[str, Any] | None, int]:
+    """The lap (or the joined laps) the watch recorded for a step, from laps[i], and how many it used.
+
+    A long step the watch lapped every km inside: its km laps, and the shorter
+    one that ended it, are the step, joined."""
+    lap = laps[i] if i < len(laps) else None
+    used = 1 if lap is not None else 0
+    if lap is not None and _long(step) and _auto(lap):
+        j = i + 1
+        # Nov 22: up to the step's own length. A 12 km easy run run on to
+        # 14.2 km took every km lap, and read the whole run as the 12 km.
+        while j < len(laps) and _auto(laps[j]) and _fits(step, laps[j]) and not _reached(step, laps[i:j]):
+            j += 1
+        if j < len(laps) and _fits(step, laps[j]) and _nearer(step, laps[i:j], laps[j]):
+            j += 1
+        used = j - i
+        lap = _joined(laps[i:j]) if used > 1 else lap
+    return lap, used
+
+
 def _paired(steps: list[dict[str, Any]], laps: list[dict[str, Any]]
             ) -> tuple[list[tuple[dict[str, Any], dict[str, Any] | None]], list[dict[str, Any]]] | None:
     """Each step with the lap the watch recorded for it, step by step, or None when they don't line up.
@@ -171,7 +210,8 @@ def _paired(steps: list[dict[str, Any]], laps: list[dict[str, Any]]
     laps (Nov 1, 0.46 km after a 4.5 km cool-down), returned apart as the
     run on; stopping early leaves steps with no lap, which say so. A lap whose mark contradicts its step (a lap pressed by hand mid
     rep shifts every one after it) means the two don't line up, and guessing
-    would put the wrong numbers against a target, so nothing is paired.
+    would put the wrong numbers against a target, so nothing is paired here
+    (pairing() then tries the looser pass, which sets such a lap aside).
     """
     if not steps or not laps:
         return None
@@ -181,19 +221,7 @@ def _paired(steps: list[dict[str, Any]], laps: list[dict[str, Any]]
         lap = laps[i] if i < len(laps) else None
         if lap is not None and not _fits(step, lap):
             return None
-        used = 1 if lap is not None else 0
-        # A long step the watch lapped every km inside: its km laps and the
-        # shorter one that ended it are the step, joined.
-        if lap is not None and _long(step) and _auto(lap):
-            j = i + 1
-            # Nov 22: up to the step's own length. A 12 km easy run run on to
-            # 14.2 km took every km lap, and read the whole run as the 12 km.
-            while j < len(laps) and _auto(laps[j]) and _fits(step, laps[j]) and not _reached(step, laps[i:j]):
-                j += 1
-            if j < len(laps) and _fits(step, laps[j]) and _nearer(step, laps[i:j], laps[j]):
-                j += 1
-            used = j - i
-            lap = _joined(laps[i:j]) if used > 1 else lap
+        lap, used = _take(step, laps, i)
         pairs.append((step, lap))
         i += used
     return pairs, laps[i:]
@@ -225,6 +253,101 @@ def _nearer(step: Mapping[str, Any], have: Sequence[Mapping[str, Any]], last: Ma
             got = sum(l[unit] for l in have)
             return abs(got + last[unit] - want) < abs(got - want)
     return False
+
+
+# -- Laps that don't line up with the steps (1 Dec) ------------------------------------
+# A lap pressed by hand mid-rep splits a rep in two and shifts every lap after
+# it. The strict pass (_paired) refuses that; this looser one sets a lap that
+# contradicts its step aside as an extra lap, and joins a short lap with the
+# laps after it when that brings a sized step nearer its plan. It is tried only
+# when the strict pass fails, so every run that pairs strictly reads as it did.
+#
+# Laps set aside in a row, and in all (the larger of this and a third of the steps).
+EXTRA_IN_A_ROW = 2
+MIN_EXTRA_LAPS = 2
+# A sized step whose lap is under this share of its size takes the laps after it too,
+# up to this many laps in all, while each brings the total nearer its size.
+JOIN_BELOW = 0.85
+MAX_JOINED = 3
+# A distance step's lap this far from its planned length (as a share of it) means
+# the laps and the steps don't line up after all, and nothing is paired.
+LENGTH_SLACK = 0.35
+
+# What an extra lap is paired with: a step of its own that asks for nothing.
+_EXTRA_STEP = {"kind": "extra", "target": None, "amount": None, "rep": None}
+
+
+def _step_label(step: Mapping[str, Any]) -> str:
+    if step.get("rep"):
+        return f"rep {step['rep']}"
+    return {"warmup": "the warm-up", "cooldown": "the cool-down", "recovery": "the recovery",
+            "rest": "the recovery"}.get(step["kind"], "the run")
+
+
+def _loose(steps: Sequence[dict[str, Any]], laps: Sequence[dict[str, Any]]
+           ) -> tuple[list[tuple[dict[str, Any], dict[str, Any] | None]], list[dict[str, Any]], int,
+                      list[tuple[dict[str, Any], int]]] | None:
+    """(pairs, the laps after the last step, extra laps, [(step, laps joined)]), or None."""
+    pairs: list[tuple[dict[str, Any], dict[str, Any] | None]] = []
+    joins: list[tuple[dict[str, Any], int]] = []
+    extras, i = 0, 0
+    allowed = max(MIN_EXTRA_LAPS, len(steps) // 3)
+    for step in steps:
+        row = 0
+        while i < len(laps) and not _fits(step, laps[i]):
+            row, extras = row + 1, extras + 1
+            if row > EXTRA_IN_A_ROW or extras > allowed:
+                return None
+            pairs.append((dict(_EXTRA_STEP), laps[i]))
+            i += 1
+        lap, used = _take(step, laps, i)
+        i += used
+        want = next(((k, step[k]) for k in ("metres", "seconds") if step.get(k)), None)
+        if lap is not None and want and lap[want[0]] < want[1] * JOIN_BELOW:
+            parts, k = [lap], i
+            while len(parts) < MAX_JOINED and k < len(laps) and _fits(step, laps[k]):
+                have = sum(p[want[0]] for p in parts)
+                if abs(have + laps[k][want[0]] - want[1]) >= abs(have - want[1]):
+                    break
+                parts.append(laps[k])
+                k += 1
+            if len(parts) > 1:
+                lap, i = _joined(parts), k
+                joins.append((step, len(parts) - 1))
+        # The laps must be about the length the steps asked for, or they are not those steps.
+        if lap is not None and step.get("metres") and abs(lap["metres"] - step["metres"]) > step["metres"] * LENGTH_SLACK:
+            return None
+        pairs.append((step, lap))
+    return pairs, list(laps[i:]), extras, joins
+
+
+def pairing(steps: Sequence[dict[str, Any]], laps: Sequence[dict[str, Any]]
+            ) -> tuple[list[tuple[dict[str, Any], dict[str, Any] | None]], list[dict[str, Any]], dict[str, Any]]:
+    """How a run's laps line up with its workout's steps: (pairs, the laps after the last step, alignment).
+
+    alignment.status is "matched" (every lap where its step expects it), "loose"
+    (an extra lap set aside, or laps joined: with a note saying which) or
+    "none" (the laps and the steps don't line up: no pairs, and the run reads
+    as it was recorded). Never invents a step.
+    """
+    strict = _paired(list(steps), list(laps))
+    if strict:
+        return strict[0], strict[1], {"status": "matched", "extra_laps": 0, "joined": 0}
+    found = _loose(steps, laps) if steps and laps else None
+    if not found:
+        return [], [], {"status": "none", "extra_laps": 0, "joined": 0,
+                        "note": "The laps didn't line up with the planned steps, so this run is shown as it was recorded."}
+    pairs, after, extras, joins = found
+    notes = []
+    if len(joins) == 1:
+        step, more = joins[0]
+        notes.append(f"{_word(more + 1).capitalize()} laps were joined to make {_step_label(step)}.")
+    elif joins:
+        notes.append(f"{_word(len(joins)).capitalize()} steps were made from joined laps.")
+    if extras:
+        notes.append("1 extra lap isn't part of the plan." if extras == 1 else f"{extras} extra laps aren't part of the plan.")
+    return pairs, after, {"status": "loose", "extra_laps": extras, "joined": sum(m for _, m in joins),
+                          "note": " ".join(notes)}
 
 
 def _stride_steps(pairs: Sequence[tuple[dict[str, Any], dict[str, Any] | None]]) -> list[dict[str, Any]]:
@@ -275,11 +398,11 @@ def found_strides(laps: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def whole_km(laps: Sequence[Mapping[str, Any]], recording: Any = None) -> list[dict[str, Any]]:
+def whole_km(laps: Sequence[Mapping[str, Any]], recording: Any = None, unit_m: float = 1000.0) -> list[dict[str, Any]]:
     """Km splits over the whole run, strides and recoveries in their place: the
     chart's bars, with the strides drawn over them where they happened."""
     flat = [{**l, "mark": "active", "stride": False} for l in laps]
-    return [r for r in splits(flat, stream.parse_stream(recording) if recording else None)
+    return [r for r in splits(flat, stream.parse_stream(recording) if recording else None, unit_m)
             if not r.get("strides") and not r.get("rest")]
 
 
@@ -320,12 +443,31 @@ _LABELS = {"warmup": "Warm up", "cooldown": "Cool down", "interval": "Run"}
 
 
 def _rows(pairs: list[tuple[dict[str, Any], dict[str, Any] | None]], after: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Planned and run, one row per step that isn't a recovery, then anything run after the last step."""
+    """Planned and run, one row per step in the order it was run, then anything run after the last step.
+
+    Recoveries are compact rows (1 Dec), and a lap the workout never asked for
+    (set aside by pairing()) a compact "Extra lap" row where it was run. A
+    recovery that wasn't run is left out; any other step that wasn't says so.
+    """
     body = [s for s, _ in pairs if s["kind"] == "interval" and not s["rep"]]
     strides = _stride_steps(pairs)
     rows = []
     for step, lap in pairs:
+        if step["kind"] == "extra":
+            if lap and lap["seconds"]:
+                rows.append(drop_empty({"label": "Extra lap", "kind": "extra", "compact": True, "note": "Not part of the plan",
+                                        "duration": _time(lap["seconds"]),
+                                        "pace": pace(lap["seconds"] / lap["metres"] * 1000) if lap["metres"] else None,
+                                        "hr": round(lap["hr"]) if lap.get("hr") else None}))
+            continue
         if step["kind"] in _RESTING:
+            # The recoveries between strides are inside the strides row.
+            if strides or lap is None or not lap["seconds"]:
+                continue
+            rows.append(drop_empty({"label": "Recovery", "kind": "recovery", "compact": True, "amount": step["amount"],
+                                    "duration": _time(lap["seconds"]),
+                                    "pace": pace(lap["seconds"] / lap["metres"] * 1000) if lap["metres"] else None,
+                                    "hr": round(lap["hr"]) if lap.get("hr") else None}))
             continue
         if strides and step in strides:
             if step is strides[0]:
@@ -348,6 +490,10 @@ def _rows(pairs: list[tuple[dict[str, Any], dict[str, Any] | None]], after: list
             "kind": step["kind"],
             "rep": step["rep"],
             "note": note or planned,
+            # The planned amount on its own, and the miss on its own (1 Dec): the note is one or the other.
+            "amount": planned,
+            "miss_text": note,
+            "duration": _time(lap["seconds"]),
             "soft": bool(note) or None,
             "miss": way,
             "target": _target_text(step["target"]),
@@ -362,6 +508,7 @@ def _rows(pairs: list[tuple[dict[str, Any], dict[str, Any] | None]], after: list
     if lap and lap["metres"] >= STUB_METRES:
         rows.append(drop_empty({
             "label": "Ran on", "kind": "extra", "note": f"{lap['metres'] / 1000:.1f} km after the workout",
+            "duration": _time(lap["seconds"]),
             "pace": pace(lap["seconds"] / lap["metres"] * 1000),
             "hr": round(lap["hr"]) if lap.get("hr") else None,
         }))
@@ -384,9 +531,12 @@ def _strides_row(pairs: Sequence[tuple[dict[str, Any], dict[str, Any] | None]]) 
     return drop_empty({
         "label": "Strides", "kind": "strides", "note": f"{note} \u00b7 {spread}" if spread else note,
         "pace": pace(together),
+        "duration": _time(sum(l["seconds"] for l in run)),
         "hr": round(hr) if hr else None,
-        # Each stride's pace, in order, for the row's little chart.
+        # Each stride's pace, in order, for the row's little chart, and how tall each bar is drawn
+        # (a percentage, quicker taller) so no client works it out.
         "spark": [round(p) for p in paces],
+        "spark_h": [round(35 + 65 * (max(map(round, paces)) - round(p)) / max(max(map(round, paces)) - min(map(round, paces)), 1)) for p in paces],
         "_strides": run,
     })
 
@@ -440,7 +590,8 @@ def _each(seconds: float) -> str:
     return f"{round(seconds)} s" if seconds < 60 else clock(seconds)
 
 
-def splits(laps: Sequence[Mapping[str, Any]], columns: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+def splits(laps: Sequence[Mapping[str, Any]], columns: Mapping[str, Any] | None = None,
+           unit_m: float = 1000.0) -> list[dict[str, Any]]:
     """Kilometre splits, with the recoveries as one row of their own.
 
     From the watch's recording where there is one, so each kilometre is its
@@ -448,6 +599,9 @@ def splits(laps: Sequence[Mapping[str, Any]], columns: Mapping[str, Any] | None 
     a long warm-up as five identical kilometres. Times are whole seconds
     that add up exactly: each split is the difference of rounded running
     totals, so rounding never drifts the sum.
+
+    unit_m is the length of a split: a kilometre, or a mile (units.MILE_M) for the
+    run screen of a person on miles, where each pace is per mile to match.
     """
     strides = [l for l in laps if l.get("stride")]
     running = _from_recording(columns, laps) or [l for l in laps if l["mark"] not in _RESTING and not l.get("stride")]
@@ -457,7 +611,7 @@ def splits(laps: Sequence[Mapping[str, Any]], columns: Mapping[str, Any] | None 
     if total_m <= 0:
         return out
     marks: list[float] = []
-    mark, walked, clock_s = 1000.0, 0.0, 0.0
+    mark, walked, clock_s = unit_m, 0.0, 0.0
     beats: list[list[tuple[float, float]]] = [[]]
     for lap in running:
         start_m, start_t = walked, clock_s
@@ -471,10 +625,10 @@ def splits(laps: Sequence[Mapping[str, Any]], columns: Mapping[str, Any] | None 
             marks.append(at)
             beats.append([])
             cursor_t = at
-            mark += 1000.0
+            mark += unit_m
         beats[-1].append((lap.get("hr") or 0, clock_s - cursor_t))
     ends = list(marks)
-    if total_m - len(marks) * 1000.0 > 1:
+    if total_m - len(marks) * unit_m > 1:
         ends.append(clock_s)
     elif ends:
         # A last kilometre a metre or so short still ends where the run did.
@@ -486,12 +640,12 @@ def splits(laps: Sequence[Mapping[str, Any]], columns: Mapping[str, Any] | None 
         weighted = [(h, t) for h, t in beats[i] if h and t > 0]
         hr = sum(h * t for h, t in weighted) / sum(t for _, t in weighted) if weighted else None
         partial = i == len(marks)
-        metres = total_m - len(marks) * 1000.0 if partial else 1000.0
+        metres = total_m - len(marks) * unit_m if partial else unit_m
         out.append(drop_empty({
-            "km": f"{metres / 1000:.1f}" if partial else str(i + 1),
-            "time": clock(this),
+            "km": f"{metres / unit_m:.1f}" if partial else str(i + 1),
+            "time": _time(this),
             "seconds": this,
-            "pace": pace(this / metres * 1000),
+            "pace": pace(this / metres * unit_m),
             "hr": round(hr) if hr else None,
             "partial": partial or None,
         }))
@@ -505,25 +659,26 @@ def splits(laps: Sequence[Mapping[str, Any]], columns: Mapping[str, Any] | None 
         hr = _weighted_hr(strides)
         out.append(drop_empty({
             "km": "Strides",
-            "time": clock(stride_secs),
+            "time": _time(stride_secs),
             "seconds": stride_secs,
             # As the partial km reads ("4:37 (4:58 /km)"): their pace, then how many and how long.
-            "pace": f"{pace(stride_secs / metres * 1000)} ({len(strides)} \u00d7 {_each(stride_secs / len(strides))})",
-            "fastest": pace(quick),
+            "pace": f"{pace(stride_secs / metres * unit_m)} ({len(strides)} \u00d7 {_each(stride_secs / len(strides))})",
+            "fastest": pace(quick * unit_m / 1000),
             "hr": round(hr) if hr else None,
             "strides": True,
         }))
     if resting:
         secs = int(round(sum(l["seconds"] for l in laps))) - previous - stride_secs
         metres = sum(l["metres"] for l in resting)
-        out.append(drop_empty({
-            "km": "Recoveries",
-            "time": clock(secs),
-            "seconds": secs,
-            "pace": f"{clock(secs)} for {metres / 1000:.1f} km",
-            "hr": round(_weighted_hr(resting)) if _weighted_hr(resting) else None,
-            "rest": True,
-        }))
+        if secs > 0:
+            out.append(drop_empty({
+                "km": "Recoveries",
+                "time": _time(secs),
+                "seconds": secs,
+                "pace": f"{clock(secs)} for {metres / unit_m:.1f} {'mi' if unit_m != 1000.0 else 'km'}",
+                "hr": round(_weighted_hr(resting)) if _weighted_hr(resting) else None,
+                "rest": True,
+            }))
     return out
 
 
@@ -567,7 +722,7 @@ def _planned_metres_about(steps: Sequence[Mapping[str, Any]],
     from .plan import planned_distance_m
 
     estimate = planned_distance_m(dict(workout))
-    if estimate < set_m or set_m / estimate < ABOUT_MIN_SHARE:
+    if not estimate or estimate < set_m or set_m / estimate < ABOUT_MIN_SHARE:
         return None, False
     return estimate, True
 
@@ -632,6 +787,11 @@ def _verdict(rows: list[dict[str, Any]], laps: list[dict[str, Any]], kind: str |
     stride = next((r for r in rows if r.get("kind") == "strides"), None)
     if stride:
         return _with_strides(rows, stride, kind)
+    # 1 Dec: a session stopped part way says what was done of what was planned.
+    planned_reps = [r for r in rows if r.get("rep")]
+    ran_reps = [r for r in planned_reps if r.get("_lap")]
+    if len(planned_reps) >= 2 and 0 < len(ran_reps) < len(planned_reps):
+        return _partial_verdict(planned_reps, ran_reps)
     reps = [r for r in rows if r.get("rep") and r.get("_target")]
     if len(reps) >= 2:
         on = [r for r in reps if not r.get("soft")]
@@ -646,9 +806,9 @@ def _verdict(rows: list[dict[str, Any]], laps: list[dict[str, Any]], kind: str |
             first = f"{_word(len(on)).capitalize()} of {_word(n)} reps on target."
         hrs = [r["hr"] for r in reps if r.get("hr")]
         if len(hrs) >= 2:
-            before = sum(hrs[:-1]) / len(hrs[:-1])
-            if hrs[-1] - before >= DRIFT_BPM:
-                return f"{first} The last one drifted {round(hrs[-1] - before)} bpm higher."
+            drift = hr_drift(hrs)
+            if drift:
+                return f"{first} The last one drifted {drift} bpm higher."
             return f"{first} Heart rate held steady across them."
         return first
     targeted = [r for r in rows if r.get("_target") and r["kind"] == "interval"]
@@ -682,6 +842,26 @@ def _verdict(rows: list[dict[str, Any]], laps: list[dict[str, Any]], kind: str |
         return f"{clock(total_s)} of training." if total_s else "Recorded."
     line = f"{total_m / 1000:.1f} km at {pace(total_s / total_m * 1000)} /km"
     return f"{line}, heart rate averaging {round(hr)}." if hr else f"{line}."
+
+
+def _partial_verdict(planned: list[dict[str, Any]], ran: list[dict[str, Any]]) -> str:
+    """"Ran three of four reps, all on target." What was done of what was planned, and how
+    the reps that were run went. No judgement words: the table says which were not run."""
+    head = f"Ran {_word(len(ran))} of {_word(len(planned))} reps"
+    targeted = [r for r in ran if r.get("_target")]
+    if targeted:
+        on, n = sum(not r.get("soft") for r in targeted), len(targeted)
+        if on == n:
+            how = "on target" if n == 1 else "both on target" if n == 2 else "all on target"
+        elif not on:
+            how = "not on target" if n == 1 else "none on target"
+        else:
+            how = f"{_word(on)} on target"
+        head += f", {how}"
+    head += "."
+    hrs = [r["hr"] for r in ran if r.get("hr")]
+    drift = hr_drift(hrs)
+    return f"{head} The last one drifted {drift} bpm higher." if drift else head
 
 
 def _with_strides(rows: list[dict[str, Any]], stride: Mapping[str, Any], kind: str | None) -> str:
@@ -725,6 +905,55 @@ def _short(rows: list[dict[str, Any]], total_m: float, total_s: float) -> str | 
     return clock(total_s) if total_s else None
 
 
+_PACE_TOKEN = re.compile(r"\b(\d{1,2}):(\d{2})\b")
+_PACE_RANGE = re.compile(r"^\d{1,2}:\d{2}[\u2013-]\d{1,2}:\d{2}$")
+
+
+def _mi_pace(text: Any) -> Any:
+    """A pace written per km (4:03), per mile; anything that isn't one as it is."""
+    if not isinstance(text, str):
+        return text
+    return _PACE_TOKEN.sub(lambda m: pace((int(m.group(1)) * 60 + int(m.group(2))) * units.KM_PER_MI), text)
+
+
+def _mi_stat(stat: Mapping[str, Any]) -> dict[str, Any]:
+    """A stat tile for a person on miles: the distance in mi, a per-km pace per mile, with what was planned beside it."""
+    label = str(stat.get("l") or "")
+    out = dict(stat)
+    if label == "km":
+        try:
+            out["v"], out["l"] = f"{float(stat['v']) / units.KM_PER_MI:.1f}", "mi"
+        except (KeyError, TypeError, ValueError):
+            pass
+    elif label.startswith("/km"):
+        out["v"], out["l"] = _mi_pace(stat.get("v")), "/mi" + label[3:]
+        if stat.get("plan") and _PACE_TOKEN.search(str(stat["plan"])):
+            out["plan"] = _mi_pace(stat["plan"])
+    return out
+
+
+def _mile_clocks(lo: float, hi: float) -> str:
+    """A planned pace from its raw seconds per km, rounded once per mile."""
+    fast, slow = pace_bounds_clocks(lo, hi)
+    return f"{fast}–{slow}" if fast != slow else fast
+
+
+def _mi_row(row: Mapping[str, Any]) -> dict[str, Any]:
+    """A planned-and-run row for a person on miles: its pace, a pace target, and a strides row's pace range."""
+    out = dict(row)
+    if out.get("pace"):
+        out["pace"] = _mi_pace(out["pace"])
+    raw = out.get("_target")
+    if isinstance(raw, Mapping) and raw.get("kind") == "pace" and raw.get("lo") and raw.get("hi"):
+        # From the stored speed, not from a clock already rounded per km.
+        out["target"] = _mile_clocks(float(raw["lo"]), float(raw["hi"]))
+    elif isinstance(out.get("target"), str) and _PACE_RANGE.match(out["target"]):
+        out["target"] = _mi_pace(out["target"])
+    if out.get("kind") == "strides" and isinstance(out.get("note"), str):
+        out["note"] = re.sub(r"\d{1,2}:\d{2}[\u2013-]\d{1,2}:\d{2}", lambda m: _mi_pace(m.group(0)), out["note"])
+    return out
+
+
 def analyse(workout: Mapping[str, Any] | None, raw_laps: Any, kind: str | None = None,
             recording: Any = None, story: bool = False) -> dict[str, Any]:
     """The analysis screen's numbers for one run, against its workout when it has one.
@@ -735,7 +964,11 @@ def analyse(workout: Mapping[str, Any] | None, raw_laps: Any, kind: str | None =
     laps = _laps(raw_laps)
     total_m = sum(l["metres"] for l in laps)
     total_s = sum(l["seconds"] for l in laps)
-    paired = _paired(planned_steps(workout), laps) if workout else None
+    steps = planned_steps(workout) if workout else []
+    # How the laps line up with the steps: strictly where they do, looser where a lap was
+    # pressed by hand, and not at all where they can't be made to (1 Dec).
+    pairs_, after_, alignment = pairing(steps, laps) if steps and laps else ([], [], None)
+    paired = (pairs_, after_) if pairs_ else None
     rows = _rows(*paired) if paired else []
     # Stride laps go apart in the splits, as one row.
     for r in rows:
@@ -743,25 +976,30 @@ def analyse(workout: Mapping[str, Any] | None, raw_laps: Any, kind: str | None =
             lap["stride"] = True
     split_rows = splits(laps, stream.parse_stream(recording) if recording else None)
     reps = [r["_lap"] for r in rows if r.get("rep") and r.get("_lap")]
-    steps = planned_steps(workout) if workout else []
+    not_run = [r["label"] for r in rows if r.get("note") == "Not run"]
+    completion = ({"status": "partial", "reps_done": len(reps), "reps_planned": sum(1 for r in rows if r.get("rep")),
+                   "not_run": not_run} if not_run else None)
     planned_m, about = _planned_metres_about(steps, workout)
     planned_s = _planned_seconds(steps)
     # Nov 24: from the workout, not the lap pairing: a run whose watch never
     # lapped at the end of the plan (laps every km to 9.1, then the strides) went
     # on past it all the same.
     extra = _extra(planned_m, total_m, about) if workout else None
+    # Four tiles, or three when one has nothing to say: no heart rate (or no distance for a
+    # pace) leaves its tile out, never a dash (1 Dec).
+    has_hr = any(l.get("hr") for l in laps)
     if len(reps) >= 2:
         rep_m = sum(l["metres"] for l in reps)
         rep_s = sum(l["seconds"] for l in reps)
         rep_hr = _weighted_hr(reps)
-        stats = [{"v": f"{total_m / 1000:.1f}", "l": "km"}, {"v": clock(total_s), "l": "time"},
-                 {"v": pace(rep_s / rep_m * 1000), "l": "/km reps"},
-                 {"v": str(round(rep_hr)) if rep_hr else "–", "l": "bpm reps"}]
+        tiles = [{"v": f"{total_m / 1000:.1f}", "l": "km"} if total_m else None, {"v": clock(total_s), "l": "time"} if total_s else None,
+                 {"v": pace(rep_s / rep_m * 1000), "l": "/km reps"} if rep_m and pace(rep_s / rep_m * 1000) else None,
+                 {"v": str(round(rep_hr)), "l": "bpm reps"} if rep_hr else None]
     else:
         hr = _weighted_hr(laps)
-        stats = [{"v": f"{total_m / 1000:.1f}", "l": "km"}, {"v": clock(total_s), "l": "time"},
-                 {"v": pace(total_s / total_m * 1000) if total_m else "–", "l": "/km avg"},
-                 {"v": str(round(hr)) if hr else "–", "l": "bpm avg"}]
+        tiles = [{"v": f"{total_m / 1000:.1f}", "l": "km"} if total_m else None, {"v": clock(total_s), "l": "time"} if total_s else None,
+                 {"v": pace(total_s / total_m * 1000), "l": "/km avg"} if total_m and pace(total_s / total_m * 1000) else None,
+                 {"v": str(round(hr)), "l": "bpm avg"} if hr else None]
     # Nov 22: what was planned, in small grey under each number, where the plan set it.
     aim = _one_target(steps, reps=len(reps) >= 2)
     # Nov 24: the planned distance is said once, in the header ("Planned about
@@ -772,9 +1010,10 @@ def analyse(workout: Mapping[str, Any] | None, raw_laps: Any, kind: str | None =
                   f"{clock(planned_s)} planned" if planned_s else None,
                   f"{_target_short(aim)} {aim_word}" if aim and aim["kind"] == "pace" else None,
                   f"{_target_short(aim)} {aim_word}" if aim and aim["kind"] == "hr" else None]
-    for stat, line in zip(stats, plan_lines):
-        if line:
-            stat["plan"] = line
+    stats = []
+    for tile, line in zip(tiles, plan_lines):
+        if tile:
+            stats.append({**tile, **({"plan": line} if line else {})})
     verdict = _verdict(rows, laps, kind, split_rows)
     if extra:
         verdict = _extra_verdict(extra, verdict, rows, laps, split_rows, _one_target(steps, reps=False))
@@ -788,14 +1027,32 @@ def analyse(workout: Mapping[str, Any] | None, raw_laps: Any, kind: str | None =
     if effort:
         verdict = effort
     short = _short(rows, total_m, total_s)
+    # What is drawn, for a person on miles (Nov 30): the splits, the chart's bars and where the plan ended, by
+    # the mile. Everything above that decided something (the verdict, the targets) was worked out in km.
+    shown_splits, shown_whole, shown_plan = split_rows, whole, (extra or {}).get("planned_km")
+    if units.miles():
+        columns = stream.parse_stream(recording) if recording else None
+        shown_splits = splits(laps, columns, units.MILE_M)
+        shown_whole = whole_km(laps, recording, units.MILE_M) if len(reps) < 2 else []
+        shown_plan = shown_plan / units.KM_PER_MI if shown_plan else shown_plan
+        stats = [_mi_stat(t) for t in stats]
+        if aim and aim.get("kind") == "pace" and aim.get("lo") and aim.get("hi"):
+            body = _mile_clocks(float(aim["lo"]), float(aim["hi"]))
+            for tile in stats:
+                if str(tile.get("l") or "").startswith("/mi") and tile.get("plan"):
+                    tile["plan"] = f"{body} {aim_word}"
+        # From the metres, not from the km tile's rounded figure (8.8 km is 5.4 mi, not 5.5).
+        if stats and stats[0]["l"] == "mi":
+            stats[0]["v"] = f"{total_m / units.MILE_M:.1f}"
+        rows = [_mi_row(r) for r in rows]
     told: dict[str, Any] = {}
     if story:
         from . import run_view
 
         pairs, after = paired if paired else ([], [])
         planned_strides = len(_stride_steps([(st, None) for st in steps])) if steps else 0
-        told = {"chart": run_view.chart(pairs, after, laps, split_rows, plan_km=(extra or {}).get("planned_km"),
-                                        whole=whole, strides=found_strides(laps) if len(reps) < 2 else [],
+        told = {"chart": run_view.chart(pairs, after, laps, shown_splits, plan_km=shown_plan,
+                                        whole=shown_whole, strides=found_strides(laps) if len(reps) < 2 else [],
                                         planned_strides=planned_strides, aim=easy_aim),
                 "insights": run_view.insights(pairs, laps, split_rows, kind) or None,
                 "figures": run_view.figures(pairs, laps)}
@@ -816,8 +1073,11 @@ def analyse(workout: Mapping[str, Any] | None, raw_laps: Any, kind: str | None =
         "planned_and_run": rows or None,
         "extra": extra,
         "matched": bool(paired) or None,
-        "splits": split_rows or None,
-        "km": round(total_m / 1000, 1),
+        "has_hr": has_hr,
+        "completion": completion,
+        "alignment": alignment,
+        "splits": shown_splits or None,
+        "km": round(total_m / 1000 / units.per(), 1),
         "seconds": int(round(total_s)),
         **told,
     })

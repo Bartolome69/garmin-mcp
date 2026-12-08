@@ -23,7 +23,15 @@ from mcp.client.stdio import stdio_client
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-EXPECTED_TOOLS = {
+# Off unless an account is listed (Dec 1); this suite runs them on to check what they add.
+os.environ["GARMIN_MCP_EXTENDED_TOOLS"] = "on"
+# Offered only to an account with a Garmin Connect session (garmin_mcp/extended_tools.py);
+# the stub client here has one. Their own size cap is below, apart from the base list's.
+PASSWORD_ROUTE_TOOLS = {
+    "get_health_metrics", "get_training_status", "get_performance", "get_body", "get_lifestyle",
+    "get_devices_gear", "garmin_query",
+}
+EXPECTED_TOOLS = PASSWORD_ROUTE_TOOLS | {
     "get_daily_summary",
     "get_sleep_data",
     "get_heart_rate",
@@ -1484,6 +1492,13 @@ ANNOTATED_TITLES = {
     "update_workout": "Update workout",
     "leave_crew": "Leave crew",
     "check_plan": "Check training plan",
+    "get_health_metrics": "Get health metrics",
+    "get_training_status": "Get training status",
+    "get_performance": "Get performance",
+    "get_body": "Get weight and body composition",
+    "get_lifestyle": "Get steps, floors and intensity",
+    "get_devices_gear": "Get devices and gear",
+    "garmin_query": "Read other Garmin data",
 }
 ANNOTATED_DESTRUCTIVE = {"delete_workout", "remove_plan", "unschedule_workout", "update_workout", "leave_crew",
                          "update_crew"}
@@ -1543,8 +1558,16 @@ async def main() -> int:
                   # Nov 26), which stop the one-call-a-day loops that were a
                   # third of all calls: what a tool adds comes out of every
                   # chat's budget, so it stays tight.
-                  and sum(len(json.dumps(d)) for d in listed_json) < 34600,
-                  str(sum(len(json.dumps(d)) for d in listed_json)))
+                  # Nov 30: the seven password-route tools are counted apart below, so this
+                  # cap still guards what every account is sent.
+                  # Dec 7: create_workout names strength and the other timed sports, and
+                  # get_plan says a lap-button week is not a mileage to compare (about 600).
+                  # A gym hour was saved as a run because the description never said otherwise.
+                  and sum(len(json.dumps(d)) for d in listed_json if d["name"] not in PASSWORD_ROUTE_TOOLS) < 35600,
+                  str(sum(len(json.dumps(d)) for d in listed_json if d["name"] not in PASSWORD_ROUTE_TOOLS)))
+            check("and the seven password-route tools add under 6,500 bytes, to accounts that have them only",
+                  sum(len(json.dumps(d)) for d in listed_json if d["name"] in PASSWORD_ROUTE_TOOLS) < 6500,
+                  str(sum(len(json.dumps(d)) for d in listed_json if d["name"] in PASSWORD_ROUTE_TOOLS)))
 
             # Claude's Connectors Directory checks every tool for a title in
             # its annotations, and for readOnlyHint and, on anything that
@@ -1830,26 +1853,39 @@ async def main() -> int:
             # -- progress ------------------------------------------------
             # Before the removal checks below, which delete 555001 out from
             # under the scheduled session this reads.
-            # The stub's runs have fixed dates (week of 2026-09-14 and the
-            # next), so ask for enough weeks to reach back to them from today.
+            # The stub's runs sit in the weeks of 2026-09-14 and 2026-09-21,
+            # and the session they don't cover is 2026-09-24. Ask for enough
+            # weeks to reach back there. get_progress only reports 12 weeks
+            # including this one (Dec 7: that is no longer far enough, so the
+            # week of Sep 14, and the Sep 20 run in it, drop out). Count the
+            # stub rows that are still inside the window the tool returns.
             from datetime import date as _pd, timedelta as _ptd
             this_monday = _pd.today() - _ptd(days=_pd.today().weekday())
-            prog_weeks = (this_monday - _pd(2026, 9, 14)).days // 7 + 1
-            prog = payload(await sess.call_tool("get_progress", {"weeks": prog_weeks}))
+            asked = (this_monday - _pd(2026, 9, 14)).days // 7 + 1
+            reported = min(max(asked, 1), 12)
+            earliest = (this_monday - _ptd(weeks=reported - 1)).isoformat()
+            prog = payload(await sess.call_tool("get_progress", {"weeks": asked}))
+            inside = lambda day: day >= earliest  # noqa: E731
+            session_in = inside("2026-09-24")
             check("progress reports the planned session",
-                  prog.get("planned") == 1, str(prog)[:200])
+                  prog.get("planned") == (1 if session_in else 0), str(prog)[:200])
             # The stub's session is scheduled two days after its nearest run,
             # which is outside the one-day window — so it is missed, and the
             # runs that did happen are unplanned rather than silently credited.
+            # Once that Thursday is older than the 12 weeks on offer, it is
+            # left out of the report altogether.
             check("a session two days from any run is missed",
-                  prog.get("completed") == 0 and len(prog.get("missed", [])) == 1,
+                  prog.get("completed") == 0 and len(prog.get("missed", [])) == (1 if session_in else 0),
                   str(prog.get("missed"))[:160])
+            stub_days = ("2026-09-20", "2026-09-21", "2026-09-22")
             check("the runs that happened are reported as unplanned",
-                  len(prog.get("unplanned", [])) == 3,
+                  len(prog.get("unplanned", [])) == sum(inside(d) for d in stub_days),
                   str(len(prog.get("unplanned", []))))
-            check("weeks are rolled up", len(prog.get("weeks", [])) == prog_weeks
-                  and prog["weeks"][-1]["current"] is True,
-                  str(prog.get("weeks"))[:200])
+            rolled = prog.get("weeks") or []
+            check("weeks are rolled up", len(rolled) == reported
+                  and rolled[-1].get("current") is True
+                  and rolled[0].get("week_of") == earliest,
+                  str(rolled)[:200])
 
             # -- training plan -------------------------------------------
             print("\ntraining plan")
@@ -2035,6 +2071,10 @@ async def main() -> int:
             check("phases band the weeks from the sessions' own phase",
                   card.get("phases") and card["phases"][0]["label"] == "Base"
                   and card["phases"][-1]["label"] == "Build", str(card.get("phases")))
+            pmap = card.get("phase_map") or {}
+            check("the plan's own phase line rides along for the plan frame, counted from the plan's own start",
+                  pmap.get("starts") and pmap.get("phases") and pmap["phases"][0]["label"] == "Base"
+                  and pmap["phases"][0]["from_week"] == 1 and pmap["phases"][-1]["label"] == "Build", str(pmap)[:200])
             rows_b1 = [s for w in card["weeks"] for s in w["sessions"]]
             thr_b1 = next(s for s in rows_b1 if s["name"].startswith("Threshold"))
             check("each session carries its type and shape",

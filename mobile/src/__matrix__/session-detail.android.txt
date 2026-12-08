@@ -1,0 +1,55 @@
+# Session detail · android
+# /plan/session/2027-02-02-tempo
+
+## dark · 100% · Coach on | dark · 200% · Coach on
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Tempo"
+button "Share this run as an image"
+header "Tempo 3 × 10 min"
+text "Tue 2 Feb · 12.1 km · about 1 h 01 min"
+image "Session structure: Warm-up 15 min, 3 × 10 min · 2 min recover, Cool-down 10 min"
+header "Steps"
+text "/km"
+group "Warm-up, 15 min easy, 5:27 to 6:10 per km"
+text "Repeat 3 times"
+group "10 min, Steady, 4:17 to 4:37 per km"
+group "2 min jog, Recover, easy"
+group "Cool-down, 10 min easy, 5:27 to 6:10 per km"
+group "Not on your watch"
+button "Send to watch"
+button "Move"
+button "Swap"
+button "Skip"
+header "Coach · why this session"
+text "Threshold reps at the pace you can hold for about an hour, with short jogs between."
+button "Ask the coach"
+
+## dark · 100% · Coach off | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Tempo"
+button "Share this run as an image"
+header "Tempo 3 × 10 min"
+text "Tue 2 Feb · 12.1 km · about 1 h 01 min"
+image "Session structure: Warm-up 15 min, 3 × 10 min · 2 min recover, Cool-down 10 min"
+header "Steps"
+text "/km"
+group "Warm-up, 15 min easy, 5:27 to 6:10 per km"
+text "Repeat 3 times"
+group "10 min, Steady, 4:17 to 4:37 per km"
+group "2 min jog, Recover, easy"
+group "Cool-down, 10 min easy, 5:27 to 6:10 per km"
+group "Not on your watch"
+button "Send to watch"
+button "Move"
+button "Swap"
+button "Skip"

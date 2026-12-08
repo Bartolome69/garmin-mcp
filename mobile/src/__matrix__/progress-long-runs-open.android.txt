@@ -1,0 +1,50 @@
+# Progress · long runs open · android
+# /progress?open=long
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Week 7 of 20 · London Marathon 25 Apr"
+header "Progress"
+header "Race estimate · London Marathon, 25 Apr"
+text "Marathon"
+group "Garmin’s marathon estimate 3:21, no race since Sep"
+group "Your marathon target 3:15"
+header "Your plan"
+image "Week 7 of 20, Build. Phases: Base weeks 1 to 6, Build weeks 7 to 13, Peak weeks 14 to 17, Taper weeks 18 to 20. Peak starts Mon 8 Mar."
+group "This week, 28.4 of 70 kilometres done of planned"
+group "Sessions, 4 of 6 done of planned"
+group "Longest run this block, 22.1 kilometres, 17 Jan"
+group "Best session this month, 3:41 per kilometre, Intervals 5 × 1 km, 13 Jan"
+button "Month recap · December"
+button "Share the December recap"
+button "Fitness" [expanded]
+tab "Easy"
+tab "Quality"
+tab "Long runs" [selected]
+header "Long runs are on plan: 22.1 km so far, building to 26 km in week 17."
+image "Longest run each week against the plan: week 1 18.5 run, 16 planned; week 2 19.4 run, 18 planned; week 3 15.3 run, 19 planned; week 4 20.3 run, 15 planned; week 5 20.7 run, 19 planned; week 6 22.1 run, 21 planned; week 7 23 planned; week 8 18 planned; week 9 23 planned; week 10 26 planned; week 11 26 planned; week 12 19 planned; week 13 26 planned; week 14 26 planned; week 15 26 planned; week 16 19 planned; week 17 26 planned; week 18 19 planned; week 19 15 planned; week 20 21 planned. Peak 26 kilometres in week 17."
+text "Cardiac drift: +3 bpm on the last long run, falling from +6."
+group "17 Jan, 22.1 kilometres, drift 3 beats per minute"
+group "10 Jan, 20.7 kilometres, drift 4 beats per minute"
+group "3 Jan, 20.3 kilometres, drift 6 beats per minute"
+group "27 Dec, 15.3 kilometres, drift 6 beats per minute"
+text "Cardiac drift: how much heart rate rose in the second half of a long run at steady pace. Runs with big pace changes are left out."
+button "Weekly volume" [expanded]
+header "You average 39 km a week. This week is planned at 70 km, 43% up on last week."
+image "Weekly kilometres, 12 weeks: 2 Nov 33; 9 Nov 35.1; 16 Nov 37.1; 23 Nov 30; 30 Nov 39, more than 10% up; 7 Dec 41.1 of 48 planned; 14 Dec 43 of 53 planned; 21 Dec 34 of 58 planned; 28 Dec 45.1 of 44 planned, more than 10% up; 4 Jan 46 of 58 planned; 11 Jan 49 of 64 planned; 18 Jan 28.4 so far of 70 planned, more than 10% up. Average 39 km. 3 of 6 finished weeks reached 80% of their planned km."
+text "3 of 6 finished weeks reached 80% of their planned km."
+text "Last 4 weeks: +33%, +2%, +7%, +43% planned. Against your 4-week average of 44 km, this week is +59%."
+text "Bars marked ↑ rose more than 10% on the week before. An observation to watch, not a rule. Weeks before your plan started have no planned outline."
+header "Training load"
+text "All 4 finished weeks sat inside their load band."
+image "Weekly training load: 21 Dec 338, band 304 to 371; 28 Dec 266, band 239 to 293; 4 Jan 338, band 304 to 371; 11 Jan 371, band 333 to 408; 18 Jan 445, band 400 to 489 this week; 25 Jan 316, band 285 to 348 planned; 1 Feb 448, band 403 to 493 planned; 8 Feb 485, band 436 to 533 planned; 15 Feb 486, band 437 to 534 planned; 22 Feb 340, band 306 to 374 planned."
+text "Each week’s load against the band its plan allows. An observation to watch, not a rule."
+header "PBs and firsts"
+button "See all 5"
+group "First intervals under 3:45 /km, 3:41 /km, 13 Jan"
+group "Longest run since you connected, 22.1 km, 17 Jan"
+group "Fastest 10 km inside a run, 41:50, 31 Dec"

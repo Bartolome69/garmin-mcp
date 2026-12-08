@@ -228,6 +228,14 @@ def main() -> int:
           "epochs" not in store.official_summary_counts("garmin-user-1") and not any(b"latitudeInDegree" in b for b in blobs))
     check("and details kept without a start get one, so they're read back with their activity",
           official.read(bart, "activities")[0].get("splits") is not None)
+    first_pass = dict(official_data.last_tidy)
+    before = sqlite3.connect(DB).execute("SELECT summary_id, data_enc, received_at FROM official_summaries ORDER BY 1").fetchall()
+    official_data.tidy()
+    after = sqlite3.connect(DB).execute("SELECT summary_id, data_enc, received_at FROM official_summaries ORDER BY 1").fetchall()
+    check("a second tidy writes nothing: only rows that change are written",
+          first_pass["rewritten"] >= 1 and official_data.last_tidy["rewritten"] == 0
+          and official_data.last_tidy["seen"] == first_pass["seen"] and before == after,
+          f"{first_pass} {official_data.last_tidy}")
 
     print("\nthe figures in the activity file, and the richer day and night")
     import struct

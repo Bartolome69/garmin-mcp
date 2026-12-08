@@ -18,6 +18,7 @@ from typing import Any
 from PIL import Image, ImageDraw, ImageFont
 
 from .formatting import duration
+from . import clock
 
 W = 900
 PAD = 28
@@ -167,7 +168,7 @@ def build(weeks_back: int = 1, weeks_forward: int = 1) -> bytes:
 
     config = load_config()
     model = organise(collect())
-    this_monday = monday_of(date.today())
+    this_monday = monday_of(clock.today())
     wanted = {
         this_monday + timedelta(weeks=offset)
         for offset in range(-weeks_back, weeks_forward + 1)

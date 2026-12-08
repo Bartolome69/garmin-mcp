@@ -1,0 +1,6023 @@
+{
+ "_generated": "scripts/domain_fixtures.py; do not edit",
+ "cases": {
+  "sessions": [
+   {
+    "key": "strides",
+    "title": "Easy 6 km + 6 strides",
+    "editor": "strides",
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Easy 6 km + 6 strides",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 6000,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 6,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 20,
+         "open": true,
+         "note": "Strides"
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 60,
+         "note": "Walk"
+        }
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "Easy 6 km + 6 strides",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 6000,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 6,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 20,
+         "open": true,
+         "note": "Strides"
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 60,
+         "note": "Walk"
+        }
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "Easy 6 km + 6 strides",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 3,
+          "conditionTypeKey": "distance",
+          "displayOrder": 3,
+          "displayable": true
+         },
+         "endConditionValue": 6000.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "RepeatGroupDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 6,
+          "stepTypeKey": "repeat",
+          "displayOrder": 6
+         },
+         "numberOfIterations": 6,
+         "workoutSteps": [
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 3,
+           "stepType": {
+            "stepTypeId": 3,
+            "stepTypeKey": "interval",
+            "displayOrder": 3
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 20.0,
+           "targetType": {
+            "workoutTargetTypeId": 1,
+            "workoutTargetTypeKey": "no.target",
+            "displayOrder": 1
+           },
+           "description": "Strides"
+          },
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 4,
+           "stepType": {
+            "stepTypeId": 4,
+            "stepTypeKey": "recovery",
+            "displayOrder": 4
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 60.0,
+           "targetType": {
+            "workoutTargetTypeId": 1,
+            "workoutTargetTypeKey": "no.target",
+            "displayOrder": 1
+           },
+           "description": "Walk"
+          }
+         ],
+         "endCondition": {
+          "conditionTypeId": 7,
+          "conditionTypeKey": "iterations",
+          "displayOrder": 7,
+          "displayable": false
+         },
+         "endConditionValue": 6.0,
+         "smartRepeat": false
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "Easy 6 km + 6 strides",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 6000,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 6,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 20,
+         "open": true,
+         "note": "Strides"
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 60,
+         "note": "Walk"
+        }
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Run",
+      "amount": "6 km",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Run \u00b7 6 km \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "repeat": 6,
+      "text": "6 \u00d7"
+     },
+     {
+      "depth": 1,
+      "label": "Run",
+      "amount": "20 s",
+      "target": "by feel",
+      "note": "Strides",
+      "text": "Run \u00b7 20 s \u00b7 by feel \u00b7 Strides"
+     },
+     {
+      "depth": 1,
+      "label": "Recover",
+      "amount": "1 min",
+      "target": "walk",
+      "note": "",
+      "text": "Recover \u00b7 1 min \u00b7 walk"
+     }
+    ]
+   },
+   {
+    "key": "6x800",
+    "title": "6 \u00d7 800 m at interval",
+    "editor": "intervals",
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "6 \u00d7 800 m at interval",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 6,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 800,
+         "pace": [
+          "4:11",
+          "4:19"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 90
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "6 \u00d7 800 m at interval",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 6,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 800,
+         "pace": [
+          "4:10",
+          "4:20"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 90
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "6 \u00d7 800 m at interval",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 1,
+          "stepTypeKey": "warmup",
+          "displayOrder": 1
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "RepeatGroupDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 6,
+          "stepTypeKey": "repeat",
+          "displayOrder": 6
+         },
+         "numberOfIterations": 6,
+         "workoutSteps": [
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 3,
+           "stepType": {
+            "stepTypeId": 3,
+            "stepTypeKey": "interval",
+            "displayOrder": 3
+           },
+           "endCondition": {
+            "conditionTypeId": 3,
+            "conditionTypeKey": "distance",
+            "displayOrder": 3,
+            "displayable": true
+           },
+           "endConditionValue": 800.0,
+           "targetType": {
+            "workoutTargetTypeId": 6,
+            "workoutTargetTypeKey": "pace.zone",
+            "displayOrder": 6
+           },
+           "targetValueOne": 3.8461538461538463,
+           "targetValueTwo": 4.0
+          },
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 4,
+           "stepType": {
+            "stepTypeId": 4,
+            "stepTypeKey": "recovery",
+            "displayOrder": 4
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 90.0,
+           "targetType": {
+            "workoutTargetTypeId": 1,
+            "workoutTargetTypeKey": "no.target",
+            "displayOrder": 1
+           }
+          }
+         ],
+         "endCondition": {
+          "conditionTypeId": 7,
+          "conditionTypeKey": "iterations",
+          "displayOrder": 7,
+          "displayable": false
+         },
+         "endConditionValue": 6.0,
+         "smartRepeat": false
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 5,
+         "stepType": {
+          "stepTypeId": 2,
+          "stepTypeKey": "cooldown",
+          "displayOrder": 2
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "6 \u00d7 800 m at interval",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 6,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 800,
+         "pace": [
+          "4:10",
+          "4:20"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 90
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Warm-up",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Warm-up \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "repeat": 6,
+      "text": "6 \u00d7"
+     },
+     {
+      "depth": 1,
+      "label": "Run",
+      "amount": "800 m",
+      "target": "4:10\u20134:20 /km",
+      "note": "",
+      "text": "Run \u00b7 800 m \u00b7 4:10\u20134:20 /km"
+     },
+     {
+      "depth": 1,
+      "label": "Recover",
+      "amount": "90 s",
+      "target": "jog",
+      "note": "",
+      "text": "Recover \u00b7 90 s \u00b7 jog"
+     },
+     {
+      "depth": 0,
+      "label": "Cool-down",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Cool-down \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     }
+    ]
+   },
+   {
+    "key": "3x2k_threshold",
+    "title": "3 \u00d7 2 km at threshold",
+    "editor": "intervals",
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "3 \u00d7 2 km at threshold",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 3,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 2000,
+         "pace": [
+          "4:32",
+          "4:37"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 120
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "3 \u00d7 2 km at threshold",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 3,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 2000,
+         "pace": [
+          "4:30",
+          "4:40"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 120
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "3 \u00d7 2 km at threshold",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 1,
+          "stepTypeKey": "warmup",
+          "displayOrder": 1
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "RepeatGroupDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 6,
+          "stepTypeKey": "repeat",
+          "displayOrder": 6
+         },
+         "numberOfIterations": 3,
+         "workoutSteps": [
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 3,
+           "stepType": {
+            "stepTypeId": 3,
+            "stepTypeKey": "interval",
+            "displayOrder": 3
+           },
+           "endCondition": {
+            "conditionTypeId": 3,
+            "conditionTypeKey": "distance",
+            "displayOrder": 3,
+            "displayable": true
+           },
+           "endConditionValue": 2000.0,
+           "targetType": {
+            "workoutTargetTypeId": 6,
+            "workoutTargetTypeKey": "pace.zone",
+            "displayOrder": 6
+           },
+           "targetValueOne": 3.5714285714285716,
+           "targetValueTwo": 3.7037037037037037
+          },
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 4,
+           "stepType": {
+            "stepTypeId": 4,
+            "stepTypeKey": "recovery",
+            "displayOrder": 4
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 120.0,
+           "targetType": {
+            "workoutTargetTypeId": 1,
+            "workoutTargetTypeKey": "no.target",
+            "displayOrder": 1
+           }
+          }
+         ],
+         "endCondition": {
+          "conditionTypeId": 7,
+          "conditionTypeKey": "iterations",
+          "displayOrder": 7,
+          "displayable": false
+         },
+         "endConditionValue": 3.0,
+         "smartRepeat": false
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 5,
+         "stepType": {
+          "stepTypeId": 2,
+          "stepTypeKey": "cooldown",
+          "displayOrder": 2
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "3 \u00d7 2 km at threshold",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 3,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 2000,
+         "pace": [
+          "4:30",
+          "4:40"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 120
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Warm-up",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Warm-up \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "repeat": 3,
+      "text": "3 \u00d7"
+     },
+     {
+      "depth": 1,
+      "label": "Run",
+      "amount": "2 km",
+      "target": "4:30\u20134:40 /km",
+      "note": "",
+      "text": "Run \u00b7 2 km \u00b7 4:30\u20134:40 /km"
+     },
+     {
+      "depth": 1,
+      "label": "Recover",
+      "amount": "2 min",
+      "target": "jog",
+      "note": "",
+      "text": "Recover \u00b7 2 min \u00b7 jog"
+     },
+     {
+      "depth": 0,
+      "label": "Cool-down",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Cool-down \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     }
+    ]
+   },
+   {
+    "key": "5x1k",
+    "title": "5 \u00d7 1 km at threshold",
+    "editor": "intervals",
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "5 \u00d7 1 km at threshold",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 5,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 1000,
+         "pace": [
+          "4:32",
+          "4:37"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 120
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "5 \u00d7 1 km at threshold",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 5,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 1000,
+         "pace": [
+          "4:30",
+          "4:40"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 120
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "5 \u00d7 1 km at threshold",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 1,
+          "stepTypeKey": "warmup",
+          "displayOrder": 1
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "RepeatGroupDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 6,
+          "stepTypeKey": "repeat",
+          "displayOrder": 6
+         },
+         "numberOfIterations": 5,
+         "workoutSteps": [
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 3,
+           "stepType": {
+            "stepTypeId": 3,
+            "stepTypeKey": "interval",
+            "displayOrder": 3
+           },
+           "endCondition": {
+            "conditionTypeId": 3,
+            "conditionTypeKey": "distance",
+            "displayOrder": 3,
+            "displayable": true
+           },
+           "endConditionValue": 1000.0,
+           "targetType": {
+            "workoutTargetTypeId": 6,
+            "workoutTargetTypeKey": "pace.zone",
+            "displayOrder": 6
+           },
+           "targetValueOne": 3.5714285714285716,
+           "targetValueTwo": 3.7037037037037037
+          },
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 4,
+           "stepType": {
+            "stepTypeId": 4,
+            "stepTypeKey": "recovery",
+            "displayOrder": 4
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 120.0,
+           "targetType": {
+            "workoutTargetTypeId": 1,
+            "workoutTargetTypeKey": "no.target",
+            "displayOrder": 1
+           }
+          }
+         ],
+         "endCondition": {
+          "conditionTypeId": 7,
+          "conditionTypeKey": "iterations",
+          "displayOrder": 7,
+          "displayable": false
+         },
+         "endConditionValue": 5.0,
+         "smartRepeat": false
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 5,
+         "stepType": {
+          "stepTypeId": 2,
+          "stepTypeKey": "cooldown",
+          "displayOrder": 2
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "5 \u00d7 1 km at threshold",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 5,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 1000,
+         "pace": [
+          "4:30",
+          "4:40"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 120
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Warm-up",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Warm-up \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "repeat": 5,
+      "text": "5 \u00d7"
+     },
+     {
+      "depth": 1,
+      "label": "Run",
+      "amount": "1 km",
+      "target": "4:30\u20134:40 /km",
+      "note": "",
+      "text": "Run \u00b7 1 km \u00b7 4:30\u20134:40 /km"
+     },
+     {
+      "depth": 1,
+      "label": "Recover",
+      "amount": "2 min",
+      "target": "jog",
+      "note": "",
+      "text": "Recover \u00b7 2 min \u00b7 jog"
+     },
+     {
+      "depth": 0,
+      "label": "Cool-down",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Cool-down \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     }
+    ]
+   },
+   {
+    "key": "2x6min_tempo",
+    "title": "2 \u00d7 6 min at threshold",
+    "editor": "tempo",
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "2 \u00d7 6 min at threshold",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 2,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 360,
+         "pace": [
+          "4:32",
+          "4:37"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 120
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "2 \u00d7 6 min at threshold",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 2,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 360,
+         "pace": [
+          "4:30",
+          "4:40"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 120
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "2 \u00d7 6 min at threshold",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 1,
+          "stepTypeKey": "warmup",
+          "displayOrder": 1
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "RepeatGroupDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 6,
+          "stepTypeKey": "repeat",
+          "displayOrder": 6
+         },
+         "numberOfIterations": 2,
+         "workoutSteps": [
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 3,
+           "stepType": {
+            "stepTypeId": 3,
+            "stepTypeKey": "interval",
+            "displayOrder": 3
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 360.0,
+           "targetType": {
+            "workoutTargetTypeId": 6,
+            "workoutTargetTypeKey": "pace.zone",
+            "displayOrder": 6
+           },
+           "targetValueOne": 3.5714285714285716,
+           "targetValueTwo": 3.7037037037037037
+          },
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 4,
+           "stepType": {
+            "stepTypeId": 4,
+            "stepTypeKey": "recovery",
+            "displayOrder": 4
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 120.0,
+           "targetType": {
+            "workoutTargetTypeId": 1,
+            "workoutTargetTypeKey": "no.target",
+            "displayOrder": 1
+           }
+          }
+         ],
+         "endCondition": {
+          "conditionTypeId": 7,
+          "conditionTypeKey": "iterations",
+          "displayOrder": 7,
+          "displayable": false
+         },
+         "endConditionValue": 2.0,
+         "smartRepeat": false
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 5,
+         "stepType": {
+          "stepTypeId": 2,
+          "stepTypeKey": "cooldown",
+          "displayOrder": 2
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "2 \u00d7 6 min at threshold",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 2,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 360,
+         "pace": [
+          "4:30",
+          "4:40"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 120
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Warm-up",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Warm-up \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "repeat": 2,
+      "text": "2 \u00d7"
+     },
+     {
+      "depth": 1,
+      "label": "Run",
+      "amount": "6 min",
+      "target": "4:30\u20134:40 /km",
+      "note": "",
+      "text": "Run \u00b7 6 min \u00b7 4:30\u20134:40 /km"
+     },
+     {
+      "depth": 1,
+      "label": "Recover",
+      "amount": "2 min",
+      "target": "jog",
+      "note": "",
+      "text": "Recover \u00b7 2 min \u00b7 jog"
+     },
+     {
+      "depth": 0,
+      "label": "Cool-down",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Cool-down \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     }
+    ]
+   },
+   {
+    "key": "progression",
+    "title": "Progression 9 km",
+    "editor": null,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Progression 9 km",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 4000,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "distance_meters": 3000,
+       "pace": [
+        "5:09",
+        "5:30"
+       ]
+      },
+      {
+       "type": "interval",
+       "distance_meters": 2000,
+       "pace": [
+        "4:32",
+        "4:37"
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "Progression 9 km",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 4000,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "distance_meters": 3000,
+       "pace": [
+        "5:09",
+        "5:30"
+       ]
+      },
+      {
+       "type": "interval",
+       "distance_meters": 2000,
+       "pace": [
+        "4:30",
+        "4:40"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "Progression 9 km",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 3,
+          "conditionTypeKey": "distance",
+          "displayOrder": 3,
+          "displayable": true
+         },
+         "endConditionValue": 4000.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 3,
+          "conditionTypeKey": "distance",
+          "displayOrder": 3,
+          "displayable": true
+         },
+         "endConditionValue": 3000.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 3.0303030303030303,
+         "targetValueTwo": 3.236245954692557
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 3,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 3,
+          "conditionTypeKey": "distance",
+          "displayOrder": 3,
+          "displayable": true
+         },
+         "endConditionValue": 2000.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 3.5714285714285716,
+         "targetValueTwo": 3.7037037037037037
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "Progression 9 km",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 4000,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "distance_meters": 3000,
+       "pace": [
+        "5:09",
+        "5:30"
+       ]
+      },
+      {
+       "type": "interval",
+       "distance_meters": 2000,
+       "pace": [
+        "4:30",
+        "4:40"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Run",
+      "amount": "4 km",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Run \u00b7 4 km \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "label": "Run",
+      "amount": "3 km",
+      "target": "5:09\u20135:30 /km",
+      "note": "",
+      "text": "Run \u00b7 3 km \u00b7 5:09\u20135:30 /km"
+     },
+     {
+      "depth": 0,
+      "label": "Run",
+      "amount": "2 km",
+      "target": "4:30\u20134:40 /km",
+      "note": "",
+      "text": "Run \u00b7 2 km \u00b7 4:30\u20134:40 /km"
+     }
+    ]
+   },
+   {
+    "key": "long_mp_finish",
+    "title": "Long run 21 km, last 5 km at marathon pace",
+    "editor": "long",
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Long run 21 km, last 5 km at marathon pace",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 16000,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "distance_meters": 5000,
+       "pace": [
+        "4:51",
+        "4:57"
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "Long run 21 km, last 5 km at marathon pace",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 16000,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "distance_meters": 5000,
+       "pace": [
+        "4:49",
+        "4:59"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "Long run 21 km, last 5 km at marathon pace",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 3,
+          "conditionTypeKey": "distance",
+          "displayOrder": 3,
+          "displayable": true
+         },
+         "endConditionValue": 16000.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 3,
+          "conditionTypeKey": "distance",
+          "displayOrder": 3,
+          "displayable": true
+         },
+         "endConditionValue": 5000.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 3.3444816053511706,
+         "targetValueTwo": 3.4602076124567476
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "Long run 21 km, last 5 km at marathon pace",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 16000,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "distance_meters": 5000,
+       "pace": [
+        "4:49",
+        "4:59"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Run",
+      "amount": "16 km",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Run \u00b7 16 km \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "label": "Run",
+      "amount": "5 km",
+      "target": "4:49\u20134:59 /km",
+      "note": "",
+      "text": "Run \u00b7 5 km \u00b7 4:49\u20134:59 /km"
+     }
+    ]
+   },
+   {
+    "key": "hill_reps",
+    "title": "8 \u00d7 60 s hills",
+    "editor": "hills",
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "8 \u00d7 60 s hills",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 8,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 60,
+         "open": true,
+         "note": "Uphill"
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 90
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "8 \u00d7 60 s hills",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 8,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 60,
+         "open": true,
+         "note": "Uphill"
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 90
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "8 \u00d7 60 s hills",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 1,
+          "stepTypeKey": "warmup",
+          "displayOrder": 1
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "RepeatGroupDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 6,
+          "stepTypeKey": "repeat",
+          "displayOrder": 6
+         },
+         "numberOfIterations": 8,
+         "workoutSteps": [
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 3,
+           "stepType": {
+            "stepTypeId": 3,
+            "stepTypeKey": "interval",
+            "displayOrder": 3
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 60.0,
+           "targetType": {
+            "workoutTargetTypeId": 1,
+            "workoutTargetTypeKey": "no.target",
+            "displayOrder": 1
+           },
+           "description": "Uphill"
+          },
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 4,
+           "stepType": {
+            "stepTypeId": 4,
+            "stepTypeKey": "recovery",
+            "displayOrder": 4
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 90.0,
+           "targetType": {
+            "workoutTargetTypeId": 1,
+            "workoutTargetTypeKey": "no.target",
+            "displayOrder": 1
+           }
+          }
+         ],
+         "endCondition": {
+          "conditionTypeId": 7,
+          "conditionTypeKey": "iterations",
+          "displayOrder": 7,
+          "displayable": false
+         },
+         "endConditionValue": 8.0,
+         "smartRepeat": false
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 5,
+         "stepType": {
+          "stepTypeId": 2,
+          "stepTypeKey": "cooldown",
+          "displayOrder": 2
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "8 \u00d7 60 s hills",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 8,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 60,
+         "open": true,
+         "note": "Uphill"
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 90
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Warm-up",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Warm-up \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "repeat": 8,
+      "text": "8 \u00d7"
+     },
+     {
+      "depth": 1,
+      "label": "Run",
+      "amount": "1 min",
+      "target": "by feel",
+      "note": "Uphill",
+      "text": "Run \u00b7 1 min \u00b7 by feel \u00b7 Uphill"
+     },
+     {
+      "depth": 1,
+      "label": "Recover",
+      "amount": "90 s",
+      "target": "jog",
+      "note": "",
+      "text": "Recover \u00b7 90 s \u00b7 jog"
+     },
+     {
+      "depth": 0,
+      "label": "Cool-down",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Cool-down \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     }
+    ]
+   },
+   {
+    "key": "fartlek",
+    "title": "Fartlek 6 \u00d7 2 min",
+    "editor": null,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Fartlek 6 \u00d7 2 min",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 6,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 120,
+         "open": true,
+         "note": "Hard"
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 60
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "Fartlek 6 \u00d7 2 min",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 6,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 120,
+         "open": true,
+         "note": "Hard"
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 60
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "Fartlek 6 \u00d7 2 min",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 1,
+          "stepTypeKey": "warmup",
+          "displayOrder": 1
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "RepeatGroupDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 6,
+          "stepTypeKey": "repeat",
+          "displayOrder": 6
+         },
+         "numberOfIterations": 6,
+         "workoutSteps": [
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 3,
+           "stepType": {
+            "stepTypeId": 3,
+            "stepTypeKey": "interval",
+            "displayOrder": 3
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 120.0,
+           "targetType": {
+            "workoutTargetTypeId": 1,
+            "workoutTargetTypeKey": "no.target",
+            "displayOrder": 1
+           },
+           "description": "Hard"
+          },
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 4,
+           "stepType": {
+            "stepTypeId": 4,
+            "stepTypeKey": "recovery",
+            "displayOrder": 4
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 60.0,
+           "targetType": {
+            "workoutTargetTypeId": 1,
+            "workoutTargetTypeKey": "no.target",
+            "displayOrder": 1
+           }
+          }
+         ],
+         "endCondition": {
+          "conditionTypeId": 7,
+          "conditionTypeKey": "iterations",
+          "displayOrder": 7,
+          "displayable": false
+         },
+         "endConditionValue": 6.0,
+         "smartRepeat": false
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 5,
+         "stepType": {
+          "stepTypeId": 2,
+          "stepTypeKey": "cooldown",
+          "displayOrder": 2
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "Fartlek 6 \u00d7 2 min",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 6,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 120,
+         "open": true,
+         "note": "Hard"
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 60
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Warm-up",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Warm-up \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "repeat": 6,
+      "text": "6 \u00d7"
+     },
+     {
+      "depth": 1,
+      "label": "Run",
+      "amount": "2 min",
+      "target": "by feel",
+      "note": "Hard",
+      "text": "Run \u00b7 2 min \u00b7 by feel \u00b7 Hard"
+     },
+     {
+      "depth": 1,
+      "label": "Recover",
+      "amount": "1 min",
+      "target": "jog",
+      "note": "",
+      "text": "Recover \u00b7 1 min \u00b7 jog"
+     },
+     {
+      "depth": 0,
+      "label": "Cool-down",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Cool-down \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     }
+    ]
+   },
+   {
+    "key": "pyramid",
+    "title": "Pyramid 400 to 1200 m",
+    "editor": null,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Pyramid 400 to 1200 m",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "distance_meters": 400,
+       "pace": [
+        "4:11",
+        "4:19"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 800,
+       "pace": [
+        "4:11",
+        "4:19"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 1200,
+       "pace": [
+        "4:11",
+        "4:19"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 800,
+       "pace": [
+        "4:11",
+        "4:19"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 400,
+       "pace": [
+        "4:11",
+        "4:19"
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "Pyramid 400 to 1200 m",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "distance_meters": 400,
+       "pace": [
+        "4:10",
+        "4:20"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 800,
+       "pace": [
+        "4:10",
+        "4:20"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 1200,
+       "pace": [
+        "4:10",
+        "4:20"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 800,
+       "pace": [
+        "4:10",
+        "4:20"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 400,
+       "pace": [
+        "4:10",
+        "4:20"
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "Pyramid 400 to 1200 m",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 1,
+          "stepTypeKey": "warmup",
+          "displayOrder": 1
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 3,
+          "conditionTypeKey": "distance",
+          "displayOrder": 3,
+          "displayable": true
+         },
+         "endConditionValue": 400.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 3.8461538461538463,
+         "targetValueTwo": 4.0
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 3,
+         "stepType": {
+          "stepTypeId": 4,
+          "stepTypeKey": "recovery",
+          "displayOrder": 4
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 90.0,
+         "targetType": {
+          "workoutTargetTypeId": 1,
+          "workoutTargetTypeKey": "no.target",
+          "displayOrder": 1
+         }
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 4,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 3,
+          "conditionTypeKey": "distance",
+          "displayOrder": 3,
+          "displayable": true
+         },
+         "endConditionValue": 800.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 3.8461538461538463,
+         "targetValueTwo": 4.0
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 5,
+         "stepType": {
+          "stepTypeId": 4,
+          "stepTypeKey": "recovery",
+          "displayOrder": 4
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 90.0,
+         "targetType": {
+          "workoutTargetTypeId": 1,
+          "workoutTargetTypeKey": "no.target",
+          "displayOrder": 1
+         }
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 6,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 3,
+          "conditionTypeKey": "distance",
+          "displayOrder": 3,
+          "displayable": true
+         },
+         "endConditionValue": 1200.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 3.8461538461538463,
+         "targetValueTwo": 4.0
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 7,
+         "stepType": {
+          "stepTypeId": 4,
+          "stepTypeKey": "recovery",
+          "displayOrder": 4
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 90.0,
+         "targetType": {
+          "workoutTargetTypeId": 1,
+          "workoutTargetTypeKey": "no.target",
+          "displayOrder": 1
+         }
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 8,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 3,
+          "conditionTypeKey": "distance",
+          "displayOrder": 3,
+          "displayable": true
+         },
+         "endConditionValue": 800.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 3.8461538461538463,
+         "targetValueTwo": 4.0
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 9,
+         "stepType": {
+          "stepTypeId": 4,
+          "stepTypeKey": "recovery",
+          "displayOrder": 4
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 90.0,
+         "targetType": {
+          "workoutTargetTypeId": 1,
+          "workoutTargetTypeKey": "no.target",
+          "displayOrder": 1
+         }
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 10,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 3,
+          "conditionTypeKey": "distance",
+          "displayOrder": 3,
+          "displayable": true
+         },
+         "endConditionValue": 400.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 3.8461538461538463,
+         "targetValueTwo": 4.0
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 11,
+         "stepType": {
+          "stepTypeId": 2,
+          "stepTypeKey": "cooldown",
+          "displayOrder": 2
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "Pyramid 400 to 1200 m",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "distance_meters": 400,
+       "pace": [
+        "4:10",
+        "4:20"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 800,
+       "pace": [
+        "4:10",
+        "4:20"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 1200,
+       "pace": [
+        "4:10",
+        "4:20"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 800,
+       "pace": [
+        "4:10",
+        "4:20"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 400,
+       "pace": [
+        "4:10",
+        "4:20"
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Warm-up",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Warm-up \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "label": "Run",
+      "amount": "400 m",
+      "target": "4:10\u20134:20 /km",
+      "note": "",
+      "text": "Run \u00b7 400 m \u00b7 4:10\u20134:20 /km"
+     },
+     {
+      "depth": 0,
+      "label": "Recover",
+      "amount": "90 s",
+      "target": "jog",
+      "note": "",
+      "text": "Recover \u00b7 90 s \u00b7 jog"
+     },
+     {
+      "depth": 0,
+      "label": "Run",
+      "amount": "800 m",
+      "target": "4:10\u20134:20 /km",
+      "note": "",
+      "text": "Run \u00b7 800 m \u00b7 4:10\u20134:20 /km"
+     },
+     {
+      "depth": 0,
+      "label": "Recover",
+      "amount": "90 s",
+      "target": "jog",
+      "note": "",
+      "text": "Recover \u00b7 90 s \u00b7 jog"
+     },
+     {
+      "depth": 0,
+      "label": "Run",
+      "amount": "1.2 km",
+      "target": "4:10\u20134:20 /km",
+      "note": "",
+      "text": "Run \u00b7 1.2 km \u00b7 4:10\u20134:20 /km"
+     },
+     {
+      "depth": 0,
+      "label": "Recover",
+      "amount": "90 s",
+      "target": "jog",
+      "note": "",
+      "text": "Recover \u00b7 90 s \u00b7 jog"
+     },
+     {
+      "depth": 0,
+      "label": "Run",
+      "amount": "800 m",
+      "target": "4:10\u20134:20 /km",
+      "note": "",
+      "text": "Run \u00b7 800 m \u00b7 4:10\u20134:20 /km"
+     },
+     {
+      "depth": 0,
+      "label": "Recover",
+      "amount": "90 s",
+      "target": "jog",
+      "note": "",
+      "text": "Recover \u00b7 90 s \u00b7 jog"
+     },
+     {
+      "depth": 0,
+      "label": "Run",
+      "amount": "400 m",
+      "target": "4:10\u20134:20 /km",
+      "note": "",
+      "text": "Run \u00b7 400 m \u00b7 4:10\u20134:20 /km"
+     },
+     {
+      "depth": 0,
+      "label": "Cool-down",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Cool-down \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     }
+    ]
+   },
+   {
+    "key": "400s_on_time",
+    "title": "10 \u00d7 400 m at rep pace",
+    "editor": "intervals",
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "10 \u00d7 400 m at rep pace",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 10,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 400,
+         "pace": [
+          "4:00",
+          "4:04"
+         ]
+        },
+        {
+         "type": "rest",
+         "duration_seconds": 60
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "10 \u00d7 400 m at rep pace",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 10,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 400,
+         "pace": [
+          "3:57",
+          "4:07"
+         ]
+        },
+        {
+         "type": "rest",
+         "duration_seconds": 60
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "10 \u00d7 400 m at rep pace",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 1,
+          "stepTypeKey": "warmup",
+          "displayOrder": 1
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "RepeatGroupDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 6,
+          "stepTypeKey": "repeat",
+          "displayOrder": 6
+         },
+         "numberOfIterations": 10,
+         "workoutSteps": [
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 3,
+           "stepType": {
+            "stepTypeId": 3,
+            "stepTypeKey": "interval",
+            "displayOrder": 3
+           },
+           "endCondition": {
+            "conditionTypeId": 3,
+            "conditionTypeKey": "distance",
+            "displayOrder": 3,
+            "displayable": true
+           },
+           "endConditionValue": 400.0,
+           "targetType": {
+            "workoutTargetTypeId": 6,
+            "workoutTargetTypeKey": "pace.zone",
+            "displayOrder": 6
+           },
+           "targetValueOne": 4.048582995951417,
+           "targetValueTwo": 4.219409282700422
+          },
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 4,
+           "stepType": {
+            "stepTypeId": 5,
+            "stepTypeKey": "rest",
+            "displayOrder": 5
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 60.0,
+           "targetType": {
+            "workoutTargetTypeId": 1,
+            "workoutTargetTypeKey": "no.target",
+            "displayOrder": 1
+           }
+          }
+         ],
+         "endCondition": {
+          "conditionTypeId": 7,
+          "conditionTypeKey": "iterations",
+          "displayOrder": 7,
+          "displayable": false
+         },
+         "endConditionValue": 10.0,
+         "smartRepeat": false
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 5,
+         "stepType": {
+          "stepTypeId": 2,
+          "stepTypeKey": "cooldown",
+          "displayOrder": 2
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "10 \u00d7 400 m at rep pace",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 10,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 400,
+         "pace": [
+          "3:57",
+          "4:07"
+         ]
+        },
+        {
+         "type": "rest",
+         "duration_seconds": 60
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Warm-up",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Warm-up \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "repeat": 10,
+      "text": "10 \u00d7"
+     },
+     {
+      "depth": 1,
+      "label": "Run",
+      "amount": "400 m",
+      "target": "3:57\u20134:07 /km",
+      "note": "",
+      "text": "Run \u00b7 400 m \u00b7 3:57\u20134:07 /km"
+     },
+     {
+      "depth": 1,
+      "label": "Stand",
+      "amount": "1 min",
+      "target": "",
+      "note": "",
+      "text": "Stand \u00b7 1 min"
+     },
+     {
+      "depth": 0,
+      "label": "Cool-down",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Cool-down \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     }
+    ]
+   },
+   {
+    "key": "cruise_intervals",
+    "title": "4 \u00d7 8 min at threshold",
+    "editor": "tempo",
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "4 \u00d7 8 min at threshold",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 4,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 480,
+         "pace": [
+          "4:32",
+          "4:37"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 60
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "4 \u00d7 8 min at threshold",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 4,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 480,
+         "pace": [
+          "4:30",
+          "4:40"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 60
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "4 \u00d7 8 min at threshold",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 1,
+          "stepTypeKey": "warmup",
+          "displayOrder": 1
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "RepeatGroupDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 6,
+          "stepTypeKey": "repeat",
+          "displayOrder": 6
+         },
+         "numberOfIterations": 4,
+         "workoutSteps": [
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 3,
+           "stepType": {
+            "stepTypeId": 3,
+            "stepTypeKey": "interval",
+            "displayOrder": 3
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 480.0,
+           "targetType": {
+            "workoutTargetTypeId": 6,
+            "workoutTargetTypeKey": "pace.zone",
+            "displayOrder": 6
+           },
+           "targetValueOne": 3.5714285714285716,
+           "targetValueTwo": 3.7037037037037037
+          },
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 4,
+           "stepType": {
+            "stepTypeId": 4,
+            "stepTypeKey": "recovery",
+            "displayOrder": 4
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 60.0,
+           "targetType": {
+            "workoutTargetTypeId": 1,
+            "workoutTargetTypeKey": "no.target",
+            "displayOrder": 1
+           }
+          }
+         ],
+         "endCondition": {
+          "conditionTypeId": 7,
+          "conditionTypeKey": "iterations",
+          "displayOrder": 7,
+          "displayable": false
+         },
+         "endConditionValue": 4.0,
+         "smartRepeat": false
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 5,
+         "stepType": {
+          "stepTypeId": 2,
+          "stepTypeKey": "cooldown",
+          "displayOrder": 2
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "4 \u00d7 8 min at threshold",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 4,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 480,
+         "pace": [
+          "4:30",
+          "4:40"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 60
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Warm-up",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Warm-up \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "repeat": 4,
+      "text": "4 \u00d7"
+     },
+     {
+      "depth": 1,
+      "label": "Run",
+      "amount": "8 min",
+      "target": "4:30\u20134:40 /km",
+      "note": "",
+      "text": "Run \u00b7 8 min \u00b7 4:30\u20134:40 /km"
+     },
+     {
+      "depth": 1,
+      "label": "Recover",
+      "amount": "1 min",
+      "target": "jog",
+      "note": "",
+      "text": "Recover \u00b7 1 min \u00b7 jog"
+     },
+     {
+      "depth": 0,
+      "label": "Cool-down",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Cool-down \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     }
+    ]
+   },
+   {
+    "key": "easy_hr_cap",
+    "title": "Easy 8 km",
+    "editor": "easy",
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Easy 8 km",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 8000,
+       "hr": {
+        "max": 140
+       }
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "Easy 8 km",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 8000,
+       "hr": {
+        "max": 140
+       }
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "Easy 8 km",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 3,
+          "conditionTypeKey": "distance",
+          "displayOrder": 3,
+          "displayable": true
+         },
+         "endConditionValue": 8000.0,
+         "targetType": {
+          "workoutTargetTypeId": 4,
+          "workoutTargetTypeKey": "heart.rate.zone",
+          "displayOrder": 4
+         },
+         "targetValueOne": 60.0,
+         "targetValueTwo": 140.0
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "Easy 8 km",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 8000,
+       "hr": {
+        "max": 140
+       }
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Run",
+      "amount": "8 km",
+      "target": "up to 140 bpm",
+      "note": "",
+      "text": "Run \u00b7 8 km \u00b7 up to 140 bpm"
+     }
+    ]
+   },
+   {
+    "key": "recovery_run",
+    "title": "Recovery 30 min",
+    "editor": "easy",
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Recovery 30 min",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "duration_seconds": 1800,
+       "pace": "6:10"
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "Recovery 30 min",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "duration_seconds": 1800,
+       "pace": [
+        "6:05",
+        "6:15"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "Recovery 30 min",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 1800.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6666666666666665,
+         "targetValueTwo": 2.73972602739726
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "Recovery 30 min",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "duration_seconds": 1800,
+       "pace": [
+        "6:05",
+        "6:15"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Run",
+      "amount": "30 min",
+      "target": "6:05\u20136:15 /km",
+      "note": "",
+      "text": "Run \u00b7 30 min \u00b7 6:05\u20136:15 /km"
+     }
+    ]
+   },
+   {
+    "key": "race_pace_blocks",
+    "title": "3 \u00d7 5 km at marathon pace",
+    "editor": null,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "3 \u00d7 5 km at marathon pace",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 3,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 5000,
+         "pace": [
+          "4:51",
+          "4:57"
+         ]
+        },
+        {
+         "type": "recovery",
+         "distance_meters": 1000,
+         "pace": [
+          "5:39",
+          "6:23"
+         ]
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "3 \u00d7 5 km at marathon pace",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 3,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 5000,
+         "pace": [
+          "4:49",
+          "4:59"
+         ]
+        },
+        {
+         "type": "recovery",
+         "distance_meters": 1000,
+         "pace": [
+          "5:39",
+          "6:23"
+         ]
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "3 \u00d7 5 km at marathon pace",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 1,
+          "stepTypeKey": "warmup",
+          "displayOrder": 1
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "RepeatGroupDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 6,
+          "stepTypeKey": "repeat",
+          "displayOrder": 6
+         },
+         "numberOfIterations": 3,
+         "workoutSteps": [
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 3,
+           "stepType": {
+            "stepTypeId": 3,
+            "stepTypeKey": "interval",
+            "displayOrder": 3
+           },
+           "endCondition": {
+            "conditionTypeId": 3,
+            "conditionTypeKey": "distance",
+            "displayOrder": 3,
+            "displayable": true
+           },
+           "endConditionValue": 5000.0,
+           "targetType": {
+            "workoutTargetTypeId": 6,
+            "workoutTargetTypeKey": "pace.zone",
+            "displayOrder": 6
+           },
+           "targetValueOne": 3.3444816053511706,
+           "targetValueTwo": 3.4602076124567476
+          },
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 4,
+           "stepType": {
+            "stepTypeId": 4,
+            "stepTypeKey": "recovery",
+            "displayOrder": 4
+           },
+           "endCondition": {
+            "conditionTypeId": 3,
+            "conditionTypeKey": "distance",
+            "displayOrder": 3,
+            "displayable": true
+           },
+           "endConditionValue": 1000.0,
+           "targetType": {
+            "workoutTargetTypeId": 6,
+            "workoutTargetTypeKey": "pace.zone",
+            "displayOrder": 6
+           },
+           "targetValueOne": 2.6109660574412534,
+           "targetValueTwo": 2.949852507374631
+          }
+         ],
+         "endCondition": {
+          "conditionTypeId": 7,
+          "conditionTypeKey": "iterations",
+          "displayOrder": 7,
+          "displayable": false
+         },
+         "endConditionValue": 3.0,
+         "smartRepeat": false
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 5,
+         "stepType": {
+          "stepTypeId": 2,
+          "stepTypeKey": "cooldown",
+          "displayOrder": 2
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "3 \u00d7 5 km at marathon pace",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 3,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 5000,
+         "pace": [
+          "4:49",
+          "4:59"
+         ]
+        },
+        {
+         "type": "recovery",
+         "distance_meters": 1000,
+         "pace": [
+          "5:39",
+          "6:23"
+         ]
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Warm-up",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Warm-up \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "repeat": 3,
+      "text": "3 \u00d7"
+     },
+     {
+      "depth": 1,
+      "label": "Run",
+      "amount": "5 km",
+      "target": "4:49\u20134:59 /km",
+      "note": "",
+      "text": "Run \u00b7 5 km \u00b7 4:49\u20134:59 /km"
+     },
+     {
+      "depth": 1,
+      "label": "Recover",
+      "amount": "1 km",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Recover \u00b7 1 km \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "label": "Cool-down",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Cool-down \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     }
+    ]
+   },
+   {
+    "key": "continuous_tempo",
+    "title": "20 min at threshold",
+    "editor": "tempo",
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "20 min at threshold",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 1,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 1200,
+         "pace": [
+          "4:32",
+          "4:37"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 120
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "20 min at threshold",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "duration_seconds": 1200,
+       "pace": [
+        "4:30",
+        "4:40"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 120
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "20 min at threshold",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 1,
+          "stepTypeKey": "warmup",
+          "displayOrder": 1
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 3,
+          "stepTypeKey": "interval",
+          "displayOrder": 3
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 1200.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 3.5714285714285716,
+         "targetValueTwo": 3.7037037037037037
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 3,
+         "stepType": {
+          "stepTypeId": 4,
+          "stepTypeKey": "recovery",
+          "displayOrder": 4
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 120.0,
+         "targetType": {
+          "workoutTargetTypeId": 1,
+          "workoutTargetTypeKey": "no.target",
+          "displayOrder": 1
+         }
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 4,
+         "stepType": {
+          "stepTypeId": 2,
+          "stepTypeKey": "cooldown",
+          "displayOrder": 2
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "20 min at threshold",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "duration_seconds": 1200,
+       "pace": [
+        "4:30",
+        "4:40"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 120
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Warm-up",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Warm-up \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "label": "Run",
+      "amount": "20 min",
+      "target": "4:30\u20134:40 /km",
+      "note": "",
+      "text": "Run \u00b7 20 min \u00b7 4:30\u20134:40 /km"
+     },
+     {
+      "depth": 0,
+      "label": "Recover",
+      "amount": "2 min",
+      "target": "jog",
+      "note": "",
+      "text": "Recover \u00b7 2 min \u00b7 jog"
+     },
+     {
+      "depth": 0,
+      "label": "Cool-down",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Cool-down \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     }
+    ]
+   },
+   {
+    "key": "hr_intervals",
+    "title": "4 \u00d7 4 min by heart rate",
+    "editor": "intervals",
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "4 \u00d7 4 min by heart rate",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 4,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 240,
+         "hr": [
+          165,
+          175
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 180
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "4 \u00d7 4 min by heart rate",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 4,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 240,
+         "hr": [
+          165,
+          175
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 180
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "4 \u00d7 4 min by heart rate",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 1,
+          "stepTypeKey": "warmup",
+          "displayOrder": 1
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "RepeatGroupDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 6,
+          "stepTypeKey": "repeat",
+          "displayOrder": 6
+         },
+         "numberOfIterations": 4,
+         "workoutSteps": [
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 3,
+           "stepType": {
+            "stepTypeId": 3,
+            "stepTypeKey": "interval",
+            "displayOrder": 3
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 240.0,
+           "targetType": {
+            "workoutTargetTypeId": 4,
+            "workoutTargetTypeKey": "heart.rate.zone",
+            "displayOrder": 4
+           },
+           "targetValueOne": 165.0,
+           "targetValueTwo": 175.0
+          },
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 4,
+           "stepType": {
+            "stepTypeId": 4,
+            "stepTypeKey": "recovery",
+            "displayOrder": 4
+           },
+           "endCondition": {
+            "conditionTypeId": 2,
+            "conditionTypeKey": "time",
+            "displayOrder": 2,
+            "displayable": true
+           },
+           "endConditionValue": 180.0,
+           "targetType": {
+            "workoutTargetTypeId": 1,
+            "workoutTargetTypeKey": "no.target",
+            "displayOrder": 1
+           }
+          }
+         ],
+         "endCondition": {
+          "conditionTypeId": 7,
+          "conditionTypeKey": "iterations",
+          "displayOrder": 7,
+          "displayable": false
+         },
+         "endConditionValue": 4.0,
+         "smartRepeat": false
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 5,
+         "stepType": {
+          "stepTypeId": 2,
+          "stepTypeKey": "cooldown",
+          "displayOrder": 2
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "4 \u00d7 4 min by heart rate",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 4,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 240,
+         "hr": [
+          165,
+          175
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 180
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Warm-up",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Warm-up \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "repeat": 4,
+      "text": "4 \u00d7"
+     },
+     {
+      "depth": 1,
+      "label": "Run",
+      "amount": "4 min",
+      "target": "165\u2013175 bpm",
+      "note": "",
+      "text": "Run \u00b7 4 min \u00b7 165\u2013175 bpm"
+     },
+     {
+      "depth": 1,
+      "label": "Recover",
+      "amount": "3 min",
+      "target": "jog",
+      "note": "",
+      "text": "Recover \u00b7 3 min \u00b7 jog"
+     },
+     {
+      "depth": 0,
+      "label": "Cool-down",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Cool-down \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     }
+    ]
+   },
+   {
+    "key": "lap_button_recoveries",
+    "title": "6 \u00d7 200 m at rep pace",
+    "editor": null,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "6 \u00d7 200 m at rep pace",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 6,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 200,
+         "pace": [
+          "4:00",
+          "4:04"
+         ]
+        },
+        {
+         "type": "recovery",
+         "until_lap": true,
+         "note": "Walk"
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "received": {
+     "schema": "daash.workout.v1",
+     "name": "6 \u00d7 200 m at rep pace",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 6,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 200,
+         "pace": [
+          "3:57",
+          "4:07"
+         ]
+        },
+        {
+         "type": "recovery",
+         "until_lap": true,
+         "note": "Walk"
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "garmin": {
+     "workoutName": "6 \u00d7 200 m at rep pace",
+     "sportType": {
+      "sportTypeId": 1,
+      "sportTypeKey": "running",
+      "displayOrder": 1
+     },
+     "workoutSegments": [
+      {
+       "segmentOrder": 1,
+       "sportType": {
+        "sportTypeId": 1,
+        "sportTypeKey": "running",
+        "displayOrder": 1
+       },
+       "workoutSteps": [
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 1,
+         "stepType": {
+          "stepTypeId": 1,
+          "stepTypeKey": "warmup",
+          "displayOrder": 1
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        },
+        {
+         "type": "RepeatGroupDTO",
+         "stepOrder": 2,
+         "stepType": {
+          "stepTypeId": 6,
+          "stepTypeKey": "repeat",
+          "displayOrder": 6
+         },
+         "numberOfIterations": 6,
+         "workoutSteps": [
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 3,
+           "stepType": {
+            "stepTypeId": 3,
+            "stepTypeKey": "interval",
+            "displayOrder": 3
+           },
+           "endCondition": {
+            "conditionTypeId": 3,
+            "conditionTypeKey": "distance",
+            "displayOrder": 3,
+            "displayable": true
+           },
+           "endConditionValue": 200.0,
+           "targetType": {
+            "workoutTargetTypeId": 6,
+            "workoutTargetTypeKey": "pace.zone",
+            "displayOrder": 6
+           },
+           "targetValueOne": 4.048582995951417,
+           "targetValueTwo": 4.219409282700422
+          },
+          {
+           "type": "ExecutableStepDTO",
+           "stepOrder": 4,
+           "stepType": {
+            "stepTypeId": 4,
+            "stepTypeKey": "recovery",
+            "displayOrder": 4
+           },
+           "endCondition": {
+            "conditionTypeId": 1,
+            "conditionTypeKey": "lap.button",
+            "displayOrder": 1,
+            "displayable": true
+           },
+           "targetType": {
+            "workoutTargetTypeId": 1,
+            "workoutTargetTypeKey": "no.target",
+            "displayOrder": 1
+           },
+           "description": "Walk"
+          }
+         ],
+         "endCondition": {
+          "conditionTypeId": 7,
+          "conditionTypeKey": "iterations",
+          "displayOrder": 7,
+          "displayable": false
+         },
+         "endConditionValue": 6.0,
+         "smartRepeat": false
+        },
+        {
+         "type": "ExecutableStepDTO",
+         "stepOrder": 5,
+         "stepType": {
+          "stepTypeId": 2,
+          "stepTypeKey": "cooldown",
+          "displayOrder": 2
+         },
+         "endCondition": {
+          "conditionTypeId": 2,
+          "conditionTypeKey": "time",
+          "displayOrder": 2,
+          "displayable": true
+         },
+         "endConditionValue": 600.0,
+         "targetType": {
+          "workoutTargetTypeId": 6,
+          "workoutTargetTypeKey": "pace.zone",
+          "displayOrder": 6
+         },
+         "targetValueOne": 2.6109660574412534,
+         "targetValueTwo": 2.949852507374631
+        }
+       ]
+      }
+     ]
+    },
+    "back": {
+     "schema": "daash.workout.v1",
+     "name": "6 \u00d7 200 m at rep pace",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 6,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 200,
+         "pace": [
+          "3:57",
+          "4:07"
+         ]
+        },
+        {
+         "type": "recovery",
+         "until_lap": true,
+         "note": "Walk"
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "lines": [
+     {
+      "depth": 0,
+      "label": "Warm-up",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Warm-up \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     },
+     {
+      "depth": 0,
+      "repeat": 6,
+      "text": "6 \u00d7"
+     },
+     {
+      "depth": 1,
+      "label": "Run",
+      "amount": "200 m",
+      "target": "3:57\u20134:07 /km",
+      "note": "",
+      "text": "Run \u00b7 200 m \u00b7 3:57\u20134:07 /km"
+     },
+     {
+      "depth": 1,
+      "label": "Recover",
+      "amount": "until lap",
+      "target": "walk",
+      "note": "",
+      "text": "Recover \u00b7 until lap \u00b7 walk"
+     },
+     {
+      "depth": 0,
+      "label": "Cool-down",
+      "amount": "10 min",
+      "target": "5:39\u20136:23 /km",
+      "note": "",
+      "text": "Cool-down \u00b7 10 min \u00b7 5:39\u20136:23 /km"
+     }
+    ]
+   }
+  ],
+  "validation": [
+   {
+    "key": "rep_3_no_pace",
+    "strict": true,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Pyramid",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "distance_meters": 400,
+       "pace": [
+        "4:11",
+        "4:19"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 800,
+       "pace": [
+        "4:11",
+        "4:19"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 1200
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 800,
+       "pace": [
+        "4:11",
+        "4:19"
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 400,
+       "pace": [
+        "4:11",
+        "4:19"
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       5
+      ],
+      "code": "no_target",
+      "field": "target",
+      "step": "rep 3",
+      "message": "Set a pace for rep 3."
+     }
+    ]
+   },
+   {
+    "key": "no_end",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Reps",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 4,
+       "steps": [
+        {
+         "type": "interval",
+         "pace": [
+          "4:32",
+          "4:37"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 90
+        }
+       ]
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       1,
+       0
+      ],
+      "code": "no_end",
+      "field": "length",
+      "step": "the reps",
+      "message": "Set a length for the reps."
+     }
+    ]
+   },
+   {
+    "key": "both_ends",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Reps",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 1000,
+       "duration_seconds": 300,
+       "pace": [
+        "4:32",
+        "4:37"
+       ]
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       0
+      ],
+      "code": "two_ends",
+      "field": "length",
+      "step": "the run",
+      "message": "Give the run a time or a distance, not both."
+     }
+    ]
+   },
+   {
+    "key": "zero_duration",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Reps",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 4,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 400,
+         "pace": [
+          "4:11",
+          "4:19"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 0
+        }
+       ]
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       1,
+       1
+      ],
+      "code": "no_end",
+      "field": "length",
+      "step": "the recovery after the reps",
+      "message": "Set a length for the recovery after the reps."
+     }
+    ]
+   },
+   {
+    "key": "unreadable_pace",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Reps",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "repeat",
+       "times": 3,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 1000,
+         "pace": "fast"
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 90
+        }
+       ]
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       0,
+       0
+      ],
+      "code": "bad_pace",
+      "field": "target",
+      "step": "the reps",
+      "message": "The reps' pace isn't readable. Use min:sec per km, like 4:05."
+     }
+    ]
+   },
+   {
+    "key": "pace_too_fast",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Reps",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 400,
+       "pace": "1:00"
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       0
+      ],
+      "code": "bad_pace",
+      "field": "target",
+      "step": "the run",
+      "message": "The run's pace is outside 1:30 to 30:00 per km."
+     }
+    ]
+   },
+   {
+    "key": "hr_out_of_range",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Easy",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 8000,
+       "hr": [
+        40,
+        300
+       ]
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       0
+      ],
+      "code": "bad_hr",
+      "field": "target",
+      "step": "the run",
+      "message": "The run's heart rate isn't readable. Use two numbers between 60 and 230, like 150 to 165."
+     }
+    ]
+   },
+   {
+    "key": "hr_not_set",
+    "strict": true,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Reps",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "repeat",
+       "times": 4,
+       "steps": [
+        {
+         "type": "interval",
+         "duration_seconds": 240,
+         "hr": null
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 180
+        }
+       ]
+      },
+      {
+       "type": "cooldown",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       1,
+       0
+      ],
+      "code": "no_target",
+      "field": "target",
+      "step": "the reps",
+      "message": "Set a heart rate for the reps."
+     }
+    ]
+   },
+   {
+    "key": "hr_range_flat",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Reps",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 1000,
+       "pace": null,
+       "hr": [
+        150,
+        150
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       0
+      ],
+      "code": "hr_range",
+      "field": "target",
+      "step": "the run",
+      "message": "Make the heart rate range for the run wider."
+     }
+    ]
+   },
+   {
+    "key": "pace_and_hr",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Reps",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 1000,
+       "pace": [
+        "4:32",
+        "4:37"
+       ],
+       "hr": [
+        150,
+        160
+       ]
+      },
+      {
+       "type": "recovery",
+       "duration_seconds": 90
+      },
+      {
+       "type": "interval",
+       "distance_meters": 1000,
+       "pace": [
+        "4:32",
+        "4:37"
+       ]
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       0
+      ],
+      "code": "two_targets",
+      "field": "target",
+      "step": "rep 1",
+      "message": "Rep 1 has a pace and a heart rate. Keep one."
+     }
+    ]
+   },
+   {
+    "key": "nested_repeat",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Sets",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "repeat",
+       "times": 2,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 400,
+         "pace": [
+          "4:11",
+          "4:19"
+         ]
+        },
+        {
+         "type": "repeat",
+         "times": 2,
+         "steps": [
+          {
+           "type": "interval",
+           "distance_meters": 200,
+           "pace": [
+            "4:11",
+            "4:19"
+           ]
+          },
+          {
+           "type": "recovery",
+           "duration_seconds": 30
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       0,
+       1
+      ],
+      "code": "nested",
+      "field": null,
+      "step": "the repeat",
+      "message": "Daash can't send repeats inside repeats yet."
+     }
+    ]
+   },
+   {
+    "key": "empty_repeat",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Reps",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "repeat",
+       "times": 4,
+       "steps": []
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       0
+      ],
+      "code": "empty",
+      "field": null,
+      "step": "the repeat",
+      "message": "Add a step to the repeat."
+     }
+    ]
+   },
+   {
+    "key": "repeat_of_none",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Reps",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "repeat",
+       "times": 0,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 1000,
+         "pace": [
+          "4:32",
+          "4:37"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 60
+        }
+       ]
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       0
+      ],
+      "code": "bad_times",
+      "field": "reps",
+      "step": "the repeat",
+      "message": "Set the repeats to 1 or more."
+     }
+    ]
+   },
+   {
+    "key": "unknown_type",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Mixed",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "skip",
+       "duration_seconds": 60
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       1
+      ],
+      "code": "bad_type",
+      "field": "type",
+      "step": "step 2",
+      "message": "Step 2 isn't a kind Daash knows. Use warm-up, run, recovery, rest, cool-down or repeat."
+     }
+    ]
+   },
+   {
+    "key": "no_steps",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Empty",
+     "sport": "running",
+     "steps": []
+    },
+    "problems": [
+     {
+      "path": [],
+      "code": "empty",
+      "field": null,
+      "step": "",
+      "message": "Add at least one step."
+     }
+    ]
+   },
+   {
+    "key": "no_name",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "  ",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 1000,
+       "pace": [
+        "4:32",
+        "4:37"
+       ]
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [],
+      "code": "no_name",
+      "field": "name",
+      "step": "",
+      "message": "Give the workout a name."
+     }
+    ]
+   },
+   {
+    "key": "not_running",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Ride",
+     "sport": "cycling",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 1000,
+       "pace": [
+        "4:32",
+        "4:37"
+       ]
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [],
+      "code": "sport",
+      "field": null,
+      "step": "",
+      "message": "Only running workouts go to the watch from the app for now."
+     }
+    ]
+   },
+   {
+    "key": "wrong_schema",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v0",
+     "name": "Old",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 1000,
+       "pace": [
+        "4:32",
+        "4:37"
+       ]
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [],
+      "code": "not_workout",
+      "field": null,
+      "step": "",
+      "message": "That workout isn't one Daash can send."
+     }
+    ]
+   },
+   {
+    "key": "warmup_no_target",
+    "strict": true,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Reps",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "warmup",
+       "duration_seconds": 600
+      },
+      {
+       "type": "repeat",
+       "times": 5,
+       "steps": [
+        {
+         "type": "interval",
+         "distance_meters": 1000,
+         "pace": [
+          "4:32",
+          "4:37"
+         ]
+        },
+        {
+         "type": "recovery",
+         "duration_seconds": 120
+        }
+       ]
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       0
+      ],
+      "code": "no_target",
+      "field": "target",
+      "step": "the warm-up",
+      "message": "Set a pace for the warm-up."
+     }
+    ]
+   },
+   {
+    "key": "easy_no_target",
+    "strict": false,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Easy 8 km",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 8000
+      }
+     ]
+    },
+    "problems": []
+   },
+   {
+    "key": "easy_no_target_strict",
+    "strict": true,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Easy 8 km",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 8000
+      }
+     ]
+    },
+    "problems": [
+     {
+      "path": [
+       0
+      ],
+      "code": "no_target",
+      "field": "target",
+      "step": "the run",
+      "message": "Set a pace for the run."
+     }
+    ]
+   },
+   {
+    "key": "easy_by_feel_strict",
+    "strict": true,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Easy 8 km",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 8000,
+       "open": true
+      }
+     ]
+    },
+    "problems": []
+   },
+   {
+    "key": "zone_strict",
+    "strict": true,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Tempo",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "duration_seconds": 1200,
+       "hr": "z4"
+      }
+     ]
+    },
+    "problems": []
+   }
+  ],
+  "validationNamed": [
+   {
+    "key": "finish_no_hr",
+    "strict": true,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Long run",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 16000,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "distance_meters": 4000,
+       "hr": null
+      }
+     ]
+    },
+    "names": [
+     {
+      "path": [
+       1
+      ],
+      "name": "the faster finish"
+     }
+    ],
+    "problems": [
+     {
+      "path": [
+       1
+      ],
+      "code": "no_target",
+      "field": "target",
+      "step": "the faster finish",
+      "message": "Set a heart rate for the faster finish."
+     }
+    ]
+   },
+   {
+    "key": "finish_no_length",
+    "strict": true,
+    "workout": {
+     "schema": "daash.workout.v1",
+     "name": "Long run",
+     "sport": "running",
+     "steps": [
+      {
+       "type": "interval",
+       "distance_meters": 16000,
+       "pace": [
+        "5:39",
+        "6:23"
+       ]
+      },
+      {
+       "type": "interval",
+       "pace": [
+        "4:51",
+        "4:57"
+       ]
+      }
+     ]
+    },
+    "names": [
+     {
+      "path": [
+       1
+      ],
+      "name": "the faster finish"
+     }
+    ],
+    "problems": [
+     {
+      "path": [
+       1
+      ],
+      "code": "no_end",
+      "field": "length",
+      "step": "the faster finish",
+      "message": "Set a length for the faster finish."
+     }
+    ]
+   }
+  ],
+  "paceBounds": [
+   {
+    "pace": "4:05",
+    "bounds": [
+     240,
+     250
+    ]
+   },
+   {
+    "pace": 245,
+    "bounds": [
+     240,
+     250
+    ]
+   },
+   {
+    "pace": [
+     "4:32",
+     "4:37"
+    ],
+    "bounds": [
+     270,
+     280
+    ]
+   },
+   {
+    "pace": [
+     "4:37",
+     "4:32"
+    ],
+    "bounds": [
+     270,
+     280
+    ]
+   },
+   {
+    "pace": [
+     "4:00",
+     "4:10"
+    ],
+    "bounds": [
+     240,
+     250
+    ]
+   },
+   {
+    "pace": [
+     "4:00",
+     "4:09"
+    ],
+    "bounds": [
+     240,
+     250
+    ]
+   },
+   {
+    "pace": [
+     "4:11",
+     "4:19"
+    ],
+    "bounds": [
+     250,
+     260
+    ]
+   },
+   {
+    "pace": [
+     "4:00",
+     "4:04"
+    ],
+    "bounds": [
+     237,
+     247
+    ]
+   },
+   {
+    "pace": [
+     "5:39",
+     "6:23"
+    ],
+    "bounds": [
+     339,
+     383
+    ]
+   },
+   {
+    "pace": [
+     "4:51",
+     "4:57"
+    ],
+    "bounds": [
+     289,
+     299
+    ]
+   },
+   {
+    "pace": [
+     "4:30",
+     "4:31"
+    ],
+    "bounds": [
+     266,
+     276
+    ]
+   },
+   {
+    "pace": [
+     "4:31",
+     "4:32"
+    ],
+    "bounds": [
+     267,
+     277
+    ]
+   },
+   {
+    "pace": "6:10",
+    "bounds": [
+     365,
+     375
+    ]
+   },
+   {
+    "pace": [
+     "3:59",
+     "4:04"
+    ],
+    "bounds": [
+     237,
+     247
+    ]
+   },
+   {
+    "pace": [
+     "9:55",
+     "10:02"
+    ],
+    "bounds": [
+     594,
+     604
+    ]
+   },
+   {
+    "pace": 274.5,
+    "bounds": [
+     270,
+     280
+    ]
+   },
+   {
+    "pace": [
+     272.4,
+     276.5
+    ],
+    "bounds": [
+     269,
+     279
+    ]
+   }
+  ]
+ }
+}

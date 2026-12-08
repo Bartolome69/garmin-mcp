@@ -99,6 +99,11 @@ jobs:
       - name: Plan builder
         run: python tests/plan_builder_test.py
 
+      # The plan frame: one table of weeks (numbers, phases, peak, race week and day) that the
+      # Week tab, Block, Today, Trends and the Coach all read, so they cannot disagree.
+      - name: Plan model
+        run: python tests/plan_model_test.py
+
       # The checker that reads every plan, and the rest of the app's helpers.
       - name: Plan checks and app helpers
         run: |
@@ -118,6 +123,9 @@ jobs:
           python tests/tools_v2_test.py
           python tests/providers_test.py
           python tests/chat_pilot_test.py
+          python tests/coach_review_test.py
+          python scripts/coach_review_eval.py --check
+          python tests/extended_test.py
 
       # Garmin's official API: the sign-in, what Garmin pushes, and workouts
       # in the Training API's shape, against a stubbed Garmin.
@@ -141,6 +149,58 @@ jobs:
         run: |
           pip install --only-binary :all: time-machine==2.16.0
           python tests/app_test.py
+          # Dec 7: from week 5 of a plan the Block chart drew the first weeks empty. Run here because
+          # it needs the same clock library; its athlete is the marketing screenshots' one.
+          python tests/plan_block_early_weeks_test.py
+          python tests/support_test.py
+
+      # The welcome series (garmin_mcp/welcome.py): each email goes to the right people at the
+      # right time, once, and nothing goes with the flag off or in a dry run.
+      - name: Welcome series
+        run: python tests/welcome_test.py
+
+      # A person's language and the Korean Daash writes for them (garmin_mcp/language.py): stored,
+      # chosen or from the address; Hangul never cut; Korean plan names, notes and welcome emails; English unchanged.
+      - name: User languages
+        run: python tests/user_language_test.py
+
+      # A calendar entry left pointing at a deleted workout (Garmin answers 404 for it) must not fail
+      # the whole plan read behind Today and Plan; a connection failure on the same lookup still does.
+      - name: Plan with a deleted workout
+        run: python tests/plan_missing_workout_test.py
+
+      # Dec 6: a plan of gym days and Pilates is created and comes back as the plan card, in time not km;
+      # the chat is told Daash has an app and where; the health line; plan_card_returned and app_link_shown.
+      - name: Non-running plans, the app in a chat, the health line
+        run: python tests/plan_nonrunning_test.py
+
+      # BAR-110: a gym hour is saved as that sport, non-running adds no planned miles,
+      # and a lap-button hill session marks the week's mileage incomplete.
+      - name: Strength sessions and planned miles
+        run: python tests/bar110_test.py
+
+      # The sign-in pages in Korean (garmin_mcp/i18n.py): which language a request gets, every
+      # sentence has a Korean version with the same links, none left in English, English unchanged.
+      - name: Sign-in languages
+        run: python tests/signin_lang_test.py
+
+      # The run screen's analysis, one run at a time, against five synthetic
+      # worlds (tests/fixtures/run_detail): the rep insights, "compared with last
+      # time", the missing-data cases, miles and the Coach on and off. The phone
+      # app reads the answers through a generated file; this fails when it drifts.
+      - name: Run analysis
+        run: |
+          python tests/race_result_test.py
+          python tests/run_detail_test.py
+          python scripts/run_detail_fixtures.py --check
+
+      # The phone app's API (/app/api/v1/*) against the demo account, its
+      # sign-in back to its own scheme, and the engines its numbers come from.
+      - name: Native app
+        run: |
+          python tests/domain_test.py
+          python scripts/domain_fixtures.py --check
+          python tests/native_api_test.py
 
       # The plan card and the share page drawn in a real browser, the way a
       # chat draws them: a progress answer, an opened run's laps, sharing a run.
@@ -161,10 +221,18 @@ jobs:
           node tests/app_not100_test.js
           node tests/app_run_extra_test.js
           node tests/app_run_strides_test.js
+          node tests/app_run_detail_test.js
+          node tests/app_race_test.js
           node tests/app_getplan_test.js
           node tests/app_match_test.js
           node tests/app_pwa_test.js
           node tests/app_chat_test.js
+          node tests/app_miles_test.js
+          node tests/app_signin_test.js
+          node tests/app_share_test.js
+          # Dec 7: the share icon on a Plan row (real server, the marketing athlete; needs time-machine, installed above).
+          node tests/app_plan_share_test.js
+          node tests/app_support_test.js
 
   # The real Garmin checks on the new code, run while the tests run: neither
   # needs the other, and together they were half of every deploy's wait.
@@ -352,6 +420,24 @@ jobs:
           case "$issuer" in
             "$public"|"$public/") echo "    ok: issuer is $issuer" ;;
             *) echo "    FAIL: issuer is '$issuer', expected $public"; exit 1 ;;
+          esac
+
+          # Where a client looks first when someone pastes .../mcp (RFC 9728).
+          # It must name /mcp itself and point at our sign-in server; the root
+          # address is what older clients still read, so it must keep answering.
+          echo "--- $public/.well-known/oauth-protected-resource/mcp"
+          meta="$(curl -fsS --max-time 20 "$public/.well-known/oauth-protected-resource/mcp" \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("resource",""), (d.get("authorization_servers") or [""])[0])')"
+          case "$meta" in
+            "$public/mcp $public/") echo "    ok: resource and sign-in server are $meta" ;;
+            *) echo "    FAIL: got '$meta', expected '$public/mcp $public/'"; exit 1 ;;
+          esac
+          echo "--- $public/.well-known/oauth-protected-resource"
+          root="$(curl -fsS --max-time 20 "$public/.well-known/oauth-protected-resource" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin).get("resource",""))')"
+          case "$root" in
+            "$public"*) echo "    ok: resource is $root" ;;
+            *) echo "    FAIL: resource is '$root', expected it under $public"; exit 1 ;;
           esac
 
       # And once more with what is now live, the whole image this time.

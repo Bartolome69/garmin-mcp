@@ -1,0 +1,18 @@
+# Coach · offline · ios
+# /coach
+
+## dark · 100% · Coach on | dark · 200% · Coach on
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Coach"
+button "New conversation"
+button "Conversation options"
+text "Offline · the coach needs a connection. Your plan and runs still work."
+button "Try again"
+text "Ask about your plan, your runs or how today looks. The coach reads the same numbers as the rest of Daash and proposes changes you can review."
+text "Daash doesn't give medical advice. If you're unwell or hurt, check with a doctor or physio."
+textfield "Message the coach"
+button "Send" [disabled]

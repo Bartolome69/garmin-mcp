@@ -1,0 +1,13 @@
+# Request a device · android
+# /you/request
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0 (behind the sheet: 0 on 1 screen)
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Request a device"
+text "Which watch or app should Daash connect to?"
+textfield "Watch or app"
+button "Send request" [disabled]

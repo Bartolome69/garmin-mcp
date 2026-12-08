@@ -50,8 +50,9 @@ from .formatting import (
 )
 from . import analytics, conditions, crews, easy_check, strength, cycling, official, official_data, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
 from . import garmin_cache
+from . import plan_builder
 from . import matching
-from . import day_ranges, tools_v2
+from . import clock, coach_memory, day_ranges, support, tools_v2, units
 from . import gate as gate_mod
 from . import session as session_mod
 from .session import GarminError, GarminNotFound, mask_email, session
@@ -62,8 +63,12 @@ from .workouts import (
     SPORTS,
     WorkoutError,
     build_strength_workout,
+    build_timed_steps,
     build_workout,
+    canonical_sport,
+    drop_run_targets,
     find_exercises as search_exercises,
+    is_session_sport,
     uses_ftp,
 )
 
@@ -118,8 +123,46 @@ _INSTRUCTIONS = (
     "'yesterday', or a signed day offset such as '-7'. If a tool returns an "
     "'error' key, show it to the user rather than retrying blindly. Answers "
     "carry credit, Garmin's required attribution: name it once when you show their "
-    "figures or advice drawn from them (\"from your Garmin Forerunner 265\")."
+    "figures or advice drawn from them (\"from your Garmin Forerunner 265\"). "
+    "Reply in the language the user writes in, and write the workout names and "
+    "step notes you create in that language too, in its own script."
 )
+
+
+# Dec 6, from a live test in ChatGPT: the chat knew of no app, a plan with gym days and Pilates
+# came back as text with no card, and a plan for someone with sciatica who was breastfeeding
+# opened with no word of caution. Said to every account, on either route.
+APP_ADDRESS = "https://daash.run/app"
+APP_INSTALL = (
+    "on an iPhone open it in Safari, tap Share, then Add to Home Screen; on Android open it in Chrome, "
+    "tap the menu, then Add to Home screen (or Install app)"
+)
+_APP_GUIDE = (
+    " Daash has its own app: a web app at " + APP_ADDRESS + " with Today, Plan, Coach and each run in "
+    "detail, which installs to the home screen (" + APP_INSTALL + "). Native iPhone and Android apps are "
+    "coming. Asked whether Daash has an app, say yes, give that address and how to add it to the home "
+    "screen; get_connection_status answers with a link that opens it signed in. When an answer carries a "
+    "link into the app (app.url, app_url), give that one, not daash.run."
+    " Daash is free. Asked how to support, pay for or back it, call get_connection_status and give the "
+    "two links in support_daash. When an answer carries support.say, do what support.note says."
+)
+_PLAN_GUIDE = (
+    " A plan need not be running. Strength, Pilates, yoga, mobility, cardio and HIIT sessions go in "
+    "create_plan too (exercises for strength; a sport and minutes for the rest), and it answers with the "
+    "same plan card. Asked for a plan of any kind, agree it with the user, then call create_plan so they "
+    "get the card: never leave a plan as text alone. If create_plan answers with an error, fix what it "
+    "names and call it again."
+    " A single gym, Pilates, yoga, mobility, cardio or HIIT session is create_workout with that sport "
+    "(strength for a gym session) and duration_seconds, saved as that sport rather than a run."
+)
+_HEALTH_GUIDE = (
+    " If the user mentions an injury, pain, sciatica, a back problem, pregnancy, being postpartum or "
+    "breastfeeding, a medical condition or medication: still help, gently. Open with one short line "
+    "suggesting they check with a GP or physio before starting, keep the plan conservative (low "
+    "intensity and load, slow progression, nothing that provokes symptoms), and say to stop and get it "
+    "checked if pain gets worse. Never diagnose."
+)
+_INSTRUCTIONS += _APP_GUIDE + _PLAN_GUIDE + _HEALTH_GUIDE
 
 
 # For someone who signed up through Garmin's own page, the account Daash reads
@@ -129,6 +172,38 @@ OFFICIAL_MISSING = {
     "get_fitness", "get_fitness_trends", "get_recovery_trends",
     "get_heart_rate", "get_profile", "get_shoes", "update_activity", "update_shoes",
 }
+# The grouped tools in extended_tools.py (Nov 30): offered only to an account with a
+# Garmin Connect session, the password route. Never to Garmin's official API alone,
+# and not on the address the app directories review. GARMIN_MCP_EXTENDED_TOOLS=off
+# takes them away from everyone.
+PASSWORD_ONLY = {
+    "get_health_metrics", "get_training_status", "get_performance", "get_body", "get_lifestyle",
+    "get_devices_gear", "garmin_query",
+}
+
+
+def extended_on() -> bool:
+    """Whether the grouped tools are offered to the account making this request."""
+    mode = os.environ.get("GARMIN_MCP_EXTENDED_TOOLS", "").strip().lower()
+    if mode == "off":
+        return False
+    if mode == "on":
+        return True
+    allowed = {i.strip() for i in os.environ.get("GARMIN_MCP_EXTENDED_USER_IDS", "").split(",") if i.strip()}
+    if not allowed:
+        return False
+    from . import analytics, official, store
+
+    token = official.current()
+    user = store.get_user(token) if token and token != "local" else None
+    if user is None:
+        return False
+    ids = {analytics.distinct_id(user.email_hash or token)}
+    if user.email_hash:
+        ids.add(user.email_hash)
+    return bool(ids & allowed)
+
+
 _OFFICIAL_INSTRUCTIONS = (
     "The user's own Garmin account, through Garmin's official API. Garmin sends "
     "training as the watch syncs, from the day the account connected Daash, so "
@@ -165,6 +240,7 @@ _OFFICIAL_INSTRUCTIONS = (
     "carry credit, Garmin's required attribution: name it once when you show their "
     "figures or advice drawn from them (\"from your Garmin Forerunner 265\")."
 )
+_OFFICIAL_INSTRUCTIONS += _APP_GUIDE + _PLAN_GUIDE + _HEALTH_GUIDE
 # Set per request by the hosted server: whether the person asking has only
 # Garmin's official API behind them.
 _ALONE: ContextVar[bool] = ContextVar("daash_official_alone", default=False)
@@ -220,7 +296,8 @@ def _meta_of(context: Any) -> dict[str, Any]:
         return dict(meta)
     return {**(getattr(meta, "model_extra", None) or {}), **{
         k: v for k, v in (getattr(meta, "__dict__", None) or {}).items() if not k.startswith("_")}}
-_NOT_ON_LISTED = {"get_session"}
+# What the coach knows and race targets (Dec 5) are new since the directories' review.
+_NOT_ON_LISTED = {"get_session", "get_coach_notes", "update_coach_notes", "set_race_target"} | PASSWORD_ONLY
 
 
 def use_listed(value: bool):
@@ -261,7 +338,9 @@ class _Server(MCPServer):
             for tool in tools
             if tool.name not in _REPLACED_BY_VIEWS and (on or tool.name not in _PREVIEW_ONLY)
             and (crew_on or tool.name not in CREW_TOOLS)
+            and (crew_on or tool.name not in NOTE_TOOLS)
             and not (alone and tool.name in OFFICIAL_MISSING)
+            and not ((alone or not extended_on()) and tool.name in PASSWORD_ONLY)
             and not (_LISTED.get() and tool.name in _NOT_ON_LISTED)
         ]
 
@@ -279,11 +358,14 @@ class _Server(MCPServer):
         else:
             call = lambda: super(_Server, self).call_tool(name, arguments, context)
         meta_token = _CALL_META.set(_meta_of(context))
+        zone_token = clock.use(await _user_zone())
         try:
             result = await call()
         finally:
+            clock.reset(zone_token)
             _CALL_META.reset(meta_token)
         result = _stamped(result)
+        result = await _with_units(result)
         try:
             await _refresh_tool_list(context, _listing())
         except Exception:  # noqa: BLE001 - the hint is extra; the answer must still arrive
@@ -340,6 +422,28 @@ def _stamped(result: Any) -> Any:
         return result
 
 
+async def _with_units(result: Any) -> Any:
+    """Any answer, for a Garmin set to miles, saying so (Nov 29).
+
+    Only the card tools said it, so an answer from get_activities or
+    get_daily_summary went to the model in km with nothing to say the person
+    reads miles: asked to convert, it mostly did, and km still leaked through
+    (Chris, on Claude and Gemini). Every answer with data says it now.
+    """
+    structured = getattr(result, "structured_content", None)
+    if not isinstance(structured, dict) or getattr(result, "is_error", False) or "error" in structured \
+            or structured.get("units"):
+        return result
+    try:
+        if not await _in_miles():
+            return result
+        return result.model_copy(update={"structured_content": {**structured, "units": "mi",
+                                                                 "units_note": MILES_NOTE}})
+    except Exception:  # noqa: BLE001 - the answer stands in km without it
+        log.debug("could not say the units", exc_info=True)
+        return result
+
+
 def _for_model(result: Any) -> Any:
     """The SDK's result with its text copy compact, and slimmed for a plan."""
     structured = getattr(result, "structured_content", None)
@@ -367,6 +471,12 @@ _REPLACED_BY_VIEWS = {"get_plan_chart"}
 CREW_TOOLS = {"join_crew", "get_crew", "update_crew", "leave_crew"}
 # They change what the crew sees, so they are not reads, though Garmin is untouched.
 CREW_WRITES = {"join_crew", "update_crew", "leave_crew"}
+
+# What the coach knows about the runner, and their race targets (Dec 5, coach_memory.py): the
+# hosted server's alone, like the crew tools (a person's lines live in its database), and the
+# same lines the in-app coach reads. They change what Daash keeps, not Garmin.
+NOTE_TOOLS = {"get_coach_notes", "update_coach_notes", "set_race_target"}
+NOTE_WRITES = {"update_coach_notes", "set_race_target"}
 
 # Tools only preview accounts are offered yet. None at the moment: everything
 # built so far is everyone's. The mechanism stays for the next new thing.
@@ -417,6 +527,8 @@ _DESCRIPTIONS = {
         "those the earlier answer goes stale. Don't call it for a "
         "specific question about a run, sleep, readiness, recovery, fitness or "
         "shoes.\n\n"
+        "A week with distance_incomplete leaves a lap-button run out of planned_km, "
+        "so that figure is not comparable with another week.\n\n"
         "Args:\n"
         "  label: The code of a plan made with create_plan, e.g. \"HM\". Omit "
         "it for the plan running now, or the calendar."
@@ -556,7 +668,11 @@ OFFICIAL_DESCRIPTIONS = {
     ),
     "create_workout": (
         "Create a new structured workout in the user's Garmin workout library. It never edits an "
-        "existing one. A workout reaches the watch once it is scheduled on a date.\n\n"
+        "existing one. A workout reaches the watch once it is scheduled on a date. "
+        "A gym, strength, Pilates, yoga, mobility, cardio or HIIT session uses this with that sport "
+        "and duration_seconds on each step (3600 is one hour). It is saved as that Garmin sport, "
+        "not a run, and it adds no distance to the weekly running total. A gym or weights session's "
+        "sport is strength.\n\n"
         "Args:\n"
         "  name: Shown in Garmin Connect and on the watch.\n"
         "  steps: Ordered steps, each with \"type\" (warmup, interval, recovery, rest, cooldown "
@@ -573,7 +689,9 @@ OFFICIAL_DESCRIPTIONS = {
         "\"steps\": [{\"type\": \"interval\", \"distance_meters\": 1000, \"pace\": \"4:05\"}, "
         "{\"type\": \"recovery\", \"duration_seconds\": 90}]}, "
         "{\"type\": \"cooldown\", \"duration_seconds\": 600}]\n"
-        "  sport: running (default), cycling, swimming, walking or hiking.\n"
+        "  sport: running (default), cycling, swimming, walking, hiking, strength, pilates, yoga, "
+        "mobility, cardio or hiit. strength, pilates, yoga, mobility, cardio and hiit are timed: "
+        "each step has duration_seconds or until_lap, and no distance_meters.\n"
         "  description: Optional note stored with the workout.\n"
         "  pool_length_meters: For a swim, 25 (default) or 50.\n\n"
         "A swim's steps are whole pool lengths (100, 200...), each with an optional \"stroke\": "
@@ -592,7 +710,8 @@ OFFICIAL_DESCRIPTIONS = {
         "  name: New name. Omit to keep the current one.\n"
         "  steps: New step list, in the same shape as when creating a workout, replacing the old "
         "one entirely. Omit to keep it.\n"
-        "  sport: Only with steps, and only to change the sport.\n"
+        "  sport: Only with steps, and only to change the sport. strength, pilates, yoga, mobility, "
+        "cardio or hiit saves it as that timed session.\n"
         "  description: New note. Omit to keep the current one.\n"
         "  pool_length_meters: For a swim, a new pool length. Omit to keep it."
     ),
@@ -656,7 +775,7 @@ OFFICIAL_DESCRIPTIONS = {
         "Garmin. The result is the new block drawn as an interactive plan card.\n\n"
         "Args:\n"
         "  goal: What the block is for, e.g. \"Half marathon, 1:40, 15 November\".\n"
-        "  sessions: One per session, any order, at most 150: \"date\" (YYYY-MM-DD, today to 30 "
+        "  sessions: One per session, any order, at most 170: \"date\" (YYYY-MM-DD, today to 30 "
         "weeks out), \"name\" (short, as on the watch: \"Long run 18k\"), \"steps\" (as for a "
         "single workout), and optional \"sport\" (running by default; \"cycling\", \"swimming\" "
         "or \"strength\" too, for a triathlon block or a runner's gym days), \"description\", "
@@ -682,7 +801,10 @@ OFFICIAL_DESCRIPTIONS = {
         "day either side of its date, or any day that week when started from its workout on the "
         "watch; a strength session counts when any strength activity is recorded in its week. "
         "The result also says where the user is: a block under way, about to start or just "
-        "done, a race ahead with nothing scheduled, regular running, or getting going.\n\n"
+        "done, a race ahead with nothing scheduled, regular running, or getting going. "
+        "A week with distance_incomplete leaves a lap-button run out of planned_km. That figure "
+        "is a lower bound, not the week's full mileage, and not a figure for a week-to-week "
+        "mileage comparison.\n\n"
         "Args:\n"
         "  label: The code of a plan Daash created, e.g. \"HM\". Omit it for the plan running "
         "now, or the calendar around this week."
@@ -760,6 +882,27 @@ OFFICIAL_DESCRIPTIONS = {
     "get_connection_status": (
         "Whether Daash is connected to the user's Garmin account through Garmin's official API, "
         "and whether Garmin allows it to write workouts. Never returns a token."
+    ),
+    "get_coach_notes": (
+        "What the Daash coach knows about the user: up to 12 short lines they agreed to keep, such "
+        "as goal times, paces they trust or days they can't run, each with its line number."
+    ),
+    "update_coach_notes": (
+        "Save, change or forget one line of what the Daash coach knows about the user, in their "
+        "words, one fact a line. Up to 12 lines of 140 characters.\n\n"
+        "Args:\n"
+        "  note: The line to save, or the new words for line.\n"
+        "  line: A line's number, to change or forget.\n"
+        "  forget: True to forget line."
+    ),
+    "set_race_target": (
+        "Set the user's own target time for a race in their training plan, a finish time or a range "
+        "(\"1:21 to 1:22\", \"sub 3:00\"); \"none\" clears it. Shown with the race wherever the plan "
+        "is read, in place of the plan's own target.\n\n"
+        "Args:\n"
+        "  race: The race's name as the plan lists it.\n"
+        "  target: The finish time or range.\n"
+        "  date: The race's date, YYYY-MM-DD, when two races share a name."
     ),
 }
 
@@ -869,7 +1012,7 @@ _TITLES = {"get_plan": "Training plan and progress"}
 # a workout's old steps, or everything a crew kept for the person.
 DESTRUCTIVE = {
     "delete_workout", "remove_plan", "unschedule_workout", "update_workout", "leave_crew", "update_crew",
-    "garmin_official",
+    "garmin_official", "update_coach_notes", "set_race_target",
 }
 # Tools that reach past the person's own account: update_crew can put the
 # crew's week on a page anyone with its link can open.
@@ -908,9 +1051,20 @@ _ANNOTATION_TITLES = {
     "remove_plan": "Remove training plan",
     "unschedule_workout": "Unschedule workout",
     "update_workout": "Update workout",
+    "get_health_metrics": "Get health metrics",
+    "get_training_status": "Get training status",
+    "get_performance": "Get performance",
+    "get_body": "Get weight and body composition",
+    "get_lifestyle": "Get steps, floors and intensity",
+    "get_devices_gear": "Get devices and gear",
+    "create_course": "Create course",
+    "garmin_query": "Read other Garmin data",
     "leave_crew": "Leave crew",
     "garmin_official": "Garmin official API (preview)",
     "check_plan": "Check training plan",
+    "get_coach_notes": "Get what the coach knows",
+    "update_coach_notes": "Update what the coach knows",
+    "set_race_target": "Set race target",
 }
 
 
@@ -920,7 +1074,7 @@ def _annotations(name: str) -> ToolAnnotations:
     anything changes in their Garmin account."""
     return ToolAnnotations(
         title=_ANNOTATION_TITLES.get(name),
-        readOnlyHint=name not in WRITES and name not in CREW_WRITES,
+        readOnlyHint=name not in WRITES and name not in CREW_WRITES and name not in NOTE_WRITES,
         destructiveHint=name in DESTRUCTIVE,
         # Every other tool works on the person's own Garmin account, a closed
         # world, not the open web; saying otherwise invites more caution than it needs.
@@ -1159,8 +1313,9 @@ def _app_tool(view: str, note: str = VIEW_NOTE):
 
 MILES_NOTE = (
     "The user's Garmin is set to miles: the card shows miles and paces per mile, so say "
-    "distances and paces in miles too. The numbers here are in km; a pace given to a "
-    "workout may be per mile, as \"8:00/mi\"."
+    "distances and paces in miles too. A workout's steps (each step's distance and pace) "
+    "are already in miles. Other numbers here are in km; a pace given to a workout may "
+    "be per mile, as \"8:00/mi\"."
 )
 
 
@@ -1172,6 +1327,61 @@ async def _in_miles() -> bool:
     except Exception:  # noqa: BLE001 - the answer stands in km without it
         return False
     return str(system or "").lower().startswith("statute")
+
+
+@contextlib.asynccontextmanager
+async def _steps_in_miles():
+    """Step distances and paces in a tool answer follow the Garmin unit.
+
+    App screens set the same flag for the whole request. A tool call does not,
+    and the rest of its answer stays in km, which MILES_NOTE tells the model.
+    """
+    token = units.use(await _in_miles())
+    try:
+        yield
+    finally:
+        units.reset(token)
+
+
+# Where each person is, for their own "today" (clock.py), kept for hours: the
+# zone their phone gave, else their newest activity's offset. Asked of Garmin
+# once a while per person, and given up on rather than kept waiting for.
+ZONE_MEMORY = 6 * 3600
+ZONE_WAIT = 3.0
+_ZONES: dict[str, tuple[float, Any]] = {}
+
+
+def _phone_zone(user_token: str) -> Any:
+    owner = store.push_owner(user_token)
+    for sub in store.push_subs():
+        if sub.get("owner") == owner and sub.get("tz"):
+            return clock.named(sub["tz"])
+    return None
+
+
+async def _user_zone() -> Any:
+    """The person's time zone for this request, or None (the server's day)."""
+    who = official.current()
+    if not who:
+        return None
+    hit = _ZONES.get(who)
+    if hit is not None and time.monotonic() - hit[0] < ZONE_MEMORY:
+        return hit[1]
+    zone = None
+    try:
+        zone = await anyio.to_thread.run_sync(_phone_zone, who)
+    except Exception:  # noqa: BLE001 - the watch may still say
+        log.debug("could not read the phone's zone", exc_info=True)
+    if zone is None:
+        try:
+            with anyio.fail_after(ZONE_WAIT):
+                latest = await anyio.to_thread.run_sync(
+                    functools.partial(_run, lambda c: c.get_activities(0, 1)), abandon_on_cancel=True)
+            zone = clock.from_activity(latest[0] if isinstance(latest, list) and latest else None)
+        except Exception:  # noqa: BLE001 - the server's day, as before
+            log.debug("could not read where the watch was", exc_info=True)
+    _ZONES[who] = (time.monotonic(), zone)
+    return zone
 
 
 def _view_meta() -> dict[str, Any] | None:
@@ -1392,7 +1602,7 @@ CALENDAR_PAST_MEMORY = 60 * 60
 
 def _calendar_memory(year: int, month: int, today: date_cls | None = None) -> float:
     """How long a month of the calendar may be answered from memory."""
-    today = today or date_cls.today()
+    today = today or clock.today()
     ahead = (year - today.year) * 12 + (month - today.month)
     if ahead < 0:
         return CALENDAR_PAST_MEMORY
@@ -1417,7 +1627,7 @@ async def _read(key: Any, ttl: float, fn: Callable[[Any], Any]) -> Any:
 WRITES = {
     "create_workout", "update_workout", "create_strength_workout", "schedule_workout",
     "unschedule_workout", "delete_workout", "create_plan", "remove_plan", "update_activity",
-    "garmin_official", "update_shoes",
+    "garmin_official", "update_shoes", "create_course",
 }
 
 
@@ -1429,6 +1639,8 @@ CREDITED = {
     "get_daily_summary", "get_heart_rate", "get_sleep_data", "get_activities", "get_activity_details",
     "get_session", "get_progress", "get_plan", "get_readiness", "get_fitness", "get_fitness_trends",
     "get_recovery_trends", "get_plan_chart", "get_crew",
+    "get_health_metrics", "get_training_status", "get_performance", "get_body", "get_lifestyle",
+    "get_devices_gear", "garmin_query",
 }
 
 
@@ -1516,6 +1728,34 @@ def _name_sport(workout_id: Any, sport: str | None) -> None:
             sent["sport"] = sport
 
 
+# A win in the tool call in progress (Dec 7): a race just run, a personal best
+# just set. For the hosted server, which may then say how to back Daash
+# (support.py). Set by tool_errors for calls from the chat; None anywhere else.
+_WINS: ContextVar["list[str] | None"] = ContextVar("daash_wins", default=None)
+# How fresh a race or a PB must be to count: reading last spring's race isn't the moment.
+WIN_WITHIN_DAYS = 7
+
+
+def wins() -> list[str]:
+    return list(_WINS.get() or [])
+
+
+def _note_win(kind: str) -> None:
+    found = _WINS.get()
+    if found is not None and kind not in found:
+        found.append(kind)
+
+
+def _recent(day: Any) -> bool:
+    """Whether a date Garmin gave (a local time, or milliseconds) is within the last few days."""
+    try:
+        when = (datetime.fromtimestamp(float(day) / 1000, timezone.utc).date() if isinstance(day, (int, float))
+                else date_cls.fromisoformat(str(day)[:10]))
+    except (ValueError, OverflowError, OSError):
+        return False
+    return 0 <= (clock.today() - when).days <= WIN_WITHIN_DAYS
+
+
 # The arguments of the tool call being answered, as the chat sent them.
 CALL_ARGS: ContextVar[dict[str, Any]] = ContextVar("daash_call_args", default={})
 
@@ -1550,7 +1790,7 @@ def tool_errors(fn):
     @functools.wraps(fn)
     async def wrapper(*args, **kwargs):
         inside, depth = hooks.enter()
-        traced = sends = request = args_token = v2_token = None
+        traced = sends = won = request = args_token = v2_token = None
         try:
             if inside:
                 # Called by another tool, not the chat: its answer, unreported.
@@ -1567,10 +1807,12 @@ def tool_errors(fn):
                 return {"error": str(paused)}
             traced = tracing.start(fn.__name__)
             sends = _ON_WATCH.set([])
+            won = _WINS.set([])
             # The reads this tool makes count as one of the person's requests (gate.py).
             request = gate_mod.REQUEST.set(uuid.uuid4().hex)
             result = await answer(*args, **kwargs)
-            if fn.__name__ in CREDITED and isinstance(result, dict) and "error" not in result:
+            if fn.__name__ in CREDITED and isinstance(result, dict) and "error" not in result \
+                    and result.get("available") is not False:
                 try:
                     result["credit"] = await _credit(fn.__name__, result)
                 except Exception:  # noqa: BLE001 - the answer goes out with "Garmin" alone
@@ -1594,6 +1836,8 @@ def tool_errors(fn):
                 tracing.finish(traced)
             if sends is not None:
                 _ON_WATCH.reset(sends)
+            if won is not None:
+                _WINS.reset(won)
             if request is not None:
                 gate_mod.REQUEST.reset(request)
             hooks.leave(depth)
@@ -2328,7 +2572,7 @@ def _trimmed(answer: Any) -> Any:
         return answer
     started = str((answer.get("summary") or {}).get("start_local") or "")[:10]
     try:
-        age = (date_cls.today() - date_cls.fromisoformat(started)).days
+        age = (clock.today() - date_cls.fromisoformat(started)).days
     except ValueError:
         return answer
     if age <= SHARE_WINDOW_DAYS:
@@ -2356,7 +2600,7 @@ async def _activity_details(activity_id: int, together: bool = False) -> dict[st
             "terrain": found["terrain"],
             "same_route": found["same_route"],
             "source": OFFICIAL_SOURCE,
-        }))
+        }), miles=await _in_miles())
 
     warnings: list[str] = []
 
@@ -2400,6 +2644,10 @@ async def _activity_details(activity_id: int, together: bool = False) -> dict[st
     laps = (splits or {}).get("lapDTOs") or []
 
     flat = _flat_activity(summary)
+    # A race just run (Garmin's event type or tag, or its name): a win, for support.py.
+    from . import race_result
+    if race_result.looks_like_race({**summary, **flat}) and _recent(flat.get("startTimeLocal")):
+        _note_win("race_result")
 
     type_key = (flat.get("activityType") or {}).get("typeKey")
     if swimming.is_swim(type_key):
@@ -2444,10 +2692,11 @@ async def _activity_details(activity_id: int, together: bool = False) -> dict[st
     lap_rows = [_summarise_lap(lap, i, ride) for i, lap in enumerate(laps, start=1)]
     planned, workout = (None, None) if ride else await _planned_and_workout(activity_id)
     device = await _device_name(flat)
+    miles = await _in_miles()
     return _with_share_image(drop_empty(
         {
             "activity_id": activity_id,
-            "card": None if ride else _run_card(activity_id, planned, workout, laps, recording),
+            "card": None if ride else _run_card(activity_id, planned, workout, laps, recording, miles),
             "summary": _with_device(_with_power(_summarise_activity(flat), around.get("first", {}).pop("power", None)), device) or None,
             **around.get("first", {}),
             "hr_zones": hr_zones(zones),
@@ -2460,7 +2709,7 @@ async def _activity_details(activity_id: int, together: bool = False) -> dict[st
             **around.get("last", {}),
             "warnings": warnings or None,
         }
-    ), planned)
+    ), planned, await _in_miles())
 
 
 # How long a run's answer waits to learn which planned session it was, for
@@ -2495,7 +2744,7 @@ async def _planned_and_workout(activity_id: Any) -> tuple[dict[str, Any] | None,
 
 
 def _run_card(activity_id: Any, planned: dict[str, Any] | None, workout: dict[str, Any] | None,
-              laps: Any, recording: Any) -> dict[str, Any] | None:
+              laps: Any, recording: Any, miles: bool = False) -> dict[str, Any] | None:
     """What the run card adds to a run's answer: the planned session's type,
     name and week, the verdict the app's run screen gives, and the app's link.
     Only where the card is drawn (run_card_on); nothing more is read."""
@@ -2511,6 +2760,8 @@ def _run_card(activity_id: Any, planned: dict[str, Any] | None, workout: dict[st
         extra = result.get("extra")
         if verdict and extra and not verdict.startswith("Ran "):
             verdict = f"Ran {extra['extra_km']:g} km longer than planned. {verdict}"
+        if verdict and miles:
+            verdict = share.miles_text(verdict)
     except Exception:  # noqa: BLE001 - the card draws without its verdict
         log.debug("run verdict failed", exc_info=True)
     week = (planned or {}).get("w") or [None, None]
@@ -2549,7 +2800,8 @@ def _flat_activity(summary: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_brief(activity: dict[str, Any], splits: Any, recording: Any,
-              planned: dict[str, Any] | None = None, device: str | None = None) -> dict[str, Any]:
+              planned: dict[str, Any] | None = None, device: str | None = None,
+              miles: bool = False) -> dict[str, Any]:
     """A run's summary, laps and share link from the three reads the app already
     makes, without the zones, shoes, weather and earlier runs get_activity_details
     adds for a chat (Nov 3: those, one after another, were most of the app's wait)."""
@@ -2566,17 +2818,19 @@ def run_brief(activity: dict[str, Any], splits: Any, recording: Any,
         "splits": [_summarise_lap(lap, i, ride) for i, lap in enumerate(laps, start=1)] or None,
         "inside": inside,
         "easy_check": None if ride else easy_check.check(planned, laps, flat),
-    }), planned)
+    }), planned, miles)
 
 
-def _with_share_image(result: dict[str, Any], planned: dict[str, Any] | None = None) -> dict[str, Any]:
+def _with_share_image(result: dict[str, Any], planned: dict[str, Any] | None = None,
+                      miles: bool = False) -> dict[str, Any]:
     """A run's answer with the link to its share image, as the plan card's
     Share this run makes it, and its caption, which says what was planned
-    when the run was a session on the plan."""
-    url = share.run_link(result, planned) if isinstance(result, dict) and "error" not in result else None
+    when the run was a session on the plan. miles: in miles, for a Garmin set
+    to miles (Nov 29)."""
+    url = share.run_link(result, planned, miles) if isinstance(result, dict) and "error" not in result else None
     if url:
         result["share_image"] = {"url": url, "note": SHARE_IMAGE_NOTE}
-        text = share.run_caption(result, planned)
+        text = share.run_caption(result, planned, miles)
         if text:
             result["strava_caption"] = {"text": text, "note": SHARE_CAPTION_NOTE}
     return result
@@ -2746,7 +3000,8 @@ async def get_workout(workout_id: int) -> dict[str, Any]:
     detail = await _read(("workout", wid), WORKOUT_MEMORY, lambda c: c.get_workout_by_id(wid)) or {}
     if not detail:
         return {"error": f"No workout {wid} in this Garmin account."}
-    steps = training_plan.workout_steps(detail)
+    async with _steps_in_miles():
+        steps = training_plan.workout_steps(detail)
     return drop_empty({
         "workout_id": wid,
         "name": detail.get("workoutName"),
@@ -2825,8 +3080,9 @@ async def get_session(date: str = "today") -> dict[str, Any]:
     detail = None
     if wid:
         detail = await _read(("workout", int(wid)), WORKOUT_MEMORY, lambda c: c.get_workout_by_id(int(wid))) or None
-    change = _recent_change(wid, training_plan.workout_steps(detail)) if wid and detail else None
-    card = training_plan.session_card(answer, day, today, detail, change)
+    async with _steps_in_miles():
+        change = _recent_change(wid, training_plan.workout_steps(detail)) if wid and detail else None
+        card = training_plan.session_card(answer, day, today, detail, change)
     # The same session in the companion app, for the card's Open in Daash.
     link = None if card.get("rest") else app_link("plan", "card", week=monday_of(day), focus=day, tool="get_session")
     if link:
@@ -2929,7 +3185,7 @@ def monday_of(day: str) -> str:
 # With the plan in a chat, so "where's the app?" has an answer (Nov 3: asked
 # in ChatGPT, the model knew of no app and offered daash.run).
 APP_NOTE = (
-    "The Daash app: this plan, today's session and their crew, on their phone or computer. "
+    "The Daash app: this plan, today's session, the Coach and their crew, on their phone or computer. "
     "This link opens it signed in (once, within 15 minutes). Give it when they ask for Daash's app, "
     "the companion app or a link to their plan, and no other address for it. Don't offer it unasked."
 )
@@ -2963,6 +3219,24 @@ async def _in_zones(steps: Any, sport: str | None = None) -> Any:
     return zones.resolve(steps, hr, watts)
 
 
+async def _built(name: str, sport: str, steps: list[dict[str, Any]], description: str | None,
+                 pool: float | None):
+    """The workout model for create_workout and update_workout.
+
+    A gym hour, Pilates, yoga, mobility, cardio or HIIT is a timed session under
+    that Garmin sport. Heart-rate zones still resolve; pace and power do not,
+    and a distance step is refused rather than saved as a run.
+    """
+    sport_key = canonical_sport(sport)
+    if is_session_sport(sport_key):
+        if pool is not None:
+            raise WorkoutError("'pool_length_meters' only applies to swimming workouts.")
+        steps = await _in_zones(drop_run_targets(steps), sport_key)
+        return build_timed_steps(name, sport_key, steps, description)
+    steps = await _in_zones(steps, sport_key)
+    return build_workout(name, sport_key, steps, description, pool, await _ftp_for(steps))
+
+
 @mcp.tool()
 @tool_errors
 async def create_workout(
@@ -2977,6 +3251,10 @@ async def create_workout(
 
     With date ('tomorrow', YYYY-MM-DD) it's also scheduled, so on the watch,
     in one call; without, schedule_workout does that.
+
+    A gym, Pilates, yoga, mobility, cardio or HIIT session uses that sport
+    (strength for a gym hour) and duration_seconds. It is saved as that sport,
+    not a run. Named exercises go to create_strength_workout.
 
     Args:
         name: Shown in Garmin Connect and on the watch.
@@ -3007,7 +3285,10 @@ async def create_workout(
             {"type": "repeat", "times": 5, "steps": [{"type": "interval",
             "distance_meters": 1000, "pace": "4:05"}, {"type": "recovery",
             "duration_seconds": 90}]}, {"type": "cooldown", "duration_seconds": 600}]
-        sport: running (default), cycling, swimming, walking or hiking.
+        sport: running (default), cycling, swimming, walking, hiking, or a timed
+            session that is not a run: strength (a gym hour), pilates, yoga,
+            mobility, cardio or hiit. Timed steps use duration_seconds (3600 is
+            one hour), not distance_meters.
         description: Optional note stored with the workout.
         pool_length_meters: For a swim, 25 (default) or 50; the watch counts
             lengths with it.
@@ -3025,9 +3306,8 @@ async def create_workout(
     "rest", "duration_seconds": 15}]}, {"type": "cooldown", "distance_meters":
     200, "stroke": "any"}]
     """
-    steps = await _in_zones(steps, sport)
-    ftp = await _ftp_for(steps)
-    workout, summary, estimated = build_workout(name, sport, steps, description, pool_length_meters, ftp)
+    async with _steps_in_miles():
+        workout, summary, estimated = await _built(name, sport, steps, description, pool_length_meters)
     payload = workout.to_dict()
 
     result = await _call(lambda c: c.upload_workout(payload)) or {}
@@ -3041,7 +3321,7 @@ async def create_workout(
     made = {
         "workout_id": workout_id,
         "name": name,
-        "sport": str(sport).lower(),
+        "sport": (payload.get("sportType") or {}).get("sportTypeKey") or canonical_sport(sport),
         "estimated_duration": duration(estimated),
         "summary": summary,
     }
@@ -3087,7 +3367,8 @@ async def update_workout(
         workout_id: The workoutId from get_plan, list_workouts or create_workout.
         name: New name. Omit to keep the current one.
         steps: New step list, replacing the old one entirely. Omit to keep it.
-        sport: Only needed with steps, and only to change the sport.
+        sport: Only needed with steps, and only to change the sport, including
+            strength, pilates, yoga, mobility, cardio or hiit.
         description: New note. Omit to keep the current one.
         pool_length_meters: For a swim, a new pool length. Omit to keep it.
     """
@@ -3121,15 +3402,14 @@ async def update_workout(
         if pool is None and new_sport == "swimming":
             kept = swimming.pool(existing)
             pool = kept[0] if kept and kept[1] == "m" else None
-        steps = await _in_zones(steps, new_sport)
-        workout, summary, estimated = build_workout(
-            new_name,
-            new_sport,
-            steps,
-            description if description is not None else existing.get("description"),
-            pool,
-            await _ftp_for(steps),
-        )
+        async with _steps_in_miles():
+            workout, summary, estimated = await _built(
+                new_name,
+                new_sport,
+                steps,
+                description if description is not None else existing.get("description"),
+                pool,
+            )
         payload = workout.to_dict()
     else:
         payload = dict(existing)
@@ -3141,16 +3421,18 @@ async def update_workout(
         estimated = existing.get("estimatedDurationInSecs")
 
     await _call(lambda c: c.update_workout(workout_id, payload))
-    _remember_change(workout_id, current_name, existing)
+    async with _steps_in_miles():
+        _remember_change(workout_id, current_name, existing)
+        replaced = training_plan.workout_steps(existing) if steps is not None else None
     return drop_empty(
         {
             "workout_id": workout_id,
             "name": new_name,
-            "sport": str(sport or current_sport).lower(),
+            "sport": (payload.get("sportType") or {}).get("sportTypeKey") or str(sport or current_sport).lower(),
             "estimated_duration": duration(estimated),
             "summary": summary,
             # What was there before, so the change can be said exactly.
-            "replaced_steps": training_plan.workout_steps(existing) if steps is not None else None,
+            "replaced_steps": replaced,
             "changed": [
                 k for k, v in (("name", name), ("steps", steps), ("description", description))
                 if v is not None
@@ -3561,6 +3843,9 @@ async def get_profile() -> dict[str, Any]:
         known = RUNNING_RECORDS.get(type_id)
         if known and record.get("activityType") == "running":
             key, kind = known
+            # A best over a race distance set in the last few days: a win, for support.py.
+            if type_id in (3, 4, 5, 6) and _recent(first_present(record, "prStartTimeGmt", "prStartTimeLocal")):
+                _note_win("pb")
             running[key] = (
                 duration(value) if kind == "time" else f"{km(value)} km"
             )
@@ -3598,7 +3883,11 @@ async def get_profile() -> dict[str, Any]:
 
 # How far the calendar is read to find a plan. Plans are capped at 30 weeks
 # ahead when created, so this always covers one that is still running.
-PLAN_SCAN_BACK = timedelta(weeks=16)
+# Back, it reaches as far as the longest plan Daash makes (plan_builder.MAX_WEEKS, 26), so a plan's
+# first session is always inside the read and "week 20 of 25" counts from the plan's real week 1,
+# whatever week it is now. A plan longer than that (one made elsewhere) is counted from the first
+# week read. The read is the calendar's months only: they are kept, and nothing else grows with it.
+PLAN_SCAN_BACK = timedelta(weeks=plan_builder.MAX_WEEKS)
 PLAN_SCAN_AHEAD = timedelta(weeks=training_plan.MAX_WEEKS_AHEAD + 1)
 # Past sessions whose planned length is looked up for matching; beyond this a
 # session counts on existence alone, which is the matcher's fallback anyway.
@@ -3836,7 +4125,7 @@ async def create_plan(
             card bands the weeks by it. A strength session has "exercises"
             (as for create_strength_workout), not "steps"; "optional": true
             if skipping it isn't missing it. Rest days are days with no
-            session. At most 150.
+            session. At most 170.
         label: 2 or 3 letters or digits for the plan code, short because it
             ends every workout name: "HM", "10K", "MAR", "B1" for a base
             block. From the goal when omitted.
@@ -3851,7 +4140,7 @@ async def create_plan(
         existing: If told runs are already on those days, ask the user:
             "replace" unschedules them, "keep" leaves both.
     """
-    today = date_cls.today()
+    today = clock.today()
     v2 = tools_v2.on()
     if v2:
         sessions = [training_plan.common_session_keys(s, today) for s in sessions or []]
@@ -4075,9 +4364,11 @@ async def get_plan(label: str | None = None) -> dict[str, Any]:
             now, or the most recent one.
     """
     result = await _plan_answer(label)
+    # The runner's own race targets (set_race_target), laid over the plan's on every read (Dec 5).
+    result = coach_memory.with_targets(result, coach_memory.targets(_note_person()))
     if preview.enabled() and isinstance(result, dict) and "error" not in result and result.get("weeks"):
         try:
-            result = {**result, **_checked(plan_checks.check_answer(result, date_cls.today()))}
+            result = {**result, **_checked(plan_checks.check_answer(result, clock.today()))}
         except Exception:  # noqa: BLE001 - the plan stands without its notes
             log.warning("plan checks failed", exc_info=True)
     return result if label else await _with_situation(result)
@@ -4125,7 +4416,7 @@ async def check_plan(
         recent_weekly_km: What the user says they've run a week lately, in km.
         longest_recent_run_km: Their longest run in the last month or so, in km.
     """
-    today = date_cls.today()
+    today = clock.today()
     v2 = tools_v2.on()
     if v2:
         sessions = [training_plan.common_session_keys(s, today) for s in sessions or []]
@@ -4153,7 +4444,7 @@ async def _with_situation(result: Any) -> Any:
     """
     if not isinstance(result, dict):
         return result
-    today = date_cls.today()
+    today = clock.today()
     events: list[dict[str, Any]] = []
     if "error" in result or result.get("source") == "log":
         try:
@@ -4182,7 +4473,7 @@ def _crew_tip() -> str | None:
 
 
 async def _plan_answer(label: str | None) -> dict[str, Any]:
-    today = date_cls.today()
+    today = clock.today()
     items = await _plan_calendar(today - PLAN_SCAN_BACK, today + PLAN_SCAN_AHEAD)
     # Matching version 2 (Nov 26), for those who have it: their choices, and
     # the sessions a run already counted for, off the watch but still on the plan.
@@ -4253,7 +4544,10 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
             wid = item.get("workoutId")
             if item["date"][:10] <= today.isoformat() and wid and wid not in lookup_ids:
                 lookup_ids.append(wid)
+    from .plan import distance_incomplete
+
     goal, seconds, metres = None, {}, {}
+    open_ids: set[Any] = set()
     shapes: dict[Any, list[dict[str, Any]]] = {}
     efforts: dict[Any, str | None] = {}
     phases: dict[Any, str] = {}
@@ -4274,7 +4568,9 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         for wid in wanted
     ])
     for wid, detail in zip(wanted, details):
-        if isinstance(detail, GarminError):
+        # A sign-in or connection failure is the whole answer's failure. A workout Garmin says is gone
+        # (a calendar entry left behind when its workout was deleted) is one session without its detail.
+        if isinstance(detail, GarminError) and not isinstance(detail, GarminNotFound):
             raise detail
         if isinstance(detail, Exception):
             continue
@@ -4282,6 +4578,8 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         seconds[wid] = float(detail.get("estimatedDurationInSecs") or 0)
         if weekly_km:
             metres[wid] = training_plan.planned_metres(detail)
+        if distance_incomplete(detail):
+            open_ids.add(wid)
         shape = training_plan.workout_shape(detail)
         if shape:
             shapes[wid] = shape
@@ -4330,7 +4628,7 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         result = _mark_unread(await _with_next_steps(training_plan.summarise_calendar(
             sessions, activities, today, planned_seconds=seconds,
             planned_metres=metres, weekly_km=weekly_km, shapes=shapes, phases=phases, efforts=efforts,
-            matching=matched,
+            matching=matched, open_workouts=open_ids,
         )), metres, seconds)
         await _after_matching(matched, result, items, today)
         if context:
@@ -4338,6 +4636,12 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
             result[key] = drop_empty({**context, "goal": goal, **meta})
             if following:
                 result["upcoming_plan"] = drop_empty({**following, **following_meta})
+        # The plan's own phase line, already read from its workouts above (no new read): its phases
+        # by week counted from the plan's own start. The plan frame lays it on the season's weeks.
+        shown = next((c for c in (goal_code, (following or {}).get("label")) if c in phase_maps), None)
+        if shown:
+            found_map, found_start = phase_maps[shown]
+            result["phase_map"] = {"starts": found_start.isoformat(), "phases": found_map}
         if week_mode:
             result["history"] = training_plan.weekly_run_km(
                 activities, training_plan.monday_of(today), HISTORY_WEEKS
@@ -4347,10 +4651,14 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     extra = {"planned_metres": metres, "weekly_km": True} if weekly_km else {}
     result = _mark_unread(await _with_next_steps(training_plan.summarise(
         code, sessions, activities, today, goal=goal, planned_seconds=seconds,
-        shapes=shapes, phases=phases, efforts=efforts, matching=matched, **extra
+        shapes=shapes, phases=phases, efforts=efforts, matching=matched,
+        open_workouts=open_ids, **extra
     )), metres, seconds)
     await _after_matching(matched, result, items, today)
     result.update(meta)
+    if code in phase_maps:
+        found_map, found_start = phase_maps[code]
+        result["phase_map"] = {"starts": found_start.isoformat(), "phases": found_map}
     if others:
         result["other_plans"] = others
     return training_plan.card_extras(result, meta.get("milestones"), events)
@@ -4503,7 +4811,8 @@ async def _with_next_steps(result: dict[str, Any]) -> dict[str, Any]:
         detail = await _read(("workout", wid), WORKOUT_MEMORY, lambda c: c.get_workout_by_id(wid)) or {}
     except Exception:  # noqa: BLE001 - the plan matters more than its next step list
         return result
-    steps = training_plan.workout_steps(detail)
+    async with _steps_in_miles():
+        steps = training_plan.workout_steps(detail)
     if steps:
         nxt["steps"] = steps
         target = training_plan.main_target(steps)
@@ -4607,6 +4916,19 @@ async def _training_log(today: date_cls) -> dict[str, Any]:
     return summary
 
 
+async def plan_sessions_ahead(label: str) -> tuple[str, list[dict[str, Any]], list[dict[str, Any]]]:
+    """remove_plan's read: the plan code, its sessions on the calendar, and those it would take off
+    (today onward, or from plan_remove_from). Reads only; the native app's Remove preview asks the same."""
+    code = training_plan.normalise_label(label, "")
+    today = clock.today()
+    items = await _plan_calendar(today - PLAN_SCAN_BACK, today + PLAN_SCAN_AHEAD)
+    sessions = training_plan.plans_in(items).get(code) or [
+        i for i in items if training_plan.label_of(i.get("title")) == code
+    ]
+    since = max(today, plan_remove_from.get() or today)
+    return code, sessions, [i for i in sessions if i["date"][:10] >= since.isoformat()]
+
+
 @mcp.tool()
 @tool_errors
 async def remove_plan(label: str, confirm: str = "") -> dict[str, Any]:
@@ -4622,14 +4944,7 @@ async def remove_plan(label: str, confirm: str = "") -> dict[str, Any]:
         label: The plan code, e.g. "HM".
         confirm: The plan code again, to go ahead.
     """
-    code = training_plan.normalise_label(label, "")
-    today = date_cls.today()
-    items = await _plan_calendar(today - PLAN_SCAN_BACK, today + PLAN_SCAN_AHEAD)
-    sessions = training_plan.plans_in(items).get(code) or [
-        i for i in items if training_plan.label_of(i.get("title")) == code
-    ]
-    since = max(today, plan_remove_from.get() or today)
-    ahead = [i for i in sessions if i["date"][:10] >= since.isoformat()]
+    code, sessions, ahead = await plan_sessions_ahead(label)
     if not ahead:
         return {"label": code, "removed": 0, "note": "Nothing from today onward carries that plan code."}
 
@@ -5349,7 +5664,7 @@ async def _read_my_week() -> None:
     after joining, or after days away, that hasn't happened, and their own row
     would say "no week yet" on the very card they're looking at.
     """
-    if not crews.available() or crews.my_week_read_on() == date_cls.today().isoformat():
+    if not crews.available() or crews.my_week_read_on() == clock.today().isoformat():
         return
     try:
         plan = await get_plan.__wrapped__()
@@ -5424,7 +5739,10 @@ async def _weekly_email_test(user_token: str) -> dict[str, Any]:
         return {"error": "Email isn't set up on this server."}
     today = date_cls.fromisoformat(parse_date("today"))
     monday = today + timedelta(days=(7 - today.weekday()) % 7)
-    said = weekly.summary(await get_plan(), monday)
+    from . import native
+
+    answer = await get_plan()
+    said = weekly.summary(answer, monday, native.leading_frame(answer, user.email_hash, monday))
     if not said:
         return {"error": f"Nothing to say for the week of {monday}: nothing done last week and nothing planned."}
     base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
@@ -5762,13 +6080,106 @@ async def leave_crew(confirm: bool = False) -> dict[str, Any]:
     return crews.leave()
 
 
+# --------------------------------------------------------------------------
+# What the coach knows, and race targets (Dec 5, coach_memory.py)
+# --------------------------------------------------------------------------
+
+def _note_person() -> str | None:
+    """Whose lines these are: the email fingerprint, or the token without one (as the app's coach keys them)."""
+    token = official.current()
+    if not token or token == "local":
+        return None
+    try:
+        user = store.get_user(token)
+    except Exception:  # noqa: BLE001 - no store here: nobody to remember for
+        return None
+    return (user.email_hash if user and user.email_hash else None) or token
+
+
+NOTE_NEED = {"error": "What the coach knows is kept on the hosted Daash connector, for a signed-in account."}
+
+
+@mcp.tool()
+@tool_errors
+async def get_coach_notes() -> dict[str, Any]:
+    """What the Daash coach knows about the user: up to 12 short lines they agreed to keep (goal
+    times, paces they trust, niggles, days they can't run). The in-app coach reads them before every
+    answer, ahead of Garmin's estimates. Read them before advising on race pacing or targets."""
+    person = _note_person()
+    if not person:
+        return dict(NOTE_NEED)
+    kept = coach_memory.lines(person)
+    return {"lines": [{"line": x["id"], "text": x["text"]} for x in kept], "max_lines": coach_memory.MAX_LINES,
+            "max_chars": coach_memory.MAX_CHARS}
+
+
+@mcp.tool()
+@tool_errors
+async def update_coach_notes(note: str | None = None, line: int | None = None, forget: bool = False) -> dict[str, Any]:
+    """Save, change or forget one line of what the Daash coach knows about the user, so the in-app
+    coach uses what was agreed here ("my half pace is 1:21 to 1:22"). Ask the user first and save
+    only what they agree to, in their words; one fact a line. Up to 12 lines of 140 characters.
+
+    Args:
+        note: The line to save, or the new words for `line`.
+        line: A line's number from get_coach_notes, to change or forget.
+        forget: True to forget `line`.
+    """
+    person = _note_person()
+    if not person:
+        return dict(NOTE_NEED)
+    try:
+        return coach_memory.apply_change(person, note, line, forget, source="assistant")
+    except coach_memory.NoteError as exc:
+        return {"error": str(exc)}
+
+
+@mcp.tool()
+@tool_errors
+async def set_race_target(race: str, target: str, date: str | None = None) -> dict[str, Any]:
+    """Set the user's own target time for a race in their plan, a time or a range ("1:21 to 1:22",
+    "sub 3:00"); "none" clears it. The app, the in-app coach and get_plan show it in place of the
+    plan's. Ask the user first.
+
+    Args:
+        race: The race's name as get_plan lists it.
+        target: The finish time or range.
+        date: The race's date, YYYY-MM-DD, when two races share a name.
+    """
+    person = _note_person()
+    if not person:
+        return dict(NOTE_NEED)
+    try:
+        wanted = coach_memory.clean_target(target)
+        found = coach_memory.find_race(await get_plan(), race, date, clock.today())
+        return {**coach_memory.save_target(person, found, wanted, clock.today(), source="assistant"),
+                "note": "Shown with the race wherever the plan is read, the in-app coach included."}
+    except coach_memory.NoteError as exc:
+        return {"error": str(exc)}
+
+
+def app_info(tool: str) -> dict[str, Any]:
+    """The Daash app, for a chat that asks whether there is one: where it is, how to add it, and a way in."""
+    return drop_empty({
+        "address": APP_ADDRESS,
+        "what": "Daash's web app: Today, Plan, Coach and each run in detail. Native iPhone and Android apps are coming.",
+        "add_to_home_screen": APP_INSTALL[0].upper() + APP_INSTALL[1:] + ".",
+        # Single-use, signed in: for this person, now. The address above is the one to keep.
+        "open_signed_in": app_link("today", "chat", tool=tool),
+        "coach": app_link("coach", "chat", tool=tool),
+        "note": ("Asked whether Daash has an app, say yes and give address and add_to_home_screen. "
+                 "open_signed_in and coach open it already signed in, once, within 15 minutes."),
+    })
+
+
 @mcp.tool()
 @tool_errors
 async def get_connection_status() -> dict[str, Any]:
     """Check whether the server is logged in to Garmin Connect.
 
     Reports which credentials are present and whether the cached session is
-    usable. Never returns the password or the cached token itself.
+    usable. Never returns the password or the cached token itself. Also
+    where Daash's app is (https://daash.run/app) and how to back Daash.
     """
     client = _official_client()
     if client is not None and client.alone:
@@ -5783,11 +6194,15 @@ async def get_connection_status() -> dict[str, Any]:
         if not official.can_write(client.user_token):
             status["note"] = ("Putting workouts on the watch was left off when this account approved Daash in "
                               "Garmin. It can be turned on in Garmin Connect's connected apps settings.")
-        return status
+        return {**status, "daash_app": app_info("get_connection_status"), "support_daash": support.about()}
     status = await anyio.to_thread.run_sync(session.status)
     if preview.enabled():
         status["preview_features"] = "on"
-    return status
+    return {**status, "daash_app": app_info("get_connection_status"), "support_daash": support.about()}
+
+
+# The grouped tools for the password route register themselves on the server above.
+from . import extended_tools  # noqa: E402,F401
 
 
 def main() -> None:

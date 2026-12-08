@@ -117,6 +117,77 @@ check("the profile isn't cached (not one of the kinds)",
       (c.get_user_profile(), c.get_user_profile()) and [x for x in g.calls if x[0] == "profile"] == [("profile",), ("profile",)])
 check("attributes pass straight through", c.display_name == "someone")
 
+print("\na night that hasn't synced yet (BAR-121)")
+
+
+class Unsynced:
+    """Garmin before the morning sync: the night is empty until `synced` is set."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple] = []
+        self.synced = False
+
+    def get_sleep_data(self, day):
+        self.calls.append(("sleep", day))
+        return {"dailySleepDTO": {"calendarDate": day, "sleepTimeSeconds": 27000 if self.synced else None}}
+
+    def get_hrv_data(self, day):
+        self.calls.append(("hrv", day))
+        return {"hrvSummary": {"calendarDate": day, "lastNightAvg": 48}} if self.synced else None
+
+    def get_sleep_daily(self, start, end):
+        self.calls.append(("sleep_range", start, end))
+        rows = [{"calendarDate": start, "values": {"totalSleepTimeInSeconds": 25000}}]
+        rows.append({"calendarDate": end, "values": {"totalSleepTimeInSeconds": 27000 if self.synced else None}})
+        return rows
+
+    def get_hrv_data_range(self, start, end):
+        self.calls.append(("hrv_range", start, end))
+        rows = [{"calendarDate": start, "lastNightAvg": 50}]
+        if self.synced:
+            rows.append({"calendarDate": end, "lastNightAvg": 48})
+        return {"hrvSummaries": rows}
+
+
+u = Unsynced()
+uc = cache.view(u, "person-unsynced")
+telemetry.take()
+before = uc.get_sleep_data(today)
+u.synced = True
+after = uc.get_sleep_data(today)
+check("an empty night isn't kept: once the watch syncs, the next read has it",
+      before["dailySleepDTO"]["sleepTimeSeconds"] is None and after["dailySleepDTO"]["sleepTimeSeconds"] == 27000
+      and len(u.calls) == 2, str(u.calls))
+uc.get_sleep_data(today)
+check("and the full night is then cached as before", len(u.calls) == 2, str(u.calls))
+check("each skip is counted", telemetry.take().get("cache_skipped_missing_night") == 1)
+u.synced = False
+uc.get_hrv_data(today)
+u.synced = True
+check("the same for overnight HRV", (uc.get_hrv_data(today) or {}).get("hrvSummary", {}).get("lastNightAvg") == 48)
+yesterday = (date.today() - timedelta(days=1)).isoformat()
+week_ago = (date.today() - timedelta(days=7)).isoformat()
+u.synced, u.calls = False, []
+uc.get_sleep_daily(week_ago, yesterday)
+u.synced = True
+rows = uc.get_sleep_daily(week_ago, yesterday)
+check("a sleep range whose last night is missing isn't kept (yesterday's too)",
+      len(u.calls) == 2 and rows[-1]["values"]["totalSleepTimeInSeconds"] == 27000, str(u.calls))
+u.synced, u.calls = False, []
+uc.get_hrv_data_range(week_ago, today)
+u.synced = True
+got = uc.get_hrv_data_range(week_ago, today)
+check("nor an HRV range missing its last night", len(u.calls) == 2 and len(got["hrvSummaries"]) == 2, str(u.calls))
+long_ago = (date.today() - timedelta(days=10)).isoformat()
+u.synced, u.calls = False, []
+uc.get_sleep_data(long_ago)
+uc.get_sleep_data(long_ago)
+check("an empty night from days ago is still cached: it isn't coming", len(u.calls) == 1, str(u.calls))
+check("night_missing reads Connect's shapes", cache.night_missing("sleep", {"dailySleepDTO": {"sleepTimeSeconds": 1}}, None) is False
+      and cache.night_missing("sleep", {}, None) and cache.night_missing("hrv", None, None)
+      and cache.night_missing("sleep_range", [], date(2026, 12, 8))
+      and not cache.night_missing("hrv_range", [{"calendarDate": "2026-12-08", "lastNightAvg": 40}], date(2026, 12, 8)))
+
 print("\nan activity's summary, which can be edited in the Garmin app")
 g.started = (date.today() - timedelta(days=5)).isoformat() + "T07:00:00"
 c.get_activity(1)
@@ -212,6 +283,37 @@ cache._maybe_prune(now)
 left = {k for (k,) in sqlite3.connect(os.environ["GARMIN_MCP_DB"]).execute(
     "SELECT key FROM garmin_cache WHERE user_id = 'p'")}
 check("expired entries and long-unread kept ones go; recent ones stay", left == {"read"}, str(left))
+
+print("\nrecordings go sooner, and the whole cache has a size cap")
+now = int(datetime.now(timezone.utc).timestamp())
+cache.put("q", "activity_recording", "stale", {"x": 1}, None, now=now - 10 * 86400)
+cache.put("q", "activity_recording", "fresh", {"x": 1}, None, now=now - 3 * 86400)
+cache.put("q", "activity_splits", "ten-days", {"x": 1}, None, now=now - 10 * 86400)
+cache._pruned[0] = 0
+cache._maybe_prune(now)
+left = {k for (k,) in sqlite3.connect(os.environ["GARMIN_MCP_DB"]).execute("SELECT key FROM garmin_cache WHERE user_id = 'q'")}
+check("a recording unread for a week goes; other kinds keep their 30 days", left == {"fresh", "ten-days"}, str(left))
+cache.clear()
+for i in range(10):
+    cache.put("cap", "activity_splits", f"k{i}", {"pad": "x" * 6000, "n": i}, None, now=now - (10 - i) * 3600)
+with cache._conn() as conn:
+    size = conn.execute("SELECT SUM(LENGTH(payload)) FROM garmin_cache").fetchone()[0]
+    dropped = cache._trim_to_cap(conn, cap=size // 2)
+    after = conn.execute("SELECT SUM(LENGTH(payload)) FROM garmin_cache").fetchone()[0]
+    kept = {k for (k,) in conn.execute("SELECT key FROM garmin_cache")}
+check("over the cap, the entries read longest ago go first, to 90% of it",
+      dropped > 0 and after <= size // 2 * 0.9 + 1 and "k9" in kept and "k0" not in kept, f"{dropped} {after} {kept}")
+with cache._conn() as conn:
+    check("under the cap nothing goes", cache._trim_to_cap(conn, cap=10**9) == 0)
+
+print("\nthe disk watch")
+from garmin_mcp import memwatch  # noqa: E402
+dw = memwatch.DiskWatch(warn_pct=70, warn_every=12 * 3600)
+check("quiet below the line, one alert at it, none again for 12 hours, then again",
+      [dw.should_warn(p, t) for p, t in [(50, 0), (71, 60), (75, 120), (80, 12 * 3600 + 61), (60, 13 * 3600), (72, 13 * 3600 + 60)]]
+      == [False, True, False, True, False, True])
+check("it reads the volume the database is on", set(memwatch.disk_figures(os.environ["GARMIN_MCP_DB"].rsplit("/", 1)[0]))
+      == {"disk_used_pct", "disk_free_mb", "disk_total_mb"})
 
 print()
 if failures:

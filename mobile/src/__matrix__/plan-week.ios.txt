@@ -1,0 +1,85 @@
+# Plan · Week · ios
+# /plan
+
+## dark · 100% · Coach on | dark · 200% · Coach on
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Plan"
+tab "Week" [selected]
+tab "Block"
+header "Week 7 of 20, Build"
+text "18 to 24 Jan"
+button "Previous week"
+button "Next week"
+button "This week" [disabled]
+group "40.4 of 70 km, 1 of 3 hard"
+text "Hold a session, then drag it to another day."
+button "Mon 18, Easy 12 km, Easy · 12 km · 5:10–5:20 per km, Done"
+button "Tue 19, 8 km easy + strides, Easy · 8 km, Done"
+button "Wed 20, 6 × 800 m, Intervals · 11.2 km, Done"
+button "Thu 21, 9 km run club, Easy · 9.2 km, Done"
+button "Fri 22, today, Intervals 5 × 1 km, Intervals · 11 km, next session, On your watch, Coach: Even reps, easy jogs between."
+group "Sat 23, Rest day, Rest · Recovery"
+button "Sun 24, Long run 23 km, Long · 23 km · 5:10–5:20 per km, On your watch, Coach: Start slow, keep the effort even."
+text "Swipe for other weeks."
+text "Change anything here and the watch follows."
+button "Ask the coach"
+button "New workout"
+button "Life happened"
+header "Next week"
+text "53 km planned"
+text "Week 8 of 20, Build, 25 to 31 Jan"
+group "Mon, Easy 8 km, 8 km"
+group "Tue, Easy 8 km, 8 km"
+group "Wed, Tempo 4 × 8 min, 12.8 km"
+group "Thu, rest day"
+group "Fri, Easy 7 km, 7 km"
+group "Sat, rest day"
+group "Sun, Long run 17 km, 17 km"
+button "See next week"
+button "Change or remove this plan"
+
+## dark · 100% · Coach off | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Plan"
+tab "Week" [selected]
+tab "Block"
+header "Week 7 of 20, Build"
+text "18 to 24 Jan"
+button "Previous week"
+button "Next week"
+button "This week" [disabled]
+group "40.4 of 70 km, 1 of 3 hard"
+text "Hold a session, then drag it to another day."
+button "Mon 18, Easy 12 km, Easy · 12 km · 5:10–5:20 per km, Done"
+button "Tue 19, 8 km easy + strides, Easy · 8 km, Done"
+button "Wed 20, 6 × 800 m, Intervals · 11.2 km, Done"
+button "Thu 21, 9 km run club, Easy · 9.2 km, Done"
+button "Fri 22, today, Intervals 5 × 1 km, Intervals · 11 km, next session, On your watch"
+group "Sat 23, Rest day, Rest · Recovery"
+button "Sun 24, Long run 23 km, Long · 23 km · 5:10–5:20 per km, On your watch"
+text "Swipe for other weeks."
+text "Change anything here and the watch follows."
+button "New workout"
+button "Life happened"
+header "Next week"
+text "53 km planned"
+text "Week 8 of 20, Build, 25 to 31 Jan"
+group "Mon, Easy 8 km, 8 km"
+group "Tue, Easy 8 km, 8 km"
+group "Wed, Tempo 4 × 8 min, 12.8 km"
+group "Thu, rest day"
+group "Fri, Easy 7 km, 7 km"
+group "Sat, rest day"
+group "Sun, Long run 17 km, 17 km"
+button "See next week"
+button "Change or remove this plan"

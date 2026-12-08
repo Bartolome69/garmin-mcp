@@ -1,0 +1,32 @@
+# Onboarding · try · android
+# /onboarding/try
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Try it"
+group "5 × 1 km at threshold. 9.9 km · about 53 min" (live polite)
+radiogroup "Type"
+header "Warm-up"
+button "Warm-up length: 10 min"
+button "Warm-up target: Easy, 5:39 to 6:23 per km"
+button "Remove warm-up"
+header "Reps"
+button "Reps: 5 ×"
+header "Each rep"
+button "Rep length: 1 km"
+button "Rep target: Threshold, 4:32 to 4:37 per km"
+header "Recovery"
+button "Recovery: 2 min jog"
+header "Cool-down"
+button "Cool-down length: 10 min"
+button "Cool-down target: Easy, 5:39 to 6:23 per km"
+button "Remove cool-down"
+text "Paces from a 10K of 45:00 until you connect a watch."
+text "Like it? Make a plan that goes to your watch."
+text "An account and a watch connection. This try isn’t saved."
+button "Create account"

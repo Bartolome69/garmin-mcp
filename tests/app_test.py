@@ -52,6 +52,10 @@ os.environ["GARMIN_MCP_BASE_URL"] = "http://localhost"
 os.environ["GARMIN_MCP_POSTHOG_KEY"] = "phc_test_key"
 os.environ.pop("DEMO_RAN", None)
 os.environ.pop("DEMO_READINESS", None)
+# The coach is on for everyone signed in by default; these checks turn it on themselves (patching
+# enabled_for or coach_on), so it starts off: the kill switch, with no allowlist.
+os.environ["CHAT_PILOT_OPEN"] = "0"
+os.environ.pop("CHAT_PILOT_USER_IDS", None)
 
 from garmin_mcp import session as session_mod  # noqa: E402
 from tests.demo_garmin import DemoGarmin  # noqa: E402
@@ -182,6 +186,30 @@ def not_100_checks(client, auth, day, claude_reads, original, today) -> None:
     check("a long run on Sunday has no later day to swap with", "unavailable" in later.get("swap", {}), str(later.get("swap")))
     check("and isn't offered Make it easy, which is for hard sessions: lighter run, swap and skip",
           list(later) == ["lighter", "swap", "skip", "days_off", "ask"], str(list(later)))
+    check("without the Coach pilot the sheet has no Coach question", not later["ask"].get("coach")
+          and not by["ask"].get("coach"), str(later["ask"].get("coach")))
+
+    # -- the Coach pilot (Nov 29): its question names the session's own day, and the taper note says Coach --
+    real_coach_on, real_goal = app_routes.coach_on, app_routes._goal_race
+    app_routes.coach_on = lambda: True
+    app_routes._goal_race = lambda plan: {"name": "Valencia Marathon", "tier": "goal",
+                                          "date": (d_.fromisoformat(day) + td_(days=13)).isoformat()}
+    try:
+        coach_today = next(o for o in client.get(f"/app/api/not100/{day}", headers=auth).json()["options"] if o["choice"] == "ask")
+        coach_sheet = client.get(f"/app/api/not100/{day}", headers=auth).json()
+        coach_later = next(o for o in client.get(f"/app/api/not100/{sunday}", headers=auth).json()["options"] if o["choice"] == "ask")
+    finally:
+        app_routes.coach_on, app_routes._goal_race = real_coach_on, real_goal
+    check("for the pilot, today's session asks the coach about today",
+          (coach_today.get("coach") or {}).get("text") == "I'm not feeling 100% today. Can you help me adjust my week?"
+          and coach_today["coach"].get("context") == {"date": day}, str(coach_today.get("coach")))
+    check("and a later session names its own day, never today",
+          (coach_later.get("coach") or {}).get("text") == "I'm not feeling 100% for Sunday's session. Can you help me adjust my week?"
+          and coach_later["coach"].get("context") == {"date": sunday}, str(coach_later.get("coach")))
+    coach_notes = [s.get("note") for o in coach_sheet["options"] if o["choice"] == "days_off" for s in o["spans"]]
+    check("the taper note points the pilot's people to Coach, not Claude",
+          coach_notes and all(n == "This touches your Valencia Marathon taper; consider asking Coach." for n in coach_notes),
+          str(coach_notes))
 
     # -- an easy run: lighter run, swap onto a free day, skip ----------------------
     tue = week_days[1]
@@ -413,6 +441,13 @@ def feeling_rule_checks() -> None:
           and made["workoutName"].startswith("Long run 9.6 km") and training_plan.label_of(made["workoutName"]) == "MAR"
           and made["workoutSegments"][0]["workoutSteps"][0]["targetValueOne"] == long["workoutSegments"][0]["workoutSteps"][0]["targetValueOne"]
           and "Made easier in Daash from workout 9." in made["description"], str(made.get("workoutName")))
+    # Dec 5: a session written in miles ("Easy run 3 mi") shrinks its name's distance too, in miles.
+    in_mi = dict(long, workoutName="Long run 7.5 mi · MAR")
+    made_mi = feeling.lighter_run(in_mi, "Made easier in Daash from workout")
+    check("Lighter run takes a name in miles down with it: 7.5 mi to 6 mi, not left at 7.5 mi",
+          made_mi["workoutName"].startswith("Long run 6 mi") and training_plan.label_of(made_mi["workoutName"]) == "MAR"
+          and feeling.lighter_run(dict(long, workoutName="Easy 40 min · MAR"), "m")["workoutName"].startswith("Easy 40 min"),
+          str(made_mi.get("workoutName")))
     easy = feeling.make_it_easy({"workoutId": 8, "workoutName": "3 x 3 km · MAR"}, 63, ["5:15", "5:40"], "Made easier in Daash from workout")
     check("Make it easy is an easy run of the same time, keeping the plan's code",
           easy["workoutName"].startswith("Easy run 63 min") and training_plan.label_of(easy["workoutName"]) == "MAR"
@@ -460,8 +495,15 @@ def analysis_checks() -> None:
     rep = dict(pressed[1])
     halves = [dict(rep, distance=rep["distance"] / 2, duration=rep["duration"] / 2, movingDuration=rep["duration"] / 2)] * 2
     shifted = {"lapDTOs": pressed[:1] + halves + pressed[2:]}
-    check("laps that don't line up put nothing against a target",
-          not analysis.analyse(DEMO.get_workout_by_id(wid), shifted, "threshold").get("planned_and_run"))
+    # 1 Dec: the strict pairing still refuses it, but the looser pass joins the two halves back into
+    # their rep (and says so), so the table lines up instead of going blank.
+    check("a lap pressed mid-rep is not guessed at by the strict pairing",
+          analysis._paired(analysis.planned_steps(DEMO.get_workout_by_id(wid)), analysis._laps(shifted)) is None)
+    joined = analysis.analyse(DEMO.get_workout_by_id(wid), shifted, "threshold")
+    check("but the looser pass joins the two halves into the rep, with a note",
+          joined["alignment"]["status"] == "loose" and joined["alignment"]["joined"] == 1
+          and "joined" in joined["alignment"]["note"]
+          and sum(1 for r in joined["planned_and_run"] if r.get("rep") and r.get("pace")) == 3, str(joined.get("alignment")))
 
     # Running on after the last step adds a lap; the steps still pair, and the
     # extra shows as its own row with no target against it.
@@ -502,7 +544,9 @@ def real_run_checks() -> None:
     rest = [(float(d), float(t), float(h), float(h)) for _, d, t, h in laps[1:]]
     result = analysis.analyse(workout, raw, "threshold", _stream(warm + rest, step=1.0))
     rows = result.get("planned_and_run") or []
-    check("a run that went on after the last step is still compared", len(rows) == 7, str([r["label"] for r in rows]))
+    check("a run that went on after the last step is still compared (the four recoveries are compact rows since 1 Dec)",
+          len([r for r in rows if not r.get("compact")]) == 7 and len([r for r in rows if r.get("kind") == "recovery"]) == 4,
+          str([r["label"] for r in rows]))
     ran_on = rows[-1] if rows else {}
     check("the run on is its own row after the cool-down",
           ran_on.get("label") == "Ran on" and rows[-2]["label"] == "Cool down" and "0.5 km" in ran_on.get("note", ""),
@@ -634,6 +678,52 @@ def api_checks() -> None:
 
     session = client.get(f"/app/api/session/{later}", headers=auth).json()
     check("the session screen has its steps", len(session.get("steps") or []) >= 1, str(session.get("error")))
+    # Dec 1: what the share image reads. Each step says its own role, a repeat says how many times, and
+    # miles show only for a Garmin set to miles. Nothing else on the screen changes.
+    leaves = [x for x in session["steps"] if not x.get("head")]
+    check("each step carries its own kind", leaves and all(x.get("kind") in ("warmup", "cooldown", "interval", "recovery", "rest", "other") for x in leaves),
+          str(session["steps"])[:300])
+    heads = [x for x in session["steps"] if x.get("head")]
+    check("and a repeat its count, beside its label", all(isinstance(x.get("times"), int) and x["label"] == f"{x['times']} \u00d7" for x in heads), str(heads))
+    check("the session carries no unit of its own: the screen's units header says it", "units" not in session
+          and client.get(f"/app/api/session/{later}", headers=auth).headers.get("X-Daash-Units") == "km")
+    # The share image reads what the screen reads: figures the server wrote in the person's unit, the km figure
+    # for the page's D(). A Garmin set to miles changes the words, never the km or the structure.
+    real_miles = app_routes._APP_MILES
+
+    class _Statute:
+        def get(self):
+            return True
+
+    app_routes._APP_MILES = _Statute()
+    try:
+        miles_reply = client.get(f"/app/api/session/{later}", headers=auth)
+        in_miles = miles_reply.json()
+        in_miles_today = client.get("/app/api/today", headers=auth).json()
+    finally:
+        app_routes._APP_MILES = real_miles
+    check("a Garmin set to miles says so in the units header, and the session's km stays in km",
+          miles_reply.headers.get("X-Daash-Units") == "mi" and "units" not in in_miles and in_miles.get("km") == session.get("km"),
+          str(miles_reply.headers.get("X-Daash-Units")))
+
+    def _roles(rows):
+        return [(x.get("kind"), x.get("times"), x.get("head"), x.get("indent"), x.get("colour")) for x in rows]
+
+    check("the steps keep their roles, repeat counts and nesting in miles",
+          _roles(in_miles["steps"]) == _roles(session["steps"]), str(in_miles["steps"])[:300])
+    km_amounts = [x["right"] for x in session["steps"] if x.get("right", "").endswith(" km")]
+    mi_amounts = [x["right"] for x in in_miles["steps"] if x.get("right", "").endswith(" mi")]
+    km_targets = [x["target"] for x in session["steps"] if x.get("target") and "/km" in x["target"]]
+    mi_targets = [x["target"] for x in in_miles["steps"] if x.get("target") and "/mi" in x["target"]]
+    check("a step's length and pace window are written in miles, both ends of a window, as the screen shows them",
+          len(km_amounts) == len(mi_amounts) and len(km_targets) == len(mi_targets) and (km_amounts or km_targets)
+          and not any("/km" in x.get("target", "") or x.get("right", "").endswith(" km") for x in in_miles["steps"])
+          and all(re.fullmatch(r"\d+:\d{2}(\u2013\d+:\d{2})? /mi", t) for t in mi_targets),
+          f"{km_amounts} {mi_amounts} {km_targets} {mi_targets}")
+    check("Today's calendar names each session's type, for the tomorrow shortcut",
+          all(c.get("type") for w in in_miles_today.get("calendar") or [] for d in w["days"] for c in d["chips"])
+          and any(c for w in in_miles_today.get("calendar") or [] for d in w["days"] for c in d["chips"]),
+          str(in_miles_today.get("calendar"))[:200])
     notes = [s[4] for w in range(1, 13) for s in __import__("tests.demo_garmin", fromlist=["_sessions"])._sessions(w)]
     check("its why line is the workout's note", (session.get("why") or "") in notes and session.get("why"), session.get("why"))
 
@@ -749,6 +839,22 @@ def api_checks() -> None:
           chosen and {k: chosen[-1]["properties"].get(k) for k in ("choice", "saved")} == {"choice": "my_chat", "saved": "yes"}
           and "url" not in chosen[-1]["properties"] and kept and kept[-1]["properties"].get("to") == "chatgpt",
           str([e["properties"] for e in chosen + kept])[:200])
+    # Dec 1: a session shared as an image: where, and whether paces were in it. No text, no date, no id.
+    r = client.post("/app/api/event", headers=auth, json={"name": "share_session", "properties": {
+        "where": "tomorrow", "include_targets": "off", "title": "Intervals 5 x 1 km", "date": "2026-12-01", "schedule_id": 7}})
+    shared = posted("app_share_session")
+    check("a session shared as an image is recorded", r.status_code == 200 and shared, r.text[:120])
+    check("with only where and whether its targets were in it",
+          shared and shared[-1]["properties"].get("where") == "tomorrow" and shared[-1]["properties"].get("include_targets") == "off"
+          and not {"title", "date", "schedule_id"} & set(shared[-1]["properties"]), str(shared[-1]["properties"]) if shared else "")
+    # Dec 7: where it was shared from is "source" (today_card, plan_row, session), in place of the old button names.
+    r = client.post("/app/api/event", headers=auth, json={"name": "share_session", "properties": {
+        "source": "plan_row", "include_targets": "on", "title": "Tempo 8 km", "date": "2026-12-01"}})
+    shared = posted("app_share_session")
+    check("a share from a Plan row is recorded with its source, and still no title or date",
+          r.status_code == 200 and shared and shared[-1]["properties"].get("source") == "plan_row"
+          and "where" not in shared[-1]["properties"] and not {"title", "date"} & set(shared[-1]["properties"]),
+          str(shared[-1]["properties"]) if shared else r.text[:120])
     check("an unknown event is refused", client.post("/app/api/event", headers=auth, json={"name": "anything"}).status_code == 400)
     check("and nothing is recorded without a token", client.post("/app/api/event", json={"name": "installed"}).status_code == 401)
 
@@ -793,8 +899,13 @@ def api_checks() -> None:
           and sum(1 for p in run["chart"]["parts"] if p["k"] == "work") == 3, str(run.get("chart"))[:160])
     # Nov 14: no lines that restate the table; with no earlier session like it,
     # there's nothing to compare, so nothing is said.
-    check("and says nothing the table already shows", not run.get("insights")
-          and "figures" not in run, str(run.get("insights"))[:160])
+    # 1 Dec: the rep insights are back (fade, heart-rate drift, even pacing, an opening rep that was
+    # too quick): only those that apply, at most three, each one sentence with its number. The
+    # comparisons with earlier runs are their own keys, never in this list.
+    check("it has rep insights only, each a sentence with its number, and not the comparisons",
+          0 < len(run.get("insights") or []) <= 3 and "figures" not in run
+          and all(i["kind"] in ("opening", "fade", "drift", "evenness") and re.search(r"\d", i["text"])
+                  for i in run["insights"]), str(run.get("insights"))[:200])
 
     # Nov 22: a run that went on past its plan leads with what was run. A session of
     # reps keeps its name ("3 x 3 km" says more), with the plan line under it.
@@ -943,6 +1054,22 @@ def api_checks() -> None:
     check("the code works once", client.post("/app/api/sign-in/handoff", json={"code": handoff}).status_code == 401)
     late = store.new_handoff(user_token, lifetime=-1)
     check("and not after it expires", client.post("/app/api/sign-in/handoff", json={"code": late}).status_code == 401)
+    # Dec 4: a code typed into the home-screen app, from a browser signed in.
+    made = client.post("/app/api/you/pair", json={}, headers=auth)
+    pair = made.json().get("code", "")
+    typed = client.post("/app/api/sign-in/pair", json={"code": pair.lower().replace("-", " ")})
+    check("a signed-in browser gets an eight-character code, good for ten minutes",
+          made.status_code == 200 and len(pair) == 9 and pair[4] == "-" and made.json().get("minutes") == 10, made.text)
+    check("typed into the installed app (any case, any spacing) it signs in as the same person, once",
+          typed.status_code == 200 and typed.json().get("client_id") == "daash-app"
+          and client.get("/app/api/today", headers={"Authorization": f"Bearer {typed.json().get('access_token')}"}).status_code == 200
+          and client.post("/app/api/sign-in/pair", json={"code": pair}).json().get("result") == "used", typed.text)
+    check("a wrong or short code says so, and a signed-out caller gets no code",
+          client.post("/app/api/sign-in/pair", json={"code": "ABCD-EFGH"}).status_code == 401
+          and client.post("/app/api/sign-in/pair", json={"code": "AB"}).status_code == 401
+          and client.post("/app/api/you/pair", json={}).status_code == 401)
+    from garmin_mcp import hosted as _hosted
+    _hosted._ATTEMPTS.clear()  # the pairing checks above count as sign-in attempts from this address
     # Nov 15: each magic link's fate, against the person it was for, and the
     # app's sign-in counted as magic_link with where the link came from.
     fresh = store.new_handoff(user_token)
@@ -1043,6 +1170,44 @@ def api_checks() -> None:
           and ("magic_link", "expired") in failed,
           str(failed))
 
+    # The sign-in page, before a token: which order was shown, and the visit that opened it.
+    # A sentence or an address is not a utm token and is not recorded.
+    junk = client.post("/app/api/sign-in/event", json={
+        "name": "app_signin_clicked", "method": "email_code", "variant": "returning_first",
+        "utm_source": "please email me at a@b.com", "utm_medium": "home_app", "visitor": "not an id"})
+    clicked = posted("app_signin_clicked")
+    check("a click records the method, and a sentence or address in utm is dropped",
+          junk.status_code == 200 and junk.json().get("ok") is True and clicked
+          and clicked[-1]["properties"].get("method") == "email_code"
+          and clicked[-1]["properties"].get("variant") == "returning_first"
+          and clicked[-1]["properties"].get("utm_medium") == "home_app"
+          and "utm_source" not in clicked[-1]["properties"]
+          and clicked[-1]["distinct_id"] == "anonymous"
+          and "a@b.com" not in json.dumps(clicked[-1]), str(clicked[-1])[:400])
+    visitor = "11111111-1111-4111-8111-111111111111"
+    client.cookies.clear()
+    seen = client.post("/app/api/sign-in/event", json={
+        "name": "app_signin_viewed", "variant": "new_first", "utm_source": "daash.run", "utm_medium": "home_app",
+        "visitor": visitor, "email": "person@example.com", "note": "hello there"},
+        headers={"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"})
+    viewed = posted("app_signin_viewed")
+    check("a new visitor's sign-in page is recorded without a token",
+          seen.status_code == 200 and seen.json().get("ok") is True and viewed
+          and viewed[-1]["distinct_id"] == visitor
+          and viewed[-1]["properties"].get("variant") == "new_first"
+          and viewed[-1]["properties"].get("utm_source") == "daash.run"
+          and viewed[-1]["properties"].get("utm_medium") == "home_app"
+          and viewed[-1]["properties"].get("platform") == "ios"
+          and "email" not in viewed[-1]["properties"] and "person@example.com" not in json.dumps(viewed[-1])
+          and "hello" not in json.dumps(viewed[-1]), str(viewed[-1])[:400])
+    check("the visit is kept in cookies for the Garmin redirect",
+          seen.cookies.get("daash_utm_source") == "daash.run" and seen.cookies.get("daash_utm_medium") == "home_app"
+          and seen.cookies.get("daash_vid") == visitor, str(seen.headers.get("set-cookie")))
+    before = len(posted("app_signin_viewed"))
+    bad = client.post("/app/api/sign-in/event", json={"name": "app_signin_viewed", "variant": "whatever", "utm_source": "daash.run"})
+    check("an unknown order is not recorded", bad.status_code == 200 and bad.json().get("ok") is False
+          and len(posted("app_signin_viewed")) == before, bad.text[:120])
+
     # Signing in with Garmin from the app: Daash's own client goes straight back, no consent page.
     fake_garmin._FakeHttp.dumps = lambda self: '{"di_token": "x"}'
     hosted._ATTEMPTS.clear()  # the email checks above count as sign-in attempts from this address
@@ -1055,10 +1220,15 @@ def api_checks() -> None:
         "code_challenge_method": "S256", "state": "s1", "resource": "http://localhost/mcp"}), follow_redirects=False)
     flow = urllib.parse.parse_qs(urllib.parse.urlparse(r.headers.get("location", "")).query).get("flow", [""])[0]
     check("the app's Garmin sign-in starts at Daash's page", bool(flow), f"{r.status_code} {r.headers.get('location', '')[:80]}")
-    r = client.post("/connect", data={"email": email, "password": "pw", "flow": flow}, follow_redirects=False)
+    r = client.post("/connect", data={"email": email, "password": "pw", "flow": flow}, follow_redirects=False,
+                    headers={"Cookie": "daash_utm_source=daash.run; daash_utm_medium=home_app"})
     back = r.headers.get("location", "")
     check("and comes straight back with a code, no consent page",
           r.status_code in (302, 303) and back.startswith(callback + "?code="), f"{r.status_code} {back[:80]} {r.text[:80]}")
+    succeeded = [e["properties"] for e in posted("sign_in_succeeded")]
+    check("sign_in_succeeded keeps the visit's utm, and not the address",
+          any(p.get("utm_source") == "daash.run" and p.get("utm_medium") == "home_app" and "email" not in p
+              and email not in json.dumps(p) for p in succeeded), str(succeeded)[:300])
     got = urllib.parse.parse_qs(urllib.parse.urlparse(back).query)
     r = client.post("/token", data={"grant_type": "authorization_code", "code": got.get("code", [""])[0],
                                     "redirect_uri": callback, "client_id": "daash-app", "code_verifier": verifier})
@@ -1824,6 +1994,83 @@ def get_plan_checks() -> None:
           q.get("active") is False and q.get("done_7d") == 0 and q.get("ahead_14d") == 0, str(q))
 
 
+def units_checks() -> None:
+    """Dec 5 (a runner on miles): every figure a person reads is in their unit. The next-session card's stats said
+    "4.8 km Total" and "Repeat pace /km" under a workout named in miles; the km people's answers stay as they were."""
+    from garmin_mcp import share, units
+
+    email = "miles-runner@example.test"
+    user_token = store.save_user(session_mod.mask_email(email), '{"di_token": "x"}',
+                                 email_hash=store.email_fingerprint(email), email=email)
+    token = secrets.token_urlsafe(32)
+    store.save_oauth_token(token, kind="access", client_id="test", subject=user_token, scopes="",
+                           resource=None, expires_at=int(time.time()) + 3600)
+    client = TestClient(hosted.build_app(), base_url="http://localhost")
+    auth = {"Authorization": f"Bearer {token}"}
+
+    class _Statute:
+        def get(self):
+            return True
+
+    def as_miles(path: str):
+        """The route as a Garmin set to miles answers it: the unit the demo account reports, read by the server."""
+        DEMO.unit_system = "statute_us"
+        try:
+            return client.get(path, headers=auth)
+        finally:
+            DEMO.unit_system = "metric"
+
+    km_today = client.get("/app/api/today", headers=auth)
+    mi_today = as_miles("/app/api/today")
+    km_next, mi_next = km_today.json().get("next") or {}, mi_today.json().get("next") or {}
+    km_stats = {s["l"]: s for s in km_next.get("stats") or []}
+    mi_stats = {s["l"].replace("/mi", "/km"): s for s in mi_next.get("stats") or []}
+    check("a km person's next-session stats are as they were: km total, minutes, a pace per km",
+          km_stats.get("Total", {}).get("u") == "km" and any("/km" in k for k in km_stats), str(km_next.get("stats")))
+    total = mi_stats.get("Total") or {}
+    check("a miles person's Total is in miles with unit mi, one decimal: the km figure over 1.609344",
+          total.get("u") == "mi" and km_stats.get("Total")
+          and float(total["v"]) == round(float(km_stats["Total"]["v"]) / units.KM_PER_MI, 1), f"{total} {km_stats.get('Total')}")
+    check("its Time is unchanged and no stat says km or per km",
+          mi_stats.get("Time") == km_stats.get("Time") and not any("km" in str(v) for s in mi_next["stats"] for v in s.values()),
+          str(mi_next.get("stats")))
+    rep_km = next((s for s in km_next["stats"] if "pace" in s["l"].lower() or "target" in s["l"].lower()), None)
+    rep_mi = next((s for s in mi_next["stats"] if "pace" in s["l"].lower() or "target" in s["l"].lower()), None)
+    check("the repeat pace is the km pace over the mile, both ends of a window, labelled per mile",
+          rep_km and rep_mi and rep_mi["l"].endswith("/mi") and rep_mi["v"] == share.miles_text(rep_km["v"] + " /km").replace(" /mi", ""),
+          f"{rep_km} {rep_mi}")
+    km_labels = [x.get("label") for x in km_next.get("segments") or []]
+    mi_labels = [x.get("label") for x in mi_next.get("segments") or []]
+    check("the shape bar's labels agree with the stats in miles",
+          any(l.endswith(" km") for l in km_labels) and all(l.endswith(" mi") for l in mi_labels if l)
+          and [x["w"] for x in km_next["segments"]] == [x["w"] for x in mi_next["segments"]], f"{km_labels} {mi_labels}")
+    check("the km figure behind it is not rounded away: 3 mi is 4.8 km, which reads 3 mi",
+          round(4.828 / units.KM_PER_MI, 1) == 3.0 and app_routes._in_unit(4.8) == 4.8
+          and f"{app_routes._stats({'km': 4.828}, 'easy', None)[0]['v']}" == "4.8", "")
+    real = app_routes._APP_MILES
+    app_routes._APP_MILES = _Statute()
+    try:
+        check("_stats for 4.8 km on miles is 3 mi, and a strength session has no distance to turn",
+              app_routes._stats({"km": 4.828, "minutes": 25}, "easy", None)[0] == {"v": "3", "u": "mi", "l": "Total"}
+              and app_routes._stats({"minutes": 30}, "strength", None)[0]["u"] == "min", "")
+        asked = app_routes._ask("claude", "Use Daash to look at my 3 x 3 km session. I run about 50 km a week now.")
+    finally:
+        app_routes._APP_MILES = real
+    from urllib.parse import unquote
+    check("the question sent to Claude from the app is in miles for a miles person, as typed otherwise",
+          "31.1 mi a week" in unquote(asked) and " km" not in unquote(asked).replace("3 x 3 km", "")
+          and "50 km a week" in unquote(app_routes._ask("claude", "I run about 50 km a week now.")), unquote(asked))
+    # the week's rows: a done session's distance ("7.8 done") is one the page converts, so it stays km underneath
+    real = app_routes._APP_MILES
+    app_routes._APP_MILES = _Statute()
+    try:
+        row = json.loads(app_routes._json({"done_km": "7.8", "done_pace": "5:34/km", "plan_km": "8"}).body)
+    finally:
+        app_routes._APP_MILES = real
+    check("a done row's distance is still km underneath, for the page's D(), and its pace is per mile",
+          row == {"done_km": "7.8", "done_pace": "8:58 /mi", "plan_km": "8"}, str(row))
+
+
 def main() -> int:
     extra_checks()
     feeling_rule_checks()
@@ -1832,6 +2079,7 @@ def main() -> int:
     strides_checks()
     easier_checks()
     api_checks()
+    units_checks()
     assistant_checks()
     get_plan_checks()
     build_checks()

@@ -1,0 +1,13 @@
+# Sign-in return, not finished · ios
+# /oauth/callback?error=server_error
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Not signed in"
+text "That sign-in didn’t complete. Try again."
+button "Continue"

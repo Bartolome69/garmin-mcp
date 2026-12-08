@@ -329,6 +329,36 @@ f.src = "card.html";</script></body>`);
       await share.close();
     }
 
+    // Nov 29 (Chris): a run from a Garmin set to miles, its mile laps drawn as
+    // "1.6 km". With mi: 1 the page draws miles from the km numbers it's sent.
+    const drawnWords = async (payload) => {
+      const pg = await browser.newPage({ viewport: { width: 420, height: 1100 } });
+      pg.on("pageerror", (e) => errors.push(e.message));
+      await pg.addInitScript(() => {
+        window.__words = [];
+        const real = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (t, ...rest) { window.__words.push(String(t)); return real.call(this, t, ...rest); };
+      });
+      await pg.goto(SHARE + "#" + Buffer.from(JSON.stringify(payload), "utf8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
+      await pg.waitForTimeout(600);
+      const out = await pg.evaluate(() => ({ words: window.__words, cap: document.getElementById("cap") ? document.getElementById("cap").textContent : "" }));
+      await pg.close();
+      return out;
+    };
+    const mileLaps = [[391, 0, 0, 0.8, 116], [602, 374, 1, 1.61, 122], [601, 373, 1, 1.61, 127], [600, 373, 0, 1.61, 120],
+      [603, 375, 1, 1.61, 129], [610, 379, 1, 1.61, 128], [139, 445, 0, 0.3, 118]];
+    const milesRun = { v: 1, run: 1, t: "Vinerunners NVM training kickoff", s: "Sunday 29 Nov · Napa", k: "Run recap", c: "easy",
+      f: [["10.2", "mi"], ["1:44:34", "time"], ["10:15", "/mi average"], ["126", "bpm average"]], l: mileLaps, a: 382, n: [], g: "Garmin", mi: 1 };
+    const inMiles = await drawnWords(milesRun);
+    check("a miles run's share image says miles, never km",
+      inMiles.words.some((w) => /\b1 mi$/.test(w)) && !inMiles.words.some((w) => /\bkm\b/.test(w)) && inMiles.words.some((w) => /Warm-up 0\.5 mi/.test(w)),
+      JSON.stringify(inMiles.words.filter((w) => /mi|km/.test(w))));
+    check("its rep paces per mile", inMiles.words.some((w) => /^Reps at 10:0\d · 10:0\d.* \/mi$/.test(w)) || inMiles.words.some((w) => /10:0\d/.test(w)),
+      JSON.stringify(inMiles.words.filter((w) => /:\d\d/.test(w))));
+    const inKm = await drawnWords({ ...milesRun, mi: undefined, f: [["16.4", "km"], ["1:44:34", "time"], ["6:22", "/km average"], ["126", "bpm average"]] });
+    check("and the same run without it is still in km", inKm.words.some((w) => /1\.6 km$/.test(w)) && !inKm.words.some((w) => /\bmi$/.test(w)),
+      JSON.stringify(inKm.words.filter((w) => /mi|km/.test(w))));
+
     console.log("the workout card");
     fs.writeFileSync(path.join(dir, "session.html"), SESSION_CARD);
     fs.writeFileSync(path.join(dir, "host.html"), host({ ...SESSION, _card: SEEN }, "session.html"));
@@ -444,6 +474,36 @@ f.src = "card.html";</script></body>`);
     check("a triathlon's weeks are drawn in hours, and its sessions in time or km",
       /8h/.test(text) && /1h 30m/.test(text) && /10 km/.test(text) && !/480 km/.test(text), text.slice(0, 400));
     await page.close();
+
+    // Dec 6: a plan with no running in it, as create_plan answers for "glute strength, 30 minute sessions,
+    // Pilates twice a week". No distance, no pace, and nothing drawn as a run.
+    console.log("a strength and Pilates plan");
+    for (const width of [390, 760]) {
+      fs.writeFileSync(path.join(dir, "host.html"), host({ label: "GL", name: "Glute strength", goal: "Stronger glutes in 6 weeks", measure: "time",
+        starts: md(7), ends: md(47), weeks_total: 6, sessions_total: 30, completed: 0, missed: 0, remaining: 30,
+        weeks: [1, 2, 3, 4, 5, 6].map((n) => ({ week: n, starts: md(7 * n), planned_min: 135, sessions: [
+          { date: md(7 * n), day: "Mon", name: "Glute strength A", type: "strength", sport: "strength", kind: "strength", status: "ahead", planned_min: 25, workout_id: 1, schedule_id: 10 * n },
+          { date: md(7 * n + 1), day: "Tue", name: "Pilates", type: "other", sport: "other", kind: "pilates", status: "ahead", planned_min: 30, workout_id: 2, schedule_id: 10 * n + 1 },
+          { date: md(7 * n + 2), day: "Wed", name: "Glute strength B", type: "strength", sport: "strength", kind: "strength", status: "ahead", planned_min: 25, workout_id: 3, schedule_id: 10 * n + 2 },
+          { date: md(7 * n + 5), day: "Sat", name: "Pilates", type: "other", sport: "other", kind: "pilates", status: "ahead", planned_min: 30, workout_id: 2, schedule_id: 10 * n + 3 }] })),
+        next_session: { date: md(7), day: "Mon", name: "Glute strength A", type: "strength", sport: "strength", kind: "strength", status: "ahead", planned_min: 25, workout_id: 1, schedule_id: 10 },
+        _card: SEEN }));
+      page = await browser.newPage({ viewport: { width: Math.max(width, 420), height: 1100 } });
+      page.on("pageerror", (e) => errors.push(e.message));
+      await listen(page);
+      await page.goto("file://" + path.join(dir, "host.html"));
+      await page.evaluate((w) => { document.getElementById("f").style.width = w + "px"; }, width);
+      await page.waitForTimeout(1200);
+      card = page.frames()[1];
+      text = await card.evaluate(() => document.body.innerText);
+      check(`at ${width}px the card draws the plan: its name, both kinds of session and their lengths`,
+        /Glute strength/.test(text) && /Pilates/.test(text) && /Strength/.test(text) && /30m/.test(text) && /25m/.test(text), text.slice(0, 400));
+      check(`at ${width}px nothing is drawn as distance or pace, and the weeks aren't six zeros`,
+        !/\bkm\b|\/km|\bmi\b/.test(text) && !/\n0\nW1/.test(text) && /2h 15m|2\.3/.test(text), text.slice(0, 400));
+      check(`at ${width}px the legend names Strength and no Easy running`,
+        await card.evaluate(() => { const l = [...document.querySelectorAll(".legend span")].map((x) => x.textContent.trim()); return l.includes("Strength") && !l.includes("Easy"); }));
+      await page.close();
+    }
 
     console.log("a workout in miles");
     fs.writeFileSync(path.join(dir, "host.html"), host({ ...SESSION, units: "mi", _card: SEEN }, "session.html"));

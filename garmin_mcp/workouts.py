@@ -22,8 +22,10 @@ TARGET_POWER_ZONE = 2
 TARGET_HEART_RATE_ZONE = 4
 TARGET_PACE_ZONE = 6
 
-from . import swimming, tools_v2
-from .formatting import HR_CAP_FLOOR
+from . import language, swimming, tools_v2
+from .domain import workout as workout_rules
+from . import units
+from .formatting import HR_CAP_FLOOR, step_distance
 
 # Sport name -> (workout model, default pace seconds per km used for estimates)
 SPORTS: dict[str, tuple[type, float]] = {
@@ -59,6 +61,10 @@ SECONDS_KEYS = ("duration_s", "duration_sec", "duration_secs", "seconds", "time_
 MINUTES_KEYS = ("duration_minutes", "duration_min", "duration_mins", "minutes", "mins")
 METRES_KEYS = ("distance_m", "distance_metres", "meters", "metres", "distance_meter")
 KM_KEYS = ("distance_km", "km", "kilometers", "kilometres")
+# A copied run template must not beep a pace or a power target on a gym hour.
+_RUN_TARGET_KEYS = ("pace", "power", "target_pace", "pace_target", "pace_per_km", "target_power", "watts")
+_DISTANCE_KEYS = ("distance_meters", *METRES_KEYS, *KM_KEYS)
+_NESTED_STEP_KEYS = ("steps", "children", "intervals", "workout_steps", "workoutSteps", "items")
 
 
 def _clock_seconds(value: Any) -> float | None:
@@ -215,12 +221,11 @@ def _pace_target(pace: Any) -> tuple[dict[str, Any], tuple[float, float], str]:
                 "A pace range needs exactly two values, e.g. ['4:00','4:10']."
             )
         bounds = sorted(parse_pace(p) for p in pace)
-        if bounds[1] - bounds[0] < 2 * PACE_WINDOW_SECONDS:
-            centre = (bounds[0] + bounds[1]) / 2
-            bounds = [centre - PACE_WINDOW_SECONDS, centre + PACE_WINDOW_SECONDS]
     else:
-        centre = parse_pace(pace)
-        bounds = [centre - PACE_WINDOW_SECONDS, centre + PACE_WINDOW_SECONDS]
+        bounds = [parse_pace(pace)] * 2
+    # The one rule for what the watch gets (domain/workout.py): whole seconds, and a range
+    # under 10 s wide as its centre, 5 s either side. The app's confirm sheet lists the same.
+    bounds = [float(b) for b in workout_rules.widen(bounds[0], bounds[1])]
 
     speeds = sorted(1000.0 / b for b in bounds)
     target = {
@@ -229,6 +234,8 @@ def _pace_target(pace: Any) -> tuple[dict[str, Any], tuple[float, float], str]:
         "displayOrder": 6,
     }
     described = f" @ {format_pace(bounds[0])}-{format_pace(bounds[1])}"
+    # Slower speed first. Garmin Connect showed 10:30–11:15 with this order; the
+    # official Training API takes the two speeds as low and high and ignores order.
     return target, (speeds[0], speeds[1]), described
 
 
@@ -386,13 +393,17 @@ def _end_condition(kind: str) -> dict[str, Any]:
 class _Builder:
     """Walks the step list, assigning the sequential order ids Garmin expects."""
 
-    def __init__(self, default_pace: float, pool_metres: float | None = None, ftp: float | None = None) -> None:
+    def __init__(self, default_pace: float, pool_metres: float | None = None, ftp: float | None = None,
+                 timed_session: str | None = None) -> None:
         self.order = 0
         self.default_pace = default_pace
         # Set for a swim: steps are then counted in pool lengths, paced per 100 m.
         self.pool = pool_metres
         # The FTP set in Garmin, for power targets given as a percentage.
         self.ftp = ftp
+        # A gym, Pilates or similar hour: pace and power are dropped, and a
+        # distance step is refused (it would be a run).
+        self.timed_session = timed_session
         self.estimated_seconds = 0.0
         self.lines: list[str] = []
 
@@ -410,6 +421,9 @@ class _Builder:
             raise WorkoutError(f"Each step must be an object, got {step!r}.")
         if tools_v2.on():
             step = common_step_keys(step)
+        if self.timed_session:
+            # After the spellings are folded, so "target_pace" is gone with "pace".
+            step = {k: v for k, v in dict(step).items() if k not in _RUN_TARGET_KEYS}
         kind = str(step.get("type", "interval")).strip().lower()
 
         if kind == "repeat":
@@ -464,6 +478,11 @@ class _Builder:
         # Asked for, never assumed: a step left open by mistake would run
         # until someone thought to press lap.
         until_lap = step.get("until_lap") is True
+        if self.timed_session and distance is not None:
+            raise WorkoutError(
+                f"A {self.timed_session} session is timed, not a run. "
+                "Give each step duration_seconds (3600 is one hour), not distance_meters."
+            )
         if until_lap and (distance is not None or duration is not None):
             raise WorkoutError(
                 f"Step {kind!r} ends either at the lap button or after a time or "
@@ -507,7 +526,8 @@ class _Builder:
                 raise WorkoutError("'distance_meters' must be positive.")
             condition = "distance"
             self.estimated_seconds += value / 1000.0 * pace_for_estimate
-            amount = f"{value / 1000:.2f} km".rstrip("0").rstrip(".")
+            amount = (step_distance(value) if units.miles()
+                      else f"{value / 1000:.2f} km".rstrip("0").rstrip("."))
         else:
             value = float(duration)
             if value <= 0:
@@ -526,6 +546,11 @@ class _Builder:
             if values
             else {}
         )
+        # A step's note ("Walk", "Strides", "Uphill") shows on the watch with the step, and
+        # reads back with it (domain.workout.from_garmin).
+        note = step.get("note")
+        if isinstance(note, str) and note.strip():
+            target_values["description"] = language.clip(note, workout_rules.NOTE_MAX)
         return gw.ExecutableStep(
             stepOrder=self._next_order(),
             stepType={
@@ -652,7 +677,8 @@ def build_workout(
     sport_key = str(sport or "running").strip().lower()
     if sport_key not in SPORTS:
         raise WorkoutError(
-            f"Unknown sport {sport!r}. Use one of: {', '.join(sorted(SPORTS))}."
+            f"Unknown sport {sport!r}. Use one of: {', '.join(sorted(SPORTS))}; in a plan also strength "
+            f"(with exercises) and {', '.join(sorted(TIMED_SPORTS))} (with minutes)."
         )
 
     model_cls, default_pace = SPORTS[sport_key]
@@ -672,7 +698,7 @@ def build_workout(
 
     workout = model_cls(
         **(swimming.pool_fields(pool) if pool is not None else {}),
-        workoutName=str(name).strip(),
+        workoutName=language.clip(name, language.NAME_MAX),
         description=description,
         estimatedDurationInSecs=estimated,
         workoutSegments=[
@@ -689,6 +715,204 @@ def build_workout(
     total = f"{hours}h {mins:02d}m" if hours else f"{mins}m {secs:02d}s"
     where = f", {pool:g} m pool" if pool is not None else ""
     summary = "\n".join([f"{name} ({sport_key}{where}, about {total})", *builder.lines])
+    return workout, summary, estimated
+
+
+# --------------------------------------------------------------------------
+# Timed sessions: Pilates, yoga, mobility, cardio, HIIT (Dec 6)
+# --------------------------------------------------------------------------
+#
+# A class or a mat session has no distance, pace or exercise list: it is a kind and a length.
+# A plan with one in it could not be created at all ("Unknown sport 'pilates'"), so a glute
+# strength block with Pilates twice a week came back as prose with no card. Each is one timed
+# step under Garmin's own sport type for it (the ids are garminconnect's SportType).
+
+TIMED_SPORTS: dict[str, tuple[int, str]] = {
+    "pilates": (int(gw.SportType.PILATES), "pilates"),
+    "yoga": (int(gw.SportType.YOGA), "yoga"),
+    "mobility": (int(gw.SportType.MOBILITY), "mobility"),
+    "cardio": (int(gw.SportType.CARDIO_TRAINING), "cardio_training"),
+    "hiit": (int(gw.SportType.HIIT), "hiit"),
+}
+# create_workout's timed sessions, including a gym hour with no exercise list.
+# Strength stays out of TIMED_SPORTS: a plan still asks for exercises unless the name is a class.
+SESSION_SPORTS: dict[str, tuple[int, str]] = {
+    "strength": (int(getattr(gw.SportType, "STRENGTH_TRAINING", 5)), "strength_training"),
+    **TIMED_SPORTS,
+}
+TIMED_DEFAULT_MINUTES = 30
+TIMED_MIN_MINUTES, TIMED_MAX_MINUTES = 5, 240
+
+
+def timed_minutes(raw: Mapping[str, Any]) -> float:
+    """How long a timed session is, in minutes, from the spellings chats use; 30 when it doesn't say."""
+    for key in (*MINUTES_KEYS, "duration", "length", "time"):
+        value = raw.get(key)
+        if value in (None, ""):
+            continue
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value)
+        text = str(value).strip().lower()
+        clock = _clock_seconds(text)
+        if clock:
+            return clock / 60
+        found = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:min|mins|minutes|m)?", text)
+        if found:
+            return float(found.group(1))
+        raise WorkoutError(f"Could not read {value!r} as a length. Use minutes, e.g. \"minutes\": 30.")
+    seconds = raw.get("duration_seconds")
+    if isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and seconds > 0:
+        return float(seconds) / 60
+    # Steps given anyway: their timed ones, added up.
+    total = 0.0
+    for step in raw.get("steps") or []:
+        if isinstance(step, Mapping):
+            try:
+                total += timed_minutes({k: v for k, v in step.items() if k != "steps"}) if any(
+                    step.get(k) not in (None, "") for k in (*MINUTES_KEYS, "duration", "duration_seconds")) else 0.0
+            except WorkoutError:
+                continue
+    return total or float(TIMED_DEFAULT_MINUTES)
+
+
+def build_timed_workout(name: str, sport: str, minutes: float, description: str | None = None) -> tuple[Any, str, int]:
+    """A Pilates, yoga, mobility, cardio or HIIT session of a set length: (workout, summary, seconds)."""
+    if not name or not str(name).strip():
+        raise WorkoutError("The workout needs a name.")
+    key = str(sport or "").strip().lower()
+    if key not in TIMED_SPORTS:
+        raise WorkoutError(f"Unknown sport {sport!r}. Use one of: {', '.join(sorted(TIMED_SPORTS))}.")
+    try:
+        minutes = float(minutes)
+    except (TypeError, ValueError) as exc:
+        raise WorkoutError("A session's length is a number of minutes, e.g. 30.") from exc
+    if not TIMED_MIN_MINUTES <= minutes <= TIMED_MAX_MINUTES:
+        raise WorkoutError(f"A {minutes:g} minute session is outside {TIMED_MIN_MINUTES} to {TIMED_MAX_MINUTES} minutes.")
+    seconds = int(round(minutes * 60))
+    sport_id, sport_key = TIMED_SPORTS[key]
+    sport_type = {"sportTypeId": sport_id, "sportTypeKey": sport_key}
+    step = gw.ExecutableStep(
+        stepOrder=1,
+        stepType={"stepTypeId": gw.StepType.INTERVAL, "stepTypeKey": "interval", "displayOrder": 3},
+        endCondition={"conditionTypeId": gw.ConditionType.TIME, "conditionTypeKey": "time",
+                      "displayOrder": 2, "displayable": True},
+        endConditionValue=float(seconds),
+        targetType={"workoutTargetTypeId": gw.TargetType.NO_TARGET, "workoutTargetTypeKey": "no.target",
+                    "displayOrder": 1},
+    )
+    workout = gw.BaseWorkout(
+        workoutName=language.clip(name, language.NAME_MAX),
+        sportType=sport_type,
+        description=description,
+        estimatedDurationInSecs=seconds,
+        workoutSegments=[gw.WorkoutSegment(segmentOrder=1, sportType=sport_type, workoutSteps=[step])],
+    )
+    return workout, f"{name} ({key}, {minutes:g} min)", seconds
+
+
+# Words a chat uses for one timed session. The workout's name is not read:
+# a run called "Strength-building long run" stays a run unless its sport says so.
+SPORT_ALIASES = {
+    "gym": "strength",
+    "weights": "strength",
+    "lifting": "strength",
+    "weight training": "strength",
+    "strength training": "strength",
+    "strength": "strength",
+    "reformer": "pilates",
+    "barre": "pilates",
+    "pilates": "pilates",
+    "stretch": "mobility",
+    "stretching": "mobility",
+    "mobility": "mobility",
+    "yoga": "yoga",
+    "cardio": "cardio",
+    "cardio training": "cardio",
+    "circuit": "hiit",
+    "circuits": "hiit",
+    "hiit": "hiit",
+}
+
+
+def canonical_sport(sport: str | None) -> str:
+    """The sport a chat named, as the builder spells it."""
+    key = " ".join(str(sport or "running").strip().lower().replace("-", " ").replace("_", " ").split())
+    if key in SPORT_ALIASES:
+        return SPORT_ALIASES[key]
+    return key.replace(" ", "_")
+
+
+def is_session_sport(sport: str | None) -> bool:
+    """A timed session that is not a run, ride, swim, walk or hike."""
+    return canonical_sport(sport) in SESSION_SPORTS
+
+
+def drop_run_targets(steps: Sequence[Any]) -> list[Any]:
+    """Keep a timed session's times and heart rate, and drop a run's pace or power."""
+    out: list[Any] = []
+    for step in steps or []:
+        if not isinstance(step, Mapping):
+            out.append(step)
+            continue
+        copied = {k: v for k, v in step.items() if k not in _RUN_TARGET_KEYS}
+        for key in _NESTED_STEP_KEYS:
+            if isinstance(copied.get(key), list):
+                copied[key] = drop_run_targets(copied[key])
+        out.append(copied)
+    return out
+
+
+def _has_distance(steps: Sequence[Any]) -> bool:
+    for step in steps or []:
+        if not isinstance(step, Mapping):
+            continue
+        if any(step.get(key) not in (None, "") for key in _DISTANCE_KEYS):
+            return True
+        for key in _NESTED_STEP_KEYS:
+            nested = step.get(key)
+            if isinstance(nested, list) and _has_distance(nested):
+                return True
+    return False
+
+
+def build_timed_steps(
+    name: str,
+    sport: str,
+    steps: Sequence[Mapping[str, Any]],
+    description: str | None = None,
+) -> tuple[Any, str, int]:
+    """A gym, Pilates, yoga, mobility, cardio or HIIT session from its steps.
+
+    The steps stay steps (a warm-up, the work, a cool-down) under Garmin's sport
+    for that session. Pace and power are dropped, so a copied run template does
+    not beep a pace through a gym hour. A distance step is refused: that is a run.
+    """
+    if not name or not str(name).strip():
+        raise WorkoutError("The workout needs a name.")
+    key = canonical_sport(sport)
+    if key not in SESSION_SPORTS:
+        raise WorkoutError(f"Unknown sport {sport!r}. Use one of: {', '.join(sorted(SESSION_SPORTS))}.")
+    if _has_distance(steps):
+        raise WorkoutError(
+            f"A {key} session is timed, not a run. "
+            "Give each step duration_seconds (3600 is one hour), not distance_meters."
+        )
+    sport_id, sport_key = SESSION_SPORTS[key]
+    sport_type = {"sportTypeId": int(sport_id), "sportTypeKey": sport_key}
+    builder = _Builder(300.0, timed_session=key)
+    built = builder.build(drop_run_targets(list(steps)))
+    estimated = int(round(builder.estimated_seconds))
+    workout = gw.BaseWorkout(
+        workoutName=language.clip(name, language.NAME_MAX),
+        sportType=sport_type,
+        description=description,
+        estimatedDurationInSecs=estimated,
+        workoutSegments=[gw.WorkoutSegment(segmentOrder=1, sportType=sport_type, workoutSteps=built)],
+    )
+    hours, rem = divmod(estimated, 3600)
+    mins, secs = divmod(rem, 60)
+    total = f"{hours}h {mins:02d}m" if hours else f"{mins}m {secs:02d}s"
+    summary = "\n".join([f"{name} ({sport_key}, about {total})", *builder.lines])
     return workout, summary, estimated
 
 
@@ -938,7 +1162,7 @@ def build_strength_workout(
         lines.append(f"  {sets}x{reps} {entry['name']}{load}, {int(rest)}s rest")
 
     workout = gw.StrengthWorkout(
-        workoutName=str(name).strip(),
+        workoutName=language.clip(name, language.NAME_MAX),
         description=description,
         estimatedDurationInSecs=estimated,
         workoutSegments=[
