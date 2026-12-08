@@ -4,7 +4,7 @@
 // planned km. Nothing is parsed out of a sentence and nothing is invented: a number the app does not
 // have is left out (null).
 import type { SessionType } from '../today/model';
-import type { PlanSession, PlanWeek } from './model';
+import type { ExtraRun, PlanSession, PlanWeek } from './model';
 import { weekAt, weekNumberOf, type PlanModel } from './planModel';
 
 /** The sessions that count as hard in "N of M hard": quality (tempo, intervals), the long run and a race. */
@@ -87,4 +87,32 @@ export function nextWeekFigure(s: PlanSession): string | null {
   if (s.distanceKm != null) return `${fmtKm(s.distanceKm)} km`;
   if (s.minutes != null) return `~${s.minutes} min`;
   return null;
+}
+
+/** How far from the plan before Over or Short is drawn as off (server app.TONE_WITHIN): within 15% either way it is said, not coloured. */
+export const TONE_WITHIN = 0.15;
+
+export type OutcomeLine = { word: 'Over' | 'Short' | 'Missed'; detail: string | null; off: boolean };
+
+/**
+ * A run or missed session's outcome line, as the web week says it: "Over · 12.4 of 10 km", "Short · 4.8 of 6 km",
+ * "Missed · 6 km planned". On target says nothing more (the done disc and the targets line already do). Null while
+ * the session is to come or the server sent no outcome. `off`: beyond 15% of the plan (or missed), drawn in the
+ * warning colour with its mark; nearer, the word alone.
+ */
+export function outcomeLine(s: PlanSession): OutcomeLine | null {
+  const o = s.outcome;
+  if (!o || o === 'on') return null;
+  const planned = s.plannedKm ?? null;
+  if (o === 'missed') return { word: 'Missed', detail: planned != null ? `${fmtKm(planned)} km planned` : null, off: true };
+  const ran = s.distanceKm;
+  const detail = ran != null && planned != null ? `${fmtKm(ran)} of ${fmtKm(planned)} km` : null;
+  const off = ran != null && planned ? Math.abs(ran / planned - 1) > TONE_WITHIN : true;
+  return { word: o === 'over' ? 'Over' : 'Short', detail, off };
+}
+
+/** An extra run's line under its title: "5.3 km · Not on the plan · 28:40" (minutes when it has no distance). */
+export function extraLine(x: ExtraRun): string {
+  const amount = x.km != null ? `${fmtKm(x.km)} km` : x.minutes != null ? `${x.minutes} min` : null;
+  return [amount, x.sub || null].filter(Boolean).join(' · ');
 }
