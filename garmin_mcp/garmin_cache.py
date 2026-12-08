@@ -14,6 +14,13 @@ table when it's fresh enough, and only goes to Garmin on a miss:
   days. The latest few activities by count (get_activities) aren't kept: that
   is how a newly synced run is noticed.
 
+A night that isn't there yet (sleep or HRV for today or yesterday, or a range
+ending then whose last night is missing) isn't kept at all (Dec 8, BAR-121).
+Garmin answers "no sleep" until the watch syncs, so a read made before the
+morning sync used to serve "No sleep recorded" for the next 15 minutes, and
+the recovery trends missed that night's sleep and HRV, after the night had
+arrived.
+
 "Today" is anyone's today: a date counts as today until it has ended
 everywhere (12:00 UTC the next day), so someone in California late in their
 evening isn't served a six-hour-old copy of their own today.
@@ -208,6 +215,43 @@ def _describe(method: str, args: tuple, kwargs: dict) -> tuple[str, str, date | 
     return None
 
 
+# Kinds whose answer is a night: an empty one may only mean the watch hasn't synced.
+_NIGHTS = {"sleep", "hrv", "sleep_range", "hrv_range"}
+
+
+def _has_seconds(row: Any) -> bool:
+    if not isinstance(row, dict):
+        return False
+    values = row.get("values") if isinstance(row.get("values"), dict) else row
+    return any(isinstance(values.get(k), (int, float)) and values[k] > 0
+               for k in ("totalSleepTimeInSeconds", "sleepTimeSeconds", "totalSleepSeconds"))
+
+
+def _range_rows(value: Any) -> list[Any]:
+    if isinstance(value, dict):
+        value = value.get("hrvSummaries")
+    return value if isinstance(value, list) else []
+
+
+def night_missing(kind: str, value: Any, day: date | None) -> bool:
+    """Whether this answer lacks the night it is for (`day`, the date woken on), so it may still come."""
+    if kind == "sleep":
+        dto = value.get("dailySleepDTO") if isinstance(value, dict) else None
+        return not _has_seconds(dto)
+    if kind == "hrv":
+        summary = value.get("hrvSummary") if isinstance(value, dict) else None
+        return not (isinstance(summary, dict) and isinstance(summary.get("lastNightAvg"), (int, float)))
+    if day is None:
+        return False
+    wanted = day.isoformat()
+    rows = [r for r in _range_rows(value) if isinstance(r, dict) and str(r.get("calendarDate") or "")[:10] == wanted]
+    if kind == "sleep_range":
+        return not any(_has_seconds(r) for r in rows)
+    if kind == "hrv_range":
+        return not any(isinstance(r.get("lastNightAvg"), (int, float)) for r in rows)
+    return False
+
+
 def _activity_day(value: Any) -> date | None:
     if isinstance(value, dict):
         summary = value.get("summaryDTO") if isinstance(value.get("summaryDTO"), dict) else {}
@@ -364,7 +408,12 @@ class CachedClient:
                 if value:
                     put(self._user_id, kind, key, value, FOREVER if old else ttl_for(started))
             else:
-                put(self._user_id, kind, key, value, ttl_for(day))
+                ttl = ttl_for(day)
+                if kind in _NIGHTS and ttl != OLDER_S and night_missing(kind, value, day):
+                    # Not synced yet, most likely: the next read asks Garmin again.
+                    telemetry.count("cache_skipped_missing_night")
+                    return value
+                put(self._user_id, kind, key, value, ttl)
             return value
 
         return read

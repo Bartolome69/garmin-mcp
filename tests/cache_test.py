@@ -117,6 +117,77 @@ check("the profile isn't cached (not one of the kinds)",
       (c.get_user_profile(), c.get_user_profile()) and [x for x in g.calls if x[0] == "profile"] == [("profile",), ("profile",)])
 check("attributes pass straight through", c.display_name == "someone")
 
+print("\na night that hasn't synced yet (BAR-121)")
+
+
+class Unsynced:
+    """Garmin before the morning sync: the night is empty until `synced` is set."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple] = []
+        self.synced = False
+
+    def get_sleep_data(self, day):
+        self.calls.append(("sleep", day))
+        return {"dailySleepDTO": {"calendarDate": day, "sleepTimeSeconds": 27000 if self.synced else None}}
+
+    def get_hrv_data(self, day):
+        self.calls.append(("hrv", day))
+        return {"hrvSummary": {"calendarDate": day, "lastNightAvg": 48}} if self.synced else None
+
+    def get_sleep_daily(self, start, end):
+        self.calls.append(("sleep_range", start, end))
+        rows = [{"calendarDate": start, "values": {"totalSleepTimeInSeconds": 25000}}]
+        rows.append({"calendarDate": end, "values": {"totalSleepTimeInSeconds": 27000 if self.synced else None}})
+        return rows
+
+    def get_hrv_data_range(self, start, end):
+        self.calls.append(("hrv_range", start, end))
+        rows = [{"calendarDate": start, "lastNightAvg": 50}]
+        if self.synced:
+            rows.append({"calendarDate": end, "lastNightAvg": 48})
+        return {"hrvSummaries": rows}
+
+
+u = Unsynced()
+uc = cache.view(u, "person-unsynced")
+telemetry.take()
+before = uc.get_sleep_data(today)
+u.synced = True
+after = uc.get_sleep_data(today)
+check("an empty night isn't kept: once the watch syncs, the next read has it",
+      before["dailySleepDTO"]["sleepTimeSeconds"] is None and after["dailySleepDTO"]["sleepTimeSeconds"] == 27000
+      and len(u.calls) == 2, str(u.calls))
+uc.get_sleep_data(today)
+check("and the full night is then cached as before", len(u.calls) == 2, str(u.calls))
+check("each skip is counted", telemetry.take().get("cache_skipped_missing_night") == 1)
+u.synced = False
+uc.get_hrv_data(today)
+u.synced = True
+check("the same for overnight HRV", (uc.get_hrv_data(today) or {}).get("hrvSummary", {}).get("lastNightAvg") == 48)
+yesterday = (date.today() - timedelta(days=1)).isoformat()
+week_ago = (date.today() - timedelta(days=7)).isoformat()
+u.synced, u.calls = False, []
+uc.get_sleep_daily(week_ago, yesterday)
+u.synced = True
+rows = uc.get_sleep_daily(week_ago, yesterday)
+check("a sleep range whose last night is missing isn't kept (yesterday's too)",
+      len(u.calls) == 2 and rows[-1]["values"]["totalSleepTimeInSeconds"] == 27000, str(u.calls))
+u.synced, u.calls = False, []
+uc.get_hrv_data_range(week_ago, today)
+u.synced = True
+got = uc.get_hrv_data_range(week_ago, today)
+check("nor an HRV range missing its last night", len(u.calls) == 2 and len(got["hrvSummaries"]) == 2, str(u.calls))
+long_ago = (date.today() - timedelta(days=10)).isoformat()
+u.synced, u.calls = False, []
+uc.get_sleep_data(long_ago)
+uc.get_sleep_data(long_ago)
+check("an empty night from days ago is still cached: it isn't coming", len(u.calls) == 1, str(u.calls))
+check("night_missing reads Connect's shapes", cache.night_missing("sleep", {"dailySleepDTO": {"sleepTimeSeconds": 1}}, None) is False
+      and cache.night_missing("sleep", {}, None) and cache.night_missing("hrv", None, None)
+      and cache.night_missing("sleep_range", [], date(2026, 12, 8))
+      and not cache.night_missing("hrv_range", [{"calendarDate": "2026-12-08", "lastNightAvg": 40}], date(2026, 12, 8)))
+
 print("\nan activity's summary, which can be edited in the Garmin app")
 g.started = (date.today() - timedelta(days=5)).isoformat() + "T07:00:00"
 c.get_activity(1)
