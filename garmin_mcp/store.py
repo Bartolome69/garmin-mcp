@@ -2824,6 +2824,35 @@ def chat_thumbs_down(since: int) -> list[dict[str, Any]]:
     return out
 
 
+def chat_questions(since: int, until: int | None = None) -> list[dict[str, Any]]:
+    """Every question put to the Coach since a time, oldest first, each with the reply it got.
+
+    For the owner's own review (coach_report --all): it opens people's words, so it is read where the
+    key is and printed to a terminal, never sent anywhere.
+    """
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT id, person, thread_id, created_at, content_enc, category, lang, starter FROM chat_messages "
+            "WHERE role = 'user' AND created_at >= ? AND created_at < ? ORDER BY id",
+            (since, until if until is not None else 2**31)).fetchall()
+        out = []
+        for r in rows:
+            a = conn.execute(
+                "SELECT content_enc, status, feedback, output_tokens, latency_ms FROM chat_messages "
+                "WHERE role = 'assistant' AND thread_id = ? AND (reply_to = ? OR (reply_to IS NULL AND id > ?)) "
+                "ORDER BY id LIMIT 1", (r[2], r[0], r[0])).fetchone()
+            tools = [t[0] for t in conn.execute(
+                "SELECT tool FROM chat_messages WHERE role = 'action' AND thread_id = ? AND id > ? AND tool IS NOT NULL "
+                "AND id < COALESCE((SELECT MIN(id) FROM chat_messages WHERE role = 'user' AND thread_id = ? AND id > ?), 1e18) "
+                "ORDER BY id", (r[2], r[0], r[2], r[0])).fetchall()]
+            out.append({"id": r[0], "person": r[1], "thread": r[2], "asked_at": r[3], "question": _open(r[4]) or "",
+                        "category": r[5], "lang": r[6], "starter": bool(r[7]),
+                        "reply": (_open(a[0]) if a else None) or "", "status": a[1] if a else "no reply",
+                        "feedback": a[2] if a else None, "output_tokens": a[3] if a else None,
+                        "latency_ms": a[4] if a else None, "proposed": tools})
+    return out
+
+
 FEEDBACK_TYPES = ("app", "coach", "bug", "idea", "coach_reply")
 
 
