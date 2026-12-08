@@ -1213,7 +1213,7 @@ def estimate_cost(cfg: Mapping[str, Any], input_tokens: int, output_tokens: int,
 # -- the system prompt ------------------------------------------------------------
 
 PROMPT = """You are Coach, the training companion inside the Daash app, talking with one runner about their Garmin training.
-Today is {today}{zone}. Dates for tools are YYYY-MM-DD.
+Today is {today}{zone}. Dates for tools are YYYY-MM-DD. The runner's messages from an earlier day start with the day they were sent, like [Sent Sun 6 Dec]: "today", "tomorrow" or "this morning" in one of those means that day, not today. Never start your own reply with such a mark.
 
 How to answer:
 - Short: two to five sentences or a few short lines. Plain words, no exclamation marks, no emoji, no headings.
@@ -1600,12 +1600,27 @@ async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: st
 
 # -- the conversation as the model sees it --------------------------------------------
 
-def _history(rows: list[dict[str, Any]], limit: int) -> list[dict[str, str]]:
-    """The last `limit` messages as plain user and assistant text; a proposed change as a short note."""
+def _sent_day(row: Mapping[str, Any]) -> date | None:
+    """The runner's local day a message was sent on."""
+    try:
+        return datetime.fromtimestamp(int(row.get("created_at") or 0), clock.zone() or LONDON).date() if row.get("created_at") else None
+    except (TypeError, ValueError, OSError, OverflowError):
+        return None
+
+
+def _history(rows: list[dict[str, Any]], limit: int, today: date | None = None) -> list[dict[str, str]]:
+    """The last `limit` messages as plain user and assistant text; a proposed change as a short note.
+
+    A message the runner sent on an earlier day starts with that day (Dec 8): "I couldn't run today",
+    said on Sunday, was read on Tuesday as about Tuesday. Only theirs is marked, so the model's own
+    replies don't learn to start with a date."""
     out: list[dict[str, str]] = []
     for row in rows[-limit:]:
         text = (row.get("content") or "").strip()
         if row["role"] == "user" and text:
+            day = _sent_day(row) if today else None
+            if day and day < today:
+                text = f"[Sent {day.strftime('%a')} {day.day} {day.strftime('%b')}] {text}"
             out.append({"role": "user", "text": text})
         elif row["role"] == "assistant" and text:
             out.append({"role": "assistant", "text": text})
@@ -1887,7 +1902,7 @@ class Turn:
         said = self.text
         if self.ask:
             said = f"{said}\n\n{ask_note(self.ask.get('where'), self.ask.get('context') or {}, held=self.held is not None)}"
-        history = _history(earlier, max(0, cfg["context_messages"] - 1)) + [{"role": "user", "text": said}]
+        history = _history(earlier, max(0, cfg["context_messages"] - 1), _today()) + [{"role": "user", "text": said}]
         provider = make_provider(cfg, system, tool_specs(self.user_token), history)
         timeout = httpx.Timeout(cfg["provider_timeout"], connect=10.0)
         widened = False
