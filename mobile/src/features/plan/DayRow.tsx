@@ -16,11 +16,11 @@ import { TYPE_TOKEN } from '../../ui/session/types';
 import { TypeTag } from '../../ui/session/TypeTag';
 import { watchWords } from '../../ui/session/WatchStatus';
 import { structureSegments, WorkoutBar } from '../../ui/session/WorkoutBar';
-import { Mark } from '../../ui/Status';
+import { Mark, Status } from '../../ui/Status';
 import { Text } from '../../ui/Text';
-import type { PlanDay, PlanSession } from './model';
+import type { ExtraRun, PlanDay, PlanSession } from './model';
 import { opens as rowOpens } from './open';
-import { targetsLine } from './weekProgress';
+import { extraLine, outcomeLine, targetsLine } from './weekProgress';
 import { unitText } from '../../domain/units';
 
 /** How long a press must last before the row lifts. */
@@ -57,6 +57,21 @@ function WatchLine({ s }: { s: PlanSession }) {
         : <Icon name={state === 'on_watch' ? 'onWatch' : state === 'failed' ? 'error' : 'sync'} size={14}
             tone={state === 'on_watch' ? 'text2' : state === 'failed' || state === 'changed_pending_sync' ? 'warn' : 'muted'} />}
       <Text variant="t12" tone={state === 'failed' || state === 'changed_pending_sync' ? 'warn' : 'text2'} style={{ flexShrink: 1 }}>{words}</Text>
+    </View>
+  );
+}
+
+/** "Over · 12.4 of 10 km", "Short · 4.8 of 6 km", "Missed · 6 km planned" (weekProgress.outcomeLine): the web week's tags. */
+function OutcomeRow({ s }: { s: PlanSession }) {
+  const o = outcomeLine(s);
+  if (!o) return null;
+  const words = [o.word, o.detail].filter(Boolean).join(' · ');
+  if (o.off) {
+    return <Status testID={`outcome-${s.id}`} tone="warn" mark={o.word === 'Over' ? 'up' : o.word === 'Short' ? 'down' : 'bang'} word={words} />;
+  }
+  return (
+    <View testID={`outcome-${s.id}`} accessible accessibilityRole="text" accessibilityLabel={words}>
+      <Text variant="t12" weight="semibold" tone="text2" numeric style={{ fontWeight: '600' }}>{words}</Text>
     </View>
   );
 }
@@ -105,7 +120,9 @@ export function DayRow({ day, session, first, next = false, onOpen, onShare, onA
   const status = s ? statusWords(s) : null;
   const label = s
     ? [`${day.dow.charAt(0)}${day.dow.slice(1).toLowerCase()} ${day.day}${today ? ', today' : ''}`, s.title, unitText(s.sub.replace(/\/km/g, 'per km')),
-      next ? 'next session' : null, status ?? (s.watch ? 'Not on your watch' : null), note ? `Coach: ${note}` : null].filter(Boolean).join(', ')
+      next ? 'next session' : null, status ?? (s.watch ? 'Not on your watch' : null),
+      (() => { const o = outcomeLine(s); return o ? [o.word, o.detail].filter(Boolean).join(', ') : null; })(),
+      note ? `Coach: ${note}` : null].filter(Boolean).join(', ')
     : `${day.dow} ${day.day}, nothing planned`;
 
   // The latest handlers, for the responder made once below.
@@ -165,6 +182,7 @@ export function DayRow({ day, session, first, next = false, onOpen, onShare, onA
             </View>
             <Text variant="t15" weight="semibold">{s.title}</Text>
             <Text variant="t12" tone="text2" numeric>{dropping ? `${s.typeLabel} · ${dropping}` : targetsLine(s)}</Text>
+            <OutcomeRow s={s} />
             <WatchLine s={s} />
             {note ? <Text testID={`note-${s.id}`} variant="t12" tone="muted" style={{ flexShrink: 1 }}>{note}</Text> : null}
             {segments.length ? (
@@ -208,5 +226,42 @@ export function DayRow({ day, session, first, next = false, onOpen, onShare, onA
         {body}
       </Pressable>
     </View>
+  );
+}
+
+/**
+ * A run or ride not on the plan (the web week's "Extra"), under its day's sessions: the word "Extra" (or "Ride") in the easy
+ * colour, the run's name and "5.3 km · Not on the plan · 28:40". It counts in the week's done km. It opens its run; it is
+ * never moved, so no grip and no drag. The day column is left empty: the day is named on its first row.
+ */
+export function ExtraRow({ day, extra, first, onOpen }: {
+  day: PlanDay;
+  extra: ExtraRun;
+  first: boolean;
+  onOpen?: (runId: string) => void;
+}) {
+  const { colors } = useTheme();
+  const line = extraLine(extra);
+  const label = [`${day.dow.charAt(0)}${day.dow.slice(1).toLowerCase()} ${day.day}`, extra.typeLabel, extra.title, unitText(line)].join(', ');
+  const opens = !!extra.runId && !!onOpen;
+  return (
+    <Pressable
+      testID={`extra-${extra.id}`}
+      accessibilityRole={opens ? 'button' : undefined}
+      accessibilityLabel={label}
+      onPress={opens ? () => onOpen!(extra.runId!) : undefined}
+    >
+      <View style={{
+        flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 64, paddingVertical: 16, paddingHorizontal: 16,
+        borderTopWidth: first ? 0 : 1, borderTopColor: colors.line,
+      }}>
+        <View style={{ width: 52 }} />
+        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+          <Text variant="t15" weight="semibold" tone={extra.sport === 'ride' ? 'muted' : 'easy'} style={{ fontWeight: '600' }}>{extra.typeLabel}</Text>
+          <Text variant="t15" weight="semibold">{extra.title}</Text>
+          <Text variant="t12" tone="text2" numeric>{line}</Text>
+        </View>
+      </View>
+    </Pressable>
   );
 }

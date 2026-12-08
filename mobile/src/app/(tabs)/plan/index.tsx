@@ -63,6 +63,7 @@ export default function PlanScreen() {
       actions={{
         // A recorded run opens by its activity id (features/plan/open.ts), never the session's own id.
         open: (s) => { const to = openTarget(s); if (to) router.push(to); },
+        openRun: (id) => router.push({ pathname: '/plan/run/[id]', params: { id } }),
         // The share icon on a row: the same sheet as Today's and the session's, told where it was opened from.
         share: (s) => router.push({ pathname: '/plan/share', params: { id: s.id, source: 'plan_row' } }),
         move: (id, to) => { plan.move(id, to); },

@@ -64,6 +64,28 @@ export type PlanSession = {
    * session screen's button and its sheet (today/not100.ts). Absent: no button. Never offered for a past or recorded session.
    */
   not100?: { prominent: boolean } | null;
+  /**
+   * How a run or missed session went against its plan, by the web week's own rule (server app._outcome): within 10% is "on".
+   * Absent while it is still to come, and from an older server.
+   */
+  outcome?: SessionOutcome | null;
+  /** The km it planned, beside distanceKm (for a run session, what was run): "12.4 of 10 km". Sent with `outcome`. */
+  plannedKm?: number | null;
+};
+
+export type SessionOutcome = 'on' | 'over' | 'short' | 'missed';
+
+/** A run or ride that isn't on the plan (the web's "Extra"): on its day, in the week's done km, opening its run. Never moved. */
+export type ExtraRun = {
+  id: string;
+  date: string;
+  title: string;                 // "Lunch run"
+  typeLabel: string;             // "Extra" or "Ride"
+  sport: 'run' | 'ride';
+  km: number | null;
+  minutes: number | null;
+  sub: string;                   // "Not on the plan · 28:40"
+  runId: string | null;
 };
 
 export type PlanDay = {
@@ -72,6 +94,8 @@ export type PlanDay = {
   day: number;                   // 23
   today: boolean;
   sessions: PlanSession[];       // usually one; a rest day is a session of type rest
+  /** Runs and rides not on the plan, under the day's sessions. Absent when there are none, and from an older server. */
+  extras?: ExtraRun[];
 };
 
 /** How a week stands to the plan, from GET /plan/week (additive; every window week is "ok"). */
