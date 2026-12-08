@@ -86,6 +86,7 @@ class Scripted:
         self.results: list[list[tuple[str, str, bool]]] = []
         self.system = ""
         self.history: list[dict] = []
+        self.budgets: list = []
 
     async def call(self, client, on_text):
         step = self.steps.pop(0) if self.steps else {"text": "That's all."}
@@ -97,6 +98,9 @@ class Scripted:
         await on_text(out.text)
         out.tools = [{"id": f"t{i}", "name": n, "args": a, "invalid": False} for i, (n, a) in enumerate(step.get("tools", []))]
         out.input_tokens, out.output_tokens, out.stop = 1000, 50, "tool_use" if out.tools else "end_turn"
+        if step.get("stop"):
+            out.stop, out.output_tokens = step["stop"], 1024
+        self.budgets.append((getattr(self, "cfg", None) or {}).get("max_output_tokens"))
         return out
 
     def add_results(self, call, results):
@@ -110,7 +114,7 @@ def use_script(steps: list[dict]) -> Scripted:
     scripted = Scripted(steps)
 
     def make(cfg, system, tools, history):
-        scripted.system, scripted.history, scripted.tools = system, history, tools
+        scripted.system, scripted.history, scripted.tools, scripted.cfg = system, history, tools, cfg
         return scripted
 
     chat_pilot.make_provider = make
@@ -233,7 +237,7 @@ def adapter_checks() -> None:
         check("Claude: the default is Haiku 5.5 at low effort, the key in x-api-key, no temperature",
               cfg["model"] == "claude-haiku-5-5" and sent["body"]["model"] == "claude-haiku-5-5"
               and sent["body"]["output_config"] == {"effort": "low"} and sent["headers"]["x-api-key"] == "test-key"
-              and "temperature" not in sent["body"] and sent["body"]["max_tokens"] == 1024)
+              and "temperature" not in sent["body"] and sent["body"]["max_tokens"] == 4096)
         cfg, call, said, provider = asyncio.run(run("openai"))
         check("OpenAI: text, the tool call pieced together, and usage",
               said == "Checking" and call.tools[0]["args"] == {"date": "today"} and call.input_tokens == 1200
@@ -405,6 +409,35 @@ def person(client: TestClient, email: str) -> tuple[str, dict]:
                            resource=None, expires_at=int(time.time()) + 3600)
     return user_token, {"Authorization": f"Bearer {token}"}
 
+
+
+def out_of_room_checks(client: TestClient, bart: dict) -> None:
+    """Dec 8, from a bug report ("I get back the prompt 'cut off'"): a third of replies ran out of room at 1,024
+    output tokens, the model's thinking included, often before a word of the answer."""
+    check("each model call has room for its thinking and the answer: 4,096 tokens", chat_pilot.env()["max_output_tokens"] == 4096)
+    # Out of room before a word: tried once more with twice the room, and the answer arrives whole.
+    scripted = use_script([{"text": "", "stop": "max_tokens"}, {"text": "Your week went well: four runs, all on pace."}])
+    before = len(posted("coach_reply_widened"))
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "How did my week go overall?"})
+    done = [d for e, d in events(r.text) if e == "done"]
+    last = client.get("/app/api/chat", headers=bart).json()["messages"][-1]
+    check("a reply that ran out of room before a word is asked for again, with twice the room",
+          scripted.budgets == [4096, 8192] and done and done[-1]["status"] == "done"
+          and last["text"] == "Your week went well: four runs, all on pace." and last["status"] == "done",
+          [scripted.budgets, done, last])
+    check("and that is counted", len(posted("coach_reply_widened")) == before + 1)
+    # Out of room twice: one plain line, not an empty bubble marked "(cut off)".
+    use_script([{"text": "", "stop": "max_tokens"}, {"text": "", "stop": "max_tokens"}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "Tell me everything about my training"})
+    last = client.get("/app/api/chat", headers=bart).json()["messages"][-1]
+    check("out of room twice: it says so in a line, saved as failed (no '(cut off)' under it)",
+          last["text"] == chat_pilot.OUT_OF_ROOM and last["status"] == "failed", last)
+    # Cut off part way through an answer: what was said stays, marked partial, and is not asked for twice.
+    scripted = use_script([{"text": "Your week had four runs and", "stop": "max_tokens"}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "Summarise my week"})
+    last = client.get("/app/api/chat", headers=bart).json()["messages"][-1]
+    check("cut off part way: kept as partial, and not asked for again (nothing said twice)",
+          last["status"] == "partial" and last["text"] == "Your week had four runs and" and scripted.budgets == [4096], [last, scripted.budgets])
 
 
 def workout_card_checks(client: TestClient, bart: dict, future: str) -> None:
@@ -1307,6 +1340,7 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
     check("a reply that was cut off says error true", any(e["properties"].get("error") is True for e in shown))
     check("the buckets", [chat_pilot.length_bucket(n) for n in (1, 20, 21, 60, 61, 160, 161, 400, 401)]
           == ["xs", "xs", "s", "s", "m", "m", "l", "l", "xl"])
+    out_of_room_checks(client, bart)
     use_script([{"text": "Fine."}])
     ios = {**bart, "X-Daash-Platform": "ios", "X-Daash-Layout": "native", "X-Daash-App-Version": "1.4.0"}
     client.post("/app/api/chat/send", headers=ios, json={"text": "A message sent from the iPhone app"})

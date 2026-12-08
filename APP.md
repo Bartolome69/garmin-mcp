@@ -391,7 +391,7 @@ signed-in person (never a self-hosted `local` runner). Code in
 - **Guards**: `CHAT_DAILY_MESSAGE_CAP` (30 a day, counted from the stored
   messages; a 429 with a clear message), one reply in flight a person and
   `CHAT_MAX_CONCURRENT_TURNS` (24) across the server (a 429, code `busy`),
-  `CHAT_MAX_OUTPUT_TOKENS` per model call (1,024), `CHAT_MAX_REQUEST_TOKENS`
+  `CHAT_MAX_OUTPUT_TOKENS` per model call, thinking included (4,096), `CHAT_MAX_REQUEST_TOKENS`
   per message across its tool loop (60,000), `CHAT_MAX_TOOL_CALLS` per message
   (8; the same call twice in a message is refused, as the MCP loop guard does
   across calls), timeouts on the provider (`CHAT_PROVIDER_TIMEOUT_S`, 30 s
