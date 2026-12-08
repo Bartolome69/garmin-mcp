@@ -37,9 +37,9 @@ const WEEK_SCREEN = (mi) => ({ week: { title: "Week 4", range: "23–29 Nov", cu
   ...[24, 25, 26, 27, 28, 29].map((n) => ({ date: `2026-11-${n}`, dow: "X", n, sessions: [] }))] },
   block: null, assistant: "Claude", ask: { claude: "https://claude.ai/new?q=x" } });
 
-// The race-plan chart (BAR-111): week 2 is labelled 37 km and week 4 is 51 km. Those are the
-// numbers the server puts on the bars. A miles runner should read 23 and 31.7.
-function racePlan() {
+// The race-plan chart (BAR-111, whole miles in BAR-120): the server puts the week's
+// total on the bar already in the person's unit, rounded once. 37 km is 23 mi, 51 km is 32 mi.
+function racePlan(mi) {
   const bar = (n, planned, extra) => ({
     n, starts: extra.starts, planned, run: extra.run || 0,
     h: Math.round(planned / 51 * 1000) / 1000,
@@ -61,9 +61,9 @@ function racePlan() {
       title: "8 weeks to race day",
       bars: [
         bar(1, 30, { starts: "2026-12-01", past: true, run: 28, phase: "Base" }),
-        bar(2, 37, { starts: "2026-12-08", current: true, run: 20, label: "37", phase: "Bridge" }),
+        bar(2, 37, { starts: "2026-12-08", current: true, run: 20, label: mi ? "23" : "37", phase: "Bridge" }),
         bar(3, 40, { starts: "2026-12-15", phase: "Bridge" }),
-        bar(4, 51, { starts: "2026-12-22", label: "51", phase: "Bridge" }),
+        bar(4, 51, { starts: "2026-12-22", label: mi ? "32" : "51", phase: "Bridge" }),
         bar(5, 22, { starts: "2026-12-29", phase: "Taper" }),
       ],
       phases: [{ label: "Base", weeks: 1 }, { label: "Bridge", weeks: 3, current: true }, { label: "Taper", weeks: 1 }],
@@ -186,16 +186,15 @@ function helpers(miles) {
     check("and in km for a km person, as before", /^8 km · 7\.8 done · 5:34\/km$/.test(row.trim()), row);
     await p.ctx.close();
 
-    console.log("the race-plan weekly chart (BAR-111): 37 km and 51 km on the bars");
-    const plan = racePlan();
-    p = await open(browser, "mi", "", "/plan/block", plan);
+    console.log("the race-plan weekly chart (BAR-111): 37 km and 51 km on the bars, as whole miles");
+    p = await open(browser, "mi", "", "/plan/block", racePlan(true));
     let labels = await p.page.$$eval(".bar-label", (xs) => xs.map((x) => x.textContent.trim()));
     let unit = await p.page.$eval(".block-card .section-head .meta", (x) => x.textContent.trim());
     let aria = await p.page.$$eval(".bar-col", (xs) => xs.map((x) => x.getAttribute("aria-label")));
-    check("the heading says mi per week and the bar numbers are miles: 37 km is 23, 51 km is 31.7",
-      unit === "mi per week" && JSON.stringify(labels) === JSON.stringify(["23", "31.7"]), `${unit} ${JSON.stringify(labels)}`);
+    check("the heading says mi per week and the bar numbers are whole miles: 37 km is 23, 51 km is 32",
+      unit === "mi per week" && JSON.stringify(labels) === JSON.stringify(["23", "32"]), `${unit} ${JSON.stringify(labels)}`);
     check("the week's name says the same miles, not the raw kilometres",
-      aria[1] === "Week 2: 12.4 of 23 mi" && aria[3] === "Week 4: 31.7 mi planned", JSON.stringify(aria));
+      aria[1] === "Week 2: 12.4 of 23 mi" && aria[3] === "Week 4: 32 mi planned", JSON.stringify(aria));
     await p.page.click('.bar-col[data-week="2026-12-08"]');
     await p.page.waitForFunction(() => /12\.4 of 23 mi/.test(document.body.innerText));
     let sheet = await p.page.$eval("#sheet", (x) => x.innerText.replace(/\s+/g, " "));
@@ -203,7 +202,7 @@ function helpers(miles) {
       /12\.4 of 23 mi/.test(sheet) && /7\.5 mi/.test(sheet) && /15\.5 mi/.test(sheet) && !/\bkm\b/.test(sheet), sheet.slice(0, 400));
     check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
     await p.ctx.close();
-    p = await open(browser, "km", "", "/plan/block", plan);
+    p = await open(browser, "km", "", "/plan/block", racePlan(false));
     labels = await p.page.$$eval(".bar-label", (xs) => xs.map((x) => x.textContent.trim()));
     unit = await p.page.$eval(".block-card .section-head .meta", (x) => x.textContent.trim());
     aria = await p.page.$$eval(".bar-col", (xs) => xs.map((x) => x.getAttribute("aria-label")));
@@ -215,6 +214,66 @@ function helpers(miles) {
     sheet = await p.page.$eval("#sheet", (x) => x.innerText.replace(/\s+/g, " "));
     check("and the tapped week stays in km", /20 of 37 km/.test(sheet) && /12 km/.test(sheet) && /25 km/.test(sheet), sheet.slice(0, 300));
     await p.ctx.close();
+
+    // BAR-120: this week 48.3 km (30 mi) beside next week 50.7 km. The bar used to
+    // say 31.5 and the line 31.7. Both now say the one whole total, in the same style,
+    // and the two numbers do not sit on each other.
+    console.log("neighbouring week totals (BAR-120) agree with the line and do not overlap");
+    function reportedPlan(mi) {
+      const bars = [];
+      for (let n = 1; n <= 22; n++) {
+        const planned = n === 4 ? 48.3 : n === 5 ? 50.7 : 32;
+        const label = n === 4 ? (mi ? "30" : "48") : n === 5 ? (mi ? "32" : "51") : "";
+        bars.push({
+          n, starts: `2026-06-${String(n).padStart(2, "0")}`, planned, run: n < 4 ? 30 : n === 4 ? 18 : 0,
+          h: Math.round(planned / 50.7 * 1000) / 1000, rh: n <= 4 ? Math.round((n === 4 ? 18 : 30) / 50.7 * 1000) / 1000 : 0,
+          past: n < 4, current: n === 4, label, show_n: n === 1 || n === 4 || n === 22 ? 1 : null, phase: "Build",
+        });
+      }
+      return {
+        today: "2026-06-04",
+        week: { title: "Week 4", range: "1–7 Jun", current: true, starts: "2026-06-04", days: [] },
+        block: {
+          title: "22 weeks to race day", bars,
+          phases: [{ label: "Build", weeks: 22, current: true }],
+          verdict: mi
+            ? "On track. Three weeks done close to plan. Next week builds to 32 mi."
+            : "On track. Three weeks done close to plan. Next week builds to 51 km.",
+          name: "Your plan", dates: "Started 1 Jun · race 2 Nov",
+          ask: { claude: "https://claude.ai/new?q=x" },
+        },
+        assistant: "Claude", ask: { claude: "https://claude.ai/new?q=x" },
+      };
+    }
+    async function totals(mi) {
+      const opened = await open(browser, mi ? "mi" : "km", "", "/plan/block", reportedPlan(mi));
+      await opened.page.evaluate(() => window.dispatchEvent(new Event("resize")));
+      const drawn = await opened.page.$$eval(".bar-label", (xs) => xs.map((x) => {
+        const r = x.getBoundingClientRect();
+        const s = getComputedStyle(x);
+        return { t: x.textContent.trim(), w: s.fontWeight, size: s.fontSize, left: r.left, right: r.right, top: r.top, bottom: r.bottom, color: s.color };
+      }));
+      const verdict = await opened.page.$eval(".block-verdict", (x) => x.textContent.replace(/\s+/g, " ").trim());
+      const errors = opened.errors;
+      await opened.ctx.close();
+      return { drawn, verdict, errors };
+    }
+    let got = await totals(true);
+    check("miles: both bars are whole numbers and the line says the same 32",
+      JSON.stringify(got.drawn.map((x) => x.t)) === JSON.stringify(["30", "32"]) && /Next week builds to 32 mi/.test(got.verdict)
+      && !/31\.5|31\.7/.test(got.verdict), `${JSON.stringify(got.drawn.map((x) => x.t))} ${got.verdict}`);
+    check("miles: the two labels are the same size and weight, and this week stays the darker one",
+      got.drawn.length === 2 && got.drawn[0].w === "700" && got.drawn[1].w === "700" && got.drawn[0].size === got.drawn[1].size
+      && got.drawn[0].color !== got.drawn[1].color, JSON.stringify(got.drawn));
+    check("miles: neighbouring totals do not overlap",
+      got.drawn[0].right + 2 <= got.drawn[1].left, JSON.stringify(got.drawn.map((x) => [x.left, x.right])));
+    check("no page threw an error", got.errors.length === 0, got.errors.join("; "));
+    got = await totals(false);
+    check("km: the bars stay 48 and 51 and the line says 51 km",
+      JSON.stringify(got.drawn.map((x) => x.t)) === JSON.stringify(["48", "51"]) && /Next week builds to 51 km/.test(got.verdict),
+      `${JSON.stringify(got.drawn.map((x) => x.t))} ${got.verdict}`);
+    check("km: neighbouring totals do not overlap either",
+      got.drawn[0].right + 2 <= got.drawn[1].left, JSON.stringify(got.drawn.map((x) => [x.left, x.right])));
 
     console.log("a Garmin set to km");
     p = await open(browser, "km");

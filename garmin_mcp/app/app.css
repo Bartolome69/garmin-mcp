@@ -367,8 +367,9 @@ button.n100-ask { width: 100%; background: transparent; font: inherit; text-alig
 .bar-col { all: unset; box-sizing: border-box; display: block; height: 100%; cursor: pointer; border-radius: 4px; min-width: 0; }
 .bar-col:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .bar-col:hover .plan, .bar-col:hover .fill { filter: brightness(1.15); }
-.bar-label { position: absolute; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 11px; color: var(--ink-2); line-height: 1; white-space: nowrap; }
-.bar-label.now, .bar-nums .now { color: var(--ink); font-weight: 700; }
+.bar-label { position: absolute; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--ink-2); line-height: 1; white-space: nowrap; }
+.bar-label.now { color: var(--ink); }
+.bar-nums .now { color: var(--ink); font-weight: 700; }
 .track { position: relative; width: 100%; height: 100%; display: block; }
 .track .plan { position: absolute; left: 0; right: 0; bottom: 0; border: 1.5px solid var(--button); border-radius: 3px; background: transparent; }
 .track .plan.now { border-color: var(--ink-2); }

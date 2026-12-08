@@ -1464,6 +1464,28 @@ def extra_checks() -> None:
           and app_routes._next_week_line(bars, bars[2]) == "Next week tapers to 40 km."
           and app_routes._next_week_line(bars, bars[3]) == "Next week is race week: London.",
           str([app_routes._next_week_line(bars, b) for b in bars[:4]]))
+    # BAR-120: 48.3 km is 30 mi and 50.7 km is 31.5 mi to one decimal, but the line
+    # used to round to 51 km first and then say 31.7 mi. Convert first, round once,
+    # and the bar's number is that same total. Kilometres stay whole kilometres.
+    reported = [{"n": 1, "planned": 48.3, "current": True}, {"n": 2, "planned": 50.7}]
+    check("a km week's bar and the line share one whole kilometre",
+          app_routes._week_total(48.3) == 48 and app_routes._week_total(50.7) == 51
+          and app_routes._next_week_line(reported, reported[0]) == "Next week builds to 51 km.",
+          app_routes._next_week_line(reported, reported[0]))
+    miles_token = app_routes.use_app_miles(True)
+    try:
+        from garmin_mcp import share as _share
+        line = app_routes._next_week_line(reported, reported[0])
+        check("a miles week's bar and the line share one whole mile, converted before rounding",
+              app_routes._week_total(48.3) == 30 and app_routes._week_total(50.7) == 32
+              and app_routes._week_total(37) == 23 and app_routes._week_total(51) == 32
+              and line == "Next week builds to 32 mi."
+              and _share.miles_json({"verdict": line})["verdict"] == line
+              and app_routes._next_week_line(bars, bars[0]) == "Next week drops to 24 mi to recover."
+              and app_routes._next_week_line(bars, bars[1]) == "Next week builds to 37 mi.",
+              line)
+    finally:
+        app_routes.reset_app_miles(miles_token)
     wks = {"2026-11-02": {"sessions": [{"type": "threshold"}, {"type": "long", "planned_km": 16}]},
            "2026-11-09": {"sessions": [{"type": "threshold"}, {"type": "intervals"}, {"type": "long", "planned_km": 18}]}}
     lines = app_routes._phase_lines([{"label": "Build", "from": 1, "to": 2}],
