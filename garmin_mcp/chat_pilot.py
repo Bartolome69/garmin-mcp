@@ -142,7 +142,9 @@ def env() -> dict[str, Any]:
         "max_turns": max(1, _int("CHAT_MAX_CONCURRENT_TURNS", 24)),
         "context_messages": _int("CHAT_CONTEXT_MESSAGES", 20),
         "max_tool_calls": _int("CHAT_MAX_TOOL_CALLS", 8),
-        "max_output_tokens": _int("CHAT_MAX_OUTPUT_TOKENS", 1024),
+        # Per model call, the model's thinking included (Dec 8): at 1,024 a third of replies ran out, often
+        # before a word of the answer, and showed only "(cut off)".
+        "max_output_tokens": _int("CHAT_MAX_OUTPUT_TOKENS", 4096),
         "max_request_tokens": _int("CHAT_MAX_REQUEST_TOKENS", 60000),
         "provider_timeout": _int("CHAT_PROVIDER_TIMEOUT_S", 30),
         "turn_timeout": _int("CHAT_TURN_TIMEOUT_S", 90),
@@ -982,6 +984,12 @@ class ProviderError(Exception):
         self.code = code
 
 
+# Why a model call stopped when it ran out of room: Claude says max_tokens, the OpenAI-shaped APIs length.
+CUT_STOPS = ("max_tokens", "length")
+# Said instead of an empty "(cut off)" when a reply ran out of room before a word of it.
+OUT_OF_ROOM = "I ran out of room before I got to the answer. Ask me again, or ask about one thing at a time."
+
+
 class Call:
     """What one model call came back with."""
 
@@ -1746,6 +1754,13 @@ class Turn:
     def left(self) -> float:
         return self.deadline - time.monotonic()
 
+    def _count(self, call: "Call") -> None:
+        """Tokens of a call whose answer was thrown away: still paid for, so still counted."""
+        self.input_tokens += call.input_tokens
+        self.output_tokens += call.output_tokens
+        self.cache_read += call.cache_read
+        self.cache_write += call.cache_write
+
     async def emit(self, event: str, data: Mapping[str, Any]) -> None:
         await self.queue.put(_sse(event, data))
 
@@ -1875,12 +1890,22 @@ class Turn:
         history = _history(earlier, max(0, cfg["context_messages"] - 1)) + [{"role": "user", "text": said}]
         provider = make_provider(cfg, system, tool_specs(self.user_token), history)
         timeout = httpx.Timeout(cfg["provider_timeout"], connect=10.0)
+        widened = False
         async with httpx.AsyncClient(timeout=timeout) as client:
             # Each pass is one model call; it ends when the model answers without asking for a tool.
             for _ in range(cfg["max_tool_calls"] + 2):
                 if self.left() <= 0:
                     raise asyncio.TimeoutError()
                 call = await asyncio.wait_for(provider.call(client, self.on_text), self.left())
+                if call.stop in CUT_STOPS and not call.text and not call.tools and not widened and self.left() > 0:
+                    # Out of room before a word or a tool (its thinking took it all): once more with twice
+                    # the room. Nothing was shown, so nothing is said twice.
+                    widened = True
+                    self._count(call)
+                    _track("coach_reply_widened", {"output_tokens": call.output_tokens})
+                    if hasattr(provider, "cfg"):
+                        provider.cfg = {**provider.cfg, "max_output_tokens": cfg["max_output_tokens"] * 2}
+                    call = await asyncio.wait_for(provider.call(client, self.on_text), self.left())
                 self.input_tokens += call.input_tokens
                 self.output_tokens += call.output_tokens
                 self.cache_read += call.cache_read
@@ -1910,10 +1935,15 @@ class Turn:
             _track("coach_unverified_claim", {"count": len(self.guard.claims), "kind": first.kind, "verb": first.verb,
                                               "review": bool(self.review and self.review.applies),
                                               "proposed": bool(self.proposed_tools)})
+        status = "partial" if call.stop in CUT_STOPS else "done"
+        if status == "partial" and not self.answer.strip():
+            # Never an empty bubble with "(cut off)" under it: say what happened and what to do. Saved as
+            # failed, which the app draws as the line alone.
+            self._put(OUT_OF_ROOM)
+            status = "failed"
         self.answer = self.answer.strip()
-        cut = call.stop in ("max_tokens", "length")
-        self.close("partial" if cut else "done")
-        await self.emit("done", {"id": self.assistant_id, "status": "partial" if cut else "done", "usage": self.usage})
+        self.close(status)
+        await self.emit("done", {"id": self.assistant_id, "status": status, "usage": self.usage})
 
     async def _tool(self, thread: int, t: Mapping[str, Any], plan: Any) -> tuple[str, str, bool]:
         """Run one read, or store one proposed write. Returns what the model is told."""
