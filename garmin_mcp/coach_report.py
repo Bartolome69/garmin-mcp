@@ -7,6 +7,8 @@ the output out of anything public (not a CI log, not a ticket).
     fly ssh console -a garmin-mcp-1b4387 -C "python -m garmin_mcp.coach_report"
     fly ssh console -a garmin-mcp-1b4387 -C "python -m garmin_mcp.coach_report --days 14"
     ... --counts      only the counts, no text
+    ... --all         every question asked, oldest first, each with the reply it got (--no-replies: questions only)
+    ... --person 3fa1c2d9   only that person's (the short code the report prints)
 
 (scripts/coach_feedback_report.py is the same thing, for a checkout; the Fly image carries garmin_mcp/ only.)
 
@@ -66,12 +68,56 @@ def report(days: int = 7, now: float | None = None, counts_only: bool = False, w
     return "\n".join(out) + "\n"
 
 
+def everything(days: int = 7, now: float | None = None, replies: bool = True, person: str | None = None,
+               width: int = 100) -> str:
+    """Every question asked in the last `days`, oldest first, grouped by person, with the reply each got.
+
+    Each has when it was asked, its category, how it ended (done, partial for cut off, failed), any
+    change it proposed and any thumbs. A person is a short code, never their address.
+    """
+    at = int(now if now is not None else time.time())
+    rows = store.chat_questions(at - days * 86400, at + 1)
+    if person:
+        rows = [r for r in rows if _who(r["person"]) == person]
+    people: dict[str, list[dict]] = {}
+    for row in rows:
+        people.setdefault(_who(row["person"]), []).append(row)
+    cut = sum(1 for r in rows if r["status"] in ("partial", "failed"))
+    out = [f"Coach, every question in the last {days} days (to {_when(at)})",
+           f"{len(rows)} questions from {len(people)} people; {cut} replies cut off or failed", ""]
+    wrap = lambda label, text: textwrap.fill(  # noqa: E731
+        text or "(none)", width=width, initial_indent=f"  {label:<10}", subsequent_indent=" " * 12)
+    for who, asked in sorted(people.items(), key=lambda kv: -len(kv[1])):
+        days_used = len({datetime.fromtimestamp(r["asked_at"], timezone.utc).date() for r in asked})
+        out += [f"=== person {who}: {len(asked)} questions over {days_used} day(s)", ""]
+        for r in asked:
+            marks = [r["category"] or "unclassified", r["status"]]
+            if r["starter"]:
+                marks.append("starter")
+            if r["proposed"]:
+                marks.append("proposed " + ", ".join(r["proposed"]))
+            if r["feedback"]:
+                marks.append("thumbs up" if r["feedback"] > 0 else "thumbs down")
+            out.append(f"--- {_when(r['asked_at'])}  [{' | '.join(marks)}]")
+            out.append(wrap("question", r["question"]))
+            if replies:
+                out.append(wrap("reply", r["reply"]))
+            out.append("")
+    return "\n".join(out) + "\n"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--days", type=int, default=7, help="how far back (default 7)")
     parser.add_argument("--counts", action="store_true", help="counts only: no questions, replies or notes")
     parser.add_argument("--width", type=int, default=100)
+    parser.add_argument("--all", action="store_true", help="every question asked, with the reply it got")
+    parser.add_argument("--no-replies", action="store_true", help="with --all: the questions only")
+    parser.add_argument("--person", help="with --all: only this person's (the short code the report prints)")
     args = parser.parse_args()
+    if args.all:
+        sys.stdout.write(everything(args.days, replies=not args.no_replies, person=args.person, width=args.width))
+        return 0
     sys.stdout.write(report(args.days, counts_only=args.counts, width=args.width))
     return 0
 

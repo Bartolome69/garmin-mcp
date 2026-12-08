@@ -1501,6 +1501,22 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
               and "Questions by category" in counts_only)
         check("a person is a short code, never their address or fingerprint",
               "bart@example.com" not in full and store.email_fingerprint("bart@example.com") not in full)
+        # Dec 8: every question, for the owner to read what people ask (not only the thumbs-down).
+        whole = coach_report.everything(7)
+        asked = store.chat_questions(int(time.time()) - 7 * 86400)
+        check("--all lists every question asked, each with the reply it got and how it ended",
+              len(asked) >= 5 and all(a["question"] in " ".join(whole.split()) for a in asked[:5])
+              and whole.count("\n  question ") == len(asked) and whole.count("\n  reply ") == len(asked), whole[:500])
+        check("a reply cut off is marked partial, and the head counts them",
+              any(a["status"] == "partial" for a in asked) and "| partial" in whole and "cut off or failed" in whole.split("\n")[1])
+        check("a question that proposed a change says which", any(a["proposed"] for a in asked) and "proposed " in whole)
+        check("--all names nobody: a short code, never an address or fingerprint",
+              "bart@example.com" not in whole and store.email_fingerprint("bart@example.com") not in whole)
+        only = coach_report.everything(7, replies=False)
+        check("--no-replies has the questions and no replies", "\n  question " in only and "\n  reply " not in only)
+        code = coach_report._who(asked[0]["person"])
+        mine = coach_report.everything(7, person=code)
+        check("--person keeps one person's questions", mine.count("=== person ") == 1 and f"person {code}" in mine)
         old = int(time.time()) - 95 * 86400
         thread = store.chat_thread("retention-test")
         old_id = store.chat_add(thread, "retention-test", "user", "sent", "an old question")
