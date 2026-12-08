@@ -1652,6 +1652,10 @@ def build_checks() -> None:
                     server_mod.get_plan = given
                     plan = client.get("/app/api/plan", headers=auth).json()
                     check(f"{case}: Plan offers to build one", plan.get("empty") is True and plan.get("build") is True, str(plan)[:200])
+                    today_answer = client.get("/app/api/today", headers=auth).json()
+                    check(f"{case}: Today offers a plan too, not an error", today_answer.get("empty") is True
+                          and not today_answer.get("error") and today_answer.get("assistant") in ("Claude", "ChatGPT")
+                          and (today_answer.get("ask") or {}).get("claude"), str(today_answer)[:200])
 
                 async def down(label=None):
                     return {"error": "Garmin didn't answer."}

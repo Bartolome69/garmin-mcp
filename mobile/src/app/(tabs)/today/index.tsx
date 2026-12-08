@@ -62,6 +62,7 @@ export default function TodayScreen() {
       watch.stage(p);
       router.push({ pathname: '/today/new-week', params: { id: p.id } });
     },
+    createPlan: () => router.push('/onboarding/goal?from=plan'),
     openRun: (id) => router.push({ pathname: '/today/run/[id]', params: { id } }),
     // The coach card: today's run as the question's context once it's recorded, else today's session, else the Coach as it is.
     askCoach: () => {
