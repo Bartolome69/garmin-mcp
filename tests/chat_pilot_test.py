@@ -88,6 +88,7 @@ class Scripted:
         self.history: list[dict] = []
         self.budgets: list = []
         self.finals: list[bool] = []
+        self.notes: list[str] = []
 
     async def call(self, client, on_text):
         step = self.steps.pop(0) if self.steps else {"text": "That's all."}
@@ -108,6 +109,9 @@ class Scripted:
 
     def add_results(self, call, results):
         self.results.append(results)
+
+    def add_note(self, call, text):
+        self.notes.append(text)
 
 
 SCRIPT: dict[str, Scripted] = {}
@@ -540,6 +544,53 @@ def wrap_up_checks(client: TestClient, bart: dict) -> None:
             pass
         check(f"{provider}: the last call keeps the tools but refuses them (tool_choice none)",
               sent.get("tool_choice") == want and sent.get("tools"), sent.get("tool_choice"))
+
+
+def phantom_card_checks(client: TestClient, bart: dict) -> None:
+    """Dec 8: after "Yes" to an offer to save a note, the reply said "I've proposed saving ... It's waiting
+    for your Confirm on the card" but no tool was called, so there was no card."""
+    g = chat_pilot.reply_guard
+    said = ["I've proposed saving \"Quad tendon issues\" to your profile.",
+            "It's waiting for your Confirm on the card, and nothing is saved until you tap it."]
+    check("a proposal claimed with nothing proposed is held back",
+          all(g.claim_in(t) and g.claim_in(t).kind == "phantom" for t in said), said)
+    check("but not once a write was proposed this turn, or while an earlier card still waits",
+          not any(g.claim_in(t, frozenset({"update_coach_notes"})) for t in said)
+          and not any(g.claim_in(t, pending=True) for t in said))
+    offers = ["I'll propose it, and it only saves if you confirm.", "Do you want me to save the quad tendon as a note?",
+              "I can propose moving it to Friday.", "Once you tap Confirm it goes to your watch."]
+    check("an offer to propose is not a claim", not any(g.claim_in(t) for t in offers), offers)
+    # Told once, the model makes the proposal for real: the card arrives and the made-up lines never show.
+    scripted = use_script([{"text": " ".join(said)},
+                           {"text": "", "tools": [("update_coach_notes", {"note": "Quad tendon issues now and then"})]},
+                           {"text": "I've proposed saving it. Tap Save on the card to keep it."}])
+    before = len(posted("coach_phantom_proposal"))
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "Yes"})
+    got = events(r.text)
+    shown = "".join(d["text"] for k, d in got if k == "delta")
+    pending = [d for k, d in got if k == "pending"]
+    check("a claimed proposal with no card: the model is told once, and then proposes it for real",
+          scripted.notes == [chat_pilot.PHANTOM_NUDGE] and len(pending) == 1 and pending[0]["tool"] == "update_coach_notes",
+          [scripted.notes, pending])
+    check("what was made up is never shown, what is true is",
+          "Quad tendon issues\" to your profile" not in shown and "I've proposed saving it." in shown
+          and "haven't put that on a card" not in shown, shown)
+    check("and it is counted", len(posted("coach_phantom_proposal")) == before + 1)
+    # Told, and still no tool: one plain line saying so, and no second nudge. (A new conversation: the card
+    # above still waits, and while one does, "it's waiting for your Confirm" may be about it.)
+    client.post("/app/api/chat/new", headers=bart)
+    scripted = use_script([{"text": "I've proposed saving it."}, {"text": "It's waiting for your Confirm."}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "Yes please"})
+    last = client.get("/app/api/chat", headers=bart).json()["messages"][-1]
+    check("still no card: the reply says plainly that nothing is waiting, after one nudge only",
+          last["text"] == g.PHANTOM_LINE and len(scripted.notes) == 1, [last, scripted.notes])
+    # A real proposal in the same turn is never nudged.
+    scripted = use_script([{"text": "", "tools": [("update_coach_notes", {"note": "Likes hills on Sundays"})]},
+                           {"text": "I've proposed saving that. It's waiting for your Save."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "Remember I like hills on Sundays"})
+    last = [m for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m["role"] == "assistant"][-1]
+    check("a real proposal is said as it was, with no nudge",
+          not scripted.notes and last["text"] == "I've proposed saving that. It's waiting for your Save.", [scripted.notes, last])
 
 
 def workout_card_checks(client: TestClient, bart: dict, future: str) -> None:
@@ -1332,6 +1383,7 @@ def main() -> int:
           and scripted.results[1][0][2] is True, str(scripted.results))
 
     wrap_up_checks(client, bart)
+    phantom_card_checks(client, bart)
 
     use_script([{"text": "Your week was ", "raise": True}])
     r = client.post("/app/api/chat/send", headers=bart, json={"text": "Tell me"})
