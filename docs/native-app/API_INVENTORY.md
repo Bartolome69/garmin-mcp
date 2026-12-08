@@ -83,7 +83,7 @@ session stands out on a back-off day). Plan's session screen shows *Not feeling 
 with `from=session`.
 
 `GET /app/api/v1/plan` and `v1/plan/week`, additive (Dec 8, runs not on the plan): a Garmin session already run or missed
-carries `outcome` (`on`, `over`, `short` or `missed`, the web week's own rule, `app._outcome`) with `plannedKm` and `doneKm`.
+carries `outcome` (`on`, `over`, `short` or `missed`, the web week's own rule, `app._outcome`) with `plannedKm` (its `distanceKm` is what was run).
 A day holding a run or ride that isn't on the plan carries `extras: [{id, date, title, typeLabel ("Extra" or "Ride"), sport,
 km, minutes, sub ("Not on the plan · 28:40"), runId}]` beside its sessions (a rest day stays a rest day). A week with extras
 sends `doneKm` with the extra runs in it (rides aside), and its `summary` counts them too; such a run is never the `runId` a

@@ -3,7 +3,7 @@
 The web app's week lists a run that isn't on the plan as "Extra" on its day, counts it in the week's
 done km, and tags each session On target, Over, Short or Missed (app._extra_row, app._outcome). The
 native week reads the same Garmin plan answer, so it says the same: `extras` on the day, `doneKm`
-with them in it, and `outcome`, `plannedKm` and `doneKm` on each session. All of it is additive.
+with them in it, and `outcome` and `plannedKm` on each session. All of it is additive.
 
     .venv/bin/python tests/native_week_extras_test.py
 """
@@ -85,12 +85,14 @@ async def main() -> int:
     tempo = by_title["Tempo"]
 
     check("a session run long is Over, with what was planned and what was run",
-          tempo["outcome"] == "over" and tempo["plannedKm"] == 10.0 and tempo["doneKm"] == 12.4, str(tempo))
+          tempo["outcome"] == "over" and tempo["plannedKm"] == 10.0 and tempo["distanceKm"] == 12.4, str(tempo))
+    check("a run session sends no doneKm of its own: today's app would read it as \"12.4 of 12.4 km\"",
+          all("doneKm" not in s for s in by_title.values()))
     outcomes = sorted((s["date"], s.get("outcome")) for d in week["days"] for s in d["sessions"] if s["type"] != "rest")
     check("each session's outcome is the web app's: on target, over, missed, on (no distance), short",
           [o for _, o in outcomes] == ["on", "over", "missed", "on", "short"], str(outcomes))
     missed = days[day(4)]["sessions"][0]
-    check("a missed session has no done km", missed["outcome"] == "missed" and missed["doneKm"] is None, str(missed))
+    check("a missed session keeps its planned km", missed["outcome"] == "missed" and missed["plannedKm"] == 6.0, str(missed))
     check("and an extra run is never the run a planned session opens", "runId" not in missed, str(missed.get("runId")))
 
     run = days[day(3)].get("extras") or []

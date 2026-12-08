@@ -1322,18 +1322,18 @@ def _session_workout(s: Mapping[str, Any], parts: Mapping[str, Any]) -> dict[str
 
 def _outcome_fields(s: Mapping[str, Any]) -> dict[str, Any]:
     """How a Garmin session went against its plan, as the web app's week says it (app._outcome): "on",
-    "over", "short" or "missed", with the planned and recorded km beside it. Additive: a session still
-    ahead, or one only stored, sends nothing, and an older app reads none of it."""
+    "over", "short" or "missed", with the planned km beside it (a run session's distanceKm is what was
+    recorded). Additive: a session still ahead, or one only stored, sends nothing, and an older app reads
+    none of it. Not `doneKm`: the app's row reads that as "doneKm of distanceKm", which for a run session
+    would say "12.4 of 12.4 km"."""
     g = s.get("garmin") or {}
     status = str(g.get("status") or "")
     done = status.startswith("done")
     outcome = app_mod._outcome(g, done, status) if g else None
     if not outcome:
         return {}
-    planned, actual = g.get("planned_km"), g.get("actual_km")
-    return {"outcome": outcome,
-            "plannedKm": round(float(planned), 1) if planned else None,
-            "doneKm": round(float(actual), 1) if done and actual else None}
+    planned = g.get("planned_km")
+    return {"outcome": outcome, "plannedKm": round(float(planned), 1) if planned else None}
 
 
 def _garmin_week(plan: Plan, monday: date) -> Mapping[str, Any]:
