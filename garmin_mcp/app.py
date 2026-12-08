@@ -1374,7 +1374,8 @@ def _block_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]],
         # What was run, on the same scale: a past week is drawn solid at this height.
         b["rh"] = round(b["run"] / top, 3) if b["past"] or b["current"] else 0
         b["fill"] = min(1.0, round(b["run"] / b["planned"], 3)) if b["planned"] and (b["past"] or b["current"]) else 0
-        b["label"] = str(round(b["planned"])) if b["current"] or b is peak else ""
+        # Whole kilometres, or whole miles: the same total the line under the chart says.
+        b["label"] = str(_week_total(b["planned"])) if b["current"] or b is peak else ""
         # On a long plan every fourth week is numbered, with the first, this week and the last.
         b["show_n"] = (not many or b["n"] == 1 or b["n"] % 4 == 0 or b["current"] or b["n"] == len(bars)) or None
     if many:
@@ -1579,25 +1580,46 @@ def _block_verdict(bars: list[dict[str, Any]]) -> str:
     return f"{line} {after}" if after else line
 
 
+def _week_total(km: float) -> int:
+    """One week's distance as a whole number in the person's unit.
+
+    Convert the kilometre figure first, then round once. The number drawn on a
+    bar and the line under the chart both come from here, so a miles week cannot
+    be a decimal on the bar and a different figure in the sentence (50.7 km was
+    31.5 on the bar, after rounding to 51 km first, and 31.7 in the line).
+    """
+    value = float(km or 0)
+    if _APP_MILES.get():
+        value /= units.KM_PER_MI
+    return int(round(value))
+
+
 def _next_week_line(bars: list[dict[str, Any]], now: Mapping[str, Any] | None) -> str | None:
-    """What next week does, from the plan (Nov 13): drops to recover, builds, tapers, or races."""
+    """What next week does, from the plan (Nov 13): drops to recover, builds, tapers, or races.
+
+    The distance is `_week_total`, the same whole number a bar is labelled with.
+    Builds, drops and taper are still decided in kilometres, so only the unit
+    and the rounding of the figure change.
+    """
     if not now:
         return None
     nxt = next((b for b in bars if b["n"] == now["n"] + 1), None)
     if not nxt or not nxt["planned"]:
         return None
-    km = round(nxt["planned"])
+    km = round(float(nxt["planned"]))
+    total = _week_total(nxt["planned"])
+    unit = "mi" if _APP_MILES.get() else "km"
     if nxt.get("race") and nxt["race"].get("tier") == "A":
         return f"Next week is race week: {nxt['race']['name']}."
     if nxt.get("cutback"):
-        return f"Next week drops to {km} km to recover."
+        return f"Next week drops to {total} {unit} to recover."
     if (nxt.get("phase") or "").lower() == "taper" and now["planned"] and km < now["planned"]:
-        return f"Next week tapers to {km} km."
+        return f"Next week tapers to {total} {unit}."
     if now["planned"] and km > now["planned"] * 1.05:
-        return f"Next week builds to {km} km."
+        return f"Next week builds to {total} {unit}."
     if now["planned"] and km < now["planned"] * 0.9:
-        return f"Next week drops to {km} km."
-    return f"Next week holds at about {km} km."
+        return f"Next week drops to {total} {unit}."
+    return f"Next week holds at about {total} {unit}."
 
 
 async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
