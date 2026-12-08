@@ -2337,9 +2337,9 @@ function blockView(d) {
   // week carries a flag, large for the goal race (A), small for the others (B).
   const FLAG = (size) => svg('<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5z" fill="currentColor"/>', size, 'stroke-width="2.2"');
   // The number above a bar, and the button's name, are the week's distance. It arrives in km
-  // (the heading already says "mi per week"); D() shows it in the person's unit. 37 km is 23 mi,
-  // 51 km is 31.7 mi. A km person's label stays the server's rounded figure.
-  const shown = (km) => (MILES ? D(km) : Math.round(Number(km) || 0));
+  // (the heading already says "mi per week"); D() shows it in the person's unit, rounded to a whole
+  // number like the km labels: 37 km is 23 mi, 51 km is 32 mi. The tapped week's panel keeps the decimal.
+  const shown = (km) => Math.round(Number(MILES ? D(km) : km) || 0);
   const bars = b.bars.map((x) => {
     const plan = Math.max(4, px(x.h)), run = x.rh ? Math.max(3, px(x.rh)) : 0;
     const top = Math.max(x.past ? run : plan, run);

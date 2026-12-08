@@ -38,7 +38,7 @@ const WEEK_SCREEN = (mi) => ({ week: { title: "Week 4", range: "23–29 Nov", cu
   block: null, assistant: "Claude", ask: { claude: "https://claude.ai/new?q=x" } });
 
 // The race-plan chart (BAR-111): week 2 is labelled 37 km and week 4 is 51 km. Those are the
-// numbers the server puts on the bars. A miles runner should read 23 and 31.7.
+// numbers the server puts on the bars. A miles runner should read 23 and 32, whole numbers like the km labels.
 function racePlan() {
   const bar = (n, planned, extra) => ({
     n, starts: extra.starts, planned, run: extra.run || 0,
@@ -192,10 +192,10 @@ function helpers(miles) {
     let labels = await p.page.$$eval(".bar-label", (xs) => xs.map((x) => x.textContent.trim()));
     let unit = await p.page.$eval(".block-card .section-head .meta", (x) => x.textContent.trim());
     let aria = await p.page.$$eval(".bar-col", (xs) => xs.map((x) => x.getAttribute("aria-label")));
-    check("the heading says mi per week and the bar numbers are miles: 37 km is 23, 51 km is 31.7",
-      unit === "mi per week" && JSON.stringify(labels) === JSON.stringify(["23", "31.7"]), `${unit} ${JSON.stringify(labels)}`);
+    check("the heading says mi per week and the bar numbers are miles: 37 km is 23, 51 km is 32 (whole numbers)",
+      unit === "mi per week" && JSON.stringify(labels) === JSON.stringify(["23", "32"]), `${unit} ${JSON.stringify(labels)}`);
     check("the week's name says the same miles, not the raw kilometres",
-      aria[1] === "Week 2: 12.4 of 23 mi" && aria[3] === "Week 4: 31.7 mi planned", JSON.stringify(aria));
+      aria[1] === "Week 2: 12 of 23 mi" && aria[3] === "Week 4: 32 mi planned", JSON.stringify(aria));
     await p.page.click('.bar-col[data-week="2026-12-08"]');
     await p.page.waitForFunction(() => /12\.4 of 23 mi/.test(document.body.innerText));
     let sheet = await p.page.$eval("#sheet", (x) => x.innerText.replace(/\s+/g, " "));
