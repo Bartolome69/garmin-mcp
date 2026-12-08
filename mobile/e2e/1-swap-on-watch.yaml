@@ -1,0 +1,25 @@
+# The sample is dated from the device's own day, so nothing here is a date or a plan week written
+# for a design: ids and words are matched by their shape. Swap needs a week with two sessions still
+# to run: next week has them whatever day this runs on.
+appId: run.daash.app
+---
+- launchApp
+# Past onboarding (5-onboarding.yaml covers it): straight to the tabs, then next week's first session.
+- openLink: "daash://today"
+- tapOn: "Plan"
+- tapOn: { id: "week-next" }
+- tapOn: { id: "open-.*-(easy|tempo|intervals|long)" }
+- tapOn: { id: "button-Swap" }
+# The sheet lists the week's days with the session on each: the first one that has a session to trade with.
+- tapOn: { id: "button-.* · .*" }
+- assertVisible: "2 sessions change"
+- tapOn: { id: "button-Review watch changes" }
+- assertVisible: "4 changes on your watch"
+- assertVisible: "Connected to Garmin · synced 07:02"
+- tapOn: { id: "button-Confirm and send 4 changes" }
+- extendedWaitUntil:
+    visible: "Changed · arrives at next sync"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Changed your mind?"
+    timeout: 60000

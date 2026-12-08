@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 from typing import Any, Iterable, Mapping
+from . import clock
 
 
 class DateError(ValueError):
@@ -26,14 +27,14 @@ def parse_date(value: str | None, *, default_today: bool = True) -> str:
     """
     if value is None or value == "":
         if default_today:
-            return date.today().isoformat()
+            return clock.today().isoformat()
         raise DateError("A date is required.")
 
     text = str(value).strip().lower()
     if text in RELATIVE_DAYS:
-        return (date.today() + timedelta(days=RELATIVE_DAYS[text])).isoformat()
+        return (clock.today() + timedelta(days=RELATIVE_DAYS[text])).isoformat()
     if text[:1] in "+-" and text[1:].isdigit():
-        return (date.today() + timedelta(days=int(text))).isoformat()
+        return (clock.today() + timedelta(days=int(text))).isoformat()
     try:
         return datetime.strptime(text, "%Y-%m-%d").date().isoformat()
     except ValueError as exc:
@@ -95,6 +96,72 @@ def hr_text(low: float, high: float) -> str:
     """A heart-rate target as a runner reads it: "120–145 bpm", or "up to 140 bpm" for a cap."""
     low, high = sorted((float(low), float(high)))
     return f"up to {high:.0f} bpm" if low <= HR_CAP_FLOOR else f"{low:.0f}\u2013{high:.0f} bpm"
+
+
+def pace_clock(seconds: float) -> str:
+    """Seconds as M:SS, to the nearest second, with .5 rounding up.
+
+    The same rounding as the app (``round_half_up``), so a pace converts once
+    and a second is never dropped on the way.
+    """
+    from .domain.model import round_half_up
+
+    total = round_half_up(seconds)
+    if total < 0:
+        total = 0
+    return f"{total // 60}:{total % 60:02d}"
+
+
+def pace_bounds_clocks(fast_s_per_km: float, slow_s_per_km: float) -> tuple[str, str]:
+    """Both ends of a pace range, each rounded once in the person's unit.
+
+    Multiply by the mile factor first, then round. Rounding to a whole second
+    per km and converting that clock afterwards is what turned 10:30 /mi into
+    10:29 (391.463 s/km became 391, and 391 × 1.609344 is 629.25 s/mi).
+    """
+    from . import units
+
+    factor = units.per()
+    fast = min(float(fast_s_per_km), float(slow_s_per_km)) * factor
+    slow = max(float(fast_s_per_km), float(slow_s_per_km)) * factor
+    return pace_clock(fast), pace_clock(slow)
+
+
+def pace_window(fast_s_per_km: float, slow_s_per_km: float) -> str:
+    """A pace range as the plan list writes it: ``6:31–6:59/km`` or ``10:30–11:15 /mi``.
+
+    The kilometre form keeps the unit on the second clock, with no space, as it
+    always has. The mile form has a space, as ``miles_text`` writes one.
+    """
+    from . import units
+
+    fast, slow = pace_bounds_clocks(fast_s_per_km, slow_s_per_km)
+    if units.miles():
+        return f"{fast}\u2013{slow} /mi"
+    return f"{fast}\u2013{slow}/km"
+
+
+def step_distance(metres: float, *, metres_fmt: str = ".0f", km_fmt: str = "g", swim: bool = False) -> str:
+    """A step's distance as the person reads it.
+
+    A swim stays in metres: those are pool lengths. Everything else, for a
+    Garmin set to miles, is miles, including a cool-down under a kilometre
+    (0.5 mi, not 805 m). In kilometres the old split stays: kilometres from
+    1 km up, metres below.
+    """
+    from . import units
+
+    metres = float(metres)
+    if swim or not units.miles():
+        if metres >= 1000:
+            return f"{metres / 1000:{km_fmt}} km"
+        return f"{metres:{metres_fmt}} m"
+    miles = metres / units.MILE_M
+    # From a mile up, one decimal, the same as miles_text turns "12 km" into
+    # "7.5 mi". Under a mile, two decimals, so 400 m is 0.25 mi and a half
+    # mile (805 m) is 0.5 mi rather than 805 m.
+    text = f"{miles:.1f}" if miles >= 1 else f"{miles:.2f}"
+    return f"{text.rstrip('0').rstrip('.')} mi"
 
 
 def drop_empty(data: Mapping[str, Any]) -> dict[str, Any]:

@@ -1,0 +1,83 @@
+# Today · done this morning · android
+# /today
+
+## dark · 100% · Coach on | dark · 200% · Coach on
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Wed 20 Jan · Week 7 of 20 · Build"
+text "12:18"
+header "London Marathon in 95 days"
+text "Garmin Forerunner 965"
+button "Done today, 06:40. Easy run 8 km, 8.7 km at 5:19 /km. on target"
+header "Coach · how it went"
+text "8.7 km at 5:19 /km, heart rate 137 on average, inside your easy range."
+button "Ask the coach about this run"
+text "Next · Fri"
+group "On your watch · 07:02"
+button "Share this session"
+text "Intervals"
+link "Intervals 5 × 1 km"
+group "Total 11 kilometres"
+group "Time about 56 minutes"
+image "Warm-up 15 min, 5 × 1 km · 2 min recover, Cool-down 10 min"
+button "See the session"
+button "Not feeling 100%"
+button "Move"
+header "Readiness"
+text "from Garmin"
+button "Garmin readiness 26, Back off. 2 of 3 below usual"
+button "Sleep 4:45, Score 61"
+button "HRV 49 ms, below range"
+header "This week"
+text "29 of 70 km"
+button "Monday 18 January, Easy, done"
+button "Tuesday 19 January, Easy, done"
+button "Wednesday 20 January, Easy, done, today"
+summary "Thursday 21 January, rest day"
+button "Friday 22 January, Intervals, planned"
+summary "Saturday 23 January, rest day"
+button "Sunday 24 January, Long run, planned"
+text "One hard day and a long run on Sunday. Rest on Thursday and Saturday."
+
+## dark · 100% · Coach off | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Wed 20 Jan · Week 7 of 20 · Build"
+text "12:18"
+header "London Marathon in 95 days"
+text "Garmin Forerunner 965"
+button "Done today, 06:40. Easy run 8 km, 8.7 km at 5:19 /km. on target"
+text "Next · Fri"
+group "On your watch · 07:02"
+button "Share this session"
+text "Intervals"
+link "Intervals 5 × 1 km"
+group "Total 11 kilometres"
+group "Time about 56 minutes"
+image "Warm-up 15 min, 5 × 1 km · 2 min recover, Cool-down 10 min"
+button "See the session"
+button "Not feeling 100%"
+button "Move"
+header "Readiness"
+text "from Garmin"
+button "Garmin readiness 26, Back off. 2 of 3 below usual"
+button "Sleep 4:45, Score 61"
+button "HRV 49 ms, below range"
+header "This week"
+text "29 of 70 km"
+button "Monday 18 January, Easy, done"
+button "Tuesday 19 January, Easy, done"
+button "Wednesday 20 January, Easy, done, today"
+summary "Thursday 21 January, rest day"
+button "Friday 22 January, Intervals, planned"
+summary "Saturday 23 January, rest day"
+button "Sunday 24 January, Long run, planned"
+text "One hard day and a long run on Sunday. Rest on Thursday and Saturday."

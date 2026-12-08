@@ -1,0 +1,15 @@
+# Widgets setup · android
+# /you/widgets
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Widgets"
+text "Readiness, today’s session, your week and the race countdown, on your home screen."
+image "Open Daash to load today."
+header "Add a widget"
+text "Touch and hold your home screen, tap Widgets, then find Daash."
+text "Widgets read cached data. When it’s old they show the time, never a blank."

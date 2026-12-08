@@ -14,6 +14,13 @@ table when it's fresh enough, and only goes to Garmin on a miss:
   days. The latest few activities by count (get_activities) aren't kept: that
   is how a newly synced run is noticed.
 
+A night that isn't there yet (sleep or HRV for today or yesterday, or a range
+ending then whose last night is missing) isn't kept at all (Dec 8, BAR-121).
+Garmin answers "no sleep" until the watch syncs, so a read made before the
+morning sync used to serve "No sleep recorded" for the next 15 minutes, and
+the recovery trends missed that night's sleep and HRV, after the night had
+arrived.
+
 "Today" is anyone's today: a date counts as today until it has ended
 everywhere (12:00 UTC the next day), so someone in California late in their
 evening isn't served a six-hour-old copy of their own today.
@@ -53,6 +60,12 @@ MAX_PAYLOAD = 256 * 1024
 # Kept-for-good entries nobody has read for this long go, so the table only
 # holds what people come back to.
 UNREAD_DAYS = 30
+# Dec 4: recordings are the biggest entries (about 95 KB each, 264 MB of the
+# 558 MB the cache had reached when the disk filled), so they go sooner.
+UNREAD_DAYS_BY_KIND = {"activity_recording": 7}
+# The whole cache stays under this (payload bytes). Past it, the entries read
+# longest ago go first, down to 90% of it. A cache can always be refetched.
+MAX_BYTES = int(float(os.environ.get("GARMIN_CACHE_MAX_MB", "400")) * 1024 * 1024)
 PRUNE_EVERY_S = 3600
 
 SCHEMA = """
@@ -87,12 +100,22 @@ _ONE_DAY = {
     "get_body_battery_events": "body_battery_events",
     "get_stats": "stats",
     "get_user_summary": "stats",
+    # Nov 30: the grouped tools for the password route (extended_tools.py). Not the ones other
+    # tools already read uncached for something that must be current (get_training_status names
+    # the primary watch, get_max_metrics and the scores are read over ranges ending today).
+    "get_stress_data": "stress",
+    "get_spo2_data": "spo2",
+    "get_respiration_data": "respiration",
+    "get_heart_rates": "heart_rates",
+    "get_hydration_data": "hydration",
 }
 _RANGE = {
     "get_activities_by_date": "activities",
     "get_body_battery": "body_battery",
     "get_hrv_data_range": "hrv_range",
     "get_sleep_daily": "sleep_range",
+    "get_weigh_ins": "weigh_ins",
+    "get_body_composition": "body_composition",
 }
 # Kinds a write can change: dropped for the person after any write, and the
 # activity ones after update_activity.
@@ -192,6 +215,43 @@ def _describe(method: str, args: tuple, kwargs: dict) -> tuple[str, str, date | 
     return None
 
 
+# Kinds whose answer is a night: an empty one may only mean the watch hasn't synced.
+_NIGHTS = {"sleep", "hrv", "sleep_range", "hrv_range"}
+
+
+def _has_seconds(row: Any) -> bool:
+    if not isinstance(row, dict):
+        return False
+    values = row.get("values") if isinstance(row.get("values"), dict) else row
+    return any(isinstance(values.get(k), (int, float)) and values[k] > 0
+               for k in ("totalSleepTimeInSeconds", "sleepTimeSeconds", "totalSleepSeconds"))
+
+
+def _range_rows(value: Any) -> list[Any]:
+    if isinstance(value, dict):
+        value = value.get("hrvSummaries")
+    return value if isinstance(value, list) else []
+
+
+def night_missing(kind: str, value: Any, day: date | None) -> bool:
+    """Whether this answer lacks the night it is for (`day`, the date woken on), so it may still come."""
+    if kind == "sleep":
+        dto = value.get("dailySleepDTO") if isinstance(value, dict) else None
+        return not _has_seconds(dto)
+    if kind == "hrv":
+        summary = value.get("hrvSummary") if isinstance(value, dict) else None
+        return not (isinstance(summary, dict) and isinstance(summary.get("lastNightAvg"), (int, float)))
+    if day is None:
+        return False
+    wanted = day.isoformat()
+    rows = [r for r in _range_rows(value) if isinstance(r, dict) and str(r.get("calendarDate") or "")[:10] == wanted]
+    if kind == "sleep_range":
+        return not any(_has_seconds(r) for r in rows)
+    if kind == "hrv_range":
+        return not any(isinstance(r.get("lastNightAvg"), (int, float)) for r in rows)
+    return False
+
+
 def _activity_day(value: Any) -> date | None:
     if isinstance(value, dict):
         summary = value.get("summaryDTO") if isinstance(value.get("summaryDTO"), dict) else {}
@@ -275,11 +335,32 @@ def _maybe_prune(now: int) -> None:
         return
     _pruned[0] = now
     with _conn() as conn:
+        cases = "".join(f"WHEN '{k}' THEN {d} " for k, d in UNREAD_DAYS_BY_KIND.items())
         gone = conn.execute(
             "DELETE FROM garmin_cache WHERE (expires_at IS NOT NULL AND expires_at <= ?) "
-            "OR (expires_at IS NULL AND read_at < ?)", (now, now - UNREAD_DAYS * 86400)).rowcount
-    if gone:
-        log.info("Garmin cache: pruned %d entries", gone)
+            "OR (expires_at IS NULL AND read_at < ? - 86400 * CASE kind " + cases + "ELSE ? END)",
+            (now, now, UNREAD_DAYS)).rowcount
+        capped = _trim_to_cap(conn)
+    if gone or capped:
+        log.info("Garmin cache: pruned %d entries, %d more to stay under the size cap", gone, capped)
+
+
+def _trim_to_cap(conn: Any, cap: int | None = None) -> int:
+    """Drop the entries read longest ago until the payloads fit in 90% of the cap."""
+    cap = MAX_BYTES if cap is None else cap
+    total = conn.execute("SELECT COALESCE(SUM(LENGTH(payload)), 0) FROM garmin_cache").fetchone()[0]
+    if total <= cap:
+        return 0
+    excess, freed, ids = total - int(cap * 0.9), 0, []
+    for rowid, size in conn.execute("SELECT rowid, LENGTH(payload) FROM garmin_cache ORDER BY read_at ASC, fetched_at ASC"):
+        ids.append(rowid)
+        freed += size
+        if freed >= excess:
+            break
+    for i in range(0, len(ids), 500):
+        batch = ids[i:i + 500]
+        conn.execute(f"DELETE FROM garmin_cache WHERE rowid IN ({','.join('?' * len(batch))})", batch)
+    return len(ids)
 
 
 def stats() -> dict[str, int]:
@@ -327,7 +408,12 @@ class CachedClient:
                 if value:
                     put(self._user_id, kind, key, value, FOREVER if old else ttl_for(started))
             else:
-                put(self._user_id, kind, key, value, ttl_for(day))
+                ttl = ttl_for(day)
+                if kind in _NIGHTS and ttl != OLDER_S and night_missing(kind, value, day):
+                    # Not synced yet, most likely: the next read asks Garmin again.
+                    telemetry.count("cache_skipped_missing_night")
+                    return value
+                put(self._user_id, kind, key, value, ttl)
             return value
 
         return read

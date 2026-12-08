@@ -34,6 +34,7 @@ os.environ["GARMIN_MCP_SECRET"] = Fernet.generate_key().decode()
 # Turn analytics on so the events can be checked; the network call is replaced
 # below, so nothing leaves the test.
 os.environ["GARMIN_MCP_POSTHOG_KEY"] = "phc_test_key"
+os.environ["GARMIN_MCP_EXTENDED_TOOLS"] = "on"  # off unless an account is listed (Dec 1); run on here
 os.environ.setdefault("GARMIN_EMAIL", "test@example.com")
 os.environ.setdefault("GARMIN_PASSWORD", "hunter2")
 
@@ -355,8 +356,12 @@ async def main() -> int:
               == {"get_crew": "Get crew week", "join_crew": "Join or start crew",
                   "update_crew": "Update crew", "leave_crew": "Leave crew"},
               str({n: hints[n].title for n in ("get_crew", "join_crew", "update_crew", "leave_crew")}))
-        check("all 30 tools are served, each titled",
-              len(hints) == 30 and all((a.title or "").strip() for a in hints.values()), str(len(hints)))
+        # Nov 30: 30 for everyone, and the eight grouped tools for the password route (a Garmin
+        # Connect session) on top, which these accounts have; extended_test.py covers who is offered them.
+        # Dec 5: and the three for what the coach knows and race targets.
+        check("all 40 tools are served, each titled: 33, and the seven for the password route",
+              len(hints) == 40 and garmin_server.PASSWORD_ONLY <= set(hints)
+              and all((a.title or "").strip() for a in hints.values()), str(len(hints)))
 
         # Preview features, per account. Alice is on the list (written the way
         # a person types it); Bob is not. The plan view is everyone's now; the
@@ -398,6 +403,22 @@ async def main() -> int:
             check("get_session answers with a session card, or says nothing is on the calendar",
                   session_answer.get("card") == "session" or "Nothing is scheduled" in str(session_answer.get("error")),
                   str(session_answer)[:300])
+            # Nov 30: a whole tool call over http reads "today" on the
+            # person's clock. Kiribati (+14) and Baker Island (-12) are on
+            # different days at every hour, so the answer's date must follow.
+            from datetime import datetime as _dtz, timedelta as _tdz2, timezone as _tzz
+            check("the first call works out the person's zone and keeps it",
+                  alice in garmin_server._ZONES, str(list(garmin_server._ZONES)))
+            _dates = {}
+            for _hours in (14, -12):
+                _zone = _tzz(_tdz2(hours=_hours))
+                garmin_server._ZONES[alice] = (time.monotonic(), _zone)
+                _dates[_hours] = ((await call(alice, "get_session", {"date": "today"})).get("date"),
+                                  _dtz.now(_zone).date().isoformat())
+            garmin_server._ZONES.pop(alice, None)
+            check("a tool call's today is the person's own, end to end",
+                  all(got == want for got, want in _dates.values()) and _dates[14][0] != _dates[-12][0],
+                  str(_dates))
             # "Where's the app?" asked in a chat had no answer (Nov 3).
             # Nov 6: preview accounts alone had it, and nobody else ever
             # reached the app from a chat. Now everyone, unless switched off.
@@ -1687,6 +1708,29 @@ async def main() -> int:
                       and e["properties"].get("hours_since_connect") is not None for e in calls), str(calls)[:300])
         check("each tool_called names the provider that answered: Garmin, for everyone",
               all(e["properties"].get("provider") == "garmin" for e in calls), str([e["properties"].get("provider") for e in calls]))
+        check("with no user agent, a call's surface is 'unknown' and nothing else is added",
+              all(e["properties"].get("surface") == "unknown" and "app_version" not in e["properties"] for e in calls),
+              str(calls[0]["properties"]))
+        agent_token = hosted._REQUEST_AGENT.set("ChatGPT/1.2026.327 (iOS 19.1; iPhone16,2)")
+        try:
+            before_surface = len(SENT)
+            hook("get_plan", {"plan": {}})
+        finally:
+            hosted._REQUEST_AGENT.reset(agent_token)
+        shown = [e for e in SENT[before_surface:] if e["event"] == "tool_called"]
+        check("a call carries the surface and app version from the request's user agent, never the string",
+              shown and shown[0]["properties"].get("surface") == "mobile"
+              and shown[0]["properties"].get("app_version") == "1.2026.327"
+              and "iPhone16" not in json.dumps(shown[0]["properties"]), str(shown)[:300])
+        surfaces = {ua: hosted.surface_of(ua) for ua in (
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/537.36 Chrome/130 Safari/537.36 Electron/33 ChatGPT/1.2026.300",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36",
+            "Claude/1.0.3 (Android 15; Pixel 9)", "python-httpx/0.27", "")}
+        vals = [v["surface"] for v in surfaces.values()]
+        check("surface_of tells desktop apps, browsers, phones and unknown callers apart",
+              vals == ["desktop", "web", "mobile", "unknown", "unknown"], str(surfaces)[:400])
+        check("a call's own _meta user agent is read too (ChatGPT sends openai/userAgent)",
+              hosted.surface_of("ChatGPT/1.2026.327 (Android 15)", "")["surface"] == "mobile")
         check("a refused call is ok: false, an expected refusal, and sends nothing to the watch",
               calls[-1]["properties"].get("ok") is False and calls[-1]["properties"].get("error_kind") == "expected"
               and not [e for e in SENT[before:] if e["event"] == "workout_sent_to_watch"], str(calls[-1]))
@@ -2159,6 +2203,22 @@ async def main() -> int:
               share.run_caption(threshold_run) == ("Sub-T 3 × 3 km\n14.1 km · 1:03:17 · 4:29 /km · 148 bpm\n"
                                                     "Reps at 4:03, 4:03, 4:04 /km · heart rate 157, 163, 163\n\n"
                                                     "via daash.run"), repr(share.run_caption(threshold_run)))
+        # Nov 29 (Chris): a Garmin set to miles drew its mile laps as "1.6 km".
+        # The words are in miles; the numbers stay km for the page to turn.
+        in_mi = share.run_payload(threshold_run, miles=True)
+        check("for a Garmin set to miles: the figures in miles, the link marked so",
+              in_mi["f"] == [["8.8", "mi"], ["1:03:17", "time"], ["7:13", "/mi average"], ["148", "bpm average"]]
+              and in_mi.get("mi") == 1 and "mi" not in drawn, str(in_mi["f"]))
+        check("the reps line per mile, the laps and average pace left in km for the page",
+              in_mi["n"] == [["c", "Reps at 6:31, 6:31, 6:33 /mi · heart rate 157, 163, 163"]]
+              and in_mi["l"] == drawn["l"] and in_mi["a"] == drawn["a"], str(in_mi["n"]))
+        check("and its Strava caption in miles",
+              share.run_caption(threshold_run, miles=True) == ("Sub-T 3 × 3 km\n8.8 mi · 1:03:17 · 7:13 /mi · 148 bpm\n"
+                                                                "Reps at 6:31, 6:31, 6:33 /mi · heart rate 157, 163, 163\n\n"
+                                                                "via daash.run"), repr(share.run_caption(threshold_run, miles=True)))
+        _planned_mi = share.caption({**in_mi, "pl": {"n": "Sub-T 3 × 3 km", "ty": "threshold", "k": 15.4}})
+        check("a planned interval session's reps per mile too",
+              "Reps: 6:31 · 6:31 · 6:33 /mi" in _planned_mi and "8.8 mi total" in _planned_mi, _planned_mi)
         # Nov 8: a run that was a session on the plan says what was planned.
         week_plan = {"current_plan": {"name": "London build", "starts": "2026-10-12", "ends": "2027-02-28", "weeks_total": 20},
                      "weeks": [{"sessions": [{"date": "2026-10-28", "name": "Sub-T 3x3km", "type": "threshold", "kind": "run",
@@ -2228,12 +2288,29 @@ async def main() -> int:
               and said["this_week"] == {"sessions": 3, "km": "45.2"}, str(said))
         subject, text, page_html = weekly.compose(said, "https://example.test/stop")
         check("its subject is the week's key sessions, and it ends with a way to stop",
-              subject == "This week: Sub-T 3 × 3 km Wed, Long 19 km Sun" and "key session" not in text
+              subject == "Sub-T 3 × 3 km on Wednesday" and "key session of the week" in text
               and "<li" not in page_html and "<strong>Sub-T 3 × 3 km</strong>" in page_html and "Ask Daash" in text and "Claude or ChatGPT" not in text and "https://example.test/stop" in text
               and "How's my training going this week?" in text and "Stop these emails" in page_html, subject)
         check("it lays out the whole week, rest days too, without repeating a distance the name says",
               "Mon  Rest" in text and "Tue  11 km easy\n" in text and "Wed  Sub-T 3 × 3 km (15.4 km)" in text
-              and "3 sessions, 45.2 km" in text, text)
+              and "This week · 45.2 km" in text and "Your week:" not in text, text)
+        # Dec 5: a Garmin set to miles gets the week's email in miles, subject, text and page; units unreadable, as written.
+        real_as_person = hosted._as_person
+        try:
+            hosted._as_person = lambda token, fn, *a: True
+            mi_subject, mi_text, mi_page = hosted._in_their_miles("tok", subject, text, page_html)
+            hosted._as_person = lambda token, fn, *a: False
+            same = hosted._in_their_miles("tok", subject, text, page_html)
+            hosted._as_person = lambda token, fn, *a: (_ for _ in ()).throw(RuntimeError("no Garmin"))
+            unread = hosted._in_their_miles("tok", subject, text, page_html)
+        finally:
+            hosted._as_person = real_as_person
+        check("the week's email for a Garmin set to miles says miles: its subject, its week, its distances",
+              mi_subject == "Sub-T 3 × 1.9 mi on Wednesday" and "Wed  Sub-T 3 × 1.9 mi (9.6 mi)" in mi_text
+              and "This week · 28.1 mi" in mi_text and "km" not in mi_text.replace("Sub-T", "") and " km" not in mi_page
+              and mi_page != page_html, mi_text[:700])
+        check("and as written for a km person, or when their units can't be read",
+              same == (subject, text, page_html) and unread == (subject, text, page_html))
         _s, lone_text, lone_page = weekly.compose(said, "x", "Claude", in_crew=False)
         check("someone in no crew is asked to start one, by a link that asks Daash for them",
               "Start a Daash crew" in lone_text and "Start a crew</a>" in lone_page
@@ -2247,19 +2324,19 @@ async def main() -> int:
         block_said = weekly.summary({**plan_answer, "completion_percent": 90, "current_plan": {
             "goal": "Base block (Norwegian singles style): 4 weeks", "week": 3, "weeks_total": 4}}, monday)
         block_subject, block_text, _p = weekly.compose(block_said, "x")
-        check("with a block running it says where in the block, in the subject and at the top",
-              block_subject.startswith("Week 3 of 4: ")
-              and block_text.startswith("Based in part on data from your Garmin.\n\n"
-                                        "Base block (Norwegian singles style) · week 3 of 4 · 90% of sessions done so far"),
-              block_subject)
+        check("with a block running it says where in the block, under the opening sentence",
+              block_subject == "Sub-T 3 × 3 km on Wednesday"
+              and "\n\nBase block (Norwegian singles style) · week 3 of 4 · 90% of sessions done so far\n\n" in block_text
+              and not block_text.startswith("Based in part"), block_text[:300])
         # Nov 10: Garmin's API brand guidelines ask for its credit on insights
         # drawn from its data; the plan's answer carries the watch.
         credited = weekly.summary({**plan_answer, "credit": "Garmin Forerunner 265"}, monday)
         _cs, credited_text, credited_page = weekly.compose(credited, "x")
-        check("the Monday email opens with Garmin's credit, naming the watch, in text and html",
-              credited_text.startswith("Based in part on data from your Garmin Forerunner 265.")
-              and "Based in part on data from your Garmin Forerunner 265." in credited_page
-              and credited_page.index("Garmin Forerunner 265") < credited_page.index("Ask Daash"))
+        check("the Monday email's Garmin credit, naming the watch, sits in the footer in text and html, unchanged",
+              not credited_text.startswith("Based in part")
+              and "Based in part on data from your Garmin Forerunner 265.\nYou get this because" in credited_text
+              and "Based in part on data from your Garmin Forerunner 265.<br>You get this because" in credited_page
+              and credited_page.index("Garmin Forerunner 265") > credited_page.index("Ask Daash"))
         # One thing last week showed, from the card's own numbers.
         def _run(day, name, kind, pace, bpm, km, reps=0):
             return {"date": day, "name": name, "type": kind, "kind": "run", "status": "done", "actual_pace": pace,
@@ -2296,8 +2373,8 @@ async def main() -> int:
                                           _run("2026-10-23", "9km easy", "easy", "5:08 /km", 130, 9.0), km=40), monday)
         check("and when nothing stands out, no insight at all", quiet["insight"] is None, str(quiet["insight"]))
         _s, insight_text, insight_page = weekly.compose(more_reps, "x")
-        check("the insight sits right under last week",
-              "61.8 km run. Thursday's Sub-T 8 × 1 km" in insight_text and "border-left:3px solid" in insight_page)
+        check("the insight is appended to the last-week sentence",
+              "Last week you did 3 of 3, 61.8 km. Thursday's Sub-T 8 × 1 km" in insight_text and "Thursday&#x27;s Sub-T 8 × 1 km" in insight_page)
         log_answer = {"source": "log", "primary": "run", "weeks": [
             {"starts": "2026-10-19", "run_km": 32.5, "runs": 4}, {"starts": "2026-10-26", "run_km": 0, "runs": 0}]}
         said_log = weekly.summary(log_answer, monday)
@@ -2307,6 +2384,91 @@ async def main() -> int:
         check("and with nothing done and nothing planned it says nothing",
               weekly.summary({"source": "log", "weeks": [{"starts": "2026-10-19", "run_km": 0, "runs": 0}]}, monday) is None
               and weekly.summary({"error": "nothing"}, monday) is None)
+
+        # Dec 2: the reworked email. Subject and preheader by what is coming.
+        def _sess(day, name, kind, km, status="ahead"):
+            return {"date": day, "name": name, "type": kind, "status": status, "planned_km": km}
+        def _answer(this, following=(), last=None):
+            return {"source": "calendar", "weeks": [
+                last or {"starts": "2026-10-19", "planned": 4, "done": 3, "run_km": 40.2, "sessions": []},
+                {"starts": "2026-10-26", "sessions": list(this)},
+                {"starts": "2026-11-02", "sessions": list(following)}]}
+        key_said = weekly.summary(_answer([_sess("2026-10-27", "11km easy", "easy", 11),
+                                           _sess("2026-11-01", "Long 18km easy", "long", 18)]), monday)
+        check("with a key session: the subject names it and its day, the preheader the week and the next session",
+              weekly.subject_for(key_said) == "Long 18 km easy on Sunday"
+              and weekly.preheader_for(key_said) == "2 sessions, 29 km. 11 km easy on Tuesday."
+              and key_said["next_session"]["name"] == "11 km easy" and key_said["next_key"]["day"] == "Sunday"
+              and key_said["next_race"] is None, str(key_said))
+        race_week = weekly.summary(_answer([_sess("2026-10-27", "8km easy", "easy", 8)],
+                                           [_sess("2026-11-08", "Berlin Marathon", "race", 42.2)]), monday)
+        check("a race next week and no key session left: the subject is the race, the preheader the next session first",
+              weekly.subject_for(race_week) == "Berlin Marathon is on next Sunday"
+              and weekly.preheader_for(race_week) == "8 km easy first. Berlin Marathon is next Sunday."
+              and race_week["next_race"]["next_week"] is True, str(race_week))
+        race_now = weekly.summary(_answer([_sess("2026-10-27", "8km easy", "easy", 8),
+                                           _sess("2026-11-01", "Berlin Marathon", "race", 42.2)]), monday)
+        check("a race this week is the key session, and the preheader still names it",
+              weekly.subject_for(race_now) == "Berlin Marathon on Sunday"
+              and weekly.preheader_for(race_now) == "8 km easy first. Berlin Marathon is Sunday."
+              and race_now["next_race"]["next_week"] is False, str(race_now))
+        neither = weekly.summary(_answer([_sess("2026-10-27", "8km easy", "easy", 8),
+                                          _sess("2026-10-29", "6km easy", "easy", 6)]), monday)
+        check("neither: the next session names the subject, and the preheader says how big the week is",
+              weekly.subject_for(neither) == "8 km easy on Tuesday"
+              and weekly.preheader_for(neither) == "2 sessions, 14 km. 8 km easy on Tuesday."
+              and neither["next_key"] is None and neither["next_race"] is None, str(neither))
+        check("the preheader is hidden in the html and not in the text",
+              weekly.preheader_for(neither) in weekly.compose(neither, "x")[2] and "display:none" in weekly.compose(neither, "x")[2]
+              and "2 sessions, 14 km. 8 km easy" not in weekly.compose(neither, "x")[1])
+        # Only the days still to come.
+        wednesday = weekly.summary(_answer([_sess("2026-10-27", "11km easy", "easy", 11, "done"),
+                                            _sess("2026-10-28", "Sub-T 3x3km", "threshold", 15.4, "today"),
+                                            _sess("2026-11-01", "Long 18km easy", "long", 18)]), _day(2026, 10, 28))
+        check("the table starts today: no days that have passed, rest days still to come kept, km is what's left",
+              [d["day"] for d in wednesday["schedule"]] == ["Wed", "Thu", "Fri", "Sat", "Sun"]
+              and wednesday["this_week"] == {"sessions": 2, "km": "33.4"}
+              and weekly.compose(wednesday, "x")[1].count("Rest") == 3
+              and "Mon" not in weekly.compose(wednesday, "x")[1] and "This week · 33.4 km" in weekly.compose(wednesday, "x")[1],
+              str(wednesday["schedule"]))
+        check("key sessions are bold, others not",
+              "<strong>Sub-T 3 × 3 km</strong>" in weekly.compose(wednesday, "x")[2]
+              and "<strong>11 km easy" not in weekly.compose(key_said, "x")[2]
+              and "<strong>Long 18 km easy</strong>" in weekly.compose(key_said, "x")[2])
+        check("the summary carries the next session, the race, last week's km and how many were done",
+              (key_said["last_week_km"], key_said["done"], key_said["planned"]) == ("40.2", 3, 4), str(key_said))
+        race_text = weekly.compose(race_week, "x")[1]
+        check("last week is one sentence, a race next week is mentioned after it, and there are no lists of next week",
+              "Last week you did 3 of 4, 40.2 km. Berlin Marathon is next week, on Sunday." in race_text
+              and "Next week:" not in race_text and "Next up is 8 km easy on Tuesday." in race_text, race_text[:400])
+        check("with no key session the opening names the next session alone",
+              weekly.opening(neither) == "Next up is 8 km easy on Tuesday.", weekly.opening(neither))
+        check("the Garmin credit is in the footer, and an old email's wording is gone",
+              weekly.compose(neither, "x")[1].rstrip().endswith("Stop these emails: x")
+              and "Based in part on data from your Garmin." in weekly.compose(neither, "x")[1]
+              and "Your week:" not in weekly.compose(neither, "x")[2])
+        empty_answer = {"source": "log", "primary": "run", "weeks": [
+            {"starts": "2026-10-19", "run_km": 0, "runs": 0}, {"starts": "2026-10-26", "run_km": 0, "runs": 0}]}
+        check("someone with no plan and no runs is empty, anyone else or an unread answer is not",
+              weekly.is_empty(empty_answer) and not weekly.is_empty(log_answer) and not weekly.is_empty({"error": "x"})
+              and not weekly.is_empty(plan_answer) and not weekly.is_empty(None))
+        from garmin_mcp import support_mail as _sm
+        _posted: list[dict] = []
+        _real_request, _real_counted = _sm._request, _sm._counted
+        _sm._request, _sm._counted = (lambda method, path, body=None, *a, **k: _posted.append(body)), (lambda kind: None)
+        try:
+            _sm.send_weekly("a@example.com", "s", "t", "<p>h</p>", "https://x/stop")
+            _sm.send_weekly("a@example.com", "s", "t", "<p>h</p>", "https://x/stop", kind="lifecycle")
+        finally:
+            _sm._request, _sm._counted = _real_request, _real_counted
+        check("every weekly send to Resend is tagged with its kind",
+              [m["tags"] for m in _posted] == [[{"name": "kind", "value": "weekly"}], [{"name": "kind", "value": "lifecycle"}]],
+              str(_posted)[:200])
+        e_subject, e_text, e_page = weekly.compose_empty("https://example.test/stop", lambda *a, **k: "https://x/open")
+        check("their one email: Your first week in Daash, one button, no Garmin credit",
+              e_subject == "Your first week in Daash" and "Get a plan on your watch: https://x/open" in e_text
+              and e_page.count("border-radius:10px") == 1 and ">Get a plan on your watch</a>" in e_page
+              and "Based in part" not in e_text + e_page and "https://example.test/stop" in e_page, e_text)
 
         # The workout card: one session, its totals from its steps.
         from garmin_mcp import training_plan as tp
@@ -2443,6 +2605,30 @@ async def main() -> int:
                                                 now=now), out
             finally:
                 hosted._plan_answer = real_answer
+
+        # Dec 2: the event says which email it was; connected with nothing yet gets one note, once.
+        before_v = len(SENT)
+        weekly_again(100)
+        sent_v = [e for e in SENT[before_v:] if e["event"] == "weekly_email_sent"]
+        check("weekly_email_sent says it was the reworked email",
+              sent_v and all(e["properties"].get("variant") == "v2" for e in sent_v), str(sent_v[:1])[:200])
+        before_e = len(SENT)
+        empty_answer_job = {"source": "log", "primary": "run", "weeks": [
+            {"starts": "2026-10-19", "run_km": 0, "runs": 0}, {"starts": "2026-10-26", "run_km": 0, "runs": 0}]}
+        got_empty, out_empty = weekly_again(100, lambda token: empty_answer_job)
+        sent_e = [e for e in SENT[before_e:] if e["event"] == "weekly_email_sent"]
+        check("people connected with no plan and no runs get Your first week in Daash, sent as the empty variant",
+              got_empty["sent"] >= 1 and got_empty["sent"] == len(out_empty) and got_empty["nothing_to_say"] == 0
+              and all(m[1] == "Your first week in Daash" and "Based in part" not in m[2] + m[3] for m in out_empty)
+              and sent_e and all(e["properties"].get("variant") == "empty" for e in sent_e), str(got_empty))
+        got_again, out_again = weekly_again(100, lambda token: empty_answer_job)
+        check("and never again: the next week they are left alone",
+              got_again["sent"] == 0 and not out_again and got_again["nothing_to_say"] >= 1, str(got_again))
+        got_unread, out_unread = weekly_again(100, lambda token: {"error": "Garmin is busy"})
+        check("an answer that couldn't be read is not an empty one",
+              got_unread["sent"] == 0 and not out_unread, str(got_unread))
+        with store._connect() as _conn:
+            _conn.execute("DELETE FROM notices WHERE kind = ?", (hosted.WEEKLY_EMPTY_NOTICE,))
 
         def click(path: str) -> int:
             import http.client
@@ -2663,12 +2849,12 @@ async def main() -> int:
         app_links = [u for u in links16 if "/email/open?" in u]
         ask_links = [u for u in links16 if "/email/ask?" in u]
         button16 = next((u for u in app_links if "link=primary_button" in u), "")
-        check("the button reads See or edit your week, and opens the app's week",
-              ">See or edit your week</a>" in page16 and button16
-              and "See or edit your week: " + button16 in text16, page16[-900:])
+        check("the one button reads See this week in the app, and opens the app's week",
+              ">See this week in the app</a>" in page16 and button16 and page16.count("border-radius:10px") == 1
+              and "See this week in the app: " + button16 in text16, page16[-900:])
         app_named = oauth.app_for_user(other_token)
         check("the chat is a smaller link under it, named for their app, or 'your AI' when not known",
-              (f"Ask about your week in {app_named}" if app_named else "Ask about your week in your AI") in page16
+              (f"Ask about it in {app_named}" if app_named else "Ask about it in your AI") in page16
               and ask_links and "link=ai_link" in ask_links[0]
               and ("a=choose" in ask_links[0]) == (app_named is None), f"{app_named} {ask_links[:1]}")
         day_links = [u for u in app_links if "link=day_row" in u]
@@ -2688,23 +2874,15 @@ async def main() -> int:
         with store._connect() as _conn:
             expires16 = _conn.execute("SELECT expires_at FROM app_handoffs WHERE code_hash = ?",
                                       (store.token_hash(next(iter(codes16))),)).fetchone()[0]
-        check("the email's sign-in link lasts until midnight in London, at least an hour",
-              abs(expires16 - (time.time() + hosted.weekly_link_lifetime())) < 30 and expires16 - time.time() >= 3600,
-              f"{(expires16 - time.time()) / 3600:.1f} h")
-        from zoneinfo import ZoneInfo as _Zone
-        at_7 = datetime(2026, 11, 17, 7, 8, tzinfo=_Zone("Europe/London")).timestamp()
-        at_2330 = datetime(2026, 11, 17, 23, 30, tzinfo=_Zone("Europe/London")).timestamp()
-        clocks_change = datetime(2026, 3, 29, 7, 0, tzinfo=_Zone("Europe/London")).timestamp()
-        check("sent at 7:08 it works almost 17 hours; at 23:30, an hour; on the day the clocks change, to midnight",
-              round(hosted.weekly_link_lifetime(at_7) / 60) == 16 * 60 + 52
-              and hosted.weekly_link_lifetime(at_2330) == 3600
-              and hosted.weekly_link_lifetime(clocks_change) == 17 * 3600,
-              str([hosted.weekly_link_lifetime(t) for t in (at_7, at_2330, clocks_change)]))
+        check("the email's sign-in link lasts seven days, however late in the day it goes",
+              abs(expires16 - (time.time() + 7 * 86400)) < 30 and hosted.weekly_link_lifetime() == 7 * 86400
+              and hosted.weekly_link_lifetime(datetime(2026, 11, 17, 23, 30).timestamp()) == 7 * 86400,
+              f"{(expires16 - time.time()) / 86400:.2f} days")
         _ns, no_plan_text, no_plan_page = weekly.compose(said_log, "x", "Claude", into_app=lambda *a, **k: "https://x/open",
                                                          ask=lambda a, k: "https://x/ask")
         check("with nothing planned, the button builds a plan in the app and the chat asks for one",
               ">Build a plan in the app</a>" in no_plan_page and "Ask for a plan in Claude" in no_plan_page, no_plan_page[-600:])
-        check("the plan and summary read as before", "Last week:" in page16 and "Your week:" in page16
+        check("the plan and summary read as before", "Last week you did 2 of 2, 61.8 km." in page16 and "This week · 45.2 km" in page16
               and subject16 == weekly.compose(said, "x")[0], subject16)
 
         before = len(SENT)
@@ -3033,8 +3211,161 @@ async def main() -> int:
         check("a Garmin set to miles is read as miles, metric or unknown as km",
               await _calls_with("statute_uk") and await _calls_with("statute_us")
               and not await _calls_with("metric") and not await _calls_with(None))
+        # Nov 29: every answer says miles, not only the card tools' (Chris's
+        # km leaked through from get_activities and the like).
+        from mcp.types import CallToolResult as _CTR, TextContent as _TC
+        async def _units_of(system, structured, error=False):
+            async def fake(fn):
+                return fn(type("Client", (), {"unit_system": system})())
+            garmin_server._call = fake
+            try:
+                done = await garmin_server._with_units(_CTR(content=[_TC(type="text", text="{}")],
+                                                           structuredContent=structured, isError=error))
+                return done.structured_content
+            finally:
+                garmin_server._call = _real_call
+        _acts = {"activities": [{"distance_km": 16.4}]}
+        check("any answer with data says miles for a Garmin set to miles",
+              (await _units_of("statute_us", _acts)).get("units") == "mi"
+              and (await _units_of("statute_us", _acts)).get("units_note") == garmin_server.MILES_NOTE)
+        check("but not for km, not on an error, and a card's own note isn't doubled",
+              "units" not in await _units_of("metric", _acts) and "units" not in await _units_of(None, _acts)
+              and "units" not in await _units_of("statute_us", {"error": "x"})
+              and (await _units_of("statute_us", {**_acts, "units": "mi", "units_note": "card"}))["units_note"] == "card")
+        # Nov 30: Chris's run card still said "6.9 km easy" and "Planned 6.4 km · ran 0.5 km extra".
+        from garmin_mcp import share as _share
+        check("a run card's written lines are put in miles: distances and per-km paces, not km/h",
+              _share.miles_text("6.9 km easy") == "4.3 mi easy"
+              and _share.miles_text("Planned 6.4 km \u00b7 ran 0.5 km extra") == "Planned 4 mi \u00b7 ran 0.3 mi extra"
+              and _share.miles_text("Ran 0.5 km longer than planned. Averaged 7:08 /km at 113 bpm.")
+              == "Ran 0.3 mi longer than planned. Averaged 11:29 /mi at 113 bpm."
+              and _share.miles_text("32 km/h and 3 x 1 kmph") == "32 km/h and 3 x 1 kmph"
+              and _share.miles_text(None) is None and _share.miles_text("no distance") == "no distance",
+              _share.miles_text("Ran 0.5 km longer than planned. Averaged 7:08 /km at 113 bpm."))
+        # The app's answers and notifications, whole (Nov 30).
+        body = {"verdict": "49 of 66 km \u00b7 on course for 69", "name": "3 x 1 km", "weeks": [{"n": "Long 24 km",
+                "sub": "Next week builds to 40 km."}], "n": 3, "speed": "32 km/h"}
+        conv = _share.miles_json(body)
+        check("a whole answer's sentences are put in miles, and session names are left as written",
+              conv["verdict"] == "30.4 of 41 mi \u00b7 on course for 42.9"
+              and conv["name"] == "3 x 1 km" and conv["weeks"][0]["n"] == "Long 24 km"
+              and conv["weeks"][0]["sub"] == "Next week builds to 24.9 mi." and conv["speed"] == "32 km/h" and conv["n"] == 3
+              and body["name"] == "3 x 1 km", conv)
+        check("figures that carry the unit once are all converted: 'of', ranges, 'on course for'; never half of them",
+              _share.miles_text("20\u201332 km a week") == "12.4\u201319.9 mi a week"
+              and _share.miles_text("long runs 16-24 km") == "long runs 9.9-14.9 mi"
+              and _share.miles_text("Week 5: 40 km \u2192 32 km.") == "Week 5: 24.9 mi \u2192 19.9 mi."
+              and _share.miles_text("on course for 69") == "on course for 69"
+              and _share.miles_text("12 of 15 km") == "7.5 of 9.3 mi",
+              [_share.miles_text(t) for t in ("20\u201332 km a week", "long runs 16-24 km", "12 of 15 km")])
+        check("a pace window is converted at both ends, not just the one that carries the unit",
+              _share.miles_text("4:05\u20134:15 /km") == "6:34\u20136:50 /mi"
+              and _share.miles_text("4:05-4:15 /km") == "6:34-6:50 /mi"
+              and _share.miles_text("Averaged 7:08 /km") == "Averaged 11:29 /mi",
+              [_share.miles_text(t) for t in ("4:05\u20134:15 /km", "4:05-4:15 /km")])
+        check("a pace said in words, 'around 5:04 per km', goes per mile too",
+              _share.miles_text("Pace by distance, around 5:04 per km") == "Pace by distance, around 8:09 per mile",
+              _share.miles_text("around 5:04 per km"))
+        from garmin_mcp import app as _app
+        _tok = _app.use_app_miles(True)
+        try:
+            miles_out = json.loads(_app._json({"line": "Planned 6.4 km"}).body)
+        finally:
+            _app.reset_app_miles(_tok)
+        check("the app's answers follow the flag, and only when it is set",
+              miles_out == {"line": "Planned 4 mi"} and json.loads(_app._json({"line": "Planned 6.4 km"}).body) == {"line": "Planned 6.4 km"},
+              miles_out)
+        _real = (hosted.store.token_for_owner, hosted._as_person)
+        try:
+            hosted.store.token_for_owner = lambda owner: "tok"
+            msg = {"title": "Counted your 7.8 km as today's Easy 12 km", "body": "48 of 57 km", "url": "/x"}
+            hosted._as_person = lambda tok, fn, *a: True
+            sent_miles = hosted._in_their_units("o", msg)
+            hosted._as_person = lambda tok, fn, *a: False
+            sent_km = hosted._in_their_units("o", msg)
+            def boom(*a):
+                raise RuntimeError("no units")
+            hosted._as_person = boom
+            sent_unknown = hosted._in_their_units("o", msg)
+        finally:
+            hosted.store.token_for_owner, hosted._as_person = _real
+        check("a notification is in miles for a Garmin set to miles, and as written for km or when units can't be read",
+              "4.8 mi" in sent_miles["title"] and "mi" in sent_miles["body"] and sent_miles["url"] == "/x"
+              and sent_km == msg and sent_unknown == msg, (sent_miles, sent_km))
         check("a pace per mile is taken as one",
               round(_pp("8:00/mi")) == 298 and round(_pp("8:00 /mile")) == 298 and _pp("5:00 /km") == 300)
+        # Nov 30: "today" on the person's clock. At 00:56 UTC on a Monday it
+        # was still Sunday evening for Chris, and his Sunday run read as
+        # "yesterday" (Gemini).
+        from datetime import datetime as _dt, timezone as _utc, timedelta as _tdz
+        from garmin_mcp import clock as _clock
+        from garmin_mcp.formatting import parse_date as _parse_day
+        _ny = _clock.from_activity({"startTimeLocal": "2026-11-29 08:02:11", "startTimeGMT": "2026-11-29 13:02:09"})
+        check("where the watch was is read from an activity's local and UTC starts",
+              _ny is not None and _ny.utcoffset(None) == _tdz(hours=-5)
+              and _clock.from_activity({"startTimeLocal": "2026-11-29 08:00:00"}) is None
+              and _clock.from_activity({"startTimeLocal": "x", "startTimeGMT": "y"}) is None
+              and _clock.from_activity({"startTimeLocal": "2026-11-29 08:00:00",
+                                        "startTimeGMT": "2026-11-27 08:00:00"}) is None, str(_ny))
+        class _At(_dt):  # 00:56 UTC on Monday 30 Nov, when Chris asked
+            @classmethod
+            def now(cls, tz=None):
+                return _dt(2026, 11, 30, 0, 56, tzinfo=_utc.utc).astimezone(tz)
+        _real_dt, _real_date = _clock.datetime, _clock.date
+        class _Day(_real_date):
+            @classmethod
+            def today(cls):
+                return _real_date(2026, 11, 30)
+        _clock.datetime, _clock.date = _At, _Day
+        try:
+            _t = _clock.use(_ny)
+            try:
+                _days = (_parse_day("today"), _parse_day("yesterday"), _parse_day(None), _parse_day("+1"))
+            finally:
+                _clock.reset(_t)
+            _t = _clock.use(_clock.named("America/Los_Angeles"))
+            try:
+                _la = _parse_day("today")
+            finally:
+                _clock.reset(_t)
+            _server_day = _parse_day("today")
+        finally:
+            _clock.datetime, _clock.date = _real_dt, _real_date
+        check("today, yesterday and the default date are the person's own",
+              _days == ("2026-11-29", "2026-11-28", "2026-11-29", "2026-11-30") and _la == "2026-11-29",
+              str(_days))
+        check("and with no zone known it stays the server's day",
+              _server_day == "2026-11-30" and _clock.named("Not/AZone") is None and _clock.named(None) is None)
+        _real_subs = garmin_server.store.push_subs
+        async def _zone_for(token, subs, latest):
+            async def no_call(fn):
+                raise AssertionError("not asked")
+            garmin_server.store.push_subs = lambda: subs
+            real_run = garmin_server._run
+            garmin_server._run = lambda fn: latest
+            garmin_server._ZONES.clear()
+            _o = garmin_server.official.use(token)
+            try:
+                return await garmin_server._user_zone()
+            finally:
+                garmin_server.official.reset(_o)
+                garmin_server.store.push_subs = _real_subs
+                garmin_server._run = real_run
+                garmin_server._ZONES.clear()
+        _owner = garmin_server.store.push_owner("tok-zone")
+        _act = [{"startTimeLocal": "2026-11-29 08:00:00", "startTimeGMT": "2026-11-29 13:00:00"}]
+        _phone = await _zone_for("tok-zone", [{"owner": _owner, "tz": "Europe/Paris"}], _act)
+        _watch = await _zone_for("tok-zone", [{"owner": "someone-else", "tz": "Europe/Paris"}], _act)
+        _none = await _zone_for("tok-zone", [], [{"startTimeLocal": "2026-11-29 08:00:00"}])
+        check("the phone's zone comes first, then where the watch was, else none",
+              str(_phone) == "Europe/Paris" and _watch is not None and _watch.utcoffset(None) == _tdz(hours=-5)
+              and _none is None, f"{_phone} {_watch} {_none}")
+        _o = garmin_server.official.use(None)
+        try:
+            check("and a run at home (nobody signed in) keeps the computer's own day",
+                  await garmin_server._user_zone() is None)
+        finally:
+            garmin_server.official.reset(_o)
         between = _tp.phase_spans([
             {"week": 1, "sessions": [{"phase": "Endurance"}]}, {"week": 2, "unread": 3, "sessions": [{}]},
             {"week": 3, "sessions": [{"phase": "Endurance"}]}, {"week": 4, "unread": 2, "sessions": [{}]},

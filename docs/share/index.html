@@ -189,6 +189,12 @@
   var COLOURS = ["easy", "threshold", "intervals", "long", "race", "swim", "strength", "other", "rec"];
   function str(x, n) { return typeof x === "string" ? x.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, n) : ""; }
   function num(x, lo, hi) { return typeof x === "number" && isFinite(x) && x >= lo && x <= hi ? x : null; }
+  // A link from a Garmin set to miles carries mi: 1 (Nov 29: Chris's 1-mile laps
+  // drew as "1.6 km"). Its words come in miles already; its numbers stay in km
+  // and s/km, and are turned into miles here as they are read.
+  var UNIT = "km", KM_PER_MI = 1.609344;
+  function D(km) { return km == null || UNIT !== "mi" ? km : km / KM_PER_MI; }
+  function PACE(s) { return s == null || UNIT !== "mi" ? s : s * KM_PER_MI; }
   function clean(d) {
     if (!d || d.v !== 1 || !Array.isArray(d.r)) return null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d.w || "")) return null;
@@ -200,9 +206,9 @@
         return Array.isArray(g) && num(g[1], 0.01, 500) != null ? { k: g[0] === "w" || g[0] === "r" ? g[0] : "e", km: g[1], c: COLOURS.indexOf(g[2]) >= 0 ? g[2] : "easy" } : null;
       }).filter(Boolean) : [];
       return { d: day, c: COLOURS.indexOf(r.c) >= 0 ? r.c : "other", l: str(r.l, 16), n: str(r.n, 48) || "Session",
-        st: st, km: num(r.km, 0, 1000), p: str(r.p, 40), sh: sh };
+        st: st, km: D(num(r.km, 0, 1000)), p: str(r.p, 40), sh: sh };
     }).filter(Boolean).sort(function (a, b) { return a.d - b.d; });
-    var h = Array.isArray(d.h) ? d.h.slice(-9).map(function (x) { return num(x, 0, 2000) || 0; }) : [];
+    var h = Array.isArray(d.h) ? d.h.slice(-9).map(function (x) { return D(num(x, 0, 2000)) || 0; }) : [];
     var a = Array.isArray(d.a) ? d.a : [];
     var upTo = num(d.u, 0, 7);
     return { u: upTo == null ? 7 : upTo, k: d.k === "recap" || d.k === "ahead" ? d.k : "now", t: str(d.t, 60) || "My week", s: str(d.s, 60), w: d.w,
@@ -223,7 +229,7 @@
       for (var i = 0; i < 7; i++) {
         var cell = Array.isArray(m && m.d) && Array.isArray(m.d[i]) ? m.d[i] : [];
         days.push(cell.slice(0, 2).map(function (r) {
-          return Array.isArray(r) && CREW_KINDS.indexOf(r[0]) >= 0 ? { k: r[0], km: num(r[1], 0, 1000) } : null;
+          return Array.isArray(r) && CREW_KINDS.indexOf(r[0]) >= 0 ? { k: r[0], km: D(num(r[1], 0, 1000)) } : null;
         }).filter(Boolean));
       }
       return { n: str(m && m.n, 24) || "Someone", d: days };
@@ -235,7 +241,7 @@
         who: Array.isArray(t.who) ? t.who.slice(0, 20).map(function (w) { return str(w, 24); }).filter(Boolean) : [],
         when: ["morning", "afternoon", "evening"].indexOf(t.when) >= 0 ? t.when : "" };
     }).filter(Boolean) : [];
-    var club = d.club && num(d.club.d, 0, 6) != null ? { d: d.club.d, at: str(d.club.at, 8), km: num(d.club.km, 0, 100) } : null;
+    var club = d.club && num(d.club.d, 0, 6) != null ? { d: d.club.d, at: str(d.club.at, 8), km: D(num(d.club.km, 0, 100)) } : null;
     var upTo = num(d.u, 0, 7);
     return { crew: true, c: str(d.c, 40) || "Daash crew", w: d.w, u: upTo == null ? 0 : upTo, m: members, t: together, club: club,
       code: /^DC-[A-Z2-9]{4}$/.test(d.code || "") ? d.code : "" };
@@ -252,9 +258,9 @@
       var rows = (Array.isArray(w[2]) ? w[2] : []).slice(0, 14).map(function (r) {
         if (!Array.isArray(r) || num(r[0], 0, 6) == null) return null;
         return { d: r[0], c: COLOURS.indexOf(r[1]) >= 0 ? r[1] : "other", l: str(r[2], 16), n: str(r[3], 48) || "Session",
-          km: num(r[4], 0, 1000), st: ["d", "m", "x"].indexOf(r[5]) >= 0 ? r[5] : "p", p: str(r[6], 24) };
+          km: D(num(r[4], 0, 1000)), st: ["d", "m", "x"].indexOf(r[5]) >= 0 ? r[5] : "p", p: str(r[6], 24) };
       }).filter(Boolean).sort(function (a, b) { return a.d - b.d; });
-      return { w: w[0], km: num(w[1], 0, 5000) || 0, rows: rows };
+      return { w: w[0], km: D(num(w[1], 0, 5000)) || 0, rows: rows };
     }).filter(Boolean).sort(function (a, b) { return a.w < b.w ? -1 : a.w > b.w ? 1 : 0; });
     if (weeks.length < 2) return null;
     return { t: str(p.t, 60) || "Training plan", s: str(p.s, 80), weeks: weeks };
@@ -394,7 +400,7 @@
   function drawSession(ctx, T, r, x, kmX, cy, k, most) {
     var c = T.c[r.c] || T.c.other, kmW = Math.round(170 * k), maxW = kmX - kmW - 24 - x;
     var nameSize = Math.round(38 * k), small = Math.round(26 * k);
-    var km = r.km ? fmtKm(r.km) + " km" : "";
+    var km = r.km ? fmtKm(r.km) + " " + UNIT : "";
     if (r.st === "d") {
       // Done: a tick in the session's colour, the name, and how it went.
       var rad = Math.round(16 * k), top = r.p ? cy - 6 * k : cy + 12 * k;
@@ -574,7 +580,7 @@
       km += w.km;
       w.rows.forEach(function (r) { if (r.st !== "x") { total++; if (r.st === "d") done++; if (r.st === "m") missed++; } });
     });
-    var bits = [pl.weeks.length + " weeks", fmtKm(Math.round(km)) + (brief ? " km" : " km planned")];
+    var bits = [pl.weeks.length + " weeks", fmtKm(Math.round(km)) + (brief ? " " + UNIT : " " + UNIT + " planned")];
     if (done || missed) {
       bits.push(done + " of " + total + (brief ? " done" : " sessions done") + (missed && !brief ? ", " + missed + " missed" : ""));
       if (missed && brief) bits.push(missed + " missed");
@@ -690,9 +696,9 @@
     }).filter(function (f) { return f && f[0]; }) : [];
     var laps = Array.isArray(d.l) ? d.l.slice(0, 60).map(function (l) {
       if (!Array.isArray(l)) return null;
-      var secs = num(l[0], 1, 36000), pace = num(l[1], 60, 1800);
+      var secs = num(l[0], 1, 36000), pace = PACE(num(l[1], 60, 1800));
       // 2 is a long run's steady part: drawn and labelled like the work, in the run's own colour (Nov 14).
-      return secs ? { s: secs, p: pace, w: l[2] === 1 || l[2] === 2, steady: l[2] === 2, km: num(l[3], 0, 500), hr: num(l[4], 30, 240) } : null;
+      return secs ? { s: secs, p: pace, w: l[2] === 1 || l[2] === 2, steady: l[2] === 2, km: D(num(l[3], 0, 500)), hr: num(l[4], 30, 240) } : null;
     }).filter(Boolean) : [];
     // A lap of a few seconds is the watch, not the run: stopping it walking
     // left a 2-second lap at 15:43 /km, drawn as the cool-down and setting
@@ -702,7 +708,7 @@
     var notes = Array.isArray(d.n) ? d.n.slice(0, 3).map(function (n) {
       return Array.isArray(n) ? { c: n[0] === "c" ? c : COLOURS.indexOf(n[0]) >= 0 ? n[0] : "other", t: str(n[1], 90) } : null;
     }).filter(function (n) { return n && n.t; }) : [];
-    return joinReps({ run: true, t: t, s: str(d.s, 60), g: str(d.g, 40), k: str(d.k, 40) || "Run recap", c: c, f: facts, l: laps, a: num(d.a, 60, 1800), n: notes });
+    return joinReps({ run: true, t: t, s: str(d.s, 60), g: str(d.g, 40), k: str(d.k, 40) || "Run recap", c: c, f: facts, l: laps, a: PACE(num(d.a, 60, 1800)), n: notes });
   }
   // A watch that laps every km splits an 8-minute rep in two: Roo's 3 x 8 min
   // drew as six reps with their paces printed over each other (Nov 3). Work
@@ -735,7 +741,7 @@
     if (rn.c === "easy") rn.c = "threshold";
     var split = reps.some(function (r) { return r.to > r.from; }), beatsAll = reps.every(function (r) { return r.hr; });
     if (reps.length <= 8 && (split || beatsAll)) {
-      var paces = "Reps at " + reps.map(function (r) { return r.p ? paceText(r.p) : "?"; }).join(" \u00b7 ") + " /km";
+      var paces = "Reps at " + reps.map(function (r) { return r.p ? paceText(r.p) : "?"; }).join(" \u00b7 ") + " /" + UNIT;
       var notes = rn.n.filter(function (n) { return !/^Reps at /.test(n.t); });
       var mine = [{ c: rn.c, t: paces }];
       if (beatsAll) mine.push({ c: rn.c, t: "Heart rate " + reps.map(function (r) { return r.hr; }).join(" \u00b7 ") + " bpm", dotless: true });
@@ -827,7 +833,7 @@
             font(ctx, 700, 34); ctx.fillStyle = l.steady ? (T.label[rn.c] || c) : quickLabel; ctx.textAlign = "center";
             // Only where it fits over its own bar: side by side, two paces ran into one (Nov 3).
             if (l.p && ctx.measureText(paceText(l.p)).width <= w + gap - 6) ctx.fillText(paceText(l.p), x + w / 2, chartBottom - h - 16);
-            if (l.km && w > 60) { font(ctx, 600, 24); ctx.fillStyle = T.bg; ctx.fillText(fmtKm(l.km) + " km", x + w / 2, chartBottom - 18); }
+            if (l.km && w > 60) { font(ctx, 600, 24); ctx.fillStyle = T.bg; ctx.fillText(fmtKm(l.km) + " " + UNIT, x + w / 2, chartBottom - 18); }
             ctx.textAlign = "left";
           }
           x += w + gap;
@@ -840,9 +846,9 @@
           if (ctx.measureText(paceText(r.p)).width <= w + gap - 6) ctx.fillText(paceText(r.p), mid, sp.top - 16);
           font(ctx, 600, 24); ctx.fillStyle = T.bg;
           // A rep of one lap says its distance; one the watch lapped by km says each lap's, in its own bar.
-          if (sp.bars.length === 1) { if (r.km && w > 60) ctx.fillText(fmtKm(r.km) + " km", mid, chartBottom - 18); }
+          if (sp.bars.length === 1) { if (r.km && w > 60) ctx.fillText(fmtKm(r.km) + " " + UNIT, mid, chartBottom - 18); }
           else sp.bars.forEach(function (b) {
-            if (b.km && ctx.measureText(fmtKm(b.km) + " km").width <= b.w - 8) ctx.fillText(fmtKm(b.km) + " km", b.x + b.w / 2, chartBottom - 18);
+            if (b.km && ctx.measureText(fmtKm(b.km) + " " + UNIT).width <= b.w - 8) ctx.fillText(fmtKm(b.km) + " " + UNIT, b.x + b.w / 2, chartBottom - 18);
           });
           ctx.textAlign = "left";
         });
@@ -857,10 +863,10 @@
         if (edge) {
           var first = rn.l[0], last = rn.l[rn.l.length - 1];
           font(ctx, 400, 26); ctx.fillStyle = T.muted;
-          var wu = "Warm-up" + (first.km ? " " + fmtKm(first.km) + " km" : "") + (first.p ? " · " + paceText(first.p) : "");
+          var wu = "Warm-up" + (first.km ? " " + fmtKm(first.km) + " " + UNIT : "") + (first.p ? " · " + paceText(first.p) : "");
           ctx.fillText(wu, P, chartBottom + 44);
           if (!last.w) {
-            var cd = "Cool-down" + (last.km ? " " + fmtKm(last.km) + " km" : "") + (last.p ? " · " + paceText(last.p) : "");
+            var cd = "Cool-down" + (last.km ? " " + fmtKm(last.km) + " " + UNIT : "") + (last.p ? " · " + paceText(last.p) : "");
             ctx.textAlign = "right"; ctx.fillText(cd, W - P, chartBottom + 44); ctx.textAlign = "left";
           }
         }
@@ -897,7 +903,7 @@
     pl.weeks.forEach(function (w, i) {
       var sec = add(doc, "section", "wk"), h = add(sec, "h2");
       add(h, "span", null, "Week " + (i + 1));
-      add(h, "span", "when", weekSpan(w.w) + (w.km ? " \u00b7 " + fmtKm(w.km) + " km planned" : ""));
+      add(h, "span", "when", weekSpan(w.w) + (w.km ? " \u00b7 " + fmtKm(w.km) + " " + UNIT + " planned" : ""));
       if (w.w === now) add(h, "span", "now", "This week");
       var table = add(sec, "table");
       for (var d = 0; d < 7; d++) {
@@ -913,7 +919,7 @@
           var type = add(tr, "td", "type"), sw = add(type, "i"); sw.style.background = C[r.c] || C.other;
           type.appendChild(document.createTextNode(r.l || "Session"));
           add(tr, "td", null, r.n + (r.st === "x" ? " (not on the plan)" : ""));
-          add(tr, "td", "km", r.km ? fmtKm(r.km) + " km" : "");
+          add(tr, "td", "km", r.km ? fmtKm(r.km) + " " + UNIT : "");
           var st = add(tr, "td", "st");
           if (r.st === "d" || r.st === "x") { add(st, "b", null, "Done"); if (r.p) st.appendChild(document.createTextNode(" \u00b7 " + r.p)); }
           else if (r.st === "m") add(st, "em", null, "Missed");
@@ -925,6 +931,7 @@
 
   // ---------------------------------------------------------------- page
   var raw = decode(location.hash.slice(1));
+  if (raw && raw.mi === 1) UNIT = "mi";
   var wk = cleanRun(raw) || cleanCrew(raw) || clean(raw);
   if (!wk) { document.getElementById("nothing").hidden = false; return; }
   document.getElementById("ready").hidden = false;
@@ -1030,7 +1037,7 @@
       var unit = dist ? dist[1].split(" ")[0] : "km";
       var shown = plan.tg ? String(plan.tg).replace(/\s*\/(km|mi)$/, "") : null;
       out = [[plan.n, weekWords].filter(Boolean).join(" \u00b7 "),
-        "Reps: " + reps.map(function (r) { return capPace(r[1]); }).join(" \u00b7 ") + " /" + unit + (shown ? " (target " + shown + ")" : "")];
+        "Reps: " + reps.map(function (r) { return capPace(unit === "mi" ? r[1] * KM_PER_MI : r[1]); }).join(" \u00b7 ") + " /" + unit + (shown ? " (target " + shown + ")" : "")];
       var bpm = reps.map(function (r) { return r[4]; }).filter(Boolean);
       var avg = facts.filter(function (f) { return /^bpm/.test(f[1]); })[0];
       out.push([dist ? dist[0] + " " + unit + " total" : null,

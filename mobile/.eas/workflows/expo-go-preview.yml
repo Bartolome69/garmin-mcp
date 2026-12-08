@@ -1,0 +1,12 @@
+name: Expo Go preview
+on:
+  push:
+    branches: ['claude/native-app-m12']
+jobs:
+  publish:
+    name: Publish to Expo Go
+    type: update
+    environment: preview
+    params:
+      branch: expo-go
+      platform: all

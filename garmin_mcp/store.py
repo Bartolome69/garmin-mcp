@@ -50,6 +50,19 @@ MIGRATIONS = (
     "ALTER TABLE users ADD COLUMN kept_alive_at INTEGER",
     # The latest what's-new note this person has been shown in a chat.
     "ALTER TABLE users ADD COLUMN news_seen INTEGER",
+    # The language Daash writes to this person in (garmin_mcp/language.py): "ko" or "en". lang_set is 1
+    # once they chose it themselves, so nothing later overwrites it.
+    "ALTER TABLE users ADD COLUMN lang TEXT",
+    "ALTER TABLE users ADD COLUMN lang_set INTEGER",
+    # The Coach's conversations, for review (Dec 5): what a message was about (garmin_mcp/coach_topics.py)
+    # and in which language, on the person's message and on its reply; the reply's link back to the message
+    # it answers; and a thumbs-down's reason (a word) and note, with when it was rated.
+    "ALTER TABLE chat_messages ADD COLUMN lang TEXT",
+    "ALTER TABLE chat_messages ADD COLUMN category TEXT",
+    "ALTER TABLE chat_messages ADD COLUMN reply_to INTEGER",
+    "ALTER TABLE chat_messages ADD COLUMN reason TEXT",
+    "ALTER TABLE chat_messages ADD COLUMN note_enc BLOB",
+    "ALTER TABLE chat_messages ADD COLUMN rated_at INTEGER",
     # Set when someone asks for no more update emails.
     "ALTER TABLE users ADD COLUMN email_opt_out INTEGER",
     # Set once this person has been told how to stop Claude asking permission
@@ -94,7 +107,67 @@ MIGRATIONS = (
     # NULL is the default provider, Garmin, which is everyone until another
     # provider exists and they choose it.
     "ALTER TABLE users ADD COLUMN default_provider TEXT",
+    # Dec 6: a line's kind (goal, days, ...), for a table made before it had one.
+    "ALTER TABLE coach_notes ADD COLUMN kind TEXT",
 )
+
+# Dec 3: the welcome series (garmin_mcp/welcome.py). One row a person and email, so each email
+# goes at most once however often the job runs; `user_id` is the email fingerprint, or the token
+# without one (as watch_sends keys people). plans_made notes the first time a plan was put on
+# someone's watch through create_plan, for the day-7 email's "no plan yet".
+WELCOME_SCHEMA = """
+CREATE TABLE IF NOT EXISTS welcome_emails (
+    user_id    TEXT NOT NULL,
+    email_key  TEXT NOT NULL,
+    sent_at    INTEGER NOT NULL,
+    PRIMARY KEY (user_id, email_key)
+);
+CREATE TABLE IF NOT EXISTS plans_made (
+    person    TEXT PRIMARY KEY,
+    first_at  INTEGER NOT NULL
+);
+"""
+
+# What people tell us from the app (Dec 5): the Send feedback form (type, text, whether we may
+# reply) and a thumbs-down reason on a Coach reply (kind 'coach_reply', linked to the reply's id).
+# The text is encrypted like a chat message. No Garmin data goes in; `screen` and `app_version`
+# are short words. One reason per reply (message_id is unique where it is set).
+FEEDBACK_SCHEMA = """
+CREATE TABLE IF NOT EXISTS feedback (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    person      TEXT NOT NULL,
+    kind        TEXT NOT NULL,
+    text_enc    BLOB NOT NULL,
+    contact_ok  INTEGER NOT NULL DEFAULT 0,
+    platform    TEXT,
+    app_version TEXT,
+    screen      TEXT,
+    message_id  INTEGER,
+    emailed_at  INTEGER,
+    created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS feedback_person ON feedback (person, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS feedback_reply ON feedback (message_id) WHERE message_id IS NOT NULL;
+"""
+
+# What the coach knows about someone (Dec 5, coach_memory.py): a few short lines the runner agreed
+# to keep, from the in-app coach (each through its Confirm card) or from Claude and other assistants
+# on the connector. At most 12 a person, each at most 140 characters; the text is encrypted like a
+# chat message. Keyed like chat_messages: the email fingerprint, or the token without one. Deleted
+# with the account (forget_chat). `kind`, optional: what the line is about (coach_memory.KINDS), from
+# the app's own Add or the phone's older Coach memory moved up; null for a line the coach saved.
+COACH_NOTES_SCHEMA = """
+CREATE TABLE IF NOT EXISTS coach_notes (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    person      TEXT NOT NULL,
+    text_enc    BLOB NOT NULL,
+    source      TEXT NOT NULL,
+    created_at  INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL,
+    kind        TEXT
+);
+CREATE INDEX IF NOT EXISTS coach_notes_person ON coach_notes (person, id);
+"""
 
 # Bart's friends using Daash, named from a chat (garmin_official's friends
 # actions): their PostHog profile is marked friend, so a cohort of them fills
@@ -168,6 +241,17 @@ WATCH_SCHEMA = """
 CREATE TABLE IF NOT EXISTS watch_sends (
     person        TEXT PRIMARY KEY,
     first_at      INTEGER NOT NULL
+);
+"""
+
+# Backing Daash (Dec 7): when each person was last shown the ask, in a chat or in
+# the app, and when they last closed it. One row per person, so the two share a
+# cap however many sign-ins they've had.
+SUPPORT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS support_prompts (
+    person        TEXT PRIMARY KEY,
+    shown_at      INTEGER,
+    dismissed_at  INTEGER
 );
 """
 
@@ -264,8 +348,8 @@ CREATE TABLE IF NOT EXISTS weekly_skips (
 );
 """
 
-# The in-app chat pilot (Nov 27, chat_pilot.py): one allowlisted person only,
-# off for everyone else. One active thread a person; each message, and each
+# The in-app coach (Nov 27, chat_pilot.py): a pilot at first, on for everyone
+# signed in since Dec 4. One active thread a person; each message, and each
 # change the model proposed, is a row. What was said, and a proposed change's
 # arguments, are encrypted like the Garmin tokens. A proposed change runs only
 # when its row moves from pending to running, once, on the person's Confirm.
@@ -300,6 +384,58 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 );
 CREATE INDEX IF NOT EXISTS chat_messages_thread ON chat_messages (thread_id, id);
 CREATE INDEX IF NOT EXISTS chat_messages_person ON chat_messages (person, created_at);
+"""
+
+# The answer to "How did you hear about Daash?" on the consent page, kept (Dec 1) so what people
+# asked the AI assistant that led them here can be read together (scripts/ai_prompt_report.py).
+# `person` is the email fingerprint, or the token without one; the prompt has its email addresses
+# and phone numbers stripped before it gets here. Deleted with the person (forget_usage).
+HEARD_SCHEMA = """
+CREATE TABLE IF NOT EXISTS heard_from (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    person     TEXT NOT NULL,
+    answer     TEXT NOT NULL,
+    assistant  TEXT,
+    where_text TEXT,
+    ai_prompt  TEXT,
+    at         INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS heard_from_at ON heard_from (at);
+CREATE INDEX IF NOT EXISTS heard_from_person ON heard_from (person);
+"""
+
+# The native app (/app/api/v1/*, native.py). One plan row a person, made by
+# onboarding and replaced each time: what weeks 2..N of a plan not yet on
+# Garmin are, without writing them to Garmin. One row per watch operation the
+# app confirmed, keyed by the app's own id so a retried send writes nothing
+# twice; purged after 30 days. And one small JSON row of preferences (source
+# priority, pairs kept apart, devices asked for), capped in size. Keyed like
+# watch_sends: the email fingerprint, or the token without one.
+NATIVE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS native_plans (
+    person      TEXT PRIMARY KEY,
+    data        TEXT NOT NULL,
+    created_at  INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS native_watch_ops (
+    person       TEXT NOT NULL,
+    op_id        TEXT NOT NULL,
+    kind         TEXT NOT NULL,
+    session_id   TEXT NOT NULL,
+    day          TEXT NOT NULL,
+    workout_id   INTEGER,
+    schedule_id  INTEGER,
+    claimed_at   INTEGER NOT NULL,
+    accepted_at  INTEGER,
+    result       TEXT,
+    PRIMARY KEY (person, op_id)
+);
+CREATE INDEX IF NOT EXISTS native_watch_ops_session ON native_watch_ops (person, session_id);
+CREATE TABLE IF NOT EXISTS native_prefs (
+    person      TEXT PRIMARY KEY,
+    data        TEXT NOT NULL,
+    updated_at  INTEGER NOT NULL
+);
 """
 
 # Everyone who has ever connected, one row a person, kept when they disconnect
@@ -497,6 +633,7 @@ def _connect() -> sqlite3.Connection:
     conn.executescript(PUSH_SCHEMA)
     conn.executescript(WATCH_SCHEMA)
     conn.executescript(APP_PUSH_SCHEMA)
+    conn.executescript(SUPPORT_SCHEMA)
     conn.executescript(PLAN_CHOICE_SCHEMA)
     conn.executescript(EMAIL_SENDS_SCHEMA)
     conn.executescript(USAGE_WEEKS_SCHEMA)
@@ -505,6 +642,11 @@ def _connect() -> sqlite3.Connection:
     conn.executescript(CUT_OFF_SCHEMA)
     conn.executescript(PROVIDER_SCHEMA)
     conn.executescript(CHAT_SCHEMA)
+    conn.executescript(NATIVE_SCHEMA)
+    conn.executescript(HEARD_SCHEMA)
+    conn.executescript(WELCOME_SCHEMA)
+    conn.executescript(FEEDBACK_SCHEMA)
+    conn.executescript(COACH_NOTES_SCHEMA)
     for statement in MIGRATIONS:
         try:
             conn.execute(statement)
@@ -551,6 +693,7 @@ def save_user(
     now = int(time.time())
     with _connect() as conn:
         news_seen = opted_out = tip_seen = crew_offer_seen = weekly_sent = weekly_clicked = None
+        kept_lang: tuple[str | None, int | None] = (None, None)
         if email_hash:
             # The person is the same, so what they have been told and what they
             # asked for outlives the row being replaced.
@@ -559,6 +702,12 @@ def save_user(
                 "MAX(weekly_sent), MAX(weekly_clicked) FROM users WHERE email_hash = ?",
                 (email_hash,),
             ).fetchone()
+            # The language they chose, if they did, outlives the row being replaced too.
+            chosen = conn.execute("SELECT lang FROM users WHERE email_hash = ? AND lang_set = 1 AND lang IS NOT NULL "
+                                  "ORDER BY created_at DESC LIMIT 1", (email_hash,)).fetchone()
+            seen = conn.execute("SELECT lang FROM users WHERE email_hash = ? AND lang IS NOT NULL "
+                                "ORDER BY created_at DESC LIMIT 1", (email_hash,)).fetchone()
+            kept_lang = (chosen[0], 1) if chosen else ((seen[0], None) if seen else (None, None))
             # When they first connected, too: a new sign-in isn't a new person
             # (the weekly email waits for someone's first week, Nov 9).
             now = min(now, first_at) if first_at else now
@@ -585,6 +734,9 @@ def save_user(
             (user_token, email_masked, encrypted, now, email_hash, email_enc, news_seen, opted_out, tip_seen,
              crew_offer_seen, weekly_sent, weekly_clicked),
         )
+        if kept_lang[0]:
+            conn.execute("UPDATE users SET lang = ?, lang_set = ? WHERE user_token = ? AND lang IS NULL",
+                         (kept_lang[0], kept_lang[1], user_token))
         # A Garmin Connect session stands behind the row now, so it reads from
         # Connect: full history, readiness, gear. Oct 30: someone who approved
         # Daash on Garmin's page, then signed in with a password on their phone,
@@ -1262,6 +1414,28 @@ def new_handoff(subject: str, lifetime: int = HANDOFF_LIFETIME) -> str:
         conn.execute("INSERT INTO app_handoffs (code_hash, subject, expires_at) VALUES (?, ?, ?)",
                      (token_hash(code), subject, now + lifetime))
     return code
+
+
+# A code to type on another device (Dec 4): the home-screen app on an iPhone keeps
+# its own sign-in, so a link opened in Safari can't sign it in. Eight characters
+# with nothing easy to misread, good for 10 minutes, spent once like any handoff.
+PAIR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+PAIR_LIFETIME = 10 * 60
+
+
+def pair_code_clean(code: str) -> str:
+    return "".join(c for c in str(code).upper() if c in PAIR_ALPHABET)
+
+
+def new_pair_code(subject: str) -> str:
+    """A short code to type into the installed app, signing it in as this person."""
+    code = "".join(secrets.choice(PAIR_ALPHABET) for _ in range(8))
+    now = int(time.time())
+    with _connect() as conn:
+        conn.execute("DELETE FROM app_handoffs WHERE expires_at < ?", (now - HANDOFF_KEPT,))
+        conn.execute("INSERT INTO app_handoffs (code_hash, subject, expires_at) VALUES (?, ?, ?)",
+                     (token_hash(code), subject, now + PAIR_LIFETIME))
+    return f"{code[:4]}-{code[4:]}"
 
 
 def take_handoff(code: str) -> str | None:
@@ -1995,6 +2169,51 @@ def claim_app_push(person: str, opened_since: Callable[[int], bool], now: int | 
     return "reminder" if claimed else None
 
 
+def first_seen(person: str) -> int | None:
+    """When this person first connected, whichever sign-in it was; None if never recorded."""
+    with _connect() as conn:
+        row = conn.execute("SELECT first_at FROM people_ever WHERE person = ?", (person,)).fetchone()
+    return int(row[0]) if row and row[0] else None
+
+
+def support_prompt_due(person: str, every: int, now: int | None = None) -> bool:
+    """Whether the ask to back Daash may be shown: not shown and not closed within ``every`` seconds."""
+    if not person:
+        return False
+    now = int(time.time()) if now is None else now
+    with _connect() as conn:
+        row = conn.execute("SELECT shown_at, dismissed_at FROM support_prompts WHERE person = ?", (person,)).fetchone()
+    return not row or max(row[0] or 0, row[1] or 0) <= now - every
+
+
+def claim_support_prompt(person: str, every: int, now: int | None = None) -> bool:
+    """True when the ask may be shown now, and it is then counted as shown.
+
+    One statement, like claim_app_offer, so a chat answer and the app at the
+    same moment can't both show it.
+    """
+    if not person:
+        return False
+    now = int(time.time()) if now is None else now
+    with _connect() as conn:
+        return conn.execute(
+            "INSERT INTO support_prompts (person, shown_at) VALUES (?, ?) "
+            "ON CONFLICT(person) DO UPDATE SET shown_at = excluded.shown_at "
+            "WHERE COALESCE(support_prompts.shown_at, 0) <= ? AND COALESCE(support_prompts.dismissed_at, 0) <= ?",
+            (person, now, now - every, now - every),
+        ).rowcount > 0
+
+
+def dismiss_support_prompt(person: str, now: int | None = None) -> None:
+    """They closed the ask: nothing for the next cap from now, in a chat or in the app."""
+    if not person:
+        return
+    now = int(time.time()) if now is None else now
+    with _connect() as conn:
+        conn.execute("INSERT INTO support_prompts (person, dismissed_at) VALUES (?, ?) "
+                     "ON CONFLICT(person) DO UPDATE SET dismissed_at = excluded.dismissed_at", (person, now))
+
+
 PLAN_CHOICES = ("chat", "app")
 
 
@@ -2106,6 +2325,38 @@ def forget_usage(user_token: str, email_hash: str | None) -> None:
                      (user_token, email_hash or user_token))
         conn.execute("DELETE FROM usage_weeks WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM weekly_skips WHERE person IN (?, ?)", (user_token, email_hash or user_token))
+        conn.execute("DELETE FROM heard_from WHERE person IN (?, ?)", (user_token, email_hash or user_token))
+        conn.execute("DELETE FROM welcome_emails WHERE user_id IN (?, ?)", (user_token, email_hash or user_token))
+        conn.execute("DELETE FROM plans_made WHERE person IN (?, ?)", (user_token, email_hash or user_token))
+        conn.execute("DELETE FROM support_prompts WHERE person IN (?, ?)", (user_token, email_hash or user_token))
+
+
+def save_heard_from(person: str, answer: str, assistant: str | None = None, where: str = "",
+                    ai_prompt: str = "", now: float | None = None) -> None:
+    """Keep one heard-from answer (and, for an AI assistant, what they asked it).
+
+    One row a person: answering again on a later connection replaces the earlier row, so a
+    reconnect doesn't count them twice.
+    """
+    if not person or not answer:
+        return
+    with _connect() as conn:
+        conn.execute("DELETE FROM heard_from WHERE person = ?", (person,))
+        conn.execute(
+            "INSERT INTO heard_from (person, answer, assistant, where_text, ai_prompt, at) VALUES (?, ?, ?, ?, ?, ?)",
+            (person, answer, assistant or None, where or None, ai_prompt or None, int(now if now is not None else time.time())))
+
+
+def heard_from_rows(since: float, until: float | None = None) -> list[dict[str, Any]]:
+    """The heard-from answers kept since `since` (a Unix time), newest first."""
+    query = "SELECT answer, assistant, where_text, ai_prompt, at FROM heard_from WHERE at >= ?"
+    args: list[Any] = [int(since)]
+    if until is not None:
+        query += " AND at < ?"
+        args.append(int(until))
+    with _connect() as conn:
+        rows = conn.execute(query + " ORDER BY at DESC, id DESC", args).fetchall()
+    return [{"answer": r[0], "assistant": r[1], "where": r[2] or "", "ai_prompt": r[3] or "", "at": int(r[4])} for r in rows]
 
 
 def has_sent_to_watch(person: str) -> bool:
@@ -2114,6 +2365,80 @@ def has_sent_to_watch(person: str) -> bool:
         return False
     with _connect() as conn:
         return conn.execute("SELECT 1 FROM watch_sends WHERE person = ?", (person,)).fetchone() is not None
+
+
+def mark_plan_made(person: str, now: int | None = None) -> None:
+    """Note that a plan was put on this person's watch through Daash (the first time sticks)."""
+    if not person:
+        return
+    with _connect() as conn:
+        conn.execute("INSERT OR IGNORE INTO plans_made (person, first_at) VALUES (?, ?)",
+                     (person, int(now or time.time())))
+
+
+def has_plan(person: str) -> bool:
+    """Whether Daash has made this person a plan: one put on the watch from a chat, or one built in the app."""
+    if not person:
+        return False
+    with _connect() as conn:
+        return (conn.execute("SELECT 1 FROM plans_made WHERE person = ?", (person,)).fetchone() is not None
+                or conn.execute("SELECT 1 FROM native_plans WHERE person = ?", (person,)).fetchone() is not None)
+
+
+def latest_usage_week(person: str) -> str | None:
+    """The Monday (YYYY-MM-DD) of the latest week this person made a tool call, or None. Kept per person,
+    so it outlives a new sign-in (which starts a fresh users row with last_seen_at empty)."""
+    if not person:
+        return None
+    with _connect() as conn:
+        row = conn.execute("SELECT MAX(week_start) FROM usage_weeks WHERE person = ? AND tool_calls > 0",
+                           (person,)).fetchone()
+    return row[0] if row and row[0] else None
+
+
+def welcome_since() -> int:
+    """When the welcome series first existed here: nobody who connected before is written to.
+    Set once, the first time this is read after the feature ships."""
+    seen = get_setting("welcome_since")
+    if seen.isdigit():
+        return int(seen)
+    now = int(time.time())
+    with _connect() as conn:
+        conn.execute("INSERT OR IGNORE INTO settings (name, value) VALUES ('welcome_since', ?)", (str(now).encode(),))
+    seen = get_setting("welcome_since")
+    return int(seen) if seen.isdigit() else now
+
+
+def welcome_candidates(key: str, oldest: float, newest: float, limit: int = 200) -> list[tuple[str, str, int, int | None]]:
+    """(person, a user_token to email through, first connected at, last used at) for people who
+    connected between `oldest` and `newest` (Unix times, and never before welcome_since), have an address
+    kept, have not opted out, and have not been sent email `key`. One row a person however many
+    connections they have; at most `limit` rows, oldest first, so a pass never holds everyone."""
+    since = welcome_since()
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT COALESCE(email_hash, user_token) AS person, MIN(user_token), MIN(created_at), MAX(last_seen_at) "
+            "FROM users WHERE email_enc IS NOT NULL AND email_hash IS NOT NULL "
+            "GROUP BY person "
+            "HAVING MIN(created_at) >= ? AND MIN(created_at) >= ? AND MIN(created_at) <= ? "
+            "AND MAX(COALESCE(email_opt_out, 0)) = 0 "
+            "AND NOT EXISTS (SELECT 1 FROM welcome_emails w WHERE w.user_id = person AND w.email_key = ?) "
+            "ORDER BY MIN(created_at) LIMIT ?",
+            (since, int(oldest), int(newest), key, int(limit))).fetchall()
+    return [(r[0], r[1], int(r[2]), int(r[3]) if r[3] is not None else None) for r in rows]
+
+
+def claim_welcome(person: str, key: str, now: int | None = None) -> bool:
+    """True the first time only: whoever claims it sends it, nobody else, restarts included."""
+    with _connect() as conn:
+        return conn.execute("INSERT OR IGNORE INTO welcome_emails (user_id, email_key, sent_at) VALUES (?, ?, ?)",
+                            (person, key, int(now or time.time()))).rowcount > 0
+
+
+def release_welcome(person: str, key: str) -> None:
+    """Give a claim back when Resend refused the email, so the next pass can try again."""
+    with _connect() as conn:
+        conn.execute("DELETE FROM welcome_emails WHERE user_id = ? AND email_key = ?", (person, key))
 
 
 def get_setting(name: str) -> str:
@@ -2129,6 +2454,58 @@ def set_setting(name: str, value: str) -> None:
     with _connect() as conn:
         conn.execute("INSERT INTO settings (name, value) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value",
                      (name, value.encode()))
+
+
+def set_language(user_token: str, lang: object, *, chosen: bool = False) -> bool:
+    """Record the language Daash writes to this person in. True if it changed what is stored.
+
+    `chosen` is for a language they picked themselves (the sign-in page's ?lang=): it is kept and
+    nothing else overwrites it. Anything else only fills in a person who has no language yet or
+    whose language wasn't chosen. An unknown language is ignored.
+    """
+    from . import language
+
+    code = language.normalise(lang)
+    if code is None or not user_token:
+        return False
+    with _connect() as conn:
+        if chosen:
+            done = conn.execute("UPDATE users SET lang = ?, lang_set = 1 WHERE user_token = ? "
+                                "AND (lang IS NOT ? OR lang_set IS NOT 1)", (code, user_token, code)).rowcount
+        else:
+            done = conn.execute("UPDATE users SET lang = ? WHERE user_token = ? AND COALESCE(lang_set, 0) = 0 "
+                                "AND lang IS NOT ?", (code, user_token, code)).rowcount
+    return done > 0
+
+
+def language_of(user_token: str | None) -> str:
+    """The language for this person: what is stored, else what their address suggests, else English."""
+    from . import language
+
+    if not user_token:
+        return language.DEFAULT
+    try:
+        with _connect() as conn:
+            # A token, or the email hash that stands for the person (the Coach is given that).
+            row = conn.execute("SELECT user_token, lang FROM users WHERE user_token = ? OR email_hash = ? "
+                               "ORDER BY COALESCE(lang_set, 0) DESC, created_at DESC LIMIT 1",
+                               (user_token, user_token)).fetchone()
+        stored = language.normalise(row[1]) if row else None
+        return stored or language.from_email(email_for(row[0]) if row else None)
+    except sqlite3.Error:
+        return language.DEFAULT
+
+
+def write_probe() -> bool:
+    """Can the database take a write right now? Not when the disk is full (4 Dec).
+
+    One small row, replaced each time, so it costs nothing and fills nothing.
+    """
+    try:
+        set_setting("health_probe", str(int(time.time())))
+        return True
+    except (sqlite3.Error, OSError):
+        return False
 
 
 def push_owner(user_token: str) -> str:
@@ -2488,10 +2865,171 @@ def chat_claim_action(message_id: int, person: str, to: str, not_before: int = 0
             (to, int(time.time()), message_id, person, not_before)).rowcount > 0
 
 
-def chat_feedback(message_id: int, person: str, value: int) -> bool:
+def chat_feedback(message_id: int, person: str, value: int, *, reason: str | None = None,
+                  note: str | None = None, now: float | None = None) -> bool:
+    """Rate a reply: 1 or -1, kept on the reply itself, so the question and reply it belongs to are one
+    stored pair. A thumbs-down may say why (a word, `reason`) and add a `note`; sent again, it replaces
+    them; a thumbs-up clears them."""
+    down = value < 0
     with _connect() as conn:
-        return conn.execute("UPDATE chat_messages SET feedback = ? WHERE id = ? AND person = ? AND role = 'assistant'",
-                            (value, message_id, person)).rowcount > 0
+        return conn.execute(
+            "UPDATE chat_messages SET feedback = ?, reason = ?, note_enc = ?, rated_at = ? "
+            "WHERE id = ? AND person = ? AND role = 'assistant'",
+            (value, reason if down else None, _seal(note) if down and note else None,
+             int(now if now is not None else time.time()), message_id, person)).rowcount > 0
+
+
+def chat_rating(message_id: int, person: str) -> tuple[int | None, str | None] | None:
+    """(rating, reason) now kept on a reply, or None if it isn't this person's reply."""
+    with _connect() as conn:
+        row = conn.execute("SELECT feedback, reason FROM chat_messages WHERE id = ? AND person = ? AND role = 'assistant'",
+                           (message_id, person)).fetchone()
+    return (row[0], row[1]) if row else None
+
+
+def chat_tag(user_id: int, assistant_id: int, category: str, lang: str | None) -> None:
+    """After a reply: what the question was about and in which language, on both messages of the pair, and
+    the reply's link to the question it answers."""
+    with _connect() as conn:
+        conn.execute("UPDATE chat_messages SET category = ?, lang = ? WHERE id IN (?, ?)",
+                     (category, lang, user_id, assistant_id))
+        conn.execute("UPDATE chat_messages SET reply_to = ? WHERE id = ?", (user_id, assistant_id))
+
+
+def chat_pair_category(message_id: int, person: str) -> str | None:
+    """The category of the question a reply answers, for events."""
+    with _connect() as conn:
+        row = conn.execute("SELECT category FROM chat_messages WHERE id = ? AND person = ?", (message_id, person)).fetchone()
+    return row[0] if row else None
+
+
+# Coach conversations are kept this long (Dec 5), then deleted: messages, replies, ratings and notes.
+CHAT_KEPT_DAYS = 90
+_chat_pruned = [0.0]
+
+
+def chat_prune(now: float | None = None, days: int = CHAT_KEPT_DAYS) -> int:
+    """Delete Coach messages older than `days`, and threads left with none. Returns messages deleted."""
+    cutoff = int((now if now is not None else time.time()) - days * 86400)
+    with _connect() as conn:
+        gone = conn.execute("DELETE FROM chat_messages WHERE created_at < ?", (cutoff,)).rowcount
+        conn.execute("DELETE FROM chat_threads WHERE active = 0 AND NOT EXISTS "
+                     "(SELECT 1 FROM chat_messages m WHERE m.thread_id = chat_threads.id)")
+    return gone
+
+
+def chat_prune_maybe(now: float | None = None, every: float = 3600) -> int:
+    """chat_prune at most once an `every` seconds, from wherever a message is sent: no worker of its own."""
+    at = now if now is not None else time.time()
+    if at - _chat_pruned[0] < every:
+        return 0
+    _chat_pruned[0] = at
+    return chat_prune(at)
+
+
+def chat_category_counts(since: int, until: int | None = None) -> list[tuple[str, int]]:
+    """How many questions in each category since a time, most first (people's messages, not replies)."""
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT COALESCE(category, 'unclassified'), COUNT(*) FROM chat_messages WHERE role = 'user' "
+            "AND created_at >= ? AND created_at < ? GROUP BY 1 ORDER BY 2 DESC",
+            (since, until if until is not None else 2**31)).fetchall()
+    return [(r[0], r[1]) for r in rows]
+
+
+def chat_thumbs_down(since: int) -> list[dict[str, Any]]:
+    """Replies rated thumbs-down since a time, newest first, each with its question, reason and note."""
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT a.id, a.person, a.thread_id, a.created_at, a.rated_at, a.content_enc, a.reason, a.note_enc, "
+            "a.category, a.lang, COALESCE(a.reply_to, (SELECT MAX(u.id) FROM chat_messages u WHERE u.thread_id = a.thread_id "
+            "AND u.role = 'user' AND u.id < a.id)) AS qid FROM chat_messages a "
+            "WHERE a.role = 'assistant' AND a.feedback = -1 AND COALESCE(a.rated_at, a.created_at) >= ? "
+            "ORDER BY COALESCE(a.rated_at, a.created_at) DESC", (since,)).fetchall()
+        out = []
+        for r in rows:
+            q = conn.execute("SELECT content_enc, category, lang FROM chat_messages WHERE id = ?", (r[10],)).fetchone() if r[10] else None
+            out.append({"id": r[0], "person": r[1], "asked_at": r[3], "rated_at": r[4], "reply": _open(r[5]) or "",
+                        "reason": r[6], "note": _open(r[7]) or "", "category": r[8] or (q[1] if q else None),
+                        "lang": r[9] or (q[2] if q else None), "question": (_open(q[0]) if q else None) or ""})
+    return out
+
+
+def chat_questions(since: int, until: int | None = None) -> list[dict[str, Any]]:
+    """Every question put to the Coach since a time, oldest first, each with the reply it got.
+
+    For the owner's own review (coach_report --all): it opens people's words, so it is read where the
+    key is and printed to a terminal, never sent anywhere.
+    """
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT id, person, thread_id, created_at, content_enc, category, lang, starter FROM chat_messages "
+            "WHERE role = 'user' AND created_at >= ? AND created_at < ? ORDER BY id",
+            (since, until if until is not None else 2**31)).fetchall()
+        out = []
+        for r in rows:
+            a = conn.execute(
+                "SELECT content_enc, status, feedback, output_tokens, latency_ms FROM chat_messages "
+                "WHERE role = 'assistant' AND thread_id = ? AND (reply_to = ? OR (reply_to IS NULL AND id > ?)) "
+                "ORDER BY id LIMIT 1", (r[2], r[0], r[0])).fetchone()
+            tools = [t[0] for t in conn.execute(
+                "SELECT tool FROM chat_messages WHERE role = 'action' AND thread_id = ? AND id > ? AND tool IS NOT NULL "
+                "AND id < COALESCE((SELECT MIN(id) FROM chat_messages WHERE role = 'user' AND thread_id = ? AND id > ?), 1e18) "
+                "ORDER BY id", (r[2], r[0], r[2], r[0])).fetchall()]
+            out.append({"id": r[0], "person": r[1], "thread": r[2], "asked_at": r[3], "question": _open(r[4]) or "",
+                        "category": r[5], "lang": r[6], "starter": bool(r[7]),
+                        "reply": (_open(a[0]) if a else None) or "", "status": a[1] if a else "no reply",
+                        "feedback": a[2] if a else None, "output_tokens": a[3] if a else None,
+                        "latency_ms": a[4] if a else None, "proposed": tools})
+    return out
+
+
+FEEDBACK_TYPES = ("app", "coach", "bug", "idea", "coach_reply")
+
+
+def add_feedback(person: str, kind: str, text: str, *, contact_ok: bool = False, platform: str | None = None,
+                 app_version: str | None = None, screen: str | None = None, message_id: int | None = None,
+                 now: float | None = None) -> int:
+    """Keep one piece of feedback and return its id. A thumbs-down reason (message_id) replaces the one
+    already kept for that reply, so sending it again edits it."""
+    blob = _cipher().encrypt(text.encode())
+    at = int(now if now is not None else time.time())
+    with _connect() as conn:
+        if message_id is not None:
+            row = conn.execute("SELECT id FROM feedback WHERE message_id = ?", (message_id,)).fetchone()
+            if row:
+                conn.execute("UPDATE feedback SET text_enc = ?, platform = ?, app_version = ?, emailed_at = NULL "
+                             "WHERE id = ?", (blob, platform, app_version, row[0]))
+                return row[0]
+        return conn.execute(
+            "INSERT INTO feedback (person, kind, text_enc, contact_ok, platform, app_version, screen, message_id, "
+            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (person, kind, blob, 1 if contact_ok else 0, platform, app_version, screen, message_id, at)).lastrowid
+
+
+def feedback_sent_since(person: str, since: int) -> int:
+    with _connect() as conn:
+        return conn.execute("SELECT COUNT(*) FROM feedback WHERE person = ? AND created_at >= ? AND message_id IS NULL",
+                            (person, since)).fetchone()[0]
+
+
+def get_feedback(feedback_id: int) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT id, person, kind, text_enc, contact_ok, platform, app_version, screen, message_id, "
+                           "created_at FROM feedback WHERE id = ?", (feedback_id,)).fetchone()
+    if not row:
+        return None
+    try:
+        text = _cipher().decrypt(row[3]).decode()
+    except InvalidToken:
+        text = ""
+    return {"id": row[0], "person": row[1], "kind": row[2], "text": text, "contact_ok": bool(row[4]),
+            "platform": row[5], "app_version": row[6], "screen": row[7], "message_id": row[8], "created_at": row[9]}
+
+
+def mark_feedback_emailed(feedback_id: int, now: float | None = None) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE feedback SET emailed_at = ? WHERE id = ?", (int(now if now is not None else time.time()), feedback_id))
 
 
 def forget_chat(*people: str | None) -> None:
@@ -2503,3 +3041,201 @@ def forget_chat(*people: str | None) -> None:
     with _connect() as conn:
         conn.execute(f"DELETE FROM chat_messages WHERE person IN ({marks})", people_)
         conn.execute(f"DELETE FROM chat_threads WHERE person IN ({marks})", people_)
+        conn.execute(f"DELETE FROM feedback WHERE person IN ({marks})", people_)
+        conn.execute(f"DELETE FROM coach_notes WHERE person IN ({marks})", people_)
+
+
+# -- what the coach knows (Dec 5, coach_memory.py) ---------------------------------
+
+def coach_notes(person: str) -> list[dict[str, Any]]:
+    """The person's lines, oldest first: {id, text, source, created_at, updated_at, kind}. A line the key can't open is left out."""
+    with _connect() as conn:
+        rows = conn.execute("SELECT id, text_enc, source, created_at, updated_at, kind FROM coach_notes WHERE person = ? "
+                            "ORDER BY id", (person,)).fetchall()
+    out = []
+    for row in rows:
+        text = _open(row[1])
+        if text is not None:
+            out.append({"id": row[0], "text": text, "source": row[2], "created_at": row[3], "updated_at": row[4],
+                        "kind": row[5]})
+    return out
+
+
+def add_coach_note(person: str, text: str, source: str, cap: int, kind: str | None = None) -> int | None:
+    """Keep one line and return its id, or None when the person already has `cap` lines. Counted and
+    written in one transaction, so two writes at once can't pass the cap."""
+    now = int(time.time())
+    with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("SELECT COUNT(*) FROM coach_notes WHERE person = ?", (person,)).fetchone()[0] >= cap:
+            return None
+        return int(conn.execute("INSERT INTO coach_notes (person, text_enc, source, created_at, updated_at, kind) "
+                                "VALUES (?, ?, ?, ?, ?, ?)", (person, _seal(text), source, now, now, kind)).lastrowid)
+
+
+def change_coach_note(person: str, note_id: int, text: str, source: str) -> bool:
+    with _connect() as conn:
+        return conn.execute("UPDATE coach_notes SET text_enc = ?, source = ?, updated_at = ? WHERE id = ? AND person = ?",
+                            (_seal(text), source, int(time.time()), note_id, person)).rowcount > 0
+
+
+def delete_coach_note(person: str, note_id: int) -> bool:
+    with _connect() as conn:
+        return conn.execute("DELETE FROM coach_notes WHERE id = ? AND person = ?", (note_id, person)).rowcount > 0
+
+
+def clear_coach_notes(person: str) -> int:
+    """Every line the person has (the app's Clear memory); how many went."""
+    with _connect() as conn:
+        return conn.execute("DELETE FROM coach_notes WHERE person = ?", (person,)).rowcount
+
+
+# -- the native app (native.py) -------------------------------------------------
+
+NATIVE_OPS_KEPT = 30 * 86400
+NATIVE_PREFS_MAX = 16_000
+# A claim with no result this old is a send that died with its process: it may be taken again.
+NATIVE_CLAIM_STALE = 120
+
+
+def save_native_plan(person: str, data: dict[str, Any]) -> None:
+    """The person's onboarding plan, replacing any before it."""
+    with _connect() as conn:
+        conn.execute("INSERT INTO native_plans (person, data, created_at) VALUES (?, ?, ?) "
+                     "ON CONFLICT(person) DO UPDATE SET data = excluded.data, created_at = excluded.created_at",
+                     (person, json.dumps(data, separators=(",", ":")), int(time.time())))
+
+
+def delete_native_plan(person: str) -> bool:
+    """The person's onboarding plan forgotten (the app's Remove this plan). True when there was one."""
+    with _connect() as conn:
+        gone = conn.execute("DELETE FROM native_plans WHERE person = ?", (person,)).rowcount
+    return bool(gone)
+
+
+def native_plan(person: str) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT data FROM native_plans WHERE person = ?", (person,)).fetchone()
+    try:
+        return json.loads(row[0]) if row else None
+    except ValueError:
+        return None
+
+
+def native_op(person: str, op_id: str) -> dict[str, Any] | None:
+    """A watch operation as recorded: its claim, and its result once it has one."""
+    with _connect() as conn:
+        row = conn.execute("SELECT kind, session_id, day, workout_id, schedule_id, claimed_at, accepted_at, result "
+                           "FROM native_watch_ops WHERE person = ? AND op_id = ?", (person, op_id)).fetchone()
+    if not row:
+        return None
+    try:
+        result = json.loads(row[7]) if row[7] else None
+    except ValueError:
+        result = None
+    return {"kind": row[0], "session_id": row[1], "day": row[2], "workout_id": row[3], "schedule_id": row[4],
+            "claimed_at": row[5], "accepted_at": row[6], "result": result}
+
+
+def claim_native_op(person: str, op_id: str, kind: str, session_id: str, day: str) -> bool:
+    """Take a watch operation to carry out. False when another request has it, or it's done."""
+    now = int(time.time())
+    with _connect() as conn:
+        conn.execute("DELETE FROM native_watch_ops WHERE claimed_at < ?", (now - NATIVE_OPS_KEPT,))
+        if conn.execute("INSERT OR IGNORE INTO native_watch_ops (person, op_id, kind, session_id, day, claimed_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?)", (person, op_id, kind, session_id, day, now)).rowcount:
+            return True
+        # Left unfinished by a send that died: taken again, keeping a workout it already made.
+        return conn.execute("UPDATE native_watch_ops SET claimed_at = ? WHERE person = ? AND op_id = ? "
+                            "AND result IS NULL AND claimed_at < ?",
+                            (now, person, op_id, now - NATIVE_CLAIM_STALE)).rowcount > 0
+
+
+def native_op_made(person: str, op_id: str, workout_id: Any, schedule_id: Any = None) -> None:
+    """A write done for an operation not finished yet, kept the moment Garmin takes it.
+
+    A workout made: a retry schedules it rather than making another. Scheduled
+    too: a retry leaves it where it is and carries on from the next step.
+    """
+    with _connect() as conn:
+        conn.execute("UPDATE native_watch_ops SET workout_id = ?, schedule_id = COALESCE(?, schedule_id) "
+                     "WHERE person = ? AND op_id = ?",
+                     (int(workout_id), int(schedule_id) if schedule_id is not None else None, person, op_id))
+
+
+def finish_native_op(person: str, op_id: str, result: dict[str, Any], *, accepted: bool,
+                     workout_id: Any = None, schedule_id: Any = None) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE native_watch_ops SET result = ?, accepted_at = ?, "
+                     "workout_id = COALESCE(?, workout_id), schedule_id = COALESCE(?, schedule_id) "
+                     "WHERE person = ? AND op_id = ?",
+                     (json.dumps(result), int(time.time()) if accepted else None,
+                      int(workout_id) if workout_id is not None else None,
+                      int(schedule_id) if schedule_id is not None else None, person, op_id))
+
+
+def release_native_op(person: str, op_id: str) -> None:
+    """A send that failed in a way worth retrying: the same id may try again straight away.
+
+    Marked as a claim just gone stale, not as claimed at 0: the 30-day purge in
+    claim_native_op would take a row claimed at 0, and with it the workout the
+    first try already made, so the retry would make a second one.
+    """
+    stale = int(time.time()) - NATIVE_CLAIM_STALE - 1
+    with _connect() as conn:
+        conn.execute("UPDATE native_watch_ops SET claimed_at = ? WHERE person = ? AND op_id = ? AND result IS NULL",
+                     (stale, person, op_id))
+
+
+def native_ops_accepted(person: str, op_ids: list[str]) -> dict[str, int]:
+    """op id -> when Garmin accepted it, for those of these ids it did."""
+    ids = [i for i in op_ids if isinstance(i, str)][:200]
+    if not ids:
+        return {}
+    marks = ",".join("?" * len(ids))
+    with _connect() as conn:
+        rows = conn.execute(f"SELECT op_id, accepted_at FROM native_watch_ops WHERE person = ? AND op_id IN ({marks}) "
+                            "AND accepted_at IS NOT NULL", (person, *ids)).fetchall()
+    return {r[0]: r[1] for r in rows}
+
+
+def native_last_removed(person: str, session_id: str) -> dict[str, Any] | None:
+    """The workout behind a Garmin session the app took off the calendar, for moving it back on."""
+    with _connect() as conn:
+        row = conn.execute("SELECT workout_id, schedule_id FROM native_watch_ops WHERE person = ? AND session_id = ? "
+                           "AND kind = 'remove' AND workout_id IS NOT NULL AND accepted_at IS NOT NULL "
+                           "ORDER BY accepted_at DESC LIMIT 1", (person, session_id)).fetchone()
+    return {"workout_id": row[0], "schedule_id": row[1]} if row else None
+
+
+def native_prefs(person: str) -> dict[str, Any]:
+    with _connect() as conn:
+        row = conn.execute("SELECT data FROM native_prefs WHERE person = ?", (person,)).fetchone()
+    try:
+        found = json.loads(row[0]) if row else {}
+    except ValueError:
+        found = {}
+    return found if isinstance(found, dict) else {}
+
+
+def save_native_prefs(person: str, data: dict[str, Any]) -> bool:
+    """False, and nothing kept, when it's over the size cap."""
+    text = json.dumps(data, separators=(",", ":"))
+    if len(text) > NATIVE_PREFS_MAX:
+        return False
+    with _connect() as conn:
+        conn.execute("INSERT INTO native_prefs (person, data, updated_at) VALUES (?, ?, ?) "
+                     "ON CONFLICT(person) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
+                     (person, text, int(time.time())))
+    return True
+
+
+def forget_native(*people: str | None) -> None:
+    """Everything the native app kept for someone, when they delete their account."""
+    people_ = [p for p in people if p]
+    if not people_:
+        return
+    marks = ",".join("?" * len(people_))
+    with _connect() as conn:
+        for table in ("native_plans", "native_watch_ops", "native_prefs"):
+            conn.execute(f"DELETE FROM {table} WHERE person IN ({marks})", people_)

@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import garmin_cache, tracing
-from .gate import GateError, gate
+from .gate import GateError, gate, http_status
 
 log = logging.getLogger(__name__)
 
@@ -423,10 +423,19 @@ class GarminSession:
                 try:
                     return fn(self._view(client))
                 except Exception as retry_exc:  # noqa: BLE001
+                    if type(retry_exc).__name__ == "GarminConnectNotFoundError":
+                        # Dec 2: the first attempt failed, the second found nothing. For a delete or
+                        # an unschedule that is most likely the first having gone through, so it is
+                        # "already gone", not "could not reach Garmin".
+                        raise GarminNotFound(
+                            "Garmin has nothing with that id (NotFound): it was already removed, "
+                            "or the id is wrong."
+                        ) from retry_exc
+                    status = http_status(retry_exc) or http_status(exc)
                     raise GarminError(
                         "Could not reach Garmin Connect. This looks like a "
                         f"network problem rather than a sign-in one "
-                        f"({type(retry_exc).__name__}). Try again shortly."
+                        f"({type(retry_exc).__name__}{f', HTTP {status}' if status else ''}). Try again shortly."
                     ) from retry_exc
             log.info("Session rejected (%s); re-authenticating", type(exc).__name__)
             with self._lock:

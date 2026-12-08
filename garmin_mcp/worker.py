@@ -35,6 +35,10 @@ from . import jobs
 log = logging.getLogger("garmin_mcp.worker")
 
 POLL_S = 1.0
+# When the dispatcher last got through a pass without an error: the worker's pings to the
+# outside uptime monitor only go while this is recent (garmin_mcp/uptime.py).
+_last_dispatch_ok = [0.0]
+DISPATCH_STALE_S = 90
 RUNNERS = 8
 BACKFILL_IDLE_S = 15
 BACKFILL_BUSY_RETRY_S = 30
@@ -109,6 +113,8 @@ def recurring() -> dict[str, tuple[float, Callable[[Any], Any], float]]:
     }
     if hosted.WEEKLY_EMAIL and support_mail.can_send():
         every["weekly_email"] = (hosted.WEEKLY_EVERY, lambda _p: hosted.weekly_email_pass(), 0)
+    if hosted.welcome_enabled():
+        every["welcome_email"] = (hosted.WELCOME_EVERY, lambda _p: hosted.welcome_email_pass(), 0)
     if analytics.enabled():
         every["signin_check"] = (hosted.SIGNIN_CHECK_EVERY, _signin_check, hosted.SIGNIN_CHECK_FIRST)
     if official.configured() and backfill.ENABLED:
@@ -217,12 +223,35 @@ def _heartbeat_forever() -> None:
         try:
             beat = heartbeat_once()
             guard_check(beat.get("rss_mb"))
+            if time.time() - _last_dispatch_ok[0] < DISPATCH_STALE_S:
+                from . import uptime
+                uptime.ping("worker")
         except Exception:  # noqa: BLE001
             log.exception("worker heartbeat failed")
 
 
+def tidy_official() -> dict[str, Any]:
+    """The official data tidy-up, timed, with official_tidy saying how long it took and how much it wrote."""
+    from . import analytics, official_data
+    started = time.monotonic()
+    props: dict[str, Any] = {"ok": True, "$process_person_profile": False}
+    try:
+        props["dropped"] = official_data.tidy()
+        props.update(official_data.last_tidy)
+    except Exception:  # noqa: BLE001 - a tidy-up never stops the worker
+        log.exception("official data tidy failed")
+        props["ok"] = False
+    props["seconds"] = round(time.monotonic() - started, 1)
+    log.info("worker: official data tidy took %.1fs (%s)", props["seconds"], props)
+    try:
+        analytics.capture("official_tidy", "daash-server", props)
+    except Exception:  # noqa: BLE001
+        pass
+    return props
+
+
 def main() -> None:
-    from . import hosted, official, official_data, backfill, store
+    from . import hosted, official, backfill, store
 
     logging.basicConfig(level=logging.INFO)
     for handler in logging.getLogger().handlers:
@@ -245,10 +274,6 @@ def main() -> None:
     if hosted.WEEKLY_EMAIL:
         hosted.weekly_email_seed()
     if official.configured():
-        try:
-            official_data.tidy()
-        except Exception:  # noqa: BLE001
-            log.exception("official data tidy failed")
         if backfill.ENABLED:
             try:
                 store.reopen_backfills(backfill.VERSION)
@@ -260,10 +285,14 @@ def main() -> None:
     schedule(every)
     log.info("worker: running %s", ", ".join(sorted(every)))
     threading.Thread(target=_heartbeat_forever, name="worker-heartbeat", daemon=True).start()
+    if official.configured():
+        # Beside the jobs, never before them: a slow tidy must not hold up a start (Dec 7).
+        threading.Thread(target=tidy_official, name="official-tidy", daemon=True).start()
     with ThreadPoolExecutor(max_workers=RUNNERS, thread_name_prefix="job") as pool:
         while not _stop.is_set():
             try:
                 started = _dispatch(every, pool)
+                _last_dispatch_ok[0] = time.time()
             except Exception:  # noqa: BLE001 - a locked database for a moment, say
                 log.exception("worker: dispatch failed")
                 started = False

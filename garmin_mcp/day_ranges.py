@@ -17,6 +17,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from .formatting import DateError, drop_empty, parse_date
+from . import clock
 
 MAX_DAYS = 90
 
@@ -87,7 +88,7 @@ def days_between(start_date: Any = None, end_date: Any = None, days: Any = None,
     runs to today; end_date alone is that one day. Either order of the two
     dates is read the right way round. More than MAX_DAYS is refused.
     """
-    today = today or date.today()
+    today = today or clock.today()
     end = date.fromisoformat(parse_date(end_date)) if end_date not in (None, "") else today
     if days not in (None, "", 0):
         try:
@@ -171,7 +172,7 @@ def shape(tool: str, kwargs: dict[str, Any]) -> dict[str, Any]:
                                                    kwargs.get("days")))}
         if tool == "get_activities" and (kwargs.get("start_date") or kwargs.get("end_date")):
             start = date.fromisoformat(parse_date(kwargs.get("start_date") or kwargs.get("end_date")))
-            end = date.fromisoformat(parse_date(kwargs.get("end_date"))) if kwargs.get("end_date") else date.today()
+            end = date.fromisoformat(parse_date(kwargs.get("end_date"))) if kwargs.get("end_date") else clock.today()
             span = abs((end - start).days) + 1
             return drop_empty({"range_days": span, "single_date": span == 1 or None})
     except (DateError, ValueError):

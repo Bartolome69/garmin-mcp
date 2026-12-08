@@ -1,0 +1,84 @@
+name: Mobile app
+
+# The native app in mobile/ (docs/native-app/PLAN.md): the native theme
+# (mobile/src/theme/calm.ts, hand-written from the owner's tokens) and the
+# widgets' colours (widget-colors.json) are in step and nothing imports the old
+# generated tokens (npm run tokens:check); no colour literal sits outside the
+# theme (lint:colours); the PWA's own tokens stay in step with its app.css
+# (tests/tokens_test.py); the app typechecks, the tests pass on iOS and on
+# Android, the race date holds in four time zones, Metro can bundle the app for
+# both, and the web build passes every layout check (npm run layout: the five
+# tabs and every restyled screen at 360 and 390 pt, 100% and 200% text).
+# Playwright's Chromium is installed in this job. No store builds (those run on
+# EAS), and it never deploys; the hosted server's workflows don't watch mobile/.
+
+on:
+  pull_request:
+    paths:
+      - "garmin_mcp/domain/**"
+      - "scripts/domain_fixtures.py"
+      - "mobile/**"
+      - "garmin_mcp/app/app.css"
+      - "scripts/build_tokens.py"
+      - "tests/tokens_test.py"
+      - ".github/workflows/mobile.yml"
+  push:
+    branches: [main]
+    paths:
+      - "garmin_mcp/domain/**"
+      - "scripts/domain_fixtures.py"
+      - "mobile/**"
+      - "garmin_mcp/app/app.css"
+      - "scripts/build_tokens.py"
+      - "tests/tokens_test.py"
+      - ".github/workflows/mobile.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The PWA's tokens in step with its app.css
+        run: python tests/tokens_test.py
+      - name: Engines, and the fixtures the app's twins are held to
+        run: |
+          python tests/domain_test.py
+          python scripts/domain_fixtures.py --check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install
+        working-directory: mobile
+        run: npm ci --no-audit --no-fund
+      - name: Native theme and widget colours, colour lint, typecheck, tests (iOS and Android)
+        working-directory: mobile
+        run: |
+          npm run tokens:check
+          npm run lint:colours
+          npm run typecheck
+          npx jest --ci
+      - name: The race date in four time zones (UTC, London, Los Angeles, Auckland)
+        working-directory: mobile
+        run: npm run test:tz
+      - name: Bundle for iOS and Android
+        working-directory: mobile
+        env:
+          EXPO_OFFLINE: "1"
+          CI: "1"
+        run: npx expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/expo-export"
+      - name: Layout (npm run layout, 12 checks) - Today, Plan Week and Block for a 12-, 20-, 25- and 26-week plan, Run and Session detail, Progress, Coach, You, the tab bar, the shared components and the workout editor, at 360 and 390 pt, 100% and 200% text
+        working-directory: mobile
+        env:
+          EXPO_OFFLINE: "1"
+        run: |
+          npx playwright install --with-deps chromium
+          npm run layout

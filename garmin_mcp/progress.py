@@ -499,8 +499,12 @@ def match_v2(
 
     for a in rest:
         today_ones = [p for p in sessions if p.day == a.day and open_(p) and compatible(p, a)]
-        named = next((p for p in sessions if open_(p) and compatible(p, a) and _same_name(p, a)
-                      and monday_of(p.day) == monday_of(a.day)), None)
+        # The workout it was started from, its own day's first (Nov 29): a
+        # strength session planned Monday and Saturday under one name, done
+        # on Saturday, is Saturday's, not a question about Monday's.
+        named = next((p for p in today_ones if _same_name(p, a)), None) or next(
+            (p for p in sessions if open_(p) and compatible(p, a) and _same_name(p, a)
+             and monday_of(p.day) == monday_of(a.day)), None)
         if today_ones:
             if named is not None and named.day != a.day:
                 # Started from another day's workout on a day with its own:

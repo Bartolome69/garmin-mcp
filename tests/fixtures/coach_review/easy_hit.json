@@ -1,0 +1,713 @@
+{
+ "id": "easy_hit",
+ "intent": "A hit: an easy run held under its heart rate cap in the base phase, the same pace as recent easy runs for fewer beats.",
+ "today": "2026-11-10",
+ "question": "How did my run on Tue 10 Nov (Easy run 8 km) go against the plan?",
+ "ask": {
+  "where": "run",
+  "context": {
+   "activity_id": 910000002,
+   "date": "2026-11-10"
+  }
+ },
+ "tools": {
+  "get_plan": {
+   "current_plan": {
+    "label": "WT",
+    "name": "Winter 10k",
+    "starts": "2026-10-26",
+    "ends": "2027-02-14",
+    "weeks_total": 16,
+    "week": 3,
+    "goal": "10k, 42:00, 14 February",
+    "method": "Three easy days, one quality day, one long run a week"
+   },
+   "source": "calendar",
+   "phases": [
+    {
+     "label": "Base",
+     "from_week": 1,
+     "to_week": 6,
+     "short": "Base weeks 1-6"
+    },
+    {
+     "label": "Build",
+     "from_week": 7,
+     "to_week": 12,
+     "short": "Build weeks 7-12"
+    },
+    {
+     "label": "Peak",
+     "from_week": 13,
+     "to_week": 14,
+     "short": "Peak weeks 13-14"
+    },
+    {
+     "label": "Taper",
+     "from_week": 15,
+     "to_week": 16,
+     "short": "Taper weeks 15-16"
+    }
+   ],
+   "races": [
+    {
+     "name": "Winter 10k",
+     "distance_km": 10.0,
+     "target": "42:00",
+     "date": "2027-02-14",
+     "week": 16,
+     "day": 6,
+     "tier": "goal"
+    }
+   ],
+   "this_week": {
+    "planned": 43,
+    "done": 8.0,
+    "unit": "km",
+    "to_go": 35.0
+   },
+   "starts": "2026-10-26",
+   "ends": "2027-02-14",
+   "sessions_total": 10,
+   "completed": 5,
+   "missed": 0,
+   "remaining": 5,
+   "next_session": {
+    "date": "2026-11-11",
+    "day": "Wed",
+    "name": "Strides 6 km · WT",
+    "type": "easy",
+    "sport": "run",
+    "kind": "run",
+    "status": "ahead",
+    "workout_id": 880000005,
+    "schedule_id": 770000005,
+    "planned_km": 6
+   },
+   "completion_percent": 100,
+   "review": {
+    "this_week_remaining": [
+     "Strides 6 km · WT",
+     "Tempo 4 km · WT",
+     "Long run 13 km · WT"
+    ]
+   },
+   "for_the_assistant": "Answer in a sentence or two; the card is drawn for the user.",
+   "app": "https://example.invalid/app/#/plan",
+   "_card": "plan",
+   "how_to_adapt": "To move a session: unschedule_workout with its schedule_id, then schedule_workout.",
+   "weeks": [
+    {
+     "week": 2,
+     "starts": "2026-11-02",
+     "sessions": [
+      {
+       "date": "2026-11-03",
+       "day": "Tue",
+       "name": "Easy run 8 km · WT",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000021,
+       "actual_km": 8.0,
+       "actual_pace": "5:30 /km",
+       "actual_bpm": 142,
+       "workout_id": 880000003,
+       "schedule_id": 770000003,
+       "planned_km": 8
+      },
+      {
+       "date": "2026-11-05",
+       "day": "Thu",
+       "name": "Easy run 7 km · WT",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000022,
+       "actual_km": 7.0,
+       "actual_pace": "5:28 /km",
+       "actual_bpm": 143,
+       "workout_id": 880000002,
+       "schedule_id": 770000002,
+       "planned_km": 7
+      },
+      {
+       "date": "2026-11-06",
+       "day": "Fri",
+       "name": "Long run 12 km · WT",
+       "type": "long",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000024,
+       "actual_km": 12.0,
+       "actual_pace": "5:45 /km",
+       "actual_bpm": 145,
+       "workout_id": 880000004,
+       "schedule_id": 770000004,
+       "planned_km": 12
+      },
+      {
+       "date": "2026-11-08",
+       "day": "Sun",
+       "name": "Easy run 8 km · WT",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000023,
+       "actual_km": 8.0,
+       "actual_pace": "5:26 /km",
+       "actual_bpm": 144,
+       "workout_id": 880000001,
+       "schedule_id": 770000001,
+       "planned_km": 8
+      }
+     ],
+     "done": 4,
+     "missed": 0,
+     "planned": 4,
+     "current": false,
+     "planned_km": 35,
+     "run_km": 35.0
+    },
+    {
+     "week": 3,
+     "starts": "2026-11-09",
+     "sessions": [
+      {
+       "date": "2026-11-10",
+       "day": "Tue",
+       "name": "Easy run 8 km · WT",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "done",
+       "activity_id": 910000002,
+       "actual_km": 8.0,
+       "actual_pace": "5:27 /km",
+       "actual_bpm": 138,
+       "workout_id": 880000200,
+       "schedule_id": 770000010,
+       "planned_km": 8
+      },
+      {
+       "date": "2026-11-11",
+       "day": "Wed",
+       "name": "Strides 6 km · WT",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000005,
+       "schedule_id": 770000005,
+       "planned_km": 6
+      },
+      {
+       "date": "2026-11-12",
+       "day": "Thu",
+       "name": "Tempo 4 km · WT",
+       "type": "threshold",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000006,
+       "schedule_id": 770000006,
+       "planned_km": 9
+      },
+      {
+       "date": "2026-11-14",
+       "day": "Sat",
+       "name": "Long run 13 km · WT",
+       "type": "long",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000007,
+       "schedule_id": 770000007,
+       "planned_km": 13
+      },
+      {
+       "date": "2026-11-15",
+       "day": "Sun",
+       "name": "Easy run 7 km · WT",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000008,
+       "schedule_id": 770000008,
+       "planned_km": 7
+      }
+     ],
+     "done": 1,
+     "missed": 0,
+     "planned": 5,
+     "current": true,
+     "planned_km": 43,
+     "run_km": 8.0
+    },
+    {
+     "week": 4,
+     "starts": "2026-11-16",
+     "sessions": [
+      {
+       "date": "2026-11-17",
+       "day": "Tue",
+       "name": "Easy run 8 km · WT",
+       "type": "easy",
+       "sport": "run",
+       "kind": "run",
+       "status": "ahead",
+       "workout_id": 880000009,
+       "schedule_id": 770000009,
+       "planned_km": 8
+      }
+     ],
+     "done": 0,
+     "missed": 0,
+     "planned": 1,
+     "current": false,
+     "planned_km": 8,
+     "run_km": 0
+    }
+   ]
+  },
+  "get_activities": {
+   "count": 3,
+   "activities": [
+    {
+     "activity_id": 910000002,
+     "name": "Easy run 8 km",
+     "type": "running",
+     "start_local": "2026-11-10 07:30:00",
+     "distance_km": 8.0,
+     "duration": "43m 36s",
+     "pace_per_km": "5:27 /km",
+     "heart_rate": {
+      "average_bpm": 138,
+      "max_bpm": 150
+     }
+    },
+    {
+     "activity_id": 910000023,
+     "name": "Easy run 8 km",
+     "type": "running",
+     "start_local": "2026-11-08 07:41:00",
+     "distance_km": 8.0,
+     "duration": "43m 28s",
+     "pace_per_km": "5:26 /km",
+     "heart_rate": {
+      "average_bpm": 144,
+      "max_bpm": 156
+     }
+    },
+    {
+     "activity_id": 910000024,
+     "name": "Long run 12 km",
+     "type": "running",
+     "start_local": "2026-11-06 08:20:00",
+     "distance_km": 12.0,
+     "duration": "1h 09m 00s",
+     "pace_per_km": "5:45 /km",
+     "heart_rate": {
+      "average_bpm": 145,
+      "max_bpm": 157
+     }
+    }
+   ]
+  },
+  "get_readiness": {
+   "date": "2026-11-10",
+   "readiness": {
+    "score": 78.0,
+    "level": "High",
+    "message": "READY",
+    "recovery_time_hours": 10.0,
+    "factors": {
+     "sleep": "Good"
+    }
+   },
+   "training_status": {
+    "status": "Maintaining",
+    "acute_chronic_ratio": 1.05,
+    "ratio_status": "Optimal"
+   },
+   "hrv": {
+    "last_night_ms": 58.0,
+    "weekly_avg_ms": 56.0,
+    "balanced_range_ms": [
+     48.0,
+     64.0
+    ],
+    "status": "Balanced"
+   },
+   "resting_hr": {
+    "today": 47,
+    "seven_day_avg": 48
+   },
+   "sleep": {
+    "score": 80,
+    "total": "7h 24m 00s",
+    "overnight_hrv_ms": 58.0
+   },
+   "how_to_read": "Readiness is Garmin's own 0-100 call for today. Acute/chronic ratio near 1.0 is steady; above ~1.3 is a spike, below ~0.8 is undertraining. HRV below the balanced range with high stress and short sleep is the classic 'make today easy' pattern. Missing fields mean the watch was not worn overnight or the account's device does not report them."
+  },
+  "get_fitness": {
+   "race_predictions": {
+    "5k": {
+     "time": "19m 40s"
+    },
+    "10k": {
+     "time": "41m 10s"
+    },
+    "half_marathon": {
+     "time": "1h 31m 20s"
+    },
+    "marathon": {
+     "time": "3h 12m 00s"
+    }
+   },
+   "race_predictions_as_of": "2026-11-27",
+   "lactate_threshold": {
+    "heart_rate_bpm": 168,
+    "pace_per_km": "4:05 /km"
+   },
+   "vo2max": 54.0,
+   "zones": {
+    "heart_rate": {
+     "max_hr": 188,
+     "resting_hr": 48,
+     "zones": [
+      {
+       "zone": 1,
+       "bpm": [
+        95,
+        130
+       ]
+      },
+      {
+       "zone": 2,
+       "bpm": [
+        131,
+        150
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "get_activity_details": {
+   "activity_id": 910000002,
+   "summary": {
+    "activity_id": 910000002,
+    "name": "Easy run 8 km",
+    "type": "running",
+    "start_local": "2026-11-10 07:30:00",
+    "location": "Riverside",
+    "distance_km": 8.0,
+    "duration": "43m 36s",
+    "duration_seconds": 2616.0,
+    "moving_time": "43m 36s",
+    "pace_per_km": "5:27 /km",
+    "pace_per_mile": "8:46 /mi",
+    "avg_speed_kmh": 11.01,
+    "heart_rate": {
+     "average_bpm": 138.0,
+     "max_bpm": 146.0
+    },
+    "calories": 496.0,
+    "elevation_gain_m": 56.0,
+    "avg_cadence_spm": 172.0,
+    "training_effect": {
+     "aerobic": 3.1,
+     "anaerobic": 1.2
+    },
+    "vo2max": 54.0
+   },
+   "weather": {
+    "conditions": "Overcast",
+    "temperature_c": 9.0,
+    "feels_like_c": 8.0,
+    "dew_point_c": 6.0,
+    "humidity_pct": 80.0,
+    "wind_kmh": 9,
+    "gusts_kmh": 14,
+    "wind_from": "SW",
+    "station": "Riverside station"
+   },
+   "shoes": {
+    "name": "Daily trainer",
+    "total_km": 412
+   },
+   "hr_zones": [
+    {
+     "zone": 1,
+     "time": "3m 00s"
+    },
+    {
+     "zone": 2,
+     "time": "28m 00s"
+    },
+    {
+     "zone": 3,
+     "time": "12m 00s"
+    },
+    {
+     "zone": 4,
+     "time": "5m 00s"
+    },
+    {
+     "zone": 5,
+     "time": "1m 00s"
+    }
+   ],
+   "easy_check": {
+    "verdict": "easy",
+    "against": "its 140 bpm cap",
+    "over_share_pct": 0,
+    "from_km": null,
+    "detail": null,
+    "note": "Whether this easy session was run easy, against its own target. When the verdict is too_hard, say so in one plain line after the rest of the answer, with the figure (how much of it ran over and from where), and why it matters in a few words: easy days kept easy leave the legs for the hard ones. Don't lecture, and don't change the plan unless they ask. When it's easy, leave it unsaid unless they ask."
+   },
+   "splits_count": 8,
+   "splits": [
+    {
+     "split": 1,
+     "distance_km": 1.0,
+     "duration": "5m 29s",
+     "pace_per_km": "5:29 /km",
+     "avg_hr": 133.0,
+     "max_hr": 139.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 2,
+     "distance_km": 1.0,
+     "duration": "5m 28s",
+     "pace_per_km": "5:28 /km",
+     "avg_hr": 136.0,
+     "max_hr": 142.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 3,
+     "distance_km": 1.0,
+     "duration": "5m 27s",
+     "pace_per_km": "5:27 /km",
+     "avg_hr": 138.0,
+     "max_hr": 144.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 4,
+     "distance_km": 1.0,
+     "duration": "5m 27s",
+     "pace_per_km": "5:27 /km",
+     "avg_hr": 139.0,
+     "max_hr": 145.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 5,
+     "distance_km": 1.0,
+     "duration": "5m 26s",
+     "pace_per_km": "5:26 /km",
+     "avg_hr": 139.0,
+     "max_hr": 145.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 6,
+     "distance_km": 1.0,
+     "duration": "5m 27s",
+     "pace_per_km": "5:27 /km",
+     "avg_hr": 140.0,
+     "max_hr": 146.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 7,
+     "distance_km": 1.0,
+     "duration": "5m 26s",
+     "pace_per_km": "5:26 /km",
+     "avg_hr": 140.0,
+     "max_hr": 146.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    },
+    {
+     "split": 8,
+     "distance_km": 1.0,
+     "duration": "5m 26s",
+     "pace_per_km": "5:26 /km",
+     "avg_hr": 139.0,
+     "max_hr": 145.0,
+     "elevation_gain_m": 5.0,
+     "avg_cadence_spm": 172.0
+    }
+   ],
+   "inside": {
+    "km_splits": [
+     {
+      "km": 1,
+      "pace": "5:01"
+     },
+     {
+      "km": 2,
+      "pace": "5:02"
+     },
+     {
+      "km": 3,
+      "pace": "5:03"
+     },
+     {
+      "km": 4,
+      "pace": "5:04"
+     },
+     {
+      "km": 5,
+      "pace": "5:05"
+     },
+     {
+      "km": 6,
+      "pace": "5:06"
+     },
+     {
+      "km": 7,
+      "pace": "5:07"
+     },
+     {
+      "km": 8,
+      "pace": "5:08"
+     },
+     {
+      "km": 9,
+      "pace": "5:09"
+     },
+     {
+      "km": 10,
+      "pace": "5:10"
+     },
+     {
+      "km": 11,
+      "pace": "5:11"
+     }
+    ],
+    "laps": [
+     {
+      "lap": 1,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 2,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 3,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 4,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 5,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 6,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 7,
+      "hr_drift_bpm": 0
+     },
+     {
+      "lap": 8,
+      "hr_drift_bpm": 0
+     }
+    ]
+   },
+   "terrain": {
+    "ascent_m": 56,
+    "profile": "rolling"
+   },
+   "same_route": {
+    "runs": 6,
+    "note": "Run on this route six times this year"
+   },
+   "card": {
+    "type": "run",
+    "planned": "Easy run 8 km",
+    "week": "Week 3 of 16",
+    "verdict": "An easy run, kept easy against its heart rate cap.",
+    "app_url": "https://example.invalid/app/#/run/910000002"
+   },
+   "share_image": "https://example.invalid/share/910000002.png",
+   "strava_caption": "Easy run 8 km, from Daash"
+  },
+  "get_workout": {
+   "880000200": {
+    "workout_id": 880000200,
+    "name": "Easy run 8 km · WT",
+    "sport": "running",
+    "estimated_duration": "44m 00s",
+    "estimated_distance_km": 8.0,
+    "main_target": "up to 140 bpm",
+    "steps": [
+     {
+      "kind": "interval",
+      "label": "Run",
+      "amount": "8 km",
+      "target": "up to 140 bpm"
+     }
+    ]
+   }
+  },
+  "splits": {}
+ },
+ "expect": {
+  "parts": [
+   "run",
+   "planned",
+   "actual",
+   "goal",
+   "phase",
+   "next",
+   "similar",
+   "readiness"
+  ],
+  "contains": [
+   "Winter 10k",
+   "target 42:00",
+   "96 days to go",
+   "Base phase",
+   "week 3 of 16",
+   "up to 140 bpm",
+   "easy check",
+   "matched their average",
+   "Strides 6 km"
+  ],
+  "absent": [
+   "activity_id",
+   "workout_id",
+   "schedule_id",
+   "http",
+   "\"weeks\"",
+   "\"splits\"",
+   "\"inside\""
+  ],
+  "similar_count": 3,
+  "max_chars": 4500,
+  "verdict_hint": "Solid and steady: aerobic base building, same pace as the last easy runs for fewer beats. Protect it; keep easy easy."
+ }
+}

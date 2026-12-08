@@ -1,0 +1,532 @@
+// Progress, worked out in one pure function from what the app already has (the plan payload, its
+// plan object, the runs list) plus the optional `progress` extras a server may send with the plan.
+// Every number shown is one of those numbers or computed from them here; the words around them are
+// the app's. A section whose data is absent is left out (or says "Not enough data yet"); nothing is
+// ever made up. The extras are typed and optional: today's server sends none of them, sample data
+// sends synthetic ones (progress.fixture.json).
+import { addDays, dayDate, finishTime, mmss, parseDate, shortDate } from '../../domain/format';
+import { distance, unitWord } from '../../domain/units';
+import { mondayOf } from '../../data/today';
+import { stripSegments, type StripSegment } from '../plan/blockModel';
+import { trimWeek, type LoadWeek, type PlanVM } from '../plan/model';
+import { phaseOfWeek, planModel, planSourceOf, weekLabel, type PlanModel } from '../plan/planModel';
+import { distanceWords, predictedText, raceKmOf, targetText } from '../plan/summary';
+
+export { distanceWords, raceKmOf };
+import { hasDate, lastMondays, weeklyDoneKm, withDates, type DatedRun } from './volume';
+
+// -- the extras (all optional; what a server would send as `progress` on GET /plan) --------------------------------
+
+export type Signal = {
+  /** good: it supports the estimate (a check); warn: it holds it back (a "!"). */
+  tone: 'good' | 'warn';
+  title: string;
+  /** One line under the title ("Half marathon 1:31:40 on 18 Oct → 3:12"). */
+  line: string;
+  /** The longer line shown when the card is open; the short one stays otherwise. */
+  detail?: string | null;
+};
+
+export type RaceEstimate = {
+  seconds: number;
+  lowSeconds: number;
+  highSeconds: number;
+  /** Garmin's own race prediction, in seconds, and what it is based on (a server sentence), when known. */
+  garminSeconds?: number | null;
+  garminNote?: string | null;
+  signals: Signal[];
+  /** What would sharpen it ("Racing the 10 km on Saturday will update this."). */
+  sharpen?: string | null;
+  /** How it is worked out, the card's footnote when open. */
+  footnote?: string | null;
+};
+
+export type BestSession = { paceSeconds: number; title: string; date: string };
+export type Recap = { month: string; text: string };
+export type PacePoint = { date: string; paceSeconds: number };
+export type RepPoint = { date: string; paceSeconds: number; hr: number };
+export type EasyFitness = { hr: number; points: PacePoint[]; /** Share of easy-day time in the easy zone this week, 0 to 100. */ easyShare?: number | null };
+export type QualityKind = { key: string; label: string; points: RepPoint[] };
+export type LongWeek = { n: number; km: number | null; plannedKm: number | null };
+export type DriftRow = { date: string; km: number; bpm: number };
+export type LongFitness = { weeks: LongWeek[]; peak?: { low: number; high: number; from: number; to: number } | null; drift?: DriftRow[] | null };
+export type Fitness = { easy?: EasyFitness | null; quality?: { kinds: QualityKind[] } | null; long?: LongFitness | null };
+export type RecordRow = { title: string; date: string; value: string };
+export type Backfill = { weeks: number; source: string };
+
+export type ProgressExtras = {
+  raceEstimate?: RaceEstimate | null;
+  bestSession?: BestSession | null;
+  recap?: Recap | null;
+  fitness?: Fitness | null;
+  records?: RecordRow[] | null;
+  backfill?: Backfill | null;
+};
+
+/** The plan payload with the extras a server may add (additive; absent today). */
+export type PlanWithProgress = PlanVM & { progress?: ProgressExtras | null };
+
+// -- the view model -------------------------------------------------------------------------------------------------
+
+/** One snapshot tile. value, of and unit are in km; where one is a distance or a pace, the figure it comes from rides
+ *  along (km, ofKm, paceKm: km, or seconds per km) so the view can draw it in the runner's unit. */
+export type Tile = { key: string; label: string; value: string; unit?: string; of?: string; sub: string | null; spoken: string;
+  km?: number; ofKm?: number; paceKm?: number };
+
+export type EstimateVM = {
+  kind: 'estimate';
+  headline: string;
+  value: string;
+  range: string;
+  forLine: string;
+  status: { tone: 'good' | 'warn' | 'muted'; word: string };
+  bar: { low: number; high: number; now: number; goal: number | null };
+  gap: string;
+  garmin: string | null;
+  signals: Signal[];
+  sharpen: string | null;
+  footnote: string | null;
+};
+
+/**
+ * Until Daash's own race model exists (the owner defines it; see OPEN_QUESTIONS 28): Garmin's prediction, labelled "Garmin's
+ * estimate", with the server's reason when it is out of date ("no race since Sep"), and no range and no signals.
+ */
+export type GarminEstimateVM = {
+  kind: 'garmin'; value: string; target: string | null; note: string | null;
+  /** The goal race's distance in words ("Marathon", "Half marathon", "10 km"), so the times say which race they are for; null when not known. */
+  distance: string | null;
+};
+
+export type VolumeWeek = {
+  start: string; done: number; planned: number | null; current: boolean; up: boolean;
+  /** 80% of the week's planned km (the consistency target, drawn as a dashed mark); null for a week with no plan. */
+  target: number | null;
+};
+export type VolumeVM = {
+  headline: string;
+  weeks: VolumeWeek[];
+  average: number;
+  changes: string | null;
+  /** The load warning and its "Trim week N" (from the plan's trends), when the runner changed a week over its band. */
+  warning: string | null;
+  trim: string | null;
+  /** "6 of 8 finished weeks reached 80% of their planned km." Null with no finished week that had a plan. */
+  consistency: string | null;
+};
+
+/** The plan's phases as a strip (Block's, with initials where a name does not fit) and where this week sits in it. */
+export type PlanStripVM = {
+  weeks: number;
+  current: number;
+  segments: StripSegment[];
+  /** "Week 5 of 25 · Base". */
+  title: string;
+  /** "Endurance starts Mon 4 Jan." when the next phase is known; null otherwise. */
+  next: string | null;
+  spoken: string;
+};
+
+export type LoadVM = { weeks: LoadWeek[]; headline: string; spoken: string };
+
+export type ProgressVM = {
+  label: string | null;
+  sync: string | null;
+  raceLabel: string;
+  estimate: EstimateVM | GarminEstimateVM | null;
+  tiles: Tile[];
+  recap: Recap | null;
+  fitness: Fitness | null;
+  volume: VolumeVM | null;
+  /** The plan's phase strip; null with no plan or a plan with no weeks. */
+  plan: PlanStripVM | null;
+  /** Weekly training load against each week's band (the plan payload's trends.load); null when no week has a band. */
+  load: LoadVM | null;
+  records: RecordRow[];
+  empty: boolean;
+};
+
+export const EMPTY_WORDS = 'Progress appears after your first synced runs.';
+export const NOT_ENOUGH = 'Not enough data yet';
+
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const monthOf = (iso: string): string => MONTHS_LONG[parseDate(iso).m - 1];
+export const km1 = (n: number): string => (Math.round(n * 10) / 10).toFixed(Number.isInteger(Math.round(n * 10) / 10) ? 0 : 1);
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const pct = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(Math.round(n))}%`;
+/** A pace a runner reads: "3:41 /km". */
+export const paceText = (s: number): string => `${mmss(s)} /km`;
+
+/** The race in short: its name and day ("London Marathon 25 Apr"). */
+function raceWords(m: PlanModel | null, name: string | null): string | null {
+  if (!name) return null;
+  return m?.raceDate ? `${name} ${shortDate(m.raceDate)}` : name;
+}
+
+export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly DatedRun[]; today: string }): ProgressVM {
+  const { plan, today } = i;
+  // A run with no ISO date from the server has its day read from its printed "when" (an older server), never guessed.
+  const runs = withDates(i.runs, today);
+  const summary = plan?.plan ?? null;
+  const extras = plan?.progress ?? null;
+  const m = summary ? planModel(summary, today) : null;
+  const race = raceWords(m, summary?.name ?? null);
+  const before = m?.state === 'before';
+  const startDay = m?.start ? dayDate(m.start) : null;
+
+  const label = m && m.state === 'during' && m.currentWeek > 0
+    ? [`Week ${m.currentWeek} of ${m.weeks}`, race].filter(Boolean).join(' · ')
+    : before && startDay ? [`Plan starts ${startDay}`, race].filter(Boolean).join(' · ') : null;
+  const sync = extras?.backfill ? `Imported ${plural(extras.backfill.weeks, 'week')} of runs from ${extras.backfill.source}.` : null;
+  const raceLabel = ['Race estimate', summary?.name && m?.raceDate ? `${summary.name}, ${shortDate(m.raceDate)}` : summary?.name ?? null].filter(Boolean).join(' · ');
+
+  const vm: ProgressVM = {
+    label, sync, raceLabel,
+    estimate: estimateOf(plan, m, extras, before),
+    tiles: tilesOf(plan, m, runs, today, extras, before, startDay),
+    recap: extras?.recap ?? null,
+    fitness: fitnessOf(extras?.fitness, ranThisWeek(runs, today)),
+    volume: volumeOf(plan, m, runs, today, before),
+    plan: m ? stripOf(m) : null,
+    load: loadOf(plan),
+    records: extras?.records ?? [],
+    empty: false,
+  };
+  vm.empty = !vm.estimate && !vm.tiles.length && !vm.fitness && !vm.volume && !vm.load && !vm.records.length;
+  return vm;
+}
+
+// -- race estimate --------------------------------------------------------------------------------------------------
+
+function estimateOf(plan: PlanWithProgress | null, m: PlanModel | null, extras: ProgressExtras | null, before: boolean): EstimateVM | GarminEstimateVM | null {
+  const summary = plan?.plan ?? null;
+  const e = extras?.raceEstimate;
+  const goal = summary?.targetSeconds ?? null;
+  if (e && e.lowSeconds <= e.seconds && e.seconds <= e.highSeconds) {
+    const value = finishTime(e.seconds);
+    const goalText = goal != null ? finishTime(goal) : null;
+    const minutes = goal != null ? Math.round(Math.abs(e.seconds - goal) / 60) : null;
+    const inside = goal != null && goal >= e.lowSeconds && goal <= e.highSeconds;
+    let headline: string;
+    let status: EstimateVM['status'];
+    if (before && extras?.backfill) {
+      headline = `Your first estimate is ${value}, from ${plural(extras.backfill.weeks, 'week')} of runs imported from ${extras.backfill.source}.`;
+      status = { tone: 'muted', word: 'First estimate, from imported runs' };
+    } else if (goal == null || minutes == null) {
+      headline = `Your estimate is ${value}.`;
+      status = { tone: 'muted', word: 'No goal time set' };
+    } else if (e.seconds <= goal) {
+      headline = minutes === 0 ? `On track: your estimate is your ${goalText} goal.` : `On track: your estimate is ${plural(minutes, 'minute')} inside your ${goalText} goal.`;
+      status = { tone: 'good', word: `Goal ${goalText} is ${inside ? 'inside' : 'slower than'} the range` };
+    } else if (inside) {
+      headline = `On track: your estimate is ${plural(minutes, 'minute')} off your ${goalText} goal, and inside its range.`;
+      status = { tone: 'good', word: `Goal ${goalText} is inside the range` };
+    } else {
+      headline = `Your estimate is ${plural(minutes, 'minute')} off your ${goalText} goal, outside its range.`;
+      status = { tone: 'warn', word: `Goal ${goalText} is quicker than the range` };
+    }
+    const weeksLeft = m?.raceWeek != null ? (before ? m.raceWeek - 1 : m.raceWeek - m.currentWeek) : null;
+    const gapWords = goal != null && minutes != null
+      ? (e.seconds > goal ? `${minutes} min to your ${goalText} goal` : `${minutes} min inside your ${goalText} goal`) : null;
+    const weeksWords = weeksLeft != null && weeksLeft >= 0 ? `${plural(weeksLeft, 'week')} ${before ? 'from plan start' : 'to go'}` : null;
+    const gap = [[gapWords, weeksWords].filter(Boolean).join(' · '), 'Shaded: the likely range.'].filter(Boolean).join('. ');
+    const garmin = e.garminSeconds != null ? `Garmin says ${finishTime(e.garminSeconds)}${e.garminNote ? `, ${e.garminNote}` : ''}.` : null;
+    return {
+      kind: 'estimate', headline, value,
+      range: `(${finishTime(e.lowSeconds)}–${finishTime(e.highSeconds)})`,
+      forLine: summary?.name ? `for ${summary.name}${m?.raceDate ? `, ${shortDate(m.raceDate)}` : ''}` : '',
+      status, bar: { low: e.lowSeconds, high: e.highSeconds, now: e.seconds, goal },
+      gap, garmin, signals: e.signals ?? [], sharpen: e.sharpen ?? null, footnote: e.footnote ?? null,
+    };
+  }
+  // No estimate from Daash's model (today's server sends none): Garmin's own prediction, when the app has it. That is the
+  // typed optional `garminPrediction`, or a Garmin-led plan's predicted time (the server reads it from Garmin's race
+  // predictor). A plan Daash made predicts from the runner's own race, which is not Garmin's: then nothing is shown.
+  if (!summary) return null;
+  const km = raceKmOf(summary);
+  // A time that cannot be a finish time for the goal race's distance (a half's time for a marathon, from an older server
+  // that read the wrong race) is left out rather than shown under the marathon's name.
+  const fits = (secs: number | null) => secs == null || km == null || plausibleFinish(secs, km);
+  const predictedSecs = summary.garminPrediction ? secondsOf(summary.garminPrediction) : summary.predictedSeconds;
+  const garmin = summary.garminPrediction ?? (planSourceOf(summary) === 'garmin' ? predictedText(summary) : null);
+  if (!garmin || !fits(predictedSecs)) return null;
+  const target = fits(summary.targetSeconds) ? targetText(summary) : null;
+  return { kind: 'garmin', value: garmin, target, note: summary.garminNote?.trim() || null, distance: km != null ? distanceWords(km) : null };
+}
+
+// -- the goal race's distance ---------------------------------------------------------------------------------------
+
+/** Quicker than 2:50 /km for the whole race is not a finish time (faster than any world record): it is another race's time. */
+export const plausibleFinish = (seconds: number, km: number): boolean => seconds / km >= 170;
+
+/** "3:21" or "3:21:10" (hours first for these race times), "42:30" under an hour, as seconds; null when it does not read. */
+function secondsOf(t: string): number | null {
+  const p = t.trim().split(':').map(Number);
+  if (p.some((x) => !Number.isFinite(x))) return null;
+  if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
+  if (p.length === 2) return p[0] < 10 ? p[0] * 3600 + p[1] * 60 : p[0] * 60 + p[1];
+  return null;
+}
+
+// -- the plan strip and the training load ---------------------------------------------------------------------------
+
+function stripOf(m: PlanModel): PlanStripVM | null {
+  const segments = stripSegments(m);
+  if (!segments.length || m.weeks < 1) return null;
+  const now = m.currentWeek > 0 ? phaseOfWeek(m, m.currentWeek) : null;
+  const after = now ? m.phases.find((p) => p.from === now.to + 1) ?? null : m.state === 'before' ? m.phases[0] ?? null : null;
+  const title = m.currentWeek > 0 ? weekLabel(m, m.currentWeek) : m.state === 'before' && m.start ? `Plan starts ${dayDate(m.start)}` : 'Plan finished';
+  const next = after && after.starts ? `${after.name} starts ${dayDate(after.starts)}.` : null;
+  const spoken = [`${title.replace(/ · /g, ', ')}.`, `Phases: ${segments.map((s) => `${s.spokenName} ${s.from === s.to ? `week ${s.from}` : `weeks ${s.from} to ${s.to}`}`).join(', ')}.`, next].filter(Boolean).join(' ');
+  return { weeks: m.weeks, current: m.currentWeek, segments, title, next, spoken };
+}
+
+function loadOf(plan: PlanWithProgress | null): LoadVM | null {
+  const weeks = (plan?.trends?.load?.weeks ?? []).filter((w) => w && typeof w.load === 'number');
+  if (!weeks.some((w) => w.low != null && w.high != null)) return null;
+  const done = weeks.filter((w) => w.state === 'done' && w.low != null && w.high != null);
+  const inside = done.filter((w) => w.load >= (w.low as number) && w.load <= (w.high as number)).length;
+  const over = done.filter((w) => w.load > (w.high as number)).length;
+  const headline = done.length
+    ? `${inside === done.length ? (done.length === 1 ? 'Last week' : `All ${done.length} finished weeks`) : `${inside} of ${plural(done.length, 'finished week')}`} sat inside ${done.length === 1 ? 'its' : 'their'} load band${over ? `, ${over} above it` : ''}.`
+    : 'Your weekly load against each week’s band, from what is planned.';
+  const spoken = `Weekly training load: ${weeks.map((w) => `${shortDate(w.starts)} ${Math.round(w.load)}${w.low != null && w.high != null ? `, band ${Math.round(w.low)} to ${Math.round(w.high)}` : ''}${w.state === 'planned' ? ' planned' : w.state === 'current' ? ' this week' : ''}`).join('; ')}.`;
+  return { weeks, headline, spoken };
+}
+
+/** The race estimate in words for a screen reader's reading of the goal bar. */
+export function goalBarSpoken(e: EstimateVM): string {
+  const b = e.bar;
+  return `Estimate ${finishTime(b.now)}, likely range ${finishTime(b.low)} to ${finishTime(b.high)}`
+    + (b.goal != null ? `, goal ${finishTime(b.goal)}.` : '.');
+}
+
+// -- snapshot -------------------------------------------------------------------------------------------------------
+
+function tilesOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: readonly DatedRun[], today: string,
+  extras: ProgressExtras | null, before: boolean, startDay: string | null): Tile[] {
+  const tiles: Tile[] = [];
+  const thisMonday = mondayOf(today);
+  const week = plan?.weeks.find((w) => w.start === (plan.currentWeek || thisMonday));
+  const dated = runs.filter(hasDate);
+  if (m?.state === 'during' && week) {
+    const sessions = week.days.flatMap((d) => d.sessions).filter((s) => s.type !== 'rest');
+    // One "this week" figure on the screen: the km actually run, from the dated runs (the same sum as the Weekly
+    // volume chart's this-week bar); the plan's done sessions' distances only when no run carries a date.
+    const ran = weeklyDoneKm(runs, [thisMonday], today);
+    const doneKm = ran ? ran[0] : sessions.filter((s) => s.done).reduce((a, s) => a + (s.distanceKm ?? 0), 0);
+    const planned = m.weekList[m.currentWeek - 1]?.km ?? null;
+    if (planned != null) {
+      tiles.push({ key: 'week', label: 'This week', value: km1(doneKm), of: `of ${km1(planned)}`, unit: 'km', km: doneKm, ofKm: planned, sub: 'done of planned',
+        spoken: `This week, ${km1(doneKm)} of ${km1(planned)} kilometres done of planned` });
+    }
+    if (sessions.length) {
+      const done = sessions.filter((s) => s.done).length;
+      tiles.push({ key: 'sessions', label: 'Sessions', value: String(done), of: `of ${sessions.length}`, sub: 'done of planned',
+        spoken: `Sessions, ${done} of ${sessions.length} done of planned` });
+    }
+  } else if (dated.length) {
+    const mine = dated.filter((r) => mondayOf(r.date) === thisMonday && r.date <= today);
+    const kmNow = mine.reduce((a, r) => a + r.totalKm, 0);
+    const sub = before && startDay ? `from Garmin · plan starts ${startDay}` : 'from Garmin';
+    tiles.push({ key: 'week', label: 'This week', value: km1(kmNow), unit: 'km', km: kmNow, sub, spoken: `This week, ${km1(kmNow)} kilometres, ${sub.replace(' · ', ', ')}` });
+    tiles.push({ key: 'sessions', label: 'Runs this week', value: String(mine.length), sub: m ? null : 'no plan yet',
+      spoken: `Runs this week, ${mine.length}` });
+  }
+  // Longest run: inside the block when the runs carry dates and the block has begun, else the list's 12 weeks.
+  const inBlock = m?.state === 'during' && m.start && dated.length === runs.length ? dated.filter((r) => r.date >= m.start!) : null;
+  const pool = inBlock && inBlock.length ? inBlock : runs;
+  if (pool.length) {
+    const longest = pool.reduce((a, r) => (r.totalKm > a.totalKm ? r : a));
+    const when = hasDate(longest) ? shortDate(longest.date) : null;
+    const label = inBlock && inBlock.length ? 'Longest run this block' : 'Longest run';
+    const sub = inBlock && inBlock.length ? when : ['last 12 weeks', when].filter(Boolean).join(' · ');
+    tiles.push({ key: 'longest', label, value: km1(longest.totalKm), unit: 'km', km: longest.totalKm, sub, spoken: `${label}, ${km1(longest.totalKm)} kilometres${when ? `, ${when}` : ''}` });
+  }
+  const best = extras?.bestSession;
+  if (best) {
+    const sub = `${best.title} · ${shortDate(best.date)}`;
+    tiles.push({ key: 'best', label: 'Best session this month', value: mmss(best.paceSeconds), unit: '/km', paceKm: best.paceSeconds, sub,
+      spoken: `Best session this month, ${mmss(best.paceSeconds)} per kilometre, ${sub.replace(' · ', ', ')}` });
+  }
+  return tiles;
+}
+
+// -- fitness --------------------------------------------------------------------------------------------------------
+
+export type FitnessTab = 'easy' | 'quality' | 'long';
+export const FITNESS_TABS: { key: FitnessTab; label: string }[] = [
+  { key: 'easy', label: 'Easy' }, { key: 'quality', label: 'Quality' }, { key: 'long', label: 'Long runs' },
+];
+
+/** Whether a run is dated in the week of `today` so far: null when the runs carry no dates (it cannot be told). */
+function ranThisWeek(runs: readonly DatedRun[], today: string): boolean | null {
+  if (!weeklyDoneKm(runs, [mondayOf(today)], today)) return null;
+  return runs.some((r) => hasDate(r) && r.date >= mondayOf(today) && r.date <= today);
+}
+
+/** `ran`: whether this week has a run yet. With none, a share of this week's easy-day time cannot exist, so it is left out. */
+function fitnessOf(f: Fitness | null | undefined, ran: boolean | null = null): Fitness | null {
+  if (!f) return null;
+  const easy = f.easy && f.easy.points.length >= 2 ? (ran === false ? { ...f.easy, easyShare: null } : f.easy) : null;
+  const kinds = (f.quality?.kinds ?? []).filter((k) => k.points.length >= 2);
+  const long = f.long && f.long.weeks.length ? f.long : null;
+  if (!easy && !kinds.length && !long) return null;
+  return { easy, quality: kinds.length ? { kinds } : null, long };
+}
+
+export const fitnessTabs = (f: Fitness): FitnessTab[] => FITNESS_TABS.map((t) => t.key).filter((k) => !!f[k]);
+
+const change = (s: number) => Math.abs(Math.round(s));
+
+/** "Easy pace at 142 bpm is 11 s/km quicker than in September." */
+export function easyHeadline(e: EasyFitness, first = false): string {
+  const a = e.points[0], b = e.points[e.points.length - 1];
+  const d = a.paceSeconds - b.paceSeconds;
+  const way = d >= 0 ? 'quicker' : 'slower';
+  if (first) return `In the ${plural(e.points.length, 'week')} imported, easy pace at ${e.hr} bpm got ${change(d)} s/km ${way}.`;
+  return d === 0 ? `Easy pace at ${e.hr} bpm is the same as in ${monthOf(a.date)}.` : `Easy pace at ${e.hr} bpm is ${change(d)} s/km ${way} than in ${monthOf(a.date)}.`;
+}
+
+export function easySpoken(e: EasyFitness): string {
+  return `Easy pace at ${e.hr} beats per minute, week by week: ${e.points.map((p) => `${shortDate(p.date)} ${mmss(p.paceSeconds)}`).join(', ')}.`;
+}
+
+/** The easy-days share's target (the owner's answer, 3 Dec): drawn as a dashed line, never a colour. */
+export const EASY_SHARE_TARGET = 80;
+
+/** "Easy days actually easy: 84% of easy-day time this week, 80% target." */
+export function easyShareSpoken(share: number): string {
+  return `Easy days actually easy: ${Math.round(share)}% of easy-day time this week, ${EASY_SHARE_TARGET}% target.`;
+}
+
+/** "Threshold reps got 4 s/km quicker since October while heart rate fell 3 bpm." */
+export function qualityHeadline(k: QualityKind): string {
+  const a = k.points[0], b = k.points[k.points.length - 1];
+  const d = a.paceSeconds - b.paceSeconds, h = b.hr - a.hr;
+  const pace = d === 0 ? 'held the same pace' : `got ${change(d)} s/km ${d > 0 ? 'quicker' : 'slower'}`;
+  const hr = h === 0 ? 'heart rate held' : `heart rate ${h < 0 ? 'fell' : 'rose'} ${Math.abs(h)} bpm`;
+  return `${k.label} reps ${pace} since ${monthOf(a.date)} while ${hr}.`;
+}
+
+export function qualitySpoken(k: QualityKind): string {
+  return `${k.label} reps, pace and heart rate: ${k.points.map((p) => `${shortDate(p.date)} ${mmss(p.paceSeconds)} at ${p.hr}`).join(', ')}.`;
+}
+
+const range = (a: number, b: number, unit = '') => (a === b ? `${a}${unit}` : `${a} to ${b}${unit}`);
+/** The peak long run's distance in words: "30 to 33 km", or "33 km". */
+export const peakKmWords = (p: { low: number; high: number }): string => range(p.low, p.high, ' km');
+
+/** "Long runs are on plan: 18.4 km so far, building to 30 to 33 km in weeks 17 to 19." */
+export function longHeadline(l: LongFitness): string {
+  const done = l.weeks.filter((w) => w.km != null);
+  const last = done[done.length - 1];
+  const longest = done.reduce((a, w) => Math.max(a, w.km ?? 0), 0);
+  const onPlan = last && last.plannedKm != null ? (last.km ?? 0) >= last.plannedKm * 0.9 : null;
+  const head = onPlan ? 'Long runs are on plan: ' : 'Long runs: ';
+  const peak = l.peak ? `, building to ${range(l.peak.low, l.peak.high, ' km')} in ${l.peak.from === l.peak.to ? 'week' : 'weeks'} ${range(l.peak.from, l.peak.to)}` : '';
+  return `${head}${km1(longest)} km so far${peak}.`;
+}
+
+export function longSpoken(l: LongFitness): string {
+  const u = (n: number) => km1(distance(n));  // bare figures: in the runner's unit, with the unit said in words
+  const rows = l.weeks.map((w) => `week ${w.n} ${w.km != null ? `${u(w.km)} run` : ''}${w.plannedKm != null ? `${w.km != null ? ', ' : ''}${u(w.plannedKm)} planned` : ''}`.trim());
+  return `Longest run each week against the plan: ${rows.join('; ')}.` + (l.peak ? ` Peak ${range(Math.round(distance(l.peak.low)), Math.round(distance(l.peak.high)))} ${unitWord() === 'km' ? 'kilometres' : 'miles'} in ${l.peak.from === l.peak.to ? 'week' : 'weeks'} ${range(l.peak.from, l.peak.to)}.` : '');
+}
+
+/** "Cardiac drift: +4 bpm on the last long run, falling from +7." (rows newest first) */
+export function driftLine(rows: DriftRow[]): string | null {
+  if (!rows.length) return null;
+  const sign = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n)}`;
+  const [now, ...older] = rows;
+  const first = older[older.length - 1];
+  const trend = first ? `, ${first.bpm > now.bpm ? 'falling' : first.bpm < now.bpm ? 'rising' : 'level'} from ${sign(first.bpm)}` : '';
+  return `Cardiac drift: ${sign(now.bpm)} bpm on the last long run${trend}.`;
+}
+
+// -- weekly volume --------------------------------------------------------------------------------------------------
+
+export const VOLUME_WEEKS = 12;
+
+function volumeOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: readonly DatedRun[], today: string, before: boolean): VolumeVM | null {
+  const mondays = lastMondays(today, VOLUME_WEEKS);
+  const done = weeklyDoneKm(runs, mondays, today);
+  if (!done) return null;
+  // First connect: never a blank chart. Weeks before the first run are dropped (a backfill shorter than 12 weeks shows what it has).
+  const firstRun = runs.filter(hasDate).reduce<string | null>((a, r) => (!a || r.date < a ? r.date : a), null);
+  if (!firstRun) return null;
+  const from = Math.max(0, mondays.findIndex((d) => d >= mondayOf(firstRun)));
+  const plannedAt = (monday: string): number | null => m?.weekList.find((w) => w.start === monday)?.km ?? null;
+  const weeks: VolumeWeek[] = mondays.slice(from).map((start, i) => ({
+    start, done: done[from + i], planned: plannedAt(start), current: start === mondayOf(today), up: false, target: null,
+  }));
+  for (const w of weeks) w.target = w.planned != null && w.planned > 0 ? Math.round(w.planned * CONSISTENCY * 10) / 10 : null;
+  // ↑: a finished week more than 10% up on the week before it; this week by its plan when it has one.
+  const size = (w: VolumeWeek) => (w.current ? w.planned ?? null : w.done);
+  weeks.forEach((w, i) => {
+    const prev = weeks[i - 1];
+    const now = size(w);
+    if (prev && now != null && prev.done > 0 && now > prev.done * 1.1) w.up = true;
+  });
+  const finished = weeks.filter((w) => !w.current);
+  const average = finished.length ? Math.round(finished.reduce((a, w) => a + w.done, 0) / finished.length) : Math.round(weeks[0].done);
+  const cur = weeks.find((w) => w.current) ?? null;
+  const prev = cur ? weeks[weeks.indexOf(cur) - 1] : undefined;
+  let headline: string;
+  if (cur?.planned != null && !before) {
+    const up = prev && prev.done > 0 ? Math.round((cur.planned / prev.done - 1) * 100) : null;
+    const rel = up == null ? '' : up === 0 ? ', the same as last week' : `, ${Math.abs(up)}% ${up > 0 ? 'up on' : 'down on'} last week`;
+    headline = `You average ${average} km a week. This week is planned at ${km1(cur.planned)} km${rel}.`;
+  } else {
+    const ups = finished.filter((w) => w.up);
+    const upWords = ups.length === 0 ? 'No week was more than 10% up on the week before.'
+      : ups.length === 1 ? `One week, ${shortDate(ups[0].start)}, was ${Math.round((ups[0].done / weeks[weeks.indexOf(ups[0]) - 1].done - 1) * 100)}% up on the week before.`
+        : `${ups.length} weeks were more than 10% up on the week before.`;
+    headline = `You averaged ${average} km a week. ${upWords}`;
+  }
+  // Week on week, the last four, then this week against the 4-week average.
+  const recent = weeks.slice(-5);
+  const steps = recent.slice(1).map((w, i) => {
+    const a = recent[i].done, b = size(w);
+    if (!(a > 0) || b == null) return null;
+    const p = (b / a - 1) * 100;
+    return `${pct(p)}${p < -10 ? ' (cutback)' : ''}${w.current ? ' planned' : ''}`;
+  });
+  let changes: string | null = null;
+  if (steps.length && steps.every(Boolean)) {
+    changes = `Last ${plural(steps.length, 'week')}: ${steps.join(', ')}.`;
+    const four = finished.slice(-4);
+    if (cur?.planned != null && four.length === 4 && !before) {
+      const avg4 = Math.round(four.reduce((a, w) => a + w.done, 0) / 4);
+      changes += ` Against your 4-week average of ${avg4} km, this week is ${pct((cur.planned / avg4 - 1) * 100)}.`;
+    }
+  }
+  const load = plan?.trends?.load;
+  const over = load ? trimWeek(load.weeks) : null;
+  const warning = load?.warning && (over || !load.weeks.some((w) => w.over)) ? load.warning : null;
+  const planned = finished.filter((w) => w.target != null);
+  const hit = planned.filter((w) => w.done >= (w.target as number)).length;
+  const consistency = planned.length ? `${hit} of ${plural(planned.length, 'finished week')} reached ${Math.round(CONSISTENCY * 100)}% of ${planned.length === 1 ? 'its' : 'their'} planned km.` : null;
+  return { headline, weeks, average, changes, warning, trim: warning ? over?.trim ?? null : null, consistency };
+}
+
+/** A week counts as consistent at this share of its planned km (the dashed "80% target" mark). */
+export const CONSISTENCY = 0.8;
+
+export function volumeSpoken(v: VolumeVM): string {
+  const u = (n: number) => km1(distance(n));  // bare figures: in the runner's unit, with the unit said in words
+  const rows = v.weeks.map((w) => `${shortDate(w.start)} ${u(w.done)}${w.current ? ' so far' : ''}${w.planned != null ? ` of ${u(w.planned)} planned` : ''}${w.up ? ', more than 10% up' : ''}`);
+  return `Weekly ${unitWord() === 'km' ? 'kilometres' : 'miles'}, ${plural(v.weeks.length, 'week')}: ${rows.join('; ')}. Average ${v.average} km.${v.consistency ? ` ${v.consistency}` : ''}`;
+}
+
+/** The x-axis labels a volume chart writes: the first week, then every fourth, and this week ("14 Sep", "12 Oct", …). */
+export function volumeTicks(weeks: VolumeWeek[]): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < weeks.length; i += 4) out.push(i);
+  const last = weeks.length - 1;
+  if (last > 0 && !out.includes(last)) { if (last - out[out.length - 1] < 2) out.pop(); out.push(last); }
+  return out;
+}
+
+export const weekStartLabel = (iso: string): string => shortDate(iso);
+export const addWeeks = (iso: string, n: number): string => addDays(iso, 7 * n);

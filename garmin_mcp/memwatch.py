@@ -12,6 +12,11 @@ the memory goes:
 - above PROFILE_FROM_MB (600), tracemalloc on, and every 30 minutes the 20
   places that grew most since the last look, logged and sent to PostHog as
   memory_profile (file and line numbers only, nothing about anyone);
+- an email once the data volume is DISK_WARN_PCT (70%) full (DiskWatch, Dec 4: the
+  1 GB volume filled on 4 Dec and every write failed for over an hour, unseen),
+  then every 12 hours while it stays full;
+- an email when the database can't take a write for two minutes running (WriteWatch,
+  Dec 4: /health said ok all through the disk-full outage);
 - at GUARD_MB (1,400) a graceful restart, before the machine runs out
   (server_started then says memory_guard).
 """
@@ -30,6 +35,62 @@ PROFILE_FROM_MB = int(os.environ.get("GARMIN_MCP_PROFILE_FROM_MB", "600"))
 PROFILE_EVERY_S = 30 * 60
 PROFILE_TOP = 20
 PROFILE_FRAMES = 15
+
+
+DISK_WARN_PCT = float(os.environ.get("GARMIN_MCP_DISK_WARN_PCT", "70"))
+DISK_WARN_EVERY_S = 12 * 3600
+
+
+def disk_figures(path: str) -> dict[str, float]:
+    """How full the volume holding the database is: used percent, free and total MB."""
+    import shutil
+    try:
+        usage = shutil.disk_usage(path)
+    except OSError:
+        return {}
+    return {"disk_used_pct": round(usage.used / usage.total * 100, 1) if usage.total else 0.0,
+            "disk_free_mb": round(usage.free / 1048576), "disk_total_mb": round(usage.total / 1048576)}
+
+
+class DiskWatch:
+    """True once when the volume passes the line, then every 12 hours while it stays past it."""
+
+    def __init__(self, warn_pct: float = DISK_WARN_PCT, warn_every: float = DISK_WARN_EVERY_S,
+                 clock: Callable[[], float] = time.time) -> None:
+        self.warn_pct, self.warn_every, self.clock = warn_pct, warn_every, clock
+        self.warned_at: float | None = None
+
+    def should_warn(self, used_pct: float | None, now: float | None = None) -> bool:
+        now = self.clock() if now is None else now
+        if used_pct is None or used_pct < self.warn_pct:
+            self.warned_at = None
+            return False
+        if self.warned_at is None or now - self.warned_at >= self.warn_every:
+            self.warned_at = now
+            return True
+        return False
+
+
+class WriteWatch:
+    """True on the second failed database write in a row (two minutes), then every 2 hours."""
+
+    def __init__(self, warn_every: float = WARN_EVERY_S, clock: Callable[[], float] = time.time) -> None:
+        self.warn_every, self.clock = warn_every, clock
+        self.failed_in_a_row = 0
+        self.warned_at: float | None = None
+
+    def should_warn(self, ok: bool, now: float | None = None) -> bool:
+        now = self.clock() if now is None else now
+        if ok:
+            self.failed_in_a_row, self.warned_at = 0, None
+            return False
+        self.failed_in_a_row += 1
+        if self.failed_in_a_row < 2:
+            return False
+        if self.warned_at is None or now - self.warned_at >= self.warn_every:
+            self.warned_at = now
+            return True
+        return False
 
 
 def _short(path: str) -> str:

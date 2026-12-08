@@ -295,6 +295,68 @@ def test_session_not_found() -> None:
     check("a 404 isn't asked again", calls == [5], calls)
 
 
+def test_session_retry_errors() -> None:
+    """Dec 2: 99 of 115 tool errors in an evening were one person's delete_workout calls, 76 of them
+    'could not reach Garmin' with no way to tell the HTTP status. The library raises one connection
+    error for every status but 404."""
+    from garminconnect import GarminConnectConnectionError
+
+    def make(client):
+        s = session_mod.GarminSession.__new__(session_mod.GarminSession)
+        s.client = lambda: client
+        s._view = lambda c: c
+        return s
+
+    seen: list[str] = []
+
+    class Refuses:
+        def delete_workout(self, wid):
+            seen.append("try")
+            raise GarminConnectConnectionError("API Error 500 - Internal Server Error")
+
+    try:
+        make(Refuses())._call(lambda c: c.delete_workout(1))
+        check("a refusal twice is an error", False)
+    except session_mod.GarminError as exc:
+        text = str(exc)
+        check("a refusal twice says could not reach Garmin, and which HTTP status it was",
+              "Could not reach Garmin Connect" in text and "HTTP 500" in text and "GarminConnectConnectionError" in text, text)
+        check("the category stays garmin_unreachable, and the status reads back as a number",
+              hosted.error_category(text) == "garmin_unreachable" and hosted.error_http_status(text) == 500, text)
+    check("tried twice and no more", seen == ["try", "try"], seen)
+
+    calls = []
+
+    class GoneOnRetry:
+        def delete_workout(self, wid):
+            calls.append(wid)
+            if len(calls) == 1:
+                raise GarminConnectConnectionError("API Error 502")
+            raise GarminConnectNotFoundError("API Error 404")
+
+    try:
+        make(GoneOnRetry())._call(lambda c: c.delete_workout(7))
+        check("a retry that finds nothing is an error", False)
+    except session_mod.GarminNotFound as exc:
+        check("a retry that finds nothing is 'already removed', not 'could not reach Garmin'",
+              "already removed" in str(exc) and "reach" not in str(exc), str(exc))
+    check("the call was tried twice before giving up on it", calls == [7, 7], calls)
+
+    class Hiccup:
+        def __init__(self):
+            self.n = 0
+
+        def read(self):
+            self.n += 1
+            if self.n == 1:
+                raise GarminConnectConnectionError("API Error 503")
+            return {"ok": True}
+
+    check("a hiccup that clears on the retry still answers", make(Hiccup())._call(lambda c: c.read()) == {"ok": True})
+    check("no status in the text means no http_status", hosted.error_http_status("Garmin has nothing with that id (NotFound)") is None
+          and hosted.error_http_status(None) is None and hosted.error_http_status("Could not reach (X, HTTP 99)") is None)
+
+
 def test_create_plan_inputs_and_questions() -> None:
     soon = date.today() + timedelta(days=200)  # past the demo account's running plans
     loose = soon.strftime("%a %-d %b")
@@ -458,6 +520,102 @@ def _wait_for(pred, tries: int = 60):
     return pred()
 
 
+def test_burst_guard() -> None:
+    """Dec 1: one person's 33 get_activity_details in 15 seconds queued behind each other."""
+    SENT.clear()
+    hosted._BURSTS.clear()
+
+    def call(name: str, now: float, who: str = "tok-burst") -> bool:
+        try:
+            hosted._within_burst_guard(who, name, None, "ChatGPT", now=now)
+            return True
+        except hooks.Paused as said:
+            call.said = str(said)
+            return False
+
+    t0 = 5000.0
+    check("burst: twelve run lookups in 30 seconds go through", all(call("get_activity_details", t0 + i) for i in range(12)))
+    check("burst: the thirteenth is held, with a note that says what to do instead",
+          not call("get_activity_details", t0 + 13) and "Answer from the runs already read" in call.said
+          and "13 times in 30 seconds" in call.said, getattr(call, "said", ""))
+    blocked = [e for e in SENT if e.get("event") == "tool_burst_blocked"]
+    check("burst: tool_burst_blocked says the tool, count, limit and client, nothing else of the person",
+          blocked and blocked[-1]["properties"].get("tool") == "get_activity_details"
+          and blocked[-1]["properties"].get("count") == 13 and blocked[-1]["properties"].get("limit") == 12
+          and blocked[-1]["properties"].get("client") == "ChatGPT", str(blocked[-1:])[:300])
+    check("burst: a held call doesn't extend the pause, so it clears once the window has passed",
+          not call("get_activity_details", t0 + 20) and call("get_activity_details", t0 + 31.5))
+    check("burst: another person's lookups are untouched while this one is held",
+          call("get_activity_details", t0 + 14, who="tok-other"))
+    check("burst: other tools aren't limited here", all(call("get_activity_details_x", t0 + i) for i in range(40)))
+    before = hosted._before_tool_for("tok-wired", False, None, "ChatGPT")
+    held = 0
+    for _ in range(14):
+        try:
+            before("get_activity_details")
+        except hooks.Paused:
+            held += 1
+    check("burst: the start hook every call goes through holds the 13th and 14th", held == 2, held)
+    check("burst: a plan card looking again on its own isn't counted",
+          all(_card_refresh_call(call, t0 + 100 + i) for i in range(30)))
+
+
+def test_day_budget() -> None:
+    """Dec 1: eleven 90-day sleep and readiness reads at once, about 2,500 Garmin calls a minute."""
+    SENT.clear()
+    hosted._DAY_BURSTS.clear()
+
+    def read(name: str, args: dict, now: float, who: str = "tok-days") -> bool:
+        token = server.CALL_ARGS.set(args)
+        try:
+            hosted._within_day_budget(who, name, None, "Claude", now=now)
+            return True
+        except hooks.Paused as said:
+            read.said = str(said)
+            return False
+        finally:
+            server.CALL_ARGS.reset(token)
+
+    ninety = {"days": 90}
+    t0 = 8000.0
+    check("days: sleep and readiness over the whole 90 days, both, go through",
+          read("get_sleep_data", ninety, t0) and read("get_readiness", ninety, t0 + 1))
+    check("days: a third 90-day read is still inside the budget of 270", read("get_sleep_data", ninety, t0 + 2))
+    check("days: the fourth is held, with a note that says what to do instead",
+          not read("get_readiness", ninety, t0 + 3) and "answer from the days already read" in read.said
+          and "360 days in 30 seconds" in read.said, getattr(read, "said", ""))
+    blocked = [e for e in SENT if e.get("event") == "tool_burst_blocked"]
+    check("days: tool_burst_blocked says the days asked and the limit",
+          blocked and blocked[-1]["properties"].get("days") == 360 and blocked[-1]["properties"].get("limit") == 270,
+          str(blocked[-1:])[:300])
+    check("days: once the window has passed the reads go through again", read("get_readiness", ninety, t0 + 31.5))
+    check("days: another person is untouched while this one is held", read("get_sleep_data", ninety, t0 + 4, who="tok-else"))
+    check("days: single days cost one each, so a week of them never trips it",
+          all(read("get_sleep_data", {"date": f"-{i}"}, t0 + 100 + i, who="tok-single") for i in range(14)))
+    check("days: a first call over the budget on its own always goes", read("get_sleep_data", {"days": 90}, t0 + 200, who="tok-first"))
+    check("days: other tools aren't counted", all(read("get_daily_summary", ninety, t0 + 300 + i, who="tok-other") for i in range(10)))
+    before = hosted._before_tool_for("tok-days-wired", False, None, "Claude")
+    args_token = server.CALL_ARGS.set(ninety)
+    held = 0
+    try:
+        for _ in range(5):
+            try:
+                before("get_sleep_data")
+            except hooks.Paused:
+                held += 1
+    finally:
+        server.CALL_ARGS.reset(args_token)
+    check("days: the start hook every call goes through holds the fourth and fifth 90-day read", held == 2, held)
+
+
+def _card_refresh_call(call, now: float) -> bool:
+    token = server._CALL_META.set({server.AUTO_REFRESH: "auto"})
+    try:
+        return call("get_activity_details", now, who="tok-refresh")
+    finally:
+        server._CALL_META.reset(token)
+
+
 def test_end_to_end() -> None:
     flagged, other = _person("flagged@example.test"), _person("other@example.test")
     on_ids = {analytics.distinct_id(store.get_user(flagged).email_hash)}
@@ -547,7 +705,7 @@ def test_range_edge_cases() -> None:
 
 
 if __name__ == "__main__":
-    for test in (test_days_between, test_range_equals_per_day, test_args_shape, test_loop_guard,
+    for test in (test_days_between, test_range_equals_per_day, test_args_shape, test_loop_guard, test_burst_guard, test_day_budget, test_session_retry_errors,
                  test_session_not_found, test_remove_plan_twice, test_remove_plan_after_garmin_app_delete,
                  test_unschedule, test_create_plan_inputs_and_questions, test_strength_and_update,
                  test_previous_failures_now_answer, test_create_plan_speed, test_activity_answer_kept,

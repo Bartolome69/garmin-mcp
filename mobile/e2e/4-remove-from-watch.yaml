@@ -1,0 +1,16 @@
+appId: run.daash.app
+---
+- launchApp
+# Past onboarding (5-onboarding.yaml covers it): straight to the tabs.
+- openLink: "daash://today"
+# Today's session (ids are <date>-<type>, dated from the device's day): this week's sessions are on
+# the watch. Run this on a day with a session planned.
+- tapOn: { id: "session-open" }
+- assertVisible: "On your watch.*"
+- tapOn: { id: "button-Remove from watch" }
+- assertVisible: "Remove from your watch?"
+- assertVisible: "It stays in your plan, marked Not on watch. You can send it again any time."
+- tapOn: { id: "button-Remove from watch" }
+- extendedWaitUntil:
+    visible: "Not on your watch"
+    timeout: 15000
