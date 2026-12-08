@@ -141,6 +141,9 @@ def env() -> dict[str, Any]:
         # Replies being written at once, across everyone: past it a send is turned away, not queued.
         "max_turns": max(1, _int("CHAT_MAX_CONCURRENT_TURNS", 24)),
         "context_messages": _int("CHAT_CONTEXT_MESSAGES", 20),
+        # How far back the model reads the conversation (Dec 8): last month's chat about last month's plan
+        # misleads more than it helps. All of it stays in the app; what lasts is in Coach memory.
+        "context_days": _int("CHAT_CONTEXT_DAYS", 7),
         "max_tool_calls": _int("CHAT_MAX_TOOL_CALLS", 8),
         # Per model call, the model's thinking included (Dec 8): at 1,024 a third of replies ran out, often
         # before a word of the answer, and showed only "(cut off)".
@@ -1608,6 +1611,14 @@ def _sent_day(row: Mapping[str, Any]) -> date | None:
         return None
 
 
+def _recent(rows: list[dict[str, Any]], days: int, now: float | None = None) -> list[dict[str, Any]]:
+    """The messages from the last `days` days, for the model to read; 0 or less keeps them all."""
+    if days <= 0:
+        return rows
+    since = (time.time() if now is None else now) - days * 86400
+    return [r for r in rows if int(r.get("created_at") or 0) >= since]
+
+
 def _history(rows: list[dict[str, Any]], limit: int, today: date | None = None) -> list[dict[str, str]]:
     """The last `limit` messages as plain user and assistant text; a proposed change as a short note.
 
@@ -1902,7 +1913,8 @@ class Turn:
         said = self.text
         if self.ask:
             said = f"{said}\n\n{ask_note(self.ask.get('where'), self.ask.get('context') or {}, held=self.held is not None)}"
-        history = _history(earlier, max(0, cfg["context_messages"] - 1), _today()) + [{"role": "user", "text": said}]
+        history = _history(_recent(earlier, cfg["context_days"]), max(0, cfg["context_messages"] - 1), _today()) \
+            + [{"role": "user", "text": said}]
         provider = make_provider(cfg, system, tool_specs(self.user_token), history)
         timeout = httpx.Timeout(cfg["provider_timeout"], connect=10.0)
         widened = False

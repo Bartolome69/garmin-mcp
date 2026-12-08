@@ -428,6 +428,12 @@ def sent_day_checks() -> None:
     check("with no day to compare against, nothing is marked",
           not any(m["text"].startswith("[Sent") for m in chat_pilot._history(rows, 20)))
     check("the prompt says what the mark means", "[Sent Sun 6 Dec]" in chat_pilot.PROMPT and "not today" in chat_pilot.PROMPT)
+    now = at(tue, 9)
+    old = [{"role": "user", "content": "Plan me a 10k block", "created_at": now - 9 * 86400},
+           {"role": "assistant", "content": "Here's a 10k block.", "created_at": now - 9 * 86400}]
+    kept = chat_pilot._recent(old + rows, 7, now)
+    check("the model reads the last 7 days of the conversation, not older", kept == rows and chat_pilot.env()["context_days"] == 7, kept)
+    check("0 days keeps it all", chat_pilot._recent(old + rows, 0, now) == old + rows)
 
 
 def out_of_room_checks(client: TestClient, bart: dict) -> None:

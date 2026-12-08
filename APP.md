@@ -387,7 +387,8 @@ signed-in person (never a self-hosted `local` runner). Code in
 - **Storage**: `chat_threads` and `chat_messages` (store.py, `CHAT_SCHEMA`),
   one active thread a person, text and a change's arguments encrypted like the
   Garmin tokens. Deleted with the account. The model sees the last
-  `CHAT_CONTEXT_MESSAGES` (20) as plain text.
+  `CHAT_CONTEXT_MESSAGES` (20) from the last `CHAT_CONTEXT_DAYS` (7) as plain
+  text, the runner's earlier-day messages starting with the day they were sent.
 - **Guards**: `CHAT_DAILY_MESSAGE_CAP` (30 a day, counted from the stored
   messages; a 429 with a clear message), one reply in flight a person and
   `CHAT_MAX_CONCURRENT_TURNS` (24) across the server (a 429, code `busy`),
