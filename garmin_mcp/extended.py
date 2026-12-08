@@ -13,10 +13,10 @@ from __future__ import annotations
 import json
 import math
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable, Mapping
 
-from . import day_ranges, heart, metrics, recovery
+from . import clock, day_ranges, heart, metrics, recovery
 from .day_ranges import MAX_DAYS
 from .formatting import DateError, drop_empty, duration, first_present, km, parse_date, rounded
 
@@ -308,6 +308,31 @@ def lifestyle_answer(days: list[str], rows: Mapping[str, Mapping[str, Any]]) -> 
 # ------------------------------------------------------------------ devices, gear
 
 
+def _format_sync_time(sync: Any) -> str | None:
+    """Format a Garmin sync timestamp in the user's timezone.
+
+    Garmin returns UTC timestamps like "2026-12-08T03:34:00.0".
+    The app expects local time without offset: "2026-12-08T19:34" (in America/Los_Angeles).
+
+    Uses clock.zone() (the user's phone/Garmin timezone), falling back to UTC.
+    Fixed: BAR-109 follow-up. The About page showed UK time for a US user because
+    this code took str(sync)[:19] without converting to the user's timezone.
+    """
+    if not sync:
+        return None
+    try:
+        # Parse the UTC timestamp from Garmin (may have fractional seconds)
+        utc_str = str(sync).replace("T", " ")[:19]
+        utc_dt = datetime.fromisoformat(utc_str).replace(tzinfo=timezone.utc)
+        # Convert to the user's timezone (or UTC if unknown)
+        user_tz = clock.zone() or timezone.utc
+        local_dt = utc_dt.astimezone(user_tz)
+        # Format as "YYYY-MM-DDTHH:MM" (no offset, app parses this as local time)
+        return local_dt.strftime("%Y-%m-%dT%H:%M")
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
 def _gear_kind(item: Mapping[str, Any]) -> str:
     text = str(item.get("gearTypeName") or item.get("gearTypePk") or "").lower()
     return "shoes" if "shoe" in text else "bike" if "bike" in text else text or "other"
@@ -326,7 +351,7 @@ def device_rows(devices: Any, last_used: Any) -> list[dict[str, Any]]:
             "software": first_present(d, "currentFirmwareVersion", "softwareVersion", "firmwareVersion"),
             "battery_pct": _n(first_present(d, "batteryLevel", "batteryPercentage", "batteryPct")),
             "battery_status": first_present(d, "batteryStatus", "batteryState"),
-            "last_sync": str(sync)[:19] if sync else None,
+            "last_sync": _format_sync_time(sync),
             "last_used": True if last_id and str(d.get("deviceId")) == last_id else None,
         }))
     return [r for r in rows if r]

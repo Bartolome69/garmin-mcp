@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from garmin_mcp import clock, native  # noqa: E402
+from garmin_mcp import clock, extended, native  # noqa: E402
 
 failures: list[str] = []
 
@@ -114,10 +114,100 @@ def test_connections_view_formats_time_in_user_timezone() -> None:
           f"got '{status}'")
 
 
+def test_format_sync_time_uses_user_timezone() -> None:
+    """The extended tools format sync time using the user's timezone."""
+    # A fixed moment from Garmin (UTC): "2026-12-08T03:34:00.0"
+    # In America/Los_Angeles (UTC-8), that's "2026-12-07T19:34"
+    # In Europe/London (UTC+0 in winter), that's "2026-12-08T03:34"
+    
+    # With no user timezone set, _format_sync_time uses UTC.
+    token = clock.use(None)
+    try:
+        formatted = extended._format_sync_time("2026-12-08T03:34:00.0")
+        check("with no user zone, _format_sync_time uses UTC",
+              formatted == "2026-12-08T03:34",
+              f"got {formatted}")
+    finally:
+        clock.reset(token)
+    
+    # In America/Los_Angeles (UTC-8), the moment is "2026-12-07T19:34".
+    token = clock.use(ZoneInfo("America/Los_Angeles"))
+    try:
+        formatted = extended._format_sync_time("2026-12-08T03:34:00.0")
+        check("in America/Los_Angeles, _format_sync_time shows 2026-12-07T19:34",
+              formatted == "2026-12-07T19:34",
+              f"got {formatted}")
+    finally:
+        clock.reset(token)
+    
+    # In Europe/London (UTC+0 in winter), the moment is "2026-12-08T03:34".
+    token = clock.use(ZoneInfo("Europe/London"))
+    try:
+        formatted = extended._format_sync_time("2026-12-08T03:34:00.0")
+        check("in Europe/London, _format_sync_time shows 2026-12-08T03:34",
+              formatted == "2026-12-08T03:34",
+              f"got {formatted}")
+    finally:
+        clock.reset(token)
+    
+    # In Asia/Seoul (UTC+9), the moment is "2026-12-08T12:34".
+    token = clock.use(ZoneInfo("Asia/Seoul"))
+    try:
+        formatted = extended._format_sync_time("2026-12-08T03:34:00.0")
+        check("in Asia/Seoul, _format_sync_time shows 2026-12-08T12:34",
+              formatted == "2026-12-08T12:34",
+              f"got {formatted}")
+    finally:
+        clock.reset(token)
+
+
+def test_format_sync_time_with_null_or_invalid() -> None:
+    """_format_sync_time returns None for missing or invalid timestamps."""
+    check("_format_sync_time with None returns None",
+          extended._format_sync_time(None) is None)
+    check("_format_sync_time with empty string returns None",
+          extended._format_sync_time("") is None)
+    check("_format_sync_time with invalid format returns None",
+          extended._format_sync_time("not a timestamp") is None)
+
+
+def test_device_rows_formats_sync_in_user_timezone() -> None:
+    """device_rows formats last_sync in the user's timezone."""
+    devices = [{
+        "deviceId": 1,
+        "productDisplayName": "Forerunner 955 Solar",
+        "lastSyncTime": "2026-12-08T03:34:00.0",
+        "batteryStatus": "GOOD",
+    }]
+    
+    # In America/Los_Angeles, the sync time is local (19:34 on Dec 7).
+    token = clock.use(ZoneInfo("America/Los_Angeles"))
+    try:
+        rows = extended.device_rows(devices, {"userDeviceId": "1"})
+        check("device_rows formats last_sync in America/Los_Angeles",
+              len(rows) == 1 and rows[0].get("last_sync") == "2026-12-07T19:34",
+              f"got {rows[0].get('last_sync') if rows else 'no rows'}")
+    finally:
+        clock.reset(token)
+    
+    # In Europe/London, the sync time is 03:34.
+    token = clock.use(ZoneInfo("Europe/London"))
+    try:
+        rows = extended.device_rows(devices, {"userDeviceId": "1"})
+        check("device_rows formats last_sync in Europe/London",
+              len(rows) == 1 and rows[0].get("last_sync") == "2026-12-08T03:34",
+              f"got {rows[0].get('last_sync') if rows else 'no rows'}")
+    finally:
+        clock.reset(token)
+
+
 if __name__ == "__main__":
     test_synced_at_uses_user_timezone()
     test_synced_at_with_null_or_invalid()
     test_connections_view_formats_time_in_user_timezone()
+    test_format_sync_time_uses_user_timezone()
+    test_format_sync_time_with_null_or_invalid()
+    test_device_rows_formats_sync_in_user_timezone()
     
     if failures:
         print(f"\n{len(failures)} check(s) failed")
