@@ -411,6 +411,31 @@ def person(client: TestClient, email: str) -> tuple[str, dict]:
 
 
 
+def sent_day_checks() -> None:
+    """Dec 8: "I wasn't able to run today", sent on Sunday, was read on Tuesday as about Tuesday."""
+    tue = date(2026, 12, 8)
+    def at(day: date, hour: int = 9) -> int:
+        return int(datetime(day.year, day.month, day.day, hour, tzinfo=chat_pilot.LONDON).timestamp())
+    rows = [{"role": "user", "content": "I wasn't able to run today due to family commitments.", "created_at": at(date(2026, 12, 6))},
+            {"role": "assistant", "content": "No problem, rest is fine.", "created_at": at(date(2026, 12, 6))},
+            {"role": "user", "content": "How did my week go?", "created_at": at(tue, 8)},
+            {"role": "assistant", "content": "Seven of seventy km so far.", "created_at": at(tue, 8)}]
+    said = chat_pilot._history(rows, 20, tue)
+    check("a message the runner sent on an earlier day starts with the day it was sent",
+          said[0]["text"] == "[Sent Sun 6 Dec] I wasn't able to run today due to family commitments.", said[0])
+    check("one sent today is as it was, and the model's own replies are never marked",
+          said[2]["text"] == "How did my week go?" and not any(m["text"].startswith("[Sent") for m in said if m["role"] == "assistant"), said)
+    check("with no day to compare against, nothing is marked",
+          not any(m["text"].startswith("[Sent") for m in chat_pilot._history(rows, 20)))
+    check("the prompt says what the mark means", "[Sent Sun 6 Dec]" in chat_pilot.PROMPT and "not today" in chat_pilot.PROMPT)
+    now = at(tue, 9)
+    old = [{"role": "user", "content": "Plan me a 10k block", "created_at": now - 9 * 86400},
+           {"role": "assistant", "content": "Here's a 10k block.", "created_at": now - 9 * 86400}]
+    kept = chat_pilot._recent(old + rows, 7, now)
+    check("the model reads the last 7 days of the conversation, not older", kept == rows and chat_pilot.env()["context_days"] == 7, kept)
+    check("0 days keeps it all", chat_pilot._recent(old + rows, 0, now) == old + rows)
+
+
 def out_of_room_checks(client: TestClient, bart: dict) -> None:
     """Dec 8, from a bug report ("I get back the prompt 'cut off'"): a third of replies ran out of room at 1,024
     output tokens, the model's thinking included, often before a word of the answer."""
@@ -1341,6 +1366,7 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
     check("the buckets", [chat_pilot.length_bucket(n) for n in (1, 20, 21, 60, 61, 160, 161, 400, 401)]
           == ["xs", "xs", "s", "s", "m", "m", "l", "l", "xl"])
     out_of_room_checks(client, bart)
+    sent_day_checks()
     use_script([{"text": "Fine."}])
     ios = {**bart, "X-Daash-Platform": "ios", "X-Daash-Layout": "native", "X-Daash-App-Version": "1.4.0"}
     client.post("/app/api/chat/send", headers=ios, json={"text": "A message sent from the iPhone app"})
