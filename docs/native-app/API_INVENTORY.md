@@ -81,6 +81,13 @@ Claude/ChatGPT connectors (`_finish` keeps one identity per email).
 carries `scheduleId` (the id its not100 routes take) and `not100: {prominent}` (`prominent` is false there; only Today's own
 session stands out on a back-off day). Plan's session screen shows *Not feeling 100%* from it; the routes above are the same,
 with `from=session`.
+
+`GET /app/api/v1/plan` and `v1/plan/week`, additive (Dec 8, runs not on the plan): a Garmin session already run or missed
+carries `outcome` (`on`, `over`, `short` or `missed`, the web week's own rule, `app._outcome`) with `plannedKm` and `doneKm`.
+A day holding a run or ride that isn't on the plan carries `extras: [{id, date, title, typeLabel ("Extra" or "Ride"), sport,
+km, minutes, sub ("Not on the plan · 28:40"), runId}]` beside its sessions (a rest day stays a rest day). A week with extras
+sends `doneKm` with the extra runs in it (rides aside), and its `summary` counts them too; such a run is never the `runId` a
+planned session falls back to.
 | POST | `/app/api/match` | `{action: session\|extra\|undo, activity_id, schedule_id?}` | `{message, watch_said?}`; `404` when match-v2 is off for the person | Run counted as… |
 | POST | `/app/api/partial` | `{choice: leave\|add\|skip\|reopen, schedule_id}` | `{message, watch_said?, undo?}` | After a partial run |
 | GET | `/app/api/race-prompt` | — | `{}` or a card: `key`, `case` (no_plan\|close\|after), `weeks_out`, `name`, `when`, `title`, `sub`, `facts[]`, `cta`, `row_sub`, `mode` (card\|row) | Today's race card |
