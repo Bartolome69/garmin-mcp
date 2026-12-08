@@ -36,6 +36,7 @@ import type { WatchState } from '../today/model';
 import type { DiffSession, Proposal } from '../watch/model';
 import { MEDICAL } from '../watch/proposals';
 import { inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type ThreadRow } from './model';
+import { composerHeight, composerMaxHeight } from './composer';
 import { replyRuns, replyWords } from './words';
 
 /** Where a proposal stands: still to review, or following its watch operations. */
@@ -373,6 +374,11 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
     root.current?.measureInWindow?.((_x: number, y: number, _w: number, h: number) => { if (typeof h === 'number' && h > 0) setBottom(y + h); });
   }, []);
   const inset = keyboardOverlap(bottom ?? windowHeight, keyboard);
+  // The composer grows with each wrapped line, as on the web, then scrolls inside at its cap.
+  const [contentH, setContentH] = useState(0);
+  const composerMin = MIN_TOUCH + 4;
+  const composerMax = composerMaxHeight(keyboard.visible && keyboard.screenY > 0 ? Math.min(windowHeight, keyboard.screenY) : windowHeight, composerMin);
+  const composerH = composerHeight(text ? contentH : 0, composerMin, composerMax);
 
   // Stay on the newest message while the runner is there: as replies stream in, and when the
   // keyboard shrinks the list. Scrolling up to read stops it until they're back at the end.
@@ -484,11 +490,12 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
             </Pressable>
           </View>
         ) : null}
-        <View style={{ ...READABLE, flexDirection: 'row', alignItems: 'center', gap: 8, ...pad }}>
-          <TextInput testID="composer" value={text} onChangeText={setText} multiline rows={1} autoFocus={draft ? true : undefined}
+        <View style={{ ...READABLE, flexDirection: 'row', alignItems: 'flex-end', gap: 8, ...pad }}>
+          <TextInput testID="composer" value={text} onChangeText={setText} multiline autoFocus={draft ? true : undefined}
+            onContentSizeChange={(e) => setContentH(e.nativeEvent.contentSize.height)} scrollEnabled={composerH >= composerMax}
             placeholder={offline ? 'The coach needs a connection' : 'Ask about your training'} placeholderTextColor={colors.muted}
             accessibilityLabel="Message the coach"
-            style={{ flex: 1, color: colors.text, fontSize: 15, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: MIN_TOUCH + 4, maxHeight: 120,
+            style={{ flex: 1, color: colors.text, fontSize: 15, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, height: composerH, textAlignVertical: 'top',
               borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }} />
           {/* Send is the screen's one primary (the accent pill), filled at rest; with nothing to send it says so and does nothing.
               Stop takes its place while a reply streams. Offline or signed out, nothing can be sent: no fill. */}
