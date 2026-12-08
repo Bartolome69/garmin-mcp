@@ -220,7 +220,11 @@ def merge_checks() -> None:
     check("the hidden copy is recorded, not deleted", len(merged) == 1 and merged[0].kept is g and merged[0].hidden is dup)
     check("more than a minute apart: two runs", merge.merge([g, {**dup, "start": (t + timedelta(seconds=61)).isoformat()}])[1] == [])
     check("distance more than 2% apart: two runs", merge.merge([g, {**dup, "distance_m": 9400}])[1] == [])
-    check("time more than 2% apart: two runs", merge.merge([g, {**dup, "duration_s": 2960}])[1] == [])
+    # One rule with the app (domain/dedupe.py, held to fixtures/dedupe.json with dedupe.ts): start and distance.
+    check("the rule is the app's: same answer as domain/dedupe.same_run",
+          len(merge.merge([g, {**dup, "duration_s": 2960}])[1]) == 1)
+    check("the merge record says how far apart, in dedupe's words",
+          merged and merged[0].reason.startswith("Started 40 s apart"), merged[0].reason if merged else "")
     check("'These are different runs' keeps them apart", merge.merge([g, dup], kept_apart={("g1", "i1")})[1] == [])
     check("two runs from the same provider never merge", merge.merge([g, {**g, "id": "g2"}])[1] == [])
     check("a start with no offset isn't guessed at", merge.merge([g, {**dup, "start": "2026-11-26T07:02:40"}])[1] == [])

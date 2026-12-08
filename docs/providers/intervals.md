@@ -32,8 +32,9 @@ as before.
   refused, unreachable, revoke_failed, auth_revoked, rate_limited and so on).
   Never credentials. `tool_called` already carries `provider`.
 - **One list of runs** (`providers/merge.py`). The same run from both
-  providers shows once, Garmin's copy: it matches when the starts are within
-  a minute and the distance and time are within 2%. The other copy is hidden,
+  providers shows once, Garmin's copy. The rule is the app's own,
+  `domain/dedupe.py` (starts within a minute, distance within 2%), which the
+  native app mirrors, so there's one rule, not two. The other copy is hidden,
   never deleted, and "These are different runs" keeps a pair apart.
 - **Tests:** `tests/provider_connect_test.py`, against a stand-in connector,
   not Intervals.icu's API.
