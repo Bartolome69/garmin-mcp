@@ -20,3 +20,7 @@ plan-config.json
 
 # Screenshots the browser tests save (tests/app_chat_test.js, app_pwa_test.js, app_match_test.js).
 garmin-screens/
+
+node_modules/
+package.json
+package-lock.json

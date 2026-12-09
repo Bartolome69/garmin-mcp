@@ -91,6 +91,17 @@ async function open(browser, units, remembered, hash, planBody) {
       if (key === `GET session/${TODAY}`) return r.fulfill({ json: SESSION, headers });
       if (key === "GET today") return r.fulfill({ json: TODAY_SCREEN(units === "mi"), headers });
       if (key === "GET plan") return r.fulfill({ json: planBody || WEEK_SCREEN(units === "mi"), headers });
+      if (key === "GET build") {
+        const buildData = {
+          avg_km: 42, longest_km: 15, longest_on: "12 Nov", level: "regular", level_line: "Most weeks, for over a year",
+          days: 4, long_day: 6,
+          bars: [{ l: "1 DEC", v: 38 }, { l: "8 DEC", v: 42 }, { l: "15 DEC", v: 45 }, { l: "22 DEC", v: 40 }],
+          races: [], starts: "2026-12-01", today: TODAY,
+          predictions: [{ l: "5K", v: "19:45" }, { l: "10K", v: "41:20" }],
+          assistant: "Claude", ask: { claude: "https://claude.ai/new?q=x" }
+        };
+        return r.fulfill({ json: buildData, headers });
+      }
       const run = key.match(/^GET run\/(\d+)/);
       if (run) { const found = Object.values(RUNS).find((x) => String(x.activity_id) === run[1]); if (found) return r.fulfill({ json: found, headers }); }
       return r.fulfill({ json: { error: "not in this test" }, headers });
@@ -274,6 +285,27 @@ function helpers(miles) {
       `${JSON.stringify(got.drawn.map((x) => x.t))} ${got.verdict}`);
     check("km: neighbouring totals do not overlap either",
       got.drawn[0].right + 2 <= got.drawn[1].left, JSON.stringify(got.drawn.map((x) => [x.left, x.right])));
+
+    console.log("the Change Plan 'Your running lately' bar graph (BAR-124): 38 km, 42 km, 45 km, 40 km as whole miles");
+    p = await open(browser, "mi", "", "/build");
+    await p.page.waitForSelector(".b-weeks4", { timeout: 4000 }).catch(() => {});
+    let barValues = await p.page.$$eval(".b-weeks4 > div > span", (xs) => xs.map((x) => x.textContent.trim()));
+    let weeklyDistance = await p.page.$eval(".b-big", (x) => x.textContent.replace(/\s+/g, " ").trim());
+    check("miles: bar values are whole miles (38 km → 24 mi, 42 km → 26 mi, 45 km → 28 mi, 40 km → 25 mi)",
+      JSON.stringify(barValues) === JSON.stringify(["24", "26", "28", "25"]),
+      `got ${JSON.stringify(barValues)}, expected ["24", "26", "28", "25"]`);
+    check("miles: weekly distance is in miles", /26\.1 mi/.test(weeklyDistance), weeklyDistance);
+    check("miles: nothing on the screen says km for bar values", !/\bkm\b/.test(barValues.join(" ")));
+    check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
+    await p.ctx.close();
+    p = await open(browser, "km", "", "/build");
+    await p.page.waitForSelector(".b-weeks4", { timeout: 4000 }).catch(() => {});
+    barValues = await p.page.$$eval(".b-weeks4 > div > span", (xs) => xs.map((x) => x.textContent.trim()));
+    weeklyDistance = await p.page.$eval(".b-big", (x) => x.textContent.replace(/\s+/g, " ").trim());
+    check("km: bar values stay as km", JSON.stringify(barValues) === JSON.stringify(["38", "42", "45", "40"]),
+      `got ${JSON.stringify(barValues)}, expected ["38", "42", "45", "40"]`);
+    check("km: weekly distance stays in km", /42 km/.test(weeklyDistance), weeklyDistance);
+    await p.ctx.close();
 
     console.log("a Garmin set to km");
     p = await open(browser, "km");
