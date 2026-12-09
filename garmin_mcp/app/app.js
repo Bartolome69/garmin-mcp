@@ -4416,7 +4416,7 @@ function step1() {
     + (i.thin ? amber("Garmin has only a few weeks of your running so far. Check these numbers before you go on.") : "")
     + `<div class="card b-card b-tap" data-b="edit"><div class="b-split"><span class="stack-tight" style="gap:2px"><span class="meta">Weekly distance</span>
         <span class="b-big">${D(a.avg_km)} ${U()}<span class="b-unit"> a week</span></span></span><span class="mono-label" style="font-size:11.5px">LAST 4 WEEKS</span></div>
-      <div class="b-weeks4">${i.bars.map((b) => `<div><span>${b.v}</span><i style="height:${Math.round(b.v / max * 56)}px"></i></div>`).join("")}</div>
+      <div class="b-weeks4">${i.bars.map((b) => `<div><span>${Math.round(D(b.v))}</span><i style="height:${Math.round(b.v / max * 56)}px"></i></div>`).join("")}</div>
       <div class="b-weeks4-l">${i.bars.map((b) => `<span>${esc(b.l)}</span>`).join("")}</div></div>
     <div class="card b-list">${rows.map(([l, sub, v], k) => k === 1
       ? `<div class="b-row"><span class="stack-tight" style="gap:2px;min-width:0"><span class="strong">${esc(l)}</span><span class="meta">${esc(sub)}</span></span><span class="b-val">${esc(v)}</span></div>`
