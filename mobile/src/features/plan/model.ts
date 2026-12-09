@@ -167,7 +167,18 @@ export type PlanVM = {
   basis: Basis | null;           // the race the pace targets come from
   /** The plan in one object (weeks, phases, peak, start, race day, predicted time). Absent from an older server. */
   plan?: PlanSummary | null;
+  /** With no plan: the assistant last used (Claude or ChatGPT) and a link asking it to build one. Absent from an older server. */
+  askPlan?: { assistant: string; url: string } | null;
 };
+
+/**
+ * No plan and nothing planned from today on: the Plan tab's empty state, not five blank weeks.
+ * `plan` is null only from a server that sends it (an older one leaves it out), so that one's weeks stand.
+ */
+export function noPlanAhead(vm: PlanVM): boolean {
+  if (!vm.weeks.length) return true;
+  return vm.plan === null && !allSessions(vm).some((s) => !s.done && s.type !== 'rest' && s.date >= vm.today);
+}
 
 /**
  * The week "Trim week N" is offered for: over its band AND changed by the runner. A week the

@@ -1856,6 +1856,12 @@ def remove_plan_checks(client: TestClient, auth: dict) -> None:
         plan = client.get("/app/api/v1/plan", headers=auth).json()
         check("remove: Plan then has no plan", not plan.get("plan") and not (plan.get("block") or {}).get("totalWeeks"),
               json.dumps(plan.get("block"))[:200])
+        ask = plan.get("askPlan") or {}
+        check("remove: with no plan, Plan offers the assistant last used to build one, with a link that asks it",
+              ask.get("assistant") in ("Claude", "ChatGPT")
+              and ask.get("url", "").startswith(("https://claude.ai/new?q=", "https://chatgpt.com/?q=")), json.dumps(ask))
+        today_ask = client.get("/app/api/v1/today", headers=auth).json().get("askPlan") or {}
+        check("remove: and Today offers the same", today_ask == ask, json.dumps(today_ask))
 
         # -- idempotent, and honest when what is left isn't Daash's -------------------------------------------
         unscheduled, deleted = len(DEMO.unscheduled), len(DEMO.deleted)
