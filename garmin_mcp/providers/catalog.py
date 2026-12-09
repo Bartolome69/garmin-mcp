@@ -45,8 +45,9 @@ CATALOG: dict[str, Listing] = {
         flag="provider_intervals_enabled",
         explainer=("Connect Intervals.icu to use Daash with COROS, Suunto, Polar or Wahoo. "
                    "Your watch must already sync to Intervals.icu."),
-        # TODO(step 0): confirm from Intervals.icu's API docs which of these it offers third-party apps.
-        auth=("oauth", "api_key"),
+        # OAuth only (checked 9 Dec 2026): a personal API key is for the athlete's own
+        # tools, and a multi-person app must use OAuth.
+        auth=("oauth",),
     ),
 }
 

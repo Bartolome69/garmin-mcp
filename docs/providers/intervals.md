@@ -39,45 +39,86 @@ as before.
 - **Tests:** `tests/provider_connect_test.py`, against a stand-in connector,
   not Intervals.icu's API.
 
-**Waiting for step 0 (reading Intervals.icu's API documentation):**
+**The adapter (`providers/intervals.py`), read-only:**
 
-- `https://intervals.icu` and `https://forum.intervals.icu` are blocked by
-  this environment's network policy, from the container and from the fetch
-  tool alike. Nothing below is filled in from memory.
-- **Sign-in:** OAuth for third-party apps (registration, scopes, token
-  lifetime and refresh) against a personal API key. Connect stays off
-  (`can_connect: false`) until an adapter registers a connector.
-- **Endpoints and shapes:** athlete, activities with laps, streams and zones,
-  wellness (sleep, HRV, resting HR), fitness (CTL, ATL, form), and calendar
-  events or planned workouts (create, update, delete), plus the workout
-  format.
-- **Limits:** rate limits and 429 behaviour, pagination, units, time zones,
-  webhooks.
-- **Watch delivery:** whether a planned workout reaches the watch, and for
-  which brands. Daash won't claim "On your watch" without that being
-  confirmed.
-- **Terms:** anything on AI use or showing the data.
-- **The adapter itself:** `providers/intervals.py` with honest capability
-  flags; mapping to the shapes of `get_activities`, `get_activity_details`,
-  `get_daily_summary`, `get_sleep_data` and `get_readiness` with
-  `provider: "intervals"`; translating `daash.workout.v1` with round-trip
-  golden tests; cached reads with 429 backoff; writes behind
-  confirm-before-write.
+- **Sign-in: OAuth only.** A personal API key is for the athlete's own tools;
+  a multi-person app must use OAuth. Connect asks the server for Intervals.icu's
+  page (`POST /app/api/providers/intervals/authorize`), the person approves
+  there, and Intervals.icu sends them to
+  `https://daash.run/app/connect/intervals/callback`, which swaps the code for a
+  token on the server (confidential client, PKCE sent too), stores it encrypted
+  and lands on You with a sentence. Scopes asked: `ACTIVITY:READ,WELLNESS:READ`.
+  The athlete id is kept; the athlete's name isn't. No refresh tokens exist: a
+  token lasts until revoked, and Disconnect revokes it
+  (`DELETE /api/v1/disconnect-app`). A 401/403 marks the card Reconnect needed.
+- **Reads.** Activities (`GET /api/v1/athlete/0/activities?oldest&newest`) and
+  wellness (`GET /api/v1/athlete/0/wellness?oldest&newest`). Capabilities:
+  activities, sleep, HRV. Nothing is written to Intervals.icu.
+- **One list in `get_activities`.** For someone with a live connection that may
+  read activities, Intervals.icu's runs join Garmin's, each run once (Garmin's
+  copy, by `domain/dedupe.py`, local start against local start as the native
+  app does), newest first, each marked `provider`. "These are different runs"
+  (the native app's `kept_apart`) is honoured. Everyone else's `get_activities`
+  is exactly as before.
+- **Stubs aren't errors.** Intervals.icu returns activities it may not share as
+  stubs (`id`, `start_date_local`, `source`, `_note`). They're never shown as
+  runs. Strava ones become one line: "Intervals.icu can't share activities it
+  got from Strava. Sync your watch to Intervals.icu directly to see them in
+  Daash." Garmin ones aren't mentioned, since Garmin's own list has them.
+  Daash never talks to Strava.
+- **Limits.** 100 calls per person per day by default. Reads are remembered
+  (activities 15 min, wellness 1 h), a per-person budget stops at 80 a day,
+  a 429's `Retry-After` is honoured, and when Intervals.icu says wait an older
+  copy is used. None of it costs the person their Garmin list. The budget is
+  in memory (one machine); a restart forgets the count, which the margin
+  allows for. Requests name Daash in the User-Agent: Intervals.icu's firewall
+  refuses Python-urllib's.
+- **Settings (Fly secrets):** `INTERVALS_CLIENT_ID`, `INTERVALS_CLIENT_SECRET`;
+  optional `INTERVALS_REDIRECT_URI`, `INTERVALS_BASE_URL`. Without the id and
+  secret, Connect stays off (`can_connect: false`).
+- **Tests:** `tests/intervals_test.py`, against a stand-in HTTP server that
+  answers as the docs say (token swap with PKCE, stubs, 429, 401, revoke).
+  In the deploy workflow beside `provider_connect_test.py`.
+
+**Not built yet:** activity details (laps, streams), wellness in
+`get_sleep_data` / `get_readiness`, Intervals.icu as someone's only provider
+(every tool would need its mapping), writes (workouts, calendar), webhooks.
+
+## What the API and terms say (read 9 Dec 2026)
+
+- API: OpenAPI at `https://intervals.icu/api/v1/docs`. OAuth guide:
+  forum.intervals.icu/t/intervals-icu-oauth-support/2759.
+- Apps start Pending and can't run OAuth until Intervals.icu approves them.
+- **Garmin data:** Garmin's new developer terms stop Intervals.icu passing
+  Garmin-sourced data to apps. Activities are expected to become stubs like
+  Strava's, with a date "before April 2027" still being negotiated; wellness is
+  undecided. Where Daash shows data from a Garmin device (`device_name`
+  contains "garmin"), Garmin attribution applies.
+- **Strava data** is never available through the API (stubs only).
+- **New API Terms and Developer Guidelines** (in force 31 Dec 2026) are at
+  `https://www.intervals.icu/api-terms/`. `www.intervals.icu` is not in this
+  environment's allowed hosts, so they haven't been read in full here. Forum
+  posts refer to clauses 3.3 and 8.1 on where tokens are kept; Intervals.icu
+  said server-side tokens are the safer choice, which is what Daash does.
+- Since 12 Nov an app can only see the person who connected it unless they
+  opt in for coaches' apps; Daash only reads the person's own data.
 
 ## Capability matrix
 
-To be filled in from the docs (step 0). Until then every capability is
-**unconfirmed**.
+| | Read | Write |
+|---|---|---|
+| Activities (summary) | yes | no |
+| Activity laps, streams | not yet | no |
+| Wellness: sleep, HRV, resting HR | yes (provider), not in tools yet | no |
+| Workouts, calendar | no | no |
+| On the watch | unconfirmed | unconfirmed |
 
 ## What's needed from Bart
 
-1. **Allow the domains.** Add `intervals.icu` and `forum.intervals.icu` to the
-   cloud environment's allowed domains: the session title bar → Edit →
-   Network access.
+1. **Allow `www.intervals.icu`** too, so the new API Terms can be read in full.
 2. **The flag.** Create `provider_intervals_enabled` in PostHog with
    evaluation runtime "all" (the 26 Nov lesson), released to your own ID.
    Daash's own accounts in `ANALYTICS_INTERNAL_IDS` see the card without it.
-3. **OAuth registration.** If step 0 confirms Intervals.icu supports OAuth for
-   third-party apps, register Daash's app with them. The client ID and secret
-   become Fly secrets, not table rows.
+3. **OAuth app.** Submitted; once approved, set `INTERVALS_CLIENT_ID` and
+   `INTERVALS_CLIENT_SECRET` as Fly secrets, not table rows.
 4. **A test account** connected to Intervals.icu, for checks against real data.

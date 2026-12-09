@@ -3115,6 +3115,14 @@ async function providerSheet(name) {
       ${live ? `<button class="pill red" id="provider-off">Disconnect</button>`
         : `<button class="pill light" id="provider-on" ${c.can_connect ? "" : "disabled"}>${c.state === "reconnect" ? "Reconnect" : "Connect"}</button>`}</div>`,
   (holder, close) => {
+    const on = $("provider-on");
+    if (on) on.onclick = async () => {
+      // OAuth: the server hands out the provider's sign-in page, and the provider sends the
+      // person back to /app/connect/<name>/callback, which lands on You with a sentence.
+      on.disabled = true;
+      try { location.assign((await api(`providers/${encodeURIComponent(name)}/authorize`, { method: "POST", body: "{}" })).url); }
+      catch (e) { close(); toast(e.message); }
+    };
     const off = $("provider-off");
     if (!off) return;
     let asked = false;
@@ -3243,6 +3251,9 @@ async function loadKnows() {
 async function showYou() {
   tabs("you");
   base = "you";
+  // Back from connecting a provider: its sentence, once.
+  const said = new URLSearchParams(location.hash.split("?")[1] || "").get("said");
+  if (said) { history.replaceState(null, "", "#/you"); toast(said); }
   return show("you", (d) => {
     $("screen").innerHTML = youView(d);
     $("refresh").onclick = () => { cache.drop((k) => k === "you"); toast("Checked Garmin again."); showYou(); };
