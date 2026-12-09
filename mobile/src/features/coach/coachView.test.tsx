@@ -267,6 +267,21 @@ describe(`The Coach's states on ${os}`, () => {
     expect(screen.getByTestId('composer').props.value).toBe('');
     expect(screen.queryByTestId('coach-remaining')).toBeNull();
   });
+  it('composer grows with each wrapped line up to its cap, then scrolls inside, and shrinks back once sent', async () => {
+    await draw();
+    const box = () => StyleSheet.flatten(screen.getByTestId('composer').props.style);
+    const min = MIN_TOUCH + 4;
+    expect(box().height).toBe(min);
+    await fireEvent.changeText(screen.getByTestId('composer'), 'A long question that wraps');
+    await fireEvent(screen.getByTestId('composer'), 'contentSizeChange', { nativeEvent: { contentSize: { width: 300, height: 86 } } });
+    expect(box().height).toBe(86);
+    expect(screen.getByTestId('composer').props.scrollEnabled).toBe(false);
+    await fireEvent(screen.getByTestId('composer'), 'contentSizeChange', { nativeEvent: { contentSize: { width: 300, height: 400 } } });
+    expect(box().height).toBe(140);
+    expect(screen.getByTestId('composer').props.scrollEnabled).toBe(true);
+    await fireEvent.press(screen.getByTestId('coach-send'));
+    expect(box().height).toBe(min);
+  });
   it('streaming: the reply so far, what the coach is reading, no links or thumbs yet, Stop (the accent) in place of Send', async () => {
     const { actions } = await draw({ streaming: true, messages: [...THREAD, { id: 'local:0:reply', role: 'assistant', text: 'HRV has been under your range', status: 'streaming', at: NOW, working: 'Checking readiness' }] });
     expect(screen.getByTestId('streaming').props.accessibilityLabel).toBe('Checking readiness');

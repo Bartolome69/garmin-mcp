@@ -1180,6 +1180,20 @@ def _active_weeks(runs: Sequence[Mapping[str, Any]], today: date) -> int:
     return n
 
 
+def _ask_plan(summary: Any) -> dict[str, str] | None:
+    """With no plan: the chat assistant this person last used Daash from (Claude or ChatGPT, Claude if
+    neither), and a link that opens a new chat there asking it to build one. The web app's same ask."""
+    if summary is not None:
+        return None
+    try:
+        name = app_mod.assistant()
+        links = app_mod._ask_links(app_mod.BUILD_ASK)
+    except Exception:  # noqa: BLE001 - an offer, never a reason to fail the screen
+        log.exception("ask-plan link failed")
+        return None
+    return {"assistant": name, "url": links["chatgpt" if name == "ChatGPT" else "claude"]}
+
+
 async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[str, Any]:
     plan, ready, runs, device = await asyncio.gather(
         _plan(today), _readiness_view(today, fresh), _runs_since(today - timedelta(weeks=12), today), _device(),
@@ -1250,6 +1264,9 @@ async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[s
     starts_later = _plan_start(plan, today, summary)
     if starts_later:
         payload["planStart"] = starts_later
+    ask = _ask_plan(summary)
+    if ask:
+        payload["askPlan"] = ask
     if coach:
         # Added last, to a payload already built: everything else is the same with it or without it.
         ready["coachLine"] = await _coach_line("today", _today_coach_inputs(payload, plan, today), scope=today.isoformat())
@@ -1664,8 +1681,12 @@ async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
     if coach:
         _plan_notes(weeks, block, (_goal_km(plan) or (None, None, None))[1], today)
     # "plan": the one plan object, the same on Today and on the onboarding reveal.
-    return {"today": today.isoformat(), "currentWeek": this.isoformat(), "weeks": weeks, "block": block,
-            "trends": trends, "basis": basis, "plan": summary}
+    out = {"today": today.isoformat(), "currentWeek": this.isoformat(), "weeks": weeks, "block": block,
+           "trends": trends, "basis": basis, "plan": summary}
+    ask = _ask_plan(summary)
+    if ask:
+        out["askPlan"] = ask
+    return out
 
 
 # -- one week at a time, asked for when it is swiped to --------------------------------------

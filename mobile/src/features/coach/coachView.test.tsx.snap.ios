@@ -1184,7 +1184,7 @@ exports[`The Coach on ios, dark one thread: older days collapsed, today with its
     <View
       style={
         {
-          "alignItems": "center",
+          "alignItems": "flex-end",
           "alignSelf": "center",
           "flexDirection": "row",
           "gap": 8,
@@ -1198,9 +1198,10 @@ exports[`The Coach on ios, dark one thread: older days collapsed, today with its
         accessibilityLabel="Message the coach"
         multiline={true}
         onChangeText={[Function]}
+        onContentSizeChange={[Function]}
         placeholder="Move a session, add a one-off, or check your data"
         placeholderTextColor="#9A9892"
-        rows={1}
+        scrollEnabled={false}
         style={
           {
             "backgroundColor": "#222220",
@@ -1210,11 +1211,11 @@ exports[`The Coach on ios, dark one thread: older days collapsed, today with its
             "color": "#F4F3EE",
             "flex": 1,
             "fontSize": 15,
-            "maxHeight": 120,
-            "minHeight": 48,
+            "height": 48,
             "paddingBottom": 12,
             "paddingHorizontal": 14,
             "paddingTop": 12,
+            "textAlignVertical": "top",
           }
         }
         testID="composer"

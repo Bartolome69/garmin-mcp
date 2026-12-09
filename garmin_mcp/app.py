@@ -663,7 +663,10 @@ async def today_payload() -> dict[str, Any]:
     plan, readiness, full_name = await asyncio.gather(
         server_mod.get_plan(), server_mod.get_readiness(),
         server_mod._call(lambda c: getattr(c, "full_name", None)), return_exceptions=True)
-    if isinstance(plan, Exception) or _error(plan):
+    # Nothing scheduled and nothing run lately (source "none") is a new runner, not Garmin
+    # failing: Today offers a plan, as Plan does, instead of an error and Try again (Dec 8).
+    starting = isinstance(plan, dict) and plan.get("source") in ("none", "waiting")
+    if isinstance(plan, Exception) or (_error(plan) and not starting):
         return {"error": str(plan) if isinstance(plan, Exception) else _error(plan)}
     ready = None if isinstance(readiness, Exception) else _readiness(readiness)
     await asyncio.to_thread(_keep_crew_current, plan, today)
