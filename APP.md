@@ -29,6 +29,7 @@ other reads next, and the watch gets it at its next sync.
 | Undo easier | the original workout scheduled back, the copy deleted | the original session |
 | Send again | `unschedule` then `schedule` on the same day | unchanged plan |
 | Not feeling 100% | for the session being viewed (today or later, never a past one), three or four choices by its kind: a hard session offers make it easy (an easy run of the same time), a lighter run (same pace, a fifth shorter), swap with a later day this week, or skip this run; an easy or long run offers the last three (an easy run swaps onto a free day). A quieter "Need a few days off?" link under them opens 2, 3 or 5 days off; each is the writes above, by the rules in `garmin_mcp/feeling.py`, and answers what reached the watch | the week as changed; one Undo puts it back |
+| New workout (Plan), or Edit first on a Coach's proposed workout | one workout, step by step, sent through POST /app/api/v1/watch/ops as daash.workout.v1 (the native app's send, checked whole by domain/workout.py); a Coach card is then settled with chat/action {decision: "applied"} | the workout on its day |
 | Mark done | not built: Garmin decides done from a recorded run | |
 
 Not feeling 100% is worded for the session being looked at ("Sunday's 12 km

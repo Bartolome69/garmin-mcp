@@ -2494,13 +2494,16 @@ function placeBarLabels(root) {
 }
 window.addEventListener("resize", () => { fitPhases(); placeBarLabels(); });
 
+// Plan's way into the builder (Dec 9): one workout, step by step, to the watch.
+const NEW_WORKOUT = `<button type="button" class="pill" data-new-workout>New workout</button>`;
+
 async function showPlan(view, params, quiet = false) {
   tabs("plan");
   if (!quiet && !calm) planSeen();
   const week = params.get("week");
   return show(`plan${week ? `?week=${encodeURIComponent(week)}` : ""}`, (d) => {
     const seg = (id, label) => `<a href="#/plan${id === "block" ? "/block" : ""}" class="${view === id ? "on" : ""}" ${view === id ? 'aria-current="page"' : ""}>${label}</a>`;
-    const head = `<header class="stack" style="gap:12px"><span class="stack-tight"><h1 class="headline">Plan</h1>${credit(d)}</span><nav class="segmented" aria-label="Plan view">${seg("week", "Week")}${seg("block", "Block")}</nav></header>`;
+    const head = `<header class="stack" style="gap:12px"><div class="wb-plan-head"><span class="stack-tight"><h1 class="headline">Plan</h1>${credit(d)}</span>${NEW_WORKOUT}</div><nav class="segmented" aria-label="Plan view">${seg("week", "Week")}${seg("block", "Block")}</nav></header>`;
     if (d.empty && d.get_plan) {
       $("screen").innerHTML = `<header class="stack-tight" style="padding-top:4px"><span class="kicker">Plan</span><h1 class="headline">No plan yet</h1></header>
         ${resumeRow()}${getPlanView(d, "plan")}`;
@@ -2518,7 +2521,10 @@ async function showPlan(view, params, quiet = false) {
             <a class="pill tall light" href="#/build?from=plan">Build one here</a></div>
           <div class="card b-entry"><div class="stack-tight" style="gap:6px"><span class="b-entry-t">Or talk it through</span>
             <span class="b-entry-d">${ask.coach ? "Coach" : esc(d.assistant === "ChatGPT" ? "ChatGPT" : "Claude")} asks the same questions and can handle anything unusual.</span></div>
-            ${ask.html.replace("pill red tall", "pill tall")}</div>`;
+            ${ask.html.replace("pill red tall", "pill tall")}</div>
+          <div class="card b-entry"><div class="stack-tight" style="gap:6px"><span class="b-entry-t">Just one workout</span>
+            <span class="b-entry-d">Build a session step by step and send it to your watch.</span></div>
+            ${NEW_WORKOUT.replace('class="pill"', 'class="pill tall"')}</div>`;
         wireResume();
         return;
       }
@@ -2535,7 +2541,7 @@ async function showPlan(view, params, quiet = false) {
     remember(d);
     base = "plan";
     if (desktop()) {
-      $("screen").innerHTML = `<header><h1 class="headline" style="font-size:28px">Plan</h1></header>${resumeRow()}${nb}
+      $("screen").innerHTML = `<header class="wb-plan-head"><h1 class="headline" style="font-size:28px">Plan</h1>${NEW_WORKOUT}</header>${resumeRow()}${nb}
         <div class="desk-plan"><div class="stack">${weekView(d)}</div><div class="stack">${blockView(d)}</div></div>`;
     } else {
       $("screen").innerHTML = head + resumeRow() + nb + (view === "block" ? blockView(d) : nudge() + weekView(d));
@@ -4976,6 +4982,7 @@ function chatMessage(m) {
       <span class="chat-action-text">${esc(m.text)}</span>
       ${pending ? chatDiff(m.diff) : ""}
       ${pending ? `<div class="pills"><button type="button" class="pill" data-act="decline" data-id="${m.id}">Decline</button>
+        ${m.workout ? `<button type="button" class="pill" data-act="review" data-id="${m.id}">Edit first</button>` : ""}
         <button type="button" class="pill light" data-act="confirm" data-id="${m.id}">Confirm</button></div>
         <span class="meta">Nothing changes on Garmin until you confirm.</span>` : ""}
       ${m.status === "running" ? `<span class="meta">${esc(ACTION_SAID.running)}</span>` : ""}</div>`;
@@ -5140,6 +5147,12 @@ function chatClick(e) {
   if (b.dataset.starter) return chatSend(b.dataset.starter, true);
   if (b.dataset.act === "retry" && CS.last) return chatSend(CS.last.text, CS.last.starter, CS.last.ask);
   if (b.dataset.act === "confirm" || b.dataset.act === "decline") return chatAction(Number(b.dataset.id), b.dataset.act);
+  if (b.dataset.act === "review") {
+    // A workout the Coach proposed, opened in the builder to change before it goes (Dec 9).
+    const m = CS.messages.find((x) => x.id === Number(b.dataset.id) && x.role === "action");
+    if (m && m.status === "pending" && m.workout) openBuilder({ coach: m.id, workout: m.workout, date: m.date });
+    return;
+  }
   if (b.dataset.fb) return chatFeedback(Number(b.dataset.id), b.dataset.fb);
   if (b.dataset.reasonCode) {
     const m = CS.messages.find((x) => x.id === Number(b.dataset.id));
@@ -5229,7 +5242,7 @@ async function chatSend(text, starter, ask) {
         if (event === "start") { mine.id = data.user_id; live.id = data.id; }
         else if (event === "delta") { live.text += data.text || ""; live.label = null; }
         else if (event === "tool") live.label = data.label;
-        else if (event === "pending") CS.messages.push({ id: data.id, role: "action", text: data.text, status: "pending", tool: data.tool, diff: data.diff });
+        else if (event === "pending") CS.messages.push({ id: data.id, role: "action", text: data.text, status: "pending", tool: data.tool, diff: data.diff, workout: data.workout, date: data.date });
         else if (event === "handoff") CS.messages.push({ id: data.id, role: "handoff", text: "", status: "shown", handoff: data });
         else if (event === "done") { live.status = data.status || "done"; live.text = live.text.trim(); }
         else if (event === "error") { live.status = live.text ? "partial" : "failed"; CS.error = { message: data.message, retry: data.code !== "config" }; }
@@ -5281,6 +5294,316 @@ async function chatAction(id, decision) {
   }
   drawLog();
 }
+
+// -- the workout builder (Dec 9) ---------------------------------------------------------------
+// One workout, step by step, sent to the watch: from Plan's New workout, or from a workout the Coach
+// proposed (Edit first on its card), so it can be changed before it goes. The same send the native
+// app's editor uses: POST v1/watch/ops with the workout as daash.workout.v1, which the server checks
+// whole (domain/workout.py) before anything reaches Garmin. A Coach card is then settled with
+// chat/action {decision: "applied"}, so the thread says it was sent and it can't be confirmed twice.
+// Distances and paces are typed in the person's own unit and kept in km underneath.
+const WB_TYPES = [["warmup", "Warm-up"], ["interval", "Run"], ["recovery", "Recovery"], ["rest", "Rest"], ["cooldown", "Cool-down"]];
+const WB_WORK = ["warmup", "interval", "cooldown"];
+let WB = null;
+
+function wbTemplate() {
+  return { schema: "daash.workout.v1", name: "Intervals", sport: "running", steps: [
+    { type: "warmup", distance_meters: MILES ? 1609 : 2000, open: true },
+    { type: "repeat", times: 5, steps: [{ type: "interval", distance_meters: MILES ? 805 : 1000, open: true }, { type: "recovery", duration_seconds: 90 }] },
+    { type: "cooldown", distance_meters: MILES ? 1609 : 2000, open: true }] };
+}
+
+// The phone's date, n days on, as YYYY-MM-DD.
+function wbDay(n) {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function wbDays(pick) {
+  const out = [];
+  for (let i = 0; i < 14; i++) {
+    const iso = wbDay(i);
+    const d = new Date(iso + "T12:00:00");
+    out.push([iso, i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })]);
+  }
+  // A Coach workout for a day past the fortnight keeps its day.
+  if (pick && !out.some(([iso]) => iso === pick) && pick >= wbDay(0)) {
+    out.push([pick, new Date(pick + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })]);
+  }
+  return out;
+}
+
+const wbClock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+// "4:30", "4:30 /km" or a plain number of minutes ("5") as seconds; null when it isn't one.
+function wbSeconds(text, minutes) {
+  const t = String(text || "").trim().replace(/\s*\/\s*(km|mi)$/i, "");
+  const m = t.match(/^(\d{1,3}):([0-5]\d)$/);
+  if (m) return Number(m[1]) * 60 + Number(m[2]);
+  if (minutes && /^\d+(\.\d+)?$/.test(t)) return Math.round(Number(t) * 60);
+  return null;
+}
+function wbPaceSecs(p) { const s = wbSeconds(p); return s == null ? null : s; }
+// A pace per km as typed in the person's unit, and back.
+const wbPaceShown = (p) => { const s = wbPaceSecs(p); return s == null ? "" : wbClock(MILES ? Math.round(s * KM_PER_MI) : s); };
+const wbPaceKept = (typed) => { const s = wbSeconds(typed); return s == null ? null : wbClock(MILES ? Math.round(s / KM_PER_MI) : s); };
+const wbDistShown = (m) => String(Math.round(m / (MILES ? 1609.344 : 1000) * 100) / 100);
+
+function wbAt(path) {
+  const [i, j] = path.split(".").map(Number);
+  const top = WB.workout.steps[i];
+  return j === undefined ? top : top.steps[j];
+}
+function wbList(path) {
+  const parts = path.split(".").map(Number);
+  return parts.length === 1 ? WB.workout.steps : WB.workout.steps[parts[0]].steps;
+}
+
+function wbLength(st) { return st.distance_meters != null ? "dist" : st.duration_seconds != null ? "time" : st.until_lap ? "lap" : "dist"; }
+function wbTarget(st) {
+  if (st.open) return "open";
+  if (Array.isArray(st.pace)) return "pace";
+  if (Array.isArray(st.hr)) return "hr";
+  if (st.hr != null || st.power != null) return "kept";
+  return "none";
+}
+function wbKeptWords(st) {
+  if (st.hr && typeof st.hr === "object" && !Array.isArray(st.hr)) return `Heart rate under ${st.hr.max}`;
+  if (typeof st.hr === "string") return `Heart rate zone ${st.hr.replace(/\D/g, "")}`;
+  if (Array.isArray(st.power)) return `Power ${st.power[0]}–${st.power[1]} W`;
+  return "As the Coach set it";
+}
+
+function wbStepRow(st, path) {
+  const len = wbLength(st), tg = wbTarget(st);
+  const p = esc(path);
+  const typeSel = `<select class="field wb-sel" data-wb="type" data-path="${p}" aria-label="Step">${WB_TYPES.map(([v, l]) => `<option value="${v}" ${st.type === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  const lenSel = `<select class="field wb-sel" data-wb="len" data-path="${p}" aria-label="How long">
+      <option value="dist" ${len === "dist" ? "selected" : ""}>${U()}</option><option value="time" ${len === "time" ? "selected" : ""}>min</option>
+      <option value="lap" ${len === "lap" ? "selected" : ""}>Lap button</option></select>`;
+  const lenIn = len === "dist" ? `<input class="field wb-in" data-wb="dist" data-path="${p}" inputmode="decimal" aria-label="Distance in ${U()}" value="${esc(st.distance_meters ? wbDistShown(st.distance_meters) : "")}">`
+    : len === "time" ? `<input class="field wb-in" data-wb="time" data-path="${p}" inputmode="numeric" aria-label="Time, minutes:seconds" placeholder="5:00" value="${esc(st.duration_seconds ? wbClock(st.duration_seconds) : "")}">` : "";
+  const targets = [["open", "By feel"], ["pace", "Pace"], ["hr", "Heart rate"], ...(WB_WORK.includes(st.type) ? [] : [["none", "No target"]]), ...(tg === "kept" ? [["kept", wbKeptWords(st)]] : [])];
+  const tgSel = `<select class="field wb-sel" data-wb="target" data-path="${p}" aria-label="Target">${targets.map(([v, l]) => `<option value="${v}" ${tg === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  const tgIn = tg === "pace" ? `<span class="wb-pair"><input class="field wb-in" data-wb="pace0" data-path="${p}" aria-label="Fastest pace per ${U()}" placeholder="4:30" value="${esc(wbPaceShown(st.pace[0]))}">
+        <span aria-hidden="true">–</span><input class="field wb-in" data-wb="pace1" data-path="${p}" aria-label="Slowest pace per ${U()}" placeholder="4:40" value="${esc(wbPaceShown(st.pace[1]))}"><span class="meta">/${U()}</span></span>`
+    : tg === "hr" ? `<span class="wb-pair"><input class="field wb-in" data-wb="hr0" data-path="${p}" inputmode="numeric" aria-label="Lowest heart rate" placeholder="140" value="${esc(st.hr[0] ?? "")}">
+        <span aria-hidden="true">–</span><input class="field wb-in" data-wb="hr1" data-path="${p}" inputmode="numeric" aria-label="Highest heart rate" placeholder="155" value="${esc(st.hr[1] ?? "")}"><span class="meta">bpm</span></span>` : "";
+  return `<div class="wb-step" data-step="${p}">
+      <div class="wb-line">${typeSel}<button type="button" class="pill icon wb-x" data-wb="remove" data-path="${p}" aria-label="Remove this step">✕</button></div>
+      <div class="wb-line">${lenIn}${lenSel}</div>
+      <div class="wb-line">${tgSel}${tgIn}</div>
+      ${st.note ? `<span class="meta">${esc(st.note)}</span>` : ""}</div>`;
+}
+
+function wbSteps() {
+  return WB.workout.steps.map((st, i) => st.type === "repeat"
+    ? `<div class="wb-repeat" data-step="${i}"><div class="wb-line"><label class="strong" for="wb-times-${i}">Repeat</label>
+        <input id="wb-times-${i}" class="field wb-in wb-times" data-wb="times" data-path="${i}" inputmode="numeric" value="${esc(st.times)}"><span class="meta grow">times</span>
+        <button type="button" class="pill icon wb-x" data-wb="remove" data-path="${i}" aria-label="Remove this repeat">✕</button></div>
+      ${st.steps.map((x, j) => wbStepRow(x, `${i}.${j}`)).join("")}
+      <button type="button" class="link-plain wb-add" data-wb="add-inner" data-path="${i}">Add a step to this repeat</button></div>`
+    : wbStepRow(st, String(i))).join("");
+}
+
+// What stops a send, said as the one thing to fix. The server checks again, and says it if it finds more.
+function wbProblem() {
+  const w = WB.workout;
+  if (!String(w.name || "").trim()) return "Give the workout a name.";
+  if (!w.steps.length) return "Add a step.";
+  const flat = [];
+  w.steps.forEach((st) => {
+    if (st.type === "repeat") {
+      if (!(Number.isInteger(st.times) && st.times >= 2 && st.times <= 99)) flat.push(["Repeat 2 to 99 times.", null]);
+      if (!st.steps.length) flat.push(["Add a step to the repeat, or remove it.", null]);
+      st.steps.forEach((x) => flat.push([null, x]));
+    } else flat.push([null, st]);
+  });
+  for (const [said, st] of flat) {
+    if (said) return said;
+    const name = (WB_TYPES.find(([v]) => v === st.type) || [, "step"])[1].toLowerCase();
+    if (!(st.distance_meters > 0 || st.duration_seconds > 0 || st.until_lap)) return `Set how long the ${name} is.`;
+    const tg = wbTarget(st);
+    if (WB_WORK.includes(st.type) && tg === "none") return `Choose a target for the ${name}, or By feel.`;
+    if (tg === "pace" && (wbPaceSecs(st.pace[0]) == null || wbPaceSecs(st.pace[1]) == null)) return `Set both paces for the ${name}, as 4:30.`;
+    if (tg === "hr" && !(st.hr[0] > 60 && st.hr[1] <= 230 && st.hr[0] <= st.hr[1])) return `Set the ${name}'s heart rate between 61 and 230.`;
+  }
+  return null;
+}
+
+function wbView() {
+  const days = wbDays(WB.date);
+  return `<div class="wb-head"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">${WB.coach ? "Edit the Coach's workout" : "New workout"}</span>
+      <button type="button" class="pill" data-close>Cancel</button></div>
+    <div class="wb-body stack">
+      <label class="field-label" for="wb-name">Name</label>
+      <input id="wb-name" class="field" maxlength="80" autocomplete="off" value="${esc(WB.workout.name || "")}">
+      <label class="field-label" for="wb-date">Day</label>
+      <select id="wb-date" class="field">${days.map(([iso, l]) => `<option value="${iso}" ${iso === WB.date ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+      <span class="field-label">Steps</span>
+      <div class="wb-steps stack-8" id="wb-steps">${wbSteps()}</div>
+      <div class="pills"><button type="button" class="pill" data-wb="add-step">Add a step</button><button type="button" class="pill" data-wb="add-repeat">Add a repeat</button></div>
+    </div>
+    <span class="meta wb-problem" id="wb-problem" role="status" aria-live="polite">${esc(WB.problem || "")}</span>
+    <button type="button" class="pill red tall" id="wb-send" ${WB.sending ? "disabled" : ""}>${WB.sending ? "Sending…" : "Send to watch"}</button>
+    <span class="meta">It goes to your Garmin calendar now, and to the watch at its next sync.</span>`;
+}
+
+function wbRedraw() {
+  const box = $("wb-steps");
+  if (!box) return;
+  box.innerHTML = wbSteps();
+}
+
+function wbEdited() { WB.dirty = true; WB.problem = null; const pr = $("wb-problem"); if (pr) pr.textContent = ""; }
+
+// A select changed or a step was added or removed: the model moves, and the steps are drawn again.
+function wbChoose(el) {
+  const kind = el.dataset.wb, path = el.dataset.path;
+  if (kind === "add-step") { WB.workout.steps.push({ type: "interval", distance_meters: MILES ? 1609 : 1000, open: true }); }
+  else if (kind === "add-repeat") {
+    WB.workout.steps.push({ type: "repeat", times: 4, steps: [{ type: "interval", distance_meters: MILES ? 402 : 400, open: true }, { type: "recovery", duration_seconds: 60 }] });
+  } else if (kind === "add-inner") wbAt(path).steps.push({ type: "recovery", duration_seconds: 60 });
+  else if (kind === "remove") { const list = wbList(path); list.splice(Number(path.split(".").pop()), 1); }
+  else {
+    const st = wbAt(path);
+    if (kind === "type") {
+      st.type = el.value;
+      if (WB_WORK.includes(st.type) && wbTarget(st) === "none") st.open = true;
+      if (st.type === "rest" || st.type === "recovery") { delete st.open; }
+    } else if (kind === "len") {
+      delete st.distance_meters; delete st.duration_seconds; delete st.until_lap;
+      if (el.value === "dist") st.distance_meters = MILES ? 1609 : 1000;
+      else if (el.value === "time") st.duration_seconds = 300;
+      else st.until_lap = true;
+    } else if (kind === "target") {
+      if (el.value === "kept") return;
+      delete st.open; delete st.pace; delete st.hr; delete st.power;
+      if (el.value === "open") st.open = true;
+      else if (el.value === "pace") st.pace = ["", ""];
+      else if (el.value === "hr") st.hr = [null, null];
+    } else return;
+  }
+  wbEdited();
+  wbRedraw();
+  const again = path && document.querySelector(`#wb-steps [data-wb="${kind}"][data-path="${path}"]`);
+  if (again) again.focus();
+}
+
+// A box typed in: the model takes it, nothing is drawn again, so the cursor stays where it is.
+function wbType(el) {
+  const kind = el.dataset.wb, st = wbAt(el.dataset.path);
+  const v = el.value.trim();
+  if (kind === "times") { st.times = /^\d+$/.test(v) ? Number(v) : NaN; }
+  else if (kind === "dist") { const n = Number(v.replace(",", ".")); st.distance_meters = v && n > 0 ? Math.round(n * (MILES ? 1609.344 : 1000)) : 0; }
+  else if (kind === "time") { st.duration_seconds = wbSeconds(v, true) || 0; }
+  else if (kind === "pace0" || kind === "pace1") { st.pace[kind === "pace0" ? 0 : 1] = wbPaceKept(v) || ""; }
+  else if (kind === "hr0" || kind === "hr1") { st.hr[kind === "hr0" ? 0 : 1] = /^\d+$/.test(v) ? Number(v) : null; }
+  wbEdited();
+}
+
+// The workout as sent: daash.workout.v1, the fields the editor holds and nothing half-typed.
+function wbClean() {
+  const w = WB.workout;
+  const step = (st) => {
+    const out = { type: st.type };
+    if (st.distance_meters > 0) out.distance_meters = st.distance_meters;
+    else if (st.duration_seconds > 0) out.duration_seconds = st.duration_seconds;
+    else if (st.until_lap) out.until_lap = true;
+    if (st.open) out.open = true;
+    else if (Array.isArray(st.pace)) out.pace = [st.pace[0], st.pace[1]];
+    else if (st.hr != null) out.hr = st.hr;
+    else if (st.power != null) out.power = st.power;
+    if (st.note) out.note = st.note;
+    return out;
+  };
+  return { schema: "daash.workout.v1", name: String(w.name || "").trim().slice(0, 80), sport: "running",
+    ...(w.description ? { description: w.description } : {}),
+    steps: w.steps.map((st) => (st.type === "repeat" ? { type: "repeat", times: st.times, steps: st.steps.map(step) } : step(st))) };
+}
+
+function wbSay(problem) {
+  WB.problem = problem;
+  const pr = $("wb-problem");
+  if (pr) pr.textContent = problem || "";
+}
+
+async function wbSend(close) {
+  if (WB.sending) return;
+  const problem = wbProblem();
+  if (problem) return wbSay(problem);
+  // One id a send: kept for a try again of the same workout after Garmin didn't answer (the server
+  // writes nothing twice for it), a new one once anything was changed or the server said no.
+  if (!WB.opId || WB.dirty) WB.opId = `web-build:${WB.sid}:${WB.date}@${Date.now().toString(36)}:0`;
+  WB.dirty = false;
+  WB.sending = true;
+  const btn = $("wb-send");
+  if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
+  const done = () => { WB.sending = false; if (btn) { btn.disabled = false; btn.textContent = "Send to watch"; } };
+  let answer;
+  try {
+    answer = await api("v1/watch/ops", { method: "POST", body: JSON.stringify({ id: WB.opId, kind: "add", session_id: WB.sid, date: WB.date, workout: wbClean() }) });
+  } catch (e) {
+    if (e instanceof SignedOut) return route();
+    done();
+    // Garmin didn't answer (watch_failed): the same id is tried again. Anything else was a no.
+    if (!(e.body && e.body.watch_failed)) WB.opId = null;
+    return wbSay(e.message);
+  }
+  done();
+  if (answer.refused) { WB.opId = null; return wbSay(answer.refused); }
+  const coach = WB.coach, name = wbClean().name;
+  track("workout_built", { source: coach ? "coach" : "plan", edited: !!WB.touched });
+  WB = null;
+  close();
+  toast(`${name} is on your Garmin calendar. The watch gets it at its next sync.`);
+  if (coach) {
+    const m = CS.messages.find((x) => x.id === coach && x.role === "action");
+    if (m) { m.status = "done"; drawLog(); }
+    try {
+      const r = await api("chat/action", { method: "POST", body: JSON.stringify({ id: coach, decision: "applied" }) });
+      if (r.message) CS.messages.push({ id: "r" + coach, role: "assistant", text: r.message, status: "done", local: true });
+      drawLog();
+    } catch (e) { /* an older server: the workout is on Garmin all the same */ }
+  }
+  ["plan", "today"].forEach((p) => fresh(p, true).catch(() => {}));
+  if (document.body.dataset.screen === "plan") route(true);
+}
+
+// Open the builder: a new workout from Plan, or the Coach's proposed one (its card's id, workout and day).
+function openBuilder(from = {}) {
+  const given = from.workout && Array.isArray(from.workout.steps) ? JSON.parse(JSON.stringify(from.workout)) : null;
+  const today = wbDay(0);
+  WB = { workout: given || wbTemplate(), date: from.date && from.date >= today ? from.date : given ? today : wbDay(1),
+    coach: from.coach || null, sid: `web-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    opId: null, dirty: false, sending: false, problem: null, touched: false };
+  if (!Array.isArray(WB.workout.steps)) WB.workout.steps = [];
+  sheet(wbView(), (holder, close) => {
+    holder.querySelector(".sheet").classList.add("wb");
+    const name = $("wb-name");
+    name.oninput = () => { WB.workout.name = name.value; WB.touched = true; wbEdited(); };
+    $("wb-date").onchange = (e) => { WB.date = e.target.value; WB.dirty = true; };
+    holder.addEventListener("change", (e) => {
+      const el = e.target.closest("select[data-wb]");
+      if (el) { WB.touched = true; wbChoose(el); }
+    });
+    holder.addEventListener("input", (e) => {
+      const el = e.target.closest("input[data-wb]");
+      if (el) { WB.touched = true; wbType(el); }
+    });
+    holder.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-wb]");
+      if (b) { WB.touched = true; wbChoose(b); }
+    });
+    $("wb-send").onclick = () => wbSend(close);
+  });
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("[data-new-workout]");
+  if (!b) return;
+  e.preventDefault();
+  openBuilder({});
+});
 
 async function chatFeedback(id, value) {
   const m = CS.messages.find((x) => x.id === id && x.role === "assistant");

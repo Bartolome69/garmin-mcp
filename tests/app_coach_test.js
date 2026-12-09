@@ -249,7 +249,7 @@ async function open(browser, { chat, hash, device = "iPhone 13", answers = {} })
     console.log("pilot on: no plan, the older card (no get_plan)");
     {
       const { ctx, page, errors } = await open(browser, { chat: true, hash: "/plan", answers: { plan: PLAN_EMPTY_OLD } });
-      const card = await page.textContent(".b-entry:last-of-type");
+      const card = await page.locator(".b-entry", { hasText: "Or talk it through" }).textContent();
       check("Or talk it through names Coach, with Ask the coach and Open in ChatGPT", card.includes("Coach asks the same questions")
         && card.includes("Ask the coach") && card.includes("Open in ChatGPT") && !card.includes("ChatGPT asks"), card);
       await page.click("[data-coach]");
@@ -355,7 +355,7 @@ async function open(browser, { chat, hash, device = "iPhone 13", answers = {} })
       check("nothing was counted as the coach", !seen.events.some((e) => e.name === "ask_coach_clicked"));
       await ctx.close();
       const q = await open(browser, { chat: false, hash: "/plan", answers: { plan: { ...PLAN_EMPTY_OLD, coach: undefined } } });
-      const card = await q.page.textContent(".b-entry:last-of-type");
+      const card = await q.page.locator(".b-entry", { hasText: "Or talk it through" }).textContent();
       check("no plan: ChatGPT asks the same questions, and Build a plan with ChatGPT", card.includes("ChatGPT asks the same questions")
         && card.includes("Build a plan with ChatGPT") && !card.includes("Coach"), card);
       const gpOff = await open(browser, { chat: false, hash: "/today", answers: { today: { ...TODAY_EMPTY, coach: undefined } } });

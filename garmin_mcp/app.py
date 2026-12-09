@@ -2589,6 +2589,9 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
     # Dec 7: backing Daash. The You row's sheet opened, and a tap on either option; known words only.
     "support_prompt_shown": {"placement": ("you",)},
     "support_link_clicked": {"type": ("beer", "monthly"), "placement": ("you", "watch_send")},
+    # Dec 9: a workout sent from the web builder, from Plan's New workout or a Coach card's Edit first,
+    # and whether anything was changed in it. Nothing about the workout itself.
+    "workout_built": {"source": ("plan", "coach"), "edited": bool},
 }
 # These two say they came from the app, as the chat's say "chat".
 SUPPORT_EVENTS = ("support_prompt_shown", "support_link_clicked")
