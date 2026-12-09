@@ -991,6 +991,11 @@ class ProviderError(Exception):
 CUT_STOPS = ("max_tokens", "length")
 # Said instead of an empty "(cut off)" when a reply ran out of room before a word of it.
 OUT_OF_ROOM = "I ran out of room before I got to the answer. Ask me again, or ask about one thing at a time."
+# What the model is told when it said it proposed a change but called no tool, so no card was made.
+PHANTOM_NUDGE = ("Note from the app, not the runner: you said you proposed a change or that one is waiting for "
+                 "their Confirm, but you called no tool, so no card was made and nothing is waiting. That sentence "
+                 "was not shown. If they asked for it, call the tool now so the card appears, then say in a line "
+                 "what you proposed. Otherwise say plainly that nothing was proposed.")
 # What the model is told in place of tools it asked for once a message has no room left for them.
 WRAP_UP = ("Not run: this message has no room left for looking more up. Answer now from what you already have, "
            "and if something is missing, say in one short line what to ask next.")
@@ -1114,6 +1119,11 @@ class Anthropic:
         out.raw = content
         return out
 
+    def add_note(self, call: Call, text: str) -> None:
+        """The reply so far, then a note from the app as the next user turn (no tool was asked for)."""
+        self.messages.append({"role": "assistant", "content": call.raw or call.text or "(no reply)"})
+        self.messages.append({"role": "user", "content": text})
+
     def add_results(self, call: Call, results: list[tuple[str, str, bool]]) -> None:
         self.messages.append({"role": "assistant", "content": call.raw})
         self.messages.append({"role": "user", "content": [
@@ -1182,6 +1192,11 @@ class OpenAICompatible:
                                "function": {"name": slot["name"], "arguments": slot["args"] or "{}"}})
         out.raw = {"role": "assistant", "content": out.text or None, **({"tool_calls": tool_calls} if tool_calls else {})}
         return out
+
+    def add_note(self, call: Call, text: str) -> None:
+        """The reply so far, then a note from the app as the next user turn (no tool was asked for)."""
+        self.messages.append(call.raw or {"role": "assistant", "content": call.text or "(no reply)"})
+        self.messages.append({"role": "user", "content": text})
 
     def add_results(self, call: Call, results: list[tuple[str, str, bool]]) -> None:
         self.messages.append(call.raw)
@@ -1906,6 +1921,8 @@ class Turn:
                 latest.append(r)
         self.guard.confirmed = frozenset(r["tool"] for r in latest if r.get("status") == "done")
         self.guard.accepted = frozenset(r["tool"] for r in latest if r.get("status") == "done_unverified")
+        self.guard.pending = any(r.get("role") == "action" and r.get("status") == "pending"
+                                 and (r.get("created_at") or 0) >= time.time() - ACTION_TTL for r in earlier)
         built = time.monotonic()
         system, plan, self.review = await asyncio.wait_for(
             build_turn_system(cfg, self.user_token, self.text, self.ask, self.starter), max(1.0, self.left()))
@@ -1927,6 +1944,7 @@ class Turn:
         provider = make_provider(cfg, system, tool_specs(self.user_token), history)
         timeout = httpx.Timeout(cfg["provider_timeout"], connect=10.0)
         widened = False
+        nudged = False
         wrap_up = ""   # why the model was asked to answer without more tools: "size" or "steps"
         async with httpx.AsyncClient(timeout=timeout) as client:
             # Each pass is one model call; it ends when the model answers without asking for a tool.
@@ -1951,6 +1969,16 @@ class Turn:
                     await self.on_text("I can't help with that one.")
                 self._drain()
                 if not call.tools:
+                    if (self.guard.phantom and not self.proposed_tools and not nudged and hasattr(provider, "add_note")
+                            and self.left() > 0):
+                        # It said it proposed something but called no tool, so there is no card (Dec 8). The
+                        # sentence was held back; once, it is told and can make the proposal for real.
+                        nudged = True
+                        _track("coach_phantom_proposal", {"tool_calls": self.tool_calls})
+                        provider.add_note(call, PHANTOM_NUDGE)
+                        if self.answer and not self.answer.endswith("\n"):
+                            await self.on_text("\n\n")
+                        continue
                     break
                 # The size of the message so far: this call's whole context (each call reads the system
                 # prompt, tools and conversation again, mostly from cache, so summing them counted the same

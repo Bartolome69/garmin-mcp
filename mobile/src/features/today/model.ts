@@ -111,6 +111,8 @@ export type TodayVM = {
    * until then (the sessions are an offer; nothing is sent without the confirm sheet).
    */
   planStart?: { date: string; label: string; fill: RevealSession[] } | null;
+  /** With no plan: the assistant last used (Claude or ChatGPT) and a link asking it to build one. Absent from an older server. */
+  askPlan?: { assistant: string; url: string } | null;
 };
 
 /**

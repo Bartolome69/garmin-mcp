@@ -19,7 +19,7 @@ import { IconButton } from '../../ui/IconButton';
 import { Mark } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
-import { DayRow, LIFTED_Z } from './DayRow';
+import { DayRow, ExtraRow, LIFTED_Z } from './DayRow';
 import type { PlanSession, PlanVM, PlanWeek } from './model';
 import { canMove } from './moves';
 import { NextWeekCard } from './NextWeekCard';
@@ -39,6 +39,8 @@ import { useUnits } from '../../ui/useUnits';
 
 export type WeekActions = {
   open: (s: PlanSession) => void;
+  /** Open a run not on the plan (an extra row) by its Garmin activity id. Absent: extra rows open nothing. */
+  openRun?: (runId: string) => void;
   /** Share a session still to come as an image: the icon on its row (Dec 7). Absent, no row has the icon. */
   share?: (s: PlanSession) => void;
   move: (id: string, to: string) => void;
@@ -138,6 +140,9 @@ function WeekPage({ week, today, width, actions, onDragging, offscreen, noteFor 
                 />
               );
             })}
+            {(day.extras ?? []).map((x) => (
+              <ExtraRow key={x.id} day={day} extra={x} first={false} onOpen={actions.openRun} />
+            ))}
           </View>
         );
       })}

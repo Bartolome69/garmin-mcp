@@ -201,6 +201,37 @@ def test_device_rows_formats_sync_in_user_timezone() -> None:
         clock.reset(token)
 
 
+def test_you_page_web_label_uses_user_timezone() -> None:
+    """The web You page's "Synced" line (app._synced) reads on the person's clock, not the server's (BAR-109 follow-up).
+
+    A tester in California saw "Synced 03:34, Tue 8 Dec" at 7:46 PM on Monday: the label was still built with the
+    server's zone. 2026-12-08 03:34 UTC is 19:34 on Monday the 7th in Los Angeles.
+    """
+    from garmin_mcp import app
+    from datetime import date
+
+    ms = int(datetime(2026, 12, 8, 3, 34, tzinfo=timezone.utc).timestamp() * 1000)
+    token = clock.use(ZoneInfo("America/Los_Angeles"))
+    try:
+        said = app._synced(ms, date(2026, 12, 7))
+        check("in Los Angeles the web label says 19:34 today, not 03:34 Tue", said == "Synced 19:34 today", f"got {said!r}")
+    finally:
+        clock.reset(token)
+    token = clock.use(ZoneInfo("Asia/Seoul"))
+    try:
+        said = app._synced(ms, date(2026, 12, 8))
+        check("in Seoul the web label says 12:34 today", said == "Synced 12:34 today", f"got {said!r}")
+    finally:
+        clock.reset(token)
+    token = clock.use(None)
+    try:
+        said = app._synced(ms, date(2026, 12, 8))
+        check("with no known zone it reads in UTC, as before", said == "Synced 03:34 today", f"got {said!r}")
+        check("a bad value is no label", app._synced("x", date(2026, 12, 8)) is None)
+    finally:
+        clock.reset(token)
+
+
 if __name__ == "__main__":
     test_synced_at_uses_user_timezone()
     test_synced_at_with_null_or_invalid()
@@ -208,6 +239,7 @@ if __name__ == "__main__":
     test_format_sync_time_uses_user_timezone()
     test_format_sync_time_with_null_or_invalid()
     test_device_rows_formats_sync_in_user_timezone()
+    test_you_page_web_label_uses_user_timezone()
     
     if failures:
         print(f"\n{len(failures)} check(s) failed")
