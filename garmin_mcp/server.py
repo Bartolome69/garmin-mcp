@@ -4007,14 +4007,23 @@ async def _calendar_months(start: date_cls, end: date_cls) -> list[Any]:
         for year, month in months
     ])
     payloads = []
+    missed: Exception | None = None
     for (year, month), answer in zip(months, answers):
         if isinstance(answer, GarminError):
             raise answer
         if isinstance(answer, Exception):
             # One missing month should not hide the plan.
             log.debug("calendar %s-%s unavailable (%s)", year, month, type(answer).__name__)
+            missed = answer
             continue
         payloads.append(answer)
+    if missed is not None and not payloads:
+        # Not one month read (Garmin rate-limiting, say) is Garmin not answering, not an empty
+        # calendar: read as empty, a runner mid-plan was shown "No plan yet" (Dec 9).
+        raise GarminError(
+            "Could not read the Garmin calendar just now "
+            f"({type(missed).__name__}). Try again shortly."
+        ) from missed
     return payloads
 
 

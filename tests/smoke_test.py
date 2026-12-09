@@ -1080,6 +1080,32 @@ async def check_calendar_fallback(check) -> None:
                   str(still)[:160])
         finally:
             server._calendar_months = saved_months
+
+        # Dec 9: every month refused (Garmin rate-limiting) read as an empty calendar, so a runner
+        # mid-plan saw "No plan yet". Not one month read is Garmin not answering; some read is a plan.
+        saved_read = server._read
+
+        async def refused(key, ttl, fn):
+            raise RuntimeError("429 Too Many Requests")
+        try:
+            server._read = refused
+            try:
+                await server._calendar_months(today, today + _td(weeks=8))
+                none_read = None
+            except server.GarminError as exc:
+                none_read = str(exc)
+            check("a calendar Garmin won't read at all is an error, not an empty calendar",
+                  bool(none_read) and "calendar" in none_read, str(none_read))
+
+            async def one_refused(key, ttl, fn):
+                if key[2] == today.month:
+                    raise RuntimeError("429 Too Many Requests")
+                return {"calendarItems": []}
+            server._read = one_refused
+            some = await server._calendar_months(today, today + _td(weeks=8))
+            check("one month missing still leaves the others", len(some) >= 1, str(some))
+        finally:
+            server._read = saved_read
         check("the card's note tells the model to close with the offer, once, and fetch nothing more",
               "situation" in server.VIEW_NOTE and "earlier in this chat" in server.VIEW_NOTE
               and "fetch nothing more" in server.VIEW_NOTE)
