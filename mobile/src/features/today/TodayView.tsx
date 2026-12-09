@@ -17,6 +17,7 @@ import { CoachNoteCard } from './CoachNoteCard';
 import type { CoachNote } from './coachNote';
 import { DoneTodayCard } from './DoneTodayCard';
 import { kickerFor, kickerText, type SignalKey, type TodayVM } from './model';
+import { NoPlanCard } from '../plan/NoPlanCard';
 import { PlanStartCard } from './PlanStartCard';
 import { ReadinessCard } from './ReadinessStrip';
 import { SessionCard } from './SessionCard';
@@ -47,6 +48,8 @@ export type TodayActions = {
   openRun?: (id: string) => void;
   /** A planned day in the week strip (today or later): that day's planned session. */
   openPlanned?: (date: string) => void;
+  /** With no plan: onboarding's plan steps (goal, paces, reveal), as Plan's "Create a plan". */
+  createPlan?: () => void;
   /** The coach card's link: the Coach, with today's run (or session) as the question's context. Only with the Coach on. */
   askCoach?: () => void;
   refresh: () => void;
@@ -114,6 +117,8 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
       ) : null}
       {vm.planStart ? <PlanStartCard start={vm.planStart} planned={!!vm.session} onFill={() => actions.fillWeek?.()} />
         : vm.session ? null
+          // No plan at all (the server sends askPlan only then): the ways to one, not a rest day (Dec 8).
+          : vm.askPlan ? <NoPlanCard brand={brand} ask={vm.askPlan} onCreate={actions.createPlan} testID="today-no-plan" />
           : <Card testID="session-card"><Text variant="t15" weight="semibold">Rest day</Text>
             <Text variant="t12" tone="muted">Nothing planned today. Rest counts toward your active week.</Text></Card>}
       {coach && (note?.when === 'before' || (!note && !vm.done)) ? <CoachNoteCard note={note} onAsk={actions.askCoach} /> : null}

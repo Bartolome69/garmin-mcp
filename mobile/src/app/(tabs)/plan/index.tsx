@@ -6,7 +6,7 @@ import { freshness } from '../../../data/freshness';
 import { sampleData } from '../../../data/sample';
 import { sampleShownWeek } from '../../../features/sample/planVM';
 import { EmptyPlan } from '../../../features/plan/EmptyPlan';
-import { findSession } from '../../../features/plan/model';
+import { findSession, noPlanAhead } from '../../../features/plan/model';
 import { openTarget } from '../../../features/plan/open';
 import { proposalWords } from '../../../features/plan/moves';
 import { changeLinkLabel } from '../../../features/plan/removePlan';
@@ -40,8 +40,8 @@ export default function PlanScreen() {
 
   if (!vm) return <TodayEmpty error={plan.error} failure={plan.failure} provider={plan.provider} what="your plan" testID="plan" onRetry={plan.refresh} />;
   // A new runner with no plan: the empty state, not a blank week.
-  if (!vm.weeks.length) {
-    return <EmptyPlan brand={focused} onCreate={() => router.push('/onboarding/goal?from=plan')} onWeekByWeek={() => router.push('/plan/builder')} />;
+  if (noPlanAhead(vm)) {
+    return <EmptyPlan brand={focused} ask={vm.askPlan} onCreate={() => router.push('/onboarding/goal?from=plan')} onWeekByWeek={() => router.push('/plan/builder')} />;
   }
   return (
     <>
