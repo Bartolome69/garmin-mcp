@@ -1706,6 +1706,8 @@ async def main() -> int:
               [e["properties"]["tool"] for e in calls] == ["get_activities", "get_readiness", "get_sleep_data", "schedule_workout"]
               and all(e["properties"].get("login_route") == "password" and e["properties"].get("client") == "Claude"
                       and e["properties"].get("hours_since_connect") is not None for e in calls), str(calls)[:300])
+        check("each tool_called names the provider that answered: Garmin, for everyone",
+              all(e["properties"].get("provider") == "garmin" for e in calls), str([e["properties"].get("provider") for e in calls]))
         check("with no user agent, a call's surface is 'unknown' and nothing else is added",
               all(e["properties"].get("surface") == "unknown" and "app_version" not in e["properties"] for e in calls),
               str(calls[0]["properties"]))

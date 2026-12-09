@@ -42,7 +42,7 @@ from starlette.background import BackgroundTask
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
 from . import analytics, clock, backfill, crews, geo, hooks, i18n, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly, welcome
-from . import memwatch, uptime
+from . import memwatch, providers, uptime
 from . import heard as heard_mod
 from . import day_ranges, support, tools_v2
 from . import app as app_routes
@@ -1762,6 +1762,8 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
             _LATENCY.note(seconds * 1000, who=person)
         analytics.capture("tool_called", person, drop_empty({
             "tool": name, "ok": not error, "success": not error, "error_kind": kind,
+            # Which provider answered (providers/, Nov 27): "garmin" for everyone for now.
+            "provider": providers.current_name(),
             "card_refresh": auto or None,
             "error_category": error_category(error), "http_status": error_http_status(error),
             "held": held or None,
@@ -6379,9 +6381,13 @@ class SessionBinding:
         miles_token = app_routes.use_app_miles(await server_mod._in_miles()) if for_app else None
         agent_token = _REQUEST_AGENT.set(next((v.decode("latin-1") for k, v in scope.get("headers", [])
                                                if k.lower() == b"user-agent"), ""))
+        # Where their data comes from (providers/): Garmin unless they chose
+        # another provider that's registered.
+        provider_token = providers.use(user.default_provider)
         try:
             await self.app(scope, receive, send)
         finally:
+            providers.reset(provider_token)
             _REQUEST_AGENT.reset(agent_token)
             if miles_token is not None:
                 app_routes.reset_app_miles(miles_token)

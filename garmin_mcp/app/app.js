@@ -3138,6 +3138,47 @@ function deleteSheet() {
   });
 }
 
+// A provider besides Garmin (Intervals.icu first), behind its flag: its state, what it's
+// for, and Connect / Reconnect / Disconnect. Disconnect takes two taps: it deletes the
+// stored sign-in and anything Daash kept from that provider. Connect stays off until
+// the provider's adapter is in (the server says so in can_connect).
+async function providerSheet(name) {
+  let c;
+  try { c = ((await api("providers")).providers || []).find((p) => p.name === name); }
+  catch (e) { return toast(e.message); }
+  if (!c) return toast("That connection isn't available.");
+  const live = c.state === "live";
+  sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">${esc(c.label)}</span>
+      <span class="meta">${esc(c.via)} · ${esc(c.words)}</span></div>
+    <span class="meta" style="line-height:1.5">${esc(c.explainer)}</span>
+    ${c.error ? `<span class="meta" style="line-height:1.5;color:var(--red-text)">${esc(c.error)}</span>` : ""}
+    ${!live && !c.can_connect ? `<span class="meta" style="line-height:1.5">Connecting ${esc(c.label)} isn't ready yet.</span>` : ""}
+    <div class="pills"><button class="pill" data-close>Close</button>
+      ${live ? `<button class="pill red" id="provider-off">Disconnect</button>`
+        : `<button class="pill light" id="provider-on" ${c.can_connect ? "" : "disabled"}>${c.state === "reconnect" ? "Reconnect" : "Connect"}</button>`}</div>`,
+  (holder, close) => {
+    const on = $("provider-on");
+    if (on) on.onclick = async () => {
+      // OAuth: the server hands out the provider's sign-in page, and the provider sends the
+      // person back to /app/connect/<name>/callback, which lands on You with a sentence.
+      on.disabled = true;
+      try { location.assign((await api(`providers/${encodeURIComponent(name)}/authorize`, { method: "POST", body: "{}" })).url); }
+      catch (e) { close(); toast(e.message); }
+    };
+    const off = $("provider-off");
+    if (!off) return;
+    let asked = false;
+    off.onclick = async () => {
+      if (!asked) { asked = true; off.textContent = "Disconnect and delete"; return; }
+      off.disabled = true;
+      try {
+        const r = await api(`providers/${encodeURIComponent(name)}/disconnect`, { method: "POST", body: "{}" });
+        close(); toast(r.message); cache.drop((k) => k === "you"); showYou();
+      } catch (e) { close(); toast(e.message); }
+    };
+  });
+}
+
 // Sign out asks first (Nov 13): one tap on a row was enough to land on the sign-in screen.
 // Send feedback (Dec 5): what it's about, a few words, and whether we may write back. The server keeps it,
 // emails it to support, and adds the app version and the screen from here: nothing from Garmin goes with it.
@@ -3252,6 +3293,9 @@ async function loadKnows() {
 async function showYou() {
   tabs("you");
   base = "you";
+  // Back from connecting a provider: its sentence, once.
+  const said = new URLSearchParams(location.hash.split("?")[1] || "").get("said");
+  if (said) { history.replaceState(null, "", "#/you"); toast(said); }
   return show("you", (d) => {
     $("screen").innerHTML = youView(d);
     $("refresh").onclick = () => { cache.drop((k) => k === "you"); toast("Checked Garmin again."); showYou(); };
@@ -3272,6 +3316,7 @@ async function showYou() {
           if (b.dataset.you === "headsup") return headsUpSheet(d);
           if (b.dataset.you.startsWith("kind-")) return switchKind(b.dataset.you.slice(5)).then(() => { cache.drop((k) => k === "you"); showYou(); });
           if (b.dataset.you === "theme") return themeSheet();
+          if (b.dataset.you.startsWith("provider-")) return providerSheet(b.dataset.you.slice("provider-".length));
           return b.dataset.you === "times" ? timesSheet(d) : b.dataset.you === "delete" ? deleteSheet() : signOutSheet();
         };
     });
