@@ -22,7 +22,8 @@ import { opensWithVerdict } from './lines';
 import { COACH_MESSAGES } from '../../testing/screens';
 import { PERSONA_PLAN_COACH } from '../../testing/persona/plan';
 import { PERSONA_TODAY_COACH } from '../../testing/persona/today';
-import { contextFrom, dayOf, filterByTag, linkFor, mergeThread, retain, searchThread, tagKey, tagsOf, threadRows, withLinks,
+import { coachGoal } from '../onboarding/model';
+import { contextFrom, dayOf, filterByTag, handoffRoute, linkFor, mergeThread, retain, searchThread, tagKey, tagsOf, threadRows, withLinks,
   type CoachMessage, type ServerMessage } from './model';
 import { applyEvent, createSseParser, toEvent, type CoachEvent, type Turn } from './sse';
 import { groupLines, kindLabel, kindsFor, memoryItemsStore, moveToServer, personaKnown, shownCount, type MemoryItem, type MemoryKind } from './memory';
@@ -162,6 +163,37 @@ describe('the stream', () => {
     expect(thread.map((m) => [m.id, m.role, m.status])).toEqual([['41', 'user', 'sent'], ['42', 'assistant', 'done'], ['43', 'action', 'pending']]);
     expect(thread[1]).toMatchObject({ text: 'HRV is 49 ms, below your range.', sources: ['Readiness · Garmin'], working: null, flags: [] });
     expect(thread[2]).toMatchObject({ request: { kind: 'easier' }, text: 'Make today easier' });
+  });
+  it('a handoff lands after the reply it belongs to, and a pending change carries its days before and after (Dec 8)', () => {
+    let thread: CoachMessage[] = [msg('local:1', 'user', 'make me a marathon plan for April', NOW, { status: 'sending' }),
+      msg('local:1:reply', 'assistant', '', NOW, { status: 'streaming', sources: [] })];
+    let turn: Turn = { userId: 'local:1', replyId: 'local:1:reply' };
+    const handoff = { reason: 'race', has_plan: true, prefill: { dist: 'marathon', km: 42.2, name: 'Marathon', date: '2027-04-25' },
+      primary: { target: 'plan_builder', label: 'Start a new plan in Plan', replace: true },
+      secondary: { target: 'llm', label: 'Ask Claude or ChatGPT', connected: true, assistant: 'Claude', url: 'https://claude.ai/new?q=x', note: 'Ask there.' } };
+    const frames = [{ event: 'start', data: '{"user_id":51,"id":52}' }, { event: 'handoff', data: JSON.stringify({ id: 53, ...handoff }) },
+      { event: 'delta', data: '{"text":"You have a plan running."}' }, { event: 'done', data: '{"id":52,"status":"done"}' }];
+    for (const f of frames) ({ thread, turn } = applyEvent(thread, turn, toEvent(f)!, NOW));
+    expect(thread.map((m) => [m.id, m.role])).toEqual([['51', 'user'], ['52', 'assistant'], ['53', 'handoff']]);
+    expect(thread[2].handoff).toEqual(handoff);
+    expect(toEvent({ event: 'handoff', data: '{"id":1}' })).toBeNull();
+    const diff = [{ date: '2026-12-10', label: 'Thursday 10 Dec', before: [], after: ['6 × 800 m'] }];
+    const pending = toEvent({ event: 'pending', data: JSON.stringify({ id: 60, tool: 'create_workout', text: 'Create…', status: 'pending', diff }) });
+    expect(pending).toMatchObject({ type: 'pending', diff });
+    // The server's thread keeps both; the handoff's role survives a merge (an older build drops it as unknown).
+    const merged = mergeThread([], [{ id: 53, role: 'handoff', text: '', status: 'shown', handoff } as unknown as ServerMessage,
+      { id: 60, role: 'action', text: 'Create…', status: 'pending', tool: 'create_workout', diff } as ServerMessage]);
+    expect(merged.map((m) => [m.role, !!m.handoff, m.diff ?? null])).toEqual([['handoff', true, null], ['action', false, diff]]);
+  });
+  it('Build it in Plan opens the goal step with the race as far as the message said; the goal step reads it (Dec 8)', () => {
+    const base = { reason: 'race' as const, has_plan: false, primary: { target: 'plan_builder' as const, label: 'Build it in Plan', replace: false },
+      secondary: { target: 'llm' as const, label: 'Ask Claude or ChatGPT', connected: false, assistant: null, url: 'https://daash.run/', note: null } };
+    expect(handoffRoute({ ...base, prefill: { dist: 'half', km: 21.1, name: 'Half marathon', date: '2027-04-26' } })).toEqual({
+      pathname: '/onboarding/goal', params: { from: 'plan', coach: '1', race_name: 'Half marathon', race_km: '21.0975', race_date: '2027-04-26' } });
+    expect(handoffRoute({ ...base, reason: 'block', prefill: {} }).params).toEqual({ from: 'plan', coach: '1' });
+    expect(coachGoal('Half marathon', '21.0975', '2027-04-26')).toEqual({ kind: 'race', name: 'Half marathon', km: 21.0975, date: '2027-04-26', target: null });
+    expect(coachGoal('Marathon', '42.195', 'April')).toMatchObject({ date: '' });
+    expect(coachGoal(undefined, undefined, undefined)).toBeNull();
   });
   it('an error keeps what was written, marks it, and says what happened; a cause in it is flagged, never rewritten', () => {
     const start: CoachMessage[] = [msg('r', 'assistant', 'Because your sleep was short', NOW, { status: 'streaming' })];

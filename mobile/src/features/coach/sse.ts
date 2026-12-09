@@ -7,6 +7,7 @@
 //   delta   {text}                    more of the reply
 //   tool    {name, label}             the Coach is reading something (a source chip)
 //   pending {id, tool, text, status}  a proposed change, stored, waiting for the runner
+//   handoff {id, ...Handoff}          a plan Coach doesn't build: two buttons (model.ts Handoff)
 //   memory  {id, kind, text}          TODO(server): saved to memory from this message
 //   done    {id, status}              finished (status "partial": cut off)
 //   error   {code, message}           the turn failed; what was written stays
@@ -15,7 +16,7 @@ import { guardKinds } from '../../domain/replyGuard';
 import type { WorkoutV1 } from '../../domain/workout';
 import type { Proposal } from '../watch/model';
 import type { ProposalRequest } from '../watch/proposals';
-import { addSource, type CoachMessage } from './model';
+import { addSource, type CoachMessage, type DiffDays, type Handoff } from './model';
 
 export type SseFrame = { event: string; data: string };
 
@@ -81,7 +82,8 @@ export type CoachEvent =
   | { type: 'start'; userId: string; id: string }
   | { type: 'delta'; text: string }
   | { type: 'tool'; name: string; label: string }
-  | { type: 'pending'; id: string; tool: string; text: string; status: string; proposal: Proposal | null; request: ProposalRequest | null; workout: WorkoutV1 | null; date: string | null }
+  | { type: 'pending'; id: string; tool: string; text: string; status: string; proposal: Proposal | null; request: ProposalRequest | null; workout: WorkoutV1 | null; date: string | null; diff?: DiffDays | null }
+  | { type: 'handoff'; id: string; handoff: Handoff }
   | { type: 'memory'; id: string; kind: string; text: string }
   | { type: 'done'; id: string; status: 'done' | 'partial' }
   | { type: 'error'; code: string; message: string };
@@ -98,7 +100,13 @@ export function toEvent(f: SseFrame): CoachEvent | null {
     case 'tool': return { type: 'tool', name: s(d.name), label: s(d.label) };
     case 'pending': return { type: 'pending', id: s(d.id), tool: s(d.tool), text: s(d.text), status: s(d.status) || 'pending',
       proposal: (d.proposal as Proposal | undefined) ?? null, request: (d.request as ProposalRequest | undefined) ?? null,
-      workout: d.workout && typeof d.workout === 'object' ? d.workout as WorkoutV1 : null, date: typeof d.date === 'string' ? d.date : null };
+      workout: d.workout && typeof d.workout === 'object' ? d.workout as WorkoutV1 : null, date: typeof d.date === 'string' ? d.date : null,
+      diff: Array.isArray(d.diff) ? d.diff as DiffDays : null };
+    case 'handoff': {
+      if (!d.primary || !d.secondary) return null;
+      const { id, ...handoff } = d;
+      return { type: 'handoff', id: s(id), handoff: handoff as unknown as Handoff };
+    }
     case 'memory': return { type: 'memory', id: s(d.id), kind: s(d.kind), text: s(d.text) };
     case 'done': return { type: 'done', id: s(d.id), status: d.status === 'partial' ? 'partial' : 'done' };
     case 'error': {
@@ -130,8 +138,13 @@ export function applyEvent(thread: CoachMessage[], turn: Turn, e: CoachEvent, no
       return { turn, thread: patch(turn.replyId, (m) => ({ ...m, working: e.label || 'Reading your data', sources: addSource(m.sources, e.name) })) };
     case 'pending': {
       const card: CoachMessage = { id: e.id, role: 'action', text: e.text, status: e.status as CoachMessage['status'], at: now,
-        tool: e.tool, proposal: e.proposal, request: e.request, workout: e.workout, date: e.date };
+        tool: e.tool, proposal: e.proposal, request: e.request, workout: e.workout, date: e.date, diff: e.diff ?? null };
       return { turn, thread: [...thread.filter((m) => m.id !== e.id), card] };
+    }
+    case 'handoff': {
+      // Drawn after the reply it belongs to: the server sends it before the words.
+      const note: CoachMessage = { id: e.id, role: 'handoff', text: '', status: 'shown', at: now, handoff: e.handoff };
+      return { turn, thread: [...thread.filter((m) => m.id !== e.id), note] };
     }
     case 'memory': {
       const note: CoachMessage = { id: `memory:${e.id}`, role: 'memory', text: e.text, status: 'done', at: now, memoryId: e.id };

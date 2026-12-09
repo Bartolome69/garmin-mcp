@@ -1050,6 +1050,13 @@ body.kb nav.tabs { display: none; }
 .chat-action-text { font-size: 15px; line-height: 1.45; }
 .chat-action[data-status="done"] .kicker { color: var(--easy); }
 .chat-action[data-status="failed"] .kicker { color: var(--amber); }
+/* A change's days, before and after (Dec 8). */
+.chat-diff-day { display: grid; grid-template-columns: 6.5em 1fr auto 1fr; gap: 8px; align-items: baseline; font-size: 14px; }
+.chat-diff-before { color: var(--ink-2); text-decoration: line-through; }
+.chat-diff-after { font-weight: 600; }
+/* A plan Coach hands on: Build it in Plan, Ask Claude or ChatGPT. */
+.chat-handoff { align-self: stretch; }
+.chat-handoff .pills { flex-wrap: wrap; }
 .chat-empty .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip-starter { height: auto; min-height: 40px; padding: 8px 14px; white-space: normal; text-align: left; font-size: 14px; }
 .chat-bar { position: fixed; left: 0; right: 0; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 6; background: var(--ground);

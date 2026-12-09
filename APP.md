@@ -380,6 +380,32 @@ signed-in person (never a self-hosted `local` runner). Code in
   joined or switched crews, or a leave card's "takes it over" / "deleted too"
   no longer holds, or the code now names another crew, nothing runs and the
   card says "Ask again".
+- **What Coach plans (Dec 8, `garmin_mcp/coach_scope.py`)**: one-off sessions
+  ("40 min tempo tomorrow", "easy 30 on my watch"), one workout a message, and
+  changes to the plan that's there (move, swap, skip, shorten). Each card shows
+  the days it touches before and after (`diff`: session names, worked out by
+  rule from the plan already read, kept with the stored call as `_diff` and
+  taken off before it runs) above Confirm. A second workout in the same message
+  is refused, and `create_plan` is never offered. A whole plan, a race build, a
+  block or a regenerated plan is caught by keyword rules before the model is
+  called (`plan_intent`: never a message that reads as a one-off, a move or a
+  question about the plan): the stream sends `handoff` first (stored as a
+  `handoff` row, so the thread shows it again), and the model answers in a
+  sentence or two with no tools. Its two buttons: "Build it in Plan" (the
+  builder, `#/build?coach=1` on the web, `/onboarding/goal?coach=1` natively,
+  prefilled with the race, its distance and its day when the message named
+  them; "Start a new plan in Plan" with `replace=1` when a plan is running) and
+  "Ask Claude or ChatGPT" (the connected assistant with the goal written out, or
+  `COACH_CONNECT_GUIDE_URL`, default https://daash.run/, for someone connected
+  to neither). Events, words never: `coach_handoff_shown` (one a button:
+  `target` plan_builder or llm, `reason` race, block or new_goal),
+  `coach_handoff_clicked` (`target`, through `POST /app/api/chat/handoff`),
+  `coach_oneoff_created` (`sport`, `scheduled`, `via` coach_confirm or
+  app_confirm). Empty-state chips: Put a 30 min easy run on my watch, I'm short
+  on time tomorrow, adjust, Move my long run to Saturday, Am I recovered enough
+  for a hard session today?, What's on my plan this weekend? The box says "Move
+  a session, add a one-off, or check your data". Evals: `tests/coach_scope_test.py`
+  and `scope_checks` in `tests/chat_pilot_test.py`.
 - **The prompt** is short: today in Europe/London, this week's and next
   week's sessions (with their ids), the last six activities, today's readiness.
   The model is told to be brief, use tools for figures, propose changes rather

@@ -153,7 +153,7 @@ export function GoalStep({ initial, today, brand, onContinue }: { initial: Goal 
   const [kind, setKind] = useState<'race' | 'fit'>(initial?.kind ?? 'race');
   const [name, setName] = useState(race0?.name ?? '');
   const [km, setKm] = useState(race0?.km ?? 42.195);
-  const [dateText, setDateText] = useState(race0 ? longDate(race0.date) : '');
+  const [dateText, setDateText] = useState(race0?.date ? longDate(race0.date) : '');
   const [target, setTarget] = useState(race0?.target ?? '');
   const date = parseRaceDate(dateText);
   const goal: Goal = kind === 'fit' ? { kind: 'fit' } : { kind: 'race', name: name.trim(), date: date ?? '', km, target: target.trim() || null };

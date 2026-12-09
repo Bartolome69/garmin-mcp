@@ -681,6 +681,173 @@ def workout_card_checks(client: TestClient, bart: dict, future: str) -> None:
     check("create_workout says every run step needs a target or \"open\": true, and still that it's only proposed",
           '"open": true' in tool["description"] and "taps Confirm" in tool["description"] and '"open": true' in chat_pilot.PROMPT)
 
+def mine(e: dict) -> dict:
+    """An event's own properties, without what every event carries (the account, the library)."""
+    return {k: v for k, v in e["properties"].items() if k not in ("account", "$process_person_profile", "$lib")}
+
+
+SEEN_PLAN: list = []
+
+
+def _next_long_run() -> dict:
+    """The demo plan's next long run from tomorrow on, as the last turn read it: a session a move can be checked against."""
+    plan = SEEN_PLAN[-1]
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    for w in plan.get("weeks") or []:
+        for s in w.get("sessions") or []:
+            if str(s.get("date"))[:10] >= tomorrow and "long" in str(s.get("name")).lower():
+                return s
+    raise AssertionError("the demo plan has no long run ahead")
+
+
+def scope_checks(client: TestClient, bart: dict, bart_token: str) -> None:
+    """Coach's planning scope (Dec 8, coach_scope.py): one-offs and changes to the plan there are Coach's,
+    with the days they touch before and after; a whole plan, a race build or a block is handed on with two
+    buttons and no workouts. Invented examples only: never a real runner's words."""
+    from garmin_mcp import coach_scope
+
+    uploads = len(DEMO.uploaded)
+    SENT.clear()
+    real_get_plan = server.get_plan
+
+    async def seen_get_plan(*a, **k):
+        got = await real_get_plan(*a, **k)
+        SEEN_PLAN.append(got)
+        return got
+
+    server.get_plan = seen_get_plan
+    # Eval 1: "make me a marathon plan for April" -> the handoff, and no workout, even when the model tries.
+    scripted = use_script([{"text": "", "tools": [("create_workout", {"name": "Long run 30 km", "steps": [
+        {"type": "interval", "distance_meters": 30000, "open": True}], "date": "tomorrow"})]},
+        {"text": "Plan builds a marathon block for you. For something custom, ask Claude or ChatGPT."}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "make me a marathon plan for April"})
+    got = events(r.text)
+    kinds = [k for k, _ in got]
+    hand = [d for k, d in got if k == "handoff"]
+    check("eval: a marathon plan for April is handed on: the buttons, and no card",
+          len(hand) == 1 and "pending" not in kinds and kinds[-1] == "done", str(kinds))
+    check("the model is offered no tools for it, and a tool it asks for anyway is refused",
+          scripted.tools == [] and scripted.results and scripted.results[0][0][2] is True
+          and "No tools" in scripted.results[0][0][1], str(scripted.results)[:200])
+    check("nothing reached Garmin", len(DEMO.uploaded) == uploads)
+    h = hand[0] if hand else {}
+    check("the handoff says why, and is prefilled with the race and its month",
+          h.get("reason") == "race" and h.get("prefill", {}).get("dist") == "marathon"
+          and h.get("prefill", {}).get("month", "").endswith("-04"), json.dumps(h)[:300])
+    check("the demo runner has a plan running: Start a new plan in Plan, never over the top of it",
+          h.get("has_plan") is True and h["primary"] == {"target": "plan_builder", "label": "Start a new plan in Plan", "replace": True},
+          json.dumps(h.get("primary")))
+    check("the second button is Ask Claude or ChatGPT, to the connect guide when neither is connected",
+          h["secondary"]["label"] == "Ask Claude or ChatGPT" and h["secondary"]["target"] == "llm"
+          and h["secondary"]["connected"] is False and h["secondary"]["url"] == chat_pilot.CONNECT_GUIDE_URL, json.dumps(h["secondary"]))
+    check("the reply is told to be a sentence or two, and that a plan is running",
+          "one or two short sentences" in scripted.system and "already have a plan running" in scripted.system)
+    shown = [mine(e) for e in posted("coach_handoff_shown")]
+    check("coach_handoff_shown: one a button, with the target and the reason, and no words",
+          sorted(p["target"] for p in shown) == ["llm", "plan_builder"] and all(p["reason"] == "race" for p in shown)
+          and not any("April" in json.dumps(p) or "marathon" in json.dumps(p) for p in shown), str(shown))
+    thread = client.get("/app/api/chat", headers=bart).json()["messages"]
+    again = [m for m in thread if m["role"] == "handoff"]
+    check("opening the thread again shows the same buttons", again and again[-1]["handoff"]["primary"] == h["primary"]
+          and again[-1]["id"] == h["id"], json.dumps(again[-1:])[:200])
+    r = client.post("/app/api/chat/handoff", headers=bart, json={"id": h["id"], "target": "plan_builder"})
+    clicked = [mine(e) for e in posted("coach_handoff_clicked")]
+    check("a tap is counted as coach_handoff_clicked with its target alone",
+          r.status_code == 200 and clicked == [{"target": "plan_builder"}], f"{r.status_code} {clicked}")
+    for bad in ({"id": h["id"], "target": "somewhere"}, {"id": 0, "target": "llm"}):
+        check(f"a tap on nothing real is refused ({bad})",
+              client.post("/app/api/chat/handoff", headers=bart, json=bad).status_code == 404)
+
+    # A model that says nothing: one plain line above the buttons, never an empty bubble.
+    use_script([{"text": ""}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "Build me a 12 week block"})
+    said = "".join(d.get("text", "") for k, d in events(r.text) if k == "delta")
+    check("with no words from the model, the plain line still says where to go",
+          said == chat_pilot.HANDOFF_LINE_HAS_PLAN, said)
+
+    # Connected to ChatGPT: the button opens it with the goal written out, and says so.
+    real = chat_pilot.oauth_app_for
+    chat_pilot.oauth_app_for = lambda token: "ChatGPT"
+    try:
+        use_script([{"text": "Plan builds it."}])
+        r = client.post("/app/api/chat/send", headers=bart, json={"text": "I signed up for a half on 26 April, can you build me a plan?"})
+    finally:
+        chat_pilot.oauth_app_for = real
+    h2 = [d for k, d in events(r.text) if k == "handoff"][0]
+    check("connected: Ask Claude or ChatGPT opens their assistant with the goal, and a note to ask there",
+          h2["secondary"]["connected"] is True and h2["secondary"]["url"].startswith("https://chatgpt.com/?q=")
+          and "26%20April" in h2["secondary"]["url"] and "ChatGPT" in h2["secondary"]["note"]
+          and h2["prefill"].get("date", "").endswith("-04-26") and h2["prefill"].get("dist") == "half", json.dumps(h2)[:400])
+
+    # No plan running: Build it in Plan.
+    payload = chat_pilot.handoff_payload(coach_scope.plan_intent("I need a training plan"), {"source": "none", "weeks": []}, None)
+    check("with no plan running, the first button is Build it in Plan",
+          payload["primary"]["label"] == "Build it in Plan" and payload["primary"]["replace"] is False and payload["reason"] == "block")
+
+    # Eval 2: "add a 6x800m session Thursday" -> a one-off, previewed before and after, waiting for Confirm.
+    today = date.today()
+    thursday = today + timedelta(days=(3 - today.weekday()) % 7 or 7)
+    reps = [{"type": "warmup", "duration_seconds": 900},
+            {"type": "repeat", "times": 6, "steps": [{"type": "interval", "distance_meters": 800, "pace": ["3:55", "4:05"]},
+                                                     {"type": "recovery", "duration_seconds": 90}]},
+            {"type": "cooldown", "duration_seconds": 600}]
+    scripted = use_script([{"text": "", "tools": [("create_workout", {"name": "6 x 800 m", "steps": reps, "date": thursday.isoformat()}),
+                                                  ("create_workout", {"name": "Extra 5 km", "steps": [
+                                                      {"type": "interval", "distance_meters": 5000, "open": True}], "date": "tomorrow"})]},
+                           {"text": "I've proposed 6 x 800 m for Thursday; it's waiting for your Confirm."}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "add a 6x800m session Thursday"})
+    got = events(r.text)
+    pending = [d for k, d in got if k == "pending"]
+    check("eval: 6x800m on Thursday is not handed on", not [k for k, _ in got if k == "handoff"])
+    check("eval: it is one workout, with its steps and a before and after for Thursday",
+          len(pending) == 1 and pending[0]["tool"] == "create_workout" and pending[0]["workout"]["name"] == "6 x 800 m"
+          and pending[0]["diff"][0]["date"] == thursday.isoformat()
+          and pending[0]["diff"][0]["after"] == pending[0]["diff"][0]["before"] + [app_routes._display("6 x 800 m")], json.dumps(pending)[:500])
+    check("a second workout in the same message is refused: one-offs, not a plan one session at a time",
+          scripted.results and scripted.results[0][1][2] is True and "One workout per message" in scripted.results[0][1][1])
+    check("still nothing on Garmin before Confirm", len(DEMO.uploaded) == uploads)
+    shown = [m for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m.get("id") == pending[0]["id"]]
+    check("opening the thread again shows the same before and after", shown and shown[0].get("diff") == pending[0]["diff"])
+    stored = store.chat_message(pending[0]["id"], chat_pilot._person(bart_token))
+    check("the stored call runs without the card's before and after",
+          chat_pilot.DIFF_KEY in stored["args"] and chat_pilot.DIFF_KEY not in chat_pilot._stored(stored["args"]))
+    SENT.clear()
+    r = client.post("/app/api/chat/action", headers=bart, json={"id": pending[0]["id"], "decision": "confirm"})
+    made = [mine(e) for e in posted("coach_oneoff_created")]
+    check("Confirm puts it on Garmin and counts coach_oneoff_created, with no words",
+          r.status_code == 200 and len(DEMO.uploaded) == uploads + 1
+          and made == [{"sport": "running", "scheduled": True, "via": "coach_confirm"}], f"{r.text[:200]} {made}")
+    check("the workout sent is the one proposed, without the preview",
+          DEMO.uploaded and "_diff" not in json.dumps(list(DEMO.uploaded.values())[-1]))
+
+    # Eval 3: "move my long run" -> a change to the plan, shown as the two days before and after.
+    long_run = _next_long_run()
+    frm = str(long_run["date"])[:10]
+    to = (date.fromisoformat(frm) - timedelta(days=1)).isoformat()
+    use_script([{"text": "", "tools": [("move_session", {"date": frm, "to": to})]},
+                {"text": "I've proposed moving it to Saturday; it's waiting for your Confirm."}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "move my long run"})
+    got = events(r.text)
+    pending = [d for k, d in got if k == "pending"]
+    name = app_routes._display(long_run["name"])
+    diff = pending[0].get("diff") if pending else None
+    check("eval: move my long run is not handed on, and is a move with a before and after",
+          not [k for k, _ in got if k == "handoff"] and len(pending) == 1 and pending[0]["tool"] == "move_session"
+          and diff and diff[0]["date"] == frm and name in diff[0]["before"] and name not in diff[0]["after"]
+          and diff[1]["date"] == to and name not in diff[1]["before"] and name in diff[1]["after"], json.dumps(pending)[:500])
+    client.post("/app/api/chat/action", headers=bart, json={"id": pending[0]["id"], "decision": "decline"})
+
+    # The starters and the tools.
+    opened = client.get("/app/api/chat", headers=bart).json()
+    check("the empty-state chips are the five in the spec",
+          opened["starters"] == ["Put a 30 min easy run on my watch", "I'm short on time tomorrow, adjust",
+                                 "Move my long run to Saturday", "Am I recovered enough for a hard session today?",
+                                 "What's on my plan this weekend?"], str(opened["starters"]))
+    check("create_plan is never offered to Coach", "create_plan" not in [t["name"] for t in chat_pilot.tool_specs(bart_token)])
+    for chip in opened["starters"]:
+        check(f"no starter is handed on: {chip}", coach_scope.plan_intent(chip) is None)
+
+
 def ask_checks() -> None:
     """Ask the coach (Nov 29): only known context goes to the model, and the note names the run."""
     ctx = chat_pilot.ask_context({"activity_id": "25163176203", "date": "2026-11-22", "workout_id": True,
@@ -1208,7 +1375,7 @@ def main() -> int:
                            {"text": "Four runs, all easy. A solid week."}])
     phone = date.today()
     r = client.post("/app/api/chat/send", headers={**bart, "x-daash-today": phone.isoformat()},
-                    json={"text": "How did this week go?", "starter": True})
+                    json={"text": "What's on my plan this weekend?", "starter": True})
     got = events(r.text)
     kinds = [k for k, _ in got]
     check("the answer streams as server-sent events: start, the tool, text, done",
@@ -1340,6 +1507,7 @@ def main() -> int:
     check("the outcome goes in the thread, so the model knows next time",
           after[-1]["role"] == "assistant" and after[-1]["text"].startswith("Done, and I checked it"), str(after[-1]))
     workout_card_checks(client, bart, future)
+    scope_checks(client, bart, bart_token)
 
     # A proposal more than a day old is refused, not run.
     use_script([{"text": "", "tools": [("schedule_workout", {"workout_id": 555002, "date": future})]}, {"text": "ok"}])
@@ -1347,9 +1515,10 @@ def main() -> int:
            if k == "pending"][0]["id"]
     with store._connect() as conn:
         conn.execute("UPDATE chat_messages SET created_at = created_at - 90000 WHERE id = ?", (old,))
+    scheduled = len(CALLS["schedule_workout"])
     r = client.post("/app/api/chat/action", headers=bart, json={"id": old, "decision": "confirm"})
     check("a proposal over a day old expires instead of running", r.status_code == 409
-          and len(CALLS["schedule_workout"]) == 1, r.text)
+          and len(CALLS["schedule_workout"]) == scheduled, r.text)
 
     # delete_workout already asks first in MCP: the preview read runs, the delete waits for Confirm.
     use_script([{"text": "", "tools": [("delete_workout", {"workout_id": 555099})]}, {"text": "Proposed."}])

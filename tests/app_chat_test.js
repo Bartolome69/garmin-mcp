@@ -22,10 +22,10 @@ function check(name, ok, detail) {
 const STARTERS = ["How did this week go?", "I'm short on time tomorrow, adjust", "Move my long run to Saturday"];
 const sse = (...events) => events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
 
-async function open(browser, { chat, device = "iPhone 13", history = [] }) {
+async function open(browser, { chat, device = "iPhone 13", history = [], reply = null, build = null }) {
   const ctx = await browser.newContext({ ...devices[device], serviceWorkers: "block" });
   await ctx.addInitScript(() => { localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y"); });
-  const seen = { sends: [], actions: [], feedback: [] };
+  const seen = { sends: [], actions: [], feedback: [], handoffs: [] };
   await ctx.route("**/*", (r) => {
     const u = new URL(r.request().url());
     const body = r.request().postData();
@@ -36,6 +36,7 @@ async function open(browser, { chat, device = "iPhone 13", history = [] }) {
     if (u.pathname === "/app/api/chat/send") {
       seen.sends.push(JSON.parse(body));
       const n = seen.sends.length * 10;
+      if (reply) return r.fulfill({ status: 200, contentType: "text/event-stream", body: sse(...reply(n)) });
       return r.fulfill({ status: 200, contentType: "text/event-stream", body: sse(
         ["start", { user_id: n + 1, id: n + 2 }], ["tool", { name: "get_plan", label: "Reading your plan" }],
         ["delta", { text: "Saturday is free, so I've proposed moving " }], ["delta", { text: "your **long run** there." }],
@@ -48,6 +49,9 @@ async function open(browser, { chat, device = "iPhone 13", history = [] }) {
       return r.fulfill({ json: b.decision === "confirm" ? { id: b.id, status: "done", message: "Moved to Saturday. The watch follows at its next sync.", refresh: true, verified: "yes" }
         : { id: b.id, status: "declined", message: "Cancelled. Nothing changed." } });
     }
+    if (u.pathname === "/app/api/chat/handoff") { seen.handoffs.push(JSON.parse(body)); return r.fulfill({ json: { ok: true } }); }
+    if (build && u.pathname === "/app/api/build") return r.fulfill({ json: build });
+    if (build && u.pathname === "/app/api/build/plan") return r.fulfill({ json: {} });
     if (u.pathname === "/app/api/chat/feedback") { seen.feedback.push(JSON.parse(body)); return r.fulfill({ json: { ok: true } }); }
     if (u.pathname === "/app/api/event") return r.fulfill({ json: { ok: true } });
     if (u.pathname.startsWith("/app/api/")) return r.fulfill({ json: { error: "not in this test" } });
@@ -57,7 +61,7 @@ async function open(browser, { chat, device = "iPhone 13", history = [] }) {
   });
   const page = await ctx.newPage();
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("pageerror", (e) => errors.push(e.message + " " + (e.stack || "").split("\n").slice(1, 3).join(" ")));
   return { ctx, page, seen, errors };
 }
 
@@ -126,6 +130,65 @@ async function open(browser, { chat, device = "iPhone 13", history = [] }) {
       && (await page.$$eval(".chat-action .kicker", (k) => k.map((x) => x.textContent.trim()))).includes("Cancelled"));
     tabs = await page.$$eval("#tabs a", (as) => as.map((a) => a.textContent.trim()));
     check("five tabs fit on a phone", tabs.length === 5 && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    check("no page threw an error", !errors.length, errors);
+    await ctx.close();
+  }
+
+  // Coach's planning scope (Dec 8): a plan it doesn't build gets two buttons, and a change shows its days
+  // before and after. Invented examples only.
+  console.log("a plan Coach hands on, and a change's before and after");
+  {
+    const raceDay = "2027-04-25";
+    const handoff = (n, extra = {}) => ({ id: n + 3, reason: "race", has_plan: false, prefill: { dist: "marathon", km: 42.2, name: "Marathon", date: raceDay },
+      primary: { target: "plan_builder", label: "Build it in Plan", replace: false },
+      secondary: { target: "llm", label: "Ask Claude or ChatGPT", connected: false, assistant: null, url: "https://daash.run/", note: "For a custom or unusual block: connect Daash to Claude or ChatGPT, then ask there." }, ...extra });
+    const build = { starts: "2026-12-14", today: "2026-12-08", window: { from: "2026-12-14", to: "2027-07-11" }, avg_km: 30, longest_km: 16, level: "regular",
+      days: 4, long_day: 6, bars: [{ v: 28, l: "W1" }, { v: 30, l: "W2" }, { v: 32, l: "W3" }, { v: 30, l: "W4" }], races: [{ key: "g1", id: "g1", name: "Riverside Marathon", date: raceDay, km: 42.2, tier: "B", meta: "Marathon · on Garmin" }] };
+    let turn = 0;
+    const { ctx, page, seen, errors } = await open(browser, { chat: true, build, reply: (n) => {
+      turn += 1;
+      if (turn === 1) {
+        return [["start", { user_id: n + 1, id: n + 2 }], ["handoff", handoff(n)],
+          ["delta", { text: "Plan builds a marathon block for you. For something unusual, ask Claude or ChatGPT." }], ["done", { id: n + 2, status: "done" }]];
+      }
+      return [["start", { user_id: n + 1, id: n + 2 }], ["delta", { text: "I've proposed 6 x 800 m for Thursday." }],
+        ["pending", { id: n + 3, tool: "create_workout", text: "Create the workout “6 × 800 m” and put it on Thursday 10 Dec.", status: "pending",
+          diff: [{ date: "2026-12-10", label: "Thursday 10 Dec", before: ["Easy 8 km"], after: ["Easy 8 km", "6 × 800 m"] }] }],
+        ["done", { id: n + 2, status: "done" }]];
+    } });
+    await page.goto("http://localhost/app/#/plan");
+    await page.waitForTimeout(1000);
+    await page.click("#tabs a[href='#/chat']");
+    await page.waitForTimeout(700);
+    check("the box says what Coach is for", (await page.getAttribute("#chat-input", "placeholder")) === "Move a session, add a one-off, or check your data");
+    await page.fill("#chat-input", "make me a marathon plan for April");
+    await page.press("#chat-input", "Enter");
+    await page.waitForTimeout(800);
+    const links = await page.$$eval(".chat-handoff a", (as) => as.map((a) => [a.textContent.trim(), a.getAttribute("href")]));
+    check("two buttons under the reply: Build it in Plan first, then Ask Claude or ChatGPT",
+      links.length === 2 && links[0][0] === "Build it in Plan" && links[1][0] === "Ask Claude or ChatGPT" && links[1][1] === "https://daash.run/", JSON.stringify(links));
+    check("Build it in Plan opens the builder with the race and its day", links[0][1].startsWith("#/build?from=coach")
+      && links[0][1].includes("dist=marathon") && links[0][1].includes(`date=${raceDay}`), links[0][1]);
+    check("and no card: nothing to confirm", (await page.$("[data-act=confirm]")) === null);
+    await page.screenshot({ path: path.join(SHOTS, "chat-handoff.png") });
+    await page.click(".chat-handoff a[data-handoff-target=plan_builder]");
+    await page.waitForTimeout(1200);
+    check("the tap is counted with its target", seen.handoffs.length === 1 && seen.handoffs[0].target === "plan_builder", JSON.stringify(seen.handoffs));
+    check("the builder opens", (await page.evaluate(() => document.body.dataset.screen)) === "build", await page.evaluate(() => document.body.dataset.screen));
+    const goal = await page.evaluate(() => (JSON.parse(localStorage.getItem("daash.build") || "{}").answers?.races || []).filter((r) => r.tier === "A").map((r) => r.date));
+    check("the race Garmin already has on that day is the goal", goal.join() === raceDay, JSON.stringify(goal) + (await page.evaluate(() => localStorage.getItem("daash.build") + location.hash)));
+
+    await page.evaluate(() => { location.hash = "#/chat"; });
+    await page.waitForTimeout(900);
+    await page.fill("#chat-input", "add a 6x800m session Thursday");
+    await page.press("#chat-input", "Enter");
+    await page.waitForTimeout(800);
+    const days = await page.$$eval(".chat-diff-day", (d) => d.map((x) => x.textContent.replace(/\s+/g, " ").trim()));
+    const before = await page.$$eval(".chat-diff-before", (d) => d.map((x) => x.textContent));
+    const after = await page.$$eval(".chat-diff-after", (d) => d.map((x) => x.textContent));
+    check("a one-off shows its day before and after, with Confirm", days.length === 1 && days[0].startsWith("Thursday 10 Dec")
+      && before.join() === "Easy 8 km" && after.join() === "Easy 8 km, 6 × 800 m" && (await page.$("[data-act=confirm]")) !== null, JSON.stringify([days, before, after]));
+    await page.screenshot({ path: path.join(SHOTS, "chat-oneoff-diff.png") });
     check("no page threw an error", !errors.length, errors);
     await ctx.close();
   }
