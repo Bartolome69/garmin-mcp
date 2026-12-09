@@ -56,7 +56,10 @@ from . import clock, coach_memory, day_ranges, support, tools_v2, units
 from . import gate as gate_mod
 from . import session as session_mod
 from .session import GarminError, GarminNotFound, mask_email, session
-from .official_client import NotOnOfficial, OfficialClient
+from .official_client import OfficialClient
+from . import providers
+from .providers.garmin import NOT_ON_OFFICIAL, GarminProvider
+from .providers import catalog as provider_catalog, intervals as intervals_mod, merge as provider_merge
 from .workouts import (
     SPORTS,
     WorkoutError,
@@ -1568,32 +1571,25 @@ def _official_client() -> Any:
     return OfficialClient(token, garmin_user, alone=not store.has_connect(token))
 
 
-# Said by any tool that needs Garmin Connect, to someone who signed up through
-# Garmin's own page and so has no Connect session for it to fall back on.
-NOT_ON_OFFICIAL = (
-    "Not available on this connection: Daash reads this account through Garmin's official "
-    "API, and Garmin doesn't share that through it. Answer from what Daash can read here "
-    "(activities and their laps, sleep, the day, the plan), and for workout targets use "
-    "paces, heart rate in bpm or watts rather than zones or a share of FTP."
-)
+# Garmin behind the provider interface (providers/garmin.py), and the default
+# provider: every Garmin call below goes through the current provider, which is
+# Garmin for everyone until another provider is registered and chosen.
+GARMIN = providers.register(GarminProvider(lambda: _official_client(), session))
+# Intervals.icu (providers/intervals.py): read-only, alongside Garmin for people
+# who connected it. Not registered as a provider anyone can choose as their
+# default: the tools still speak Garmin's calls, so a stored choice of
+# 'intervals' keeps meaning Garmin until every tool has its mapping. Connect is
+# on once Daash's OAuth app is approved and its id and secret are set.
+INTERVALS = intervals_mod.IntervalsProvider(official.current, store.provider_connection)
+# What connecting or disconnecting a provider clears (provider_routes._forget).
+PROVIDER_READERS = {"intervals": INTERVALS}
+if intervals_mod.configured():
+    provider_catalog.register_connector("intervals", intervals_mod.IntervalsConnector())
 
 
 def _run(fn: Callable[[Any], Any]) -> Any:
-    """fn against the official API where the account asks for it, else Garmin Connect.
-
-    A call the official API has no answer for (readiness, gear, the all-day
-    heart rate) still goes to Connect while the account has both: this is the
-    preview, and nothing the person already had should stop working. An
-    account that signed up through Garmin's page has no Connect to go to.
-    """
-    client = _official_client()
-    if client is not None:
-        try:
-            return client.run(fn)
-        except NotOnOfficial:
-            if client.alone:
-                raise GarminError(NOT_ON_OFFICIAL) from None
-    return session.run(fn)
+    """fn against the current provider's client (Garmin: official API or Connect)."""
+    return providers.current().run(fn)
 
 
 async def _call(fn: Callable[[Any], Any]) -> Any:
@@ -1625,14 +1621,7 @@ def _calendar_memory(year: int, month: int, today: date_cls | None = None) -> fl
 
 
 def _remembered(key: Any, ttl: float, fn: Callable[[Any], Any]) -> Any:
-    client = _official_client()
-    if client is not None:
-        try:
-            return client.run(fn)
-        except NotOnOfficial:
-            if client.alone:
-                raise GarminError(NOT_ON_OFFICIAL) from None
-    return session.remembered(key, ttl, fn)
+    return providers.current().remembered(key, ttl, fn)
 
 
 async def _read(key: Any, ttl: float, fn: Callable[[Any], Any]) -> Any:
@@ -1870,12 +1859,12 @@ def tool_errors(fn):
                 try:
                     return await fn(*args, **kwargs)
                 finally:
-                    session.forget()
+                    providers.current().forget()
                     with contextlib.suppress(Exception):
                         garmin_cache.after_write(session_mod.current_session().owner, fn.__name__)
             return await fn(*args, **kwargs)
         except (GarminError, DateError, WorkoutError, training_plan.PlanError, crews.CrewError, ActivityError,
-                official.OfficialError) as exc:
+                official.OfficialError, providers.NotSupported) as exc:
             return {"error": str(exc)}
         except Exception as exc:  # noqa: BLE001 - a tool must never crash the server
             log.exception("Tool %s failed", fn.__name__)
@@ -2390,19 +2379,85 @@ async def get_activities(
 
     activities = activities or []
     shown = [_summarise_activity(a) for a in activities[:limit]]
+    total = len(activities)
+    bridged = await _with_intervals(activities[:limit], shown, start_date and start, start_date and end, limit)
+    if bridged:
+        shown, extra = bridged["shown"], bridged
+        total = len(shown) if start_date else total
+    else:
+        extra = {}
     return drop_empty(
         {
             "count": len(shown),
-            "total_matching": len(activities) if start_date else None,
+            "total_matching": total if start_date else None,
             "window": window or None,
-            "truncated": len(activities) > len(shown) or None,
+            "truncated": (len(activities) > limit) or None,
             "activities": shown,
             "note": (
                 "HR zone detail is included when Garmin returns it on the list row; "
                 "call get_activity_details for full zones and splits."
             ),
+            "intervals": extra.get("words"),
         }
     )
+
+
+def _garmin_merge_key(raw: dict[str, Any]) -> dict[str, Any]:
+    """What providers/merge.py compares, from a Garmin list row: the watch's local
+    start labelled UTC (as the native app's dedupe does), distance and duration."""
+    start = intervals_mod._local(raw.get("startTimeLocal"))
+    return {"provider": "garmin", "id": str(raw.get("activityId")), "start": start,
+            "distance_m": raw.get("distance"), "duration_s": raw.get("duration")}
+
+
+async def _with_intervals(garmin_rows: list[dict[str, Any]], shown: list[dict[str, Any]],
+                          start: str | None, end: str | None, limit: int) -> dict[str, Any] | None:
+    """Garmin's activities with Intervals.icu's added, each run once (Garmin's copy first).
+
+    Only for someone with a live Intervals.icu connection that may read
+    activities; None otherwise, and get_activities answers exactly as before.
+    A stub (an activity Intervals.icu may not share) is never shown as a run:
+    from Strava it becomes one plain line saying to sync the watch to
+    Intervals.icu directly; from Garmin it's already in Garmin's own list.
+    Intervals.icu being slow, busy or out of today's budget never costs the
+    person their Garmin list: the line says so instead.
+    """
+    user_token = official.current()
+    conn = INTERVALS.connected(user_token) if user_token else None
+    if conn is None or not intervals_mod.granted(conn.credentials, "ACTIVITY"):
+        return None
+    oldest, newest = intervals_mod.window(date_cls.fromisoformat(start) if start else None,
+                                          date_cls.fromisoformat(end) if end else None, clock.today(), limit)
+    try:
+        rows = await anyio.to_thread.run_sync(lambda: INTERVALS.remembered(
+            ("activities", oldest.isoformat(), newest.isoformat()), intervals_mod.ACTIVITIES_MEMORY,
+            lambda c: c.activities(oldest, newest)))
+    except intervals_mod.IntervalsError as exc:
+        from . import provider_routes
+        provider_routes.provider_failed(user_token, "intervals", exc.kind, str(exc) if exc.kind == "auth_revoked" else None)
+        return {"shown": shown, "words": (str(exc) if exc.kind == "auth_revoked" else
+                                          "Intervals.icu couldn't be read just now, so this list is Garmin's alone.")}
+    stubs = [r for r in rows if intervals_mod.is_stub(r)]
+    real = [r for r in rows if not intervals_mod.is_stub(r)]
+    hidden_sources = [intervals_mod.stub_source(r) for r in stubs
+                      if str(r.get("source") or "").upper() not in ("GARMIN_CONNECT", "GARMIN")]
+    keys = [_garmin_merge_key(r) for r in garmin_rows] + [intervals_mod.merge_key(r) for r in real]
+    summaries = [{**s, "provider": "garmin"} for s in shown] + [intervals_mod.summarise_activity(r) for r in real]
+    # "These are different runs", as the native app keeps it (native._person: the email hash, else the token).
+    user = store.get_user(user_token)
+    person = (user.email_hash if user and user.email_hash else None) or user_token
+    kept_apart = {tuple(map(str, p)) for p in (store.native_prefs(person).get("kept_apart") or [])
+                  if isinstance(p, list) and len(p) == 2}
+    kept_apart |= {(b, a) for a, b in kept_apart}
+    kept, merged = provider_merge.merge(keys, kept_apart=kept_apart)
+    keep = {id(k) for k in kept}
+    out = [s for k, s in zip(keys, summaries) if id(k) in keep]
+    out.sort(key=lambda s: str(s.get("start_local") or ""), reverse=True)
+    out = out[:limit]
+    words = [f"{len(merged)} run(s) that Garmin and Intervals.icu both have are shown once, Garmin's copy."] if merged else []
+    if hidden_sources:
+        words.append(intervals_mod.stub_note(hidden_sources))
+    return {"shown": out, "words": " ".join(words) or None}
 
 
 def _lap_intensity(lap: dict[str, Any]) -> str | None:
