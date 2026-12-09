@@ -5,7 +5,7 @@ providers/merge.py).
 What has to hold:
 - the flag: only a person provider_intervals_enabled is on for sees Intervals.icu; for
   everyone else every route is the plain 404 and the You screen is exactly as before;
-- no adapter yet: Connect stores nothing and says so;
+- no adapter yet: Connect stores nothing and says so (Intervals.icu offers OAuth only);
 - with a connector (a stand-in, not Intervals.icu's API): credentials checked first,
   stored encrypted, a refusal stores nothing, Disconnect revokes and deletes, and a grant
   gone bad reads Reconnect needed; provider_connected / _disconnected / _error carry no
@@ -116,7 +116,7 @@ def flow_checks() -> None:
 
     unknown = client.get("/app/api/no-such-thing", headers=other)
     gated = [("GET", "/app/api/providers", None),
-             ("POST", "/app/api/providers/intervals/connect", {"auth": "api_key", "credentials": {"key": "good"}}),
+             ("POST", "/app/api/providers/intervals/connect", {"auth": "oauth", "credentials": {"key": "good"}}),
              ("POST", "/app/api/providers/intervals/disconnect", {})]
 
     def all_hidden(headers: dict) -> bool:
@@ -139,7 +139,7 @@ def flow_checks() -> None:
           cards and cards[0]["label"] == "Intervals.icu" and cards[0]["via"] == "Via Intervals.icu"
           and cards[0]["state"] == "connect" and cards[0]["can_connect"] is False, str(cards))
 
-    r = client.post("/app/api/providers/intervals/connect", headers=bart, json={"auth": "api_key", "credentials": {"key": "good"}})
+    r = client.post("/app/api/providers/intervals/connect", headers=bart, json={"auth": "oauth", "credentials": {"key": "good"}})
     check("no adapter: Connect says it isn't ready and stores nothing",
           r.status_code == 409 and "isn't ready yet" in r.json()["error"] and store.provider_connection(bart_token, "intervals") is None,
           r.text)
@@ -149,23 +149,23 @@ def flow_checks() -> None:
     try:
         r = client.post("/app/api/providers/intervals/connect", headers=bart, json={"auth": "carrier_pigeon", "credentials": {"key": "good"}})
         check("an auth the provider doesn't offer is refused", r.status_code == 400 and not stand_in.verified, r.text)
-        r = client.post("/app/api/providers/intervals/connect", headers=bart, json={"auth": "api_key", "credentials": {}})
+        r = client.post("/app/api/providers/intervals/connect", headers=bart, json={"auth": "oauth", "credentials": {}})
         check("nothing to connect with is refused", r.status_code == 400 and not stand_in.verified, r.text)
 
         before = len(SENT)
-        r = client.post("/app/api/providers/intervals/connect", headers=bart, json={"auth": "api_key", "credentials": {"key": "nope"}})
+        r = client.post("/app/api/providers/intervals/connect", headers=bart, json={"auth": "oauth", "credentials": {"key": "nope"}})
         errors = [e for e in posted("provider_error") if SENT.index(e) >= before]
         check("a refused key: the provider's words, nothing stored, provider_error 'refused'",
               r.status_code == 400 and r.json()["error"] == "That key wasn't accepted."
               and store.provider_connection(bart_token, "intervals") is None
               and errors and errors[-1]["properties"]["error_type"] == "refused" and errors[-1]["properties"]["provider"] == "intervals",
               r.text)
-        r = client.post("/app/api/providers/intervals/connect", headers=bart, json={"auth": "api_key", "credentials": {"key": "unreachable"}})
+        r = client.post("/app/api/providers/intervals/connect", headers=bart, json={"auth": "oauth", "credentials": {"key": "unreachable"}})
         check("the provider unreachable: a plain error, nothing stored",
               r.status_code == 502 and store.provider_connection(bart_token, "intervals") is None, r.text)
 
         before = len(SENT)
-        r = client.post("/app/api/providers/intervals/connect", headers=bart, json={"auth": "api_key", "credentials": {"key": "good"}})
+        r = client.post("/app/api/providers/intervals/connect", headers=bart, json={"auth": "oauth", "credentials": {"key": "good"}})
         conn = store.provider_connection(bart_token, "intervals")
         check("a good key: checked first, stored with the provider's id, the card Live",
               r.status_code == 200 and r.json()["message"] == "Connected to Intervals.icu."
@@ -177,7 +177,7 @@ def flow_checks() -> None:
         connected = [e for e in posted("provider_connected") if SENT.index(e) >= before]
         check("provider_connected with the provider and the auth, no credentials",
               connected and connected[-1]["properties"].get("provider") == "intervals"
-              and connected[-1]["properties"].get("auth") == "api_key"
+              and connected[-1]["properties"].get("auth") == "oauth"
               and "good" not in str(connected[-1]), str(connected))
         row = next(g for g in client.get("/app/api/you", headers=bart).json()["groups"] if g["title"] == "Connections")["rows"][0]
         check("the You row reads Live, via Intervals.icu", row["v"] == "Live" and row["sub"] == "Via Intervals.icu", str(row))
@@ -192,7 +192,7 @@ def flow_checks() -> None:
         check("a passing failure (rate limited) leaves the connection as it was",
               client.get("/app/api/providers", headers=bart).json()["providers"][0]["state"] == "reconnect")
 
-        r = client.post("/app/api/providers/intervals/connect", headers=bart, json={"auth": "api_key", "credentials": {"key": "good"}})
+        r = client.post("/app/api/providers/intervals/connect", headers=bart, json={"auth": "oauth", "credentials": {"key": "good"}})
         check("reconnecting clears the error and says reconnect",
               r.json()["provider"]["state"] == "live" and posted("provider_connected")[-1]["properties"].get("reconnect") is True)
 

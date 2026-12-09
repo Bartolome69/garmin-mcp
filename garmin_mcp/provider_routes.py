@@ -7,6 +7,14 @@ same 404 an unknown /app/api/ path gives, so nothing says the provider exists.
   GET  /app/api/providers                    the cards this person may see
   POST /app/api/providers/{name}/connect     {auth, credentials}: checked with the provider, stored encrypted
   POST /app/api/providers/{name}/disconnect  revoked where the provider can, then deleted
+  POST /app/api/providers/{name}/authorize   OAuth: the provider's sign-in page to send the person to
+  GET  /app/connect/{name}/callback          OAuth: the provider sends them back here with a code
+
+OAuth (Intervals.icu): the app asks /authorize for the address, the person
+approves at the provider, and the callback swaps the code for a token on the
+server, stores it encrypted, and sends them back to the You screen with a
+sentence saying how it went. The callback carries no Daash sign-in of its own:
+it is bound to the person by the `state` that /authorize handed out to them.
 
 The credentials are checked by the provider's Connector before anything is
 stored. No adapter registered yet means Connect answers plainly that it isn't
@@ -20,9 +28,11 @@ from __future__ import annotations
 
 import logging
 from typing import Any
+from urllib.parse import quote
 
+import anyio
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import RedirectResponse, Response
 
 from . import analytics, store
 from . import app as app_routes
@@ -177,7 +187,78 @@ async def api_disconnect(request: Request) -> Response:
             log.warning("revoking %s failed", l.name, exc_info=True)
             _track("provider_error", user_token, {"provider": l.name, "error_type": "revoke_failed"})
     gone = store.delete_provider_connection(user_token, l.name)
+    _forget(user_token, l.name)
     if gone:
         _track("provider_disconnected", user_token, {"provider": l.name})
     return app_routes._json({"provider": card(user_token, l),
                              "message": f"Disconnected from {l.label}. Daash deleted what it kept from it."})
+
+
+YOU_SCREEN = "/app/#/you"
+
+
+def _forget(user_token: str, name: str) -> None:
+    """Drop what the provider's adapter remembered for this person (after connecting or disconnecting)."""
+    from . import server as server_mod
+
+    reader = server_mod.PROVIDER_READERS.get(name)
+    if reader is not None:
+        reader.forget(user_token)
+
+
+def _back_to_you(words: str) -> Response:
+    """Back to the You screen, with a sentence for it to show once."""
+    return RedirectResponse(f"{YOU_SCREEN}?said={quote(words)}", status_code=302)
+
+
+@mcp.custom_route(PREFIX + "/{name}/authorize", methods=["POST"])
+async def api_authorize(request: Request) -> Response:
+    gate = _gate(request.path_params["name"])
+    if gate is None:
+        return _not_found()
+    user_token, l = gate
+    assert l is not None
+    connector = catalog.connector(l.name)
+    if connector is None or not hasattr(connector, "start"):
+        return app_routes._json({"error": f"Connecting {l.label} isn't ready yet. Nothing was stored."}, 409)
+    try:
+        url = connector.start(user_token)
+    except catalog.ConnectError as exc:
+        return app_routes._json({"error": str(exc)}, 409)
+    return app_routes._json({"url": url})
+
+
+@mcp.custom_route("/app/connect/{name}/callback", methods=["GET"])
+async def oauth_callback(request: Request) -> Response:
+    """Where the provider sends the person back. Always ends on the You screen with words."""
+    l = catalog.listing(request.path_params["name"])
+    connector = catalog.connector(l.name) if l else None
+    if l is None or connector is None or not hasattr(connector, "finish"):
+        return _back_to_you("That connection isn't available.")
+    q = request.query_params
+    state = q.get("state")
+    user_token = connector.claim(state)
+    # The flag can have been turned off between leaving and coming back.
+    if user_token is None or l not in visible_to(user_token):
+        return _back_to_you("That sign-in took too long or didn't start here. Tap Connect to try again.")
+    if q.get("error"):
+        try:
+            connector.finish(state, None)
+        except catalog.ConnectError:
+            pass
+        _track("provider_error", user_token, {"provider": l.name, "error_type": "declined", "auth": "oauth"})
+        return _back_to_you(f"Nothing was connected: {l.label} sign-in was cancelled.")
+    try:
+        who, credentials, external_id = await anyio.to_thread.run_sync(connector.finish, state, q.get("code"))
+    except catalog.ConnectError as exc:
+        _track("provider_error", user_token, {"provider": l.name, "error_type": "refused", "auth": "oauth"})
+        return _back_to_you(str(exc))
+    except Exception:  # noqa: BLE001 - the provider was unreachable or answered oddly
+        log.exception("finishing the %s sign-in failed", l.name)
+        _track("provider_error", user_token, {"provider": l.name, "error_type": "unreachable", "auth": "oauth"})
+        return _back_to_you(f"{l.label} didn't answer. Tap Connect to try again.")
+    again = store.provider_connection(who, l.name) is not None
+    store.save_provider_connection(who, l.name, "oauth", credentials, external_id)
+    _forget(who, l.name)
+    _track("provider_connected", who, {"provider": l.name, "auth": "oauth", "reconnect": again or None})
+    return _back_to_you(f"Connected to {l.label}.")
