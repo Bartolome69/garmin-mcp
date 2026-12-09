@@ -122,6 +122,8 @@ jobs:
           python tests/pwa_test.py
           python tests/tools_v2_test.py
           python tests/providers_test.py
+          python tests/provider_connect_test.py
+          python tests/intervals_test.py
           python tests/chat_pilot_test.py
           python tests/coach_review_test.py
           python scripts/coach_review_eval.py --check
