@@ -1098,3 +1098,22 @@ body.desk[data-screen="chat"] main { padding-bottom: 120px; }
 .back-x:hover { color: var(--ink); }
 .back-x:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
 @media (min-width: 1024px) { .back-card { left: auto; right: 24px; bottom: 24px; width: 360px; margin: 0; } }
+/* the workout builder (Dec 9): one workout, step by step, in a sheet */
+.wb-plan-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.wb-plan-head > .pill { flex: 0 0 auto; }
+.sheet.wb { max-height: 94vh; max-height: 94dvh; overflow-y: auto; }
+.wb-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.wb-step, .wb-repeat { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--radius); }
+.wb-repeat { border-color: var(--button); }
+.wb-repeat .wb-step { border-style: dashed; }
+.wb-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wb-line > .field { height: 44px; min-width: 0; }
+.wb-sel { flex: 1 1 120px; padding: 0 10px; }
+.wb-in { flex: 1 1 70px; width: 70px; }
+.wb-times { flex: 0 0 64px; }
+.wb-pair { display: flex; align-items: center; gap: 6px; flex: 1 1 200px; }
+.wb-pair .field { flex: 1 1 60px; width: 60px; height: 44px; }
+.wb-x { flex: 0 0 auto; }
+.wb-add { align-self: flex-start; }
+.wb-problem:empty { display: none; }
+.wb-problem { color: var(--red-text); font-weight: 500; }
