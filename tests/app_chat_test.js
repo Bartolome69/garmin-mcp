@@ -167,7 +167,7 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     const links = await page.$$eval(".chat-handoff a", (as) => as.map((a) => [a.textContent.trim(), a.getAttribute("href")]));
     check("two buttons under the reply: Build it in Plan first, then Ask Claude or ChatGPT",
       links.length === 2 && links[0][0] === "Build it in Plan" && links[1][0] === "Ask Claude or ChatGPT" && links[1][1] === "https://daash.run/", JSON.stringify(links));
-    check("Build it in Plan opens the builder with the race and its day", links[0][1].startsWith("#/build?from=coach")
+    check("Build it in Plan opens the builder with the race and its day", links[0][1].startsWith("#/build?") && links[0][1].includes("from=coach")
       && links[0][1].includes("dist=marathon") && links[0][1].includes(`date=${raceDay}`), links[0][1]);
     check("and no card: nothing to confirm", (await page.$("[data-act=confirm]")) === null);
     await page.screenshot({ path: path.join(SHOTS, "chat-handoff.png") });
