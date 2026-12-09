@@ -203,6 +203,7 @@ jobs:
           python tests/domain_test.py
           python scripts/domain_fixtures.py --check
           python tests/native_api_test.py
+          python tests/native_week_extras_test.py
 
       # The plan card and the share page drawn in a real browser, the way a
       # chat draws them: a progress answer, an opened run's laps, sharing a run.

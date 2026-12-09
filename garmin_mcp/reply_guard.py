@@ -35,6 +35,12 @@ report of the plan: "has been changed/moved/added" with no first person, since b
 text alone it cannot be told from a made-up claim.
 tests/coach_review_test.py pins both sides.
 
+A proposal claimed when none was made (Dec 8): "I've proposed saving it to your profile. It's waiting
+for your Confirm on the card." with no write tool called, so no card. The hedges above let a proposal
+through, because it is usually true; here it is checked against what this turn actually proposed. With
+nothing proposed, a sentence that says a proposal was made or is waiting for Confirm is held back (kind
+"phantom"). An offer ("I'll propose it", "Want me to save it?") is not one.
+
 A claim whose verb maps to a write the thread already confirmed and read back
 (`confirmed`) is a report of that change and is allowed; STRICT = True flags every
 completed-write sentence instead. The guard lives here, not in domain/, so the
@@ -104,6 +110,15 @@ DONE_REST = re.compile(r"\b(?:it|that|this)(?:'s| is)\s+(?:all\s+|now\s+)*(?:on 
 LEAD_FRAGMENT = re.compile(r"^\W*(?:(?:the|your|new)\s+)*(?:(?:workout|session|tempo|plan|run|intervals?|it)\s+)?" + _PP
                            + r"\b(?P<rest>[^.!?\n]*)", re.I)
 
+# A proposal said to be made, or waiting on the runner: true only once a write tool was called this turn.
+PHANTOM = re.compile(
+    r"\b(?:i|we)(?:'ve| have)\s+(?:just\s+|now\s+|also\s+|already\s+)*(?:proposed|suggested (?:a|the|that) change|"
+    r"put (?:it|that|this|them|the \w+)\s+(?:on|in)\s+a card)\b"
+    r"|\b(?:it's|it is|that's|that is|this is|they're|they are|is|are)\s+(?:now\s+|just\s+)*waiting\s+(?:for|on)\s+"
+    r"(?:your|you to)\s+(?:confirm|save|tap|ok|go-ahead)"
+    r"|\b(?:on|in) the card (?:above|below)\b"
+    r"|\buntil you tap (?:it|confirm|save)\b", re.I)
+
 # A hedge in the clause: an offer, a proposal, a condition, a negation. Read per clause.
 HEDGE = re.compile(
     r"\bpropos(?:e|es|ing|al)\b|\b(?:i|we)(?:'ve| have)\s+proposed\b|\bproposed\s+(?:moving|adding|changing|saving|scheduling|that)\b"
@@ -118,12 +133,14 @@ _CLAUSE = re.compile(r"\s*(?:[,;:–—]|\s-\s|\band\b|\bbut\b|\bso\b|\bwhich\b|
 # A sentence ends at . ! ? followed by space and a new sentence; a line ends at a newline.
 _BOUNDARY = re.compile(r"(?<=[.!?])[ \t]+(?=[A-Z0-9\"'(\-•*])|\n+")
 FORCE_AT = 400
+# Said when a proposal was claimed and still none was made: no card, and how to get one.
+PHANTOM_LINE = "To be clear, I haven't put that on a card yet, so nothing is waiting for you. Say yes again and I'll propose it."
 
 
 @dataclass(frozen=True)
 class Claim:
     sentence: str
-    kind: str   # first_person | passive | fragment | done_word
+    kind: str   # first_person | passive | fragment | done_word | phantom
     verb: str
 
 
@@ -179,11 +196,15 @@ def _in_clause(clause: str, first: bool) -> tuple[str, str] | None:
     return None
 
 
-def claim_in(sentence: str, proposed: frozenset[str] = frozenset(), confirmed: frozenset[str] = frozenset()) -> Claim | None:
-    """The claim a sentence makes of a completed write, or None."""
+def claim_in(sentence: str, proposed: frozenset[str] = frozenset(), confirmed: frozenset[str] = frozenset(),
+             pending: bool = False) -> Claim | None:
+    """The claim a sentence makes of a completed write, or None. `pending`: an earlier proposal in the
+    thread is still waiting for Confirm, so saying one is waiting can be true."""
     text = _plain(sentence).strip()
     if not text or text.rstrip("\"')*_ ").endswith("?"):
         return None
+    if not proposed and not pending and PHANTOM.search(text):
+        return Claim(sentence, "phantom", "proposed")
     if DONE_WORD.match(text):
         return Claim(sentence, "done_word", "done") if proposed else None
     lead = DONE_LEAD.match(text)
@@ -233,11 +254,13 @@ class StreamGuard:
         self.proposed, self.confirmed, self.force_at = proposed, frozenset(confirmed), force_at
         # Changes Garmin took that could not be read back: a claim of one is held, with a line that says so.
         self.accepted: frozenset[str] = frozenset()
+        # An earlier proposal in the thread still waits for Confirm: "it's waiting for your Confirm" may be true.
+        self.pending = False
         self.buf = ""
         self.claims: list[Claim] = []
 
     def _pass(self, sentence: str) -> str:
-        claim = claim_in(sentence, self.proposed(), self.confirmed)
+        claim = claim_in(sentence, self.proposed(), self.confirmed, self.pending)
         if claim is None:
             return sentence
         self.claims.append(claim)
@@ -263,11 +286,18 @@ class StreamGuard:
         tail, self.buf = self.buf, ""
         return self._pass(tail) if tail else ""
 
+    @property
+    def phantom(self) -> bool:
+        """Whether a proposal was claimed that no write tool made (so there is no card)."""
+        return any(c.kind == "phantom" for c in self.claims)
+
     def closing(self) -> str | None:
-        if not self.claims:
-            return None
+        real = [c for c in self.claims if c.kind != "phantom"]
+        if not real:
+            # Only a claimed proposal: none was made, or the model made it once told (its card is there).
+            return PHANTOM_LINE if self.phantom and not self.proposed() else None
         if self.proposed():
             return "To be clear, nothing has changed on your Garmin yet: the change I proposed is waiting for your Confirm."
-        if any(VERB_TOOLS.get(c.verb, frozenset()) & self.accepted for c in self.claims):
+        if any(VERB_TOOLS.get(c.verb, frozenset()) & self.accepted for c in real):
             return "To be clear, Garmin accepted that change but I couldn't confirm it by reading it back, so check your calendar."
         return "To be clear, I haven't changed anything on your Garmin."

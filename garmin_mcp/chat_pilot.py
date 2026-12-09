@@ -991,6 +991,14 @@ class ProviderError(Exception):
 CUT_STOPS = ("max_tokens", "length")
 # Said instead of an empty "(cut off)" when a reply ran out of room before a word of it.
 OUT_OF_ROOM = "I ran out of room before I got to the answer. Ask me again, or ask about one thing at a time."
+# What the model is told when it said it proposed a change but called no tool, so no card was made.
+PHANTOM_NUDGE = ("Note from the app, not the runner: you said you proposed a change or that one is waiting for "
+                 "their Confirm, but you called no tool, so no card was made and nothing is waiting. That sentence "
+                 "was not shown. If they asked for it, call the tool now so the card appears, then say in a line "
+                 "what you proposed. Otherwise say plainly that nothing was proposed.")
+# What the model is told in place of tools it asked for once a message has no room left for them.
+WRAP_UP = ("Not run: this message has no room left for looking more up. Answer now from what you already have, "
+           "and if something is missing, say in one short line what to ask next.")
 
 
 class Call:
@@ -1048,6 +1056,10 @@ class Anthropic:
         }
         if self.tools:   # none for a one-off line (complete()): left out rather than sent empty
             body["tools"] = self.tools
+            if getattr(self, "final", False):
+                # The last call of a message: the tools stay defined (the conversation holds tool blocks),
+                # but the model must answer in words.
+                body["tool_choice"] = {"type": "none"}
         if self.cfg.get("effort"):
             body["output_config"] = {"effort": self.cfg["effort"]}
         headers = {"x-api-key": self.cfg["api_key"], "anthropic-version": "2026-10-21",
@@ -1107,6 +1119,11 @@ class Anthropic:
         out.raw = content
         return out
 
+    def add_note(self, call: Call, text: str) -> None:
+        """The reply so far, then a note from the app as the next user turn (no tool was asked for)."""
+        self.messages.append({"role": "assistant", "content": call.raw or call.text or "(no reply)"})
+        self.messages.append({"role": "user", "content": text})
+
     def add_results(self, call: Call, results: list[tuple[str, str, bool]]) -> None:
         self.messages.append({"role": "assistant", "content": call.raw})
         self.messages.append({"role": "user", "content": [
@@ -1128,6 +1145,8 @@ class OpenAICompatible:
                                 "stream": True, "stream_options": {"include_usage": True}}
         if self.tools:   # OpenAI refuses an empty tools array
             body["tools"] = self.tools
+            if getattr(self, "final", False):
+                body["tool_choice"] = "none"
         body["max_tokens" if self.cfg["provider"] == "gemini" else "max_completion_tokens"] = self.cfg["max_output_tokens"]
         headers = {"authorization": f"Bearer {self.cfg['api_key']}", "content-type": "application/json"}
         out, calls = Call(), {}
@@ -1173,6 +1192,11 @@ class OpenAICompatible:
                                "function": {"name": slot["name"], "arguments": slot["args"] or "{}"}})
         out.raw = {"role": "assistant", "content": out.text or None, **({"tool_calls": tool_calls} if tool_calls else {})}
         return out
+
+    def add_note(self, call: Call, text: str) -> None:
+        """The reply so far, then a note from the app as the next user turn (no tool was asked for)."""
+        self.messages.append(call.raw or {"role": "assistant", "content": call.text or "(no reply)"})
+        self.messages.append({"role": "user", "content": text})
 
     def add_results(self, call: Call, results: list[tuple[str, str, bool]]) -> None:
         self.messages.append(call.raw)
@@ -1897,6 +1921,8 @@ class Turn:
                 latest.append(r)
         self.guard.confirmed = frozenset(r["tool"] for r in latest if r.get("status") == "done")
         self.guard.accepted = frozenset(r["tool"] for r in latest if r.get("status") == "done_unverified")
+        self.guard.pending = any(r.get("role") == "action" and r.get("status") == "pending"
+                                 and (r.get("created_at") or 0) >= time.time() - ACTION_TTL for r in earlier)
         built = time.monotonic()
         system, plan, self.review = await asyncio.wait_for(
             build_turn_system(cfg, self.user_token, self.text, self.ask, self.starter), max(1.0, self.left()))
@@ -1918,6 +1944,8 @@ class Turn:
         provider = make_provider(cfg, system, tool_specs(self.user_token), history)
         timeout = httpx.Timeout(cfg["provider_timeout"], connect=10.0)
         widened = False
+        nudged = False
+        wrap_up = ""   # why the model was asked to answer without more tools: "size" or "steps"
         async with httpx.AsyncClient(timeout=timeout) as client:
             # Each pass is one model call; it ends when the model answers without asking for a tool.
             for _ in range(cfg["max_tool_calls"] + 2):
@@ -1941,18 +1969,44 @@ class Turn:
                     await self.on_text("I can't help with that one.")
                 self._drain()
                 if not call.tools:
+                    if (self.guard.phantom and not self.proposed_tools and not nudged and hasattr(provider, "add_note")
+                            and self.left() > 0):
+                        # It said it proposed something but called no tool, so there is no card (Dec 8). The
+                        # sentence was held back; once, it is told and can make the proposal for real.
+                        nudged = True
+                        _track("coach_phantom_proposal", {"tool_calls": self.tool_calls})
+                        provider.add_note(call, PHANTOM_NUDGE)
+                        if self.answer and not self.answer.endswith("\n"):
+                            await self.on_text("\n\n")
+                        continue
                     break
-                if self.input_tokens + self.cache_read + self.cache_write + self.output_tokens > cfg["max_request_tokens"]:
-                    await self.on_text("\n\n(I stopped there: this answer reached its size limit.)")
-                    self.close("partial")
-                    await self.emit("done", {"id": self.assistant_id, "status": "partial", "usage": self.usage})
-                    return
+                # The size of the message so far: this call's whole context (each call reads the system
+                # prompt, tools and conversation again, mostly from cache, so summing them counted the same
+                # tokens over and over) plus everything written. Past it, the tools asked for aren't run.
+                if call.input_tokens + call.cache_read + call.cache_write + self.output_tokens > cfg["max_request_tokens"]:
+                    provider.add_results(call, [(t["id"], json.dumps({"error": WRAP_UP}), True) for t in call.tools])
+                    wrap_up = "size"
+                    break
                 results = [await self._tool(thread, t, plan) for t in call.tools]
                 provider.add_results(call, results)
                 if self.answer and not self.answer.endswith("\n"):
                     await self.on_text("\n\n")
             else:
-                await self.on_text("\n\n(I stopped there: too many steps for one message. Ask me to carry on.)")
+                wrap_up = "steps"
+            if wrap_up and self.left() > 0:
+                # Out of room or steps with the answer still to write (Dec 8, a support email: the reply was
+                # only "(I stopped there: this answer reached its size limit.)"): one last call that has to
+                # answer in words, from what was found so far.
+                _track("coach_reply_wrapped_up", {"reason": wrap_up, "tool_calls": self.tool_calls})
+                provider.final = True
+                if self.answer and not self.answer.endswith("\n"):
+                    await self.on_text("\n\n")
+                call = await asyncio.wait_for(provider.call(client, self.on_text), self.left())
+                self.input_tokens += call.input_tokens
+                self.output_tokens += call.output_tokens
+                self.cache_read += call.cache_read
+                self.cache_write += call.cache_write
+                self._drain()
         self._drain()
         held_back = self.guard.closing()
         if held_back:
@@ -1963,7 +2017,7 @@ class Turn:
                                               "review": bool(self.review and self.review.applies),
                                               "proposed": bool(self.proposed_tools)})
         status = "partial" if call.stop in CUT_STOPS else "done"
-        if status == "partial" and not self.answer.strip():
+        if (status == "partial" or wrap_up) and not self.answer.strip():
             # Never an empty bubble with "(cut off)" under it: say what happened and what to do. Saved as
             # failed, which the app draws as the line alone.
             self._put(OUT_OF_ROOM)

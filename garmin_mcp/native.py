@@ -1180,6 +1180,20 @@ def _active_weeks(runs: Sequence[Mapping[str, Any]], today: date) -> int:
     return n
 
 
+def _ask_plan(summary: Any) -> dict[str, str] | None:
+    """With no plan: the chat assistant this person last used Daash from (Claude or ChatGPT, Claude if
+    neither), and a link that opens a new chat there asking it to build one. The web app's same ask."""
+    if summary is not None:
+        return None
+    try:
+        name = app_mod.assistant()
+        links = app_mod._ask_links(app_mod.BUILD_ASK)
+    except Exception:  # noqa: BLE001 - an offer, never a reason to fail the screen
+        log.exception("ask-plan link failed")
+        return None
+    return {"assistant": name, "url": links["chatgpt" if name == "ChatGPT" else "claude"]}
+
+
 async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[str, Any]:
     plan, ready, runs, device = await asyncio.gather(
         _plan(today), _readiness_view(today, fresh), _runs_since(today - timedelta(weeks=12), today), _device(),
@@ -1250,6 +1264,9 @@ async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[s
     starts_later = _plan_start(plan, today, summary)
     if starts_later:
         payload["planStart"] = starts_later
+    ask = _ask_plan(summary)
+    if ask:
+        payload["askPlan"] = ask
     if coach:
         # Added last, to a payload already built: everything else is the same with it or without it.
         ready["coachLine"] = await _coach_line("today", _today_coach_inputs(payload, plan, today), scope=today.isoformat())
@@ -1294,6 +1311,7 @@ async def _session_view(plan: Plan, s: Mapping[str, Any], zones: Any, synced: da
             detail["workout"] = workout
     view = {"id": s["id"], "date": s["date"].isoformat(), "type": s["type"], "typeLabel": label, "title": s["title"],
             "sub": sub, "distanceKm": s["km"], "done": bool(s["done"]), "watch": _watch(s, synced, today), "detail": detail}
+    view.update(_outcome_fields(s))
     if s["done"] and s.get("activity_id"):
         # The recorded run, which the app's Run detail opens by (GET runs/{activity id}); the session id is the plan's.
         view["runId"] = str(s["activity_id"])
@@ -1317,6 +1335,41 @@ def _session_workout(s: Mapping[str, Any], parts: Mapping[str, Any]) -> dict[str
         return None
     # Under the session's own title: the plan's tag is put back on when it's written.
     return {**found, "name": str(s["title"])[:workout_rules.NAME_MAX]} if found else None
+
+
+def _outcome_fields(s: Mapping[str, Any]) -> dict[str, Any]:
+    """How a Garmin session went against its plan, as the web app's week says it (app._outcome): "on",
+    "over", "short" or "missed", with the planned km beside it (a run session's distanceKm is what was
+    recorded). Additive: a session still ahead, or one only stored, sends nothing, and an older app reads
+    none of it. Not `doneKm`: the app's row reads that as "doneKm of distanceKm", which for a run session
+    would say "12.4 of 12.4 km"."""
+    g = s.get("garmin") or {}
+    status = str(g.get("status") or "")
+    done = status.startswith("done")
+    outcome = app_mod._outcome(g, done, status) if g else None
+    if not outcome:
+        return {}
+    planned = g.get("planned_km")
+    return {"outcome": outcome, "plannedKm": round(float(planned), 1) if planned else None}
+
+
+def _garmin_week(plan: Plan, monday: date) -> Mapping[str, Any]:
+    """Garmin's week for this Monday from the plan answer (its sessions, its extras, run_km), or nothing."""
+    return next((w for w in plan.garmin.get("weeks") or [] if w.get("starts") == monday.isoformat()), {})
+
+
+def _extra_view(x: Mapping[str, Any]) -> dict[str, Any]:
+    """A run or ride not on the plan, as the web app's week lists it (app._extra_row): it counts in the
+    week's done km, so it shows on its day too. Opens its run by runId; nothing about it can be moved."""
+    km = x.get("actual_km")
+    aid = x.get("activity_id")
+    ride = x.get("sport") == "ride"
+    return {"id": f"x{aid}" if aid else f"x{x['date']}-{x.get('name') or ''}", "date": x["date"],
+            "title": app_mod._display(x.get("name")) or ("Ride" if ride else "Run"),
+            "typeLabel": "Ride" if ride else "Extra", "sport": "ride" if ride else "run",
+            "km": round(float(km), 1) if km else None, "minutes": x.get("actual_min"),
+            "sub": " · ".join(v for v in ("Not on the plan", x.get("actual")) if v),
+            "runId": str(aid) if aid else None}
 
 
 def _rest(d: date, today: date) -> dict[str, Any]:
@@ -1552,11 +1605,14 @@ async def _week_view(plan: Plan, monday: date, today: date, zones: Any, synced: 
     n = plan.week_number(monday)
     days, done_km, done_n, planned_n = [], 0.0, 0, 0
     planned_km = _week_km(plan, monday, today)
+    extras = [x for x in _garmin_week(plan, monday).get("extra") or [] if x.get("date")]
+    extra_ids = {str(x["activity_id"]) for x in extras if x.get("activity_id")}
     for k in range(7):
         d = monday + timedelta(days=k)
         here = [s for s in plan.on(d) if s["type"] != "rest"]
         views = await asyncio.gather(*(_session_view(plan, s, zones, synced, today) for s in here))
-        day_runs = (ran or {}).get(d) or []
+        # A run not on the plan is never the run a planned session opens.
+        day_runs = [a for a in (ran or {}).get(d) or [] if str(a.get("activityId")) not in extra_ids]
         if day_runs and d < today and views and not any(v.get("runId") for v in views):
             first = next((v for v in views if v["done"]), views[0])
             if day_runs[0].get("activityId"):
@@ -1566,11 +1622,21 @@ async def _week_view(plan: Plan, monday: date, today: date, zones: Any, synced: 
             if s["done"]:
                 done_n += 1
                 done_km += s["km"] or 0
-        days.append({"date": d.isoformat(), "dow": DAYS[d.weekday()].upper(), "day": d.day, "today": d == today,
-                     "sessions": list(views) or [_rest(d, today)]})
-    return {"start": monday.isoformat(), "number": n or 0, "title": _week_title(plan, monday, today),
+        day = {"date": d.isoformat(), "dow": DAYS[d.weekday()].upper(), "day": d.day, "today": d == today,
+               "sessions": list(views) or [_rest(d, today)]}
+        # Runs not on the plan (additive: an older app reads none of it). They count in the done km, as on the web.
+        here_extra = [_extra_view(x) for x in extras if x["date"] == d.isoformat()]
+        if here_extra:
+            day["extras"] = here_extra
+            done_km += sum(x["km"] or 0 for x in here_extra if x["sport"] == "run")
+        days.append(day)
+    view = {"start": monday.isoformat(), "number": n or 0, "title": _week_title(plan, monday, today),
             "summary": f"{_range_words(monday)} · {round(done_km)} of {round(planned_km)} km · {done_n} of {planned_n} done",
             "days": days, "status": "ok"}
+    if extras:
+        # The bar's done km with the extras in it; without extras the app adds up the done sessions as before.
+        view["doneKm"] = round(done_km, 1)
+    return view
 
 
 def _week_title(plan: Plan, monday: date, today: date) -> str:
@@ -1615,8 +1681,12 @@ async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
     if coach:
         _plan_notes(weeks, block, (_goal_km(plan) or (None, None, None))[1], today)
     # "plan": the one plan object, the same on Today and on the onboarding reveal.
-    return {"today": today.isoformat(), "currentWeek": this.isoformat(), "weeks": weeks, "block": block,
-            "trends": trends, "basis": basis, "plan": summary}
+    out = {"today": today.isoformat(), "currentWeek": this.isoformat(), "weeks": weeks, "block": block,
+           "trends": trends, "basis": basis, "plan": summary}
+    ask = _ask_plan(summary)
+    if ask:
+        out["askPlan"] = ask
+    return out
 
 
 # -- one week at a time, asked for when it is swiped to --------------------------------------

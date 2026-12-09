@@ -64,6 +64,28 @@ export type PlanSession = {
    * session screen's button and its sheet (today/not100.ts). Absent: no button. Never offered for a past or recorded session.
    */
   not100?: { prominent: boolean } | null;
+  /**
+   * How a run or missed session went against its plan, by the web week's own rule (server app._outcome): within 10% is "on".
+   * Absent while it is still to come, and from an older server.
+   */
+  outcome?: SessionOutcome | null;
+  /** The km it planned, beside distanceKm (for a run session, what was run): "12.4 of 10 km". Sent with `outcome`. */
+  plannedKm?: number | null;
+};
+
+export type SessionOutcome = 'on' | 'over' | 'short' | 'missed';
+
+/** A run or ride that isn't on the plan (the web's "Extra"): on its day, in the week's done km, opening its run. Never moved. */
+export type ExtraRun = {
+  id: string;
+  date: string;
+  title: string;                 // "Lunch run"
+  typeLabel: string;             // "Extra" or "Ride"
+  sport: 'run' | 'ride';
+  km: number | null;
+  minutes: number | null;
+  sub: string;                   // "Not on the plan · 28:40"
+  runId: string | null;
 };
 
 export type PlanDay = {
@@ -72,6 +94,8 @@ export type PlanDay = {
   day: number;                   // 23
   today: boolean;
   sessions: PlanSession[];       // usually one; a rest day is a session of type rest
+  /** Runs and rides not on the plan, under the day's sessions. Absent when there are none, and from an older server. */
+  extras?: ExtraRun[];
 };
 
 /** How a week stands to the plan, from GET /plan/week (additive; every window week is "ok"). */
@@ -143,7 +167,18 @@ export type PlanVM = {
   basis: Basis | null;           // the race the pace targets come from
   /** The plan in one object (weeks, phases, peak, start, race day, predicted time). Absent from an older server. */
   plan?: PlanSummary | null;
+  /** With no plan: the assistant last used (Claude or ChatGPT) and a link asking it to build one. Absent from an older server. */
+  askPlan?: { assistant: string; url: string } | null;
 };
+
+/**
+ * No plan and nothing planned from today on: the Plan tab's empty state, not five blank weeks.
+ * `plan` is null only from a server that sends it (an older one leaves it out), so that one's weeks stand.
+ */
+export function noPlanAhead(vm: PlanVM): boolean {
+  if (!vm.weeks.length) return true;
+  return vm.plan === null && !allSessions(vm).some((s) => !s.done && s.type !== 'rest' && s.date >= vm.today);
+}
 
 /**
  * The week "Trim week N" is offered for: over its band AND changed by the runner. A week the

@@ -87,6 +87,8 @@ class Scripted:
         self.system = ""
         self.history: list[dict] = []
         self.budgets: list = []
+        self.finals: list[bool] = []
+        self.notes: list[str] = []
 
     async def call(self, client, on_text):
         step = self.steps.pop(0) if self.steps else {"text": "That's all."}
@@ -98,6 +100,8 @@ class Scripted:
         await on_text(out.text)
         out.tools = [{"id": f"t{i}", "name": n, "args": a, "invalid": False} for i, (n, a) in enumerate(step.get("tools", []))]
         out.input_tokens, out.output_tokens, out.stop = 1000, 50, "tool_use" if out.tools else "end_turn"
+        out.cache_read = step.get("cached", 0)
+        self.finals.append(bool(getattr(self, "final", False)))
         if step.get("stop"):
             out.stop, out.output_tokens = step["stop"], 1024
         self.budgets.append((getattr(self, "cfg", None) or {}).get("max_output_tokens"))
@@ -105,6 +109,9 @@ class Scripted:
 
     def add_results(self, call, results):
         self.results.append(results)
+
+    def add_note(self, call, text):
+        self.notes.append(text)
 
 
 SCRIPT: dict[str, Scripted] = {}
@@ -463,6 +470,127 @@ def out_of_room_checks(client: TestClient, bart: dict) -> None:
     last = client.get("/app/api/chat", headers=bart).json()["messages"][-1]
     check("cut off part way: kept as partial, and not asked for again (nothing said twice)",
           last["status"] == "partial" and last["text"] == "Your week had four runs and" and scripted.budgets == [4096], [last, scripted.budgets])
+
+
+def wrap_up_checks(client: TestClient, bart: dict) -> None:
+    """Dec 8, from a support email: a reply that was only "(I stopped there: this answer reached its size
+    limit.)". Every call re-reads the system prompt, tools and conversation (mostly from cache), and the
+    budget added those re-reads up, so two or three rounds of tools used it all, and the message stopped
+    right after the model asked for a tool, before a word of the answer."""
+    check("the per-message budget is still 60,000 by default", chat_pilot.env()["max_request_tokens"] == 60000)
+    # Four rounds of tools, each re-reading 20,000 tokens of context: 80,000 added up, but no call is near
+    # the budget, so every tool runs and the answer arrives as usual.
+    CALLS["get_activities"].clear()
+    scripted = use_script([{"text": "", "tools": [("get_activities", {"limit": n})], "cached": 19000} for n in (31, 32, 33, 34)]
+                          + [{"text": "Four weeks of steady running.", "cached": 19000}])
+    before = len(posted("coach_reply_wrapped_up"))
+    client.post("/app/api/chat/send", headers=bart, json={"text": "How has my month gone?"})
+    last = client.get("/app/api/chat", headers=bart).json()["messages"][-1]
+    check("re-read context isn't added up: four rounds of tools at 20,000 tokens each all run",
+          len([c for c in CALLS["get_activities"] if c["limit"] > 30]) == 4 and last["status"] == "done"
+          and last["text"] == "Four weeks of steady running." and not any(scripted.finals),
+          [CALLS["get_activities"], last, scripted.finals])
+    check("and nothing was wrapped up", len(posted("coach_reply_wrapped_up")) == before)
+    # One call whose own context is past the budget: the tool it asked for isn't run, and one last call
+    # (tools refused) answers from what it has.
+    CALLS["get_activities"].clear()
+    scripted = use_script([{"text": "", "tools": [("get_activities", {"limit": 41})], "cached": 70000},
+                           {"text": "From what I have: a solid week."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "Everything about my training"})
+    last = client.get("/app/api/chat", headers=bart).json()["messages"][-1]
+    check("past the budget: the tool asked for is not run, and is told why",
+          not [c for c in CALLS["get_activities"] if c["limit"] > 30] and scripted.results and scripted.results[0][0][2] is True
+          and chat_pilot.WRAP_UP in scripted.results[0][0][1], [CALLS["get_activities"], scripted.results])
+    check("then one last call that may not use tools answers, and the reply is whole",
+          scripted.finals == [False, True] and last["text"] == "From what I have: a solid week."
+          and last["status"] == "done" and "size limit" not in last["text"], [scripted.finals, last])
+    wrapped = posted("coach_reply_wrapped_up")
+    check("that is counted, with the reason",
+          len(wrapped) == before + 1 and wrapped[-1]["properties"].get("reason") == "size", wrapped[-1:])
+    # Out of steps: every pass asked for a tool. One last call answers instead of "too many steps".
+    steps = chat_pilot.env()["max_tool_calls"] + 2
+    scripted = use_script([{"text": "", "tools": [("get_activities", {"limit": 50 + n})]} for n in range(steps)]
+                          + [{"text": "Here's what I found."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "Dig into all of it"})
+    last = client.get("/app/api/chat", headers=bart).json()["messages"][-1]
+    check("out of steps: one last call answers in words, no 'too many steps' line",
+          scripted.finals[-1] is True and scripted.finals.count(True) == 1 and last["text"] == "Here's what I found."
+          and last["status"] == "done", [scripted.finals, last])
+    check("counted with its reason", posted("coach_reply_wrapped_up")[-1]["properties"].get("reason") == "steps")
+    # The last call writes nothing either: the plain line, never an empty bubble marked "(cut off)".
+    use_script([{"text": "", "tools": [("get_activities", {"limit": 61})], "cached": 70000}, {"text": ""}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "And the year?"})
+    last = client.get("/app/api/chat", headers=bart).json()["messages"][-1]
+    check("and if that writes nothing, the plain 'ran out of room' line, saved as failed",
+          last["text"] == chat_pilot.OUT_OF_ROOM and last["status"] == "failed", last)
+    # Each provider sends the final call with tools defined but refused.
+    for provider, want in (("anthropic", {"type": "none"}), ("openai", "none")):
+        sent = {}
+
+        class _Client:
+            def stream(self, method, url, json=None, headers=None):
+                sent.update(json)
+                raise RuntimeError("stop here")
+
+        cfg = {**chat_pilot.env(), "provider": provider, "api_key": "k"}
+        real = chat_pilot.Anthropic if provider == "anthropic" else chat_pilot.OpenAICompatible
+        p = real(cfg, "system", [{"name": "get_activities", "description": "d", "parameters": {"type": "object"}}],
+                 [{"role": "user", "text": "hi"}])
+        p.final = True
+        import asyncio as _asyncio
+        try:
+            _asyncio.run(p.call(_Client(), None))
+        except RuntimeError:
+            pass
+        check(f"{provider}: the last call keeps the tools but refuses them (tool_choice none)",
+              sent.get("tool_choice") == want and sent.get("tools"), sent.get("tool_choice"))
+
+
+def phantom_card_checks(client: TestClient, bart: dict) -> None:
+    """Dec 8: after "Yes" to an offer to save a note, the reply said "I've proposed saving ... It's waiting
+    for your Confirm on the card" but no tool was called, so there was no card."""
+    g = chat_pilot.reply_guard
+    said = ["I've proposed saving \"Quad tendon issues\" to your profile.",
+            "It's waiting for your Confirm on the card, and nothing is saved until you tap it."]
+    check("a proposal claimed with nothing proposed is held back",
+          all(g.claim_in(t) and g.claim_in(t).kind == "phantom" for t in said), said)
+    check("but not once a write was proposed this turn, or while an earlier card still waits",
+          not any(g.claim_in(t, frozenset({"update_coach_notes"})) for t in said)
+          and not any(g.claim_in(t, pending=True) for t in said))
+    offers = ["I'll propose it, and it only saves if you confirm.", "Do you want me to save the quad tendon as a note?",
+              "I can propose moving it to Friday.", "Once you tap Confirm it goes to your watch."]
+    check("an offer to propose is not a claim", not any(g.claim_in(t) for t in offers), offers)
+    # Told once, the model makes the proposal for real: the card arrives and the made-up lines never show.
+    scripted = use_script([{"text": " ".join(said)},
+                           {"text": "", "tools": [("update_coach_notes", {"note": "Quad tendon issues now and then"})]},
+                           {"text": "I've proposed saving it. Tap Save on the card to keep it."}])
+    before = len(posted("coach_phantom_proposal"))
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "Yes"})
+    got = events(r.text)
+    shown = "".join(d["text"] for k, d in got if k == "delta")
+    pending = [d for k, d in got if k == "pending"]
+    check("a claimed proposal with no card: the model is told once, and then proposes it for real",
+          scripted.notes == [chat_pilot.PHANTOM_NUDGE] and len(pending) == 1 and pending[0]["tool"] == "update_coach_notes",
+          [scripted.notes, pending])
+    check("what was made up is never shown, what is true is",
+          "Quad tendon issues\" to your profile" not in shown and "I've proposed saving it." in shown
+          and "haven't put that on a card" not in shown, shown)
+    check("and it is counted", len(posted("coach_phantom_proposal")) == before + 1)
+    # Told, and still no tool: one plain line saying so, and no second nudge. (A new conversation: the card
+    # above still waits, and while one does, "it's waiting for your Confirm" may be about it.)
+    client.post("/app/api/chat/new", headers=bart)
+    scripted = use_script([{"text": "I've proposed saving it."}, {"text": "It's waiting for your Confirm."}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "Yes please"})
+    last = client.get("/app/api/chat", headers=bart).json()["messages"][-1]
+    check("still no card: the reply says plainly that nothing is waiting, after one nudge only",
+          last["text"] == g.PHANTOM_LINE and len(scripted.notes) == 1, [last, scripted.notes])
+    # A real proposal in the same turn is never nudged.
+    scripted = use_script([{"text": "", "tools": [("update_coach_notes", {"note": "Likes hills on Sundays"})]},
+                           {"text": "I've proposed saving that. It's waiting for your Save."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "Remember I like hills on Sundays"})
+    last = [m for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m["role"] == "assistant"][-1]
+    check("a real proposal is said as it was, with no nudge",
+          not scripted.notes and last["text"] == "I've proposed saving that. It's waiting for your Save.", [scripted.notes, last])
 
 
 def workout_card_checks(client: TestClient, bart: dict, future: str) -> None:
@@ -1253,6 +1381,9 @@ def main() -> int:
     client.post("/app/api/chat/send", headers=bart, json={"text": "Twice"})
     check("the same call twice in one message runs once", CALLS["get_activities"].count({"limit": 3}) == 1
           and scripted.results[1][0][2] is True, str(scripted.results))
+
+    wrap_up_checks(client, bart)
+    phantom_card_checks(client, bart)
 
     use_script([{"text": "Your week was ", "raise": True}])
     r = client.post("/app/api/chat/send", headers=bart, json={"text": "Tell me"})

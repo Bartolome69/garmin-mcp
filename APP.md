@@ -393,9 +393,13 @@ signed-in person (never a self-hosted `local` runner). Code in
   messages; a 429 with a clear message), one reply in flight a person and
   `CHAT_MAX_CONCURRENT_TURNS` (24) across the server (a 429, code `busy`),
   `CHAT_MAX_OUTPUT_TOKENS` per model call, thinking included (4,096), `CHAT_MAX_REQUEST_TOKENS`
-  per message across its tool loop (60,000), `CHAT_MAX_TOOL_CALLS` per message
+  per message (60,000: the latest call's whole context plus everything written,
+  not each call's re-read context added up), `CHAT_MAX_TOOL_CALLS` per message
   (8; the same call twice in a message is refused, as the MCP loop guard does
-  across calls), timeouts on the provider (`CHAT_PROVIDER_TIMEOUT_S`, 30 s
+  across calls). Past the size or the steps, the model gets one last call that
+  must answer in words from what it found (`coach_reply_wrapped_up`), and a
+  reply that still has no words is the plain "ran out of room" line.
+  Timeouts on the provider (`CHAT_PROVIDER_TIMEOUT_S`, 30 s
   between chunks), each read (`CHAT_TOOL_TIMEOUT_S`, 25), the whole message
   (`CHAT_TURN_TIMEOUT_S`, 90) and a confirmed write (`CHAT_WRITE_TIMEOUT_S`,
   120). A stream that dies, or a phone that goes, saves what was said as

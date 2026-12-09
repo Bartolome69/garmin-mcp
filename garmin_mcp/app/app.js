@@ -2336,20 +2336,21 @@ function blockView(d) {
   // outlined; this week is outlined with what's done so far filled in. A race
   // week carries a flag, large for the goal race (A), small for the others (B).
   const FLAG = (size) => svg('<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5z" fill="currentColor"/>', size, 'stroke-width="2.2"');
-  // The number above a bar, and the button's name, are the week's distance. It arrives in km
-  // (the heading already says "mi per week"); D() shows it in the person's unit. 37 km is 23 mi,
-  // 51 km is 31.7 mi. A km person's label stays the server's rounded figure.
+  // The number above a bar is the server's whole total in the person's unit (the same
+  // figure as the line under the chart). Run so far stays one decimal. A week with
+  // no label still says its distance in the button's name.
   const shown = (km) => (MILES ? D(km) : Math.round(Number(km) || 0));
+  const total = (x) => (x.label ? x.label : shown(x.planned));
   const bars = b.bars.map((x) => {
     const plan = Math.max(4, px(x.h)), run = x.rh ? Math.max(3, px(x.rh)) : 0;
     const top = Math.max(x.past ? run : plan, run);
     const flagSize = x.race ? (x.race.tier === "A" ? 16 : 11) : 0;
     const flag = x.race ? `<span class="race-flag ${x.race.tier === "A" ? "a" : "b"}" style="bottom:${top + 3}px" title="${esc(x.race.name)} · ${esc(x.race.date)}">${FLAG(flagSize)}</span>` : "";
-    const label = x.label ? `<span class="bar-label ${x.current ? "now" : ""}" style="bottom:${top + (flagSize ? flagSize + 6 : 4)}px">${esc(MILES ? shown(x.planned) : x.label)}</span>` : "";
+    const label = x.label ? `<span class="bar-label ${x.current ? "now" : ""}" style="bottom:${top + (flagSize ? flagSize + 6 : 4)}px">${esc(x.label)}</span>` : "";
     const shape = x.past
       ? `${run ? `<span class="fill" style="height:${run}px"></span>` : ""}${x.planned ? `<span class="target" style="bottom:${plan}px"></span>` : ""}`
       : `<span class="plan ${x.current ? "now" : ""}" style="height:${plan}px"></span>${run ? `<span class="fill ${x.current ? "now" : ""}" style="height:${run}px"></span>` : ""}`;
-    const said = `Week ${x.n}${x.race ? `, ${x.race.name}` : ""}: ${x.past || x.current ? `${shown(x.run)} of ` : ""}${shown(x.planned)} ${U()}${x.past || x.current ? "" : " planned"}`;
+    const said = `Week ${x.n}${x.race ? `, ${x.race.name}` : ""}: ${x.past || x.current ? `${shown(x.run)} of ` : ""}${total(x)} ${U()}${x.past || x.current ? "" : " planned"}`;
     return `<button type="button" class="bar-col" data-week="${esc(x.starts)}" aria-label="${esc(said)}">
       <span class="track">${shape}${flag}${label}</span></button>`;
   }).join("");
@@ -2452,7 +2453,46 @@ function fitPhases(root) {
     }
   });
 }
-window.addEventListener("resize", () => fitPhases());
+// Neighbouring week totals ("30" beside "32") sit on bars narrower than the
+// number on a long plan. Nudge them apart, each staying as close to its bar
+// as it can, and keep the pair on the chart.
+function placeBarLabels(root) {
+  const chart = (root || document).querySelector(".block-card .bars");
+  if (!chart) return;
+  const labels = [...chart.querySelectorAll(".bar-label")];
+  for (const el of labels) el.style.transform = "translateX(-50%)";
+  if (labels.length < 2) return;
+  const bounds = chart.getBoundingClientRect();
+  const gap = 4;
+  const placed = labels.map((el) => {
+    const r = el.getBoundingClientRect();
+    return { el, x: r.left, origin: r.left, w: r.width, top: r.top, bottom: r.bottom };
+  });
+  for (let pass = 0; pass < 8; pass++) {
+    let moved = false;
+    for (let i = 1; i < placed.length; i++) {
+      const prev = placed[i - 1], cur = placed[i];
+      if (prev.top >= cur.bottom || cur.top >= prev.bottom) continue;
+      const need = prev.x + prev.w + gap - cur.x;
+      if (need > 0.5) {
+        prev.x -= need / 2;
+        cur.x += need / 2;
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  let nudge = 0;
+  if (placed[0].x < bounds.left) nudge = bounds.left - placed[0].x;
+  const last = placed[placed.length - 1];
+  if (last.x + last.w + nudge > bounds.right) nudge -= last.x + last.w + nudge - bounds.right;
+  if (placed[0].x + nudge < bounds.left) nudge = bounds.left - placed[0].x;
+  for (const p of placed) {
+    const dx = p.x + nudge - p.origin;
+    if (Math.abs(dx) >= 0.5) p.el.style.transform = `translateX(calc(-50% + ${dx.toFixed(1)}px))`;
+  }
+}
+window.addEventListener("resize", () => { fitPhases(); placeBarLabels(); });
 
 async function showPlan(view, params, quiet = false) {
   tabs("plan");
@@ -2502,6 +2542,8 @@ async function showPlan(view, params, quiet = false) {
       wireNudge($("screen"));
     }
     fitPhases($("screen"));
+    placeBarLabels($("screen"));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => placeBarLabels());
     if (desktop() || view !== "block") holdToMove($("plan-list"), d.today);
     if ($("plan-list")) wireShare($("plan-list"));
     if (desktop() || view !== "block") spotlight(params.get("focus"));
