@@ -6,14 +6,29 @@ filed under. So changing it means rewriting the users rows *and* moving every pe
 the old fingerprint to the new one, in one transaction. This does that.
 
 Run it where the database and its key are, on the Fly machine, from a shell there (so it can
-ask for the addresses and for a "yes"). A dry run is the default:
+ask for the addresses and for a "yes"):
 
     fly ssh console -a garmin-mcp-1b4387
-    python -m garmin_mcp.change_email            # asks for both addresses, prints what would change
-    python -m garmin_mcp.change_email --apply    # the same, then a backup, a "yes", and the change
+    python -m garmin_mcp.change_email                 # dry run: what would change, nothing changed
+    python -m garmin_mcp.change_email --send-code     # emails a code to the NEW address
+    python -m garmin_mcp.change_email --apply --code 123456   # once they send it back from the OLD one
 
 The addresses can also be given as arguments (OLD NEW), but the prompt keeps them out of shell
 history. Output never prints a full address, only masked ones (a***@example.com).
+
+Proving it's the same person. A From line can be forged, so a request "from the registered
+address" isn't proof. --send-code emails a code to the new address; the person sends it back by
+replying, from the old address, in the support thread. Only someone with both inboxes can, and
+--apply refuses without that code (it lasts 3 days and fits only this pair of addresses). After
+the change, the old address is told, so a change they didn't ask for doesn't go unnoticed.
+
+Garmin. The change never touches anyone's Garmin connection: the stored Garmin session or
+Garmin approval stays on the same account, and an address that already has an account is
+refused, so no one ends up holding someone else's Garmin. But for someone who connected with
+their Garmin email and password, that login IS the account's address: each Garmin sign-in looks
+the account up by it. Unless their Garmin login has moved to the new address too, their next
+Garmin sign-in would start an empty account under the old one. The dry run says which kind of
+account it is, and --apply on a password account needs --garmin-login-changed.
 
 What it does, with --apply:
   1. Refuses unless the old address has an account and the new one doesn't (a second account
@@ -28,6 +43,7 @@ What it does, with --apply:
      users rows, moves every row from the old fingerprint to the new one, drops pending sign-in
      codes for both addresses, then checks that the new address finds the account and that every
      row moved. Any failure rolls the whole thing back.
+  6. Emails the old address that the change was made.
 
 What it can't move: PostHog keys people by a hash of the fingerprint, so after the change the
 person shows up there as someone new. Unsubscribe links in emails already sent stop working
@@ -37,6 +53,8 @@ person shows up there as someone new. Unsubscribe links in emails already sent s
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
 import os
 import re
 import shutil
@@ -72,12 +90,19 @@ class Plan:
     old_fp: str
     new_fp: str
     tokens: list[str]
+    # How each account row connects Garmin: "password" (a Garmin Connect sign-in, whose login is the
+    # account's address) or "approval" (approved on Garmin's own page; the address was asked separately).
+    routes: list[str] = field(default_factory=list)
     # (table, column) -> rows holding the old fingerprint
     moves: dict[tuple[str, str], int] = field(default_factory=dict)
     # (table, column) -> rows already holding the new fingerprint
     already_new: dict[tuple[str, str], int] = field(default_factory=dict)
     # (table, column) -> rows that mention the old fingerprint inside a longer text
     embedded: dict[tuple[str, str], int] = field(default_factory=dict)
+
+    @property
+    def password_route(self) -> bool:
+        return "password" in self.routes
 
 
 def _q(name: str) -> str:
@@ -149,7 +174,9 @@ def make_plan(conn: sqlite3.Connection, old: str, new: str) -> Plan:
     old_fp, new_fp = store.email_fingerprint(old), store.email_fingerprint(new)
     tokens = [r[0] for r in conn.execute(
         "SELECT user_token FROM users WHERE email_hash = ? ORDER BY created_at", (old_fp,))]
-    plan = Plan(mask_email(old) or "?", mask_email(new) or "?", old_fp, new_fp, tokens)
+    routes = ["approval" if r[0] == "official" else "password" for r in conn.execute(
+        "SELECT route FROM users WHERE email_hash = ? ORDER BY created_at", (old_fp,))]
+    plan = Plan(mask_email(old) or "?", mask_email(new) or "?", old_fp, new_fp, tokens, routes)
     if not tokens:
         raise Refused(f"No account has the address {plan.old_masked}.")
     if conn.execute("SELECT 1 FROM users WHERE email_hash = ? LIMIT 1", (new_fp,)).fetchone():
@@ -165,9 +192,64 @@ def make_plan(conn: sqlite3.Connection, old: str, new: str) -> Plan:
     return plan
 
 
+def _route_words(plan: Plan) -> list[str]:
+    words = {"password": "Garmin email and password", "approval": "approved on Garmin's page"}
+    return [f"{words[r]} ({plan.routes.count(r)})" for r in ("password", "approval") if r in plan.routes]
+
+
+# -- proving both addresses belong to the person asking -----------------------------------------
+# A From line can be forged, so an email "from the registered address" proves nothing alone. The
+# tool emails a code to the NEW address (--send-code); the person sends it back by replying, from
+# the OLD address, to support's reply in the same thread. Only someone holding both inboxes can do
+# that, and --apply needs the code. The code is an HMAC of the two fingerprints and the day, so
+# nothing is stored, it fits only this change, and it lasts until the end of the third day.
+CODE_DAYS = 3
+
+
+def change_code(old_fp: str, new_fp: str, day: int | None = None) -> str:
+    day = int(time.time() // 86400) if day is None else day
+    key = os.environ.get("GARMIN_MCP_SECRET", "").encode()
+    digest = hmac.new(key, f"email-change:{old_fp}:{new_fp}:{day}".encode(), hashlib.sha256).hexdigest()
+    return f"{int(digest, 16) % 10**6:06d}"
+
+
+def code_ok(plan: Plan, code: str) -> bool:
+    code = re.sub(r"\D", "", code or "")
+    today = int(time.time() // 86400)
+    return len(code) == 6 and any(hmac.compare_digest(code, change_code(plan.old_fp, plan.new_fp, today - d))
+                                  for d in range(CODE_DAYS))
+
+
+def send_code(plan: Plan, new: str) -> None:
+    from . import support_mail
+    code = change_code(plan.old_fp, plan.new_fp)
+    support_mail.send_account_notice(new.strip(), f"Your Daash code: {code[:3]} {code[3:]}", (
+        f"Your code is {code[:3]} {code[3:]}\n\n"
+        "You asked Daash support to move your account to this email address. To finish, reply to "
+        "support's email about it FROM THE ADDRESS YOUR ACCOUNT HAS NOW, with this code in the reply.\n\n"
+        "If you didn't ask for this, ignore this email and nothing changes.\n"))
+
+
+def notify_old(plan: Plan, old: str) -> bool:
+    from . import support_mail
+    try:
+        support_mail.send_account_notice(old.strip(), "The email on your Daash account has changed", (
+            f"The email address on your Daash account is now {plan.new_masked}, as you asked. "
+            f"From now on, sign in to Daash with that address.\n\n"
+            "If you didn't ask for this, reply to this email straight away.\n"))
+        return True
+    except OSError:
+        return False
+
+
 def describe(plan: Plan) -> str:
     lines = [f"Change {plan.old_masked} -> {plan.new_masked}",
-             f"  account rows (users): {len(plan.tokens)}"]
+             f"  account rows (users): {len(plan.tokens)}",
+             f"  how they connect Garmin: {', '.join(_route_words(plan))}"]
+    if plan.password_route:
+        lines.append("  ! Garmin password sign-in: their Garmin login IS this address. Change it only if their Garmin")
+        lines.append("    login is now the new address too, or their next Garmin sign-in starts an empty account")
+        lines.append("    under the old one. --apply needs --garmin-login-changed for this.")
     lines.append("  rows to move from the old address to the new one:")
     for (table, column), n in sorted(plan.moves.items()):
         what = "drop (pending sign-in code)" if (table, column) in DROP_TABLES else "move"
@@ -289,11 +371,20 @@ def main(argv: list[str] | None = None) -> int:
                                      description="Change the email address on a Daash account (dry run unless --apply).")
     parser.add_argument("old", nargs="?", help="the address the account has now (asked for if left out)")
     parser.add_argument("new", nargs="?", help="the address it should have (asked for if left out)")
+    parser.add_argument("--send-code", action="store_true",
+                        help="email a code to the new address, for the person to send back from the old one")
     parser.add_argument("--apply", action="store_true", help="make the change (after a backup); without it, a dry run")
+    parser.add_argument("--code", default="", help="with --apply: the code the person sent back from the old address")
+    parser.add_argument("--garmin-login-changed", action="store_true",
+                        help="with --apply, for a Garmin password sign-in: they've confirmed their Garmin login "
+                             "is now the new address")
     parser.add_argument("--backup-dir", default=None,
                         help="where the backup goes (default: a backups folder beside the database)")
     parser.add_argument("--yes", action="store_true", help="with --apply, don't ask to confirm")
     args = parser.parse_args(argv)
+    if args.send_code and args.apply:
+        print("Send the code first, and apply once it comes back.", file=sys.stderr)
+        return 2
 
     old = args.old or _read("Old address (the account's now): ")
     new = args.new or _read("New address: ")
@@ -305,9 +396,24 @@ def main(argv: list[str] | None = None) -> int:
     try:
         plan = make_plan(conn, old, new)
         print(describe(plan))
-        if not args.apply:
-            print("\nDry run: nothing changed. Run again with --apply to make the change.")
+        if args.send_code:
+            try:
+                send_code(plan, new)
+            except OSError:
+                raise Refused("The code email couldn't be sent. Try again in a minute.") from None
+            print(f"\nCode sent to {plan.new_masked}. Ask them to send it back by replying FROM {plan.old_masked} "
+                  f"in the support thread. It works for {CODE_DAYS} days. Nothing else changed.")
             return 0
+        if not args.apply:
+            print("\nDry run: nothing changed. Next: --send-code, then --apply --code CODE once they send it back "
+                  "from the old address.")
+            return 0
+        if not code_ok(plan, args.code):
+            raise Refused("--apply needs --code with the code sent to the new address, sent back from the old one "
+                          "(missing, wrong or older than " + str(CODE_DAYS) + " days). Nothing changed.")
+        if plan.password_route and not args.garmin_login_changed:
+            raise Refused("This account signs in to Garmin with its email and password. Confirm with them that "
+                          "their Garmin login is now the new address, then add --garmin-login-changed. Nothing changed.")
         if not args.yes:
             if not sys.stdin.isatty():
                 print("Refusing to apply without a terminal to confirm on; pass --yes.", file=sys.stderr)
@@ -320,6 +426,10 @@ def main(argv: list[str] | None = None) -> int:
         apply(conn, old, new)
         print("Done. Post-check passed.")
         print(verify(conn, new))
+        if notify_old(plan, old):
+            print(f"  told {plan.old_masked} the address changed")
+        else:
+            print(f"  ! couldn't email {plan.old_masked} that it changed: tell them from support")
         return 0
     except Refused as why:
         print(f"Stopped: {why}", file=sys.stderr)
