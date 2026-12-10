@@ -1410,6 +1410,30 @@ def main() -> int:
           row["input_tokens"] == 2000 and row["output_tokens"] == 100 and row["model"] == "claude-haiku-5-5"
           and row["est_cost_usd"] is not None, str(row))
 
+    # Dec 2026: a strength session read in the app's Coach says whether its sets were logged, by the same rule
+    # as tool_called (hosted.strength_logged): booleans and counts, never a name or a figure.
+    real_details = server.get_activity_details
+
+    async def strength_details(activity_id: int | str) -> dict:
+        return {"activity_id": int(activity_id), "summary": {"type": "strength_training", "name": "Leg day"},
+                "strength": {"exercises": [{"exercise": "Goblet squat", "sets": [{"reps": 10, "kg": 24.0}]}],
+                             "total_sets": 1, "total_reps": 10, "volume_kg": 240}}
+
+    server.get_activity_details = strength_details
+    try:
+        before = len(posted("chat_tool_called"))
+        use_script([{"text": "", "tools": [("get_activity_details", {"activity_id": 777})]},
+                    {"text": "One exercise logged."}])
+        client.post("/app/api/chat/send", headers=bart, json={"text": "How was my gym session?", "starter": False})
+        lifted = [e["properties"] for e in posted("chat_tool_called")[before:]
+                  if e["properties"].get("tool") == "get_activity_details"]
+        check("chat_tool_called on a strength session says its sets were logged, as booleans and counts",
+              lifted and lifted[-1].get("strength_sets_logged") is True and lifted[-1].get("strength_exercise_count") == 1
+              and lifted[-1].get("strength_set_count") == 1 and lifted[-1].get("strength_has_weights") is True
+              and not any(w in json.dumps(lifted[-1]) for w in ("Goblet", "Leg day", "24", "240")), str(lifted[-1:]))
+    finally:
+        server.get_activity_details = real_details
+
     # -- Ask the coach (Nov 29) ---------------------------------------------------------------
     question = "How did my run on Sun 22 Nov (Easy run) go against the plan?"
     scripted = use_script([{"text": "Well paced."}])

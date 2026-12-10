@@ -1572,11 +1572,46 @@ def sport_group(key: Any) -> str:
                                       else "swim" if "swim" in key else "other")
 
 
+def strength_logged(name: str, result: Any) -> dict[str, Any]:
+    """Dec 2026: whether a strength session's exercises were logged on the
+    watch, or it was a bare start/stop. For get_activity_details on an
+    activity in the "strength" group only (anything else gets nothing):
+    strength_sets_logged (at least one exercise), strength_exercise_count,
+    strength_set_count (0 when none) and strength_has_weights (any set with
+    kg). Those four and nothing more: never an exercise name, reps, a
+    weight, volume or any other figure. The one rule for every route that
+    reads a session: tool_called here and the in-app Coach's
+    chat_tool_called (chat_pilot)."""
+    if name != "get_activity_details" or not isinstance(result, dict) or result.get("error"):
+        return {}
+    if sport_group((result.get("summary") or {}).get("type")) != "strength":
+        return {}
+    lifted = result.get("strength") if isinstance(result.get("strength"), dict) else {}
+    exercises = [e for e in lifted.get("exercises") or [] if isinstance(e, dict)]
+    sets = [s for e in exercises for s in e.get("sets") or [] if isinstance(s, dict)]
+    try:
+        total = int(lifted.get("total_sets") or 0)
+    except (TypeError, ValueError):
+        total = len(sets)
+    return {
+        "strength_sets_logged": bool(exercises),
+        "strength_exercise_count": len(exercises),
+        "strength_set_count": total if exercises else 0,
+        "strength_has_weights": any(s.get("kg") for s in sets),
+    }
+
+
 def activity_sports(name: str, result: Any) -> dict[str, Any]:
     """Nov 23: the sports in an answer about past activities, by group, for
     tool_called: get_activities' list as the groups in it ("sports") and how
     many of each ("sport_counts"); get_activity_details' one as "sport" too.
-    The group words only: no names, places or figures."""
+    The group words only: no names, places or figures.
+
+    Dec 2026: a strength session read with get_activity_details also carries
+    strength_sets_logged, strength_exercise_count, strength_set_count and
+    strength_has_weights (strength_logged above): two booleans and two
+    counts, sent as false and 0 too (drop_empty strips only None). No
+    exercise names, reps, weights, volume or other figures are sent."""
     if not isinstance(result, dict) or result.get("error"):
         return {}
     if name == "get_activities":
@@ -1588,7 +1623,7 @@ def activity_sports(name: str, result: Any) -> dict[str, Any]:
         return {"sports": sorted(counts), "sport_counts": counts} if counts else {}
     if name == "get_activity_details":
         group = sport_group((result.get("summary") or {}).get("type"))
-        return {"sport": group, "sports": [group]}
+        return {"sport": group, "sports": [group], **strength_logged(name, result)}
     return {}
 
 
