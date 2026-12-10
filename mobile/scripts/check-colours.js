@@ -6,7 +6,9 @@
 //   - red (colors.danger, dangerFill, onDanger) only for destructive actions: named in ui/Button (its danger kind)
 //     and on the lines of the destructive labels listed below (Remove this plan since the remove-plan endpoint);
 //     The one red that is not an action is the theme's raceSegment (a race's own segment in a workout bar and its step's
-//     mark, the owner's call on 4 Dec 2026): named in the theme, drawn as a bar or mark, never as words.
+//     mark, the owner's call on 4 Dec 2026): named in the theme, drawn as a bar or mark, never as words. The other is
+//     todayMark (the Plan week's today outline, date and TODAY, as on the PWA: the owner's call on 10 Dec 2026), named
+//     in the theme and used by that name only.
 //   - the accent (colors.accent, onAccent) only for primary actions (ui/Button), the "now" dot and the "this week so
 //     far" bar of a chart, and the week strip's today underline: the files listed in ACCENT_ALLOWED;
 //   - a primary action is kind="primary" (the accent), and kind="danger" only for the destructive labels.
@@ -92,6 +94,15 @@ function scanRed(text, file) {
   return scanLines(text, file, RED_RULES, (line) => DANGER_LABELS.some((l) => line.includes(l)));
 }
 
+// Today's red on the Plan week (todayMark, the owner's call on 10 Dec 2026): named in the theme, the week's row and tests only.
+const TODAY_ALLOWED = [path.join(SRC, 'features', 'plan', 'DayRow.tsx'), THEME, TESTING];
+const TODAY_RULES = [{ name: "todayMark outside the Plan week's row (features/plan/DayRow.tsx)", re: /\btodayMark\b/ }];
+
+function scanToday(text, file) {
+  if (under(file, TODAY_ALLOWED) || /\.test\.[jt]sx?$/.test(file)) return [];
+  return scanLines(text, file, TODAY_RULES);
+}
+
 function scanAccent(text, file) {
   if (under(file, ACCENT_ALLOWED)) return [];
   return scanLines(text, file, ACCENT_RULES);
@@ -140,10 +151,11 @@ function check() {
   const files = walk(SRC).filter((f) => !inTheme(f) && !/\.test\.[jt]sx?$/.test(f));
   const code = files.filter((f) => /\.(tsx?|jsx?|mjs|cjs)$/.test(f));
   return [...files.flatMap((f) => scanText(fs.readFileSync(f, 'utf8'), f)), ...code.flatMap((f) => scanRed(fs.readFileSync(f, 'utf8'), f)),
-    ...code.flatMap((f) => scanAccent(fs.readFileSync(f, 'utf8'), f)), ...code.flatMap((f) => scanButtons(fs.readFileSync(f, 'utf8'), f)), ...checkAppJson()];
+    ...code.flatMap((f) => scanAccent(fs.readFileSync(f, 'utf8'), f)), ...code.flatMap((f) => scanButtons(fs.readFileSync(f, 'utf8'), f)),
+    ...code.flatMap((f) => scanToday(fs.readFileSync(f, 'utf8'), f)), ...checkAppJson()];
 }
 
-module.exports = { check, scanText, scanRed, scanAccent, scanButtons, SRC, DANGER_LABELS, ACCENT_ALLOWED };
+module.exports = { check, scanText, scanRed, scanAccent, scanButtons, scanToday, SRC, DANGER_LABELS, ACCENT_ALLOWED };
 
 if (require.main === module) {
   const problems = check();

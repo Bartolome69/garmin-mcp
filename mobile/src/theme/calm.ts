@@ -40,6 +40,13 @@ export type SessionTypeName = keyof typeof sessionType;
  */
 export const raceSegment = colors.danger;
 
+/**
+ * Today on the Plan week: the outline round today's rows, its date and the word TODAY, in the PWA's red (its --red-text;
+ * the owner, 10 Dec 2026). Its own value, not colors.danger, so the red-is-destructive checks still catch the danger
+ * token anywhere else; the source lint (scripts/check-colours.js) keeps this name to the week's row.
+ */
+export const todayMark = '#FF6A61';
+
 /** Every colour a Text or Icon tone can name: the colours and the session types (names never collide). */
 export const tones = { ...colors, ...sessionType } as const;
 export type ToneName = keyof typeof tones;

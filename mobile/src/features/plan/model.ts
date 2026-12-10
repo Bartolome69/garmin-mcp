@@ -71,7 +71,23 @@ export type PlanSession = {
   outcome?: SessionOutcome | null;
   /** The km it planned, beside distanceKm (for a run session, what was run): "12.4 of 10 km". Sent with `outcome`. */
   plannedKm?: number | null;
+  /**
+   * Matching (the web week's line, server app._match_view): one muted line when it adds something ("Moved from Wed 9",
+   * "Rest left as is", "Best fit of 2 sessions"), ending in Change. Absent when there is nothing to say, and from an older server.
+   */
+  matchLine?: string | null;
+  /** The run counted for it, which Change acts on (POST /app/api/match). */
+  matchAid?: string | null;
+  /** What was decided about the rest of a partial run: Change offers to choose again. */
+  decided?: 'leave' | 'add' | 'skip' | null;
+  /** "+2.7 km from Tue": the rest of a partial added to this run. */
+  fromNote?: string | null;
+  /** A partial run with nothing decided yet: what to do with the rest (POST /app/api/partial). */
+  followup?: { text: string; add: string; scheduleId: number | null } | null;
 };
+
+/** A session a run can be counted as instead: the week's `pick` ("Wed · 6km easy"). */
+export type MatchPick = { scheduleId: number; label: string };
 
 export type SessionOutcome = 'on' | 'over' | 'short' | 'missed';
 
@@ -86,6 +102,11 @@ export type ExtraRun = {
   minutes: number | null;
   sub: string;                   // "Not on the plan · 28:40"
   runId: string | null;
+  /** Matching: why it counted as extra ("No session fit, counted as extra"), ending in Change. Absent from an older server. */
+  matchLine?: string | null;
+  matchAid?: string | null;
+  /** Two sessions fit it about as well: which was it? Answered in the Change sheet. */
+  question?: { text: string; options: MatchPick[] } | null;
 };
 
 export type PlanDay = {
@@ -112,6 +133,8 @@ export type PlanWeek = {
   /** Typed optional totals for the progress bar (design N05). Absent: done km is the done sessions' distances, planned km the plan model's. */
   doneKm?: number | null;
   plannedKm?: number | null;
+  /** The sessions a run can be counted as instead, in a week where something was matched. Absent otherwise. */
+  pick?: MatchPick[] | null;
 };
 
 /** A phase of the block as the server writes it. `focus` is its one line of purpose (an older server wrote the phase name there); `purpose` is the same line, additive. */

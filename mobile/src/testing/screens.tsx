@@ -183,6 +183,8 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Session detail (a planned day)', route: '(tabs)/plan/day', url: `/plan/day?date=${addDays(PINNED_TODAY, 11)}`, id: 'session', primary: 'accent' },
   // Share a session as an image (milestone 15): the card, Include paces, Look, Share (the sheet's one accent) and Close.
   { name: 'Share session', route: '(tabs)/plan/share', url: `/plan/share?id=${SAMPLE_IDS.nextTempo}`, id: 'share-sheet', primary: 'accent' },
+  // How a run counted (matching): opened from a matched row's "· Change". The sample's sessions carry no match, so Cancel only.
+  { name: 'Change sheet', route: '(tabs)/plan/change', url: `/plan/change?id=${SAMPLE_IDS.nextTempo}`, id: 'change-sheet', sheet: true },
   { name: 'Move sheet', route: '(tabs)/plan/move', url: `/plan/move?id=${SAMPLE_IDS.nextTempo}`, id: 'move-sheet', sheet: true },
   { name: 'Life happened', route: '(tabs)/plan/life', url: '/plan/life', id: 'life-sheet', sheet: true, primary: 'accent' },
   // The workout editor (milestone 14): the types first, then a template with its chips, then a planned session opened to edit.

@@ -1,6 +1,6 @@
 const path = require('path');
 
-const { check, scanText, scanRed, scanAccent, scanButtons, SRC } = require('./check-colours');
+const { check, scanText, scanRed, scanAccent, scanButtons, scanToday, SRC } = require('./check-colours');
 
 const at = (...p) => path.join(SRC, ...p);
 
@@ -24,6 +24,14 @@ describe('token lint', () => {
     ]);
     for (const allowed of [['ui', 'Button.tsx'], ['theme', 'calm.ts'], ['testing', 'a11y.ts']]) {
       expect(scanRed(text, at(...allowed))).toEqual([]);
+    }
+  });
+
+  it("keeps today's red (todayMark) to the Plan week's row", () => {
+    const text = 'const ring = { borderColor: todayMark };';
+    expect(scanToday(text, at('features', 'today', 'WeekStrip.tsx')).map((f) => [f.line, f.match])).toEqual([[1, 'todayMark']]);
+    for (const allowed of [['features', 'plan', 'DayRow.tsx'], ['theme', 'calm.ts'], ['testing', 'a11y.ts']]) {
+      expect(scanToday(text, at(...allowed))).toEqual([]);
     }
   });
 

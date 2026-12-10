@@ -43,6 +43,8 @@ export type WeekActions = {
   openRun?: (runId: string) => void;
   /** Share a session still to come as an image: the icon on its row (Dec 7). Absent, no row has the icon. */
   share?: (s: PlanSession) => void;
+  /** Change how a run counted (matching): a matched row's "· Change", by the session's or the extra run's id. Absent: no Change. */
+  changeMatch?: (id: string) => void;
   move: (id: string, to: string) => void;
   moveAnyway: () => void;
   keep: () => void;
@@ -126,7 +128,10 @@ function WeekPage({ week, today, width, actions, onDragging, offscreen, noteFor 
                   day={day}
                   session={s}
                   first={i === 0 && j === 0}
+                  // The day is named on its first row only: a second session on it (a moved run) sits under it, as on the web.
+                  showDay={j === 0}
                   next={!!s && s.id === next}
+                  onChange={actions.changeMatch}
                   onOpen={actions.open}
                   // The share sheet's own rule (app/(tabs)/plan/share.tsx): a session still to come, never a rest day or a recorded run.
                   onShare={actions.share && s && !s.done && s.type !== 'rest' && isUpcoming(s.date, today) ? actions.share : undefined}
@@ -141,7 +146,7 @@ function WeekPage({ week, today, width, actions, onDragging, offscreen, noteFor 
               );
             })}
             {(day.extras ?? []).map((x) => (
-              <ExtraRow key={x.id} day={day} extra={x} first={false} onOpen={actions.openRun} />
+              <ExtraRow key={x.id} day={day} extra={x} first={false} onOpen={actions.openRun} onChange={actions.changeMatch} />
             ))}
           </View>
         );

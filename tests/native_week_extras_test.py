@@ -119,8 +119,47 @@ async def main() -> int:
     s = ahead.sessions[0]
     check("a session still ahead sends no outcome", native._outcome_fields(s) == {}, str(native._outcome_fields(s)))
 
+    await moved_week()
+
     print("\nall checks passed" if not failures else f"\n{len(failures)} failed")
     return 1 if failures else 0
+
+
+async def moved_week() -> None:
+    """Dec 10: a run on Thursday counted for Wednesday's 6 km easy (matching version 2). The PWA shows it on
+    Thursday under Thursday's own run, "Moved from Wed 2 · Change", and Wednesday as a rest day; native kept it on
+    Wednesday with no line. Tuesday's partial was left as is: "Rest left as is · Change"."""
+    tue = {**session(11, 1, "10km easy", "easy", 10.0, "done", 7.3, 911), "completion": "partial", "followup": "leave",
+           "match": {"activity_id": 911, "actual_km": 7.3, "planned_km": 10.0, "reason": "same_day", "candidates": 1}}
+    wed = {**session(12, 2, "6km easy", "easy", 6.0, "done", 5.4, 913), "done_on": day(3),
+           "match": {"activity_id": 913, "actual_km": 5.4, "planned_km": 6.0, "reason": "missed_catchup", "candidates": 1}}
+    thu = {**session(13, 3, "8km easy", "easy", 8.0, "done", 7.2, 912),
+           "match": {"activity_id": 912, "actual_km": 7.2, "planned_km": 8.0, "reason": "same_day", "candidates": 1}}
+    fri = session(14, 4, "9km run club easy", "easy", 9.0, "ahead")
+    garmin = {"weeks": [{"starts": MONDAY.isoformat(), "planned_km": 33.0, "run_km": 19.9,
+                         "sessions": [tue, wed, thu, fri], "extra": []}]}
+    today = MONDAY + timedelta(days=3)
+    week = await native._week_view(native.Plan(garmin, None, "moved-test", today), MONDAY, today, None, None)
+    days = {d["date"]: d for d in week["days"]}
+    check("the moved session's own day reads as a rest day", [s["type"] for s in days[day(2)]["sessions"]] == ["rest"],
+          str(days[day(2)]["sessions"]))
+    titles = [s["title"] for s in days[day(3)]["sessions"]]
+    check("and it shows on the day it was run, after that day's own session", titles == ["8km easy", "6km easy"], str(titles))
+    moved = days[day(3)]["sessions"][1]
+    check("saying where it moved from, with what Change acts on",
+          moved.get("matchLine") == "Moved from Wed 2" and moved.get("matchAid") == "913" and moved.get("scheduleId") == 12,
+          str(moved))
+    check("its date stays the plan's, so a move or its screen reads the session as before", moved["date"] == day(2))
+    check("a session counted on its own day has no line", "matchLine" not in days[day(3)]["sessions"][0])
+    tue_v = days[day(1)]["sessions"][0]
+    check("a partial left as is says so, and that it was decided",
+          tue_v.get("matchLine") == "Rest left as is" and tue_v.get("decided") == "leave", str(tue_v))
+    check("the week lists the sessions a run can be counted as instead",
+          [p["scheduleId"] for p in week.get("pick") or []] == [11, 12, 13, 14] and week["pick"][1]["label"] == "Wed · 6km easy",
+          str(week.get("pick")))
+    check("the done count is the week's, wherever a session shows", week["summary"].endswith("3 of 4 done"), week["summary"])
+    check("and a week with nothing matched sends no pick", "pick" not in await native._week_view(
+        native.Plan({"weeks": [{**GARMIN["weeks"][0], "extra": None}]}, None, "extras-test", TODAY), MONDAY, TODAY, None, None))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 // Plan's stack: the tab (its own in-content title "Plan", no native header: design N05),
-// a session's detail, the Move sheet, Not feeling 100% (the sheet Today's card opens too), the workout builder, and the steps that open from them.
+// a session's detail, the Move sheet, the Change sheet (how a run counted), Not feeling 100% (the sheet Today's card opens too), the workout builder, and the steps that open from them.
 // Navigation uses the text colour, never brand.
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
@@ -39,6 +39,12 @@ export default function PlanLayout() {
           contentStyle: { backgroundColor: colors.surface },
         }} />
         <Stack.Screen name="not100" options={{
+          presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: 'fitToContents',
+          sheetCornerRadius: Platform.OS === 'android' ? 28 : undefined, headerShown: false,
+          contentStyle: { backgroundColor: colors.surface },
+        }} />
+        {/* How a run counted: Change on a matched row (matching version 2). */}
+        <Stack.Screen name="change" options={{
           presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: 'fitToContents',
           sheetCornerRadius: Platform.OS === 'android' ? 28 : undefined, headerShown: false,
           contentStyle: { backgroundColor: colors.surface },
