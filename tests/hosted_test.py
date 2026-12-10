@@ -1916,12 +1916,49 @@ async def main() -> int:
         check("nothing for a failed read, an empty list or another tool",
               hosted.activity_sports("get_activities", {"error": "x"}) == {} and hosted.activity_sports("get_activities", {"activities": []}) == {}
               and hosted.activity_sports("get_plan", {"activities": [{"type": "running"}]}) == {})
+        # Dec 2026: whether a strength session's sets were logged on the watch, as booleans and counts only.
+        lifted = {"summary": {"type": "strength_training"}, "strength": {
+            "exercises": [{"exercise": "Goblet squat", "sets": [{"reps": 10, "kg": 24.0}, {"reps": 8, "kg": 24.0}]},
+                          {"exercise": "Push up", "sets": [{"reps": 15}]}],
+            "total_sets": 3, "total_reps": 33, "volume_kg": 432}}
+        seen = hosted.activity_sports("get_activity_details", lifted)
+        check("a strength session with sets says they were logged, how many, and that weights were entered",
+              seen == {"sport": "strength", "sports": ["strength"], "strength_sets_logged": True,
+                       "strength_exercise_count": 2, "strength_set_count": 3, "strength_has_weights": True}, str(seen))
+        check("and never an exercise name, reps, a weight or volume",
+              not any(word in json.dumps(seen) for word in ("Goblet", "Push", "24", "33", "432", "reps", "kg", "volume")),
+              json.dumps(seen))
+        bare = hosted.activity_sports("get_activity_details", {"summary": {"type": "strength_training"}, "strength": None})
+        no_key = hosted.activity_sports("get_activity_details", {"summary": {"type": "strength_training"}})
+        expected_bare = {"sport": "strength", "sports": ["strength"], "strength_sets_logged": False,
+                         "strength_exercise_count": 0, "strength_set_count": 0, "strength_has_weights": False}
+        check("a bare start/stop strength session (no sets) still sends false and 0",
+              bare == expected_bare and no_key == expected_bare, f"{bare} {no_key}")
+        check("false and 0 survive drop_empty, as tool_called sends them",
+              hosted.drop_empty({"tool": "get_activity_details", **bare}) == {"tool": "get_activity_details", **bare})
+        body = hosted.activity_sports("get_activity_details", {"summary": {"type": "strength_training"}, "strength": {
+            "exercises": [{"exercise": "Pull up", "sets": [{"reps": 6}, {"reps": 5}]},
+                          {"exercise": "Plank", "sets": [{"seconds": 60}]}], "total_sets": 3, "total_reps": 11}})
+        check("sets without weights: logged, counted, and no weights",
+              body.get("strength_sets_logged") is True and body.get("strength_exercise_count") == 2
+              and body.get("strength_set_count") == 3 and body.get("strength_has_weights") is False, str(body))
+        run = hosted.activity_sports("get_activity_details", {"summary": {"type": "running"}, "laps": []})
+        check("a run carries no strength_* keys", run == {"sport": "run", "sports": ["run"]}, str(run))
+        check("nor does get_activities or a failed read",
+              not any(k.startswith("strength_") for k in hosted.activity_sports("get_activities", {"activities": [{"type": "strength_training"}]}))
+              and hosted.strength_logged("get_activity_details", {"error": "x", "summary": {"type": "strength_training"}}) == {})
         before = len(SENT)
         hook("get_activities", {"activities": [{"type": "running", "name": "Morning Run", "location": "Hackney"}, {"type": "cycling"}]})
         called = [e["properties"] for e in SENT[before:] if e["event"] == "tool_called"]
         check("tool_called carries them, and never a name or place",
               called and called[-1].get("sports") == ["bike", "run"] and called[-1].get("sport_counts") == {"run": 1, "bike": 1}
               and "Hackney" not in json.dumps(called[-1]) and "Morning Run" not in json.dumps(called[-1]), str(called[-1:]))
+        before = len(SENT)
+        hook("get_activity_details", {"summary": {"type": "strength_training"}})
+        called = [e["properties"] for e in SENT[before:] if e["event"] == "tool_called"]
+        check("tool_called sends a bare strength session's false and 0",
+              called and called[-1].get("strength_sets_logged") is False and called[-1].get("strength_exercise_count") == 0
+              and called[-1].get("strength_set_count") == 0 and called[-1].get("strength_has_weights") is False, str(called[-1:]))
         await hosted.forget_person(tester)
         check("disconnecting deletes the person's weekly counts",
               store.usage_week(person, store.week_start()) == (0, 0), str(store.usage_week(person, store.week_start())))

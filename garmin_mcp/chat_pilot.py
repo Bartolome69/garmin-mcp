@@ -235,6 +235,14 @@ def _track(event: str, properties: Mapping[str, Any] | None = None) -> None:
     app_routes._track(event, {k: v for k, v in (properties or {}).items() if v is not None})
 
 
+def _strength_logged(name: str, result: Any) -> dict[str, Any]:
+    """Dec 2026: hosted.strength_logged, the one rule for what a strength
+    session's read tells analytics (booleans and counts, never names or figures)."""
+    from . import hosted
+
+    return hosted.strength_logged(name, result)
+
+
 # -- tools -----------------------------------------------------------------------
 # Reads run as the model asks. Writes are proposed and wait for Confirm.
 
@@ -2233,7 +2241,8 @@ class Turn:
             return await self._propose(thread, t["id"], name, args, plan)
         if name == "get_activity_details" and self.held and str(args.get("activity_id")).strip() == str(self.held["id"]):
             # The run this review is about was read before the model was called: no second read.
-            _track("chat_tool_called", {"tool": name, "ok": True, "held": True})
+            _track("chat_tool_called", {"tool": name, "ok": True, "held": True,
+                                        **_strength_logged(name, self.held["details"])})
             return t["id"], _compact(name, self.held["details"], self.cfg["tool_result_chars"], _today()), False
         await self.emit("tool", {"name": name, "label": TOOL_LABELS.get(name, "Checking Garmin")})
         try:
@@ -2241,7 +2250,7 @@ class Turn:
         except asyncio.TimeoutError:
             result = {"error": "Garmin took too long to answer that. Try a narrower question."}
         ok = not (isinstance(result, dict) and result.get("error"))
-        _track("chat_tool_called", {"tool": name, "ok": ok})
+        _track("chat_tool_called", {"tool": name, "ok": ok, **_strength_logged(name, result)})
         return t["id"], _compact(name, result, self.cfg["tool_result_chars"], _today()), not ok
 
     async def _propose(self, thread: int, tid: str, name: str, args: dict[str, Any], plan: Any) -> tuple[str, str, bool]:
