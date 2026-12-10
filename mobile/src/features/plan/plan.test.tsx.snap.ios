@@ -5639,16 +5639,16 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                 style={
                                   {
                                     "alignItems": "flex-start",
-                                    "borderColor": "#3A3936",
+                                    "borderColor": "#FF6A61",
                                     "borderRadius": 16,
-                                    "borderTopColor": "#3A3936",
-                                    "borderTopWidth": 1,
-                                    "borderWidth": 1,
+                                    "borderTopColor": "#FF6A61",
+                                    "borderTopWidth": 1.5,
+                                    "borderWidth": 1.5,
                                     "flexDirection": "row",
                                     "gap": 12,
                                     "minHeight": 64,
-                                    "paddingHorizontal": 15,
-                                    "paddingVertical": 15,
+                                    "paddingHorizontal": 14.5,
+                                    "paddingVertical": 14.5,
                                   }
                                 }
                                 testID="row-2026-11-27-tempo"
@@ -5702,9 +5702,12 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                             "tabular-nums",
                                           ],
                                         },
-                                        undefined,
+                                        {
+                                          "color": "#FF6A61",
+                                        },
                                       ]
                                     }
+                                    testID="today-date-2026-11-27"
                                   >
                                     27
                                   </Text>
@@ -5725,6 +5728,7 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                         false,
                                         false,
                                         {
+                                          "color": "#FF6A61",
                                           "fontWeight": "700",
                                           "marginTop": 4,
                                         },

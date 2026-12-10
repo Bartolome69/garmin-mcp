@@ -7,7 +7,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { colors } from '../../theme/calm';
+import { colors, todayMark } from '../../theme/calm';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { LIFTED_Z, outline } from './DayRow';
@@ -39,8 +39,8 @@ describe('1. the held row', () => {
     await render(draw()(WEEK.start));
     const id = '2026-11-27-tempo';
     const before = flat(screen.getByTestId(`row-${id}`));
-    // At rest: the divider along its top (a row that is not the first).
-    expect(before.borderTopColor).toBe(colors.line);
+    // At rest: today's red outline along its top too (the row is today's; Dec 10).
+    expect(before.borderTopColor).toBe(todayMark);
     await fireEvent(screen.getByTestId(`open-${id}`), 'longPress');
     const row = flat(screen.getByTestId(`row-${id}`));
     for (const side of ['Top', 'Bottom', 'Left', 'Right']) {
@@ -64,7 +64,7 @@ describe('1. the held row', () => {
     expect(flat(page).overflow).not.toBe('hidden');
   });
 
-  it("today's quiet 1 pt outline is on all four sides too, even on the week's first row", async () => {
+  it("today's red outline is on all four sides too, even on the week's first row", async () => {
     // Today on the Monday (the first row, which has no divider): its top was missing before.
     const monday = WEEK.days[0];
     const vm: PlanVM = { ...PERSONA_PLAN, weeks: PERSONA_PLAN.weeks.map((w) => (w.start !== WEEK.start ? w : {
@@ -73,8 +73,8 @@ describe('1. the held row', () => {
     await render(draw(vm)(WEEK.start));
     const s = monday.sessions[0];
     const row = flat(screen.getByTestId(s && s.type !== 'rest' ? `row-${s.id}` : s ? `row-${s.id}` : `row-empty-${monday.date}`));
-    expect([row.borderTopWidth, row.borderTopColor]).toEqual([1, colors.line]);
-    expect([row.borderWidth, row.borderColor]).toEqual([1, colors.line]);
+    expect([row.borderTopWidth, row.borderTopColor]).toEqual([1.5, todayMark]);
+    expect([row.borderWidth, row.borderColor]).toEqual([1.5, todayMark]);
   });
 });
 

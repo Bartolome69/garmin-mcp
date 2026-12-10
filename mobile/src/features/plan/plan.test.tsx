@@ -7,7 +7,7 @@ import { Platform, processColor, StyleSheet, Text as RNText } from 'react-native
 import { DEFAULT_FLAGS } from '../../flags/flags';
 import { FlagsProvider } from '../../flags/FlagsProvider';
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/calm';
+import { colors, todayMark } from '../../theme/calm';
 import { PERSONA_PLAN, PERSONA_PLAN_COACH } from '../../testing/persona/plan';
 import { findSession, numbersOf, weekIndexOf, type PlanVM } from './model';
 import { PlanProvider, usePlan } from './PlanProvider';
@@ -105,13 +105,13 @@ describe.each(['dark'] as const)(`Plan · Week on ${os}, %s`, (scheme) => {
   });
 
   // Design N05: today is a 2 pt white outline (radius 16) with TODAY under the date, never red or accent and never a fill.
-  it("today's row is a quiet 1 pt border in the divider colour with TODAY under its date, never a white outline, red or a fill", async () => {
+  it("today's row has a red outline, as on the PWA, with its date and TODAY in red, and no fill (Dec 10)", async () => {
     const { toJSON } = await draw(PERSONA_PLAN, {});
     const row = screen.getByTestId('row-2026-11-27-tempo');
-    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ borderWidth: 1, borderColor: colors.line, borderRadius: 16 });
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ borderWidth: 1.5, borderColor: todayMark, borderRadius: 16 });
     expect(StyleSheet.flatten(row.props.style).backgroundColor).toBeUndefined();
-    expect(within(row).getByText('Today')).toBeTruthy();
-    expect(StyleSheet.flatten(within(row).getByText('27').props.style)).toMatchObject({ color: colors.text });
+    expect(StyleSheet.flatten(within(row).getByText('Today').props.style)).toMatchObject({ color: todayMark });
+    expect(StyleSheet.flatten(within(row).getByText('27').props.style)).toMatchObject({ color: todayMark });
     const other = screen.getByTestId('row-2026-11-28-strength');
     expect(StyleSheet.flatten(other.props.style).borderWidth).toBeUndefined();
     expect(within(other).queryByText('Today')).toBeNull();

@@ -66,6 +66,7 @@ export default function PlanScreen() {
         openRun: (id) => router.push({ pathname: '/plan/run/[id]', params: { id } }),
         // The share icon on a row: the same sheet as Today's and the session's, told where it was opened from.
         share: (s) => router.push({ pathname: '/plan/share', params: { id: s.id, source: 'plan_row' } }),
+        changeMatch: (id) => router.push({ pathname: '/plan/change', params: { id } }),
         move: (id, to) => { plan.move(id, to); },
         moveAnyway: plan.confirmPending,
         keep: plan.clearPending,

@@ -1,13 +1,14 @@
 // One day of the week (design N05): the day (caps weekday, the date, TODAY under it), then the
 // session: its type tag (a done disc with a check, or the white ring on the next one), the title, a
-// targets line, "On your watch" and the workout bar, with a grip on a day that can move. Today has a
-// 1 pt border in the divider colour and TODAY under the date: quiet, never a bright outline, red or
-// accent. No chevron: the row opens its session. Hold and drag moves it (a long press lifts the row,
+// targets line, "On your watch" and the workout bar, with a grip on a day that can move. Today's rows
+// have a red outline, and its date and TODAY under it are red, as on the PWA (the owner, 10 Dec 2026:
+// it was a quiet divider-coloured border before). A run matched to the session adds one muted line
+// ending in Change ("Moved from Wed 9 · Change"). No chevron: the row opens its session. Hold and drag moves it (a long press lifts the row,
 // then React Native's PanResponder takes the moves that follow); VoiceOver and TalkBack get the same move as "a day earlier" / "a day later".
 import { useMemo, useRef } from 'react';
 import { ActivityIndicator, Animated, PanResponder, Pressable, View, type LayoutChangeEvent } from 'react-native';
 
-import { layout } from '../../theme/calm';
+import { layout, todayMark } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { MIN_TOUCH } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
@@ -19,6 +20,7 @@ import { structureSegments, WorkoutBar } from '../../ui/session/WorkoutBar';
 import { Mark, Status } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import type { ExtraRun, PlanDay, PlanSession } from './model';
+import { matchPrompt } from './matchLine';
 import { opens as rowOpens } from './open';
 import { extraLine, outcomeLine, targetsLine } from './weekProgress';
 import { unitText } from '../../domain/units';
@@ -76,6 +78,29 @@ function OutcomeRow({ s }: { s: PlanSession }) {
   );
 }
 
+/**
+ * The matching line under a row (the web's matchInline): "Moved from Wed 9 · Change", "Rest left as is · Change", or a
+ * question still to answer ("You did 7.3 of 10 km. · Choose"). The last word opens the Change sheet; a screen reader
+ * reaches the same sheet as an action of the row. A note of km received from a partial ("+2.7 km from Tue") has no link.
+ */
+export function MatchLine({ id, line, link, note, onChange }: {
+  id: string; line: string | null; link: string; note?: string | null; onChange?: (id: string) => void;
+}) {
+  if (!line && !note) return null;
+  return (
+    <>
+      {line ? (
+        <Text testID={`match-${id}`} variant="t12" tone="muted" style={{ flexShrink: 1 }}>
+          {line}
+          {onChange ? <>{' · '}<Text testID={`change-${id}`} variant="t12" tone="text2" accessibilityRole="link"
+            style={{ textDecorationLine: 'underline' }} onPress={() => onChange(id)}>{link}</Text></> : null}
+        </Text>
+      ) : null}
+      {note ? <Text testID={`from-${id}`} variant="t12" tone="muted">{note}</Text> : null}
+    </>
+  );
+}
+
 /** The mark before the type word: a disc with a check for done (in the type's colour), a white ring for the next session. */
 function Lead({ s, next }: { s: PlanSession; next: boolean }) {
   const { colors } = useTheme();
@@ -90,10 +115,14 @@ export type DragHandlers = {
   onEnd: () => void;
 };
 
-export function DayRow({ day, session, first, next = false, onOpen, onShare, onAction, drag, lifted = false, dropping, target = false, translate, onLayout, note = null }: {
+export function DayRow({ day, session, first, showDay = true, next = false, onOpen, onShare, onChange, onAction, drag, lifted = false, dropping, target = false, translate, onLayout, note = null }: {
   day: PlanDay;
   session: PlanSession | null;
   first: boolean;
+  /** The day's name and date in the left column: its first row only (false for a second session on the day). */
+  showDay?: boolean;
+  /** Change how a run counted: the matching line's last word, and an action of the row. Absent: no link. */
+  onChange?: (id: string) => void;
   /** The next session to run: the white ring before its type. */
   next?: boolean;
   onOpen?: (s: PlanSession) => void;
@@ -122,6 +151,7 @@ export function DayRow({ day, session, first, next = false, onOpen, onShare, onA
     ? [`${day.dow.charAt(0)}${day.dow.slice(1).toLowerCase()} ${day.day}${today ? ', today' : ''}`, s.title, unitText(s.sub.replace(/\/km/g, 'per km')),
       next ? 'next session' : null, status ?? (s.watch ? 'Not on your watch' : null),
       (() => { const o = outcomeLine(s); return o ? [o.word, o.detail].filter(Boolean).join(', ') : null; })(),
+      s.matchLine ?? s.followup?.text ?? null, s.fromNote ?? null,
       note ? `Coach: ${note}` : null].filter(Boolean).join(', ')
     : `${day.dow} ${day.day}, nothing planned`;
 
@@ -149,7 +179,7 @@ export function DayRow({ day, session, first, next = false, onOpen, onShare, onA
       style={[{
         flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 64, paddingVertical: 16, paddingHorizontal: 16,
         borderTopWidth: first ? 0 : 1, borderTopColor: colors.line,
-      }, today && { ...outline(1, colors.line), borderRadius: layout.cardRadius, paddingVertical: 15, paddingHorizontal: 15 },
+      }, today && { ...outline(1.5, todayMark), borderRadius: layout.cardRadius, paddingVertical: 14.5, paddingHorizontal: 14.5 },
       target && !lifted && { backgroundColor: derived.band, borderRadius: layout.cardRadius },
       lifted && {
         backgroundColor: colors.surface, ...outline(2, colors.text), borderRadius: layout.cardRadius, zIndex: LIFTED_Z,
@@ -158,9 +188,14 @@ export function DayRow({ day, session, first, next = false, onOpen, onShare, onA
       }]}
     >
       <View style={{ width: 52, alignItems: 'center' }}>
-        <Text variant="label" tone="muted" maxFontSizeMultiplier={1.5}>{day.dow}</Text>
-        <Text variant="t20" tone="text" numeric maxFontSizeMultiplier={1.5}>{day.day}</Text>
-        {today ? <Text variant="label" tone="text" maxFontSizeMultiplier={1.5} style={{ fontWeight: '700', marginTop: 4 }}>Today</Text> : null}
+        {showDay ? (
+          <>
+            <Text variant="label" tone="muted" maxFontSizeMultiplier={1.5}>{day.dow}</Text>
+            <Text testID={today ? `today-date-${day.date}` : undefined} variant="t20" tone="text" numeric maxFontSizeMultiplier={1.5}
+              style={today ? { color: todayMark } : undefined}>{day.day}</Text>
+            {today ? <Text variant="label" tone="text" maxFontSizeMultiplier={1.5} style={{ fontWeight: '700', marginTop: 4, color: todayMark }}>Today</Text> : null}
+          </>
+        ) : null}
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         {!s || rest ? (
@@ -183,6 +218,7 @@ export function DayRow({ day, session, first, next = false, onOpen, onShare, onA
             <Text variant="t15" weight="semibold">{s.title}</Text>
             <Text variant="t12" tone="text2" numeric>{dropping ? `${s.typeLabel} · ${dropping}` : targetsLine(s)}</Text>
             <OutcomeRow s={s} />
+            <MatchLine id={s.id} {...matchPrompt(s)} note={s.fromNote} onChange={lifted ? undefined : onChange} />
             <WatchLine s={s} />
             {note ? <Text testID={`note-${s.id}`} variant="t12" tone="muted" style={{ flexShrink: 1 }}>{note}</Text> : null}
             {segments.length ? (
@@ -199,6 +235,7 @@ export function DayRow({ day, session, first, next = false, onOpen, onShare, onA
 
   if (!s) return <View accessible accessibilityLabel={label}>{body}</View>;
   const opens = rowOpens(s);
+  const changes = !!onChange && !!matchPrompt(s).line;
   return (
     <View {...(drag ? responder.panHandlers : {})}>
       <Pressable
@@ -206,14 +243,16 @@ export function DayRow({ day, session, first, next = false, onOpen, onShare, onA
         accessibilityLabel={label}
         accessibilityHint={movable ? 'Hold and drag to move, or use the actions' : undefined}
         // The share icon sits inside this button, where a screen reader may not reach it: the same share is an action of the row.
-        accessibilityActions={movable || onShare ? [
+        accessibilityActions={movable || onShare || changes ? [
           ...(movable ? [{ name: 'earlier', label: 'Move a day earlier' }, { name: 'later', label: 'Move a day later' }] : []),
           ...(onShare ? [{ name: 'share', label: 'Share this session' }] : []),
+          ...(changes ? [{ name: 'change', label: 'Change how this run counted' }] : []),
         ] : undefined}
         onAccessibilityAction={(e) => {
           if (e.nativeEvent.actionName === 'earlier') onAction?.(s, -1);
           if (e.nativeEvent.actionName === 'later') onAction?.(s, 1);
           if (e.nativeEvent.actionName === 'share') onShare?.(s);
+          if (e.nativeEvent.actionName === 'change') onChange?.(s.id);
         }}
         onPress={opens ? () => onOpen?.(s) : undefined}
         onLongPress={drag ? () => { started.current = true; drag.onStart(s.id); } : undefined}
@@ -234,22 +273,29 @@ export function DayRow({ day, session, first, next = false, onOpen, onShare, onA
  * colour, the run's name and "5.3 km · Not on the plan · 28:40". It counts in the week's done km. It opens its run; it is
  * never moved, so no grip and no drag. The day column is left empty: the day is named on its first row.
  */
-export function ExtraRow({ day, extra, first, onOpen }: {
+export function ExtraRow({ day, extra, first, onOpen, onChange }: {
   day: PlanDay;
   extra: ExtraRun;
   first: boolean;
   onOpen?: (runId: string) => void;
+  /** Change how it counted, or answer which session it was: the line's last word. */
+  onChange?: (id: string) => void;
 }) {
   const { colors } = useTheme();
   const line = extraLine(extra);
-  const label = [`${day.dow.charAt(0)}${day.dow.slice(1).toLowerCase()} ${day.day}`, extra.typeLabel, extra.title, unitText(line)].join(', ');
+  const prompt = matchPrompt(extra);
+  const label = [`${day.dow.charAt(0)}${day.dow.slice(1).toLowerCase()} ${day.day}`, extra.typeLabel, extra.title, unitText(line), prompt.line]
+    .filter(Boolean).join(', ');
   const opens = !!extra.runId && !!onOpen;
+  const changes = !!onChange && !!prompt.line;
   return (
     <Pressable
       testID={`extra-${extra.id}`}
       accessibilityRole={opens ? 'button' : undefined}
       accessibilityLabel={label}
       onPress={opens ? () => onOpen!(extra.runId!) : undefined}
+      accessibilityActions={changes ? [{ name: 'change', label: extra.question ? 'Choose which session this was' : 'Change how this run counted' }] : undefined}
+      onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'change') onChange?.(extra.id); }}
     >
       <View style={{
         flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 64, paddingVertical: 16, paddingHorizontal: 16,
@@ -260,6 +306,7 @@ export function ExtraRow({ day, extra, first, onOpen }: {
           <Text variant="t15" weight="semibold" tone={extra.sport === 'ride' ? 'muted' : 'easy'} style={{ fontWeight: '600' }}>{extra.typeLabel}</Text>
           <Text variant="t15" weight="semibold">{extra.title}</Text>
           <Text variant="t12" tone="text2" numeric>{line}</Text>
+          <MatchLine id={extra.id} {...prompt} onChange={onChange} />
         </View>
       </View>
     </Pressable>

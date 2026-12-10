@@ -1312,6 +1312,7 @@ async def _session_view(plan: Plan, s: Mapping[str, Any], zones: Any, synced: da
     view = {"id": s["id"], "date": s["date"].isoformat(), "type": s["type"], "typeLabel": label, "title": s["title"],
             "sub": sub, "distanceKm": s["km"], "done": bool(s["done"]), "watch": _watch(s, synced, today), "detail": detail}
     view.update(_outcome_fields(s))
+    view.update(_match_fields(s, today))
     if s["done"] and s.get("activity_id"):
         # The recorded run, which the app's Run detail opens by (GET runs/{activity id}); the session id is the plan's.
         view["runId"] = str(s["activity_id"])
@@ -1358,18 +1359,32 @@ def _garmin_week(plan: Plan, monday: date) -> Mapping[str, Any]:
     return next((w for w in plan.garmin.get("weeks") or [] if w.get("starts") == monday.isoformat()), {})
 
 
-def _extra_view(x: Mapping[str, Any]) -> dict[str, Any]:
+def _extra_view(x: Mapping[str, Any], today: date | None = None) -> dict[str, Any]:
     """A run or ride not on the plan, as the web app's week lists it (app._extra_row): it counts in the
-    week's done km, so it shows on its day too. Opens its run by runId; nothing about it can be moved."""
+    week's done km, so it shows on its day too. Opens its run by runId; nothing about it can be moved.
+    With matching, the same line and Change as the web's ("No session fit, counted as extra"), or the
+    question when two sessions fit it about as well."""
     km = x.get("actual_km")
     aid = x.get("activity_id")
     ride = x.get("sport") == "ride"
-    return {"id": f"x{aid}" if aid else f"x{x['date']}-{x.get('name') or ''}", "date": x["date"],
+    view = {"id": f"x{aid}" if aid else f"x{x['date']}-{x.get('name') or ''}", "date": x["date"],
             "title": app_mod._display(x.get("name")) or ("Ride" if ride else "Run"),
             "typeLabel": "Ride" if ride else "Extra", "sport": "ride" if ride else "run",
             "km": round(float(km), 1) if km else None, "minutes": x.get("actual_min"),
             "sub": " · ".join(v for v in ("Not on the plan", x.get("actual")) if v),
             "runId": str(aid) if aid else None}
+    if x.get("question"):
+        q = app_mod._question(x, today or clock.today())
+        if q:
+            view["question"] = {"text": q["text"], "options": [{"scheduleId": o["schedule_id"], "label": o["label"]}
+                                                               for o in q["options"]]}
+            view["matchAid"] = str(aid) if aid else None
+    elif x.get("matched"):
+        line = app_mod._extra_line(x)
+        if line.get("match_line"):
+            view["matchLine"] = line["match_line"]
+            view["matchAid"] = str(aid) if aid else None
+    return view
 
 
 def _rest(d: date, today: date) -> dict[str, Any]:
@@ -1607,9 +1622,14 @@ async def _week_view(plan: Plan, monday: date, today: date, zones: Any, synced: 
     planned_km = _week_km(plan, monday, today)
     extras = [x for x in _garmin_week(plan, monday).get("extra") or [] if x.get("date")]
     extra_ids = {str(x["activity_id"]) for x in extras if x.get("activity_id")}
+    week_sessions = [s for s in plan.sessions if monday <= s["date"] <= monday + timedelta(days=6) and s["type"] != "rest"]
+    _link_followups(week_sessions)
     for k in range(7):
         d = monday + timedelta(days=k)
-        here = [s for s in plan.on(d) if s["type"] != "rest"]
+        # A session counted by a run on another day of this week shows on the day it was run, after that
+        # day's own sessions, saying where it moved from (the web week's rule, app._week_view): its own
+        # day reads as a rest day. Its date stays the plan's, so moves and the session screen are unchanged.
+        here = sorted((s for s in week_sessions if _shown_on(s, monday) == d), key=lambda s: _shown_on(s, monday) != s["date"])
         views = await asyncio.gather(*(_session_view(plan, s, zones, synced, today) for s in here))
         # A run not on the plan is never the run a planned session opens.
         day_runs = [a for a in (ran or {}).get(d) or [] if str(a.get("activityId")) not in extra_ids]
@@ -1625,7 +1645,7 @@ async def _week_view(plan: Plan, monday: date, today: date, zones: Any, synced: 
         day = {"date": d.isoformat(), "dow": DAYS[d.weekday()].upper(), "day": d.day, "today": d == today,
                "sessions": list(views) or [_rest(d, today)]}
         # Runs not on the plan (additive: an older app reads none of it). They count in the done km, as on the web.
-        here_extra = [_extra_view(x) for x in extras if x["date"] == d.isoformat()]
+        here_extra = [_extra_view(x, today) for x in extras if x["date"] == d.isoformat()]
         if here_extra:
             day["extras"] = here_extra
             done_km += sum(x["km"] or 0 for x in here_extra if x["sport"] == "run")
@@ -1636,7 +1656,64 @@ async def _week_view(plan: Plan, monday: date, today: date, zones: Any, synced: 
     if extras:
         # The bar's done km with the extras in it; without extras the app adds up the done sessions as before.
         view["doneKm"] = round(done_km, 1)
+    pick = _match_pick(week_sessions, extras)
+    if pick:
+        view["pick"] = pick
     return view
+
+
+def _shown_on(s: Mapping[str, Any], monday: date) -> date:
+    """The day a session shows on in its week: the day of the run that counted for it, when matching moved it
+    within the week (app._week_view's shown_on), else its own."""
+    g = s.get("garmin") or {}
+    done_on = app_mod._day_of(g.get("done_on")) if g.get("match") and g.get("done_on") else None
+    if done_on and monday <= done_on <= monday + timedelta(days=6):
+        return done_on
+    return s["date"]
+
+
+def _link_followups(sessions: Sequence[Mapping[str, Any]]) -> None:
+    """The rest of a partial added to a later run: each side knows the other, as on the web (app._week_view)."""
+    by_id = {str((s.get("garmin") or {}).get("schedule_id")): s.get("garmin") for s in sessions if s.get("garmin")}
+    for g in list(by_id.values()):
+        if g.get("followup") == "add" and g.get("followup_onto") in by_id:
+            onto = by_id[g["followup_onto"]]
+            g["followup_onto_row"] = onto
+            onto["received"] = {"km": g.get("followup_km"), "from": date.fromisoformat(g["date"]).strftime("%a")}
+
+
+def _match_pick(sessions: Sequence[Mapping[str, Any]], extras: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]] | None:
+    """The sessions a run can be counted as instead (the web week's `pick`): only in a week where something was matched."""
+    if not (any((s.get("garmin") or {}).get("match") for s in sessions)
+            or any(x.get("matched") or x.get("question") for x in extras)):
+        return None
+    return [{"scheduleId": s["schedule_id"], "label": f"{s['date'].strftime('%a')} · {s['title']}"}
+            for s in sorted(sessions, key=lambda s: s["date"]) if s.get("source") == "garmin" and s.get("schedule_id")]
+
+
+def _match_fields(s: Mapping[str, Any], today: date) -> dict[str, Any]:
+    """How a run was counted for a session, as the web week's card says it (app._match_view), for the native row:
+    the one line ("Moved from Wed 9", "Rest left as is") that ends in Change, what Change acts on, a note of km
+    received from a partial, and the question after a partial. Additive: an older app reads none of it."""
+    g = s.get("garmin") or {}
+    if not (g.get("match") or g.get("followup_offer") or g.get("received")):
+        return {}
+    m = app_mod._match_view(g, today)
+    out: dict[str, Any] = {}
+    if m.get("match_line"):
+        out["matchLine"] = m["match_line"]
+    if m.get("match_aid"):
+        out["matchAid"] = str(m["match_aid"])
+    if m.get("decided"):
+        out["decided"] = m["decided"]
+    if m.get("from_note"):
+        out["fromNote"] = m["from_note"]
+    if m.get("followup"):
+        f = m["followup"]
+        out["followup"] = {"text": f["text"], "add": f["add"], "scheduleId": f.get("schedule_id")}
+    if out and s.get("schedule_id"):
+        out["scheduleId"] = s["schedule_id"]
+    return out
 
 
 def _week_title(plan: Plan, monday: date, today: date) -> str:

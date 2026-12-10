@@ -103,7 +103,8 @@ export const accentButtons = (tree: unknown, _scheme?: 'dark') =>
  * Session-type colours keep their tokens, and race is the same red as brand-text: a type's
  * bar, dot or square is a fill or an outline with no words inside, so it isn't taken for a
  * ring. The source lint (scripts/check-colours.js) is the other half: the red tokens are
- * named only in ui/Button.
+ * named only in ui/Button. Today's mark on the Plan week (theme todayMark, the PWA's red: the owner's call on 10 Dec 2026)
+ * is its own value and not counted here; the source lint keeps that name to the week's row (features/plan/DayRow.tsx).
  */
 // A destructive action drawn as red words, not a fill, where the screen's one fill is already its primary (the Life
 // happened sheet's Remove this plan, the owner's answer 5): its own words may be red, nothing else.
