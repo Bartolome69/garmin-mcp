@@ -224,6 +224,17 @@ def send_code(to: str, code: str) -> None:
     _counted("code")
 
 
+def send_account_notice(to: str, subject: str, text: str) -> None:
+    """A one-off note about someone's account (change_email.py), from support so a reply reaches us.
+    Raises OSError if Resend couldn't take it."""
+    try:
+        _request("POST", "/emails", {"from": FROM, "to": [to], "subject": subject, "text": text})
+    except (urllib.error.URLError, KeyError) as exc:
+        log.warning("account notice not sent: %s", type(exc).__name__)
+        raise OSError("account notice not sent") from None
+    _counted("alert")
+
+
 def send_alert(subject: str, text: str) -> bool:
     """An alert for the owner, to the inbox support mail is passed on to.
 

@@ -23,9 +23,11 @@ from cryptography.fernet import Fernet  # noqa: E402
 
 os.environ["GARMIN_MCP_SECRET"] = Fernet.generate_key().decode()
 
-from garmin_mcp import change_email, crews, store  # noqa: E402
+from garmin_mcp import change_email, crews, store, support_mail  # noqa: E402
 
 store.DB_PATH = Path(os.environ["GARMIN_MCP_DB"])
+mail: list[tuple[str, str, str]] = []
+support_mail.send_account_notice = lambda to, subject, text: mail.append((to, subject, text))
 
 failures: list[str] = []
 
@@ -43,6 +45,8 @@ TAKEN = "already.here@example.com"
 
 fp = store.email_fingerprint
 OLD_FP, NEW_FP, OTHER_FP = fp(OLD), fp(NEW), fp(OTHER)
+CODE = change_email.change_code(OLD_FP, NEW_FP)
+OK = ("--code", CODE, "--garmin-login-changed")  # what a verified password-sign-in change carries
 
 
 def fresh_db() -> None:
@@ -134,11 +138,41 @@ check("chat messages counted", "chat_messages.person: 3" in out, out)
 check("the job payload is reported, not moved", "jobs.payload: 1 mention" in out, out)
 check("the other person's rows aren't counted", "native_plans.person: 1" in out, out)
 check("no backup on a dry run", not (tmp / "backups").exists())
+check("no email on a dry run", mail == [])
+check("it says these sign in to Garmin with a password", "Garmin email and password (2)" in out
+      and "--garmin-login-changed" in out, out)
+
+print("the code to the new address")
+code, out = run(OLD, NEW, "--send-code")
+check("--send-code succeeds and changes nothing", code == 0 and dump() == before, out)
+check("one email, to the new address", len(mail) == 1 and mail[0][0] == NEW, str([m[0] for m in mail]))
+check("carrying the code", mail and CODE[:3] + " " + CODE[3:] in mail[0][1] + mail[0][2])
+check("and telling them to reply from the old address", mail and "ADDRESS YOUR ACCOUNT HAS NOW" in mail[0][2])
+check("output names the addresses masked only", NEW not in out and OLD not in out, out)
+check("the code fits only this pair", change_email.change_code(OLD_FP, OTHER_FP) != CODE
+      and change_email.change_code(OTHER_FP, NEW_FP) != CODE)
+check("it lasts three days", change_email.code_ok(change_email.make_plan(store._connect(), OLD, NEW),
+      change_email.change_code(OLD_FP, NEW_FP, int(__import__("time").time() // 86400) - 2))
+      and not change_email.code_ok(change_email.make_plan(store._connect(), OLD, NEW),
+      change_email.change_code(OLD_FP, NEW_FP, int(__import__("time").time() // 86400) - 3)))
+mail.clear()
+
+print("apply needs the code, and the Garmin login check")
+for args, words in ((("--apply", "--yes", "--garmin-login-changed"), "--code"),
+                    (("--apply", "--yes", "--garmin-login-changed", "--code", "000000" if CODE != "000000" else "111111"),
+                     "--code"),
+                    (("--apply", "--yes", "--code", CODE), "--garmin-login-changed"),
+                    (("--apply", "--send-code"), "Send the code first")):
+    code, out = run(OLD, NEW, *args)
+    check(f"refused without: {words}", code in (1, 2) and words in out and dump() == before, out)
+check("no backup, no email", not (tmp / "backups").exists() and mail == [])
 
 print("apply")
 backups = tmp / "bk"
-code, out = run(OLD, NEW, "--apply", "--yes", "--backup-dir", str(backups))
+code, out = run(OLD, NEW, "--apply", "--yes", *OK, "--backup-dir", str(backups))
 check("apply succeeds", code == 0, out)
+check("the old address is told", [m[0] for m in mail] == [OLD] and "R*********@example.org" in mail[0][2]
+      and NEW not in mail[0][2], str(mail))
 check("it says the post-check passed", "Post-check passed" in out, out)
 check("output still has no full address", OLD.lower() not in out.lower() and NEW.lower() not in out.lower(), out)
 made = list(backups.glob("*.sqlite3"))
@@ -179,7 +213,8 @@ print("collision")
 fresh_db()
 taken = store.save_user("a***@example.com", "blob-4", email_hash=fp(TAKEN), email=TAKEN)
 before = dump()
-code, out = run(OLD, TAKEN, "--apply", "--yes", "--backup-dir", str(tmp / "bk2"))
+code, out = run(OLD, TAKEN, "--apply", "--yes", "--code", change_email.change_code(OLD_FP, fp(TAKEN)),
+                "--garmin-login-changed", "--backup-dir", str(tmp / "bk2"))
 check("refuses when the new address has an account", code == 1 and "already belongs" in out, out)
 check("changes nothing", dump() == before)
 check("makes no backup", not (tmp / "bk2").exists())
@@ -191,7 +226,7 @@ fresh_db()
 with store._connect() as conn:
     conn.execute("INSERT INTO usage_weeks (person, week_start, tool_calls) VALUES (?, '2026-11-30', 1)", (NEW_FP,))
 before = dump()
-code, out = run(OLD, NEW, "--apply", "--yes", "--backup-dir", str(tmp / "bk3"))
+code, out = run(OLD, NEW, "--apply", "--yes", *OK, "--backup-dir", str(tmp / "bk3"))
 check("refuses, naming the table", code == 1 and "usage_weeks.person" in out, out)
 check("changes nothing", dump() == before)
 
@@ -199,7 +234,7 @@ print("a people_ever row under the new address")
 fresh_db()
 with store._connect() as conn:
     conn.execute("INSERT INTO people_ever (person, first_at) VALUES (?, 1)", (NEW_FP,))
-code, out = run(OLD, NEW, "--apply", "--yes", "--backup-dir", str(tmp / "bk4"))
+code, out = run(OLD, NEW, "--apply", "--yes", *OK, "--backup-dir", str(tmp / "bk4"))
 check("goes ahead: the person's own row wins", code == 0, out)
 check("one people_ever row, the person's own",
       count("people_ever", "person", NEW_FP) == 1 and sqlite3.connect(store.DB_PATH).execute(
@@ -226,15 +261,25 @@ def broken(conn, plan, new):
 
 
 change_email._post_check = broken
-code, out = run(OLD, NEW, "--apply", "--yes", "--backup-dir", str(tmp / "bk5"))
+code, out = run(OLD, NEW, "--apply", "--yes", *OK, "--backup-dir", str(tmp / "bk5"))
 change_email._post_check = real
 check("it stops", code == 1 and "Post-check failed" in out, out)
 check("and the database is as it was", dump() == before)
 
 print("apply without --yes and no terminal")
-code, out = run(OLD, NEW, "--apply")
+code, out = run(OLD, NEW, "--apply", *OK)
 check("refuses to apply unconfirmed", code == 2 and "--yes" in out, out)
 check("still unchanged", dump() == before)
+
+print("an account approved on Garmin's page")
+fresh_db()
+with store._connect() as conn:
+    conn.execute("UPDATE users SET route = 'official' WHERE email_hash = ?", (OLD_FP,))
+code, out = run(OLD, NEW)
+check("the dry run says so, with no password warning", "approved on Garmin's page (2)" in out
+      and "--garmin-login-changed" not in out.split("Dry run")[0], out)
+code, out = run(OLD, NEW, "--apply", "--yes", "--code", CODE, "--backup-dir", str(tmp / "bk6"))
+check("applies with the code alone", code == 0 and sorted(store.tokens_for(NEW_FP)) != [], out)
 
 print()
 if failures:
