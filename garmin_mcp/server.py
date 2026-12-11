@@ -59,7 +59,7 @@ from .session import GarminError, GarminNotFound, mask_email, session
 from .official_client import OfficialClient
 from . import providers
 from .providers.garmin import NOT_ON_OFFICIAL, GarminProvider
-from .providers import catalog as provider_catalog, intervals as intervals_mod, merge as provider_merge
+from .providers import catalog as provider_catalog, intervals as intervals_mod, merge as provider_merge, suunto as suunto_mod
 from .workouts import (
     SPORTS,
     WorkoutError,
@@ -1582,9 +1582,14 @@ GARMIN = providers.register(GarminProvider(lambda: _official_client(), session))
 # on once Daash's OAuth app is approved and its id and secret are set.
 INTERVALS = intervals_mod.IntervalsProvider(official.current, store.provider_connection)
 # What connecting or disconnecting a provider clears (provider_routes._forget).
-PROVIDER_READERS = {"intervals": INTERVALS}
+# Suunto (providers/suunto.py): read-only, alongside Garmin, the same way. Its
+# data arrives by webhook and is kept, so reads never call Suunto.
+SUUNTO = suunto_mod.SuuntoProvider(official.current, store)
+PROVIDER_READERS = {"intervals": INTERVALS, "suunto": SUUNTO}
 if intervals_mod.configured():
     provider_catalog.register_connector("intervals", intervals_mod.IntervalsConnector())
+if suunto_mod.configured():
+    provider_catalog.register_connector("suunto", suunto_mod.SuuntoConnector(SUUNTO))
 
 
 def _run(fn: Callable[[Any], Any]) -> Any:
@@ -2095,9 +2100,25 @@ async def _sleep_day(date: str | None = None) -> dict[str, Any]:
         ("sleep", lambda c: c.get_sleep_data(day)),
         ("spo2", lambda c: c.get_spo2_data(day)),
     ])
+    shaped = _sleep_shape(day, raw, spo2 if isinstance(spo2, dict) else {}) if raw else None
+    if not shaped or shaped.get("total_sleep") is None:
+        # A night Garmin didn't record may be on a connected Suunto watch.
+        night = await _suunto_night(day)
+        if night:
+            return night
     if not raw:
         return {"date": day, "note": "Garmin returned no sleep data for this night."}
-    return _sleep_shape(day, raw, spo2 if isinstance(spo2, dict) else {})
+    return shaped
+
+
+async def _suunto_night(day: str) -> dict[str, Any] | None:
+    """The night ending on `day` from a connected Suunto account (kept from its webhooks), in get_sleep_data's shape."""
+    user_token = official.current()
+    if not user_token or SUUNTO.connected(user_token) is None:
+        return None
+    d = date_cls.fromisoformat(day)
+    nights = await anyio.to_thread.run_sync(SUUNTO.nights, user_token, d, d)
+    return suunto_mod.sleep_shape(nights[d]) if d in nights else None
 
 
 def _sleep_shape(day: str, raw: dict[str, Any], spo2: dict[str, Any]) -> dict[str, Any]:
@@ -2380,7 +2401,7 @@ async def get_activities(
     activities = activities or []
     shown = [_summarise_activity(a) for a in activities[:limit]]
     total = len(activities)
-    bridged = await _with_intervals(activities[:limit], shown, start_date and start, start_date and end, limit)
+    bridged = await _with_providers(activities[:limit], shown, start_date and start, start_date and end, limit)
     if bridged:
         shown, extra = bridged["shown"], bridged
         total = len(shown) if start_date else total
@@ -2398,6 +2419,7 @@ async def get_activities(
                 "call get_activity_details for full zones and splits."
             ),
             "intervals": extra.get("words"),
+            "suunto": extra.get("suunto_words"),
         }
     )
 
@@ -2410,20 +2432,16 @@ def _garmin_merge_key(raw: dict[str, Any]) -> dict[str, Any]:
             "distance_m": raw.get("distance"), "duration_s": raw.get("duration")}
 
 
-async def _with_intervals(garmin_rows: list[dict[str, Any]], shown: list[dict[str, Any]],
-                          start: str | None, end: str | None, limit: int) -> dict[str, Any] | None:
-    """Garmin's activities with Intervals.icu's added, each run once (Garmin's copy first).
+async def _intervals_rows(user_token: str, start: str | None, end: str | None, limit: int) -> dict[str, Any] | None:
+    """Intervals.icu's activities for get_activities: merge keys, summaries and words. None when not connected.
 
-    Only for someone with a live Intervals.icu connection that may read
-    activities; None otherwise, and get_activities answers exactly as before.
     A stub (an activity Intervals.icu may not share) is never shown as a run:
     from Strava it becomes one plain line saying to sync the watch to
     Intervals.icu directly; from Garmin it's already in Garmin's own list.
     Intervals.icu being slow, busy or out of today's budget never costs the
     person their Garmin list: the line says so instead.
     """
-    user_token = official.current()
-    conn = INTERVALS.connected(user_token) if user_token else None
+    conn = INTERVALS.connected(user_token)
     if conn is None or not intervals_mod.granted(conn.credentials, "ACTIVITY"):
         return None
     oldest, newest = intervals_mod.window(date_cls.fromisoformat(start) if start else None,
@@ -2435,14 +2453,51 @@ async def _with_intervals(garmin_rows: list[dict[str, Any]], shown: list[dict[st
     except intervals_mod.IntervalsError as exc:
         from . import provider_routes
         provider_routes.provider_failed(user_token, "intervals", exc.kind, str(exc) if exc.kind == "auth_revoked" else None)
-        return {"shown": shown, "words": (str(exc) if exc.kind == "auth_revoked" else
-                                          "Intervals.icu couldn't be read just now, so this list is Garmin's alone.")}
+        return {"keys": [], "summaries": [], "failed": (str(exc) if exc.kind == "auth_revoked" else
+                                                        "Intervals.icu couldn't be read just now, so this list is Garmin's alone.")}
     stubs = [r for r in rows if intervals_mod.is_stub(r)]
     real = [r for r in rows if not intervals_mod.is_stub(r)]
     hidden_sources = [intervals_mod.stub_source(r) for r in stubs
                       if str(r.get("source") or "").upper() not in ("GARMIN_CONNECT", "GARMIN")]
-    keys = [_garmin_merge_key(r) for r in garmin_rows] + [intervals_mod.merge_key(r) for r in real]
-    summaries = [{**s, "provider": "garmin"} for s in shown] + [intervals_mod.summarise_activity(r) for r in real]
+    return {"keys": [intervals_mod.merge_key(r) for r in real],
+            "summaries": [intervals_mod.summarise_activity(r) for r in real],
+            "stub_note": intervals_mod.stub_note(hidden_sources) if hidden_sources else None}
+
+
+async def _suunto_rows(user_token: str, start: str | None, end: str | None, limit: int) -> dict[str, Any] | None:
+    """Suunto's kept workouts for get_activities (no call to Suunto). None when not connected."""
+    if SUUNTO.connected(user_token) is None:
+        return None
+    today = clock.today()
+    first = date_cls.fromisoformat(start) if start else today - timedelta(days=max(28, limit * 4))
+    last = date_cls.fromisoformat(end) if end else today
+    rows = await anyio.to_thread.run_sync(SUUNTO.workouts, user_token, first, last)
+    return {"keys": [suunto_mod.merge_key(r) for r in rows], "summaries": [suunto_mod.summarise_workout(r) for r in rows]}
+
+
+PROVIDER_NAMES = {"intervals": "Intervals.icu", "suunto": "Suunto"}
+
+
+async def _with_providers(garmin_rows: list[dict[str, Any]], shown: list[dict[str, Any]],
+                          start: str | None, end: str | None, limit: int) -> dict[str, Any] | None:
+    """Garmin's activities with Intervals.icu's and Suunto's added, each run once (Garmin's copy first).
+
+    Only for someone with a live connection to one of them; None otherwise, and
+    get_activities answers exactly as before.
+    """
+    user_token = official.current()
+    if not user_token:
+        return None
+    extra = {"intervals": await _intervals_rows(user_token, start, end, limit),
+             "suunto": await _suunto_rows(user_token, start, end, limit)}
+    extra = {k: v for k, v in extra.items() if v is not None}
+    if not extra:
+        return None
+    keys = [_garmin_merge_key(r) for r in garmin_rows]
+    summaries = [{**s, "provider": "garmin"} for s in shown]
+    for got in extra.values():
+        keys += got["keys"]
+        summaries += got["summaries"]
     # "These are different runs", as the native app keeps it (native._person: the email hash, else the token).
     user = store.get_user(user_token)
     person = (user.email_hash if user and user.email_hash else None) or user_token
@@ -2454,10 +2509,21 @@ async def _with_intervals(garmin_rows: list[dict[str, Any]], shown: list[dict[st
     out = [s for k, s in zip(keys, summaries) if id(k) in keep]
     out.sort(key=lambda s: str(s.get("start_local") or ""), reverse=True)
     out = out[:limit]
-    words = [f"{len(merged)} run(s) that Garmin and Intervals.icu both have are shown once, Garmin's copy."] if merged else []
-    if hidden_sources:
-        words.append(intervals_mod.stub_note(hidden_sources))
-    return {"shown": out, "words": " ".join(words) or None}
+    words: dict[str, str | None] = {}
+    for name, got in extra.items():
+        if got.get("failed"):
+            words[name] = got["failed"]
+            continue
+        label = PROVIDER_NAMES[name]
+        lines = []
+        pairs = [m for m in merged if m.hidden.get("provider") == name]
+        if pairs:
+            kept_by = " or ".join(sorted({PROVIDER_NAMES.get(str(m.kept.get("provider")), "Garmin") for m in pairs}))
+            lines.append(f"{len(pairs)} run(s) that {kept_by} and {label} both have are shown once, {kept_by}'s copy.")
+        if got.get("stub_note"):
+            lines.append(got["stub_note"])
+        words[name] = " ".join(lines) or None
+    return {"shown": out, "words": words.get("intervals"), "suunto_words": words.get("suunto")}
 
 
 def _lap_intensity(lap: dict[str, Any]) -> str | None:

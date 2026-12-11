@@ -462,6 +462,28 @@ CREATE TABLE IF NOT EXISTS provider_connections (
     PRIMARY KEY (user_token, provider)
 );
 CREATE INDEX IF NOT EXISTS provider_connections_external ON provider_connections (provider, external_id);
+-- Dec 11: what a provider pushed for a person (Suunto's webhooks: workouts, nights,
+-- Resources), kept encrypted like Garmin's official_summaries, so reads cost the
+-- provider no calls. Deleted on Disconnect and with the account.
+CREATE TABLE IF NOT EXISTS provider_items (
+    user_token   TEXT NOT NULL,
+    provider     TEXT NOT NULL,
+    kind         TEXT NOT NULL,
+    item_id      TEXT NOT NULL,
+    start_time   INTEGER,
+    data_enc     BLOB NOT NULL,
+    received_at  INTEGER NOT NULL,
+    PRIMARY KEY (user_token, provider, kind, item_id)
+);
+CREATE INDEX IF NOT EXISTS provider_items_time ON provider_items (user_token, provider, kind, start_time);
+-- Calls made to a provider by the whole app, per period ("2026-W50"), where the
+-- provider limits the app rather than each person (Suunto's Developer API).
+CREATE TABLE IF NOT EXISTS provider_calls (
+    provider  TEXT NOT NULL,
+    period    TEXT NOT NULL,
+    calls     INTEGER NOT NULL,
+    PRIMARY KEY (provider, period)
+);
 """
 
 PEOPLE_SCHEMA = """
@@ -854,6 +876,7 @@ def delete_user(user_token: str) -> bool:
         ).rowcount > 0
         # Their links to other providers, credentials and all.
         conn.execute("DELETE FROM provider_connections WHERE user_token = ?", (user_token,))
+        conn.execute("DELETE FROM provider_items WHERE user_token = ?", (user_token,))
     from . import garmin_cache  # what Garmin said about them goes too
     garmin_cache.forget(user_token)
     return gone
@@ -2743,9 +2766,64 @@ def delete_provider_connection(user_token: str, provider: str) -> bool:
     with _connect() as conn:
         gone = conn.execute("DELETE FROM provider_connections WHERE user_token = ? AND provider = ?",
                             (user_token, provider)).rowcount > 0
+        # What it pushed goes with it.
+        conn.execute("DELETE FROM provider_items WHERE user_token = ? AND provider = ?", (user_token, provider))
         conn.execute("UPDATE users SET default_provider = NULL WHERE user_token = ? AND default_provider = ?",
                      (user_token, provider))
     return gone
+
+def provider_users(provider: str, external_id: str) -> list[str]:
+    """The Daash accounts linked to this id at the provider (a webhook names the person by it)."""
+    with _connect() as conn:
+        rows = conn.execute("SELECT user_token FROM provider_connections WHERE provider = ? AND external_id = ?",
+                            (provider, external_id)).fetchall()
+    return [r[0] for r in rows]
+
+
+def save_provider_items(user_token: str, provider: str, kind: str, items: list[tuple[str, int | None, dict]]) -> int:
+    """Keep (item_id, start_time, data) rows a provider sent; the same id again replaces the old copy."""
+    now = int(time.time())
+    cipher = _cipher()
+    with _connect() as conn:
+        conn.executemany(
+            "INSERT INTO provider_items (user_token, provider, kind, item_id, start_time, data_enc, received_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user_token, provider, kind, item_id) DO UPDATE SET "
+            "start_time = excluded.start_time, data_enc = excluded.data_enc, received_at = excluded.received_at",
+            [(user_token, provider, kind, str(item_id), start, cipher.encrypt(json.dumps(data).encode()), now)
+             for item_id, start, data in items])
+    return len(items)
+
+
+def provider_items(user_token: str, provider: str, kind: str, since: int | str | None = None,
+                   until: int | str | None = None, limit: int = 1000) -> list[dict]:
+    """Kept items, oldest first. since/until bound start_time (inclusive), or item_id when given as text."""
+    where, args = ["user_token = ?", "provider = ?", "kind = ?"], [user_token, provider, kind]
+    for value, op in ((since, ">="), (until, "<=")):
+        if value is None:
+            continue
+        where.append(f"{'item_id' if isinstance(value, str) else 'start_time'} {op} ?")
+        args.append(value)
+    with _connect() as conn:
+        rows = conn.execute(f"SELECT data_enc FROM provider_items WHERE {' AND '.join(where)} "
+                            "ORDER BY start_time, item_id LIMIT ?", (*args, limit)).fetchall()
+    out = []
+    for (blob,) in rows:
+        try:
+            out.append(json.loads(_cipher().decrypt(blob)))
+        except InvalidToken:
+            continue
+    return out
+
+
+def count_provider_call(provider: str, period: str) -> int:
+    """Count one call to a provider in this period; the count including it. Older periods are dropped."""
+    with _connect() as conn:
+        conn.execute("INSERT INTO provider_calls (provider, period, calls) VALUES (?, ?, 1) "
+                     "ON CONFLICT (provider, period) DO UPDATE SET calls = calls + 1", (provider, period))
+        conn.execute("DELETE FROM provider_calls WHERE provider = ? AND period < ?", (provider, period))
+        return conn.execute("SELECT calls FROM provider_calls WHERE provider = ? AND period = ?",
+                            (provider, period)).fetchone()[0]
+
 
 # -- the in-app chat pilot (Nov 27, chat_pilot.py) -------------------------------
 

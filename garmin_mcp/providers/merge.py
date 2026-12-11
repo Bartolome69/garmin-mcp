@@ -25,7 +25,7 @@ from typing import Any, Iterable, Mapping
 from ..domain import dedupe
 from ..domain.model import Activity
 
-DEFAULT_PRIORITY = ("garmin", "intervals")
+DEFAULT_PRIORITY = ("garmin", "suunto", "intervals")
 
 
 @dataclass(frozen=True)

@@ -99,7 +99,7 @@ A provider's card, flag and sign-in routes are listed in `catalog.py`, apart fro
 its adapter. The app's Connections group, `GET /app/api/providers` and
 connect / disconnect work from that listing; an adapter registers a `Connector`
 (verify, revoke) to make Connect live. Duplicate runs across providers are hidden
-by `merge.py` (Garmin first). Intervals.icu's status: `intervals.md`.
+by `merge.py` (Garmin first). Intervals.icu's status: `intervals.md`; Suunto's: `suunto.md`.
 
 ## Analytics
 

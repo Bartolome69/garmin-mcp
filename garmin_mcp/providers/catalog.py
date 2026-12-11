@@ -49,6 +49,17 @@ CATALOG: dict[str, Listing] = {
         # tools, and a multi-person app must use OAuth.
         auth=("oauth",),
     ),
+    # Dec 11: direct, through Suunto's Partner API (providers/suunto.py). Phase 1 is
+    # for people who also have Garmin: Suunto's runs and nights join Garmin's.
+    "suunto": Listing(
+        name="suunto",
+        label="Suunto",
+        via="From Suunto",
+        flag="provider_suunto_enabled",
+        explainer=("Connect your Suunto account so Daash sees runs and sleep from your Suunto watch, "
+                   "next to your Garmin ones."),
+        auth=("oauth",),
+    ),
 }
 
 _CONNECTORS: dict[str, Connector] = {}
