@@ -193,6 +193,9 @@ cases = {
     "rate limited, paused": (GarminConnectTooManyRequestsError("429"), {"paused": True}),
     "blocked": (Exception("403 forbidden"), {"paused": False, "tries": 3}),
     "blocked, paused": (Exception("403 forbidden"), {"paused": True}),
+    # Dec 11: refused after one or two wrong passwords: turned away, not Garmin's lock.
+    "turned away after a wrong password": (Exception("403 forbidden"), {"paused": False, "wrong_before": True, "failures": 1}),
+    "rate limited after a wrong password": (GarminConnectTooManyRequestsError("429"), {"paused": False, "wrong_before": True, "failures": 2}),
     "Garmin down": (Exception("503 service unavailable"), {}),
     "timeout": (Exception("timed out"), {}),
     "other": (Exception("something odd"), {}),
