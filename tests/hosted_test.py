@@ -101,6 +101,17 @@ LOCKED_TRIES: list[str] = []
 REFUSED_ONCE_EMAIL = "refusedonce@example.com"
 # Where each sign-in and code step went out from, as the client saw it.
 EGRESS: list[tuple[str, str]] = []
+# Dec 11: a wrong password, then a sign-in whose first address Garmin turns
+# away before checking anything and whose next address gets in.
+WRONG_THEN_REFUSED_EMAIL = "wrongthenrefused@example.com"
+# Three wrong passwords, then refused from every address: likely Garmin's lock.
+THREE_WRONG_EMAIL = "threewrong@example.com"
+# Refused once, then fine: for earlier_refusals on the sign-in that gets in.
+REFUSED_THEN_OK_EMAIL = "refusedthenok@example.com"
+# How many times each of those has tried to sign in.
+CALLS: dict[str, int] = {}
+# A password the sign-in events must never carry.
+TYPED_PASSWORD = "Typed-Pa55word-NeverSent"
 
 
 def seen_proxy() -> str:
@@ -178,6 +189,18 @@ def fake_build_client(*, prompt_mfa, email=None, password=None):
                 )
             if email == LOCKED_TITLE_EMAIL:
                 raise GarminConnectAuthenticationError("Widget authentication failed: 'Account Locked'")
+            if email in (WRONG_THEN_REFUSED_EMAIL, THREE_WRONG_EMAIL, REFUSED_THEN_OK_EMAIL):
+                CALLS[email] = n = CALLS.get(email, 0) + 1
+                wrong = {WRONG_THEN_REFUSED_EMAIL: 1, THREE_WRONG_EMAIL: 3, REFUSED_THEN_OK_EMAIL: 0}[email]
+                if n <= wrong:
+                    raise GarminConnectAuthenticationError(
+                        "Authentication failed (401 Unauthorized). Possible causes: ..."
+                    )
+                if email == THREE_WRONG_EMAIL or n == wrong + 1:
+                    raise GarminConnectConnectionError(
+                        "Login failed: 403 Client Error: Forbidden for url: "
+                        "https://sso.garmin.com/sso/signin"
+                    )
             if email == WRONG_PASSWORD_EMAIL:
                 raise GarminConnectAuthenticationError(
                     "Authentication failed (401 Unauthorized). Possible causes: ..."
@@ -811,9 +834,24 @@ async def main() -> int:
               wrong and wrong[-1]["properties"].get("error_type") == "GarminConnectAuthenticationError"
               and "Possible causes" not in json.dumps(wrong[-1]),
               str(wrong[-1]["properties"] if wrong else None))
-        check("a first wrong password links the reset in the message, counted as after_failure, no button or lock warning",
+        # Dec 11: the reset is a button from the first wrong try; the lock warning still waits for the second.
+        check("a first wrong password shows the reset as a button, counted as after_failure, no lock warning yet",
               ">Reset it here</a>" in body and "data-placement=after_failure data-failures=1" in body
-              and "class=button data-tap=reset" not in body and "Garmin locks accounts" not in body, body[:200])
+              and "class=button data-tap=reset data-placement=after_failure data-failures=1" in body
+              and "Garmin locks accounts" not in body, body[:200])
+        check("the retry shows the password as it's retyped, through the eye, with the email kept",
+              re.search(r"id=password name=password type=text\b", body) is not None
+              and "aria-pressed=true" in body and 'aria-label="Hide password"' in body
+              and f'value="{WRONG_PASSWORD_EMAIL}"' in body and 'form.addEventListener("submit"' in body, body[:200])
+        check("after a wrong password the Apple or Google note is shown, in the message above the form",
+              "Signed in to Garmin with Apple or Google?" in body and "id=social-note" in body
+              and body.index("id=social-note") < body.index("name=password"), body[:200])
+        props = wrong[-1]["properties"]
+        check("a wrong password's event says the page's language and the kind of address",
+              props.get("lang") == "en" and props.get("email_domain_group") == "other", str(props))
+        check("and neither new property is the address or the password",
+              all(WRONG_PASSWORD_EMAIL not in str(props.get(k)) and "example.com" not in str(props.get(k))
+                  and props.get(k) != "pw" for k in ("lang", "email_domain_group")), str(props))
         check("a failed sign-in carries the category the setup report groups by, and the device",
               wrong[-1]["properties"].get("category") == "wrong_credentials"
               and wrong[-1]["properties"].get("device") == "computer"
@@ -848,7 +886,12 @@ async def main() -> int:
               'sessionStorage.setItem("daash-garmin-email"' in body and "sessionStorage.setItem(\"daash-garmin-password" not in body
               and body.count("sessionStorage.setItem") == 1)
         check("the Apple or Google line stays off until Garmin's handling is confirmed",
-              "Apple or Google" not in body)
+              "Apple or Google" not in body and "id=social-note" not in body)
+        check("the form starts with the password hidden",
+              re.search(r"id=password name=password type=password\b", body) is not None and "aria-pressed=false" in body)
+        check("the form has the keyboard hint, hidden until a field gets a non-English letter",
+              "id=ime-hint role=status hidden" in body and "isn&rsquo;t typing English letters" in body
+              and 'tap("ime_warning", null, {field: f[0]})' in body)
         before = len(SENT)
         for what in ("reset", "show_password", "nonsense"):
             status, _ = await anyio_run(post, "/connect/tap", {"what": what, "flow": ""})
@@ -858,6 +901,19 @@ async def main() -> int:
               status == 204 and [e["properties"]["what"] for e in taps] == ["reset", "show_password"]
               and all(e["distinct_id"] == "anonymous" and "account" not in e["properties"] for e in taps),
               str([e["properties"] for e in taps]))
+        # Dec 11: the keyboard hint and the Apple/Google note are counted, with the field's name only.
+        before = len(SENT)
+        await anyio_run(post, "/connect/tap", {"what": "ime_warning", "flow": "", "field": "password",
+                                               "value": "ㅁㅁㅁ", "password": "secret"})
+        await anyio_run(post, "/connect/tap", {"what": "ime_warning", "flow": "", "field": "someone@example.com"})
+        await anyio_run(post, "/connect/tap", {"what": "social_note_seen", "flow": "", "field": "email"})
+        time.sleep(0.3)
+        taps = [e["properties"] for e in SENT[before:] if e["event"] == "sign_in_tap"]
+        check("ime_warning and social_note_seen are counted, with field email or password and nothing typed",
+              [(t["what"], t.get("field")) for t in taps]
+              == [("ime_warning", "password"), ("ime_warning", None), ("social_note_seen", None)]
+              and "secret" not in json.dumps(taps) and "someone@example.com" not in json.dumps(taps)
+              and "ㅁ" not in json.dumps(taps, ensure_ascii=False), str(taps))
         # Nov 16: password_reset_link_clicked, by where the link sat and how
         # many wrong tries came before; anything odd is read safely.
         before = len(SENT)
@@ -993,25 +1049,114 @@ async def main() -> int:
             check("a wrong password links Garmin's reset",
                   "Reset it here" in body and hosted.GARMIN_RESET_URL in body)
 
-            # After wrong passwords Garmin pauses the account, and its refusal
-            # must read as that: not "it is not your password", not a retry
-            # from other addresses (which only prolongs the pause), and not a
-            # pause for everyone else.
+            # Dec 11: after one wrong password, a refusal is not Garmin's lock.
+            # It was read as one (no retry, "wait 30 minutes"), and in a week
+            # none of those pages was a real lock while most people got in
+            # minutes later. It is retried like anyone's, and if every address
+            # is refused the page says Garmin turned the attempt away.
             LOCKED_TRIES.clear()
+            hosted._ATTEMPTS.clear()
             sent_before = len(SENT)
             code, body = await anyio_run(signin, LOCKED_EMAIL)
             code, body = await anyio_run(signin, LOCKED_EMAIL)
-            reasons = [e["properties"].get("reason") for e in SENT[sent_before:]
-                       if e["event"] == "sign_in_failed"]
-            check("a refusal right after a wrong password reads as the account paused",
+            time.sleep(0.3)
+            failed = [e["properties"] for e in SENT[sent_before:] if e["event"] == "sign_in_failed"]
+            reasons = [f.get("reason") for f in failed]
+            check("a refusal after one wrong password is retried from each address allowed",
+                  len(LOCKED_TRIES) == 1 + hosted.SIGNIN_TRIES and len(set(LOCKED_TRIES[1:])) == hosted.SIGNIN_TRIES
+                  and hosted._pause_left() == 0, str(len(LOCKED_TRIES)))
+            check("refused on every address after one wrong password, the page says turned away, not locked",
+                  code == 400 and "Garmin turned this attempt away before checking your password." in body
+                  and "Try again in a minute." in body and "locked" not in body.lower()
+                  and "30 minutes" not in body and 'class=button href="/connect"' in body
+                  and "data-placement=turned_away data-failures=1" in body and hosted.GARMIN_RESET_URL in body,
+                  f"status {code}")
+            check("it keeps its own reason, with wrong_before, the count, and no retry held back",
+                  reasons == ["bad_credentials", "blocked_by_garmin"]
+                  and failed[-1].get("wrong_before") is True and failed[-1].get("wrong_count") == 1
+                  and failed[-1].get("retry_suppressed") is False
+                  and failed[-1].get("category") == "garmin_rate_limited", str(failed[-1:]))
+            hosted._WRONG_PASSWORD.clear()
+
+            # A wrong password, then the first address refused and the next
+            # one fine: the person gets in, with no lock page on the way.
+            CALLS.clear()
+            hosted._ATTEMPTS.clear()
+            EGRESS.clear()
+            sent_before = len(SENT)
+            code, body = await anyio_run(post, "/connect", {"email": WRONG_THEN_REFUSED_EMAIL, "password": TYPED_PASSWORD})
+            check("the first try is a wrong password", code == 400 and "didn&rsquo;t work" in body, f"status {code}")
+            code, body = await anyio_run(post, "/connect", {"email": WRONG_THEN_REFUSED_EMAIL, "password": TYPED_PASSWORD})
+            time.sleep(0.3)
+            tried = [via for e, via in EGRESS if e == WRONG_THEN_REFUSED_EMAIL]
+            names = [e["event"] for e in SENT[sent_before:]]
+            check("after a wrong password, a refused address is retried from a fresh one and the sign-in succeeds",
+                  code == 200 and "/mcp" in body and len(tried) == 3 and tried[1] != tried[2]
+                  and CALLS[WRONG_THEN_REFUSED_EMAIL] == 3 and "sign_in_retried" in names
+                  and names.count("sign_in_failed") == 1 and "sign_in_succeeded" in names,
+                  f"status {code} {len(tried)} {names}")
+            check("and shows no lock on the way", "locked" not in body.lower() and "30 minutes" not in body)
+            hosted._WRONG_PASSWORD.clear()
+
+            # Three wrong passwords, then a refusal: Garmin's lock is likely,
+            # so the lock page stays and no other address is tried.
+            CALLS.clear()
+            hosted._ATTEMPTS.clear()
+            EGRESS.clear()
+            sent_before = len(SENT)
+            for _ in range(4):
+                code, body = await anyio_run(post, "/connect", {"email": THREE_WRONG_EMAIL, "password": TYPED_PASSWORD})
+            time.sleep(0.3)
+            failed = [e["properties"] for e in SENT[sent_before:] if e["event"] == "sign_in_failed"]
+            check("a refusal after three wrong passwords still shows the lock page, without retrying",
                   code == 400 and "temporarily locked sign-ins to your account" in body
-                  and "wait about 30 minutes" in body and "data-placement=locked" in body
-                  and "Garmin&rsquo;s own safety lock" in body and body.count("<li>") >= 2
-                  and "not your password" not in body.lower(), f"status {code}")
-            check("a paused account is not retried from other addresses, and pauses nobody",
-                  len(LOCKED_TRIES) == 2 and hosted._pause_left() == 0, str(LOCKED_TRIES))
-            check("a paused account is reported as such",
-                  reasons == ["bad_credentials", "account_paused"], str(reasons))
+                  and "data-placement=locked" in body and CALLS[THREE_WRONG_EMAIL] == 4
+                  and hosted._pause_left() == 0, f"status {code} {CALLS}")
+            check("and is reported as account_paused, with the count and the retry held back",
+                  [f.get("reason") for f in failed] == ["bad_credentials"] * 3 + ["account_paused"]
+                  and failed[-1].get("wrong_count") == 3 and failed[-1].get("retry_suppressed") is True
+                  and failed[-1].get("wrong_before") is True, str(failed[-1:]))
+            hosted._WRONG_PASSWORD.clear()
+
+            # Garmin's own lock answer is the lock, through the proxy too.
+            hosted._ATTEMPTS.clear()
+            EGRESS.clear()
+            code, body = await anyio_run(signin, LOCKED_TITLE_EMAIL)
+            check("a real lock from the library shows the lock page, and is not retried",
+                  code == 400 and "temporarily locked sign-ins to your account" in body and len(EGRESS) == 1,
+                  f"status {code} {len(EGRESS)}")
+            hosted._WRONG_PASSWORD.clear()
+
+            # earlier_refusals: one sign-in turned away, the next one in.
+            CALLS.clear()
+            hosted._ATTEMPTS.clear()
+            sent_before = len(SENT)
+            budget = hosted.SIGNIN_BUDGET
+            hosted.SIGNIN_BUDGET = 0
+            try:
+                code, body = await anyio_run(post, "/connect", {"email": REFUSED_THEN_OK_EMAIL, "password": TYPED_PASSWORD})
+            finally:
+                hosted.SIGNIN_BUDGET = budget
+            code, body = await anyio_run(post, "/connect", {"email": REFUSED_THEN_OK_EMAIL, "password": TYPED_PASSWORD})
+            time.sleep(0.3)
+            ok = [e["properties"] for e in SENT[sent_before:] if e["event"] == "sign_in_succeeded"]
+            check("sign_in_succeeded counts the earlier sign-ins Garmin turned away",
+                  code == 200 and ok and ok[-1].get("earlier_refusals") == 1 and ok[-1].get("earlier_failures") == 1,
+                  str(ok[-1:]))
+
+            # Nothing typed, and no message text, in any event sent.
+            sent = json.dumps(SENT)
+            check("no event carries the typed password, a full address that failed, or Garmin's message",
+                  TYPED_PASSWORD not in sent and "Forbidden for url" not in sent and "Possible causes" not in sent
+                  and not any(addr in json.dumps(e) for e in SENT if e["event"] != "$identify"
+                              for addr in (WRONG_THEN_REFUSED_EMAIL, THREE_WRONG_EMAIL, LOCKED_EMAIL)),
+                  "leak")
+            from garmin_mcp import i18n as _i18n
+            check("the turned-away copy has Korean",
+                  all(k in _i18n.KO for k in ("Garmin turned this attempt away before checking your password.",
+                                              "Try again in a minute.")))
+            hosted._ATTEMPTS.clear()
+
             hosted._WRONG_PASSWORD.clear()
             code, body = await anyio_run(signin, BLOCKED_EMAIL)
             check("without a recent wrong password, a refusal still reads as a refusal",

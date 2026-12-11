@@ -195,6 +195,9 @@ def _pause_left() -> int:
 # its count (password_reset_link_clicked's failure_count).
 _WRONG_PASSWORD: dict[str, tuple[float, int]] = BoundedDict(20000)
 WRONG_PASSWORD_WINDOW = 30 * 60
+# Wrong passwords in that window after which a refusal is read as Garmin's
+# lock: Garmin locks an account after several wrong tries, not after one.
+LOCK_AFTER_WRONG = 3
 
 
 def _note_wrong_password(email: str) -> int:
@@ -213,10 +216,6 @@ def _note_wrong_password(email: str) -> int:
 def _wrong_password_count(email: str) -> int:
     held = _WRONG_PASSWORD.get(store.email_fingerprint(email)) if email else None
     return held[1] if held and held[0] > time.time() - WRONG_PASSWORD_WINDOW else 0
-
-
-def _recent_wrong_password(email: str) -> bool:
-    return _wrong_password_count(email) > 0
 
 
 # Where the person came from, as the website remembered it: a cookie set on
@@ -398,10 +397,13 @@ def _signin_context(request: Request | None, flow: str) -> dict[str, Any]:
     }
 
 
-# When each person's current run of sign-in attempts began, and how many had
-# failed, by email fingerprint: sign_in_succeeded says how long getting in
+# When each person's current run of sign-in attempts began, how many had
+# failed, and how many of those Garmin turned away before checking the
+# password, by email fingerprint: sign_in_succeeded says how long getting in
 # took, wrong passwords and all. In memory; an hour is plenty.
-_FIRST_TRY: dict[str, tuple[float, int]] = BoundedDict(20000)
+_FIRST_TRY: dict[str, tuple[float, int, int]] = BoundedDict(20000)
+# The reasons that are Garmin refusing the attempt, not answering it.
+REFUSAL_REASONS = ("blocked_by_garmin", "rate_limited", "account_paused")
 FIRST_TRY_WINDOW = 3600
 
 
@@ -412,12 +414,12 @@ def _sign_in_started(request: Request, email: str, flow: str) -> None:
     if fingerprint:
         began = _FIRST_TRY.get(fingerprint)
         if began is None or began[0] < now - FIRST_TRY_WINDOW:
-            _FIRST_TRY[fingerprint] = (now, 0)
+            _FIRST_TRY[fingerprint] = (now, 0, 0)
         if len(_FIRST_TRY) > 5000:
-            for key, (at, _) in list(_FIRST_TRY.items()):
+            for key, (at, *_rest) in list(_FIRST_TRY.items()):
                 if at < now - FIRST_TRY_WINDOW:
                     _FIRST_TRY.pop(key, None)
-    tries = _FIRST_TRY.get(fingerprint, (now, 0))[1] if fingerprint else 0
+    tries = _FIRST_TRY.get(fingerprint, (now, 0, 0))[1] if fingerprint else 0
     visitor = _visitor(request)
     analytics.capture("sign_in_started", fingerprint, _with_source(request, {
         **_signin_context(None, flow), "earlier_failures": tries,
@@ -441,6 +443,9 @@ def _sign_in_succeeded(request: Request, email: str, flow: str, *, mfa: bool = F
         **_signin_context(None, flow), "login_route": route, "mfa": mfa,
         **({"time_to_success_seconds": round(time.time() - began[0], 1),
             "earlier_failures": began[1]} if began else {}),
+        # Dec 11: how many of those were Garmin turning the attempt away, to
+        # see whether retrying after a refusal gets people in.
+        "earlier_refusals": began[2] if began else 0,
         **_visit_utm(request),
     }), visitor=_visitor(request), email=account_email or email)
 
@@ -457,14 +462,28 @@ def _failed(reason: str, email: str = "", *, request: Request | None = None, flo
     who = {"account": mask_email(email)} if email else {}
     fingerprint = store.email_fingerprint(email) if email else None
     if fingerprint and fingerprint in _FIRST_TRY:
-        at, failures = _FIRST_TRY[fingerprint]
-        _FIRST_TRY[fingerprint] = (at, failures + 1)
+        at, failures, refusals = _FIRST_TRY[fingerprint]
+        _FIRST_TRY[fingerprint] = (at, failures + 1, refusals + (reason in REFUSAL_REASONS))
     analytics.capture(
         "sign_in_failed",
         fingerprint,
         {"reason": reason, "category": FAILURE_CATEGORY.get(reason, "other"),
          **_signin_context(request, flow), **who, **extra},
     )
+
+
+# The Korean portals' own mail (Dec 11): their users mostly sign in to Garmin with a password.
+KR_PORTAL_DOMAINS = ("naver.com", "hanmail.net", "daum.net", "nate.com", "kakao.com")
+
+
+def _email_domain_group(email: str) -> str:
+    """"gmail", "kr_portal" or "other": the kind of address, never the address itself."""
+    domain = email.strip().rpartition("@")[2].lower().rstrip(".")
+    if domain in ("gmail.com", "googlemail.com"):
+        return "gmail"
+    if domain in KR_PORTAL_DOMAINS:
+        return "kr_portal"
+    return "other"
 
 
 def _retried(reason: str, then: str, email: str = "") -> None:
@@ -3426,9 +3445,10 @@ _PASSWORD_SCRIPT = """<script>
       caps = document.getElementById("caps-hint"), flow = document.querySelector("input[name=flow]");
   // Which of the form's helpers get used (Nov 14): the word only, and the
   // request it belongs to, so it can be told which app the person came from.
-  function tap(what, a) {
+  function tap(what, a, extra) {
     try {
       var said = {what: what, flow: flow ? flow.value : ""};
+      if (extra) for (var k in extra) said[k] = extra[k];
       if (a && a.getAttribute("data-placement")) {
         said.placement = a.getAttribute("data-placement");
         said.failures = a.getAttribute("data-failures") || "0";
@@ -3449,6 +3469,31 @@ _PASSWORD_SCRIPT = """<script>
       email.addEventListener("input", function () { sessionStorage.setItem("daash-garmin-email", email.value); });
     } catch (e) {}
   }
+  // Dec 11: in Korea 31% of sign-in attempts were a wrong password, against 16-26% elsewhere,
+  // and the keyboard line after a failure didn't move it. A keyboard left on another language
+  // types letters Garmin's ASCII password can't match, so it's said while typing. Only whether
+  // a field holds a non-ASCII character is looked at, and only "email" or "password" is sent:
+  // never what's in either field.
+  var ime = document.getElementById("ime-hint"), imeSent = {};
+  function imeCheck() {
+    if (!ime) return;
+    var odd = null;
+    function wide(v) {
+      for (var i = 0; i < v.length; i++) if (v.charCodeAt(i) > 127) return true;
+      return false;
+    }
+    [["email", email], ["password", input]].forEach(function (f) {
+      if (f[1] && wide(f[1].value)) {
+        odd = odd || f[0];
+        if (!imeSent[f[0]]) { imeSent[f[0]] = true; tap("ime_warning", null, {field: f[0]}); }
+      }
+    });
+    ime.hidden = !odd;
+  }
+  if (email) email.addEventListener("input", imeCheck);
+  if (input) input.addEventListener("input", imeCheck);
+  // The Apple/Google note after a wrong password: counted once when it's on the page.
+  if (document.getElementById("social-note")) tap("social_note_seen");
   if (!input || !eye) return;
   function shown(on) {
     input.type = on ? "text" : "password";
@@ -3761,10 +3806,15 @@ GARMIN_RESET_URL = os.environ.get("GARMIN_RESET_URL", "").strip() or "https://co
 SOCIAL_SIGNIN_NOTE = os.environ.get("GARMIN_SOCIAL_NOTE", "") == "1"
 SOCIAL_SIGNIN_TEXT = ("Signed in to Garmin with Apple or Google? Set a Garmin password in "
                       "Garmin Connect first, then come back.")
+# Dec 11: the same note, but only after a wrong password, in the message above the form: someone
+# who signs in to Garmin with Apple or Google has no Garmin password to get right, however often
+# they retry. On unless GARMIN_SOCIAL_NOTE_AFTER_WRONG=0; separate from GARMIN_SOCIAL_NOTE, which
+# puts the note under the form for everyone and stays off.
+SOCIAL_NOTE_AFTER_WRONG = os.environ.get("GARMIN_SOCIAL_NOTE_AFTER_WRONG", "1") != "0"
 
 
 # Where a reset link sits, as password_reset_link_clicked records it (Nov 16).
-RESET_PLACEMENTS = ("under_field", "after_failure", "locked")
+RESET_PLACEMENTS = ("under_field", "after_failure", "locked", "turned_away")
 
 
 def _reset_link(text: str | None = None, placement: str = "under_field",
@@ -3783,7 +3833,10 @@ _INVITE_FIELD = """
 
 
 # What a tap on the sign-in form can say. Anything else is ignored.
-TAPS = ("reset", "show_password", "hide_password", "check_on_garmin")
+TAPS = ("reset", "show_password", "hide_password", "check_on_garmin", "ime_warning",
+        "social_note_seen")
+# Which field the keyboard hint was for (Dec 11). The field's name only, never what's in it.
+IME_FIELDS = ("email", "password")
 _TAPS_BY_ADDRESS: dict[str, list[float]] = BoundedDict(20000)
 
 
@@ -3805,8 +3858,10 @@ async def connect_tap(request: Request) -> Response:
         _TAPS_BY_ADDRESS[_client_address(request)] = recent
         if len(_TAPS_BY_ADDRESS) > 5000:
             _TAPS_BY_ADDRESS.clear()
+        field = str(form.get("field", ""))
         analytics.capture("sign_in_tap", None, _with_source(request, {
-            "what": what, **_signin_context(None, flow), "website_visitor": bool(_visitor(request))}))
+            "what": what, **_signin_context(None, flow), "website_visitor": bool(_visitor(request)),
+            **({"field": field} if what == "ime_warning" and field in IME_FIELDS else {})}))
         if what == "reset":
             # Nov 16: the reset link by where it sat and how many wrong tries
             # came before it. Words and a number only: no address, nothing typed.
@@ -3940,12 +3995,15 @@ def _garmin_intro(flow: str, usual: bool = True) -> Response:
 
 
 def _password_form(flow: str, *, email: str = "", notice: str = "", status: int = 200,
-                   failures: int = 0) -> Response:
+                   failures: int = 0, reveal: bool = False) -> Response:
     """The sign-in form. After a wrong password it comes back with what went
     wrong above it and the email still filled in, so trying again is retyping
-    the password and nothing else (Nov 14)."""
+    the password and nothing else (Nov 14). Dec 11: and with the password
+    shown as it's retyped (`reveal`), through the same eye, which still hides
+    it again before it's sent."""
     value = f' value="{html.escape(email.strip(), quote=True)}"' if email.strip() else ""
     focus = " autofocus" if email.strip() else ""
+    eye_label = T('Hide password') if reveal else T('Show password')
     return page(
         T("Sign in on Daash"),
         f"""
@@ -3960,13 +4018,14 @@ def _password_form(flow: str, *, email: str = "", notice: str = "", status: int 
           <p class="note hint" id=email-hint role=status hidden data-prefix="{T('Did you mean ')}" data-suffix="{T('?')}"></p>
           <label for=password>{T('Garmin password')}</label>
           <div class=pw>
-            <input id=password name=password type=password required
-                   autocomplete=current-password{focus}>
+            <input id=password name=password type={"text" if reveal else "password"} required
+                   autocomplete=current-password autocapitalize=off autocorrect=off spellcheck=false{focus}>
             <button type=button class=eye id=show-password aria-controls=password
-                    aria-pressed=false aria-label="{T('Show password')}" data-show="{T('Show password')}"
+                    aria-pressed={"true" if reveal else "false"} aria-label="{eye_label}" data-show="{T('Show password')}"
                     data-hide="{T('Hide password')}">{_EYE}</button>
           </div>
           <p class="note hint" id=caps-hint role=status hidden>{T('Caps Lock is on.')}</p>
+          <p class="note hint" id=ime-hint role=status hidden>{T('Your keyboard looks like it isn&rsquo;t typing English letters. Switch it and retype.')}</p>
           <p class="note forgot">{_reset_link(failures=failures)}</p>
           <button>{T('Connect')}</button>
           {f'<p class="note social">{SOCIAL_SIGNIN_TEXT}</p>' if SOCIAL_SIGNIN_NOTE else ""}
@@ -4104,6 +4163,19 @@ def _signin_error(
             + _garmin_instead(flow, "paused")
             + _try_again(flow)
         )
+    if wrong_before and reason in ("blocked_by_garmin", "rate_limited"):
+        # Dec 11: refused after one or two wrong passwords. Not Garmin's lock
+        # (that page is kept for the lock itself and three or more wrong
+        # tries), so no lock and no half-hour wait: most people in this spot
+        # got in within minutes. The reset is there in case it was the password.
+        return (
+            f"<div class=err><strong>{T('Garmin turned this attempt away before checking your password.')}</strong> "
+            + T("Try again in a minute.")
+            + "</div>"
+            + f'<p class=note>{_reset_link(T("Reset your Garmin password"), "turned_away", failures)}</p>'
+            + _garmin_instead(flow)
+            + _try_again(flow)
+        )
     others = tries - 1
     tried = (
         T(", and Daash tried again from another address") if others == 1 else T(", and Daash tried again from {n} other addresses", n=others)
@@ -4157,10 +4229,12 @@ def _signin_error(
         # left on another language's input is one likely cause, so it's said once, in every language.
         warning += " " + T("Check that your keyboard is typing English letters and that Caps Lock is off.")
         if again:
-            warning += (
-                T(" Garmin locks accounts after several wrong tries. If you&rsquo;re not sure, reset it rather than guessing.")
-                + f'<span class=reset-cta>{_reset_link(T("Reset your Garmin password"), "after_failure", failures, button=True)}</span>'
-            )
+            warning += T(" Garmin locks accounts after several wrong tries. If you&rsquo;re not sure, reset it rather than guessing.")
+        # Dec 11: the reset is a button from the first wrong try. 25 of the 42 people who gave up
+        # in a week stopped on a wrong password, most after one or two tries.
+        warning += f'<span class=reset-cta>{_reset_link(T("Reset your Garmin password"), "after_failure", failures, button=True)}</span>'
+        if SOCIAL_NOTE_AFTER_WRONG:
+            warning += f'<p class="note social" id=social-note>{T("Signed in to Garmin with Apple or Google? Set a Garmin password in Garmin Connect first, then come back.")}</p>'
         return (
             f"<div class=err><strong>{T('That password didn&rsquo;t work.')}</strong> "
             f"{warning}</div>"
@@ -5356,7 +5430,18 @@ async def _connect_attempt(request: Request, form: Any, email: str, password: st
 
     started = time.monotonic()
     tries = 0
-    wrong_before = _recent_wrong_password(email)
+    # Wrong passwords from this person in the last half hour. Dec 11: a refusal
+    # after one or two of them was read as Garmin's lock, with no retry and a
+    # "wait 30 minutes" page. In a week 104 such pages went out; none was a
+    # real lock (that answer never came), 83 were a proxied address refused
+    # before Garmin checked anything, and 70 of the 100 people shown it got
+    # in later, most within minutes. So below three it is retried like anyone
+    # else's refusal; at three or more Garmin's lock is likely, and more tries
+    # would only keep it going.
+    wrong_count = _wrong_password_count(email)
+    wrong_before = wrong_count > 0
+    likely_locked = wrong_count >= LOCK_AFTER_WRONG
+    retry_suppressed = False
 
     def _login() -> tuple[Any, Any]:
         # Retries only go through the proxy: from a new address when Garmin
@@ -5365,7 +5450,7 @@ async def _connect_attempt(request: Request, form: Any, email: str, password: st
         # is time left. Two addresses that don't answer mean the proxy itself
         # is down, and then it's directly, once. A wrong password is final,
         # and so is anything from the server's own address.
-        nonlocal egress, tries
+        nonlocal egress, tries, retry_suppressed
         unreachable = 0
         while True:
             tries += 1
@@ -5375,9 +5460,10 @@ async def _connect_attempt(request: Request, form: Any, email: str, password: st
                 reason = _failure_reason(exc)
                 if not egress or reason in ("bad_credentials", "account_locked"):
                     raise
-                if wrong_before and reason in ("blocked_by_garmin", "rate_limited"):
-                    # Their account is paused; another address can't help, and
-                    # more tries only keep the pause going.
+                if likely_locked and reason in ("blocked_by_garmin", "rate_limited"):
+                    # Likely their account is paused; another address can't
+                    # help, and more tries only keep the pause going.
+                    retry_suppressed = True
                     raise
                 unreachable += reason == "proxy_failed"
                 time_left = tries < SIGNIN_TRIES and time.monotonic() - started < SIGNIN_BUDGET
@@ -5399,29 +5485,41 @@ async def _connect_attempt(request: Request, form: Any, email: str, password: st
         client, result = await anyio.to_thread.run_sync(_login)
     except Exception as exc:  # noqa: BLE001
         reason = _failure_reason(exc)
+        # Only Garmin's own lock, or a refusal after three or more wrong
+        # passwords, is shown as a lock. A refusal after fewer keeps its own
+        # reason, with wrong_before on the event.
         account_paused = reason == "account_locked" or (
-            wrong_before and reason in ("blocked_by_garmin", "rate_limited"))
+            likely_locked and reason in ("blocked_by_garmin", "rate_limited"))
         failures = _wrong_password_count(email)
         if reason == "bad_credentials":
             failures = _note_wrong_password(email)
         elif account_paused and reason != "account_locked":
             reason = "account_paused"
-        paused = not egress and not account_paused
+        # A refusal right after this person's wrong password still pauses
+        # nobody else: whether it is about the address is not known.
+        paused = not egress and not account_paused and not wrong_before
         if paused:
             _pause_sign_ins(reason)
         offered = reason in ("rate_limited", "blocked_by_garmin") and _fallback_ok(flow)
         _failed(reason, email, request=request, flow=flow, **took(), **_error_detail(exc),
                 **({"fallback": True} if offered else {}),
-                **({"wrong_before": True} if wrong_before else {}))
+                **({"wrong_before": True} if wrong_before else {}),
+                # Counts and a flag only: never what was typed.
+                wrong_count=wrong_count, retry_suppressed=retry_suppressed,
+                # Dec 11: the page's language and the kind of address, to see where wrong
+                # passwords cluster. A group's name only, never the address.
+                **({"lang": i18n.current(), "email_domain_group": _email_domain_group(email)}
+                   if reason == "bad_credentials" else {}))
         if reason == "bad_credentials":
             # The form again, under what went wrong, with the email kept.
-            return _password_form(flow, email=email, status=400, failures=failures, notice=_signin_error(
+            return _password_form(flow, email=email, status=400, failures=failures, reveal=True, notice=_signin_error(
                 exc, flow, paused=paused, tries=tries, email=email, inline=True,
                 wrong_before=wrong_before, failures=failures))
         return page(
             "Sign in to Garmin",
             _signin_error(exc, flow, paused=paused, tries=tries,
-                          account_paused=account_paused, email=email, failures=failures)
+                          account_paused=account_paused, email=email, failures=failures,
+                          wrong_before=wrong_before)
             # The lock page's reset button is counted too (Nov 16).
             + _PASSWORD_SCRIPT,
             400,

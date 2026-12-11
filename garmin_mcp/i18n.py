@@ -153,6 +153,12 @@ KO: dict[str, str] = {
     "Reset your Garmin password": "Garmin 비밀번호 재설정",
     "Check that your keyboard is typing English letters and that Caps Lock is off.":
         "키보드가 영어 입력으로 되어 있는지, Caps Lock이 꺼져 있는지 확인해 보세요.",
+    # Dec 11: said while typing, when a field gets a letter that isn't English.
+    "Your keyboard looks like it isn&rsquo;t typing English letters. Switch it and retype.":
+        "키보드가 영어로 입력되지 않는 것 같아요. 영어 입력으로 바꾼 뒤 다시 입력해 주세요.",
+    # Dec 11: after a wrong password, for people who sign in to Garmin with Apple or Google.
+    "Signed in to Garmin with Apple or Google? Set a Garmin password in Garmin Connect first, then come back.":
+        "Garmin에 Apple 또는 Google로 로그인하시나요? 먼저 Garmin Connect에서 Garmin 비밀번호를 설정한 뒤 다시 와 주세요.",
     "Reset it here": "여기서 재설정하세요",
     "Email used:": "입력한 이메일:",
     "Garmin has temporarily locked sign-ins to your account.": "Garmin이 회원님 계정의 로그인을 일시적으로 잠갔어요.",
@@ -178,6 +184,10 @@ KO: dict[str, str] = {
         "사람이 이곳을 통해 로그인했어요. 제한이 풀리도록 로그인을 {minutes}분 동안 중단했어요. "
         "그 뒤에 다시 시도해 주세요.",
     "Garmin turned this sign-in away, sorry.": "죄송해요, Garmin이 이 로그인을 거부했어요.",
+    # Dec 11: a refusal after one or two wrong passwords, which is not Garmin's lock.
+    "Garmin turned this attempt away before checking your password.":
+        "Garmin이 비밀번호를 확인하기 전에 이번 시도를 거부했어요.",
+    "Try again in a minute.": "1분 뒤 다시 시도해 주세요.",
     "It is not your password: Garmin refused the request before checking it{tried}. Please try again in a "
     "few minutes, or later today.":
         "비밀번호 문제가 아니에요. Garmin이 비밀번호를 확인하기도 전에 요청을 거부했어요.{tried} "
