@@ -153,6 +153,12 @@ KO: dict[str, str] = {
     "Reset your Garmin password": "Garmin 비밀번호 재설정",
     "Check that your keyboard is typing English letters and that Caps Lock is off.":
         "키보드가 영어 입력으로 되어 있는지, Caps Lock이 꺼져 있는지 확인해 보세요.",
+    # Dec 11: said while typing, when a field gets a letter that isn't English.
+    "Your keyboard looks like it isn&rsquo;t typing English letters. Switch it and retype.":
+        "키보드가 영어로 입력되지 않는 것 같아요. 영어 입력으로 바꾼 뒤 다시 입력해 주세요.",
+    # Dec 11: after a wrong password, for people who sign in to Garmin with Apple or Google.
+    "Signed in to Garmin with Apple or Google? Set a Garmin password in Garmin Connect first, then come back.":
+        "Garmin에 Apple 또는 Google로 로그인하시나요? 먼저 Garmin Connect에서 Garmin 비밀번호를 설정한 뒤 다시 와 주세요.",
     "Reset it here": "여기서 재설정하세요",
     "Email used:": "입력한 이메일:",
     "Garmin has temporarily locked sign-ins to your account.": "Garmin이 회원님 계정의 로그인을 일시적으로 잠갔어요.",

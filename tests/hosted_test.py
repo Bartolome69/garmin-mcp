@@ -834,9 +834,24 @@ async def main() -> int:
               wrong and wrong[-1]["properties"].get("error_type") == "GarminConnectAuthenticationError"
               and "Possible causes" not in json.dumps(wrong[-1]),
               str(wrong[-1]["properties"] if wrong else None))
-        check("a first wrong password links the reset in the message, counted as after_failure, no button or lock warning",
+        # Dec 11: the reset is a button from the first wrong try; the lock warning still waits for the second.
+        check("a first wrong password shows the reset as a button, counted as after_failure, no lock warning yet",
               ">Reset it here</a>" in body and "data-placement=after_failure data-failures=1" in body
-              and "class=button data-tap=reset" not in body and "Garmin locks accounts" not in body, body[:200])
+              and "class=button data-tap=reset data-placement=after_failure data-failures=1" in body
+              and "Garmin locks accounts" not in body, body[:200])
+        check("the retry shows the password as it's retyped, through the eye, with the email kept",
+              re.search(r"id=password name=password type=text\b", body) is not None
+              and "aria-pressed=true" in body and 'aria-label="Hide password"' in body
+              and f'value="{WRONG_PASSWORD_EMAIL}"' in body and 'form.addEventListener("submit"' in body, body[:200])
+        check("after a wrong password the Apple or Google note is shown, in the message above the form",
+              "Signed in to Garmin with Apple or Google?" in body and "id=social-note" in body
+              and body.index("id=social-note") < body.index("name=password"), body[:200])
+        props = wrong[-1]["properties"]
+        check("a wrong password's event says the page's language and the kind of address",
+              props.get("lang") == "en" and props.get("email_domain_group") == "other", str(props))
+        check("and neither new property is the address or the password",
+              all(WRONG_PASSWORD_EMAIL not in str(props.get(k)) and "example.com" not in str(props.get(k))
+                  and props.get(k) != "pw" for k in ("lang", "email_domain_group")), str(props))
         check("a failed sign-in carries the category the setup report groups by, and the device",
               wrong[-1]["properties"].get("category") == "wrong_credentials"
               and wrong[-1]["properties"].get("device") == "computer"
@@ -871,7 +886,12 @@ async def main() -> int:
               'sessionStorage.setItem("daash-garmin-email"' in body and "sessionStorage.setItem(\"daash-garmin-password" not in body
               and body.count("sessionStorage.setItem") == 1)
         check("the Apple or Google line stays off until Garmin's handling is confirmed",
-              "Apple or Google" not in body)
+              "Apple or Google" not in body and "id=social-note" not in body)
+        check("the form starts with the password hidden",
+              re.search(r"id=password name=password type=password\b", body) is not None and "aria-pressed=false" in body)
+        check("the form has the keyboard hint, hidden until a field gets a non-English letter",
+              "id=ime-hint role=status hidden" in body and "isn&rsquo;t typing English letters" in body
+              and 'tap("ime_warning", null, {field: f[0]})' in body)
         before = len(SENT)
         for what in ("reset", "show_password", "nonsense"):
             status, _ = await anyio_run(post, "/connect/tap", {"what": what, "flow": ""})
@@ -881,6 +901,19 @@ async def main() -> int:
               status == 204 and [e["properties"]["what"] for e in taps] == ["reset", "show_password"]
               and all(e["distinct_id"] == "anonymous" and "account" not in e["properties"] for e in taps),
               str([e["properties"] for e in taps]))
+        # Dec 11: the keyboard hint and the Apple/Google note are counted, with the field's name only.
+        before = len(SENT)
+        await anyio_run(post, "/connect/tap", {"what": "ime_warning", "flow": "", "field": "password",
+                                               "value": "ㅁㅁㅁ", "password": "secret"})
+        await anyio_run(post, "/connect/tap", {"what": "ime_warning", "flow": "", "field": "someone@example.com"})
+        await anyio_run(post, "/connect/tap", {"what": "social_note_seen", "flow": "", "field": "email"})
+        time.sleep(0.3)
+        taps = [e["properties"] for e in SENT[before:] if e["event"] == "sign_in_tap"]
+        check("ime_warning and social_note_seen are counted, with field email or password and nothing typed",
+              [(t["what"], t.get("field")) for t in taps]
+              == [("ime_warning", "password"), ("ime_warning", None), ("social_note_seen", None)]
+              and "secret" not in json.dumps(taps) and "someone@example.com" not in json.dumps(taps)
+              and "ㅁ" not in json.dumps(taps, ensure_ascii=False), str(taps))
         # Nov 16: password_reset_link_clicked, by where the link sat and how
         # many wrong tries came before; anything odd is read safely.
         before = len(SENT)
