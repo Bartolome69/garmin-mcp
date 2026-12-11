@@ -178,6 +178,10 @@ KO: dict[str, str] = {
         "사람이 이곳을 통해 로그인했어요. 제한이 풀리도록 로그인을 {minutes}분 동안 중단했어요. "
         "그 뒤에 다시 시도해 주세요.",
     "Garmin turned this sign-in away, sorry.": "죄송해요, Garmin이 이 로그인을 거부했어요.",
+    # Dec 11: a refusal after one or two wrong passwords, which is not Garmin's lock.
+    "Garmin turned this attempt away before checking your password.":
+        "Garmin이 비밀번호를 확인하기 전에 이번 시도를 거부했어요.",
+    "Try again in a minute.": "1분 뒤 다시 시도해 주세요.",
     "It is not your password: Garmin refused the request before checking it{tried}. Please try again in a "
     "few minutes, or later today.":
         "비밀번호 문제가 아니에요. Garmin이 비밀번호를 확인하기도 전에 요청을 거부했어요.{tried} "
