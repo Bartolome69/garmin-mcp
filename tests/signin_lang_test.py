@@ -221,6 +221,59 @@ check("the address tried is shown back", "a@b.co" in render(
 tried = render(hosted._signin_error, "ko", exc=GarminConnectTooManyRequestsError("429"), flow="", paused=False, tries=3)
 check("the number of other addresses tried is filled in", "2곳" in tried, text_of(tried))
 
+print("\n== recovering from a wrong password (Dec 11)")
+script = hosted._PASSWORD_SCRIPT
+check("the form has the live keyboard hint, in both languages",
+      "id=ime-hint" in en and "Your keyboard looks like it isn&rsquo;t typing English letters. Switch it and retype." in en
+      and "키보드가 영어로 입력되지 않는 것 같아요" in ko)
+check("the hint script watches both fields and records ime_warning with the field's name",
+      'tap("ime_warning", null, {field: f[0]})' in script and '["email", email], ["password", input]' in script
+      and 'email.addEventListener("input", imeCheck)' in script and 'input.addEventListener("input", imeCheck)' in script)
+calls = re.findall(r"\btap\(([^;]*?)\);", script)
+check("no tap the script sends carries a field's value: only words, the link, or the field's name",
+      calls and all(".value" not in c and "email" not in c.replace('"email"', "") for c in calls)
+      and "said[k] = extra[k]" in script and script.count(".value") == script.count("flow.value") + script.count("email.value")
+      + script.count("f[1].value"), calls)
+check("the value is only read to ask whether it has a non-English letter, never kept or sent",
+      "wide(f[1].value)" in script and "sessionStorage.setItem(\"daash-garmin-email\", email.value)" in script
+      and script.count("sessionStorage.setItem") == 1, "")
+check("ime_warning and social_note_seen are taps the server accepts",
+      {"ime_warning", "social_note_seen"} <= set(hosted.TAPS) and hosted.IME_FIELDS == ("email", "password"))
+wrong = GarminConnectAuthenticationError("401")
+for lang in ("en", "ko"):
+    first = render(hosted._signin_error, lang, exc=wrong, flow="", inline=True, failures=1)
+    check(f"{lang}: after one wrong password the reset is a button",
+          "class=button data-tap=reset data-placement=after_failure data-failures=1" in first, first[:300])
+    check(f"{lang}: and the Apple/Google note is there, counted when seen", "id=social-note" in first)
+    check(f"{lang}: but Garmin's lock isn't mentioned until the second",
+          ("Garmin locks accounts" not in first) if lang == "en" else ("잠" not in text_of(first)), text_of(first))
+check("the Apple/Google note is Korean in a Korean page",
+      "Apple 또는 Google로 로그인하시나요" in render(hosted._signin_error, "ko", exc=wrong, flow="", failures=1))
+check("the note is not under the form for everyone", "id=social-note" not in en and "id=social-note" not in ko
+      and "Apple or Google" not in en)
+others = [render(hosted._signin_error, "en", exc=e, flow="", **kw) for e, kw in (
+    (Exception("403 forbidden"), {"paused": False}), (GarminConnectTooManyRequestsError("429"), {"paused": False}),
+    (GarminConnectAuthenticationError("account locked"), {}), (Exception("timed out"), {}),
+    (Exception("403 forbidden"), {"paused": False, "wrong_before": True, "failures": 1}))]
+check("the note only follows a wrong password, not a refusal, the lock or a timeout",
+      not any("id=social-note" in o for o in others))
+hosted.SOCIAL_NOTE_AFTER_WRONG = False
+check("GARMIN_SOCIAL_NOTE_AFTER_WRONG=0 turns it off", "id=social-note" not in render(
+    hosted._signin_error, "en", exc=wrong, flow="", failures=1))
+hosted.SOCIAL_NOTE_AFTER_WRONG = True
+check("it does not depend on GARMIN_SOCIAL_NOTE", hosted.SOCIAL_SIGNIN_NOTE is False and hosted.SOCIAL_NOTE_AFTER_WRONG)
+retry = render(hosted._password_form, "ko", flow="abc", email="a@b.co", reveal=True)
+check("the retry form shows the password through the eye, with the email kept",
+      re.search(r"id=password name=password type=text\b", retry) is not None and "aria-pressed=true" in retry
+      and 'aria-label="비밀번호 숨기기"' in retry and 'value="a@b.co"' in retry)
+check("the first form keeps it hidden", re.search(r"id=password name=password type=password\b", ko) is not None)
+groups = {a: hosted._email_domain_group(a) for a in (
+    "x@gmail.com", "X@GMail.com", "x@googlemail.com", "x@naver.com", "x@hanmail.net", "x@daum.net",
+    "x@nate.com", "x@kakao.com", "x@example.com", "x@gmail.co", "", "not-an-address")}
+check("email_domain_group is gmail, kr_portal or other",
+      [groups[a] for a in groups] == ["gmail"] * 3 + ["kr_portal"] * 5 + ["other"] * 4, groups)
+check("and never the address or any part of it", all(g in ("gmail", "kr_portal", "other") for g in groups.values()))
+
 print("\n== the code step, expired pages and Allow")
 code_ko = render(hosted._code_form, "ko", pending_id="p1")
 check("the code form is Korean, nothing left in English", "인증 코드 입력" in code_ko and not ENGLISH_RUN.findall(text_of(code_ko))
