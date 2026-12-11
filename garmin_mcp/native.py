@@ -60,6 +60,7 @@ from .bounded import BoundedDict
 from .domain import adjust, connections, load as load_engine, onboarding, paces as pace_engine, plan_frame, postrun, proposal, readiness
 from .domain import workout as workout_rules
 from .domain.model import DAYS, Activity, Session, finish_time, mmss, short_date
+from .providers import merge as provider_merge, suunto as suunto_mod
 from .server import mcp
 
 log = logging.getLogger(__name__)
@@ -1035,9 +1036,47 @@ async def _readiness_inputs(today: date, fresh: bool) -> dict[str, Any]:
                 value = load_engine.session_load(Session(date=start.date(), type=_run_type(a) if _is_run(a) else "other",
                                                          minutes=float(a.get("duration") or 0) / 60))
             daily[start.date()] = daily.get(start.date(), 0.0) + float(value)
+    await _with_suunto(sleep, hrv, daily, acts, today, hrv_from, load_from)
     found = {"sleep": sleep, "hrv": hrv, "load": daily, "at": time.time()}
     _READINESS[key] = found
     return found
+
+
+async def _with_suunto(sleep: dict[date, float], hrv: dict[date, float], daily: dict[date, float],
+                       garmin_acts: Any, today: date, hrv_from: date, load_from: date) -> None:
+    """Fill readiness from a connected Suunto account (providers/suunto.py), in place.
+
+    A night Garmin has stays Garmin's; Suunto fills only the nights Garmin
+    lacks (the Suunto watch was worn to bed). Suunto's HRV is its overnight
+    average: readiness compares each night with the person's own range, so it
+    only needs to be the same kind of number night to night. A Suunto workout
+    adds to load unless it's a run Garmin also has (the same rule as the run list).
+    """
+    from . import official
+
+    user_token = official.current()
+    if not user_token or server_mod.SUUNTO.connected(user_token) is None:
+        return
+    nights = await asyncio.to_thread(server_mod.SUUNTO.nights, user_token, hrv_from, today)
+    for d, n in nights.items():
+        if d not in sleep and n.get("asleep_seconds") and d >= today - timedelta(days=29):
+            sleep[d] = n["asleep_seconds"] / 60
+        if d not in hrv and isinstance(n.get("hrv_ms"), (int, float)):
+            hrv[d] = float(n["hrv_ms"])
+    if garmin_acts is None:
+        return  # Garmin's activities couldn't be read: no load at all, as before
+    workouts = await asyncio.to_thread(server_mod.SUUNTO.workouts, user_token, load_from, today)
+    keys = [server_mod._garmin_merge_key(a) for a in garmin_acts or [] if isinstance(a, Mapping)]
+    theirs = [suunto_mod.merge_key(w) for w in workouts]
+    kept, _ = provider_merge.merge(keys + theirs)
+    keep = {id(k) for k in kept}
+    for w, k in zip(workouts, theirs):
+        start = suunto_mod.local_start(w)
+        if id(k) not in keep or start is None or not (load_from <= start.date() <= today):
+            continue
+        kind = _run_type({"activityName": w.get("workoutName") or ""}) if suunto_mod.is_run(w) else "other"
+        value = load_engine.session_load(Session(date=start.date(), type=kind, minutes=float(w.get("totalTime") or 0) / 60))
+        daily[start.date()] = daily.get(start.date(), 0.0) + float(value)
 
 
 def _ratio_series(daily: Mapping[date, float], today: date) -> list[float | None]:

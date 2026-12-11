@@ -9,6 +9,7 @@ same 404 an unknown /app/api/ path gives, so nothing says the provider exists.
   POST /app/api/providers/{name}/disconnect  revoked where the provider can, then deleted
   POST /app/api/providers/{name}/authorize   OAuth: the provider's sign-in page to send the person to
   GET  /app/connect/{name}/callback          OAuth: the provider sends them back here with a code
+  POST /app/connect/{name}/notify            webhooks: the provider pushes new data (Suunto), signed
 
 OAuth (Intervals.icu): the app asks /authorize for the address, the person
 approves at the provider, and the callback swaps the code for a token on the
@@ -32,6 +33,7 @@ from urllib.parse import quote
 
 import anyio
 from starlette.requests import Request
+from starlette.background import BackgroundTask
 from starlette.responses import RedirectResponse, Response
 
 from . import analytics, store
@@ -261,4 +263,32 @@ async def oauth_callback(request: Request) -> Response:
     store.save_provider_connection(who, l.name, "oauth", credentials, external_id)
     _forget(who, l.name)
     _track("provider_connected", who, {"provider": l.name, "auth": "oauth", "reconnect": again or None})
-    return _back_to_you(f"Connected to {l.label}.")
+    response = _back_to_you(f"Connected to {l.label}.")
+    after = getattr(connector, "after_connect", None)
+    if after is not None:
+        # The first weeks of data (Suunto: a few calls), after the person is already back on You.
+        response.background = BackgroundTask(anyio.to_thread.run_sync, after, who)
+    return response
+
+
+@mcp.custom_route("/app/connect/{name}/notify", methods=["POST"])
+async def provider_notify(request: Request) -> Response:
+    """A provider pushing new data. Answered at once (Suunto wants a 2xx within 2 seconds);
+    kept after the answer has gone. Unsigned or wrongly signed bodies are refused."""
+    l = catalog.listing(request.path_params["name"])
+    connector = catalog.connector(l.name) if l else None
+    if connector is None or not hasattr(connector, "signed") or not hasattr(connector, "notified"):
+        return Response("not found", status_code=404, media_type="text/plain")
+    body = await request.body()
+    if not connector.signed(body, request.headers):
+        log.warning("%s notification with a bad or missing signature", l.name)
+        return Response("bad signature", status_code=401, media_type="text/plain")
+    return Response("ok", media_type="text/plain",
+                    background=BackgroundTask(_take_notification, l.name, connector, body))
+
+
+async def _take_notification(name: str, connector: Any, body: bytes) -> None:
+    try:
+        await anyio.to_thread.run_sync(connector.notified, body)
+    except Exception:  # noqa: BLE001 - the answer has gone; a bad body mustn't take the server down
+        log.exception("keeping a %s notification failed", name)
