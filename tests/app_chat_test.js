@@ -161,6 +161,9 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     await page.click("#tabs a[href='#/chat']");
     await page.waitForTimeout(700);
     check("the box says what Coach is for", (await page.getAttribute("#chat-input", "placeholder")) === "Move a session, add a one-off, or check your data");
+    check("empty, the box shows all of its placeholder (a phone width wraps it to two lines)", await page.$eval("#chat-input", (e) => {
+      const h = e.clientHeight; e.value = e.placeholder; const need = e.scrollHeight; e.value = ""; return need > 50 && h >= need;
+    }));
     await page.fill("#chat-input", "make me a marathon plan for April");
     await page.press("#chat-input", "Enter");
     await page.waitForTimeout(800);

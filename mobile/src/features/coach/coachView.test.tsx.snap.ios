@@ -1194,33 +1194,62 @@ exports[`The Coach on ios, dark one thread: older days collapsed, today with its
         }
       }
     >
-      <TextInput
-        accessibilityLabel="Message the coach"
-        multiline={true}
-        onChangeText={[Function]}
-        onContentSizeChange={[Function]}
-        placeholder="Move a session, add a one-off, or check your data"
-        placeholderTextColor="#9A9892"
-        scrollEnabled={false}
+      <View
         style={
           {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 16,
-            "borderWidth": 1,
-            "color": "#F4F3EE",
             "flex": 1,
-            "fontSize": 15,
-            "height": 48,
-            "paddingBottom": 12,
-            "paddingHorizontal": 14,
-            "paddingTop": 12,
-            "textAlignVertical": "top",
           }
         }
-        testID="composer"
-        value=""
-      />
+      >
+        <Text
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          onLayout={[Function]}
+          pointerEvents="none"
+          style={
+            {
+              "fontSize": 15,
+              "left": 0,
+              "opacity": 0,
+              "paddingBottom": 13,
+              "paddingHorizontal": 15,
+              "paddingTop": 13,
+              "position": "absolute",
+              "right": 0,
+              "top": 0,
+            }
+          }
+          testID="composer-placeholder-measure"
+        >
+          Move a session, add a one-off, or check your data
+        </Text>
+        <TextInput
+          accessibilityLabel="Message the coach"
+          multiline={true}
+          onChangeText={[Function]}
+          onContentSizeChange={[Function]}
+          placeholder="Move a session, add a one-off, or check your data"
+          placeholderTextColor="#9A9892"
+          scrollEnabled={false}
+          style={
+            {
+              "backgroundColor": "#222220",
+              "borderColor": "#3A3936",
+              "borderRadius": 16,
+              "borderWidth": 1,
+              "color": "#F4F3EE",
+              "fontSize": 15,
+              "height": 48,
+              "paddingBottom": 12,
+              "paddingHorizontal": 14,
+              "paddingTop": 12,
+              "textAlignVertical": "top",
+            }
+          }
+          testID="composer"
+          value=""
+        />
+      </View>
       <View
         accessibilityLabel="Send"
         accessibilityRole="button"

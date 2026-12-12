@@ -282,6 +282,23 @@ describe(`The Coach's states on ${os}`, () => {
     await fireEvent.press(screen.getByTestId('coach-send'));
     expect(box().height).toBe(min);
   });
+  it('empty, the box is as tall as its placeholder where it wraps, so its second line is not cut off', async () => {
+    await draw();
+    const box = () => StyleSheet.flatten(screen.getByTestId('composer').props.style);
+    const min = MIN_TOUCH + 4;
+    const measure = screen.getByTestId('composer-placeholder-measure', { includeHiddenElements: true });
+    expect(measure.props.children).toBe(screen.getByTestId('composer').props.placeholder);
+    // One line on a wide phone: the box stays at its minimum.
+    await fireEvent(measure, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 46 } } });
+    expect(box().height).toBe(min);
+    // Two lines on a narrow one: the box grows to show both.
+    await fireEvent(measure, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 240, height: 66 } } });
+    expect(box().height).toBe(66);
+    // Typing measures the text instead.
+    await fireEvent.changeText(screen.getByTestId('composer'), 'Hi');
+    await fireEvent(screen.getByTestId('composer'), 'contentSizeChange', { nativeEvent: { contentSize: { width: 240, height: 44 } } });
+    expect(box().height).toBe(min);
+  });
   it('streaming: the reply so far, what the coach is reading, no links or thumbs yet, Stop (the accent) in place of Send', async () => {
     const { actions } = await draw({ streaming: true, messages: [...THREAD, { id: 'local:0:reply', role: 'assistant', text: 'HRV has been under your range', status: 'streaming', at: NOW, working: 'Checking readiness' }] });
     expect(screen.getByTestId('streaming').props.accessibilityLabel).toBe('Checking readiness');
