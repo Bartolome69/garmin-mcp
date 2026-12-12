@@ -2133,7 +2133,7 @@ async def main() -> int:
             said = (first_send.get("app") or {})
             card = first_send.get("app_card") or {}
             url = card.get("url", "")
-            offered = [e for e in SENT[before:] if e["event"] == "app_link_offered"]
+            offered = [e for e in SENT[before:] if e["event"] == "app_link_offered" and e["properties"].get("reason") != "app_line"]
             # Nov 23: an app card, for the assistant to show as written.
             check("the first workout on the watch brings the app card, its link signed in, on that week with it picked out",
                   card.get("text") == hosted.APP_CARD_TEXT and card.get("button") == "Open the Daash app"
@@ -2146,6 +2146,7 @@ async def main() -> int:
                   [(e["properties"].get("reason"), e["properties"].get("tool")) for e in offered]
                   == [("first_push", "create_workout")], str(offered))
             check("the second push doesn't show it again", "app_card" not in again_send and "app" not in again_send, str(again_send))
+            check("it brings the app's short line instead (Dec 12)", "app_line" in again_send, str(again_send))
             code = url.split("login=")[1].split("&")[0]
             check("the card's link signs in the person it was for", store.take_handoff(code) == sender)
 
@@ -2177,7 +2178,8 @@ async def main() -> int:
             third = push(sender)
             week_later("fp-sender-1115", 30)
             fourth = push(sender)
-            offered = [e["properties"].get("reason") for e in SENT[before:] if e["event"] == "app_link_offered"]
+            offered = [e["properties"].get("reason") for e in SENT[before:]
+                       if e["event"] == "app_link_offered" and e["properties"].get("reason") != "app_line"]
             check("seven days on without opening the app, the card comes once more, as a reminder",
                   (reminded.get("app_card") or {}).get("text") == hosted.APP_CARD_TEXT
                   and (reminded.get("app_card") or {}).get("url", "").endswith("source=reminder&tool=schedule_workout"), str(reminded))
@@ -2218,7 +2220,8 @@ async def main() -> int:
                   (vet_push.get("app_card") or {}).get("url", "").endswith("source=first_push&tool=schedule_workout"), str(vet_push))
             check("someone the old mention offered it to waits for the reminder", "app_card" not in men_push)
             check("each offer counted once with its reason",
-                  [e["properties"].get("reason") for e in SENT[before:] if e["event"] == "app_link_offered"] == ["first_push"])
+                  [e["properties"].get("reason") for e in SENT[before:]
+                   if e["event"] == "app_link_offered" and e["properties"].get("reason") != "app_line"] == ["first_push"])
             failed_push = hosted._after_tool_for(veteran, store.get_user(veteran), False)("schedule_workout",
                                                                                         {"error": "Garmin said no"})
             check("a push that failed brings nothing", "app_card" not in failed_push)
@@ -2227,8 +2230,106 @@ async def main() -> int:
                                                                                  {"workout_id": 7, "scheduled_for": "2026-11-18"})
             check("an account on the official API alone gets no card", "app" not in lone_send and "app_card" not in lone_send,
                   str(lone_send))
+            check("nor the app's line", "app_line" not in lone_send, str(lone_send))
+
+            # Dec 12: after a workout or plan reaches the watch, one short line to
+            # the app at that week, once a day, never beside another app mention.
+            def lined(token: str, tool: str, result: dict, client: str = "Claude", args: dict | None = None) -> tuple[dict, list]:
+                hook_for = hosted._after_tool_for(token, store.get_user(token), False, client)
+                tok = garmin_server.official.use(token)
+                set_args = garmin_server.CALL_ARGS.set(args or {})
+                start = len(SENT)
+                try:
+                    return hook_for(tool, result), SENT[start:]
+                finally:
+                    garmin_server.CALL_ARGS.reset(set_args)
+                    garmin_server.official.reset(tok)
+
+            def called_props(events: list) -> list:
+                return [e["properties"] for e in events if e["event"] == "tool_called"]
+
+            liner = store.save_user("a***@example.com", "{}", email_hash="fp-liner-1212", email="liner1212@example.com")
+            store.claim_news(liner, hosted.NEWS_VERSION)
+            store.claim_tip(liner)
+            store.mark_sent_to_watch("fp-liner-1212", now=int(time.time()) - 86400)
+            store.claim_app_push("fp-liner-1212", lambda since: True)  # their card's been and gone
+            hosted._APP_LINED.clear()
+            first_line, first_events = lined(liner, "schedule_workout", {"workout_id": 9, "scheduled_for": "2026-12-17", "schedule_id": 4})
+            line = first_line.get("app_line", "")
+            check("a workout scheduled brings app_line: the app at that week, with the day picked out, signed in",
+                  line.startswith("Also in your Daash app: https://daash.test/app/#/plan?login=")
+                  and "week=2026-12-14" in line and "focus=2026-12-17" in line
+                  and "source=app_line&tool=schedule_workout" in line, str(first_line))
+            check("with a note to pass it on last, once, as a plain aside",
+                  first_line.get("app_line_note") == hosted.APP_LINE_NOTE and "last line" in hosted.APP_LINE_NOTE
+                  and "once" in hosted.APP_LINE_NOTE, str(first_line))
+            code = line.split("login=")[1].split("&")[0]
+            check("its link signs in the person it was for", store.take_handoff(code) == liner)
+            props = called_props(first_events)
+            check("tool_called says app_line true, and carries no link, code or words",
+                  len(props) == 1 and props[0].get("app_line") is True and "daash.test" not in json.dumps(props)
+                  and code not in json.dumps(props) and "Also in your" not in json.dumps(props), str(props))
+            offered = [e["properties"] for e in first_events if e["event"] == "app_link_offered"]
+            check("app_link_offered counts it with reason app_line, no link",
+                  [o.get("reason") for o in offered] == ["app_line"] and offered[0].get("signed_in") is True
+                  and "daash.test" not in json.dumps(offered), str(offered))
+            check("app_link_shown counts its screen",
+                  [e["properties"].get("screen") for e in first_events if e["event"] == "app_link_shown"] == ["plan"])
+            again_line, again_events = lined(liner, "create_workout", {"workout_id": 10, "scheduled": {"scheduled_for": "2026-12-18"}})
+            check("once a day: the next send that day brings no line", "app_line" not in again_line, str(again_line))
+            check("and its tool_called has no app_line", [p.get("app_line") for p in called_props(again_events)] == [None])
+            hosted._APP_LINED.clear()  # the next UTC day
+            failed_line, failed_events = lined(liner, "schedule_workout", {"error": "Garmin said no"})
+            check("a schedule that failed brings no line, and doesn't use up the day's",
+                  "app_line" not in failed_line and [p.get("app_line") for p in called_props(failed_events)] == [None])
+            partial, _ = lined(liner, "create_plan", {"created": {"sessions_created": 2}, "failed": [{"date": "2026-12-20"}]},
+                               args={"sessions": [{"date": "2026-12-19"}]})
+            check("nor a plan that only partly reached the watch", "app_line" not in partial, str(partial))
+            unsent, _ = lined(liner, "create_workout", {"workout_id": 11, "name": "Easy 5k"})
+            check("a workout made but not put on the watch brings none", "app_line" not in unsent, str(unsent))
+            strength, _ = lined(liner, "create_strength_workout", {"workout_id": 12, "name": "Legs"})
+            check("nor a strength workout made without a date", "app_line" not in strength, str(strength))
+            made, made_events = lined(liner, "create_workout", {"workout_id": 13, "scheduled": {"scheduled_for": "2026-12-19"}})
+            check("the next day's first send brings it again",
+                  "week=2026-12-14" in made.get("app_line", "") and "tool=create_workout" in made.get("app_line", ""), str(made))
+            hosted._APP_LINED.clear()
+            plan_args = {"sessions": [{"date": "2026-12-23", "name": "Tempo"}, {"date": "2026-12-21", "name": "Easy"},
+                                      {"date": "2027-01-04", "name": "Long"}]}
+            store.claim_app_offer(liner, hosted.APP_OFFER_EVERY)  # this week's offer already made
+            plan_line, _ = lined(liner, "create_plan", {"created": {"sessions_created": 3}, "weeks": []}, args=plan_args)
+            pl = plan_line.get("app_line", "")
+            check("a plan put on the watch brings it, at the week of its first session",
+                  "week=2026-12-21" in pl and "focus=2026-12-21" in pl and "tool=create_plan" in pl, str(plan_line))
+            check("and the plan's own app note stops saying not to offer it, so the two don't contradict",
+                  (plan_line.get("app") or {}).get("note") == hosted.APP_NOTE_WITH_LINE, str(plan_line.get("app")))
+
+            # Never beside another mention of the app in the same answer.
+            fresh = store.save_user("f***@example.com", "{}", email_hash="fp-fresh-1212", email="fresh1212@example.com")
+            store.claim_news(fresh, hosted.NEWS_VERSION)
+            store.claim_tip(fresh)
+            hosted._APP_LINED.clear()
+            carded, carded_events = lined(fresh, "schedule_workout", {"workout_id": 14, "scheduled_for": "2026-12-17", "schedule_id": 5})
+            check("the first push brings the app card and no line beside it",
+                  "app_card" in carded and "app_line" not in carded, str(carded))
+            check("and that tool_called has no app_line", [p.get("app_line") for p in called_props(carded_events)] == [None])
+            after_card, _ = lined(fresh, "schedule_workout", {"workout_id": 15, "scheduled_for": "2026-12-18", "schedule_id": 6})
+            check("the card didn't use up the day's line: a later send that day brings it",
+                  "app_line" in after_card and "app_card" not in after_card, str(after_card))
+            hosted._APP_LINED.clear()
+            offered_plan = {"created": {"sessions_created": 2}, "app": {"url": "x", "note": garmin_server.APP_OFFER_NOTE}}
+            check("not when the plan's answer carries the weekly offer",
+                  "app_line" not in hosted._with_app_line("create_plan", offered_plan, store.get_user(fresh), "fp-fresh-1212"))
+            daily = {"scheduled_for": "2026-12-17", "app": {"url": "x", "note": garmin_server.CHAT_LINK_NOTE}}
+            check("nor when it carries the daily link (pwa-v2)",
+                  "app_line" not in hosted._with_app_line("schedule_workout", daily, store.get_user(fresh), "fp-fresh-1212"))
+            check("and neither used up the day's line", "fp-fresh-1212" not in {k[0] for k in hosted._APP_LINED})
         finally:
             os.environ.pop("GARMIN_MCP_BASE_URL", None)
+        # With no signed-in link to make, the line still points to the app.
+        hosted._APP_LINED.clear()
+        plain = hosted._with_app_line("schedule_workout", {"scheduled_for": "2026-12-17"}, store.get_user(newbie), "fp-plain-1212")
+        check("with no signed-in link to make, app_line falls back to the app's address",
+              plain.get("app_line") == "Also in your Daash app: https://daash.run/app", str(plain))
         hosted._FIRST_DAY_SAID.clear()
         check("once something is on the watch, the first-day offer stops",
               "first_day" not in hook("get_activities", {"activities": []}))

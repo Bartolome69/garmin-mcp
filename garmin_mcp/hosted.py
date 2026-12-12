@@ -1454,7 +1454,7 @@ def app_links_in(result: Any) -> list[str]:
         return []
     found = []
     for url in ((result.get("app") or {}).get("url") if isinstance(result.get("app"), dict) else None,
-                result.get("app_url"),
+                result.get("app_url"), result.get("app_line"),
                 *((result.get("daash_app") or {}).get(k) for k in ("open_signed_in", "coach"))):
         screen = re.search(r"/app/#/([a-z]+)", str(url or ""))
         if screen:
@@ -1753,9 +1753,15 @@ def sent_to_watch(user_token: str, user: store.User | None, source: str, session
 
 
 def _sent_day(name: str, result: Any) -> str | None:
-    """The day a watch write put a workout on, where it says (for the app link)."""
+    """The day a watch write put a workout on, where it says (for the app link).
+
+    A plan's is its first session's day, from the sessions it was asked for."""
     if not isinstance(result, dict):
         return None
+    if name == "create_plan":
+        days = sorted(str(s.get("date"))[:10] for s in (server_mod.call_args().get("sessions") or [])
+                      if isinstance(s, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(s.get("date") or "")[:10]))
+        return days[0] if days else None
     day = result.get("scheduled_for") if name == "schedule_workout" else (
         (result.get("scheduled") or {}).get("scheduled_for") if name == "create_workout" else None)
     return day[:10] if isinstance(day, str) and len(day) >= 10 else None
@@ -1837,9 +1843,12 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
     crew_key = crews.member_key(user_token, user.email_hash)
     person = user.email_hash or user_token
 
-    def _report_call(name: str, result: Any, held: bool) -> bool:
+    def _report_call(name: str, result: Any, held: bool, called: dict[str, Any]) -> int:
         """tool_called, once per call (Nov 13): tool_used counts a tool once a day,
-        and twice after a restart, so calls per person couldn't be counted."""
+        and twice after a restart, so calls per person couldn't be counted.
+
+        Its properties go in ``called``; after() sends it once the answer is
+        final (Dec 12), so it can say whether app_line went with it."""
         error = result.get("error") if isinstance(result, dict) else None
         kind = (("unexpected" if isinstance(error, str) and _UNEXPECTED.match(error) else "expected")
                 if error else None)
@@ -1852,7 +1861,7 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
         if seconds is not None:
             telemetry.observe("tool_ms", seconds * 1000)
             _LATENCY.note(seconds * 1000, who=person)
-        analytics.capture("tool_called", person, drop_empty({
+        called.update(drop_empty({
             "tool": name, "ok": not error, "success": not error, "error_kind": kind,
             # Which provider answered (providers/, Nov 27): "garmin" for everyone for now.
             "provider": providers.current_name(),
@@ -1894,13 +1903,31 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
         return len(sends)
 
     def after(name: str, result: Any) -> Any:
+        called: dict[str, Any] = {}
+        answer: Any = None
+        try:
+            answer = _after(name, result, called)
+            # Last, once the answer is final: the app's line, never beside the ask to back Daash.
+            if called.pop("_app_line_due", False) and isinstance(answer, dict) and "support" not in answer:
+                answer = _with_app_line(name, answer, user, person)
+                if answer.get("app_line"):
+                    _app_link_event(name, {"app_line": answer["app_line"]}, person, user)
+            return answer
+        finally:
+            called.pop("_app_line_due", None)
+            if called:
+                # Whether the answer carried the app's line: a flag, never the link or its words.
+                line = isinstance(answer, dict) and bool(answer.get("app_line"))
+                analytics.capture("tool_called", person, {**called, **({"app_line": True} if line else {})})
+
+    def _after(name: str, result: Any, called: dict[str, Any]) -> Any:
         if name == "get_plan" and user_token in _PLAN_CALLS and not _card_refresh():
             _PLAN_CALLS[user_token] = (_PLAN_CALLS[user_token][0], time.monotonic())
         held = (
             not alone and name in WITH_PLAN_HELD and isinstance(result, dict) and "error" not in result
             and _sent_with_plan(user_token, name)
         )
-        sent = _report_call(name, result, held)
+        sent = _report_call(name, result, held, called)
         if held:
             analytics.capture(
                 "tool_held",
@@ -1960,6 +1987,9 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
             result = _with_app_card(name, result, user_token, user, person)
         if (sent or name == "get_progress") and isinstance(result, dict) and "error" not in result:
             result = _with_chat_link(name, result, user, user_token)
+        if (sent and name in APP_LINE_TOOLS and isinstance(result, dict)
+                and not any(result.get(k) for k in _TROUBLE_KEYS)):
+            called["_app_line_due"] = True
         _app_link_event(name, result, person, user)
         if (
             isinstance(result, dict) and "error" not in result
@@ -2091,6 +2121,57 @@ def _with_chat_link(name: str, result: dict, user: store.User, user_token: str) 
         return result
     analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "daily_chat"})
     return {**result, "app": {"url": link, "note": server_mod.CHAT_LINK_NOTE}}
+
+
+# Dec 12: people who connect Daash in Claude or ChatGPT often never find the
+# app. After a workout or plan reaches the watch, one short line points to it,
+# once a day, unless the same answer already brings the app up.
+APP_LINE_TOOLS = ("create_workout", "schedule_workout", "create_strength_workout", "create_plan")
+APP_LINE_FALLBACK = "https://daash.run/app"
+APP_LINE_NOTE = (
+    "Pass app_line on as the last line of your reply, once, as written and as a plain aside: no sales talk, "
+    "and don't bring the app up again in this answer. Its link opens the app signed in (once, within 15 minutes)."
+)
+# The plan's own app note, when the line already brings the app up in the same answer.
+APP_NOTE_WITH_LINE = (
+    "The Daash app: this plan, today's session, the Coach and their crew, on their phone or computer. "
+    "app_line already points to it in this answer: don't mention it again. Give app.url, and no other "
+    "address, if they ask for it later."
+)
+# Who has had today's (UTC) line. In memory: a restart may show it twice in a day.
+_APP_LINED = BoundedDict(20000)
+
+
+def _app_line_due(person: str) -> bool:
+    key = (person, time.strftime("%Y-%m-%d", time.gmtime()))
+    if key in _APP_LINED:
+        return False
+    _APP_LINED[key] = True
+    return True
+
+
+def _with_app_line(name: str, result: dict, user: store.User, person: str) -> dict:
+    """A workout or plan just put on the watch: one line pointing to that week in the app.
+
+    Not when the answer already brings the app up (its card, the weekly offer
+    or the daily link), and at most once a day for each person."""
+    app = result.get("app") if isinstance(result.get("app"), dict) else {}
+    if "app_card" in result or app.get("note") in (server_mod.APP_OFFER_NOTE, server_mod.CHAT_LINK_NOTE):
+        return result
+    if not _app_line_due(person):
+        return result
+    day = _sent_day(name, result)
+    link = server_mod.app_link("plan", "app_line", week=server_mod.monday_of(day) if day else None,
+                               focus=day, tool=name)
+    if not link:
+        base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
+        link = f"{base}/app" if base else APP_LINE_FALLBACK
+    analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "app_line",
+                                                   "signed_in": "login=" in link})
+    out = {**result, "app_line": f"Also in your Daash app: {link}", "app_line_note": APP_LINE_NOTE}
+    if app.get("note") == server_mod.APP_NOTE:
+        out["app"] = {**app, "note": APP_NOTE_WITH_LINE}
+    return out
 
 
 def sweep_sessions(now: float | None = None) -> int:

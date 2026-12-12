@@ -161,7 +161,8 @@ def test_chat_caps() -> None:
           line == support.chat_prompt("watch_send")["say"] and "error" not in first, first)
     check("with what to do with it: once, word for word, never beside a health matter",
           all(w in first["support"]["note"] for w in ("once", "word for word", "injury", "health")), first.get("support"))
-    check("and the answer itself is untouched", {k: v for k, v in first.items() if k != "support"} == SENT_OK)
+    check("and the answer itself is untouched: no app line beside it (Dec 12)",
+          {k: v for k, v in first.items() if k != "support"} == SENT_OK, first)
     shown = events("support_prompt_shown", before)
     check("support_prompt_shown says chat and watch_send, with no text",
           len(shown) == 1 and shown[0].get("surface") == "chat" and shown[0].get("placement") == "watch_send"
