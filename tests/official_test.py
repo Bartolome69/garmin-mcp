@@ -807,6 +807,26 @@ def main() -> int:
     declined = client.get("/official/callback")
     check("declining at Garmin changes nothing", "Not connected" in declined.text)
 
+    # Dec 12: the page after a link sign-in also says Daash has its own app, in the browser's language.
+    real_finish = official.finish
+    official.finish = lambda code, state: None
+    try:
+        android = {"user-agent": "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"}
+        done = client.get("/official/callback?code=c&state=s", headers=android).text
+        done_ko = client.get("/official/callback?code=c&state=s", headers={**android, "accept-language": "ko-KR,ko;q=0.9"}).text
+    finally:
+        official.finish = real_finish
+    check("the connected page offers the Daash app, in a new tab, after the first asks",
+          "Connected to Garmin" in done and "Open your plan in the Daash app" in done
+          and 'href="https://daash.run/app?utm_source=connect&amp;utm_medium=official_page" target=_blank' in done
+          and done.index("class=first-asks") < done.index("class=app-link"), done[-400:])
+    check("with the Android steps on an Android phone, and its taps counted as official_page",
+          "open it in Chrome" in done and "Safari" not in done.split("class=app-link-block")[1]
+          and 'surface: "official_page"' in done)
+    check("in Korean for a Korean browser, with no language switch (its links would replay Garmin's code)",
+          "Daash 앱에서 내 훈련 계획 열기" in done_ko and "Garmin에 연결됐어요" in done_ko and "<html lang=ko>" in done_ko
+          and "class=langs" not in done_ko and "code=c" not in done_ko)
+
     print("\nwhen Garmin says no")
 
     def refusal(code: int, body: bytes):

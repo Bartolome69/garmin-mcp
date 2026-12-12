@@ -1031,6 +1031,44 @@ def _first_prompts_shown(person: str | None, surface: str) -> None:
     analytics.capture("first_prompt_shown", person, {"surface": surface, "prompt_ids": [pid for pid, _ in FIRST_PROMPTS]})
 
 
+# Dec 12: people who connect Daash in Claude or ChatGPT often never find the web app (a tester
+# connected and couldn't find how to sign in at daash.run). The pages right after Garmin's sign-in
+# say it exists, under Allow so it never competes with it, opening in a new tab so Allow still works.
+APP_LINK_SURFACES = ("consent", "official_page")
+APP_LINK_URL = "https://daash.run/app?utm_source=connect&utm_medium={surface}"
+
+
+def _app_link_block(surface: str, system: str = "") -> str:
+    """'Open your plan in the Daash app', and how to add it to the home screen on this device.
+
+    `system` is _device()'s os: an iPhone or iPad gets the Safari steps, Android the Chrome ones,
+    anything else (a computer, an unknown browser) both. Taps are counted as connect_app_clicked
+    with the page and its language only.
+    """
+    ios = T("On iPhone or iPad, open it in Safari, tap Share, then Add to Home Screen.")
+    android = T("On Android, open it in Chrome, tap the menu, then Add to Home screen (or Install app).")
+    steps = [ios] if system == "ios" else [android] if system == "android" else [ios, android]
+    lines = "".join(f"<p class=note style=\"margin:6px 0 0\">{s}</p>" for s in steps)
+    return f"""
+        <div class=app-link-block style="margin:26px 0 0;padding:16px 0 0;border-top:1px solid var(--line)">
+          <p class=note style="margin:0 0 10px">{T("Daash has its own app too, with your plan, today&rsquo;s session and the Coach.")}</p>
+          <a class=app-link href="{html.escape(APP_LINK_URL.format(surface=surface))}" target=_blank rel=noopener
+             style="display:block;padding:11px;border:1px solid var(--line);border-radius:999px;text-align:center;
+             font-weight:600;font-size:0.95rem;text-decoration:none;color:var(--ink);background:var(--surface)"
+             >{T("Open your plan in the Daash app")}</a>
+          {lines}
+        </div>
+        <script>
+        (function () {{
+          var a = document.querySelector(".app-link");
+          if (!a) return;
+          a.addEventListener("click", function () {{
+            try {{ navigator.sendBeacon("/connect/app-link", new URLSearchParams({{surface: "{surface}", lang: document.documentElement.lang}})); }} catch (e) {{}}
+          }});
+        }})();
+        </script>"""
+
+
 WELCOME = (
     "For you, not to repeat: this person has only just connected Daash. Get to "
     "know where they are before anything else. For a question about their "
@@ -3975,6 +4013,22 @@ async def connect_first_prompt(request: Request) -> Response:
     return Response(status_code=204)
 
 
+@mcp.custom_route("/connect/app-link", methods=["POST"])
+async def connect_app_link(request: Request) -> Response:
+    """connect_app_clicked (Dec 12): 'Open your plan in the Daash app' tapped on a page shown just
+    after Garmin's sign-in. Which page and its language, from fixed lists, and the device from the
+    browser (never the browser string); nothing typed, no address. A few a minute per address."""
+    form = await request.form()
+    surface, lang = str(form.get("surface", "")), str(form.get("lang", ""))
+    now = time.time()
+    recent = [t for t in _TAPS_BY_ADDRESS.get(_client_address(request), []) if t > now - 600]
+    if surface in APP_LINK_SURFACES and lang in i18n.LANGS and len(recent) < 30:
+        recent.append(now)
+        _TAPS_BY_ADDRESS[_client_address(request)] = recent
+        analytics.capture("connect_app_clicked", None, _with_source(request, {"surface": surface, "lang": lang}))
+    return Response(status_code=204)
+
+
 @mcp.custom_route("/connect", methods=["GET"])
 async def connect_form(request: Request) -> Response:
     i18n.use(request)  # Korean or English, for this page and the ones it leads to
@@ -4358,7 +4412,7 @@ var a=document.getElementById('ask');if(a)a.className+=' skipped';});})();
 
 def _consent_page(
     consent_token: str, parked: dict[str, Any], *, ask_email: bool = False, garmin: bool = False,
-    email: str = "", email_error: str = "", phone: bool = False,
+    email: str = "", email_error: str = "", phone: bool = False, system: str = "",
 ) -> Response:
     """Ask, by name, before handing a client access to this Garmin session.
 
@@ -4449,6 +4503,7 @@ def _consent_page(
         <p class=note>{T("Access goes back to {host} only.", host=html.escape(host))}</p>
         {phone_note}
         {form}
+        {_app_link_block("consent", system) if garmin and app in ("Claude", "ChatGPT") else ""}
         """
         response = page(T("Connect Daash to {app}?", app=app), body)
         response.headers["X-Frame-Options"] = "DENY"
@@ -4556,7 +4611,7 @@ async def oauth_consent(request: Request) -> Response:
                     return _native_email_page(consent_token, email=email,
                                               email_error="That doesn't look like an email address.")
                 return _consent_page(consent_token, parked, ask_email=True, garmin=True, email=email,
-                                     phone=_device(request).get("device") == "phone",
+                                     phone=_device(request).get("device") == "phone", system=_device(request).get("os", ""),
                                      email_error="That doesn't look like an email address.")
             fingerprint = store.email_fingerprint(email)
             if [t for t in store.tokens_for(fingerprint) if t != subject]:
@@ -4734,7 +4789,7 @@ async def oauth_confirm(request: Request) -> Response:
         if oauth.native_app(parked):
             return _native_email_page(consent_token)
         return _consent_page(consent_token, parked, ask_email=True, garmin=True,
-                             phone=_device(request).get("device") == "phone")
+                             phone=_device(request).get("device") == "phone", system=_device(request).get("os", ""))
     if action == "resend":
         return await _send_code(request, consent_token, email, heard, where, prompt)
     fingerprint = store.email_fingerprint(email)
@@ -5806,7 +5861,7 @@ async def _signup_callback(request: Request, code: str, state: str, flow: str) -
             return _consent_expired()
         return _native_email_page(consent_token)
     return _consent_page(consent_token, parked, garmin=True, phone=_device(request).get("device") == "phone",
-                         ask_email=store.email_for(approval.user_token) is None)
+                         system=_device(request).get("os", ""), ask_email=store.email_for(approval.user_token) is None)
 
 
 @mcp.custom_route("/official/callback", methods=["GET"])
@@ -5829,8 +5884,12 @@ async def official_callback(request: Request) -> Response:
         return page("Not connected", "<div class=err>Garmin couldn't be reached to finish connecting. "
                     "Ask Claude for a new link and try again.</div>")
     _first_prompts_shown(None, "official_page")
-    return page("Connected", "<h1>Connected to Garmin</h1><p>Daash is linked to Garmin's official API. "
-                "You can close this page and go back to your chat.</p>" + _first_prompts_card("official_page"))
+    # The language for the app block only: no switch here, as its links would replay Garmin's one-use code.
+    i18n.follow(request)
+    return page(T("Connected"), f"<h1>{T('Connected to Garmin')}</h1><p>"
+                + T("Daash is linked to Garmin's official API. You can close this page and go back to your chat.")
+                + "</p>" + _first_prompts_card("official_page")
+                + _app_link_block("official_page", _device(request).get("os", "")))
 
 
 @mcp.custom_route("/official/push/{key}", methods=["POST"])
