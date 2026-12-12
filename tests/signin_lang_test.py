@@ -305,6 +305,23 @@ check("no untranslated English sentence in it", not ENGLISH_RUN.findall(text_of(
 check("the answers still post the same values", 'name=decision value=allow' in allow_ko and 'name=heard' in allow_ko
       and 'value="chatgpt"' in allow_ko and 'name=ai_prompt' in allow_ko and 'name=consent value="tok"' in allow_ko)
 
+print("\n== the app link after Garmin's sign-in (Dec 12)")
+garmin_ko = render(hosted._consent_page, "ko", consent_token="tok", parked=parked, garmin=True)
+garmin_en = render(hosted._consent_page, "en", consent_token="tok", parked=parked, garmin=True)
+check("English: the app link and both home-screen steps", "Open your plan in the Daash app" in garmin_en
+      and "tap Share, then Add to Home Screen" in garmin_en and "tap the menu, then Add to Home screen" in garmin_en)
+check("Korean: the same, in Korean", "Daash 앱에서 내 훈련 계획 열기" in garmin_ko and "홈 화면에 추가를 누르세요" in garmin_ko
+      and "Safari로 열고 공유를 누른" in garmin_ko and "Chrome으로 열고 메뉴를 누른" in garmin_ko, text_of(garmin_ko)[-300:])
+# (Only the block: the past-runs upload above it, shown after Garmin's page, is still English.)
+garmin_block_ko = text_of(garmin_ko.split("class=app-link-block", 1)[-1].split(">", 1)[-1])
+check("with no untranslated English sentence in the block", "class=app-link-block" in garmin_ko
+      and not ENGLISH_RUN.findall(garmin_block_ko), ENGLISH_RUN.findall(garmin_block_ko))
+check("and the same link in both", re.findall(r'href="(https://daash.run/app[^"]*)"', garmin_ko)
+      == re.findall(r'href="(https://daash.run/app[^"]*)"', garmin_en) != [])
+block_ko = render(lambda: hosted._app_link_block("official_page", "ios"), "ko")
+check("the block alone, on an iPhone, in Korean: the Safari steps only, nothing in English",
+      "Safari" in block_ko and "Chrome" not in block_ko and not ENGLISH_RUN.findall(text_of(block_ko)), text_of(block_ko))
+
 print("\n== the events say which language the page was in")
 
 

@@ -2326,6 +2326,26 @@ async def main() -> int:
         check("first_prompt_copied carries the ask's id, and an unknown one isn't counted",
               [e["properties"].get("prompt_id") for e in copied] == ["recovery_spin"], str(copied)[:200])
 
+        # connect_app_clicked (Dec 12): the app link tapped after Garmin's sign-in. Known pages and
+        # languages only; anything else sent along is dropped, not passed on.
+        iphone = {"user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Safari/604.1"}
+        with _TC(hosted.build_app()) as tc:
+            before = len(SENT)
+            answers = [tc.post("/connect/app-link", data=d, headers=iphone).status_code for d in (
+                {"surface": "consent", "lang": "ko"},
+                {"surface": "official_page", "lang": "en", "email": "a@b.co", "url": "https://x/?code=1"},
+                {"surface": "somewhere", "lang": "en"},
+                {"surface": "consent", "lang": "fr"},
+                {"surface": "consent"},
+                {})]
+            clicked = [e for e in SENT[before:] if e["event"] == "connect_app_clicked"]
+        check("connect_app_clicked counts a known page in a known language, with the device",
+              [(e["properties"].get("surface"), e["properties"].get("lang"), e["properties"].get("device"))
+               for e in clicked] == [("consent", "ko", "phone"), ("official_page", "en", "phone")], str(clicked)[:300])
+        check("and nothing else: no address, no link, no free text, and an unknown page or language isn't counted",
+              all(not ({"email", "url", "code", "text", "$ai_generation"} & set(e["properties"])) for e in clicked)
+              and all(a == 204 for a in answers) and len(clicked) == 2, str(clicked)[:300])
+
         # Where people sign up from: the country only, looked up on the server.
         from garmin_mcp import geo
         from starlette.requests import Request as _Req
