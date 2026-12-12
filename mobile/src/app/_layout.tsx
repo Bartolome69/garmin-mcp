@@ -22,9 +22,13 @@ import { WatchToast } from '../features/watch/WatchToast';
 import { WatchProvider } from '../features/watch/WatchProvider';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 import { StatusBarScrim } from '../ui/safeArea';
+import { SPLASH_FADE_MS, splashWait } from '../ui/splash';
 import { AppFrame, SessionGate } from '../ui/SessionGate';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.setOptions({ duration: SPLASH_FADE_MS, fade: true });
+// When this launch's JS started: the splash stays up at least SPLASH_MIN_MS from here (ui/splash.ts).
+const launchedAt = Date.now();
 
 const FLAGS_KEY = 'flags';
 const COACH_OFF_KEY = 'coach:off';
@@ -51,7 +55,11 @@ export default function RootLayout() {
   }, []);
 
   const ready = (db !== null || dbFailed) && sampleKnown;
-  useEffect(() => { if (ready) SplashScreen.hideAsync().catch(() => {}); }, [ready]);
+  useEffect(() => {
+    if (!ready) return undefined;
+    const timer = setTimeout(() => { SplashScreen.hideAsync().catch(() => {}); }, splashWait(launchedAt, Date.now()));
+    return () => clearTimeout(timer);
+  }, [ready]);
 
   // Sample data is never kept on the phone (db/DbContext.tsx): its flags and Coach choice aren't either.
   const sample = useSampleData();
