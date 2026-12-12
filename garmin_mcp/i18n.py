@@ -87,6 +87,14 @@ def use(request: Any) -> str:
     return lang
 
 
+def follow(request: Any) -> str:
+    """Choose this request's language for a page with no switch (its links would repeat the request,
+    as on Garmin's callback, whose code works once). Nothing is remembered and no lang is added to events."""
+    lang = pick(request)[0]
+    _lang.set(lang)
+    return lang
+
+
 def current() -> str:
     return _lang.get()
 
@@ -289,4 +297,17 @@ KO: dict[str, str] = {
     "You stay signed in to Garmin either way. Cancelling refuses this app, it does not disconnect you.":
         "어느 쪽을 선택해도 Garmin 로그인 상태는 유지돼요. 취소하면 이 앱의 접근만 거부되며, 연결이 "
         "끊어지지는 않아요.",
+    # ------------------------------------------------------------------ the app, after Garmin's sign-in (Dec 12)
+    "Daash has its own app too, with your plan, today&rsquo;s session and the Coach.":
+        "Daash 앱도 있어요. 훈련 계획, 오늘의 운동, 코치를 한곳에서 볼 수 있어요.",
+    "Open your plan in the Daash app": "Daash 앱에서 내 훈련 계획 열기",
+    "On iPhone or iPad, open it in Safari, tap Share, then Add to Home Screen.":
+        "iPhone이나 iPad에서는 Safari로 열고 공유를 누른 다음 홈 화면에 추가를 누르세요.",
+    "On Android, open it in Chrome, tap the menu, then Add to Home screen (or Install app).":
+        "Android에서는 Chrome으로 열고 메뉴를 누른 다음 홈 화면에 추가(또는 앱 설치)를 누르세요.",
+    # Garmin's callback page after a link sign-in, which now carries the app block.
+    "Connected": "연결됨",
+    "Connected to Garmin": "Garmin에 연결됐어요",
+    "Daash is linked to Garmin's official API. You can close this page and go back to your chat.":
+        "Daash가 Garmin 공식 API에 연결됐어요. 이 페이지를 닫고 채팅으로 돌아가셔도 돼요.",
 }

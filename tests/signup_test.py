@@ -396,6 +396,7 @@ async def main() -> int:
         check("after Garmin's page, the Allow page asks for an email",
               code == 200 and 'name=email' in body and "Your email" in body
               and 'name=heard' in body, body[:300])
+        consent_page_desktop = body
         consent = consent_of(body)
         approved = [p for e, p in reported if e == "garmin_approved"]
         check("the approval is counted, new, with workouts allowed",
@@ -420,6 +421,8 @@ async def main() -> int:
         code, _, headers = await run(lambda: raw_post("/oauth/consent", data, head))
         back = headers.get("location", "")
         check("with an email, Allow goes back to the app", code == 303 and back.startswith(REDIRECT), f"{code} {back[:80]}")
+        check("a desktop or command-line client's Allow page has no Daash app link (Claude and ChatGPT only)",
+              "class=app-link" not in consent_page_desktop)
         from garmin_mcp import official_data
         past = [official_data.connect_activity(a) for a in official_data.activity_rows("g-new-1")]
         check("and the past runs added with it are the account's, every chat's",
@@ -1056,6 +1059,7 @@ async def main() -> int:
               code == 200 and bool(consent6) and "name=email" in body and ">Continue<" in body
               and "Allow access?" not in body and "Connect Daash to" not in body and "Connected to Garmin" in body,
               body[:300])
+        check("and its email step has no app link: it is the app", "class=app-link" not in body)
         code, body, _ = await run(lambda: http("POST", "/oauth/consent", {
             "consent": consent6, "decision": "allow", "email": "not-an-email"}))
         check("a bad address keeps them on the same step", code == 200 and "look like an email" in body
@@ -1099,6 +1103,30 @@ async def main() -> int:
             "grant_type": "refresh_token", "refresh_token": "made-up", "client_id": hosted.oauth.APP_CLIENT_ID}))
         check("a refresh token Daash never issued is invalid_grant", json.loads(body).get("error") == "invalid_grant",
               body[:120])
+
+        # Dec 12: the same sign-in from Claude. After Garmin's page, Allow shows the app link under it,
+        # and Allow still goes straight back to Claude.
+        claude_cb = "https://claude.ai/api/mcp/auth_callback"
+        _, reg, _ = await run(lambda: http("POST", "/register", {
+            "client_name": "Claude", "redirect_uris": [claude_cb],
+            "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"],
+            "token_endpoint_auth_method": "none"}, as_json=True))
+        claude_client = json.loads(reg)["client_id"]
+        cq = urllib.parse.urlencode({"response_type": "code", "client_id": claude_client, "redirect_uri": claude_cb,
+                                     "code_challenge": "x" * 43, "code_challenge_method": "S256", "state": "cs"})
+        _, _, headers = await run(lambda: http("GET", f"/authorize?{cq}"))
+        claude_flow = urllib.parse.parse_qs(urllib.parse.urlparse(headers.get("location", "")).query)["flow"][0]
+        NEXT_GARMIN["id"] = "g-claude-app-link"
+        code, body = await through_garmin(claude_flow)
+        check("from Claude, after Garmin's page, Allow has the app link under it, opening in a new tab",
+              code == 200 and "Connect Daash to Claude?" in body and "Open your plan in the Daash app" in body
+              and 'href="https://daash.run/app?utm_source=connect&amp;utm_medium=consent" target=_blank' in body
+              and body.index("value=allow>") < body.index("class=app-link"))
+        code, _, headers = await run(lambda: http("POST", "/oauth/consent", {
+            "consent": consent_of(body), "decision": "allow", "email": "claude-app-link@example.com"}))
+        back = headers.get("location", "") or headers.get("Location", "")
+        check("and Allow still goes straight back to Claude with a code", code == 303
+              and back.startswith(claude_cb + "?code=") and "state=cs" in back, f"{code} {back[:80]}")
     finally:
         server.should_exit = True
         thread.join(timeout=10)
