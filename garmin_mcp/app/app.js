@@ -3622,7 +3622,7 @@ function openSource() {
   if (new URLSearchParams(location.search).get("source") === "pwa") return "pwa";
   const f = openedFrom || "";
   if (/^push/.test(f)) return "push";
-  if (["chat", "card", "ai_mention", "chat_offer", "first_push", "reminder"].includes(f)) return "chat";
+  if (["chat", "card", "ai_mention", "chat_offer", "first_push", "reminder", "app_line"].includes(f)) return "chat";
   if (f === "weekly_email") return "email";
   return homeScreen() ? "pwa" : "web";
 }
