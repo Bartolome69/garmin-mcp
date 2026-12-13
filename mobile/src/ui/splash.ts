@@ -1,8 +1,11 @@
 // How long the launch splash stays up. The app is ready to draw as soon as its local database
 // opens, which on a recent phone is a few hundred milliseconds after the tap: the splash then only
 // flashes and reads as not there at all. So a cold start keeps it up for at least SPLASH_MIN_MS
-// from when the JS bundle started, then fades it out.
+// from when the JS bundle started, and then until the app is current and Today is filled in
+// (data/launchUpdate.ts, data/launch.ts), but never past SPLASH_MAX_MS: a slow or missing
+// connection shows the phone's last copy instead of holding the splash.
 export const SPLASH_MIN_MS = 1000;
+export const SPLASH_MAX_MS = 3000;
 export const SPLASH_FADE_MS = 300;
 
 // What's left of the minimum, in milliseconds, at `now` for a launch that started at `startedAt`.

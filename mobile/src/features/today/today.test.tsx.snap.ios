@@ -21,7 +21,7 @@ exports[`Today at 200% text on ios stacks the readiness columns and the session'
           "#F4F3EE",
         ]
       }
-      onRefresh={[MockFunction]}
+      onRefresh={[Function]}
       progressViewOffset={0}
       refreshing={false}
       tintColor="#9A9892"

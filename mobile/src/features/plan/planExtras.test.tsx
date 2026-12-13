@@ -64,7 +64,7 @@ async function draw(vm: PlanVM, a: PlanActions) {
   return await render(
     <ThemeProvider>
       <PlanView vm={vm} tab="Week" onTab={jest.fn()} shown={vm.currentWeek} onShown={jest.fn()} pending={null} proposalText={null} brand
-        fresh={null} refreshing={false} width={390} actions={a} />
+        fresh={null} width={390} actions={a} />
     </ThemeProvider>,
   );
 }

@@ -28,7 +28,7 @@ async function draw(vm: TodayVM, { fontScale = 1, a = actions() } = {}) {
     <ThemeProvider>
       <FlagsProvider initial={{ ...DEFAULT_FLAGS, coach_enabled: false }}>
         <TodayView vm={vm} coach={false} brand fontScale={fontScale} fresh={{ stale: false, label: '07:02' }}
-          refreshing={false} error={null} actions={a} />
+          error={null} actions={a} />
       </FlagsProvider>
     </ThemeProvider>,
   );

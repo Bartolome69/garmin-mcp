@@ -30,7 +30,7 @@ async function draw(vm: PlanVM, { tab = 'Week' as PlanTab, brand = true, coach =
   pending = null as Pending | null, proposalText = null as string | null, a = actions(), index = weekIndexOf(vm, vm.currentWeek) } = {}) {
   const utils = await render(
     <ThemeProvider>
-      <PlanView vm={vm} tab={tab} onTab={jest.fn()} shown={vm.weeks[index].start} onShown={jest.fn()} pending={pending} proposalText={proposalText} brand={brand} coach={coach} fresh={{ stale: false, label: '07:02' }} refreshing={false} width={390} actions={a} />
+      <PlanView vm={vm} tab={tab} onTab={jest.fn()} shown={vm.weeks[index].start} onShown={jest.fn()} pending={pending} proposalText={proposalText} brand={brand} coach={coach} fresh={{ stale: false, label: '07:02' }} width={390} actions={a} />
     </ThemeProvider>,
   );
   return { ...utils, a };
@@ -196,7 +196,7 @@ describe(`Plan on ${os}: the controls`, () => {
     const onIndex = jest.fn();
     await render(
       <ThemeProvider>
-        <PlanView vm={PERSONA_PLAN} tab="Week" onTab={jest.fn()} shown={PERSONA_PLAN.weeks[2].start} onShown={onIndex} pending={null} proposalText={null} brand fresh={null} refreshing={false} width={390} actions={actions()} />
+        <PlanView vm={PERSONA_PLAN} tab="Week" onTab={jest.fn()} shown={PERSONA_PLAN.weeks[2].start} onShown={onIndex} pending={null} proposalText={null} brand fresh={null} width={390} actions={actions()} />
       </ThemeProvider>,
     );
     await fireEvent.press(screen.getByTestId('week-next'));

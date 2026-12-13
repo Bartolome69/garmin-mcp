@@ -27,7 +27,7 @@ describe('Today with no plan', () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
     const a = actions();
     await render(wrap(<TodayView vm={noPlanToday} brand fontScale={1} fresh={{ stale: false, label: '07:02' }}
-      refreshing={false} error={null} actions={a} />));
+      error={null} actions={a} />));
     expect(screen.getByTestId('today-no-plan')).toBeTruthy();
     expect(screen.queryByText('Rest day')).toBeNull();
     await fireEvent.press(screen.getByTestId('button-Create a plan'));
@@ -39,7 +39,7 @@ describe('Today with no plan', () => {
 
   it('a rest day stays a rest day when there is a plan (no askPlan)', async () => {
     await render(wrap(<TodayView vm={{ ...noPlanToday, askPlan: null }} brand fontScale={1} fresh={{ stale: false, label: '07:02' }}
-      refreshing={false} error={null} actions={actions()} />));
+      error={null} actions={actions()} />));
     expect(screen.queryByTestId('today-no-plan')).toBeNull();
     expect(screen.getByText('Rest day')).toBeTruthy();
   });

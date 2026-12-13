@@ -26,6 +26,8 @@ export type Resource<T> = {
   data: T | null;
   fetchedAt: number | null;
   refreshing: boolean;
+  /** The first refresh has ended, with an answer or a failure (the cached copy, if any, is drawn before this). */
+  settled?: boolean;
   error: string | null;        // the last refresh failed; data (if any) is the cached copy
   failure: FailureKind | null; // why it failed
   /** With failure 'reconnect': the provider the server named ("Garmin"), so a banner never names one the runner hasn't connected. */
@@ -55,6 +57,7 @@ export function useResource<T>(fetcher: () => Promise<T>, store?: ResourceStore<
   const [state, setState] = useState<{ data: T | null; fetchedAt: number | null; error: string | null; failure: FailureKind | null; provider: string | null }>(
     { data: null, fetchedAt: null, error: null, failure: null, provider: null });
   const [refreshing, setRefreshing] = useState(false);
+  const [settled, setSettled] = useState(false);
   const busy = useRef(false);
   // A refresh asked for while one for another variant was on its way: runs when that one ends.
   const pending = useRef(false);
@@ -97,6 +100,7 @@ export function useResource<T>(fetcher: () => Promise<T>, store?: ResourceStore<
     } finally {
       busy.current = false;
       setRefreshing(false);
+      setSettled(true);
     }
     if (pending.current) {
       pending.current = false;
@@ -128,5 +132,5 @@ export function useResource<T>(fetcher: () => Promise<T>, store?: ResourceStore<
     return () => sub.remove();
   }, [foreground, refresh]);
 
-  return { ...state, refreshing, refresh };
+  return { ...state, refreshing, settled, refresh };
 }
