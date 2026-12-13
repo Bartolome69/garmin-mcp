@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import garmin_cache, tracing
-from .gate import GateError, gate, http_status
+from .gate import GateError, gate, http_status, signins
 
 log = logging.getLogger(__name__)
 
@@ -300,7 +300,11 @@ class GarminSession:
             # token blob when hosted), refreshes when it is close to expiry,
             # falls back to the password, and rewrites the file on success —
             # all of which we would otherwise reimplement.
-            client.login(tokenstore=tokenstore)
+            #
+            # Dec 13: a few at a time (gate.SignInCap), so a restart's burst
+            # of first calls doesn't all sign in to Garmin at once.
+            with signins.slot():
+                client.login(tokenstore=tokenstore)
         except GarminMFARequired:
             raise
         except Exception as exc:

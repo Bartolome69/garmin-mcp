@@ -14,7 +14,11 @@ Daash kept asking after Garmin said slow down. This is that cap:
 - Garmin's rate limit (429) is retried with backoff and jitter, three
   attempts in all, then that person rests for five minutes;
 - past GARMIN_POOL_MAX_QUEUE (50) calls waiting, a new one is turned away at
-  once rather than queued behind them.
+  once rather than queued behind them;
+- at most GARMIN_SIGNIN_CONCURRENCY (4) fresh Garmin sign-ins run at once
+  (Dec 13, see SignInCap below). The rest wait their turn, for at most
+  GARMIN_SIGNIN_WAIT_S (10) seconds, then go ahead anyway: a wait, never an
+  error.
 
 A call that times out keeps running on its thread until garminconnect's own
 request timeout ends it (Python can't stop a thread); the person's slot is
@@ -24,6 +28,7 @@ held until then, so a hang can't pile up behind them.
 from __future__ import annotations
 
 import re
+import contextlib
 import contextvars
 import logging
 import os
@@ -32,7 +37,7 @@ import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from . import telemetry
 
@@ -61,6 +66,18 @@ RATE_ATTEMPTS = 3
 BACKOFF_BASE_S = 1.0
 BACKOFF_MAX_S = 8.0
 COOLDOWN_S = _env_float("GARMIN_RATE_COOLDOWN_S", 300.0)
+
+
+def _env_cap(name: str, default: int) -> int:
+    """Like _env_int, but 0 is allowed: it turns the cap off."""
+    try:
+        return max(0, int(os.environ.get(name, default)))
+    except ValueError:
+        return default
+
+
+SIGNIN_CONCURRENCY = _env_cap("GARMIN_SIGNIN_CONCURRENCY", 4)
+SIGNIN_WAIT_S = _env_float("GARMIN_SIGNIN_WAIT_S", 10.0)
 
 SLOW = "Garmin is slow right now, try again in a minute."
 BUSY = "Daash is very busy right now, try again in a minute."
@@ -289,4 +306,63 @@ class Gate:
         return future
 
 
+class SignInCap:
+    """How many fresh Garmin sign-ins run at once (Dec 13).
+
+    After a restart nobody has a Garmin client in memory, so everyone's first
+    call signs in to Garmin again from their stored token. Many people did
+    that together on 13 Dec, and calls ran 20-48 s for five minutes. A few at
+    a time get through faster than all of them at once.
+
+    slot() waits for one of `limit` places. The wait is bounded: after
+    `wait` seconds the sign-in goes ahead without a place, so the cap can make
+    a sign-in later but never fails one, and can't hold a pool worker for
+    longer than `wait`. Every wait counts as signin_waits (server_heartbeat's
+    signin_waits_1m). A limit of 0 turns the cap off.
+    """
+
+    def __init__(self, limit: int = SIGNIN_CONCURRENCY, wait: float = SIGNIN_WAIT_S,
+                 clock: Callable[[], float] = time.monotonic) -> None:
+        self.limit, self.wait_s = limit, wait
+        self._clock = clock
+        self._cond = threading.Condition()
+        self._active = 0
+
+    def active(self) -> int:
+        with self._cond:
+            return self._active
+
+    @contextlib.contextmanager
+    def slot(self) -> Iterator[bool]:
+        """Yields whether a place was had (False: waited the most, went ahead anyway)."""
+        if self.limit <= 0:
+            yield True
+            return
+        held = False
+        with self._cond:
+            if self._active < self.limit:
+                held = True
+            else:
+                telemetry.count("signin_waits")
+                deadline = self._clock() + self.wait_s
+                while self._active >= self.limit:
+                    remaining = deadline - self._clock()
+                    if remaining <= 0:
+                        break
+                    self._cond.wait(timeout=remaining)
+                held = self._active < self.limit
+            if held:
+                self._active += 1
+        if not held:
+            log.info("Waited %.0f s for a Garmin sign-in place; going ahead anyway", self.wait_s)
+        try:
+            yield held
+        finally:
+            if held:
+                with self._cond:
+                    self._active -= 1
+                    self._cond.notify_all()
+
+
 gate = Gate()
+signins = SignInCap()

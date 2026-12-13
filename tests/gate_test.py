@@ -229,6 +229,156 @@ exc = raised(lambda: s.run(lambda c: time.sleep(1)))
 check("a slow Garmin reaches the tool as a GarminError with the friendly words",
       isinstance(exc, GarminError) and str(exc) == SLOW, repr(exc))
 
+print("\nfresh sign-ins, a few at a time (Dec 13)")
+from garmin_mcp.gate import SIGNIN_CONCURRENCY, SIGNIN_WAIT_S, CALL_TIMEOUT_S, WORKERS, SignInCap  # noqa: E402
+
+check("by default 4 at once, waiting at most 10 s", SIGNIN_CONCURRENCY == 4 and SIGNIN_WAIT_S == 10.0,
+      f"{SIGNIN_CONCURRENCY}, {SIGNIN_WAIT_S}")
+check("the wait fits well inside the call's time limit", SIGNIN_WAIT_S < CALL_TIMEOUT_S / 2)
+check("the 30 s call limit and the 16 workers are unchanged", CALL_TIMEOUT_S == 30.0 and WORKERS == 16)
+
+telemetry.take()
+cap = SignInCap(limit=2, wait=5)
+lock = threading.Lock()
+now_in = [0]
+most_in = [0]
+done: list = []
+
+
+def sign_in() -> None:
+    with cap.slot() as held:
+        with lock:
+            now_in[0] += 1
+            most_in[0] = max(most_in[0], now_in[0])
+        time.sleep(0.1)
+        with lock:
+            now_in[0] -= 1
+    done.append(held)
+
+
+started = time.monotonic()
+crowd = [threading.Thread(target=sign_in) for _ in range(6)]
+for t in crowd:
+    t.start()
+for t in crowd:
+    t.join()
+took = time.monotonic() - started
+check("six at once: never more than two signing in together", most_in[0] == 2, str(most_in[0]))
+check("and every one gets through, with a place, none turned away", done == [True] * 6, str(done))
+check("in turns, not one after another in full", 0.25 < took < 1.5, f"{took:.2f}s")
+check("the four that had to wait are counted", telemetry.peek("signin_waits") == 4, str(telemetry.peek("signin_waits")))
+check("every place is given back", cap.active() == 0)
+
+telemetry.take()
+cap = SignInCap(limit=1, wait=0.2)
+hold = threading.Event()
+
+
+def hold_a_place() -> None:
+    with cap.slot():
+        hold.wait(3)
+
+
+holder = threading.Thread(target=hold_a_place)
+holder.start()
+time.sleep(0.05)
+started = time.monotonic()
+with cap.slot() as held:
+    waited = time.monotonic() - started
+check("when no place frees up, the wait ends at its limit", 0.15 < waited < 0.6, f"{waited:.2f}s")
+check("and the sign-in goes ahead anyway, without a place (a wait, never an error)", held is False)
+check("going ahead takes no place, so none is given back twice", cap.active() == 1, str(cap.active()))
+check("that wait is counted too", telemetry.peek("signin_waits") == 1)
+hold.set()
+holder.join()
+
+cap = SignInCap(limit=1, wait=5)
+exc = None
+try:
+    with cap.slot():
+        raise RuntimeError("Garmin said no")
+except RuntimeError as e:
+    exc = e
+check("a sign-in that fails gives its place back", exc is not None and cap.active() == 0)
+started = time.monotonic()
+with cap.slot() as held:
+    pass
+check("so the next one doesn't wait", held and time.monotonic() - started < 0.1)
+
+telemetry.take()
+off = SignInCap(limit=0, wait=5)
+inside = threading.Barrier(3, timeout=2)
+ok: list = []
+
+
+def off_sign_in() -> None:
+    with off.slot():
+        try:
+            inside.wait()
+            ok.append(True)
+        except threading.BrokenBarrierError:
+            ok.append(False)
+
+
+trio = [threading.Thread(target=off_sign_in) for _ in range(3)]
+for t in trio:
+    t.start()
+for t in trio:
+    t.join()
+check("GARMIN_SIGNIN_CONCURRENCY=0 turns the cap off", ok == [True] * 3 and telemetry.peek("signin_waits") == 0)
+
+print("\nfresh sign-ins through Garmin sessions")
+session_mod.gate = Gate(workers=8, timeout=5)
+session_mod.signins = SignInCap(limit=2, wait=5)
+telemetry.take()
+signing = [0]
+most_signing = [0]
+
+
+class SlowLogin:
+    def __init__(self, **_):
+        self.client = None
+
+    def login(self, tokenstore=None):
+        with lock:
+            signing[0] += 1
+            most_signing[0] = max(most_signing[0], signing[0])
+        time.sleep(0.1)
+        with lock:
+            signing[0] -= 1
+
+    def profile(self):
+        return "hello"
+
+
+real_build = session_mod.build_client
+session_mod.build_client = lambda **kw: SlowLogin(**kw)
+answers: list = []
+people = [GarminSession(tokenstore=f"blob-{i}", owner=f"person-{i}") for i in range(6)]
+
+
+def first_call(s) -> None:
+    try:
+        answers.append(s.run(lambda c: c.profile()))
+    except BaseException as e:  # noqa: BLE001
+        answers.append(e)
+
+
+crowd = [threading.Thread(target=first_call, args=(p,)) for p in people]
+for t in crowd:
+    t.start()
+for t in crowd:
+    t.join()
+check("six people's first calls after a restart all answer", answers == ["hello"] * 6, str(answers))
+check("with at most two signing in to Garmin at once", most_signing[0] == 2, str(most_signing[0]))
+check("the waits are counted for the heartbeat", telemetry.peek("signin_waits") == 4, str(telemetry.peek("signin_waits")))
+most_signing[0] = 0
+telemetry.take()
+for p in people:
+    p.run(lambda c: c.profile())
+check("calls after the sign-in don't touch the cap", most_signing[0] == 0 and telemetry.peek("signin_waits") == 0)
+session_mod.build_client = real_build
+
 print()
 if failures:
     print(f"{len(failures)} check(s) failed: {', '.join(failures)}")
