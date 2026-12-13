@@ -25,21 +25,34 @@ def check(name: str, ok: bool, detail: str = "") -> None:
         failures.append(name)
 
 
-def run(env_extra: dict[str, str], stderr: list[str] | None = None) -> list[str]:
+def run(env_extra: dict[str, str], stderr: list[str] | None = None, restore: str = "ok",
+        exit_codes: list[int] | None = None) -> list[str]:
+    """restore: "ok"; "fail" (the bucket can't be read, nothing written); or
+    "partial" (fails after writing part of the database file)."""
     with tempfile.TemporaryDirectory() as tmp:
         bin_dir = Path(tmp) / "bin"
         bin_dir.mkdir()
         log = Path(tmp) / "calls"
         for name in ("litestream", "python"):
             stub = bin_dir / name
-            stub.write_text(f'#!/bin/sh\necho "{name} $*" >> "{log}"\n')
+            body = f'#!/bin/sh\necho "{name} $*" >> "{log}"\n'
+            if name == "litestream" and restore != "ok":
+                body += 'if [ "$1" = restore ]; then\n'
+                if restore == "partial":
+                    body += '  for last; do :; done; echo half > "$last"\n'
+                body += '  echo "cannot read bucket" >&2; exit 1\nfi\n'
+            stub.write_text(body)
             stub.chmod(0o755)
         env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "LITESTREAM_CONFIG": "/cfg.yml", **env_extra}
-        done = subprocess.run(["sh", str(START)], env=env, check=True, timeout=20, capture_output=True, text=True)
+        if "GARMIN_MCP_DB" in env and env["GARMIN_MCP_DB"].startswith("TMP/"):
+            env["GARMIN_MCP_DB"] = str(Path(tmp) / env["GARMIN_MCP_DB"][4:])
+        done = subprocess.run(["sh", str(START)], env=env, check=exit_codes is None, timeout=20,
+                              capture_output=True, text=True)
+        if exit_codes is not None:
+            exit_codes.append(done.returncode)
         if stderr is not None:
             stderr.append(done.stderr)
         return log.read_text().splitlines() if log.exists() else []
-
 
 print("without backup set up")
 err: list[str] = []
@@ -58,6 +71,19 @@ check("first it restores, but only onto an empty volume and only from a replica 
       str(calls))
 check("then it replicates, with the server as its child",
       len(calls) == 2 and calls[1] == "litestream replicate -config /cfg.yml -exec python -m garmin_mcp.supervise", str(calls))
+
+print("\nwith a bucket set, but it can't be read and the volume is empty")
+err, codes = [], []
+calls = run({"LITESTREAM_BUCKET": "daash-backup", "GARMIN_MCP_DB": "TMP/db.sqlite3"}, err, restore="fail", exit_codes=codes)
+check("the server still starts (no crash loop)", codes == [0] and calls[-1:] == ["python -m garmin_mcp.supervise"], f"{codes} {calls}")
+check("without Litestream replicating, so the empty database never becomes the newest copy",
+      not any(c.startswith("litestream replicate") for c in calls), str(calls))
+check("and the log says RESTORE FAILED loudly", "RESTORE FAILED" in err[0] and "EMPTY" in err[0], err[0])
+err, codes = [], []
+calls = run({"LITESTREAM_BUCKET": "daash-backup", "GARMIN_MCP_DB": "TMP/db.sqlite3"}, err, restore="partial", exit_codes=codes)
+check("a failed restore that left a file behind: refuses to start on it",
+      codes == [1] and not any(c.startswith("python") for c in calls), f"{codes} {calls}")
+check("and says why", "possibly partial" in err[0], err[0])
 
 print("\na Tigris bucket from `fly storage create`")
 calls = run({"BUCKET_NAME": "daash-backup", "AWS_ENDPOINT_URL_S3": "https://fly.storage.tigris.dev",
@@ -127,12 +153,15 @@ check("and backup_lag_s is null", all("backup_lag_s" in b and b["backup_lag_s"] 
 check("the alert fires once over four heartbeats (on the second)", len(alerts) == 1, str([a[0] for a in alerts]))
 check("its subject says backup is OFF", bool(alerts) and "backup is OFF" in alerts[0][0], alerts[0][0] if alerts else "")
 check("the log says BACKUP OFF", "BACKUP OFF" in log_buffer.getvalue())
-hosted.backupwatch.WATCH = backupwatch.BackupWatch()  # a restart: the 6 h is kept in the database
+hosted.backupwatch.WATCH = backupwatch.BackupWatch()  # a restart: the day is kept in the database
 for i in range(3):
     hosted.vitals_once(now=t0 + 3600 + 60 * i)
-check("a restart within 6 hours doesn't send it again", len(alerts) == 1, str(len(alerts)))
-hosted.vitals_once(now=t0 + 6 * 3600 + 120)
-check("6 hours on, it goes again", len(alerts) == 2, str(len(alerts)))
+check("a restart an hour later doesn't send it again", len(alerts) == 1, str(len(alerts)))
+for h in (6, 12, 23):
+    hosted.vitals_once(now=t0 + h * 3600 + 120)
+check("nor 6, 12 or 23 hours on: while off it's at most once a day", len(alerts) == 1, str(len(alerts)))
+hosted.vitals_once(now=t0 + 24 * 3600 + 120)
+check("a day on, it goes again", len(alerts) == 2, str(len(alerts)))
 health = dict(backupwatch.WATCH.last)
 check("server_health gets the same fields", health == {"backup": "off", "backup_lag_s": None}, str(health))
 
@@ -164,6 +193,17 @@ subject, text = backupwatch.alert(clock["t"], st)
 check("its subject says how far behind", "17 minutes behind" in subject, subject)
 st, send = at(19, None)
 check("and not again the next minute", not send)
+st, send = at(18 + 5 * 60, None)
+check("nor 5 hours on", not send and st["backup"] == "behind")
+st, send = at(18 + 6 * 60, None)
+check("behind keeps the 6-hour repeat (not the daily one used while off)", send, str(st))
+notes_before = dict(notes)
+off_watch = backupwatch.BackupWatch(env={}, clock=lambda: clock["t"])
+off_watch.step(get_note=get, set_note=put)
+_, off_send = off_watch.step(get_note=get, set_note=put)
+check("an 'off' email isn't held back by a recent 'behind' one: each state has its own clock",
+      off_send and notes.get(backupwatch.OFF_ALERT_NOTE) and notes.get(backupwatch.ALERT_NOTE) == notes_before.get(backupwatch.ALERT_NOTE),
+      str(notes))
 st, send = at(20, 300)
 check("moving again: back to ok", st == {"backup": "ok", "backup_lag_s": 0} and not send, str(st))
 tigris = {"BUCKET_NAME": "b", "AWS_ENDPOINT_URL_S3": "https://e"}
@@ -178,6 +218,7 @@ hosted.backupwatch.WATCH = backupwatch.BackupWatch(read=lambda: None, clock=lamb
 captured.clear()
 notes.clear()
 store.set_setting(backupwatch.ALERT_NOTE, "0")
+store.set_setting(backupwatch.OFF_ALERT_NOTE, "0")
 for i in range(3):
     hosted.vitals_once(now=t0 + 99_999 + 60 * i)
 hosted.backupwatch.WATCH.started = t0  # long behind, so the email text is made too
@@ -196,6 +237,10 @@ drill = ROOT / "scripts" / "restore_drill.py"
 clean = {k: v for k, v in os.environ.items() if k not in secrets and k not in ("BUCKET_NAME", "AWS_ENDPOINT_URL_S3")}
 done = subprocess.run([sys.executable, str(drill)], env=clean, capture_output=True, text=True, timeout=60)
 check("with no bucket it fails, saying BACKUP OFF", done.returncode == 1 and "BACKUP OFF" in done.stdout, done.stdout)
+done = subprocess.run([sys.executable, str(drill)], env={**clean, "DRILL_SKIP_IF_UNSET": "1"},
+                      capture_output=True, text=True, timeout=60)
+check("the weekly run with no bucket skips: exit 0 with a BACKUP OFF notice",
+      done.returncode == 0 and "::notice" in done.stdout and "BACKUP OFF" in done.stdout, done.stdout)
 with tempfile.TemporaryDirectory() as tmp:
     stub = Path(tmp) / "litestream"
     # A litestream that fails and puts every secret it was given in its error.
@@ -206,6 +251,10 @@ with tempfile.TemporaryDirectory() as tmp:
                           capture_output=True, text=True, timeout=60)
     out = done.stdout + done.stderr
     check("a failed restore fails the drill", done.returncode == 1 and "restore from the bucket failed" in out, out)
+    done = subprocess.run([sys.executable, str(drill)],
+                          env={**clean, **secrets, "DRILL_SKIP_IF_UNSET": "1", "PATH": f"{tmp}:/usr/bin:/bin"},
+                          capture_output=True, text=True, timeout=60)
+    check("with a bucket set, a bad restore fails the weekly run too", done.returncode == 1, done.stdout)
     check("and its error line has every secret value blanked", not any(v in out for v in secrets.values()), out)
 for k in secrets:
     os.environ.pop(k, None)

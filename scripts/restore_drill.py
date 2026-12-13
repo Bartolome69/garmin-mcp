@@ -10,7 +10,8 @@ LITESTREAM_ENDPOINT, LITESTREAM_ACCESS_KEY_ID, LITESTREAM_SECRET_ACCESS_KEY
 (BUCKET_NAME, AWS_ENDPOINT_URL_S3, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY).
 It uses the repository's own litestream.yml, so it proves that file restores.
 
-Fails (exit 1) when no bucket is set, the restore fails, PRAGMA
+Fails (exit 1) when no bucket is set (except with DRILL_SKIP_IF_UNSET=1, which the
+weekly run sets: then a "BACKUP OFF" notice and exit 0), the restore fails, PRAGMA
 integrity_check isn't "ok", users or oauth_tokens can't be counted, or the
 newest change in the bucket is older than DRILL_MAX_AGE_S (default 3600).
 DRILL_EXPECT_USERS / DRILL_EXPECT_OAUTH_TOKENS, when set, must match the
@@ -79,8 +80,15 @@ def newest_change(listing: str) -> datetime | None:
 def main() -> int:
     env = litestream_env(dict(os.environ))
     if not env.get("LITESTREAM_BUCKET"):
-        print("BACKUP OFF: no bucket is set for the drill (GitHub secrets LITESTREAM_BUCKET and its keys; "
-              "docs/RECOVERY.md). Nothing to restore.")
+        message = ("BACKUP OFF: no bucket is set for the drill (GitHub secrets LITESTREAM_BUCKET and its keys; "
+                   "docs/RECOVERY.md). Nothing to restore.")
+        # The weekly run, before the secrets exist: a notice, not a failure
+        # every Monday. A run by hand still fails.
+        if os.environ.get("DRILL_SKIP_IF_UNSET") == "1":
+            print(f"::notice title=Restore drill skipped::{message}")
+            print(message + " Skipped (scheduled run).")
+            return 0
+        print(message)
         return 1
     litestream = shutil.which("litestream")
     if not litestream:

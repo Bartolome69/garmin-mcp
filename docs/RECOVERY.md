@@ -47,7 +47,9 @@ address (`GARMIN_MCP_LOGIN_PROXY`) in the password manager saves a hunt.
 
 Litestream is in the image and does nothing until a bucket is set. Until then
 every heartbeat says `backup: "off"`, the log says `BACKUP OFF` at each start,
-and support gets a "Daash backup is OFF" email every 6 hours. Everything below
+and support gets a "Daash backup is OFF" email once a day. Once a bucket is
+set, a "Daash backup is N minutes behind" email goes if Litestream stops
+copying for over 15 minutes, repeating every 6 hours. Everything below
 is run from your own computer, once. Replace `<bucket-name>` with a name of your
 own (bucket names are global, so make it unlikely to be taken). Never paste a
 key into this file, an issue or a PR: the repository is public.
@@ -135,8 +137,10 @@ gh run watch -R $R "$(gh run list -R $R --workflow restore-drill.yml --limit 1 -
 
 The `offsite` job should print the restored size, `PRAGMA integrity_check: ok`,
 the users and oauth_tokens counts, and the newest change's age in minutes,
-and end with "Restore drill passed". Until these secrets are set it fails
-every Monday with "BACKUP OFF", on purpose.
+and end with "Restore drill passed". Until these secrets are set, the Monday
+run passes with a "BACKUP OFF" notice on the run (Actions shows it as an
+annotation) instead of failing every week; a run by hand fails with "BACKUP
+OFF". Once they're set, a bad or stale restore fails either way.
 
 ## When something goes wrong
 
@@ -158,7 +162,13 @@ below.
 
 **The volume is lost or the database is damaged.** With Litestream set up:
 make an empty volume and swap it in (below); the server restores itself from
-the bucket as it starts. Without it: swap in a volume made from the newest
+the bucket as it starts. If that restore can't read the bucket (bad keys,
+storage down), the log says `RESTORE FAILED` and the server starts on an
+empty database without Litestream, so the good copy in the bucket isn't
+overwritten; `backup_lag_s` climbs and the "behind" email follows. Fix the
+secrets, stop the machine, delete the empty database, and start it again. If
+a failed restore left a file behind, the server refuses to start on it:
+move it aside and restart. Without it: swap in a volume made from the newest
 snapshot.
 
 **The Fly account or app is lost.** Make a new app with a `garmin_data`
@@ -204,7 +214,8 @@ or the bucket, and nothing talks to Garmin.
 - `offsite` (weekly and by hand): on a GitHub runner, restores the newest copy
   from the bucket into a temp dir, runs `PRAGMA integrity_check`, counts users
   and oauth_tokens, and fails if the newest change in the bucket is over an
-  hour old or no bucket is set. Prints counts and ages only; any litestream
+  hour old. With no bucket secret set, a run by hand fails and the weekly run
+  skips with a "BACKUP OFF" notice. Prints counts and ages only; any litestream
   error has bucket, endpoint and key values blanked.
 - `selftest` (each pull request that touches the backup, and by hand): the
   same drill against a throwaway MinIO on the runner with a seeded database of

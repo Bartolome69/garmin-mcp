@@ -5,7 +5,9 @@ name: Restore drill
 # offsite (weekly, and by hand): on this runner, never on the server, restores
 #   the newest copy from the Litestream bucket into a temp dir, runs
 #   PRAGMA integrity_check, counts users and oauth_tokens, and fails if the
-#   newest change in the bucket is over an hour old, or no bucket is set.
+#   newest change in the bucket is over an hour old. With no bucket secret
+#   set, a run by hand fails and the weekly run skips with a "BACKUP OFF"
+#   notice.
 #   Reads the GitHub secrets LITESTREAM_BUCKET, LITESTREAM_ENDPOINT,
 #   LITESTREAM_ACCESS_KEY_ID, LITESTREAM_SECRET_ACCESS_KEY (and optional
 #   LITESTREAM_REGION). Prints counts and ages only.
@@ -60,6 +62,9 @@ jobs:
           LITESTREAM_SECRET_ACCESS_KEY: ${{ secrets.LITESTREAM_SECRET_ACCESS_KEY }}
           LITESTREAM_REGION: ${{ secrets.LITESTREAM_REGION }}
           DRILL_MAX_AGE_S: "3600"
+          # Weekly, before the secrets exist: a "BACKUP OFF" notice, not a red run.
+          # By hand, or once a bucket is set, a bad restore still fails.
+          DRILL_SKIP_IF_UNSET: ${{ github.event_name == 'schedule' && '1' || '0' }}
         run: python3 scripts/restore_drill.py
 
   selftest:

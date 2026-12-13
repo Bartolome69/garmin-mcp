@@ -12,7 +12,7 @@ public.
 The exact commands (Tigris or Cloudflare R2), how to confirm it's replicating,
 and the GitHub secrets for the weekly drill are in
 [RECOVERY.md](RECOVERY.md#setting-up-off-site-backup-litestream). Until it's on,
-`server_heartbeat` says `backup: "off"` and support gets an email every 6 hours.
+`server_heartbeat` says `backup: "off"` and support gets an email once a day.
 
 ## 1. Prove a restore works (read-only, any time)
 

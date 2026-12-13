@@ -37,7 +37,21 @@ fi
 if [ -n "${LITESTREAM_BUCKET:-}" ]; then
   export LITESTREAM_REGION="${LITESTREAM_REGION:-auto}"
   export LITESTREAM_ENDPOINT="${LITESTREAM_ENDPOINT:-}"
-  litestream restore -config "$CONFIG" -if-db-not-exists -if-replica-exists "$GARMIN_MCP_DB"
+  if ! litestream restore -config "$CONFIG" -if-db-not-exists -if-replica-exists "$GARMIN_MCP_DB"; then
+    # Only reachable with no database on the volume (-if-db-not-exists), so
+    # the bucket couldn't be read: unreachable, bad keys. Crash-looping helps
+    # nobody, so start anyway, unless the failed restore left a file behind,
+    # which may be half a database: then stop rather than serve it.
+    if [ -e "$GARMIN_MCP_DB" ]; then
+      echo "RESTORE FAILED and left a possibly partial $GARMIN_MCP_DB: refusing to start on it. Move it aside and restart, or restore by hand (docs/restore.md)." >&2
+      exit 1
+    fi
+    # Without Litestream: replicating a new, empty database would make it the
+    # newest copy in the bucket, and the next restore would pick it over the
+    # good one. backup_lag_s then climbs and the "behind" email goes.
+    echo "RESTORE FAILED: could not read the backup bucket (unreachable or bad keys) and there is no database on the volume. Starting the server on an EMPTY database, WITHOUT off-site backup, so the good copy in the bucket is left alone. Fix the bucket secrets and restart to restore (docs/restore.md)." >&2
+    exec $SERVER
+  fi
   exec litestream replicate -config "$CONFIG" -exec "$SERVER"
 fi
 
