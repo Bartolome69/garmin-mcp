@@ -77,6 +77,12 @@ jobs:
       - name: OAuth
         run: python tests/oauth_test.py
 
+      # Dec 13: with the database locked by another writer for 10 s, /health
+      # still answers in under 500 ms and /mcp requests don't wait it out;
+      # the schema is made once, and access tokens are cached and revoked at once.
+      - name: Event loop under a locked database
+        run: python tests/loop_block_test.py
+
       # Tool calls as traces for PostHog's AI observability: what is sent,
       # what never is, and which calls are chosen.
       - name: Tracing

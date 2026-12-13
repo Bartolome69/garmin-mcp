@@ -46,7 +46,7 @@ LOAD_NOTE_FRESH_S = 30
 HEARTBEAT_EVERY = 60
 # The worker's own memory ceiling: past it the worker stops gracefully and
 # supervise.py starts a fresh one; the web process carries on. Lower than the
-# web process's 1,400 MB: both share the machine's 2 GB.
+# web process's 1,150 MB: both share the machine's 2 GB.
 WORKER_GUARD_MB = int(os.environ.get("GARMIN_MCP_WORKER_GUARD_MB", "700"))
 GUARD_EXIT = 75
 _guard_tripped = threading.Event()
@@ -54,7 +54,7 @@ _guard_tripped = threading.Event()
 _stop = threading.Event()
 _running: set[str] = set()
 _running_lock = threading.Lock()
-_counts = {"done": 0, "failed": 0}
+_counts = {"done": 0, "failed": 0, "push_seconds": 0.0}
 _counts_lock = threading.Lock()
 
 
@@ -101,6 +101,16 @@ def _activities_arrived(payload: Any) -> None:
     hosted.activities_arrived_job(payload["garmin_user_id"], payload.get("activities") or [])
 
 
+def _official_push(payload: Any) -> None:
+    """What Garmin pushed, kept here rather than in the web process (Dec 13).
+
+    FIT files are read in a child process with a time limit per file
+    (official_fit.read), so a huge or hostile file is stopped and skipped.
+    """
+    from . import official
+    official.handle_push(official.open_push(payload) if isinstance(payload, dict) else {})
+
+
 def recurring() -> dict[str, tuple[float, Callable[[Any], Any], float]]:
     """type -> (every, handler, first run after start). Only what this server runs."""
     from . import analytics, backfill, hosted, official, support_mail
@@ -122,7 +132,9 @@ def recurring() -> dict[str, tuple[float, Callable[[Any], Any], float]]:
     return every
 
 
-ONE_OFF: dict[str, Callable[[Any], Any]] = {"activities_arrived": _activities_arrived}
+ONE_OFF: dict[str, Callable[[Any], Any]] = {"activities_arrived": _activities_arrived,
+                                             "official_push": _official_push}
+PUSH_JOB = "official_push"
 
 
 def schedule(every: dict[str, tuple[float, Callable[[Any], Any], float]], now: float | None = None) -> int:
@@ -157,7 +169,13 @@ def run_job(job: jobs.Job, every: dict[str, tuple[float, Callable[[Any], Any], f
             next_in = result.get("next_in", interval)
             payload = result.get("payload")
         jobs.enqueue(job.type, payload, run_at=time.time() + max(0.0, float(next_in)), dedupe=job.type)
-    log.debug("job %s %s in %.1fs", job.type, status, time.monotonic() - started)
+    took = time.monotonic() - started
+    if job.type == PUSH_JOB and status != "queued":
+        jobs.clear_payload(job.id)  # what Garmin sent stays only where it was kept
+    if job.type == PUSH_JOB:
+        with _counts_lock:
+            _counts["push_seconds"] += took
+    log.debug("job %s %s in %.1fs", job.type, status, took)
     return status
 
 
@@ -188,15 +206,18 @@ def heartbeat_once() -> dict[str, Any]:
     """worker_heartbeat: what the last minute did and what's waiting."""
     from . import analytics
     with _counts_lock:
-        done, failed = _counts["done"], _counts["failed"]
+        done, failed, push_seconds = _counts["done"], _counts["failed"], _counts["push_seconds"]
         _counts["done"] = _counts["failed"] = 0
+        _counts["push_seconds"] = 0.0
     from . import hosted
     rss = None
     try:
         rss = hosted.memory_figures().get("rss_mb")
     except Exception:  # noqa: BLE001
         pass
+    # Garmin's pushes waiting, and the seconds spent keeping them this minute: numbers only.
     props = {"jobs_done_1m": done, "jobs_failed_1m": failed, "jobs_queued": jobs.pending(),
+             "push_jobs_queued": jobs.pending(PUSH_JOB), "push_job_seconds": round(push_seconds, 1),
              "rss_mb": rss, "version": hosted.version(), "$process_person_profile": False}
     analytics.capture("worker_heartbeat", "daash-server", props)
     return props
@@ -266,6 +287,7 @@ def main() -> None:
     signal.signal(signal.SIGTERM, lambda *_: _stop.set())
     signal.signal(signal.SIGINT, lambda *_: _stop.set())
 
+    store.init_db(web=False)  # the tables, once (Dec 13); the worker's writes wait up to 30 s for a lock
     back = jobs.requeue_stale()
     if back:
         log.info("worker: %d job(s) a stopped worker left running are queued again", back)
@@ -280,6 +302,12 @@ def main() -> None:
                 store.queue_backfill_for_all_links()
             except Exception:  # noqa: BLE001
                 log.exception("could not queue history for linked accounts")
+
+    from . import official_fit, support_mail
+    official_fit.isolate()  # FIT files are read in a child process, with a time limit
+    if hosted.WEEKLY_EMAIL and support_mail.can_send():
+        # Garmin's pushes are kept here now: a new run's email and phone notice are jobs too.
+        official.on_activities = hosted._enqueue_activities_arrived
 
     every = recurring()
     schedule(every)
@@ -299,6 +327,7 @@ def main() -> None:
             if not started:
                 _stop.wait(POLL_S)
         log.info("worker: stopping; jobs in progress finish first")
+    official_fit.shutdown()
     if _guard_tripped.is_set():
         raise SystemExit(GUARD_EXIT)
 

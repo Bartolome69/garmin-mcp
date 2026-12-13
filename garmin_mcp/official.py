@@ -474,17 +474,67 @@ def _report_deregistered(garmin_user_id: str) -> None:
                            "official_link", link.created_at)
 
 
-def handle_push(body: bytes) -> dict[str, int]:
+# Dec 13: the biggest push Daash takes. Garmin's pushes are summaries and file
+# addresses, not files, so a few hundred KB at most; past this it's not Garmin.
+MAX_PUSH_BYTES = 5 * 1024 * 1024
+PUSH_JOB = "official_push"
+
+
+def queue_push(body: bytes) -> int:
+    """Hand what Garmin pushed to the worker process, as jobs. Returns how many were queued.
+
+    Each activity file is a job of its own, so one slow or hostile file holds up
+    no other, and a retry runs only what failed; everything else in the push is
+    one more job. Run in the web process, off the event loop: it only parses the
+    JSON and writes rows, and the worker does the reading (Dec 13: a FIT file
+    decoded on a web thread slowed every request, as threads share one lock).
+    """
+    from . import jobs
+
+    try:
+        payload = json.loads(body or b"{}")
+    except ValueError:
+        return 0
+    if not isinstance(payload, dict):
+        return 0
+    queued = 0
+    files = payload.pop("activityFiles", None)
+    for item in files if isinstance(files, list) else []:
+        queued += jobs.enqueue(PUSH_JOB, seal_push({"activityFiles": [item]}))
+    rest = {kind: items for kind, items in payload.items() if isinstance(items, list) and items}
+    if rest:
+        queued += jobs.enqueue(PUSH_JOB, seal_push(rest))
+    return queued
+
+
+def seal_push(push: dict) -> dict:
+    """A push as a job's payload: encrypted like everything else kept of Garmin's data."""
+    return {"sealed": store._cipher().encrypt(json.dumps(push).encode()).decode()}
+
+
+def open_push(payload: Any) -> dict:
+    """The push a job carries; empty when it can't be read (a key that changed, say)."""
+    try:
+        push = json.loads(store._cipher().decrypt(payload["sealed"].encode()))
+    except Exception:  # noqa: BLE001 - nothing to keep from an unreadable job
+        return {}
+    return push if isinstance(push, dict) else {}
+
+
+def handle_push(body: bytes | dict) -> dict[str, int]:
     """Keep what Garmin pushed, for accounts linked here. Returns counts per kind.
 
     One push can carry several kinds, each a list under its own key. Data
     for a Garmin account nobody here is linked to is dropped, not kept, and
     what is kept is trimmed first (official_data says what goes).
     """
-    try:
-        payload = json.loads(body or b"{}")
-    except ValueError:
-        return {}
+    if isinstance(body, dict):
+        payload = body
+    else:
+        try:
+            payload = json.loads(body or b"{}")
+        except ValueError:
+            return {}
     kept: dict[str, int] = {}
     if not isinstance(payload, dict):
         return kept
@@ -544,7 +594,8 @@ def _keep_files(items: list) -> int:
         if link is None or not official_fit.available():
             continue
         try:
-            figures = official_fit.summary(fetch_file(link.user_token, item["callbackURL"]))
+            # In the worker, read in a child process with a time limit (official_fit.read).
+            figures = official_fit.read(fetch_file(link.user_token, item["callbackURL"]))
         except OfficialError as exc:
             log.warning("activity file %s not fetched: %s", item.get("activityId"), exc)
             continue

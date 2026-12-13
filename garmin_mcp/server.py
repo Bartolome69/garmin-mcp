@@ -2823,7 +2823,7 @@ async def _activity_details(activity_id: int, together: bool = False) -> dict[st
     ride = cycling.is_ride(type_key)
     try:
         # Per-km pace and lap drift are a run's questions; a ride's are in terrain.
-        inside = None if ride else stream.analyse(recording, laps)
+        inside = None if ride else await gate_mod.gate.cpu(stream.analyse, recording, laps)
     except Exception as exc:  # noqa: BLE001 - an odd recording must not lose the splits
         inside = None
         warnings.append(f"recording could not be analysed ({type(exc).__name__})")
@@ -3050,10 +3050,11 @@ async def _around_the_run(activity_id: int, flat: dict[str, Any], recording: Any
     worn = await optional("shoes", lambda c: c.get_activity_gear(activity_id))
     shoes = [gear.name_of(g) for g in (worn or []) if isinstance(g, Mapping) and gear.is_shoe(g)]
 
-    columns = stream.parse_stream(recording)
+    # Parsing the recording is CPU work: on the pool's threads, never the event loop (Dec 13).
+    columns = await gate_mod.gate.cpu(stream.parse_stream, recording)
     try:
         ride = cycling.is_ride((flat.get("activityType") or {}).get("typeKey"))
-        ground = terrain.analyse(columns, ride=ride) if columns else None
+        ground = await gate_mod.gate.cpu(terrain.analyse, columns, ride=ride) if columns else None
     except Exception as exc:  # noqa: BLE001 - an odd recording must not lose the rest
         ground = None
         warnings.append(f"terrain could not be analysed ({type(exc).__name__})")
@@ -5508,11 +5509,21 @@ def _chunked(fetch: Callable[[Any, str, str], Any], start: date_cls, end: date_c
     return _spans_read(fetch, spans)
 
 
+# Dec 13: one pool for every long range's pieces, kept, rather than a new
+# pool (and threads) per read. Each new thread opened its own SQLite
+# connection for the Garmin cache, used it once, and dropped it.
+SPAN_THREADS = 24
+_SPAN_POOL = ThreadPoolExecutor(max_workers=SPAN_THREADS, thread_name_prefix="garmin-spans")
+
+
 def _spans_read(fetch: Callable[[Any, str, str], Any], spans: list[tuple[str, str]]) -> Callable[[Any], list[Any]]:
     """Read each (from, to) span side by side and put the rows together."""
     def run(c: Any) -> list[Any]:
-        with ThreadPoolExecutor(max_workers=min(READS_AT_ONCE, len(spans) or 1)) as pool:
-            pieces = list(pool.map(tracing.carried(lambda span: fetch(c, *span)), spans))
+        read = tracing.carried(lambda span: fetch(c, *span))
+        pieces: list[Any] = []
+        # At most READS_AT_ONCE of one read's pieces at a time, as before.
+        for at in range(0, len(spans), READS_AT_ONCE):
+            pieces.extend(_SPAN_POOL.map(read, spans[at:at + READS_AT_ONCE]))
         rows: list[Any] = []
         for got in pieces:
             if isinstance(got, dict):

@@ -376,6 +376,12 @@ async def main() -> int:
         flow = urllib.parse.parse_qs(urllib.parse.urlparse(location).query).get("flow", [""])[0]
 
         # -- 3a. each step before the sign-in page is recorded (Nov 26) ----
+        # The step is recorded just after the answer goes, so on a busy machine the
+        # client can have it first: give the server a moment to note it.
+        for _ in range(40):
+            if any(e == "connect_step" and p.get("step") == "authorize" for e, p in reported):
+                break
+            await asyncio.sleep(0.05)
         steps = [p for e, p in reported if e == "connect_step"]
         by_step = {p["step"]: p for p in steps}
         check("the steps before the sign-in page are recorded, with their answers",
@@ -623,6 +629,9 @@ async def main() -> int:
         check("and the earlier pairs are left to expire, in case one is what the app kept",
               all(row(t) is not None for t in lost), str([row(t) for t in lost]))
         store.load_oauth_token(refreshed.get("access_token", ""), "access")
+        # Dec 13: the first use is written by a background thread a few seconds later
+        # (store.flush_token_uses), not on the request path. Written now, to read the row.
+        store.flush_token_uses()
         check("once the app uses its new access token, the old refresh token retires within minutes",
               row(refresh) is not None and row(refresh)[0] <= time.time() + 180 and row(refresh)[1] == "rotated",
               str(row(refresh)))

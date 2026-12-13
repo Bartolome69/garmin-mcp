@@ -26,6 +26,7 @@ import logging
 import os
 import re
 import secrets
+import sqlite3
 import threading
 import time
 import urllib.request
@@ -42,7 +43,7 @@ from starlette.background import BackgroundTask
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
 from . import analytics, clock, backfill, crews, geo, hooks, i18n, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly, welcome
-from . import backupwatch, gate as _gate_mod, memwatch, providers, stackwatch, uptime
+from . import backupwatch, drain, gate as _gate_mod, memwatch, providers, stackwatch, uptime
 from . import heard as heard_mod
 from . import day_ranges, support, tools_v2
 from . import app as app_routes
@@ -4585,7 +4586,7 @@ async def oauth_consent(request: Request) -> Response:
     if held:
         destination_uri = str(held[1]["params"].redirect_uri)
         answered_app = oauth.app_named(oauth.app_for_redirect(destination_uri), held[1].get("client_name"))
-    analytics.capture("consent_answered", store.email_hash_for(subject) if subject else None,
+    analytics.capture("consent_answered", (await store.store_async(store.email_hash_for, subject)) if subject else None,
                       _with_source(request, {
                           "decision": "allow" if allow else "deny",
                           "login_route": "official" if via_garmin else "password",
@@ -4598,13 +4599,13 @@ async def oauth_consent(request: Request) -> Response:
         if staged is None:
             return _consent_expired()
         parked = staged[1]
-        link = store.official_link(subject)
+        link = await store.store_async(store.official_link, subject)
         if link is not None:
             # A bad file never stands between someone and their chat: they
             # can add it later from the link Daash gives them.
             with contextlib.suppress(Exception):
                 import_history(link.garmin_user_id, form.get("history"), str(form.get("units")) == "mi", "signup")
-        if store.email_for(subject) is None:
+        if (await store.store_async(store.email_for, subject)) is None:
             email = str(form.get("email", "")).strip()
             if not _EMAIL_RE.fullmatch(email) or len(email) > 254:
                 if oauth.native_app(parked):
@@ -4614,11 +4615,11 @@ async def oauth_consent(request: Request) -> Response:
                                      phone=_device(request).get("device") == "phone", system=_device(request).get("os", ""),
                                      email_error="That doesn't look like an email address.")
             fingerprint = store.email_fingerprint(email)
-            if [t for t in store.tokens_for(fingerprint) if t != subject]:
+            if [t for t in (await store.store_async(store.tokens_for, fingerprint)) if t != subject]:
                 # The address already has an account: prove it's theirs
                 # before the approval joins it.
                 return await _send_code(request, consent_token, email, heard, where, prompt)
-            store.set_user_email(subject, email, mask_email(email) or "hidden")
+            await store.store_async(store.set_user_email, subject, email, mask_email(email) or "hidden")
             _official_connected(request, subject, parked, returning=False)
         else:
             _official_connected(request, subject, parked, returning=True)
@@ -4633,7 +4634,7 @@ async def oauth_consent(request: Request) -> Response:
         # Answered with the Allow press, if at all: the one word, against the
         # same per-person id the connection got, so the two line up.
         if allow and heard:
-            person = store.email_hash_for(subject) if subject else None
+            person = (await store.store_async(store.email_hash_for, subject)) if subject else None
             analytics.capture("heard_from", person, _with_source(request, _heard_event(heard, where, prompt)))
             _record_heard(person or subject, heard, where, prompt)
         return RedirectResponse(destination, status_code=303)
@@ -4755,9 +4756,9 @@ async def _send_code(request: Request, consent_token: str, email: str, heard: st
     if _too_many_attempts(_client_address(request)):
         return _code_page(sealed, email, error="Too many tries from here. Wait a few minutes, then send a new code.")
     fingerprint = store.email_fingerprint(email)
-    code = store.new_email_code(fingerprint)
+    code = await store.store_async(store.new_email_code, fingerprint)
     if code is None:
-        if store.code_wait(fingerprint) == "day":
+        if (await store.store_async(store.code_wait, fingerprint)) == "day":
             return _code_page(sealed, email, error="That address has had its codes for today. Try again tomorrow, "
                               "or use a different email.")
         return _code_page(sealed, email, note="A code went out under a minute ago. Use that one, or send a new one in a minute.")
@@ -4793,21 +4794,21 @@ async def oauth_confirm(request: Request) -> Response:
     if action == "resend":
         return await _send_code(request, consent_token, email, heard, where, prompt)
     fingerprint = store.email_fingerprint(email)
-    checked = store.check_email_code(fingerprint, str(form.get("code", "")))
+    checked = await store.store_async(store.check_email_code, fingerprint, str(form.get("code", "")))
     if checked == "wrong":
         return _code_page(sealed, email, error="That code isn't right. Check the latest email and try again.")
     if checked != "ok":
         return _code_page(sealed, email, error="That code has expired or had too many tries. Send a new one.")
-    others = [t for t in store.tokens_for(fingerprint) if t != subject]
+    others = [t for t in (await store.store_async(store.tokens_for, fingerprint)) if t != subject]
     if others:
         target = others[-1]
-        store.join_official_account(subject, target)
+        await store.store_async(store.join_official_account, subject, target)
         OAUTH_PROVIDER.restage(consent_token, target)
         _SESSIONS.pop(subject, None)
     else:
         # The account went in the minutes between: this one keeps the address.
         target = subject
-        store.set_user_email(subject, email, mask_email(email) or "hidden")
+        await store.store_async(store.set_user_email, subject, email, mask_email(email) or "hidden")
     _official_connected(request, target, parked, returning=bool(others), joined=bool(others))
     _GARMIN_CONSENTS.pop(consent_token, None)
     destination = OAUTH_PROVIDER.approve(consent_token)
@@ -5001,7 +5002,7 @@ async def email_open(request: Request) -> Response:
     week = week if dated.fullmatch(week) else ""
     day = day if dated.fullmatch(day) else ""
     if week:
-        store.mark_weekly_clicked(fingerprint, week)
+        await store.store_async(store.mark_weekly_clicked, fingerprint, week)
     variant = query.get("var") if query.get("var") in weekly.VARIANTS else "v1"
     analytics.capture("weekly_email_clicked", fingerprint, drop_empty({
         "variant": variant, "link": link, "utm_source": "weekly_email", "week": week or None, "day": day or None,
@@ -5033,7 +5034,7 @@ async def email_ask(request: Request) -> Response:
     device = _device(request).get("device")
     if fingerprint and hmac.compare_digest(signature, store.unsubscribe_signature(fingerprint)):
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", week):
-            store.mark_weekly_clicked(fingerprint, week)
+            await store.store_async(store.mark_weekly_clicked, fingerprint, week)
         analytics.capture("weekly_email_clicked", fingerprint, drop_empty({
             "variant": query.get("var") if query.get("var") in weekly.VARIANTS else "v1",
             "app": None if choose else app, "question": kind,
@@ -5143,7 +5144,7 @@ async def history(request: Request) -> Response:
     form = await request.form() if request.method == "POST" else request.query_params
     garmin_user_id, signature = str(form.get("u", "")), str(form.get("s", ""))
     if not garmin_user_id or not hmac.compare_digest(signature, store.history_signature(garmin_user_id)) \
-            or store.official_link_for_garmin_user(garmin_user_id) is None:
+            or (await store.store_async(store.official_link_for_garmin_user, garmin_user_id)) is None:
         return page("Link not valid", "<div class=err>That link isn't valid any more. Ask Daash in your chat "
                     "for a new one.</div>", 400, noindex=True)
     done = ""
@@ -5214,7 +5215,7 @@ async def unsubscribe(request: Request) -> Response:
             </form>
             """,
         )
-    store.opt_out_of_email(fingerprint)
+    await store.store_async(store.opt_out_of_email, fingerprint)
     analytics.capture("email_unsubscribed", fingerprint, {})
     return page(
         "Unsubscribed",
@@ -5352,27 +5353,27 @@ async def card_opened(request: Request) -> Response:
 async def forget_person(token: str, via: str = "disconnect_page") -> bool:
     """Delete someone's stored session and everything kept for them. True if there was one."""
     _drop_session(token)
-    gone = store.get_user(token)
+    gone = await store.store_async(store.get_user, token)
     # Read before the row goes: afterwards there is nothing left to say which route it was.
-    route = login_route(not store.has_connect(token)) if gone is not None else ""
+    route = login_route(not (await store.store_async(store.has_connect, token))) if gone is not None else ""
     if gone is not None and official.configured():
         # Garmin's official link goes too, told to Garmin as well as deleted here.
         await anyio.to_thread.run_sync(official.disconnect, token)
-    removed = store.delete_user(token)
+    removed = await store.store_async(store.delete_user, token)
     if removed and gone is not None:
         # Disconnect deletes everything, crews included.
         crews.forget(crews.member_key(token, gone.email_hash))
-        store.forget_race_prompts(crews.member_key(token, gone.email_hash))
+        await store.store_async(store.forget_race_prompts, crews.member_key(token, gone.email_hash))
         # And the phones it sent notifications to.
-        store.forget_push(token, gone.email_hash)
+        await store.store_async(store.forget_push, token, gone.email_hash)
         # And their weekly counts of calls and watch sends.
-        store.forget_usage(token, gone.email_hash)
+        await store.store_async(store.forget_usage, token, gone.email_hash)
         # And the in-app chat pilot's messages, if they had it (Nov 27).
-        store.forget_chat(gone.email_hash, token)
+        await store.store_async(store.forget_chat, gone.email_hash, token)
         # And the native app's plan, watch sends and preferences.
-        store.forget_native(gone.email_hash, token)
+        await store.store_async(store.forget_native, gone.email_hash, token)
         # And every sign-in to it: Claude, ChatGPT and the app alike.
-        store.delete_tokens_for_subject(token, reason="disconnected")
+        await store.store_async(store.delete_tokens_for_subject, token, reason="disconnected")
         analytics.disconnected(gone.email_hash or token, via, route, "everything", gone.created_at)
     return removed
 
@@ -5835,7 +5836,7 @@ async def _signup_callback(request: Request, code: str, state: str, flow: str) -
     await anyio.to_thread.run_sync(lambda: signup_guard.finished(_flow_mark(flow), True, OFFICIAL_SIGNUPS_SWITCH))
     if approval.new:
         # Everything is new to someone just connecting.
-        store.claim_news(approval.user_token, NEWS_VERSION)
+        await store.store_async(store.claim_news, approval.user_token, NEWS_VERSION)
     analytics.capture("garmin_approved", None, _with_source(request, {
         "new": approval.new,
         "same_browser": request.cookies.get(FLOW_COOKIE) == _flow_mark(flow),
@@ -5852,7 +5853,7 @@ async def _signup_callback(request: Request, code: str, state: str, flow: str) -
         # Daash's own phone app: nothing to approve. With an email on file it
         # goes straight back to the app; without one, the email step alone,
         # whose Continue then hands back through /oauth/consent.
-        if store.email_for(approval.user_token) is not None:
+        if (await store.store_async(store.email_for, approval.user_token)) is not None:
             _official_connected(request, approval.user_token, parked, returning=True)
             _GARMIN_CONSENTS.pop(consent_token, None)
             destination = OAUTH_PROVIDER.approve(consent_token)
@@ -5861,7 +5862,7 @@ async def _signup_callback(request: Request, code: str, state: str, flow: str) -
             return _consent_expired()
         return _native_email_page(consent_token)
     return _consent_page(consent_token, parked, garmin=True, phone=_device(request).get("device") == "phone",
-                         system=_device(request).get("os", ""), ask_email=store.email_for(approval.user_token) is None)
+                         system=_device(request).get("os", ""), ask_email=(await store.store_async(store.email_for, approval.user_token)) is None)
 
 
 @mcp.custom_route("/official/callback", methods=["GET"])
@@ -5896,16 +5897,41 @@ async def official_callback(request: Request) -> Response:
 async def official_push(request: Request) -> Response:
     if not official.configured() or not hmac.compare_digest(request.path_params["key"], official.push_key()):
         return Response("not found", status_code=404)
-    body = await request.body()
+    body = await _body_up_to(request, official.MAX_PUSH_BYTES)
+    if body is None:
+        return Response("too large", status_code=413, media_type="text/plain")
     # Garmin wants the 200 before any processing, within 30 seconds, so the
-    # data is kept after the answer has gone.
-    return Response("ok", media_type="text/plain",
-                    background=BackgroundTask(anyio.to_thread.run_sync, official.handle_push, body))
+    # data is kept after the answer has gone. With the worker beside this
+    # process (production), the push only becomes jobs here and the worker
+    # reads it, FIT files included (Dec 13: a file decoded on a thread here
+    # slowed every request). Without one, nothing would run the jobs, so it's
+    # read on a thread as before.
+    if separate_worker():
+        later = BackgroundTask(store.store_async, official.queue_push, body)
+    else:
+        later = BackgroundTask(anyio.to_thread.run_sync, official.handle_push, body)
+    return Response("ok", media_type="text/plain", background=later)
+
+
+async def _body_up_to(request: Request, limit: int) -> bytes | None:
+    """The request's body, or None once it's past `limit` bytes (read no further)."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > limit:
+        return None
+    parts, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > limit:
+            return None
+        parts.append(chunk)
+    return b"".join(parts)
 
 
 @mcp.custom_route("/health", methods=["GET"])
 async def health(request: Request) -> Response:
-    return HTMLResponse("ok")
+    # The deployed commit, for the daily "Live is behind main" check (live-behind-main.yml).
+    # main is public, so the commit says nothing that isn't already there.
+    return HTMLResponse("ok", headers={"X-Daash-Version": version(), "Cache-Control": "no-store"})
 
 
 @mcp.custom_route("/health/deep", methods=["GET"])
@@ -6067,12 +6093,12 @@ async def stats(request: Request) -> Response:
     now = time.time()
     if now - _STATS_CACHE["at"] > _STATS_TTL:
         _STATS_CACHE["body"] = json.dumps({
-            "active_30d": store.count_active(30),
+            "active_30d": (await store.store_async(store.count_active, 30)),
             # Everyone connected now plus everyone who has connected since Nov 13
             # and left. PostHog's own count started late and undercounted (418
             # against the server's 423 active in 30 days), so the server's
             # record is the one to trust.
-            "connected_ever": store.count_people_since(0),
+            "connected_ever": (await store.store_async(store.count_people_since, 0)),
         })
         _STATS_CACHE["at"] = now
     return Response(
@@ -6513,6 +6539,28 @@ class AppCompression:
             await self.app(scope, receive, send)
 
 
+# Dec 13: the middleware's store calls run on a worker thread (store.store_async),
+# never on the event loop. If one still finds the database locked after the web
+# process's busy wait (GARMIN_MCP_WEB_BUSY_MS, 5 s), the request is answered 503
+# with Retry-After instead of waiting longer; /health never reaches the store.
+_BUSY_RETRY_AFTER = 5
+
+
+class _StoreBusy(Exception):
+    """The database stayed locked past the web process's busy wait."""
+
+
+async def _db(fn: Any, *args: Any, **kwargs: Any) -> Any:
+    try:
+        # Once, without store's retries on a locked database: here a request waits at most the
+        # busy wait, then is told to try again.
+        return await store.store_async(getattr(fn, "__wrapped__", fn), *args, **kwargs)
+    except sqlite3.OperationalError as exc:
+        if "locked" in str(exc) or "busy" in str(exc):
+            raise _StoreBusy(str(exc)) from exc
+        raise
+
+
 class SessionBinding:
     """Resolves /u/<token>/mcp to a Garmin session for the request's duration.
 
@@ -6524,6 +6572,14 @@ class SessionBinding:
         self.app = app
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        try:
+            await self._call(scope, receive, send)
+        except _StoreBusy:
+            # Raised only before the request reaches the app, so nothing has been sent yet.
+            await Response("Daash is busy for a moment, try again in a few seconds.", status_code=503,
+                           headers={"Retry-After": str(_BUSY_RETRY_AFTER)})(scope, receive, send)
+
+    async def _call(self, scope: Any, receive: Any, send: Any) -> None:
         if scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
@@ -6550,10 +6606,10 @@ class SessionBinding:
         if for_app:
             # The companion app's API: the same bearer tokens as /mcp, from the
             # same sign-in, checked here because no SDK stands in front of it.
-            row = store.load_oauth_token(_bearer(scope), "access") if _bearer(scope) else None
+            row = await _db(store.load_oauth_token, _bearer(scope), "access") if _bearer(scope) else None
             user_token = row["subject"] if row else None
             app = "Daash app"
-            if not user_token or store.get_user(user_token) is None:
+            if not user_token or await _db(store.get_user, user_token) is None:
                 await JSONResponse({"error": "Signed out."}, status_code=401)(scope, receive, send)
                 return
         elif OAUTH_ENABLED:
@@ -6575,7 +6631,7 @@ class SessionBinding:
             if not header.lower().startswith("bearer "):
                 await self.app(scope, receive, send)
                 return
-            row = store.load_oauth_token(header[7:].strip(), "access")
+            row = await _db(store.load_oauth_token, header[7:].strip(), "access")
             user_token = row["subject"] if row else None
             app = oauth.app_for_client(row["client_id"]) if row else None
             if not user_token:
@@ -6589,11 +6645,11 @@ class SessionBinding:
             user_token = match.group("token")
             app = "Connector URL"
 
-        user = store.get_user(user_token)
+        user = await _db(store.get_user, user_token)
         if user is None:
             # The Garmin session behind this token is gone — disconnected, or
             # signed in again. The token outlived what it pointed at.
-            store.delete_tokens_for_subject(user_token, reason="account_gone")
+            await _db(store.delete_tokens_for_subject, user_token, reason="account_gone")
             _SESSIONS.pop(user_token, None)
             if OAUTH_ENABLED:
                 # With its token now gone the SDK answers 401 invalid_token,
@@ -6607,12 +6663,19 @@ class SessionBinding:
         now = time.time()
         if now - _TOUCHED.get(user_token, 0.0) > _TOUCH_EVERY:
             _TOUCHED[user_token] = now
-            if store.touch_user(user_token):
+            try:
+                first = await _db(store.touch_user, user_token)
+            except _StoreBusy:
+                # A write the worker is holding up: bookkeeping, so the request goes on
+                # and the touch is tried again on the next one.
+                _TOUCHED.pop(user_token, None)
+                first = False
+            if first:
                 analytics.capture(
                     "first_tool_call",
                     user.email_hash or user_token,
                     {"account": user.email_masked,
-                     "login_route": login_route(not store.has_connect(user_token)),
+                     "login_route": login_route(not await _db(store.has_connect, user_token)),
                      **({"client": app, "ai_client": app} if app else {}),
                      "hours_since_connect": hours_since_connect(user)},
                 )
@@ -6629,7 +6692,7 @@ class SessionBinding:
 
         token = use_session(session_for(user_token))
         preview_token = preview.use(_preview_for(user))
-        alone = not store.has_connect(user_token)
+        alone = not await _db(store.has_connect, user_token)
         # The chat's hooks pace and count answers for a conversation; the
         # app's screens are not one, so they run without them.
         hook_token = (hooks.use(None, None) if for_app else
@@ -7225,6 +7288,8 @@ def _watchdog_forever(probe: Callable[[], bool] = _probe_health, sleep: Callable
     sleep(WATCHDOG_GRACE)
     misses, reported = 0, 0.0
     while True:
+        if drain.state.draining:
+            return  # stopping on purpose: /health answers 503 now, and that isn't a freeze
         misses, frozen = watchdog_step(probe(), misses)
         if frozen:
             restart(misses, started)
@@ -7249,8 +7314,6 @@ def _watchdog_forever(probe: Callable[[], bool] = _probe_health, sleep: Callable
 
 
 def main() -> None:
-    import uvicorn
-
     logging.basicConfig(level=logging.INFO)
     for handler in logging.getLogger().handlers:
         handler.addFilter(RedactUserTokens())
@@ -7258,6 +7321,10 @@ def main() -> None:
     from . import loadfake
     loadfake.install_if_asked()  # load tests only; refuses in production
 
+    # The tables, once, before anything reads them (Dec 13: _connect() used to make them on every
+    # call). With the worker beside this process, this process's store calls wait at most
+    # GARMIN_MCP_WEB_BUSY_MS (5 s) for a lock the worker holds; the worker keeps 30 s.
+    store.init_db(web=separate_worker())
     note_start()
     with contextlib.suppress(Exception):
         store.welcome_since()  # the welcome series writes to nobody who connected before this deploy
@@ -7280,7 +7347,9 @@ def main() -> None:
     for sig in (signal.SIGTERM, signal.SIGINT):
         with contextlib.suppress(ValueError):  # only from the main thread
             signal.signal(sig, _after_stop)
-    uvicorn.run(
+    # uvicorn behind drain.py: on SIGTERM/SIGINT new requests get 503 while
+    # those in flight finish (up to 20 s), then held writes are flushed.
+    drain.serve(
         build_app(),
         host=os.environ.get("GARMIN_MCP_HOST", "0.0.0.0"),
         port=int(os.environ.get("PORT", "8000")),

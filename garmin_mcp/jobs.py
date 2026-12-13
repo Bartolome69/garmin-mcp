@@ -130,6 +130,11 @@ def finish(job: Job, ok: bool, error: str | None = None, now: float | None = Non
     return status
 
 
+def clear_payload(job_id: int) -> None:
+    """Forget a finished job's payload (a push from Garmin), keeping the row."""
+    _conn().execute("UPDATE jobs SET payload = NULL WHERE id = ?", (job_id,))
+
+
 def requeue_stale() -> int:
     """At start: jobs a stopped worker left running go back in the queue."""
     return _conn().execute(

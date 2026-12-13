@@ -10,14 +10,20 @@ tokens during sign-in and discarded.
 
 from __future__ import annotations
 
+import atexit
+import contextlib
+import functools
 import hashlib
 import hmac
 import json
 import os
 import secrets
 import sqlite3
+import threading
 import time
+import weakref
 from datetime import datetime, timedelta, timezone
+from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any
 from pathlib import Path
@@ -638,44 +644,203 @@ BUSY_WAIT = 30
 # every connection, the cache's and the jobs table's too, now that a web and a
 # worker process share the file. Lower (5,000 ms) would make "database is
 # locked" likelier, not rarer.
+#
+# Dec 13: except in the web process when the worker runs beside it
+# (init_db(web=True)). There a store call that waits 30 s holds a person's
+# request for 30 s, and on 13 Dec three freezes had the event loop itself
+# waiting here. The web process waits GARMIN_MCP_WEB_BUSY_MS (5,000 ms) and
+# then says "try again"; the worker, which does the long writes, keeps 30 s.
+WEB_BUSY_MS = 5000
+_busy_ms = BUSY_WAIT * 1000
+_conn_gen = [0]  # bumped when the busy wait changes, so every thread reopens
+
+# Dec 13: one connection per thread, reused, and the schema made once per
+# process (init_db) instead of on every call. _connect() used to open a new
+# connection and run ~29 CREATE ... IF NOT EXISTS scripts plus every migration
+# each time it was called, which is every store function.
+_local = threading.local()
+# path -> (st_dev, st_ino) of the file whose schema this process has made.
+# Keyed by the file, not just its name, so a database replaced on disk (a
+# restore, or a test starting afresh) gets its tables again.
+_ready: dict[str, tuple[int, int]] = {}
+_ready_lock = threading.Lock()
+# Other modules' tables made alongside ours (crews.py), each fn(conn).
+_schema_hooks: list[Callable[[sqlite3.Connection], None]] = []
 
 
-def _connect() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, timeout=BUSY_WAIT)
+def _file_id(path: str) -> tuple[int, int] | None:
+    try:
+        st = os.stat(path)
+    except FileNotFoundError:
+        return None
+    return (st.st_dev, st.st_ino)
+
+
+class _Counted(sqlite3.Connection):
+    """A connection that counts, per thread, the transactions `with conn:` commits.
+
+    _retry_locked reads the count: a function that already committed part of
+    its work is never run again after "database is locked" (Dec 13).
+    """
+
+    def __exit__(self, kind: Any, value: Any, tb: Any) -> Any:
+        committing = kind is None and self.in_transaction
+        result = super().__exit__(kind, value, tb)
+        if committing:
+            _commits.n = getattr(_commits, "n", 0) + 1
+        return result
+
+
+_commits = threading.local()
+
+
+def _open_db(path: str) -> sqlite3.Connection:
+    conn = sqlite3.connect(path, timeout=_busy_ms / 1000, factory=_Counted)
+    conn.execute(f"PRAGMA busy_timeout={int(_busy_ms)}")
+    # WAL is a property of the file, set once by init_db; NORMAL is safe with
+    # WAL (a power cut can lose the last commits, never corrupt) and skips an
+    # fsync on every commit.
+    conn.execute("PRAGMA synchronous=NORMAL")
+    # A connection now lives as long as its thread (up to ~70 threads in the web
+    # process: anyio's 40, the Garmin pool's 16, the background ones), so its page
+    # cache is capped at 1 MB (SQLite's default is 2 MB): ~70 MB at the very most.
+    # Before, every call opened a connection with an empty cache.
+    conn.execute("PRAGMA cache_size=-1024")
+    return conn
+
+
+def _make_schema(conn: sqlite3.Connection) -> None:
     conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA busy_timeout=30000")
-    conn.executescript(SCHEMA)
-    conn.executescript(OAUTH_SCHEMA)
-    conn.executescript(OFFICIAL_SCHEMA)
-    conn.executescript(FRIENDS_SCHEMA)
-    conn.executescript(NOTICES_SCHEMA)
-    conn.executescript(APP_SCHEMA)
-    conn.executescript(RACE_PROMPT_SCHEMA)
-    conn.executescript(PUSH_SCHEMA)
-    conn.executescript(WATCH_SCHEMA)
-    conn.executescript(APP_PUSH_SCHEMA)
-    conn.executescript(SUPPORT_SCHEMA)
-    conn.executescript(PLAN_CHOICE_SCHEMA)
-    conn.executescript(EMAIL_SENDS_SCHEMA)
-    conn.executescript(USAGE_WEEKS_SCHEMA)
-    conn.executescript(WEEKLY_SKIPS_SCHEMA)
-    conn.executescript(OAUTH_RETIRED_SCHEMA)
-    conn.executescript(CUT_OFF_SCHEMA)
-    conn.executescript(PROVIDER_SCHEMA)
-    conn.executescript(CHAT_SCHEMA)
-    conn.executescript(NATIVE_SCHEMA)
-    conn.executescript(HEARD_SCHEMA)
-    conn.executescript(WELCOME_SCHEMA)
-    conn.executescript(FEEDBACK_SCHEMA)
-    conn.executescript(COACH_NOTES_SCHEMA)
+    for script in (SCHEMA, OAUTH_SCHEMA, OFFICIAL_SCHEMA, FRIENDS_SCHEMA, NOTICES_SCHEMA, APP_SCHEMA,
+                   RACE_PROMPT_SCHEMA, PUSH_SCHEMA, WATCH_SCHEMA, APP_PUSH_SCHEMA, SUPPORT_SCHEMA,
+                   PLAN_CHOICE_SCHEMA, EMAIL_SENDS_SCHEMA, USAGE_WEEKS_SCHEMA, WEEKLY_SKIPS_SCHEMA,
+                   OAUTH_RETIRED_SCHEMA, CUT_OFF_SCHEMA, PROVIDER_SCHEMA, CHAT_SCHEMA, NATIVE_SCHEMA,
+                   HEARD_SCHEMA, WELCOME_SCHEMA, FEEDBACK_SCHEMA, COACH_NOTES_SCHEMA):
+        conn.executescript(script)
     for statement in MIGRATIONS:
         try:
             conn.execute(statement)
         except sqlite3.OperationalError:
             pass  # Already applied.
     conn.executescript(PEOPLE_SCHEMA)
+    for hook in list(_schema_hooks):
+        hook(conn)
+    conn.commit()
+
+
+def init_db(*, web: bool | None = None) -> None:
+    """Make the database's tables, once, before anything else uses it.
+
+    Called at start-up by hosted.main and worker.main; anything else (a test,
+    an admin command) gets it on its first store call. `web=True` is the web
+    process with the worker beside it: its connections wait at most
+    GARMIN_MCP_WEB_BUSY_MS for a lock (see WEB_BUSY_MS above).
+    """
+    global _busy_ms
+    if web is not None:
+        if web:
+            try:
+                _busy_ms = max(100, int(os.environ.get("GARMIN_MCP_WEB_BUSY_MS", WEB_BUSY_MS)))
+            except ValueError:
+                _busy_ms = WEB_BUSY_MS
+        else:
+            _busy_ms = BUSY_WAIT * 1000
+        _conn_gen[0] += 1
+    _ensure_schema(str(DB_PATH), force=True)
+
+
+def _ensure_schema(path: str, force: bool = False) -> tuple[int, int] | None:
+    with _ready_lock:
+        found = _file_id(path)
+        if not force and found is not None and _ready.get(path) == found:
+            return found
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(path, timeout=BUSY_WAIT)
+        try:
+            conn.execute(f"PRAGMA busy_timeout={BUSY_WAIT * 1000}")
+            _make_schema(conn)
+        finally:
+            conn.close()
+        found = _file_id(path)
+        if found is not None:
+            _ready[path] = found
+        return found
+
+
+def add_schema(hook: Callable[[sqlite3.Connection], None]) -> None:
+    """Another module's tables, made with ours by init_db (and now, if already made)."""
+    with _ready_lock:
+        _schema_hooks.append(hook)
+        _ready.clear()
+
+
+def _drop_connections() -> None:
+    """Forget this thread's connections (the next call opens fresh ones)."""
+    held = getattr(_local, "conns", None) or {}
+    for conn, *_ in held.values():
+        try:
+            conn.close()
+        except sqlite3.Error:
+            pass
+    _local.conns = {}
+
+
+def _connect() -> sqlite3.Connection:
+    """This thread's connection to the database, opened on first use.
+
+    Used as `with _connect() as conn:`, which commits (or rolls back) on the
+    way out but does not close: the connection stays for the thread's next
+    call. Never close it, and never change its isolation_level; use
+    open_connection() for a connection of your own.
+    """
+    path = str(DB_PATH)
+    found = _file_id(path)
+    if found is None or _ready.get(path) != found:
+        found = _ensure_schema(path)
+    held = getattr(_local, "conns", None)
+    if held is None:
+        held = _local.conns = {}
+    entry = held.get(path)
+    if entry is not None and entry[1] == found and entry[2] == _conn_gen[0]:
+        return entry[0]
+    if entry is not None:
+        try:
+            entry[0].close()
+        except sqlite3.Error:
+            pass
+    conn = _open_db(path)
+    held[path] = (conn, found, _conn_gen[0])
     return conn
+
+
+@contextlib.contextmanager
+def _durable_connect() -> Any:
+    """`with _connect() as conn:`, with synchronous=FULL for this one transaction.
+
+    synchronous=NORMAL (every other write) can lose the last commits, never
+    corrupt, if the machine itself crashes. For sign-in credentials that would
+    strand someone: a refresh token handed to Claude but never on disk, or a
+    renewed Garmin session lost after Garmin retired the old one. So those
+    writes sync the WAL on commit, as before Dec 13.
+    """
+    conn = _connect()
+    outer = not conn.in_transaction  # inside another write, that one's setting stands
+    if outer:
+        conn.execute("PRAGMA synchronous=FULL")
+    try:
+        with conn:
+            yield conn
+    finally:
+        if outer:
+            conn.execute("PRAGMA synchronous=NORMAL")
+
+
+def open_connection() -> sqlite3.Connection:
+    """A connection of the caller's own, not shared with the thread: close it when done."""
+    path = str(DB_PATH)
+    if _ready.get(path) != _file_id(path):
+        _ensure_schema(path)
+    return _open_db(path)
 
 
 def new_user_token() -> str:
@@ -713,7 +878,7 @@ def save_user(
     encrypted = _cipher().encrypt(token_blob.encode())
     email_enc = _cipher().encrypt(email.strip().encode()) if email and email.strip() else None
     now = int(time.time())
-    with _connect() as conn:
+    with _durable_connect() as conn:
         news_seen = opted_out = tip_seen = crew_offer_seen = weekly_sent = weekly_clicked = None
         kept_lang: tuple[str | None, int | None] = (None, None)
         if email_hash:
@@ -870,7 +1035,7 @@ def tokens_for(email_hash: str) -> list[str]:
 
 def delete_user(user_token: str) -> bool:
     """Forget someone entirely. Their URL stops working immediately."""
-    with _connect() as conn:
+    with _durable_connect() as conn:
         gone = conn.execute(
             "DELETE FROM users WHERE user_token = ?", (user_token,)
         ).rowcount > 0
@@ -905,7 +1070,7 @@ def update_blob(user_token: str, token_blob: str, *, in_use: bool = True) -> Non
     saved but the person is not counted as having used the connector.
     """
     encrypted = _cipher().encrypt(token_blob.encode())
-    with _connect() as conn:
+    with _durable_connect() as conn:
         if in_use:
             conn.execute(
                 "UPDATE users SET token_blob = ?, last_seen_at = ? WHERE user_token = ?",
@@ -1306,7 +1471,7 @@ def token_hash(token: str) -> str:
 
 
 def save_oauth_client(client_id: str, client_json: str) -> None:
-    with _connect() as conn:
+    with _durable_connect() as conn:
         conn.execute(
             "INSERT INTO oauth_clients (client_id, client_json, created_at) "
             "VALUES (?, ?, ?) ON CONFLICT(client_id) DO UPDATE SET "
@@ -1324,7 +1489,7 @@ def load_oauth_client(client_id: str) -> str | None:
 
 
 def save_oauth_code(code: str, code_json: str, expires_at: int) -> None:
-    with _connect() as conn:
+    with _durable_connect() as conn:
         conn.execute(
             "INSERT OR REPLACE INTO oauth_codes (code, code_json, expires_at) "
             "VALUES (?, ?, ?)",
@@ -1336,7 +1501,7 @@ def take_oauth_code(code: str) -> str | None:
     """Read an authorization code and consume it. Single use, by construction."""
     digest = token_hash(code)
     now = int(time.time())
-    with _connect() as conn:
+    with _durable_connect() as conn:
         conn.execute("DELETE FROM oauth_codes WHERE expires_at < ?", (now,))
         row = conn.execute(
             "SELECT code_json FROM oauth_codes WHERE code = ?", (digest,)
@@ -1368,7 +1533,8 @@ def save_oauth_token(
     expires_at: int | None,
     parent_hash: str | None = None,
 ) -> None:
-    with _connect() as conn:
+    _cache_drop(token_hash(token))
+    with _durable_connect() as conn:
         conn.execute(
             "INSERT OR REPLACE INTO oauth_tokens "
             "(token_hash, kind, client_id, subject, scopes, resource, expires_at, created_at, parent_hash) "
@@ -1385,38 +1551,162 @@ def save_oauth_token(
 ROTATION_GRACE = 120
 
 
+# Dec 13: access tokens are read on every /mcp request, twice (the auth
+# middleware, then the SDK's load_access_token), so recently read ones are
+# kept in memory for TOKEN_CACHE_TTL seconds, keyed by the token's hash, never
+# the token. Revoking or deleting a token in this process drops it from the
+# cache at once; a token deleted by the worker process is refused here within
+# TOKEN_CACHE_TTL. Refresh tokens are read once an hour or so, at /token, and
+# their expiry moves when they retire, so they are always read from SQLite.
+TOKEN_CACHE_TTL = 60.0
+TOKEN_CACHE_MAX = 10_000
+_token_cache: "OrderedDict[str, tuple[float, dict]]" = OrderedDict()
+_token_lock = threading.Lock()
+# How many times load_oauth_token has read SQLite, for the tests.
+token_reads = [0]
+# Bumped on every drop, so a read that raced a revoke isn't cached after it.
+_cache_gen = [0]
+
+# A token's first use (used_at, and retiring the refresh token it was minted
+# from) used to be an UPDATE inside load_oauth_token, on the request path: a
+# write, so it waited for any write the worker held. Now the first use is
+# noted here and written by a background thread every USE_FLUSH_EVERY seconds,
+# and before any refresh token is read, so rotation behaves as it did.
+USE_FLUSH_EVERY = 3.0
+_pending_uses: dict[str, tuple[int, str | None]] = {}
+_uses_lock = threading.Lock()
+_flusher: list[threading.Thread] = []
+
+
+def _cache_drop(hashed: str) -> None:
+    with _token_lock:
+        _cache_gen[0] += 1
+        _token_cache.pop(hashed, None)
+
+
+def _cache_drop_subject(subject: str) -> None:
+    with _token_lock:
+        _cache_gen[0] += 1
+        for key in [k for k, (_, row) in _token_cache.items() if row["subject"] == subject]:
+            _token_cache.pop(key, None)
+
+
+def clear_token_cache() -> None:
+    with _token_lock:
+        _cache_gen[0] += 1
+        _token_cache.clear()
+
+
+def _note_use(hashed: str, at: int, parent: str | None) -> None:
+    with _uses_lock:
+        _pending_uses.setdefault(hashed, (at, parent))
+        if not _flusher or not _flusher[0].is_alive():
+            thread = threading.Thread(target=_flush_forever, name="token-uses", daemon=True)
+            _flusher[:] = [thread]
+            thread.start()
+
+
+def _flush_forever() -> None:
+    while True:
+        time.sleep(USE_FLUSH_EVERY)
+        try:
+            flush_token_uses()
+        except Exception:  # noqa: BLE001 - locked for a moment: the uses stay queued
+            pass
+
+
+def flush_token_uses() -> int:
+    """Write the first uses noted since the last flush. Returns how many were new."""
+    with _uses_lock:
+        if not _pending_uses:
+            return 0
+        taking = dict(_pending_uses)
+        _pending_uses.clear()
+    written = 0
+    try:
+        with _durable_connect() as conn:
+            for hashed, (at, parent) in taking.items():
+                first = conn.execute("UPDATE oauth_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL",
+                                     (at, hashed)).rowcount == 1
+                if first:
+                    written += 1
+                    if parent:
+                        _retire_hash(conn, parent, at + ROTATION_GRACE, "rotated")
+    except BaseException:
+        with _uses_lock:
+            for hashed, use in taking.items():
+                _pending_uses.setdefault(hashed, use)
+        raise
+    return written
+
+
+def _flush_at_exit() -> None:
+    try:
+        flush_token_uses()
+    except Exception:  # noqa: BLE001 - stopping anyway; the next use notes it again
+        pass
+
+
+atexit.register(_flush_at_exit)
+
+
 def load_oauth_token(token: str, kind: str) -> dict | None:
     """Return a token's row, or None if unknown or expired.
 
     The first time a token minted by a renewal is used, the app has shown it
     got that renewal's reply, so the refresh token it replaced retires (after
     ROTATION_GRACE). Until then the old one still works: a reply lost to a
-    restart or a dropped connection can't strand the app (Nov 18).
+    restart or a dropped connection can't strand the app (Nov 18). That first
+    use is written shortly after, by flush_token_uses (Dec 13).
     """
     hashed = token_hash(token)
-    with _connect() as conn:
-        row = conn.execute(
-            "SELECT client_id, subject, scopes, resource, expires_at, parent_hash, used_at FROM oauth_tokens "
-            "WHERE token_hash = ? AND kind = ?",
-            (hashed, kind),
-        ).fetchone()
-        if row and row[6] is None and (row[4] is None or row[4] >= time.time()):
-            now = int(time.time())
-            first = conn.execute("UPDATE oauth_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL",
-                                 (now, hashed)).rowcount == 1
-            if first and row[5]:
-                _retire_hash(conn, row[5], now + ROTATION_GRACE, "rotated")
-    if not row:
-        return None
-    client_id, subject, scopes, resource, expires_at = row[:5]
-    if expires_at is not None and expires_at < time.time():
+    now = time.time()
+    found = None
+    gen = _cache_gen[0]
+    if kind == "access":
+        with _token_lock:
+            held = _token_cache.get(hashed)
+            if held is not None and now - held[0] < TOKEN_CACHE_TTL:
+                found = held[1]
+            elif held is not None:
+                _token_cache.pop(hashed, None)
+    else:
+        try:
+            flush_token_uses()  # a refresh token's expiry depends on uses noted so far
+        except sqlite3.OperationalError:
+            pass  # locked: they stay queued, and the token reads as it was
+
+    if found is None:
+        with _connect() as conn:
+            row = conn.execute(
+                "SELECT client_id, subject, scopes, resource, expires_at, parent_hash, used_at FROM oauth_tokens "
+                "WHERE token_hash = ? AND kind = ?",
+                (hashed, kind),
+            ).fetchone()
+        token_reads[0] += 1
+        if not row:
+            return None
+        found = {"client_id": row[0], "subject": row[1], "scopes": row[2], "resource": row[3],
+                 "expires_at": row[4], "parent_hash": row[5], "used": row[6] is not None}
+        if kind == "access" and (row[4] is None or row[4] >= now):
+            with _token_lock:
+                if gen == _cache_gen[0]:
+                    _token_cache[hashed] = (now, found)
+                while len(_token_cache) > TOKEN_CACHE_MAX:
+                    _token_cache.popitem(last=False)
+    expires_at = found["expires_at"]
+    if expires_at is not None and expires_at < now:
+        _cache_drop(hashed)
         delete_oauth_token(token, reason=None)
         return None
+    if not found["used"]:
+        found["used"] = True
+        _note_use(hashed, int(now), found["parent_hash"])
     return {
-        "client_id": client_id,
-        "subject": subject,
-        "scopes": scopes.split() if scopes else [],
-        "resource": resource,
+        "client_id": found["client_id"],
+        "subject": found["subject"],
+        "scopes": found["scopes"].split() if found["scopes"] else [],
+        "resource": found["resource"],
         "expires_at": expires_at,
     }
 
@@ -1507,6 +1797,9 @@ def peek_oauth_token(token: str, kind: str) -> dict | None:
 
     Reads only: load_oauth_token is still what decides whether a token works.
     """
+    if kind == "refresh":
+        with contextlib.suppress(sqlite3.OperationalError):
+            flush_token_uses()
     with _connect() as conn:
         row = conn.execute(
             "SELECT client_id, subject, expires_at, created_at FROM oauth_tokens "
@@ -1527,6 +1820,7 @@ def sweep_expired_oauth() -> int:
     two rows behind for ever.
     """
     now = int(time.time())
+    clear_token_cache()
     with _connect() as conn:
         _remember_retired(conn, "t.expires_at IS NOT NULL AND t.expires_at < ?", (now,), None)
         removed = conn.execute(
@@ -1539,6 +1833,7 @@ def sweep_expired_oauth() -> int:
 
 def _retire_hash(conn: sqlite3.Connection, hashed: str, at: int, reason: str) -> None:
     """Bring a token's expiry forward to `at` (never back), noting why."""
+    _cache_drop(hashed)
     conn.execute(
         "UPDATE oauth_tokens SET expires_at = ?, retired = COALESCE(retired, ?) "
         "WHERE token_hash = ? AND (expires_at IS NULL OR expires_at > ?)",
@@ -1575,7 +1870,8 @@ def retired_token(token: str) -> dict | None:
 
 
 def delete_oauth_token(token: str, reason: str | None = "revoked") -> None:
-    with _connect() as conn:
+    _cache_drop(token_hash(token))
+    with _durable_connect() as conn:
         _remember_retired(conn, "t.token_hash = ?", (token_hash(token),), reason)
         conn.execute("DELETE FROM oauth_tokens WHERE token_hash = ?", (token_hash(token),))
 
@@ -1589,11 +1885,14 @@ def delete_tokens_for_subject(subject: str, reason: str = "revoked") -> int:
     `reason` is kept for each refresh token: disconnected, garmin_lapsed or
     account_gone.
     """
-    with _connect() as conn:
+    _cache_drop_subject(subject)
+    with _durable_connect() as conn:
         _remember_retired(conn, "t.subject = ?", (subject,), reason)
-        return conn.execute(
+        gone = conn.execute(
             "DELETE FROM oauth_tokens WHERE subject = ?", (subject,)
         ).rowcount
+    _cache_drop_subject(subject)  # and anything read again while this ran
+    return gone
 
 
 # The companion app's OAuth client id (oauth.APP_CLIENT_ID is this one).
@@ -1690,25 +1989,31 @@ def save_official_link(user_token: str, garmin_user_id: str, tokens: dict, permi
     A Garmin account can be linked to one person here at a time, so a second
     person linking the same account takes it over.
     """
+    with _durable_connect() as conn:
+        _link_official(conn, user_token, garmin_user_id, tokens, permissions)
+
+
+def _link_official(conn: sqlite3.Connection, user_token: str, garmin_user_id: str, tokens: dict,
+                   permissions: list[str] | None) -> None:
+    """save_official_link's writes, inside the caller's transaction."""
     now = int(time.time())
     encrypted = _cipher().encrypt(json.dumps(tokens).encode())
-    with _connect() as conn:
-        conn.execute(
-            "DELETE FROM official_links WHERE garmin_user_id = ? AND user_token != ?",
-            (garmin_user_id, user_token),
-        )
-        conn.execute(
-            "INSERT INTO official_links (user_token, garmin_user_id, tokens_enc, permissions, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_token) DO UPDATE SET "
-            "garmin_user_id = excluded.garmin_user_id, tokens_enc = excluded.tokens_enc, "
-            "permissions = excluded.permissions, updated_at = excluded.updated_at",
-            (user_token, garmin_user_id, encrypted, json.dumps(permissions), now, now),
-        )
+    conn.execute(
+        "DELETE FROM official_links WHERE garmin_user_id = ? AND user_token != ?",
+        (garmin_user_id, user_token),
+    )
+    conn.execute(
+        "INSERT INTO official_links (user_token, garmin_user_id, tokens_enc, permissions, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_token) DO UPDATE SET "
+        "garmin_user_id = excluded.garmin_user_id, tokens_enc = excluded.tokens_enc, "
+        "permissions = excluded.permissions, updated_at = excluded.updated_at",
+        (user_token, garmin_user_id, encrypted, json.dumps(permissions), now, now),
+    )
 
 
 def update_official_tokens(user_token: str, tokens: dict) -> None:
     encrypted = _cipher().encrypt(json.dumps(tokens).encode())
-    with _connect() as conn:
+    with _durable_connect() as conn:
         conn.execute(
             "UPDATE official_links SET tokens_enc = ?, updated_at = ? WHERE user_token = ?",
             (encrypted, int(time.time()), user_token),
@@ -1831,6 +2136,25 @@ def save_official_summaries(garmin_user_id: str, kind: str, summaries: list[tupl
             rows,
         )
     return len(rows)
+
+
+def save_official_rows(rows: list[tuple[str, str, str, int | None, dict]]) -> int:
+    """save_official_summaries for rows of any account and kind, in one transaction:
+    (garmin user, kind, summary id, start time, summary) each. Encrypted before the
+    transaction starts, so the write lock is held only for the writes."""
+    if not rows:
+        return 0
+    cipher, now = _cipher(), int(time.time())
+    sealed = [(user, kind, summary_id, start, cipher.encrypt(json.dumps(data).encode()), now)
+              for user, kind, summary_id, start, data in rows]
+    with _connect() as conn:
+        conn.executemany(
+            "INSERT INTO official_summaries (garmin_user_id, kind, summary_id, start_time, data_enc, received_at) "
+            "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(garmin_user_id, kind, summary_id) DO UPDATE SET "
+            "start_time = excluded.start_time, data_enc = excluded.data_enc, received_at = excluded.received_at",
+            sealed,
+        )
+    return len(sealed)
 
 
 def official_summary_counts(garmin_user_id: str) -> dict[str, dict]:
@@ -2000,13 +2324,16 @@ def save_official_user(garmin_user_id: str, tokens: dict, permissions: list[str]
     from Garmin's official API. The email comes a step later, on the Allow page.
     """
     user_token = new_user_token()
-    with _connect() as conn:
+    # One transaction (Dec 13): the account, its link and its official-only mark
+    # land together or not at all, so trying again after "database is locked"
+    # can't leave an account without its link.
+    with _durable_connect() as conn:
         conn.execute(
             "INSERT INTO users (user_token, email_masked, token_blob, created_at, route) VALUES (?, ?, ?, ?, 'official')",
             (user_token, NO_EMAIL_YET, _cipher().encrypt(b""), int(time.time())),
         )
-    save_official_link(user_token, garmin_user_id, tokens, permissions)
-    set_official_only(user_token, True)
+        _link_official(conn, user_token, garmin_user_id, tokens, permissions)
+        conn.execute("UPDATE official_links SET official_only = 1 WHERE user_token = ?", (user_token,))
     return user_token
 
 
@@ -2037,7 +2364,7 @@ def join_official_account(source: str, target: str) -> None:
     reads through Garmin Connect keeps doing so: only an account that was
     already on the official route alone stays official-only.
     """
-    with _connect() as conn:
+    with _durable_connect() as conn:
         moving = conn.execute(
             "SELECT garmin_user_id FROM official_links WHERE user_token = ?", (source,)
         ).fetchone()
@@ -2060,6 +2387,7 @@ def join_official_account(source: str, target: str) -> None:
         )
         conn.execute("UPDATE oauth_tokens SET subject = ? WHERE subject = ?", (target, source))
         conn.execute("DELETE FROM users WHERE user_token = ?", (source,))
+    _cache_drop_subject(source)
 
 
 # A code by email, asked for only when an address already belongs to a Daash
@@ -2703,7 +3031,7 @@ def save_provider_connection(user_token: str, provider: str, auth: str, credenti
         raise ValueError(f"unknown auth {auth!r}")
     now = int(time.time())
     blob = _cipher().encrypt(json.dumps(credentials).encode())
-    with _connect() as conn:
+    with _durable_connect() as conn:  # credentials: synced on commit
         conn.execute(
             "INSERT INTO provider_connections (user_token, provider, auth, credentials_enc, external_id, "
             "status, last_error, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'connected', NULL, ?, ?) "
@@ -2746,7 +3074,7 @@ def provider_connections(user_token: str) -> list[ProviderConnection]:
 def update_provider_credentials(user_token: str, provider: str, credentials: dict) -> bool:
     """New tokens after a refresh, keeping everything else."""
     blob = _cipher().encrypt(json.dumps(credentials).encode())
-    with _connect() as conn:
+    with _durable_connect() as conn:  # a refreshed token may be single-use
         return conn.execute("UPDATE provider_connections SET credentials_enc = ?, updated_at = ? "
                             "WHERE user_token = ? AND provider = ?",
                             (blob, int(time.time()), user_token, provider)).rowcount > 0
@@ -3317,3 +3645,108 @@ def forget_native(*people: str | None) -> None:
     with _connect() as conn:
         for table in ("native_plans", "native_watch_ops", "native_prefs"):
             conn.execute(f"DELETE FROM {table} WHERE person IN ({marks})", people_)
+
+
+# Dec 13: store calls from async code get threads of their own, at most
+# STORE_THREADS at once, apart from anyio's default 40. Store calls waiting on
+# a lock the worker holds then can't take every thread that /health/deep,
+# Garmin's push handler and the rest of to_thread need.
+STORE_THREADS = 24
+_limiters: "weakref.WeakKeyDictionary[Any, Any]" = weakref.WeakKeyDictionary()
+
+
+def _store_limiter() -> Any:
+    """This event loop's limiter (a test can run several loops, one after another)."""
+    import asyncio
+
+    import anyio
+
+    loop = asyncio.get_running_loop()
+    limiter = _limiters.get(loop)
+    if limiter is None:
+        limiter = _limiters[loop] = anyio.CapacityLimiter(STORE_THREADS)
+    return limiter
+
+
+async def store_async(fn: Callable[..., Any], /, *args: Any, **kwargs: Any) -> Any:
+    """fn(*args, **kwargs) on a worker thread, for a store call made from async code (Dec 13).
+
+    A store call waits on SQLite: for a lock the worker process holds (up to
+    the busy wait), or on the disk. On the event loop that wait stopped every
+    request, /health included (13 Dec freezes at 10:30, 12:43 and 19:11).
+    """
+    import anyio
+
+    return await anyio.to_thread.run_sync(functools.partial(fn, *args, **kwargs), limiter=_store_limiter())
+
+
+# --------------------------------------------------------------------------
+# Writes that find the database locked (Dec 13)
+# --------------------------------------------------------------------------
+#
+# In the web process a store call waits GARMIN_MCP_WEB_BUSY_MS (5 s) for a
+# lock, not 30 s. A write that still finds the database locked then (the
+# worker in a long write) is tried again, up to LOCKED_TRIES times in all, so
+# a token issued, a Garmin session renewed or a counter bumped isn't lost or
+# turned into a 500 by a worker job that runs a few seconds long. A try that
+# fails rolls its transaction back, so trying again is the same as trying the
+# first time; a function that had already committed part of its work (two
+# transactions, one done) is not tried again. Never on the event loop's own
+# thread: a store call there waits one busy wait at most, then raises. The
+# worker, and the inline mode, wait their 30 s once, as before. The auth
+# middleware calls the function underneath (`fn.__wrapped__`) once, and
+# answers 503 instead.
+LOCKED_TRIES = 3
+_tries = threading.local()
+
+from asyncio import events as asyncio_events  # noqa: E402 - _get_running_loop: is this the event loop's thread?
+
+_log = __import__("logging").getLogger(__name__)
+
+
+def is_locked(exc: BaseException) -> bool:
+    return isinstance(exc, sqlite3.OperationalError) and ("locked" in str(exc) or "busy" in str(exc))
+
+
+def _retry_locked(fn: Callable[..., Any]) -> Callable[..., Any]:
+    @functools.wraps(fn)
+    def tried(*args: Any, **kwargs: Any) -> Any:
+        if (getattr(_tries, "inside", False) or _busy_ms >= BUSY_WAIT * 1000
+                or asyncio_events._get_running_loop() is not None):
+            # An outer call does the retrying; or the worker's 30 s wait, once; or this is
+            # the event loop's own thread, which must not wait more than one busy wait.
+            return fn(*args, **kwargs)
+        _tries.inside = True
+        try:
+            for attempt in range(1, LOCKED_TRIES + 1):
+                committed = getattr(_commits, "n", 0)
+                try:
+                    return fn(*args, **kwargs)
+                except sqlite3.OperationalError as exc:
+                    # Never again once part of the work is committed: running it a second
+                    # time would do that part twice (a second account, say).
+                    if not is_locked(exc) or attempt == LOCKED_TRIES or getattr(_commits, "n", 0) != committed:
+                        raise
+                    _log.warning("store.%s found the database locked (try %d of %d); trying again",
+                                 fn.__name__, attempt, LOCKED_TRIES)
+        finally:
+            _tries.inside = False
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    return tried
+
+
+def _wrap_store_calls() -> None:
+    import inspect
+
+    plain = {"store_async", "init_db", "open_connection", "add_schema", "clear_token_cache", "flush_token_uses",
+             "token_hash", "email_fingerprint", "new_user_token", "unsubscribe_signature", "history_signature",
+             "pair_code_clean", "is_locked"}
+    for name, fn in list(globals().items()):
+        if (name.startswith("_") or name in plain or not inspect.isfunction(fn) or fn.__module__ != __name__
+                or inspect.iscoroutinefunction(fn) or inspect.isgeneratorfunction(fn)):
+            continue
+        globals()[name] = _retry_locked(fn)
+
+
+_wrap_store_calls()

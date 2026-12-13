@@ -167,8 +167,8 @@ async def api_connect(request: Request) -> Response:
         log.exception("connecting %s failed", l.name)
         _track("provider_error", user_token, {"provider": l.name, "error_type": "unreachable", "auth": auth})
         return app_routes._json({"error": f"{l.label} didn't answer. Try again in a moment."}, 502)
-    again = store.provider_connection(user_token, l.name) is not None
-    store.save_provider_connection(user_token, l.name, auth, credentials, external_id)
+    again = await store.store_async(store.provider_connection, user_token, l.name) is not None
+    await store.store_async(store.save_provider_connection, user_token, l.name, auth, credentials, external_id)
     _track("provider_connected", user_token, {"provider": l.name, "auth": auth, "reconnect": again or None})
     return app_routes._json({"provider": card(user_token, l), "message": f"Connected to {l.label}."})
 
@@ -188,7 +188,7 @@ async def api_disconnect(request: Request) -> Response:
         except Exception:  # noqa: BLE001 - Daash forgets it anyway; the provider's side is best effort
             log.warning("revoking %s failed", l.name, exc_info=True)
             _track("provider_error", user_token, {"provider": l.name, "error_type": "revoke_failed"})
-    gone = store.delete_provider_connection(user_token, l.name)
+    gone = await store.store_async(store.delete_provider_connection, user_token, l.name)
     _forget(user_token, l.name)
     if gone:
         _track("provider_disconnected", user_token, {"provider": l.name})
@@ -259,8 +259,8 @@ async def oauth_callback(request: Request) -> Response:
         log.exception("finishing the %s sign-in failed", l.name)
         _track("provider_error", user_token, {"provider": l.name, "error_type": "unreachable", "auth": "oauth"})
         return _back_to_you(f"{l.label} didn't answer. Tap Connect to try again.")
-    again = store.provider_connection(who, l.name) is not None
-    store.save_provider_connection(who, l.name, "oauth", credentials, external_id)
+    again = await store.store_async(store.provider_connection, who, l.name) is not None
+    await store.store_async(store.save_provider_connection, who, l.name, "oauth", credentials, external_id)
     _forget(who, l.name)
     _track("provider_connected", who, {"provider": l.name, "auth": "oauth", "reconnect": again or None})
     response = _back_to_you(f"Connected to {l.label}.")

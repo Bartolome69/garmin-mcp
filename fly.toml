@@ -3,6 +3,21 @@
 app = "garmin-mcp-CHANGE-ME"
 primary_region = "lhr"
 
+# How a stop goes (Dec 13, garmin_mcp/drain.py): on the signal, new requests get
+# 503 while calls in flight finish for up to 20 s, held writes are flushed, then
+# uvicorn closes what's left within 5 s. Fly's default kill_timeout is 5 s, which
+# cut that short; 30 s leaves room before Fly's SIGKILL.
+kill_signal = "SIGTERM"
+kill_timeout = 30
+
+[deploy]
+  # One machine with a volume can't overlap old and new (the volume attaches to one
+  # machine), so every deploy has a gap of about 45 s (HOSTING.md, "Deploys and
+  # restarts"). Fly waits up to wait_timeout for the new machine to pass its health
+  # check before calling the deploy failed.
+  strategy = "rolling"
+  wait_timeout = "5m"
+
 [build]
   dockerfile = "Dockerfile"
 
@@ -17,6 +32,15 @@ primary_region = "lhr"
   auto_stop_machines = false
   auto_start_machines = true
   min_machines_running = 1
+
+  # Fly routes to the machine only while this answers 200. Starting takes about a
+  # minute, hence the grace period; during a drain /health answers 503 on purpose.
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "30s"
 
 [[mounts]]
   source = "garmin_data"

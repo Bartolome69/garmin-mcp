@@ -52,6 +52,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from . import app as app_mod
+from . import gate as gate_mod
 from . import clock, coach_memory, language, plan_builder, race_result, recovery, store, stream, training_plan, units
 from . import run_detail as run_detail_mod
 from . import server as server_mod
@@ -548,7 +549,7 @@ async def _garmin_plan_answer(today: date, remember: bool) -> Any:
 async def _plan(today: date, remember: bool = False) -> Plan:
     person = _person()
     garmin = _without_calendar(await _garmin_plan_answer(today, remember))
-    return Plan(garmin, store.native_plan(person), person, today)
+    return Plan(garmin, (await store.store_async(store.native_plan, person)), person, today)
 
 
 def leading_frame(garmin: Any, person: str, today: date) -> plan_frame.PlanFrame | None:
@@ -2091,7 +2092,7 @@ async def _make(op_id: str, name: str, steps: list, description: str | None, day
     if not isinstance(created, dict) or created.get("error"):
         raise _write_failed(created if isinstance(created, dict) else {})
     schedule_id = None if created.get("schedule_error") else (created.get("scheduled") or {}).get("schedule_id")
-    store.native_op_made(person, op_id, created["workout_id"], schedule_id)
+    await store.store_async(store.native_op_made, person, op_id, created["workout_id"], schedule_id)
     if created.get("schedule_error"):
         raise _write_failed(created)
     return created["workout_id"], schedule_id
@@ -2102,7 +2103,7 @@ async def _schedule(op_id: str, workout_id: Any, day: str, person: str) -> Any:
     scheduled = await server_mod.schedule_workout(workout_id, day)
     if not isinstance(scheduled, dict) or scheduled.get("error"):
         raise _write_failed(scheduled if isinstance(scheduled, dict) else {})
-    store.native_op_made(person, op_id, workout_id, scheduled.get("schedule_id"))
+    await store.store_async(store.native_op_made, person, op_id, workout_id, scheduled.get("schedule_id"))
     return scheduled.get("schedule_id")
 
 
@@ -2149,29 +2150,29 @@ async def watch_op(body: Mapping[str, Any], today: date) -> tuple[dict[str, Any]
     if when < today - timedelta(days=1) and kind != "remove":
         raise Refused("That day has passed.")
     person = _person()
-    recorded = store.native_op(person, op_id)
+    recorded = await store.store_async(store.native_op, person, op_id)
     if recorded and recorded["result"] is not None:
         return dict(recorded["result"]), int(recorded["result"].get("_status", 200))
-    if not store.claim_native_op(person, op_id, kind, sid, day):
+    if not (await store.store_async(store.claim_native_op, person, op_id, kind, sid, day)):
         # Another request is sending it now: the queue tries the same id again shortly.
         return {"error": "Still sending. Daash will check again shortly.", "watch_failed": True}, 503
-    row = store.native_op(person, op_id) or {}
+    row = (await store.store_async(store.native_op, person, op_id)) or {}
     made = {"workout_id": row.get("workout_id"), "schedule_id": row.get("schedule_id")}
     try:
         result, workout_id, schedule_id = await _carry_out(person, op_id, kind, sid, when.isoformat(), workout,
                                                            made, today)
     except GarminFailed as exc:
-        store.release_native_op(person, op_id)
+        await store.store_async(store.release_native_op, person, op_id)
         log.info("watch op failed, retryable (%s)", str(exc)[:120])
         return {"error": "Garmin didn't take it just now. Daash will try again.", "watch_failed": True}, 502
     except Reconnect:
-        store.release_native_op(person, op_id)
+        await store.store_async(store.release_native_op, person, op_id)
         raise
     except Refused as exc:
         answer = {"refused": str(exc)} if exc.status == 200 else {"error": str(exc), "_status": exc.status}
-        store.finish_native_op(person, op_id, answer, accepted=False)
+        await store.store_async(store.finish_native_op, person, op_id, answer, accepted=False)
         return answer, int(answer.get("_status", 200))
-    store.finish_native_op(person, op_id, result, accepted=True, workout_id=workout_id, schedule_id=schedule_id)
+    await store.store_async(store.finish_native_op, person, op_id, result, accepted=True, workout_id=workout_id, schedule_id=schedule_id)
     if kind != "remove":
         app_mod._watch_sent("native_app", 1)
     return result, 200
@@ -2192,7 +2193,7 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
         return {"synced": False}, made["workout_id"], made["schedule_id"]
     if s is None and sid.startswith("g"):
         # Taken off the calendar by an earlier step of the same change (a move is a remove, then an add).
-        gone = store.native_last_removed(person, sid)
+        gone = await store.store_async(store.native_last_removed, person, sid)
         if gone:
             s = {"id": sid, "source": "garmin", "workout_id": gone["workout_id"], "schedule_id": None, "label": None,
                  "type": "other", "done": False}
@@ -2370,7 +2371,7 @@ async def _make_copy(op_id: str, workout: dict[str, Any], day: str, person: str,
     new_id = uploaded.get("workoutId") or uploaded.get("id") if isinstance(uploaded, Mapping) else None
     if not new_id:
         raise GarminFailed("Garmin returned no workout id.")
-    store.native_op_made(person, op_id, new_id, None)
+    await store.store_async(store.native_op_made, person, op_id, new_id, None)
     return new_id, await _schedule(op_id, new_id, day, person)
 
 
@@ -2388,7 +2389,7 @@ async def _undo(schedule_id: Any, why: str) -> None:
 
 async def watch_synced(body: Mapping[str, Any]) -> dict[str, Any]:
     ids = [i for i in body.get("ids") or [] if isinstance(i, str)][:200]
-    accepted = store.native_ops_accepted(_person(), ids)
+    accepted = await store.store_async(store.native_ops_accepted, _person(), ids)
     if not accepted:
         return {"synced": []}
     synced = _synced_at(await _device())
@@ -2489,16 +2490,16 @@ async def make_plan(body: Mapping[str, Any], today: date, coach: bool = False) -
     made_at = int(time.time() * 1000)
     # The plan object carries its id from here on: the same object Plan and Today give.
     shown = {**shown, "plan": {**shown["plan"], "id": f"{label}-{made_at}"}}
-    store.save_native_plan(person, {
+    (await store.store_async(store.save_native_plan, person, {
         "answers": answers, "basis": basis, "goal": goal, "level": level, "made_on": today.isoformat(),
         "made_at": made_at, "label": label, "starts": shown["starts"], "weeks": weeks,
         "reveal": {k: shown.get(k) for k in ("kicker", "title", "phases", "predicted", "target", "startKm", "peakKm", "starts")},
         "removed": [],
-    })
+    }))
     # A new plan of record: no week of it has been changed yet.
-    prefs = store.native_prefs(person)
+    prefs = await store.store_async(store.native_prefs, person)
     if prefs.get("edited"):
-        store.save_native_prefs(person, {k: v for k, v in prefs.items() if k != "edited"})
+        await store.store_async(store.save_native_prefs, person, {k: v for k, v in prefs.items() if k != "edited"})
     if coach:
         # Shown once and never asked for again, so the line is made now or not at all; the
         # stored reveal above stays without it.
@@ -2569,7 +2570,8 @@ async def run_payload(activity_id: int, coach: bool = False, today: date | None 
     kind = str((activity.get("activityTypeDTO") or {}).get("typeKey") or flat.get("type") or "").lower()
     if not any(r in kind for r in recovery.RUNS):
         raise Refused(NOT_RUN, 404)
-    samples = _samples(None if isinstance(recording, BaseException) else recording)
+    # Parses the recording: on the pool's threads, not the event loop (Dec 13).
+    samples = await gate_mod.gate.cpu(_samples, None if isinstance(recording, BaseException) else recording)
     if len(samples) < 2:
         raise Refused("This run has no recording to show.", 404)
     summary = activity.get("summaryDTO") or {}
@@ -2644,9 +2646,9 @@ async def connections_payload(today: date) -> dict[str, Any]:
         except GarminFailed:
             acts = []
     device = device if isinstance(device, dict) else {}
-    alone = not store.has_connect(token)
+    alone = not (await store.store_async(store.has_connect, token))
     send = official.can_write(token) if alone else True
-    prefs = store.native_prefs(person)
+    prefs = await store.store_async(store.native_prefs, person)
     activities = []
     for a in acts or []:
         start = _start_of(a)
@@ -2703,7 +2705,7 @@ def _coded(item: Mapping[str, Any]) -> str | None:
 async def removal_preview(today: date) -> dict[str, Any]:
     """What Remove this plan would take off, read only: remove_plan's own read for each Daash plan code."""
     person = _person()
-    stored = store.native_plan(person)
+    stored = await store.store_async(store.native_plan, person)
     sessions, kept, days, codes = 0, 0, [], []
     try:
         items = await server_mod._plan_calendar(today, today + server_mod.PLAN_SCAN_AHEAD)
@@ -2780,10 +2782,10 @@ async def _remove(person: str, today: date) -> dict[str, Any]:
         failed_sessions = max(found["calendarSessions"] - removed, failed_sessions)
     # The plan the app keeps goes only once Garmin's part is done, so a retry still finds what is left.
     if found["_stored"] and not failed_sessions:
-        store.delete_native_plan(person)
-        prefs = store.native_prefs(person)
+        await store.store_async(store.delete_native_plan, person)
+        prefs = await store.store_async(store.native_prefs, person)
         if prefs.get("edited"):
-            store.save_native_prefs(person, {k: v for k, v in prefs.items() if k != "edited"})
+            await store.store_async(store.save_native_prefs, person, {k: v for k, v in prefs.items() if k != "edited"})
     planned = found["plannedSessions"] if not failed_sessions else 0
     partial = bool(failed_sessions or failed_workouts)
     # Counts only: no plan name, no dates, nothing about the person's training.
@@ -3011,7 +3013,7 @@ async def api_request(request: Request) -> Response:
     if not device:
         raise Refused("Say which device.")
     person = _person()
-    coming = [c for c in store.native_prefs(person).get("coming") or [] if isinstance(c, str)]
+    coming = [c for c in (await store.store_async(store.native_prefs, person)).get("coming") or [] if isinstance(c, str)]
     if device.lower() not in (c.lower() for c in coming):
         _save_prefs({"coming": (coming + [device])[-20:]})
         app_mod._track("native_device_requested", {"device": device_kind(device)})
