@@ -23,6 +23,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Awaitable, Callable, Mapping, Sequence
 
 from . import analysis, race_result, run_view, units
+from . import gate as gate_mod
 from . import server as server_mod
 from . import share as share_mod
 from .formatting import drop_empty
@@ -445,8 +446,9 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
     except Exception:  # noqa: BLE001 - the share link stays in km
         miles = False
     partial = partial_of(missed, workout, ran_km) if missed else None
-    details = server_mod.run_brief(activity or {}, laps, recording,
-                                   share_mod.plan_context(plan, activity_id, workout), device, miles)
+    # Parses the recording: on the pool's threads, not the event loop (Dec 13).
+    details = await gate_mod.gate.cpu(server_mod.run_brief, activity or {}, laps, recording,
+                                      share_mod.plan_context(plan, activity_id, workout), device, miles)
     summary = details.get("summary") or {}
     kind = (row or {}).get("type") or (partial and missed.get("type")) or ("race" if how else None) or summary.get("type")
     result = analysis.analyse(workout if (row or partial) else None, laps, kind, recording, story=True)

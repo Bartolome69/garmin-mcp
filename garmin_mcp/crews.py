@@ -113,34 +113,33 @@ CREATE TABLE IF NOT EXISTS crew_slot_changes (
 );
 """
 
-_paces_cleared = False
+def _make_schema(conn) -> None:
+    """Crews' tables, made with the store's, once per process (store.init_db, Dec 13)."""
+    conn.executescript(SCHEMA)
+    # Paces were kept for a day in October 2026, then dropped: a crew is
+    # for everyone, whatever their pace. Whatever was kept goes, once.
+    conn.execute("UPDATE crew_members SET pace_s = NULL WHERE pace_s IS NOT NULL")
+    # A crew's page link came after the first crews: added where missing.
+    if "link" not in {r[1] for r in conn.execute("PRAGMA table_info(crews)")}:
+        conn.execute("ALTER TABLE crews ADD COLUMN link TEXT")
+    # So did people who add their runs by hand on that page.
+    have = {r[1] for r in conn.execute("PRAGMA table_info(crew_members)")}
+    for column, kind in (("by_hand", "INTEGER NOT NULL DEFAULT 0"), ("public_id", "TEXT"), ("token_hash", "TEXT"),
+                         ("pin_hash", "TEXT"), ("usual", "TEXT"), ("fails", "INTEGER NOT NULL DEFAULT 0"),
+                         ("locked_until", "INTEGER NOT NULL DEFAULT 0")):
+        if column not in have:
+            conn.execute(f"ALTER TABLE crew_members ADD COLUMN {column} {kind}")
+    # And today's runs that are already done.
+    if "done" not in {r[1] for r in conn.execute("PRAGMA table_info(crew_runs)")}:
+        conn.execute("ALTER TABLE crew_runs ADD COLUMN done INTEGER NOT NULL DEFAULT 0")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS crews_link ON crews (link) WHERE link IS NOT NULL")
+
+
+store.add_schema(_make_schema)
 
 
 def _connect():
-    global _paces_cleared
-    conn = store._connect()
-    conn.executescript(SCHEMA)
-    if not _paces_cleared:
-        # Paces were kept for a day in October 2026, then dropped: a crew is
-        # for everyone, whatever their pace. Whatever was kept goes, once.
-        conn.execute("UPDATE crew_members SET pace_s = NULL WHERE pace_s IS NOT NULL")
-        # A crew's page link came after the first crews: added where missing.
-        if "link" not in {r[1] for r in conn.execute("PRAGMA table_info(crews)")}:
-            conn.execute("ALTER TABLE crews ADD COLUMN link TEXT")
-        # So did people who add their runs by hand on that page.
-        have = {r[1] for r in conn.execute("PRAGMA table_info(crew_members)")}
-        for column, kind in (("by_hand", "INTEGER NOT NULL DEFAULT 0"), ("public_id", "TEXT"), ("token_hash", "TEXT"),
-                             ("pin_hash", "TEXT"), ("usual", "TEXT"), ("fails", "INTEGER NOT NULL DEFAULT 0"),
-                             ("locked_until", "INTEGER NOT NULL DEFAULT 0")):
-            if column not in have:
-                conn.execute(f"ALTER TABLE crew_members ADD COLUMN {column} {kind}")
-        # And today's runs that are already done.
-        if "done" not in {r[1] for r in conn.execute("PRAGMA table_info(crew_runs)")}:
-            conn.execute("ALTER TABLE crew_runs ADD COLUMN done INTEGER NOT NULL DEFAULT 0")
-        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS crews_link ON crews (link) WHERE link IS NOT NULL")
-        conn.commit()
-        _paces_cleared = True
-    return conn
+    return store._connect()
 
 
 # --------------------------------------------------------------------------
