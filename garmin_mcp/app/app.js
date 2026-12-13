@@ -198,14 +198,18 @@ function D(km) {
   return Math.round(Number(km) / KM_PER_MI * 10) / 10;
 }
 
+// The phone's calendar day, YYYY-MM-DD. The same day the server is told (X-Daash-Today).
+function phoneDay(d = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 // The phone's own date and time zone, sent with every call so "today" is the runner's day wherever they are
 // (the server uses it within a day of its own clock, else the stored zone). Never anything else about the person.
 function clockHeaders() {
   const out = {};
   try {
-    const d = new Date();
-    const pad = (n) => String(n).padStart(2, "0");
-    out["X-Daash-Today"] = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    out["X-Daash-Today"] = phoneDay();
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (zone) out["X-Daash-Timezone"] = zone;
   } catch (e) { /* no Intl: the server falls back to the stored zone */ }
@@ -847,8 +851,9 @@ function dragToMove(cal) {
 
 let base = null;  // the desktop screen under the side panel
 
-// The server's day, which Today's answer is for (Fly's clock is UTC).
-const serverDay = () => new Date().toISOString().slice(0, 10);
+// The phone's calendar day. Today's answer is for that day, so a Pacific evening is still
+// today rather than tomorrow on the server's UTC clock.
+const serverDay = () => phoneDay();
 
 async function showToday(quiet = false) {
   tabs("today");
@@ -4094,7 +4099,7 @@ async function showPlanChat(params) {
 
 function drawPlanChat(quiet) {
   const a = PC.a, step = PC.step;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = phoneDay();
   const body = step === 1 ? `<header class="b-head"><h1>What are you training for?</h1><span>Pick a race and its date, or none.</span></header>
       <div class="b-chips" role="radiogroup" aria-label="Race">${PC_RACES.map(([k, l]) => `<button type="button" class="b-chip ${a.race === k ? "on" : ""}" role="radio" aria-checked="${a.race === k}" data-pc-race="${k}">${l}</button>`).join("")}</div>
       ${a.race && a.race !== "none" ? `${a.race === "other" ? `<label class="stack-8"><span class="strong">Which race?</span><input class="pc-input" id="pc-other" maxlength="60" value="${esc(a.other)}" placeholder="e.g. Trail 30k"></label>` : ""}

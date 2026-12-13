@@ -5694,30 +5694,35 @@ async def get_shoes() -> dict[str, Any]:
     by_default = gear.running_default(defaults)
     today = date_cls.fromisoformat(parse_date("today"))
 
-    shown = []
-    for item in active[:MAX_SHOE_LOOKUPS]:
-        uuid = str(item.get("uuid") or "")
-        (stats, runs), more = await _gather(
-            [("shoe stats", lambda c: c.get_gear_stats(uuid)),
-             ("shoe runs", lambda c: c.get_gear_activities(uuid, 50))]
-        ) if uuid else ((None, None), [])
-        warnings.extend(more)
-        shown.append(gear.shape_shoe(item, stats, runs, uuid in by_default, today))
+    token = units.use(await _in_miles())
+    try:
+        shown = []
+        for item in active[:MAX_SHOE_LOOKUPS]:
+            uuid = str(item.get("uuid") or "")
+            (stats, runs), more = await _gather(
+                [("shoe stats", lambda c: c.get_gear_stats(uuid)),
+                 ("shoe runs", lambda c: c.get_gear_activities(uuid, 50))]
+            ) if uuid else ((None, None), [])
+            warnings.extend(more)
+            shown.append(gear.shape_shoe(item, stats, runs, uuid in by_default, today))
 
-    retired_shown = []
-    for item in retired[:MAX_SHOE_LOOKUPS]:
-        uuid = str(item.get("uuid") or "")
-        (stats,), more = await _gather([("shoe stats", lambda c: c.get_gear_stats(uuid))]) if uuid else ((None,), [])
-        warnings.extend(more)
-        retired_shown.append(drop_empty({"name": gear.name_of(item), "km": km((stats or {}).get("totalDistance"), 0),
-                                         "retired": str(item.get("dateEnd") or "")[:10] or None}))
+        retired_shown = []
+        for item in retired[:MAX_SHOE_LOOKUPS]:
+            uuid = str(item.get("uuid") or "")
+            (stats,), more = await _gather([("shoe stats", lambda c: c.get_gear_stats(uuid))]) if uuid else ((None,), [])
+            warnings.extend(more)
+            retired_shown.append(drop_empty({"name": gear.name_of(item), "km": km((stats or {}).get("totalDistance"), 0),
+                                             "retired": str(item.get("dateEnd") or "")[:10] or None}))
 
-    return drop_empty({
-        "shoes": sorted(shown, key=lambda x: -(x.get("km_last_4_weeks") or 0)),
-        "retired": retired_shown or None,
-        "warnings": sorted(set(warnings)) or None,
-        "note": "Most running shoes last 500 to 800 km; lighter racing shoes less.",
-    })
+        # The km fields stay kilometres (the model does its sums in them). The sentences are what a person hears.
+        return drop_empty({
+            "shoes": sorted(shown, key=lambda x: -(x.get("km_last_4_weeks") or 0)),
+            "retired": retired_shown or None,
+            "warnings": sorted(set(warnings)) or None,
+            "note": gear.life_note(units.miles()),
+        })
+    finally:
+        units.reset(token)
 
 
 @mcp.tool()
@@ -5793,10 +5798,18 @@ async def get_plan_chart(weeks_back: int = 1, weeks_forward: int = 1) -> Any:
 
     from .chart import build
 
-    png = await anyio.to_thread.run_sync(
-        functools.partial(build, max(0, min(int(weeks_back), 6)),
-                          max(0, min(int(weeks_forward), 4)))
-    )
+    miles = await _in_miles()
+    back, forward = max(0, min(int(weeks_back), 6)), max(0, min(int(weeks_forward), 4))
+
+    def draw() -> bytes:
+        # The picture is drawn on a worker thread, which does not inherit the request's unit.
+        token = units.use(miles)
+        try:
+            return build(back, forward)
+        finally:
+            units.reset(token)
+
+    png = await anyio.to_thread.run_sync(draw)
     return Image(data=png, format="png")
 
 

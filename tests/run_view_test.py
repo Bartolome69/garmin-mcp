@@ -323,8 +323,18 @@ for label, args in (("a threshold session", (THRESHOLD, THRESHOLD_LAPS, "thresho
     check(f"{label}: the chart's total is the run's distance in miles",
           in_mi["chart"].get("total_km") is None or abs(in_mi["chart"]["total_km"] - in_mi["km"]) < 0.06,
           str(in_mi["chart"].get("total_km")))
+    # Easy or over is decided the same way. The line is then said from the mile splits, so it names a mile
+    # and the heart-rate span of those bars, and it never says km.
+    def decided(text: str) -> str:
+        if text.startswith(("Stayed easy", "Easy effort")):
+            return "easy"
+        if "above easy" in text or text.startswith("Effort"):
+            return "over"
+        return text
     check(f"{label}: what was decided is the same in either unit (verdict, matching)",
-          in_mi["verdict"] == in_km["verdict"] and in_mi.get("matched") == in_km.get("matched"))
+          decided(in_mi["verdict"]) == decided(in_km["verdict"]) and in_mi.get("matched") == in_km.get("matched")
+          and "km" not in in_mi["verdict"],
+          f"{in_km['verdict']!r} -> {in_mi['verdict']!r}")
     check(f"{label}: nothing drawn still says per km",
           "/km" not in json.dumps({k: in_mi.get(k) for k in ("stats", "splits", "chart", "planned_and_run")}, ensure_ascii=False),
           json.dumps(in_mi["chart"], ensure_ascii=False)[:200])

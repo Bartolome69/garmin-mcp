@@ -625,8 +625,15 @@ async def _extra_today(plan: Mapping[str, Any], today: date) -> dict[str, Any] |
     summary = server_mod._summarise_activity(flat) if flat else {}
     started = str(flat.get("startTimeLocal") or "")
     ride = x.get("sport") == "ride" or _is_ride(activity if isinstance(activity, dict) else None)
-    bits = [f"{x['actual_km']:g} km" if x.get("actual_km") else None,
-            f"{summary['avg_speed_kmh']:g} km/h" if ride and summary.get("avg_speed_kmh") else None,
+    speed = summary.get("avg_speed_kmh")
+    if ride and speed and _APP_MILES.get():
+        shown = f"{float(speed) / units.KM_PER_MI:.1f}".rstrip("0").rstrip(".")
+        speed_bit = f"{shown} mph"
+    elif ride and speed:
+        speed_bit = f"{speed:g} km/h"
+    else:
+        speed_bit = None
+    bits = [f"{x['actual_km']:g} km" if x.get("actual_km") else None, speed_bit,
             x.get("actual") if not x.get("actual_km") else None]
     figures = " · ".join(b for b in bits if b)
     return drop_empty({"activity_id": aid, "name": _display(x.get("name")), "at": started[11:16] if len(started) >= 16 else None,
@@ -846,20 +853,45 @@ def _clock(seconds: Any) -> str | None:
     return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
 
 
+# A metre of climbing, in feet. Used only when the person reads miles.
+_FT_PER_M = 3.280839895
+
+
+def _ride_amount(km: float) -> float:
+    """A ride's kilometres in the person's unit. Kilometres come back unchanged."""
+    return km / units.KM_PER_MI if _APP_MILES.get() else km
+
+
 def _ride_stats(summary: Mapping[str, Any]) -> list[dict[str, str]]:
-    """A ride's numbers, by speed and power: only those Garmin recorded (none estimated)."""
+    """A ride's numbers, by speed and power: only those Garmin recorded (none estimated).
+
+    A person on miles reads miles, mph and feet. A person on kilometres gets the
+    same labels and the same figures as before.
+    """
+    miles = _APP_MILES.get()
     power = summary.get("power") or {}
     hr = (summary.get("heart_rate") or {}).get("average_bpm")
+
+    def speed(key: str) -> Any:
+        value = summary.get(key)
+        if not value:
+            return None
+        return round(float(value) / units.KM_PER_MI, 1) if miles else value
+
+    climbed = summary.get("elevation_gain_m")
+    if climbed and miles:
+        climbed = round(float(climbed) * _FT_PER_M)
     picks = [
-        (round(float(summary["distance_km"]), 1) if summary.get("distance_km") else None, "km"),
+        (round(_ride_amount(float(summary["distance_km"])), 1) if summary.get("distance_km") else None,
+         "mi" if miles else "km"),
         (_clock(summary.get("duration_seconds")) or summary.get("duration"), "time"),
-        (summary.get("avg_speed_kmh"), "km/h avg"),
+        (speed("avg_speed_kmh"), "mph avg" if miles else "km/h avg"),
         (power.get("average_w"), "W avg"),
         (hr, "bpm avg"),
-        (summary.get("elevation_gain_m"), "m climbed"),
+        (climbed, "ft climbed" if miles else "m climbed"),
         (power.get("normalized_w"), "W normalised"),
         (summary.get("avg_cadence_rpm"), "rpm avg"),
-        (summary.get("max_speed_kmh"), "km/h max"),
+        (speed("max_speed_kmh"), "mph max" if miles else "km/h max"),
     ]
     stats = [{"v": f"{v:g}" if isinstance(v, (int, float)) else str(v), "l": label} for v, label in picks if v]
     return stats[:8]  # two rows of four at most
@@ -870,22 +902,30 @@ def _ride_chart(splits: list[Mapping[str, Any]]) -> tuple[dict[str, Any] | None,
     laps = [s for s in splits if s.get("avg_speed_kmh") and (s.get("distance_km") or 0) >= 0.2]
     if len(laps) < 2:
         return None, None, "Laps"
+    miles = _APP_MILES.get()
     done, parts, rows = 0.0, [], []
     for lap in laps:
         done += float(lap.get("distance_km") or 0)
         speed = float(lap["avg_speed_kmh"])
+        shown = _ride_amount(done)
+        shown_speed = _ride_amount(speed) if miles else speed
+        label = f"{shown:.1f}".rstrip("0").rstrip(".")
         # "pace" is what a bar is labelled with: a ride's speed, worked out here and not in the browser.
-        parts.append(drop_empty({"k": "km", "p": round(3600 / speed, 1), "pace": f"{speed:.1f}", "hr": lap.get("avg_hr"),
-                                 "label": f"{done:.1f}".rstrip("0").rstrip(".")}))
-        rows.append(drop_empty({"km": f"{done:.1f}".rstrip("0").rstrip("."), "pace": f"{speed:.1f} km/h", "hr": lap.get("avg_hr"),
+        # "kmh" stays the chart's speed mode either way, so the page says speed rather than pace.
+        parts.append(drop_empty({"k": "km", "p": round(3600 / speed, 1), "pace": f"{shown_speed:.1f}", "hr": lap.get("avg_hr"),
+                                 "label": label}))
+        rows.append(drop_empty({"km": label, "pace": f"{shown_speed:.1f} {'mph' if miles else 'km/h'}", "hr": lap.get("avg_hr"),
                                 "w": ((lap.get("power") or {}).get("average_w"))}))
-    whole_km = all(0.9 <= float(lap.get("distance_km") or 0) <= 1.1 for lap in laps[:-1])
+    # A lap every mile is "Mile by mile". A 1 km autolap is not a mile, so it stays "Lap by lap".
+    unit_km = units.KM_PER_MI if miles else 1.0
+    whole = all(0.9 * unit_km <= float(lap.get("distance_km") or 0) <= 1.1 * unit_km for lap in laps[:-1])
     from . import run_view
 
     run_view.km_geometry(parts, None)
     chart = {"mode": "km", "unit": "kmh", "bar_label": "Speed", "parts": parts,
              "caption": None}
-    return chart, rows, "Km by km" if whole_km else "Lap by lap"
+    title = ("Mile by mile" if miles else "Km by km") if whole else "Lap by lap"
+    return chart, rows, title
 
 
 async def _ride_payload(activity_id: int, activity: Mapping[str, Any] | None, laps: Any, recording: Any,
@@ -908,24 +948,41 @@ async def _ride_payload(activity_id: int, activity: Mapping[str, Any] | None, la
     kicker = (f"{_short_date(started.date()).upper()} · {started.strftime('%H:%M')} · " if started else "") + "RIDE"
     power = (summary.get("power") or {}).get("average_w")
     hr = (summary.get("heart_rate") or {}).get("average_bpm")
-    bits = [f"{round(float(summary['distance_km']), 1):g} km" if summary.get("distance_km") else None,
+    miles = _APP_MILES.get()
+    if summary.get("distance_km"):
+        distance = round(_ride_amount(float(summary["distance_km"])), 1)
+        distance_bit = f"{distance:g} {'mi' if miles else 'km'}"
+    else:
+        distance_bit = None
+    if summary.get("avg_speed_kmh") and miles:
+        speed_bit = f"at {round(float(summary['avg_speed_kmh']) / units.KM_PER_MI, 1):g} mph"
+    elif summary.get("avg_speed_kmh"):
+        speed_bit = f"at {summary['avg_speed_kmh']:g} km/h"
+    else:
+        speed_bit = None
+    bits = [distance_bit,
             f"in {_clock(summary.get('duration_seconds')) or summary['duration']}" if summary.get("duration") else None,
-            f"at {summary['avg_speed_kmh']:g} km/h" if summary.get("avg_speed_kmh") else None]
+            speed_bit]
     verdict = " ".join(b for b in bits if b)
     tail = f"{power:g} W average" if power else f"heart rate averaging {hr:g}" if hr else None
     if summary.get("elevation_gain_m"):
-        tail = f"{tail} and {summary['elevation_gain_m']:g} m climbed" if tail else f"{summary['elevation_gain_m']:g} m climbed"
+        if miles:
+            climbed = f"{round(float(summary['elevation_gain_m']) * _FT_PER_M):g} ft climbed"
+        else:
+            climbed = f"{summary['elevation_gain_m']:g} m climbed"
+        tail = f"{tail} and {climbed}" if tail else climbed
     verdict = (f"{verdict}, {tail}." if tail else f"{verdict}.") if verdict else None
     chart, rows, chart_title = _ride_chart(details.get("splits") or [])
+    running = "running miles" if miles else "running km"
     effect = ({"head": "Counts as done", "sub": "It's on the plan, and this ride was it."} if row else
-              {"head": "Not on the plan", "sub": "Rides don't count toward your running km. Nothing on the plan changes."})
+              {"head": "Not on the plan", "sub": f"Rides don't count toward your {running}. Nothing on the plan changes."})
     share = (details.get("share_image") or {}).get("url")
     return drop_empty({
         "activity_id": activity_id, "date": (row or {}).get("date"), "kicker": kicker, "name": name, **t,
         "ride": True, "verdict": verdict, "stats": _ride_stats(summary),
         "chart": chart, "chart_title": chart_title, "splits": rows,
-        "km": round(float(summary["distance_km"]), 1) if summary.get("distance_km") else None,
-        "split_cols": ["KM", "SPEED", "HR"],
+        "km": round(_ride_amount(float(summary["distance_km"])), 1) if summary.get("distance_km") else None,
+        "split_cols": ["MI" if miles else "KM", "SPEED", "HR"],
         "effect": effect, "share_url": share,
         "credit": share_mod.attribution(device),
         "assistant": assistant(),
@@ -1449,21 +1506,23 @@ def _phase_lines(phases: list[dict[str, Any]], bars: list[dict[str, Any]],
     out = []
     for ph in phases:
         span = [b for b in bars if ph["from"] <= b["n"] <= ph["to"]]
-        kms = [round(b["planned"]) for b in span if b["planned"]]
+        # The same whole number a bar is labelled with: convert, then round once.
+        shown = [_week_total(b["planned"]) for b in span if b["planned"]]
         sessions = _sessions_of(weeks, span)
         hard = [sum(1 for s in (weeks.get(b["starts"]) or {}).get("sessions") or []
                     if s.get("type") in HARD_TYPES and not s.get("optional")) for b in span
                 if (weeks.get(b["starts"]) or {}).get("sessions")]
         longs = [float(s["planned_km"]) for s in sessions if s.get("type") == "long" and s.get("planned_km")]
+        unit = "mi" if _APP_MILES.get() else "km"
         bits = []
-        if kms:
-            bits.append(f"{min(kms)}–{max(kms)} km a week" if min(kms) != max(kms) else f"about {kms[0]} km a week")
+        if shown:
+            bits.append(f"{min(shown)}–{max(shown)} {unit} a week" if min(shown) != max(shown) else f"about {shown[0]} {unit} a week")
         if hard:
             per = round(sum(hard) / len(hard))
             bits.append("no hard sessions" if per == 0 else f"{_word(per)} hard session{'s' if per > 1 else ''} a week")
         if longs:
-            lo, hi = round(min(longs)), round(max(longs))
-            bits.append(f"long runs {lo}–{hi} km" if lo != hi else f"long runs of {lo} km")
+            lo, hi = _week_total(min(longs)), _week_total(max(longs))
+            bits.append(f"long runs {lo}–{hi} {unit}" if lo != hi else f"long runs of {lo} {unit}")
         weeks_said = f"week {ph['from']}" if ph["from"] == ph["to"] else f"weeks {ph['from']}–{ph['to']}"
         out.append({"label": ph["label"], "weeks": weeks_said, "line": _capital(", ".join(bits)) + "." if bits else None,
                     "current": any(b["current"] for b in span) or None})
@@ -1477,13 +1536,15 @@ def _block_stats(bars: list[dict[str, Any]], weeks: Mapping[str, Mapping[str, An
     out = []
     done = [b for b in bars if b["past"] or b["current"]]
     if done:
-        run = round(sum(b["run"] for b in done))
+        run = _week_total(sum(b["run"] for b in done))
         to_date = sum(b["planned"] for b in bars if b["past"]) + sum(
             float(s.get("planned_km") or 0) for b in bars if b["current"]
             for s in (weeks.get(b["starts"]) or {}).get("sessions") or []
             if s.get("date", "9999") <= today.isoformat() and not s.get("optional"))
+        unit = "mi" if _APP_MILES.get() else "km"
         if to_date:
-            out.append({"l": "Run so far", "v": f"{run} km", "sub": f"of {round(to_date)} km planned to date"})
+            out.append({"l": "Run so far", "v": f"{run} {unit}",
+                        "sub": f"of {_week_total(to_date)} {unit} planned to date"})
     sessions = _sessions_of(weeks, bars)
     ran = [float(s["actual_km"]) for s in sessions if s.get("actual_km") and s.get("sport", "run") == "run"
            and str(s.get("status") or "").startswith("done")]

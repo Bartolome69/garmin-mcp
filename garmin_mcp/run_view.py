@@ -142,12 +142,15 @@ def _main_hr_span(pairs) -> tuple[dict[str, Any], float, float] | None:
     return target, start / 1000, (start + (lap.get("metres") or 0)) / 1000
 
 
-def on_target_until(split_rows: Sequence[Mapping[str, Any]], target: Mapping[str, Any], plan_km: float) -> str | None:
+def on_target_until(split_rows: Sequence[Mapping[str, Any]], target: Mapping[str, Any], plan_km: float,
+                    word: str = "km") -> str | None:
     """Nov 22: how the planned part of a run that went on past it kept to its target, km by km.
 
     Heart rate counts as off above the target (under it on an easy day is fine), pace outside it.
+    `word` is "mile" when the splits are miles, so the line names the same split the chart does.
     """
     what = "Heart rate" if target["kind"] == "hr" else "Pace"
+    unit = "mi" if word == "mile" else "km"
     done, seen = 0.0, 0
     for k in _km_rows(split_rows):
         try:
@@ -166,9 +169,9 @@ def on_target_until(split_rows: Sequence[Mapping[str, Any]], target: Mapping[str
         if off:
             if not seen:
                 return f"{what} {'over' if target['kind'] == 'hr' else 'outside'} the target from the start."
-            return f"{what} on target until km {k['km']}."
+            return f"{what} on target until {word} {k['km']}."
         seen += 1
-    return f"{what} on target for the planned {plan_km:g} km." if seen else None
+    return f"{what} on target for the planned {plan_km:g} {unit}." if seen else None
 
 
 # Nov 24: a single quick lap is a finishing kick, not strides: strides are
@@ -242,7 +245,8 @@ def chart(pairs, after: Sequence[Mapping[str, Any]], laps: Sequence[Mapping[str,
 EFFORT_OVER_SHARE = 0.10
 
 
-def effort_verdict(whole: Sequence[Mapping[str, Any]], target: Mapping[str, Any] | None) -> str | None:
+def effort_verdict(whole: Sequence[Mapping[str, Any]], target: Mapping[str, Any] | None,
+                   *, word: str = "km") -> str | None:
     """One line on the effort across the whole run against an easy heart-rate
     range. Effort, never anything medical. None without a range or heart rate."""
     if not target or target.get("kind") != "hr":
@@ -260,7 +264,7 @@ def effort_verdict(whole: Sequence[Mapping[str, Any]], target: Mapping[str, Any]
     if share > EFFORT_OVER_SHARE:
         if share >= 0.95:
             return f"Effort ran above easy the whole way: heart rate over {hi} from the start."
-        start = "the start" if over[0] is kms[0] else f"km {over[0]['km']}"
+        start = "the start" if over[0] is kms[0] else f"{word} {over[0]['km']}"
         return f"Effort went above easy from {start}: heart rate over {hi} for about {round(share * 100)}% of the run."
     # Word joiners keep "121–138" on one line where the verdict wraps.
     dash = "\u2060\u2013\u2060"

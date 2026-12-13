@@ -6,7 +6,7 @@ import { render, screen, within } from '@testing-library/react-native';
 import { Platform, View } from 'react-native';
 
 import { setTodayForTests } from '../../data/today';
-import { setUnits } from '../../domain/units';
+import { setUnits, unitText } from '../../domain/units';
 import { PINNED_TODAY } from '../../testing/sample';
 import { PERSONA_TODAY_FULL } from '../../testing/persona/today';
 import { ThemeProvider } from '../../theme/ThemeProvider';
@@ -18,7 +18,8 @@ import { ChartFrame } from '../../ui/chart';
 import { NextWeekCard } from '../plan/NextWeekCard';
 import { StepsCard } from '../plan/StepsCard';
 import { ActivitiesView } from '../settings/SettingsViews';
-import { buildProgress, volumeSpoken, type ProgressVM } from '../progress/model';
+import { buildProgress, volumeSpoken, volumeWeekText, type ProgressVM } from '../progress/model';
+import { VolumeLegend } from '../progress/VolumeChart';
 import { ProgressView } from '../progress/ProgressView';
 import { sampleProgress } from '../progress/source';
 import { TodayView, type TodayActions } from '../today/TodayView';
@@ -122,6 +123,22 @@ describe(`Progress for a runner on miles on ${os}`, () => {
     setUnits('mi');
     expect(volumeSpoken(v)).toMatch(/Weekly miles/);
     expect(volumeSpoken(v)).not.toMatch(/kilometres/);
+  });
+  it('a tapped week is in miles, and the average the chart speaks is too', async () => {
+    // #123: the readout above the chart, and the sentence the chart is named with.
+    const bare = { start: '2026-09-21', done: 52.34, planned: 41, current: false, up: false, target: null };
+    expect(volumeWeekText(bare)).toBe('Week of 21 Sep · 52.3 km of 41 planned');
+    expect(volumeWeekText({ ...bare, planned: null })).toBe('Week of 21 Sep · 52.3 km');
+    setUnits('mi');
+    expect(volumeWeekText(bare)).toBe('Week of 21 Sep · 32.5 mi of 25.5 planned');
+    expect(volumeWeekText({ ...bare, current: true, done: 44.5, planned: 49 })).toBe('This week · 27.7 mi so far of 30.4 planned');
+    const spoken = unitText(volumeSpoken(vm().volume!));
+    expect(spoken).toMatch(/Weekly miles/);
+    expect(spoken).toMatch(/Average \d+(\.\d+)? mi\./);
+    expect(spoken).not.toMatch(/\bkm\b/);
+    await render(<ThemeProvider><VolumeLegend v={vm().volume!} /></ThemeProvider>);
+    // The legend is hidden from a screen reader: the chart's label already says the average.
+    expect(screen.getByText(/^Avg \d+(\.\d+)? mi$/, { includeHiddenElements: true })).toBeTruthy();
   });
 });
 

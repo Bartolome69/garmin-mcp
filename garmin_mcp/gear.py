@@ -5,7 +5,24 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any, Iterable, Mapping
 
+from . import units
 from .formatting import drop_empty, km
+
+
+def life_note(miles: bool) -> str:
+    """How long a pair usually lasts, in the person's unit. Whole miles, converted first."""
+    if not miles:
+        return "Most running shoes last 500 to 800 km; lighter racing shoes less."
+    lo, hi = round(500 / units.KM_PER_MI), round(800 / units.KM_PER_MI)
+    return f"Most running shoes last {lo} to {hi} mi; lighter racing shoes less."
+
+
+def typical_limit(miles: bool) -> str:
+    """The stand-in limit when Garmin has none, in the person's unit."""
+    if not miles:
+        return f"typical ({TYPICAL_LIFE_KM} km), none set in Garmin"
+    shown = f"{TYPICAL_LIFE_KM / units.KM_PER_MI:.1f}".rstrip("0").rstrip(".")
+    return f"typical ({shown} mi), none set in Garmin"
 
 # Most running shoes are worn out somewhere between 500 and 800 km. Used when
 # the user hasn't set a limit of their own in Garmin.
@@ -65,7 +82,7 @@ def shape_shoe(item: Mapping[str, Any], stats: Mapping[str, Any] | None,
         "limit_km": limit,
         "km_left": max(0, round(life - used)) if used is not None else None,
         "km_over_limit": round(used - life) if used is not None and used > life else None,
-        "limit_is": None if limit else f"typical ({TYPICAL_LIFE_KM} km), none set in Garmin",
+        "limit_is": None if limit else typical_limit(units.miles()),
         "km_last_4_weeks": recent,
         "last_used": last,
         "since": str(item.get("dateBegin") or "")[:10] or None,

@@ -17,6 +17,8 @@
 import type { ComponentRef, Ref } from 'react';
 import { Text as RNText, useWindowDimensions, View, type TextProps } from 'react-native';
 
+import { unitText } from '../../domain/units';
+import { useUnits } from '../../ui/useUnits';
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout, tones, type as scale } from '../../theme/calm';
 import { TABULAR } from '../../theme/typography';
@@ -79,11 +81,26 @@ function T({ style, ...rest }: TextProps) {
   return <RNText allowFontScaling={false} maxFontSizeMultiplier={1} style={style} {...rest} />;
 }
 
+/** The card is plain text, so it does not go through the unit-aware Text. Convert Daash's own lines here. The title stays as written. */
+function say(text: string): string {
+  return unitText(text);
+}
+
+function spoken(model: ShareCardModel): string {
+  let alt = model.alt;
+  if (model.distance) alt = alt.split(model.distance).join(say(model.distance));
+  for (const line of model.lines) alt = alt.split(line.text).join(say(line.text));
+  return alt;
+}
+
 export function ShareCard({ model, cardRef }: { model: ShareCardModel; cardRef?: Ref<ComponentRef<typeof View>> }) {
+  useUnits();
   const c = tones;
-  const hasPanel = model.lines.length > 0;
+  const distance = model.distance ? say(model.distance) : null;
+  const lines = model.lines.map((l) => ({ ...l, text: say(l.text) }));
+  const hasPanel = lines.length > 0;
   return (
-    <View ref={cardRef} collapsable={false} testID="share-card" accessible accessibilityRole="image" accessibilityLabel={model.alt}
+    <View ref={cardRef} collapsable={false} testID="share-card" accessible accessibilityRole="image" accessibilityLabel={spoken(model)}
       style={{ width: CARD.width, height: CARD.height, backgroundColor: c.bg, overflow: 'hidden', paddingHorizontal: px(84), paddingTop: px(120) }}>
       <T style={{ color: c.muted, fontSize: T12, lineHeight: scale.t12.lineHeight, fontWeight: '600', letterSpacing: px(3) }}>{model.dateLine}</T>
       <T testID="share-title"
@@ -97,7 +114,7 @@ export function ShareCard({ model, cardRef }: { model: ShareCardModel; cardRef?:
       </View>
       {model.distance || model.time ? (
         <View style={{ marginTop: px(10), flexDirection: 'row', alignItems: 'baseline', gap: px(24) }}>
-          {model.distance ? <T style={{ ...TABULAR, color: c.text, fontSize: T28, lineHeight: scale.t28.lineHeight, fontWeight: '700' }}>{model.distance}</T> : null}
+          {distance ? <T style={{ ...TABULAR, color: c.text, fontSize: T28, lineHeight: scale.t28.lineHeight, fontWeight: '700' }}>{distance}</T> : null}
           {model.time ? <T style={{ ...TABULAR, color: c.muted, fontSize: T12, lineHeight: scale.t12.lineHeight, fontWeight: '500' }}>{model.time}</T> : null}
         </View>
       ) : null}
@@ -111,7 +128,7 @@ export function ShareCard({ model, cardRef }: { model: ShareCardModel; cardRef?:
       ) : null}
       {hasPanel ? (
         <View testID="share-lines" style={{ marginTop: px(40), padding: px(36), borderRadius: px(48), backgroundColor: c.surface }}>
-          {model.lines.map((l, i) => (
+          {lines.map((l, i) => (
             <View key={i} style={{ flexDirection: 'row', alignItems: 'center', minHeight: px(58) }}>
               <View style={{ width: px(8), height: px(36), borderRadius: px(4), backgroundColor: roleColour(c, model.chip.type, l.role) }} />
               <T
