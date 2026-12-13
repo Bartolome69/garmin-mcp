@@ -193,7 +193,7 @@ Stop the old machine first so the two never both take sign-ins.
 APP=garmin-mcp-1b4387
 fly volumes list -a $APP                       # the live garmin_data volume
 fly volumes snapshots list <volume-id>         # pick a snapshot by its time
-fly volumes create garmin_data -a $APP --region lhr --size 1 \
+fly volumes create garmin_data -a $APP --region lhr --size 3 \
   --snapshot-id <snapshot-id>                  # or no --snapshot-id: empty, for Litestream
 fly machine list -a $APP                       # the live machine's id
 fly machine stop <machine-id> -a $APP

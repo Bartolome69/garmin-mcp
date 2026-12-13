@@ -226,7 +226,7 @@ jobs:
           snap="$(flyctl volumes snapshots list "$live" --json | jq -r 'sort_by(.created_at) | last | .id // empty')"
           [ -n "$snap" ] || { echo "FAIL: no snapshots of $live"; exit 1; }
           echo "Latest snapshot: $snap"
-          made="$(flyctl volumes create drill_restore --app "$FLY_APP" --region lhr --size 1 \
+          made="$(flyctl volumes create drill_restore --app "$FLY_APP" --region lhr --size 3 \
                     --snapshot-id "$snap" --require-unique-zone=false --yes --json | jq -r '.id // empty')"
           [ -n "$made" ] || { echo "FAIL: no volume made from $snap"; exit 1; }
           echo "drill_volume=$made" >> "$GITHUB_ENV"

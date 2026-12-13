@@ -44,10 +44,16 @@ never touched.
 APP=garmin-mcp-1b4387
 fly machine list -a $APP                                  # note the machine id
 fly machine stop <machine-id> -a $APP                     # nothing takes sign-ins during the swap
-fly volumes create garmin_data -a $APP --region lhr --size 1   # empty
+fly volumes create garmin_data -a $APP --region lhr --size 3   # empty
 fly machine clone <machine-id> -a $APP --attach-volume <new-volume-id>:/data
 fly logs -a $APP                                          # "restoring snapshot", then the server starting
 ```
+
+The new volume is 3 GB like the live one: the database is about 1 GB and a
+restore needs room for it. If the log says `RESTORE FAILED (try N)`, the
+bucket can't be read; the server stays down and tries again every 30 s, and
+starts by itself once it can. Wrong keys: set the right ones with
+`fly secrets set` (RECOVERY.md).
 
 Check `https://garmin-mcp-1b4387.fly.dev/` answers and a question in Claude
 works, then `fly machine destroy <old-machine-id> -a $APP`. Keep the old
