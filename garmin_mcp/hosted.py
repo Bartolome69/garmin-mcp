@@ -42,7 +42,7 @@ from starlette.background import BackgroundTask
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
 from . import analytics, clock, backfill, crews, geo, hooks, i18n, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly, welcome
-from . import gate as _gate_mod, memwatch, providers, uptime
+from . import gate as _gate_mod, memwatch, providers, stackwatch, uptime
 from . import heard as heard_mod
 from . import day_ranges, support, tools_v2
 from . import app as app_routes
@@ -6712,6 +6712,7 @@ def build_app() -> Any:
         app.add_middleware(SessionBinding)
         app.add_middleware(NoIndex)
         app.add_middleware(AppCompression)
+        app.add_middleware(stackwatch.LoopLagStart)  # loop_lag_ms_1m in server_heartbeat
         return app
 
     from mcp.server.auth.settings import (
@@ -6755,6 +6756,7 @@ def build_app() -> Any:
     app.add_middleware(SessionBinding)
     app.add_middleware(NoIndex)
     app.add_middleware(AppCompression)
+    app.add_middleware(stackwatch.LoopLagStart)  # loop_lag_ms_1m in server_heartbeat
     app.add_middleware(ConnectSteps)  # outermost: sees the path before SessionBinding rewrites it
     return app
 
@@ -6801,7 +6803,8 @@ def refuse_wrong_key() -> None:
 # morning peak). A thread outside the event loop asks the server's own /health
 # every WATCHDOG_EVERY seconds. After WATCHDOG_MISSES unanswered in a row it
 # writes every thread's stack to the log (what the server was stuck on), sends
-# server_frozen with the memory figures, and exits, so Fly starts it again in
+# server_frozen with the memory figures and a short summary of those stacks
+# (Dec 13, stackwatch.py: the log is gone in ten minutes), and exits, so Fly starts it again in
 # about a minute. It also sends server_health every WATCHDOG_REPORT_EVERY with
 # the same figures, to say whether the machine needs more memory.
 WATCHDOG_EVERY = 20
@@ -6860,8 +6863,9 @@ def frozen_alert(at: float, misses: int, figures: Mapping[str, Any]) -> tuple[st
     return (f"Daash froze and restarted ({when})",
             f"Daash stopped answering at about {when} (UK time): {misses} health checks in a row, "
             f"{misses * WATCHDOG_EVERY} seconds, went unanswered. The watchdog restarted it; it is back "
-            f"in about a minute.\n{mem}\n\nWhat it was stuck on is in the server's log at that time "
-            "(run the \"Server error lines\" workflow), and server_frozen in PostHog has the figures.\n")
+            f"in about a minute.\n{mem}\n\nWhat it was stuck on is in server_frozen in PostHog (stacks: "
+            "each thread's top frames) and in the server's log at that time (run the \"Server error lines\" "
+            "workflow).\n")
 
 
 # Nov 25: memory climbed for 15 hours before the server froze and nobody knew.
@@ -6933,10 +6937,14 @@ def _restart_frozen(misses: int, started: float) -> None:
     at, figures = time.time(), {}
     with contextlib.suppress(Exception):
         figures = memory_figures()
+    stacks: list[dict[str, Any]] = []
+    with contextlib.suppress(Exception):
+        stacks = stackwatch.summary()
     with contextlib.suppress(Exception):
         analytics.capture_now("server_frozen", "daash-server", {
             "misses": misses, "unanswered_s": misses * WATCHDOG_EVERY,
             "uptime_min": round((at - started) / 60), **figures,
+            "stacks": stacks, "loop_stalled_s": round(stackwatch.LOOP_LAG.stalled_s(), 1),
             "$process_person_profile": False})
     with contextlib.suppress(Exception):
         store.set_setting(WATCHDOG_NOTE, json.dumps({"at": at, "misses": misses, "figures": figures}))
@@ -7047,6 +7055,7 @@ def heartbeat_once(figures: Mapping[str, Any] | None = None) -> dict[str, Any]:
         "disk_free_mb": figures.get("disk_free_mb"),
         "cpu_pct_1m": cpu,
         "cpu_steal_pct_1m": steal,
+        "loop_lag_ms_1m": stackwatch.LOOP_LAG.take(),
         "active_sessions": len(_SESSIONS),
         "pool_queue_depth": gate.queue_depth(),
         "pool_busy_workers": gate.busy_workers(),
@@ -7055,6 +7064,7 @@ def heartbeat_once(figures: Mapping[str, Any] | None = None) -> dict[str, Any]:
         "garmin_calls_1m": minute.get("garmin_calls", 0),
         "garmin_timeouts_1m": minute.get("garmin_timeouts", 0),
         "garmin_429s_1m": minute.get("garmin_429s", 0),
+        "signin_waits_1m": minute.get("signin_waits", 0),
         "tool_calls_1m": minute.get("tool_calls", 0),
         "tool_errors_1m": minute.get("tool_errors", 0),
         "p95_tool_ms_1m": round(minute["p95_tool_ms"]) if minute.get("p95_tool_ms") is not None else None,
@@ -7137,7 +7147,25 @@ def vitals_once(now: float | None = None, figures: Mapping[str, Any] | None = No
     beat: dict[str, Any] = {}
     if analytics.enabled():
         beat = heartbeat_once(figures)
+        if _CPU_HOT.should_sample(beat.get("cpu_pct_1m"), now):
+            threading.Thread(target=cpu_hot_once, args=(beat.get("cpu_pct_1m"),), name="cpu-hot", daemon=True).start()
     return beat
+
+
+# Dec 13: CPU at 66-99% for 5-25 minutes before the 10 and 13 Dec freezes, with
+# few calls. At most once every 10 minutes while cpu_pct_1m stays >= 60 for two
+# heartbeats, cpu_hot names the five stacks seen working most in 2 s.
+_CPU_HOT = stackwatch.CpuHot()
+
+
+def cpu_hot_once(cpu_pct: float | None, sample: Callable[..., dict[str, Any]] = stackwatch.sample) -> dict[str, Any]:
+    props: dict[str, Any] = {}
+    with contextlib.suppress(Exception):
+        found = sample(polls=20, over=2.0, skip={threading.get_ident()})
+        props = {"cpu_pct_1m": cpu_pct, **found, "loop_lag_ms_now": round(stackwatch.LOOP_LAG.stalled_s() * 1000),
+                 "$process_person_profile": False}
+        analytics.capture("cpu_hot", "daash-server", props)
+    return props
 
 
 def memory_guard_restart(figures: Mapping[str, Any]) -> None:

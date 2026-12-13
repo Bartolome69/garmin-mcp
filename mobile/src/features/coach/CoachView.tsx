@@ -13,7 +13,7 @@
 // the keyboard, and the tab bar hides while it's up. Each message row is memoised, so a
 // streamed token redraws only the reply it belongs to.
 import { memo, useCallback, useContext, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, Text as RNText, ScrollView, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import type { FailureKind } from '../../data/resource';
@@ -416,9 +416,13 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
   const inset = keyboardOverlap(bottom ?? windowHeight, keyboard);
   // The composer grows with each wrapped line, as on the web, then scrolls inside at its cap.
   const [contentH, setContentH] = useState(0);
+  // Empty, the box is as tall as its placeholder: the input measures one line, but the
+  // placeholder wraps on narrow phones (or with larger text) and its second line was cut off.
+  const [placeholderH, setPlaceholderH] = useState(0);
+  const placeholder = offline ? 'The coach needs a connection' : 'Move a session, add a one-off, or check your data';
   const composerMin = MIN_TOUCH + 4;
   const composerMax = composerMaxHeight(keyboard.visible && keyboard.screenY > 0 ? Math.min(windowHeight, keyboard.screenY) : windowHeight, composerMin);
-  const composerH = composerHeight(text ? contentH : 0, composerMin, composerMax);
+  const composerH = composerHeight(text ? contentH : placeholderH, composerMin, composerMax);
 
   // Stay on the newest message while the runner is there: as replies stream in, and when the
   // keyboard shrinks the list. Scrolling up to read stops it until they're back at the end.
@@ -532,12 +536,20 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
           </View>
         ) : null}
         <View style={{ ...READABLE, flexDirection: 'row', alignItems: 'flex-end', gap: 8, ...pad }}>
-          <TextInput testID="composer" value={text} onChangeText={setText} multiline autoFocus={draft ? true : undefined}
-            onContentSizeChange={(e) => setContentH(e.nativeEvent.contentSize.height)} scrollEnabled={composerH >= composerMax}
-            placeholder={offline ? 'The coach needs a connection' : 'Move a session, add a one-off, or check your data'} placeholderTextColor={colors.muted}
-            accessibilityLabel="Message the coach"
-            style={{ flex: 1, color: colors.text, fontSize: 15, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, height: composerH, textAlignVertical: 'top',
-              borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }} />
+          <View style={{ flex: 1 }}>
+            {/* The placeholder laid out unseen at the box's width, only to measure how tall it wraps. */}
+            <RNText testID="composer-placeholder-measure" accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none"
+              onLayout={(e) => setPlaceholderH(e.nativeEvent.layout.height)}
+              style={{ position: 'absolute', left: 0, right: 0, top: 0, opacity: 0, fontSize: 15, paddingHorizontal: 15, paddingTop: 13, paddingBottom: 13 }}>
+              {placeholder}
+            </RNText>
+            <TextInput testID="composer" value={text} onChangeText={setText} multiline autoFocus={draft ? true : undefined}
+              onContentSizeChange={(e) => setContentH(e.nativeEvent.contentSize.height)} scrollEnabled={composerH >= composerMax}
+              placeholder={placeholder} placeholderTextColor={colors.muted}
+              accessibilityLabel="Message the coach"
+              style={{ color: colors.text, fontSize: 15, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, height: composerH, textAlignVertical: 'top',
+                borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }} />
+          </View>
           {/* Send is the screen's one primary (the accent pill), filled at rest; with nothing to send it says so and does nothing.
               Stop takes its place while a reply streams. Offline or signed out, nothing can be sent: no fill. */}
           {streaming ? (

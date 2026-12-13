@@ -52,7 +52,7 @@ const drawBlock = (plan: PlanSummary | null, block: ReturnType<typeof planVM>['b
   render(wrap(<BlockView block={block} plan={plan} today={today} />, scheme));
 const drawWeek = (vm: ReturnType<typeof planVM>, index: number, onIndex = jest.fn(), scheme: 'dark' | 'light' = 'dark') =>
   render(wrap(<PlanView vm={vm} tab="Week" onTab={jest.fn()} shown={vm.weeks[index].start} onShown={onIndex} pending={null} proposalText={null} brand
-    fresh={null} refreshing={false} width={390} actions={actions()} />, scheme));
+    fresh={null} width={390} actions={actions()} />, scheme));
 /** The words in a rendered node or JSON node. */
 const textOf = (el: any): string => (typeof el === 'string' ? el : Array.isArray(el.children) ? el.children.map(textOf).join('') : '');
 
@@ -609,7 +609,7 @@ describe(`the stats and the header's voice on ${os}`, () => {
     const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     const vm = planVM(planAt(20, 7));
     const props = { vm, tab: 'Week' as const, onTab: jest.fn(), onShown: jest.fn(), pending: null, proposalText: null, brand: true,
-      fresh: null, refreshing: false, width: 390, actions: actions() };
+      fresh: null, width: 390, actions: actions() };
     const { rerender } = await render(wrap(<PlanView {...props} shown={vm.weeks[1].start} />));
     expect(say).not.toHaveBeenCalled();
     await rerender(wrap(<PlanView {...props} shown={vm.weeks[2].start} />));
@@ -625,7 +625,7 @@ describe(`the stats and the header's voice on ${os}`, () => {
   it('Reduce Motion: Back to this week changes the week in place (no animated scroll), and slides when motion is allowed', async () => {
     const scroll = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => {});
     const vm = planVM(planAt(20, 7));
-    const draw = () => render(wrap(<PlanView vm={vm} tab="Week" onTab={jest.fn()} shown={vm.weeks[3].start} onShown={jest.fn()} pending={null} proposalText={null} brand fresh={null} refreshing={false} width={390} actions={actions()} />));
+    const draw = () => render(wrap(<PlanView vm={vm} tab="Week" onTab={jest.fn()} shown={vm.weeks[3].start} onShown={jest.fn()} pending={null} proposalText={null} brand fresh={null} width={390} actions={actions()} />));
     const reduce = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
     await draw();
     await act(async () => {});

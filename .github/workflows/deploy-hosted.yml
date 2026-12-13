@@ -117,6 +117,7 @@ jobs:
           python tests/restart_test.py
           python tests/worker_test.py
           python tests/heartbeat_test.py
+          python tests/stackwatch_test.py
           python tests/memory_test.py
           python tests/match_test.py
           python tests/pwa_test.py

@@ -57,7 +57,6 @@ export default function PlanScreen() {
       proposalText={plan.proposal ? proposalWords(vm, plan.proposal) : null}
       brand={focused}
       fresh={fresh}
-      refreshing={plan.refreshing}
       width={width}
       coach={flags.coach_enabled}
       actions={{

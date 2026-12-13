@@ -37,7 +37,7 @@ const actions = (): TodayActions => ({
 });
 const today = () => render(
   <ThemeProvider><FlagsProvider initial={DEFAULT_FLAGS}>
-    <TodayView vm={PERSONA_TODAY_FULL} coach={false} brand fontScale={1} fresh={{ stale: false, label: '07:02' }} refreshing={false} error={null} actions={actions()} />
+    <TodayView vm={PERSONA_TODAY_FULL} coach={false} brand fontScale={1} fresh={{ stale: false, label: '07:02' }} error={null} actions={actions()} />
   </FlagsProvider></ThemeProvider>,
 );
 

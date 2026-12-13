@@ -24,7 +24,7 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
             "#F4F3EE",
           ]
         }
-        onRefresh={[MockFunction]}
+        onRefresh={[Function]}
         progressViewOffset={0}
         refreshing={false}
         tintColor="#9A9892"
@@ -3848,7 +3848,7 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
             "#F4F3EE",
           ]
         }
-        onRefresh={[MockFunction]}
+        onRefresh={[Function]}
         progressViewOffset={0}
         refreshing={false}
         tintColor="#9A9892"

@@ -19,13 +19,15 @@ export const CHART_FALLBACK_WIDTH = 318;
  * The frame every chart is drawn in: one accessible image, labelled with its numbers, as wide as its
  * column (measured), at a fixed height. Children get the width to draw at.
  */
-export function ChartFrame({ label, height, width, children, testID }: {
+export function ChartFrame({ label, height, width, children, overlay, testID }: {
   /** The numbers in words ("Weekly km: 12 weeks, 30 to 60 km, this week 19 so far of 60 planned"). */
   label: string;
   height: number;
   /** A fixed width; leave out to fill the column. */
   width?: number;
   children: (width: number) => ReactNode;
+  /** Touch targets laid over the drawing (absolutely placed, at the same width); the chart stays one image to a screen reader. */
+  overlay?: (width: number) => ReactNode;
   testID?: string;
 }) {
   if (!label.trim()) throw new Error('ChartFrame needs a label that states the numbers');
@@ -42,6 +44,7 @@ export function ChartFrame({ label, height, width, children, testID }: {
       <Svg width={w} height={height} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {children(w)}
       </Svg>
+      {overlay ? overlay(w) : null}
     </View>
   );
 }

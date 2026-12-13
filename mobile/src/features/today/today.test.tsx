@@ -28,7 +28,7 @@ async function draw(vm: TodayVM, { coach = false, brand = true, fontScale = 1, a
     <ThemeProvider>
       <FlagsProvider initial={{ ...DEFAULT_FLAGS, coach_enabled: coach }}>
         <TodayView vm={vm} coach={coach} brand={brand} fontScale={fontScale} fresh={{ stale: false, label: '07:02' }}
-          refreshing={false} error={null} actions={a} />
+          error={null} actions={a} />
       </FlagsProvider>
     </ThemeProvider>,
   );
@@ -130,7 +130,7 @@ describe(`Today on ${os}`, () => {
   it('a change Garmin refused: "Couldn’t update your watch" on the card, with Retry and Dismiss', async () => {
     const retry = jest.fn();
     const dismiss = jest.fn();
-    await render(<ThemeProvider><TodayView vm={PERSONA_TODAY} brand fontScale={1} fresh={null} refreshing={false} error={null}
+    await render(<ThemeProvider><TodayView vm={PERSONA_TODAY} brand fontScale={1} fresh={null} error={null}
       not100Failed={{ label: 'Lighter run' }}
       actions={{ signal: jest.fn(), options: jest.fn(), how: jest.fn(), openSession: jest.fn(), refresh: jest.fn(), retryNot100: retry, dismissNot100: dismiss }} /></ThemeProvider>);
     const line = within(screen.getByTestId('not100-failed'));

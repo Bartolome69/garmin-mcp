@@ -77,14 +77,15 @@ telemetry.count("cache_misses", 2)
 telemetry.count("garmin_calls", 7)
 telemetry.count("garmin_timeouts")
 telemetry.count("garmin_429s", 2)
+telemetry.count("signin_waits", 3)
 beat = hosted.heartbeat_once()
 want = {"rss_mb", "active_sessions", "pool_queue_depth", "pool_busy_workers", "cache_hits_1m", "cache_misses_1m",
-        "garmin_calls_1m", "garmin_timeouts_1m", "garmin_429s_1m", "tool_calls_1m", "tool_errors_1m",
+        "garmin_calls_1m", "garmin_timeouts_1m", "garmin_429s_1m", "signin_waits_1m", "tool_calls_1m", "tool_errors_1m",
         "p95_tool_ms_1m", "version", "uptime_s"}
 check("carries every figure the dashboard reads", want <= set(beat), str(sorted(want - set(beat))))
 check("the minute's counts", beat["tool_calls_1m"] == 3 and beat["tool_errors_1m"] == 1 and beat["cache_hits_1m"] == 5
       and beat["cache_misses_1m"] == 2 and beat["garmin_calls_1m"] == 7 and beat["garmin_timeouts_1m"] == 1
-      and beat["garmin_429s_1m"] == 2, str(beat))
+      and beat["garmin_429s_1m"] == 2 and beat["signin_waits_1m"] == 3, str(beat))
 check("p95 of the minute's tool times, in ms", beat["p95_tool_ms_1m"] == 9000, str(beat["p95_tool_ms_1m"]))
 check("memory, version and uptime", isinstance(beat["rss_mb"], int) and beat["version"] == "sha-2"
       and beat["uptime_s"] >= 0)
@@ -92,7 +93,8 @@ check("sent as server_heartbeat from daash-server, with no person profile",
       sent[-1][0] == "server_heartbeat" and sent[-1][1] == "daash-server"
       and sent[-1][2]["$process_person_profile"] is False)
 nxt = hosted.heartbeat_once()
-check("the next minute starts from zero", nxt["tool_calls_1m"] == 0 and nxt["p95_tool_ms_1m"] is None, str(nxt))
+check("the next minute starts from zero", nxt["tool_calls_1m"] == 0 and nxt["signin_waits_1m"] == 0
+      and nxt["p95_tool_ms_1m"] is None, str(nxt))
 
 print("\nbeating on the minute")
 check("from 12:00:30 the next beat is at 12:01:02", hosted.next_beat_in(1_800_000_030.0) == 32.0,

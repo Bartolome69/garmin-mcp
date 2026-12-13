@@ -15,11 +15,12 @@ const PLAN_STARTS_LATER = '2026-11-30';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/calm';
 import { MIN_TOUCH } from '../../ui/Button';
+import { CHART_FALLBACK_WIDTH } from '../../ui/chart';
 import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { samplePlanVM } from '../sample/planVM';
 import {
-  buildProgress, distanceWords, driftLine, easyHeadline, longHeadline, plausibleFinish, qualityHeadline, raceKmOf,
-  type PlanWithProgress, type ProgressVM, type RaceEstimate,
+  buildProgress, consistencyLine, distanceWords, driftLine, easyHeadline, longHeadline, plausibleFinish, qualityHeadline, raceKmOf,
+  volumeWeekText, type PlanWithProgress, type ProgressVM, type RaceEstimate,
 } from './model';
 import { ProgressView } from './ProgressView';
 import { sampleHistory, sampleProgress } from './source';
@@ -203,7 +204,7 @@ describe('Progress with sample data', () => {
   it('labels every chart with its numbers', async () => {
     await draw(sample(PINNED_TODAY, true));
     expect(screen.getByTestId('goal-bar').props.accessibilityLabel).toMatch(/^Estimate 3:13, likely range 3:08 to 3:20, goal 3:15\.$/);
-    expect(screen.getByTestId('volume-chart').props.accessibilityLabel).toMatch(/^Weekly kilometres, 12 weeks: .+ Average \d+ km\. \d+ of \d+ finished weeks reached 80% of their planned km\.$/);
+    expect(screen.getByTestId('volume-chart').props.accessibilityLabel).toMatch(/^Weekly kilometres, 12 weeks: .+ Average \d+ km\. (All \d+|\d+ of the \d+) weeks you had a plan for reached 80% of their planned km\.$/);
     expect(screen.getByTestId('easy-chart').props.accessibilityLabel).toMatch(/^Easy pace at 142 beats per minute/);
   });
   it('easy days actually easy: a bar with a subtle dashed 80% target line, in line and muted only, named with the target', async () => {
@@ -402,7 +403,38 @@ describe('weekly volume consistency, the plan strip and training load', () => {
     for (const w of v.weeks) expect(w.target).toBe(w.planned != null ? Math.round(w.planned * 8) / 10 : null);
     const finished = v.weeks.filter((w) => !w.current && w.target != null);
     const hit = finished.filter((w) => w.done >= w.target!).length;
-    expect(v.consistency).toBe(`${hit} of ${finished.length} finished weeks reached 80% of their planned km.`);
+    expect(v.consistency).toBe(hit === finished.length
+      ? `All ${hit} weeks you had a plan for reached 80% of their planned km.`
+      : `${hit} of the ${finished.length} weeks you had a plan for reached 80% of their planned km.`);
+  });
+  it('the consistency line says it counts only the weeks that had a plan', () => {
+    expect(consistencyLine(3, 3)).toBe('All 3 weeks you had a plan for reached 80% of their planned km.');
+    expect(consistencyLine(2, 3)).toBe('2 of the 3 weeks you had a plan for reached 80% of their planned km.');
+    expect(consistencyLine(1, 1)).toBe('The one week you had a plan for reached 80% of its planned km.');
+    expect(consistencyLine(0, 1)).toBe('The one week you had a plan for came in under 80% of its planned km.');
+    expect(consistencyLine(0, 0)).toBeNull();
+  });
+  it('tapping a week shows its km above the chart; tapping it again clears it', async () => {
+    const vm = sample();
+    const v = vm.volume!;
+    await draw(vm);
+    // The chart draws at CHART_FALLBACK_WIDTH in tests: the y labels take 26, the weeks share the rest. Tap mid-column.
+    const slot = (CHART_FALLBACK_WIDTH - 26) / v.weeks.length;
+    const tap = (i: number) => fireEvent.press(screen.getByTestId('volume-weeks'), { nativeEvent: { locationX: 26 + slot * (i + 0.5) } });
+    expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent('Tap a bar to see that week');
+    const i = v.weeks.findIndex((w) => !w.current && w.planned != null);
+    const wk = v.weeks[i];
+    await tap(i);
+    expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent(volumeWeekText(wk));
+    expect(volumeWeekText(wk)).toMatch(/^Week of \d{1,2} [A-Z][a-z]{2} · [\d.]+ km of [\d.]+ planned$/);
+    const now = v.weeks.findIndex((w) => w.current);
+    await tap(now);
+    expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent(/^This week · [\d.]+ km so far/);
+    await tap(now);
+    expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent('Tap a bar to see that week');
+  });
+  it('a week with no plan reads its km alone', () => {
+    expect(volumeWeekText({ start: '2026-09-21', done: 52.34, planned: null, current: false, up: false, target: null })).toBe('Week of 21 Sep · 52.3 km');
   });
   it('no week with a plan: no target and no consistency line', async () => {
     const runs: DatedRun[] = [{ id: '1', totalKm: 10, date: '2027-01-12' }, { id: '2', totalKm: 12, date: '2027-01-19' }];
