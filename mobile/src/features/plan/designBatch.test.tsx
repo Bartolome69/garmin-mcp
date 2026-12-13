@@ -25,7 +25,7 @@ function draw(vm: PlanVM = PERSONA_PLAN, onShown: (m: string) => void = jest.fn(
   return (shown: string) => (
     <ThemeProvider>
       <PlanView vm={vm} tab="Week" onTab={jest.fn()} shown={shown} onShown={onShown} pending={null}
-        proposalText={null} brand fresh={{ stale: false, label: '07:02' }} refreshing={false} width={390} actions={actions()} />
+        proposalText={null} brand fresh={{ stale: false, label: '07:02' }} width={390} actions={actions()} />
     </ThemeProvider>
   );
 }

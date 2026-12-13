@@ -64,7 +64,7 @@ async function said(reveal: Reveal, plan: PlanVM, today: TodayVM) {
   const est = buildProgress({ plan, runs: [], today: plan.today }).estimate;
   out.progress = est ? est.kind : null;
 
-  await render(wrap(<TodayView vm={today} coach={false} brand fontScale={1} fresh={null} refreshing={false} error={null} actions={actions()} />));
+  await render(wrap(<TodayView vm={today} coach={false} brand fontScale={1} fresh={null} error={null} actions={actions()} />));
   out.today = { kicker: (screen.getByTestId('kicker').props.children as string).replace(/\u00a0/g, ' '), title: screen.getAllByRole('header')[0].props.children as string };
   await screen.unmount();
   return out;

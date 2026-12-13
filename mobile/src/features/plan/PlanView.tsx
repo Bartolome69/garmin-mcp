@@ -13,6 +13,7 @@ import { Text } from '../../ui/Text';
 import { BlockView } from './BlockView';
 import type { PlanVM } from './model';
 import type { Pending } from './PlanProvider';
+import { usePullRefresh } from '../../ui/usePullRefresh';
 import { PlanTabs, type PlanTab } from './PlanTabs';
 import { hasSummary } from './summary';
 import type { WeekSlots } from './useWeeks';
@@ -22,7 +23,7 @@ export type PlanActions = WeekActions & { refresh: () => void; change: () => voi
   /** Opens the Coach about the plan (Block's coach line); absent with the coach off. */
   askCoach?: () => void };
 
-export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, proposalText, brand, fresh, refreshing, width, os = Platform.OS, coach = false, actions }: {
+export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, proposalText, brand, fresh, width, os = Platform.OS, coach = false, actions }: {
   vm: PlanVM;
   tab: PlanTab;
   onTab: (t: PlanTab) => void;
@@ -36,7 +37,6 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
   /** false while a sheet is open over Plan: the FAB (and iOS's New workout) lose their fill, and the banner's button its fill. */
   brand: boolean;
   fresh: Freshness | null;
-  refreshing: boolean;
   width: number;
   os?: string;
   /** coach_enabled: Week's primary is "Ask the coach". */
@@ -44,6 +44,7 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
   actions: PlanActions;
 }) {
   const { colors } = useTheme();
+  const pull = usePullRefresh(actions.refresh);
   // No provider (a unit test): no inset. Plan's scroll view is not inset by iOS either, so the top inset is used on both.
   const insets = useContext(SafeAreaInsetsContext);
   const top = insets?.top ?? 0;
@@ -61,7 +62,7 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingTop: top + 16, paddingBottom: 24 + bottom }}
         // Android draws the spinner from the top of the view: under the status bar, not behind it.
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={actions.refresh} tintColor={colors.muted} colors={[colors.text]} progressViewOffset={top} />}
+        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.muted} colors={[colors.text]} progressViewOffset={top} />}
       >
         <View style={{ paddingHorizontal: layout.screenMargin, gap: 2 }}>
           <Text testID="plan-title" variant="t28" accessibilityRole="header">Plan</Text>

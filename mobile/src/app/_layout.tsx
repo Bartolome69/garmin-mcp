@@ -8,6 +8,8 @@ import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { getJson } from '../api/client';
+import { firstScreenLoaded } from '../data/launch';
+import { applyLaunchUpdate } from '../data/launchUpdate';
 import { setAnalyticsSink } from '../analytics/analytics';
 import { useAppOpened } from '../analytics/appOpened';
 import { serverSink } from '../analytics/serverSink';
@@ -22,9 +24,15 @@ import { WatchToast } from '../features/watch/WatchToast';
 import { WatchProvider } from '../features/watch/WatchProvider';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 import { StatusBarScrim } from '../ui/safeArea';
+import { SPLASH_FADE_MS, SPLASH_MAX_MS, splashWait } from '../ui/splash';
 import { AppFrame, SessionGate } from '../ui/SessionGate';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.setOptions({ duration: SPLASH_FADE_MS, fade: true });
+// When this launch's JS started: the splash stays up at least SPLASH_MIN_MS from here (ui/splash.ts).
+const launchedAt = Date.now();
+// Started with the bundle, so the update check runs while the database opens.
+const launchUpdate = applyLaunchUpdate();
 
 const FLAGS_KEY = 'flags';
 const COACH_OFF_KEY = 'coach:off';
@@ -51,7 +59,19 @@ export default function RootLayout() {
   }, []);
 
   const ready = (db !== null || dbFailed) && sampleKnown;
-  useEffect(() => { if (ready) SplashScreen.hideAsync().catch(() => {}); }, [ready]);
+  // The splash lifts once the app is current and Today has its answer, after SPLASH_MIN_MS and no later than SPLASH_MAX_MS.
+  useEffect(() => {
+    if (!ready) return undefined;
+    const hide = () => { SplashScreen.hideAsync().catch(() => {}); };
+    let timer = setTimeout(hide, splashWait(launchedAt, Date.now(), SPLASH_MAX_MS));
+    let live = true;
+    void Promise.all([launchUpdate, firstScreenLoaded]).then(() => {
+      if (!live) return;
+      clearTimeout(timer);
+      timer = setTimeout(hide, splashWait(launchedAt, Date.now()));
+    });
+    return () => { live = false; clearTimeout(timer); };
+  }, [ready]);
 
   // Sample data is never kept on the phone (db/DbContext.tsx): its flags and Coach choice aren't either.
   const sample = useSampleData();

@@ -10,6 +10,7 @@ import type { FailureKind } from '../../data/resource';
 import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useRenderCount } from '../../ui/hooks';
+import { usePullRefresh } from '../../ui/usePullRefresh';
 import { FailureBanner, LoadState } from '../../ui/StateViews';
 import { Card } from '../../ui/Card';
 import { Text } from '../../ui/Text';
@@ -57,7 +58,7 @@ export type TodayActions = {
 
 // Memoised: the screen keeps its props the same while nothing Today shows changed (a watch-queue
 // tick for another day's session, a refresh that brought the same day), so it doesn't redraw.
-export const TodayView = memo(function TodayView({ vm, coach = false, note = null, brand, fontScale, fresh, refreshing, error, actions, failure = null, provider = null, not100Failed = null, topInset = 0, bottomInset = 0, os = Platform.OS }: {
+export const TodayView = memo(function TodayView({ vm, coach = false, note = null, brand, fontScale, fresh, error, actions, failure = null, provider = null, not100Failed = null, topInset = 0, bottomInset = 0, os = Platform.OS }: {
   vm: TodayVM;
   /** The Coach switch: with it on, the coach card (today's note and "Ask the coach"); off, nothing of the Coach's. */
   coach?: boolean;
@@ -67,7 +68,6 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
   brand: boolean;
   fontScale: number;
   fresh: Freshness | null;
-  refreshing: boolean;
   error: string | null;
   actions: TodayActions;
   /** Garmin sign-in lapsed or signed out: the banner, first thing inside the scroll view. */
@@ -84,6 +84,7 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
 }) {
   const { colors } = useTheme();
   useRenderCount('TodayView');
+  const pull = usePullRefresh(actions.refresh);
   const xl = fontScale >= XL_FONT_SCALE;
   const ios = os === 'ios';
   return (
@@ -92,7 +93,7 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
       contentInsetAdjustmentBehavior="automatic"
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: (ios ? 8 : 16) + topInset, paddingBottom: 24 + bottomInset, gap: layout.cardGap }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={actions.refresh} tintColor={colors.muted} colors={[colors.text]} progressViewOffset={topInset} />}
+      refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.muted} colors={[colors.text]} progressViewOffset={topInset} />}
     >
       {/* Inside the scroll view, so on iOS the safe area insets it with the rest of the screen. */}
       <FailureBanner failure={failure} provider={provider} style={{ marginHorizontal: 0, marginTop: 0 }} onSignedIn={actions.refresh} />

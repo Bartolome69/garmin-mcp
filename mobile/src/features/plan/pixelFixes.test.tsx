@@ -32,7 +32,7 @@ function plan(vm: PlanVM, tab: PlanTab, os = 'android') {
     <ThemeProvider>
       <SafeAreaInsetsContext.Provider value={PIXEL}>
         <PlanView vm={vm} tab={tab} onTab={jest.fn()} shown={vm.weeks[weekIndexOf(vm, vm.currentWeek)].start} onShown={jest.fn()} pending={null}
-          proposalText={null} brand fresh={{ stale: false, label: '07:02' }} refreshing={false} width={390} os={os} actions={actions()} />
+          proposalText={null} brand fresh={{ stale: false, label: '07:02' }} width={390} os={os} actions={actions()} />
       </SafeAreaInsetsContext.Provider>
     </ThemeProvider>
   );

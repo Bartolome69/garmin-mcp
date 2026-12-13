@@ -24,7 +24,7 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
             "#F4F3EE",
           ]
         }
-        onRefresh={[MockFunction]}
+        onRefresh={[Function]}
         progressViewOffset={0}
         refreshing={false}
         tintColor="#9A9892"
@@ -3782,7 +3782,7 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
             "#F4F3EE",
           ]
         }
-        onRefresh={[MockFunction]}
+        onRefresh={[Function]}
         progressViewOffset={0}
         refreshing={false}
         tintColor="#9A9892"
