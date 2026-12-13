@@ -34,6 +34,7 @@ from starlette.responses import FileResponse, JSONResponse, Response
 
 from . import analysis, units, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, run_detail, store, training_plan
 from .domain import plan_frame
+from . import gate as gate_mod
 from . import plan as plan_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -895,7 +896,8 @@ async def _ride_payload(activity_id: int, activity: Mapping[str, Any] | None, la
         device = await server_mod._device_name(flat)
     except Exception:  # noqa: BLE001 - the ride reads with "Garmin" alone
         device = None
-    details = server_mod.run_brief(dict(activity or {}), laps, recording, None, device)
+    # Parses the recording: on the pool's threads, not the event loop (Dec 13).
+    details = await gate_mod.gate.cpu(server_mod.run_brief, dict(activity or {}), laps, recording, None, device)
     summary = details.get("summary") or {}
     started = None
     start_text = str(flat.get("startTimeLocal") or "")
@@ -1869,7 +1871,7 @@ async def you_payload() -> dict[str, Any]:
 
     today = clock.today()
     user_token = official.current() or ""
-    user = store.get_user(user_token)
+    user = await store.store_async(store.get_user, user_token)
     device, fitness, plan, miles, full_name = await asyncio.gather(
         server_mod._call(lambda c: c.get_device_last_used()), server_mod.get_fitness(),
         server_mod.get_plan(), server_mod._in_miles(),
@@ -1888,13 +1890,13 @@ async def you_payload() -> dict[str, Any]:
     name = str(name).split(" ")[0] if name else (user.email_masked if user else "You")
     since = datetime.fromtimestamp(user.created_at, tz=clock.zone() or timezone.utc) if user else None
 
-    apps = {oauth.app_for_client(c) for c in store.clients_for(user_token)} if user_token else set()
+    apps = {oauth.app_for_client(c) for c in (await store.store_async(store.clients_for, user_token))} if user_token else set()
     threshold = (fitness.get("lactate_threshold") or {})
     zones = ((fitness.get("zones") or {}).get("heart_rate") or {}).get("zones") or []
     race = _goal_race(plan) if plan else None
     race = race if race and race.get("date", "") >= today.isoformat() else None
     history = server_mod._history_link()
-    email = store.email_for(user_token) if user_token else None
+    email = (await store.store_async(store.email_for, user_token)) if user_token else None
 
     def row(label, value=None, **extra):
         return drop_empty({"l": label, "v": value, **extra})
@@ -1958,7 +1960,7 @@ async def you_payload() -> dict[str, Any]:
                   "chosen": [c for c, said in crews._TIME_WORDS.items() if said in str((member or {}).get("times") or "")]} if member else None,
         "assistant": assistant(), "ask": _ask_links(goal_prompt), "coach": _coach(goal_coach),
         "privacy": PRIVACY,
-        "heads_up": store.heads_up_for(user_token) if user_token else None,
+        "heads_up": (await store.store_async(store.heads_up_for, user_token)) if user_token else None,
         # Dec 7: the Back Daash row and its sheet.
         "support": support.app_options("you"),
     })
@@ -2938,12 +2940,12 @@ async def api_support(request: Request) -> Response:
         body = {}
     action = (body or {}).get("action")
     token = official.current() or ""
-    user = store.get_user(token) if token else None
+    user = (await store.store_async(store.get_user, token)) if token else None
     if user is None or action not in ("claim", "dismiss"):
         return _json({"error": "Unknown."}, 400)
     person = user.email_hash or token
     if action == "dismiss":
-        store.dismiss_support_prompt(person)
+        await store.store_async(store.dismiss_support_prompt, person)
         _track("support_prompt_dismissed", {"surface": "app", "placement": "watch_send"})
         return _json({"ok": True})
     if not support.claim(person, user.created_at, int(time.time())):
@@ -3002,7 +3004,7 @@ async def api_feedback(request: Request) -> Response:
     from . import official
 
     token = official.current()
-    user = store.get_user(token) if token and token != "local" else None
+    user = (await store.store_async(store.get_user, token)) if token and token != "local" else None
     if user is None:
         return _json({"error": "Sign in first."}, 401)
     try:
@@ -3017,7 +3019,7 @@ async def api_feedback(request: Request) -> Response:
     if not text:
         return _json({"error": "Write a few words first."}, 400)
     person = user.email_hash or token
-    if store.feedback_sent_since(person, int(time.time()) - 86400) >= FEEDBACK_PER_DAY:
+    if (await store.store_async(store.feedback_sent_since, person, int(time.time()) - 86400)) >= FEEDBACK_PER_DAY:
         return _json({"error": "That's five messages today. Thank you, we'll read them. Try again tomorrow."}, 429)
     screen = str(body.get("screen") or "").strip().lower()
     screen = screen if FEEDBACK_SCREEN.fullmatch(screen) else None
@@ -3027,9 +3029,9 @@ async def api_feedback(request: Request) -> Response:
         version = given[:20] if re.fullmatch(r"[0-9A-Za-z.+_-]{1,20}", given) else None
     platform = _platform(request)
     contact_ok = body.get("contact_ok") is True
-    saved = store.add_feedback(person, kind, text, contact_ok=contact_ok, platform=platform, app_version=version,
-                               screen=screen)
-    contact = store.email_for(token) if contact_ok else None
+    saved = (await store.store_async(store.add_feedback, person, kind, text, contact_ok=contact_ok, platform=platform, app_version=version,
+                               screen=screen))
+    contact = (await store.store_async(store.email_for, token)) if contact_ok else None
     await asyncio.to_thread(deliver_feedback, saved, contact)
     _track("feedback_sent", drop_empty({"type": kind, "platform": platform, "lang": _lang_of_request(),
                                         "contact_ok": contact_ok or None}))
@@ -3475,8 +3477,8 @@ async def sign_in_handoff(request: Request) -> Response:
     # Nov 23: a link given in a chat (its card, or the app card on a workout push)
     # is a deep link; one in an email is a magic link.
     method = "magic_link" if source == "weekly_email" else "deep_link"
-    subject, result = store.redeem_handoff(code) if code else (None, "invalid")
-    if result == "success" and store.get_user(subject) is None:
+    subject, result = (await store.store_async(store.redeem_handoff, code)) if code else (None, "invalid")
+    if result == "success" and (await store.store_async(store.get_user, subject)) is None:
         result = "invalid"  # the account has gone since the link was made
     # Nov 15: what became of each magic link, against the person it was for.
     if asked.get("signed_in") and result == "success":
@@ -3509,7 +3511,7 @@ async def api_pair_new(request: Request) -> Response:
     if not subject:
         return _json({"error": "Sign in first."}, 401)
     _track("app_pair_code_made", {}, subject)
-    return _json({"code": store.new_pair_code(subject), "minutes": store.PAIR_LIFETIME // 60})
+    return _json({"code": (await store.store_async(store.new_pair_code, subject)), "minutes": store.PAIR_LIFETIME // 60})
 
 
 @mcp.custom_route(SIGN_IN_PREFIX + "pair", methods=["POST"])
@@ -3524,8 +3526,8 @@ async def sign_in_pair(request: Request) -> Response:
     except ValueError:
         body = {}
     code = store.pair_code_clean(body.get("code") or "")
-    subject, result = store.redeem_handoff(code) if len(code) == 8 else (None, "invalid")
-    if result == "success" and store.get_user(subject) is None:
+    subject, result = (await store.store_async(store.redeem_handoff, code)) if len(code) == 8 else (None, "invalid")
+    if result == "success" and (await store.store_async(store.get_user, subject)) is None:
         result = "invalid"
     if result != "success":
         _track("app_sign_in_failed", {"method": "pair_code", "reason": result})
@@ -3551,14 +3553,14 @@ async def sign_in_email(request: Request) -> Response:
         return _json({"error": "Too many tries from here. Wait a few minutes."}, 429)
     said = {"message": "If that email has a Daash account, a 6-digit code is on its way."}
     fingerprint = store.email_fingerprint(email)
-    if not store.tokens_for(fingerprint):
+    if not (await store.store_async(store.tokens_for, fingerprint)):
         _track("app_sign_in_failed", {"method": "email", "reason": "no account"})
         return _json(said)
     if not support_mail.can_send():
         return _json({"error": "Daash can't send codes just now. Sign in with Garmin instead."}, 503)
-    code = store.new_email_code(fingerprint)
+    code = await store.store_async(store.new_email_code, fingerprint)
     if code is None:
-        if store.code_wait(fingerprint) == "day":
+        if (await store.store_async(store.code_wait, fingerprint)) == "day":
             return _json({"error": "That address has had its codes for today. Sign in with Garmin instead."}, 429)
         return _json({"message": "A code went out under a minute ago. Use that one."})
     try:
@@ -3566,7 +3568,7 @@ async def sign_in_email(request: Request) -> Response:
     except (OSError, KeyError):
         log.warning("app sign-in code not sent")
         return _json({"error": "Daash couldn't send the code just now. Try again in a minute."}, 502)
-    _track("app_email_code_sent", {}, store.tokens_for(fingerprint)[-1])
+    _track("app_email_code_sent", {}, (await store.store_async(store.tokens_for, fingerprint))[-1])
     return _json(said)
 
 
@@ -3582,13 +3584,13 @@ async def sign_in_verify(request: Request) -> Response:
         body = {}
     email, code = str(body.get("email") or "").strip(), re.sub(r"\D", "", str(body.get("code") or ""))
     fingerprint = store.email_fingerprint(email) if email else ""
-    checked = store.check_email_code(fingerprint, code) if fingerprint and code else "missing"
+    checked = (await store.store_async(store.check_email_code, fingerprint, code)) if fingerprint and code else "missing"
     if checked == "wrong":
         _track("app_sign_in_failed", {"method": "email", "reason": "wrong code"})
         return _json({"error": "That code isn't right. Check the latest email."}, 401)
     if checked != "ok":
         return _json({"error": "That code has expired or had too many tries. Send a new one."}, 401)
-    accounts = store.tokens_for(fingerprint)
+    accounts = await store.store_async(store.tokens_for, fingerprint)
     if not accounts:
         return _json({"error": "That email has no Daash account. Sign in with Garmin instead."}, 401)
     _track("app_signed_in", {"method": "email"}, accounts[-1])
@@ -4051,7 +4053,7 @@ async def build_send(body: Any) -> dict[str, Any]:
     starts, after = _starts(inputs, replace, today)
     a = _answers(body, inputs, after)
     args = plan_builder.create_args(a, fit, today, starts, inputs.get("usual_days") or (),
-                                    lang=store.language_of(official.current()))
+                                    lang=(await store.store_async(store.language_of, official.current())))
     sessions = args["sessions"]
     if not sessions:
         raise plan_builder.BuildError("This plan has no sessions to send.")
@@ -4146,10 +4148,10 @@ async def api_plan_choice(request: Request) -> Response:
         return _json({"error": "Unknown choice."}, 400)
     screen = body.get("screen") if body.get("screen") in ("today", "plan") else None
     user_token = official.current()
-    user = store.get_user(user_token) if user_token else None
+    user = (await store.store_async(store.get_user, user_token)) if user_token else None
     if user is None:
         return _json({"error": "Not signed in."}, 401)
-    store.record_plan_pick(user.email_hash or user_token, user_token, option, position)
+    await store.store_async(store.record_plan_pick, user.email_hash or user_token, user_token, option, position)
     _track("plan_choice_picked", drop_empty({"option": option, "position": position, "screen": screen}))
     return _json({"ok": True})
 
@@ -4292,7 +4294,7 @@ async def race_prompt_payload() -> dict[str, Any]:
     if not found:
         return {}
     now = int(time.time())
-    states = store.race_prompts(me.key, [r["key"] for r in found], now)
+    states = await store.store_async(store.race_prompts, me.key, [r["key"] for r in found], now)
     for r in sorted(found, key=lambda x: x["date"]):
         state = states.get(r["key"]) or {}
         if state.get("not_goal"):
@@ -4303,7 +4305,7 @@ async def race_prompt_payload() -> dict[str, Any]:
         snoozes, snoozed_at = state.get("snoozes") or 0, state.get("snoozed_at") or 0
         card = snoozes == 0 or (snoozes <= RACE_PROMPT_REOPENS and now - snoozed_at >= RACE_PROMPT_SNOOZE)
         made["mode"] = "card" if card else "row"
-        if card and store.race_prompt_shown(me.key, r["key"], now):
+        if card and (await store.store_async(store.race_prompt_shown, me.key, r["key"], now)):
             _track("race_prompt_shown", {"case": made["case"], "weeks_out": made["weeks_out"]})
         return made
     return {}

@@ -2823,7 +2823,7 @@ async def _activity_details(activity_id: int, together: bool = False) -> dict[st
     ride = cycling.is_ride(type_key)
     try:
         # Per-km pace and lap drift are a run's questions; a ride's are in terrain.
-        inside = None if ride else stream.analyse(recording, laps)
+        inside = None if ride else await gate_mod.gate.cpu(stream.analyse, recording, laps)
     except Exception as exc:  # noqa: BLE001 - an odd recording must not lose the splits
         inside = None
         warnings.append(f"recording could not be analysed ({type(exc).__name__})")
@@ -3050,10 +3050,11 @@ async def _around_the_run(activity_id: int, flat: dict[str, Any], recording: Any
     worn = await optional("shoes", lambda c: c.get_activity_gear(activity_id))
     shoes = [gear.name_of(g) for g in (worn or []) if isinstance(g, Mapping) and gear.is_shoe(g)]
 
-    columns = stream.parse_stream(recording)
+    # Parsing the recording is CPU work: on the pool's threads, never the event loop (Dec 13).
+    columns = await gate_mod.gate.cpu(stream.parse_stream, recording)
     try:
         ride = cycling.is_ride((flat.get("activityType") or {}).get("typeKey"))
-        ground = terrain.analyse(columns, ride=ride) if columns else None
+        ground = await gate_mod.gate.cpu(terrain.analyse, columns, ride=ride) if columns else None
     except Exception as exc:  # noqa: BLE001 - an odd recording must not lose the rest
         ground = None
         warnings.append(f"terrain could not be analysed ({type(exc).__name__})")

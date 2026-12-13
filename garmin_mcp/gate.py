@@ -28,7 +28,9 @@ held until then, so a hang can't pile up behind them.
 from __future__ import annotations
 
 import re
+import asyncio
 import contextlib
+import functools
 import contextvars
 import logging
 import os
@@ -235,6 +237,13 @@ class Gate:
             raise GarminRateLimited(_rate_message(self.cooldown_s))  # pragma: no cover - loop always returns or raises
         finally:
             release()
+
+    async def cpu(self, fn: Callable[..., Any], /, *args: Any, **kwargs: Any) -> Any:
+        """fn(*args, **kwargs) on the pool's threads, awaited: CPU work such as parsing a
+        recording, kept off the event loop (Dec 13: stream.parse_stream/analyse held it
+        at 10:30). Not a Garmin call: no per-person slot, no timeout, not counted."""
+        call = functools.partial(contextvars.copy_context().run, functools.partial(fn, *args, **kwargs))
+        return await asyncio.get_running_loop().run_in_executor(self._pool, call)
 
     def _one_off(self) -> str:
         with self._cond:

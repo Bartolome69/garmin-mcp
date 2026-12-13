@@ -1711,7 +1711,7 @@ def compose(held: coach_review.Held, today: date, lang: str = "en", known: str |
 async def build_system(cfg: Mapping[str, Any], person: str | None = None) -> tuple[str, Any]:
     """The compact system prompt, and the plan it read (kept for this request's summaries)."""
     held = await read_context(cfg, person)
-    return compose(held, _today(), store.language_of(person), _known(person)), held.plan
+    return compose(held, _today(), (await store.store_async(store.language_of, person)), _known(person)), held.plan
 
 
 def _known(user_token: str | None) -> str | None:
@@ -1751,7 +1751,7 @@ async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: st
             rv = coach_review.ReviewAsk(coach_review.resolve_latest(held.activities, today, text), rv.day, rv.how)
             if rv.activity_id:
                 early = start(rv.activity_id)
-        base = compose(held, today, store.language_of(person), _known(person))
+        base = compose(held, today, (await store.store_async(store.language_of, person)), _known(person))
         if rv.activity_id is None:
             # No run in the last few days matches what was typed: the usual flow, with no review structure
             # laid over a question that may not be about a run at all.
@@ -2057,11 +2057,11 @@ class Turn:
         cfg = self.cfg
         if not cfg["api_key"]:
             raise ProviderError("config", "no API key set for the chat provider")
-        thread = store.chat_thread(self.person)
-        earlier = store.chat_messages(thread, limit=max(1, cfg["context_messages"]))
-        user_id = store.chat_add(thread, self.person, "user", "sent", self.text, starter=self.starter)
+        thread = await store.store_async(store.chat_thread, self.person)
+        earlier = await store.store_async(store.chat_messages, thread, limit=max(1, cfg["context_messages"]))
+        user_id = await store.store_async(store.chat_add, thread, self.person, "user", "sent", self.text, starter=self.starter)
         self.user_id = user_id
-        self.assistant_id = store.chat_add(thread, self.person, "assistant", "streaming", "", model=cfg["model"])
+        self.assistant_id = await store.store_async(store.chat_add, thread, self.person, "assistant", "streaming", "", model=cfg["model"])
         await self.emit("start", {"user_id": user_id, "id": self.assistant_id})
         # A reply may report a change that was confirmed and read back in the latest exchange (the actions
         # after the last thing the runner said); any other claim of one is held back. A change Garmin took
@@ -2198,7 +2198,7 @@ class Turn:
             assistant = None
         payload = handoff_payload(intent, plan, assistant)
         self.handoff_running = payload["has_plan"]
-        hid = store.chat_add(thread, self.person, "handoff", "shown", "", args=payload)
+        hid = await store.store_async(store.chat_add, thread, self.person, "handoff", "shown", "", args=payload)
         await self.emit("handoff", {"id": hid, **payload})
         for target in HANDOFF_TARGETS:
             # One event a button shown, so each button's clicks can be read against its own showings.
@@ -2261,7 +2261,7 @@ class Turn:
             except coach_memory.NoteError as exc:
                 _track("chat_tool_called", {"tool": name, "ok": False})
                 return tid, json.dumps({"error": str(exc)}), True
-            action_id = store.chat_add(thread, self.person, "action", "pending", summary, tool=name, args=args)
+            action_id = await store.store_async(store.chat_add, thread, self.person, "action", "pending", summary, tool=name, args=args)
             _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True})
             self.proposed_tools.add(name)
             await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending"})
@@ -2305,7 +2305,7 @@ class Turn:
         if diff:
             card["diff"] = diff
             args = {**args, DIFF_KEY: diff}
-        action_id = store.chat_add(thread, self.person, "action", "pending", summary, tool=name, args=args)
+        action_id = await store.store_async(store.chat_add, thread, self.person, "action", "pending", summary, tool=name, args=args)
         _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True})
         self.proposed_tools.add(name)
         await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending", **card})
@@ -2795,8 +2795,8 @@ async def api_chat(request: Request) -> Response:
     if gate is None:
         return _not_found()
     _, person = gate
-    thread = store.chat_thread(person)
-    rows = store.chat_messages(thread, limit=100)
+    thread = await store.store_async(store.chat_thread, person)
+    rows = await store.store_async(store.chat_messages, thread, limit=100)
     _track("chat_opened", {"messages": len(rows)})
     return app_routes._json({"messages": [_view(r) for r in rows if r["role"] != "assistant" or r.get("content")
                                           or r["status"] != "streaming"],
@@ -2816,13 +2816,13 @@ async def api_chat_send(request: Request) -> Response:
         return app_routes._json({"error": "Type a message first.", "code": "empty"}, 400)
     cfg = env()
     with contextlib.suppress(Exception):
-        store.chat_prune_maybe()  # conversations are kept 90 days; at most once an hour, from here
+        await store.store_async(store.chat_prune_maybe)  # conversations are kept 90 days; at most once an hour, from here
     # The day's messages are counted from the runner's own midnight (London's where no zone is known).
     start_of_day = int(datetime.now(clock.zone() or LONDON).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
-    if store.chat_sent_since(person, start_of_day) >= cfg["daily_cap"]:
+    if (await store.store_async(store.chat_sent_since, person, start_of_day)) >= cfg["daily_cap"]:
         _track("chat_cap_reached", {"cap": cfg["daily_cap"]})
         _track("coach_capped", {"cap": cfg["daily_cap"], "platform": app_routes._platform(request),
-                                "lang": store.language_of(token)})
+                                "lang": (await store.store_async(store.language_of, token))})
         return app_routes._json({"error": f"That's today's limit of {cfg['daily_cap']} messages. "
                                           "It resets at midnight.", "code": "cap"}, 429)
     busy = _take_turn(person, cfg)
@@ -2854,7 +2854,7 @@ async def api_chat_action(request: Request) -> Response:
         action_id = int(body.get("id"))
     except (TypeError, ValueError):
         action_id = 0
-    row = store.chat_message(action_id, person) if action_id else None
+    row = (await store.store_async(store.chat_message, action_id, person)) if action_id else None
     if row is None or row["role"] != "action" or decision not in ("confirm", "decline", "applied"):
         return app_routes._json({"error": "That change isn't there."}, 404)
     if decision == "applied":
@@ -2862,18 +2862,18 @@ async def api_chat_action(request: Request) -> Response:
         # the proposal is settled without running it again, and the thread is told.
         if row["tool"] != "create_workout":
             return app_routes._json({"error": "Only a workout can be sent from the app."}, 400)
-        if not store.chat_claim_action(action_id, person, "done"):
-            return _settled(store.chat_message(action_id, person))
+        if not (await store.store_async(store.chat_claim_action, action_id, person, "done")):
+            return _settled((await store.store_async(store.chat_message, action_id, person)))
         args = row["args"] or {}
         line = f"Sent from the app: {args.get('name') or 'the workout'}" + (
             f" on {_day_text(args['date'])}." if args.get("date") else ".")
-        store.chat_add(store.chat_thread(person), person, "assistant", "done", line)
+        await store.store_async(store.chat_add, (await store.store_async(store.chat_thread, person)), person, "assistant", "done", line)
         _track("chat_write_applied", {"tool": row["tool"]})
         _oneoff_created(row, "app_confirm")
         return app_routes._json({"id": action_id, "status": "done", "message": line, "refresh": True})
     if decision == "decline":
-        if not store.chat_claim_action(action_id, person, "declined"):
-            return _settled(store.chat_message(action_id, person))
+        if not (await store.store_async(store.chat_claim_action, action_id, person, "declined")):
+            return _settled((await store.store_async(store.chat_message, action_id, person)))
         _track("chat_write_declined", {"tool": row["tool"]})
         return app_routes._json({"id": action_id, "status": "declined", "message": "Cancelled. Nothing changed."})
     return await _confirm(row, action_id, person)
@@ -2882,10 +2882,10 @@ async def api_chat_action(request: Request) -> Response:
 async def _confirm(row: Mapping[str, Any], action_id: int, person: str) -> Response:
     """Run one proposed change, once: Confirm on the web app, or Save on a note card in the native app."""
     fresh_since = int(time.time()) - ACTION_TTL
-    if not store.chat_claim_action(action_id, person, "running", not_before=fresh_since):
-        current = store.chat_message(action_id, person)
+    if not (await store.store_async(store.chat_claim_action, action_id, person, "running", not_before=fresh_since)):
+        current = await store.store_async(store.chat_message, action_id, person)
         if current and current["status"] == "pending":
-            store.chat_claim_action(action_id, person, "expired")
+            await store.store_async(store.chat_claim_action, action_id, person, "expired")
             return app_routes._json({"error": "That proposal is more than a day old. Ask again.", "status": "expired"}, 409)
         return _settled(current)
     if row["tool"] in NOTE_WRITES:
@@ -2902,9 +2902,9 @@ async def _confirm(row: Mapping[str, Any], action_id: int, person: str) -> Respo
     line = _result_line(row["tool"], result, check)
     # "done" is the status of a change that was read back and matched; one Garmin took but that could not be
     # confirmed is stored as done_unverified (the app shows it as done: its line says what the read-back found).
-    store.chat_finish(action_id, "failed" if not ok else "done" if check and check.status == "confirmed" else "done_unverified")
+    await store.store_async(store.chat_finish, action_id, "failed" if not ok else "done" if check and check.status == "confirmed" else "done_unverified")
     # What happened goes in the thread too, so the model knows next time (and an id it can use).
-    store.chat_add(store.chat_thread(person), person, "assistant", "done", line)
+    await store.store_async(store.chat_add, (await store.store_async(store.chat_thread, person)), person, "assistant", "done", line)
     _track("chat_write_confirmed", {"tool": row["tool"], "ok": ok, "readback": check.verified if check else None})
     if ok and row["tool"] in ("create_workout", "schedule_workout", "move_session"):
         app_routes._watch_sent(f"chat_{row['tool']}", 1)
@@ -2975,7 +2975,7 @@ async def api_chat_handoff(request: Request) -> Response:
         hid = int(body.get("id"))
     except (TypeError, ValueError):
         hid = 0
-    row = store.chat_message(hid, person) if hid else None
+    row = (await store.store_async(store.chat_message, hid, person)) if hid else None
     if row is None or row["role"] != "handoff" or target not in HANDOFF_TARGETS:
         return app_routes._json({"error": "That isn't there."}, 404)
     _track("coach_handoff_clicked", {"target": target})
@@ -3002,15 +3002,15 @@ async def api_chat_feedback(request: Request) -> Response:
     if reason not in REASONS:
         note, reason = note or reason, ""
     note = note[:REASON_MAX]
-    before = store.chat_rating(message_id, person)
-    if value is None or before is None or not store.chat_feedback(
-            message_id, person, value, reason=reason or None, note=note or None):
+    before = await store.store_async(store.chat_rating, message_id, person)
+    if value is None or before is None or not (await store.store_async(store.chat_feedback, 
+            message_id, person, value, reason=reason or None, note=note or None)):
         return app_routes._json({"error": "That message isn't there."}, 404)
     rating = "up" if value > 0 else "down"
     _track("chat_feedback", {"value": rating})
     # coach_feedback (Dec 5): the rating, a thumbs-down's reason word and what the question was about; never
     # the words. It fires when a rating is first given or changed, and again when a reason is added to it.
-    category = store.chat_pair_category(message_id, person)
+    category = await store.store_async(store.chat_pair_category, message_id, person)
     # Dec 7: where it was rated (pwa, ios, android), as coach_message_sent says where it was asked,
     # so ratings split between the web app and the native one.
     where = app_routes._platform(request)
@@ -3103,7 +3103,7 @@ async def api_memory_save(request: Request) -> Response:
         action_id = int(body.get("id"))
     except (TypeError, ValueError):
         action_id = 0
-    row = store.chat_message(action_id, person) if action_id else None
+    row = (await store.store_async(store.chat_message, action_id, person)) if action_id else None
     if row is None or row["role"] != "action" or row.get("tool") not in NOTE_WRITES:
         return app_routes._json({"error": "That change isn't there."}, 404)
     return await _confirm(row, action_id, person)
@@ -3115,7 +3115,7 @@ async def api_memory_forget(request: Request) -> Response:
     person = _memory_gate()
     if person is None:
         return _not_found()
-    if not store.delete_coach_note(person, int(request.path_params["line_id"])):
+    if not (await store.store_async(store.delete_coach_note, person, int(request.path_params["line_id"]))):
         return app_routes._json({"error": "That line isn't there."}, 404)
     answer = _lines_answer(person)
     _track("coach_memory_changed", {"action": "forget", "source": "app", "lines": len(answer["lines"])})
@@ -3129,7 +3129,7 @@ async def api_memory_clear(request: Request) -> Response:
     person = _memory_gate()
     if person is None:
         return _not_found()
-    gone = store.clear_coach_notes(person)
+    gone = await store.store_async(store.clear_coach_notes, person)
     _track("coach_memory_changed", {"action": "clear", "source": "app", "lines": 0, "cleared": gone})
     return app_routes._json({"ok": True, **_lines_answer(person)})
 
@@ -3141,7 +3141,7 @@ async def api_chat_new(request: Request) -> Response:
     if gate is None:
         return _not_found()
     _, person = gate
-    store.chat_new_thread(person)
+    await store.store_async(store.chat_new_thread, person)
     _track("chat_new_thread")
     return app_routes._json({"ok": True})
 

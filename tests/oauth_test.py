@@ -623,6 +623,9 @@ async def main() -> int:
         check("and the earlier pairs are left to expire, in case one is what the app kept",
               all(row(t) is not None for t in lost), str([row(t) for t in lost]))
         store.load_oauth_token(refreshed.get("access_token", ""), "access")
+        # Dec 13: the first use is written by a background thread a few seconds later
+        # (store.flush_token_uses), not on the request path. Written now, to read the row.
+        store.flush_token_uses()
         check("once the app uses its new access token, the old refresh token retires within minutes",
               row(refresh) is not None and row(refresh)[0] <= time.time() + 180 and row(refresh)[1] == "rotated",
               str(row(refresh)))

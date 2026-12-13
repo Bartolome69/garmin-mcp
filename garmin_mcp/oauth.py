@@ -363,7 +363,7 @@ class GarminOAuthProvider(OAuthAuthorizationServerProvider):
     # -- clients ----------------------------------------------------------
 
     async def get_client(self, client_id: str) -> OAuthClientInformationFull | None:
-        raw = store.load_oauth_client(client_id)
+        raw = await store.store_async(store.load_oauth_client, client_id)
         return OAuthClientInformationFull.model_validate_json(raw) if raw else None
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
@@ -384,7 +384,7 @@ class GarminOAuthProvider(OAuthAuthorizationServerProvider):
                             f"{uri} is not an allowed redirect for this server."
                         ),
                     )
-        store.save_oauth_client(client_info.client_id, client_info.model_dump_json())
+        await store.store_async(store.save_oauth_client, client_info.client_id, client_info.model_dump_json())
 
     # -- authorization ----------------------------------------------------
 
@@ -535,7 +535,7 @@ class GarminOAuthProvider(OAuthAuthorizationServerProvider):
     async def load_authorization_code(
         self, client: OAuthClientInformationFull, authorization_code: str
     ) -> AuthorizationCode | None:
-        raw = store.take_oauth_code(authorization_code)
+        raw = await store.store_async(store.take_oauth_code, authorization_code)
         if not raw:
             return None
         record = AuthorizationCode.model_validate_json(raw)
@@ -576,11 +576,12 @@ class GarminOAuthProvider(OAuthAuthorizationServerProvider):
     ) -> OAuthToken:
         # The last step of connecting, done by Claude or ChatGPT itself: without
         # it a person approved on our page but the app never got through.
-        user = store.get_user(authorization_code.subject or "")
+        user = await store.store_async(store.get_user, authorization_code.subject or "")
         COLLECTED[authorization_code.subject or ""] = time.time()
         analytics.capture("connector_token_issued", (user.email_hash or user.user_token) if user else None,
                           {"client": app_for_client(client.client_id)})
-        return self._issue(
+        return await store.store_async(  # two writes: off the event loop (Dec 13)
+            self._issue,
             client_id=client.client_id,
             subject=authorization_code.subject or "",
             scopes=authorization_code.scopes,
@@ -591,10 +592,11 @@ class GarminOAuthProvider(OAuthAuthorizationServerProvider):
         self, client: OAuthClientInformationFull, refresh_token: str
     ) -> RefreshToken | None:
         # Looked at first: load_oauth_token deletes an expired row as it reads it.
-        seen = store.peek_oauth_token(refresh_token, "refresh")
-        row = store.load_oauth_token(refresh_token, "refresh")
+        seen = await store.store_async(store.peek_oauth_token, refresh_token, "refresh")
+        row = await store.store_async(store.load_oauth_token, refresh_token, "refresh")
         if not row or row["client_id"] != client.client_id:
-            _refresh_refused(seen, client.client_id, None if seen else store.retired_token(refresh_token))
+            gone = None if seen else await store.store_async(store.retired_token, refresh_token)
+            await store.store_async(_refresh_refused, seen, client.client_id, gone)  # reads the account
             return None
         return RefreshToken(
             token=refresh_token,
@@ -621,7 +623,8 @@ class GarminOAuthProvider(OAuthAuthorizationServerProvider):
         # may yet be the pair the app kept, if this request was a stray
         # duplicate.
         parent = store.token_hash(refresh_token.token)
-        return self._issue(
+        return await store.store_async(
+            self._issue,
             client_id=client.client_id,
             subject=refresh_token.subject or "",
             scopes=scopes or refresh_token.scopes,
@@ -635,7 +638,7 @@ class GarminOAuthProvider(OAuthAuthorizationServerProvider):
         return self._issue(client_id=APP_CLIENT_ID, subject=subject, scopes=[], resource=_issued_for(None))
 
     async def load_access_token(self, token: str) -> AccessToken | None:
-        row = store.load_oauth_token(token, "access")
+        row = await store.store_async(store.load_oauth_token, token, "access")
         if not row:
             return None
         return AccessToken(
@@ -648,7 +651,7 @@ class GarminOAuthProvider(OAuthAuthorizationServerProvider):
         )
 
     async def revoke_token(self, token: AccessToken | RefreshToken) -> None:
-        store.delete_oauth_token(token.token)
+        await store.store_async(store.delete_oauth_token, token.token)
 
 
 def _refresh_refused(seen: dict | None, client_id: str, gone: dict | None = None) -> None:

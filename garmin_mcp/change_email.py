@@ -288,6 +288,7 @@ def backup(db_path: Path, backup_dir: Path) -> Path:
 def apply(conn: sqlite3.Connection, old: str, new: str) -> Plan:
     """Make the change in one transaction, with its post-check inside it. Returns what was done."""
     old, new = old.strip(), new.strip()
+    saved_isolation = conn.isolation_level
     conn.isolation_level = None  # we manage the transaction ourselves
     conn.execute("BEGIN IMMEDIATE")  # no other writer between the scan and the commit
     try:
@@ -316,6 +317,8 @@ def apply(conn: sqlite3.Connection, old: str, new: str) -> Plan:
     except BaseException:
         conn.execute("ROLLBACK")
         raise
+    finally:
+        conn.isolation_level = saved_isolation  # the connection may be a thread's shared one (store._connect)
     return plan
 
 
@@ -392,7 +395,7 @@ def main(argv: list[str] | None = None) -> int:
     if not db_path.exists():
         print(f"No database at {db_path}.", file=sys.stderr)
         return 2
-    conn = store._connect()  # makes any missing tables, as the server would
+    conn = store.open_connection()  # its own connection (it closes it); makes any missing tables
     try:
         plan = make_plan(conn, old, new)
         print(describe(plan))

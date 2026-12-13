@@ -266,6 +266,7 @@ def main() -> None:
     signal.signal(signal.SIGTERM, lambda *_: _stop.set())
     signal.signal(signal.SIGINT, lambda *_: _stop.set())
 
+    store.init_db(web=False)  # the tables, once (Dec 13); the worker's writes wait up to 30 s for a lock
     back = jobs.requeue_stale()
     if back:
         log.info("worker: %d job(s) a stopped worker left running are queued again", back)
