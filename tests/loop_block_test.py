@@ -100,7 +100,7 @@ opened = [0]
 real_connect = sqlite3.connect
 
 
-class Counting(sqlite3.Connection):
+class CountingScripts:
     def executescript(self, *a, **k):  # noqa: D401
         scripts[0] += 1
         return super().executescript(*a, **k)
@@ -108,7 +108,7 @@ class Counting(sqlite3.Connection):
 
 def counting_connect(*a, **k):
     opened[0] += 1
-    k.setdefault("factory", Counting)
+    k["factory"] = type("Counting", (CountingScripts, k.get("factory", sqlite3.Connection)), {})
     return real_connect(*a, **k)
 
 
@@ -187,9 +187,11 @@ store.load_oauth_token(bearer, "access")
 check("past its time it is read again", store.token_reads[0] - before == 1)
 store.TOKEN_CACHE_TTL = TTL
 
-# The worker process deletes tokens too (garmin_lapsed, account_gone): this
-# process's cache can't see that, so such a token works here until its entry
-# is TOKEN_CACHE_TTL old, or the cache is cleared.
+# Every place Daash deletes tokens (disconnect, sign-in again, garmin_lapsed,
+# account_gone) runs in the web process and drops them from its cache at once.
+# A token deleted by another process (an admin command run with fly ssh, a
+# second machine) isn't seen by this process's cache: it works here until its
+# entry is TOKEN_CACHE_TTL old, or the cache is cleared.
 for how in ("ttl", "clear"):
     elsewhere = hosted.OAUTH_PROVIDER.issue_for_app(person).access_token
     store.load_oauth_token(elsewhere, "access")
@@ -246,6 +248,70 @@ except sqlite3.OperationalError:
 took = time.monotonic() - started
 holder.join()
 check("the middleware's own call (__wrapped__) tries once, then gives up", raised and took < 2.4, f"{took:.1f} s")
+# A function that commits twice isn't tried again once the first commit is in: that ran
+# save_official_user twice and left an account without its link (Dec 13).
+calls = [0]
+
+
+@store._retry_locked
+def commits_then_locked() -> None:
+    calls[0] += 1
+    with store._connect() as conn:
+        conn.execute("INSERT OR REPLACE INTO settings (name, value) VALUES ('retry-probe', ?)", (str(calls[0]),))
+    raise sqlite3.OperationalError("database is locked")
+
+
+try:
+    commits_then_locked()
+except sqlite3.OperationalError:
+    pass
+check("a function that committed part of its work isn't run again after 'database is locked'", calls[0] == 1,
+      f"{calls[0]} runs")
+real_link, failed_once = store._link_official, [False]
+
+
+def link_locked_once(*a, **k):
+    if not failed_once[0]:
+        failed_once[0] = True
+        raise sqlite3.OperationalError("database is locked")
+    return real_link(*a, **k)
+
+
+store._link_official = link_locked_once
+try:
+    with sqlite3.connect(DB) as raw:
+        users_before = raw.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    made = store.save_official_user("garmin-retry-1", {"access_token": "x"}, ["ACTIVITY_EXPORT"])
+finally:
+    store._link_official = real_link
+with sqlite3.connect(DB) as raw:
+    users_after = raw.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    links = raw.execute("SELECT user_token, official_only FROM official_links WHERE garmin_user_id = 'garmin-retry-1'"
+                        ).fetchall()
+check("save_official_user locked half-way is tried again as a whole: one account, one link, official-only",
+      failed_once[0] and users_after - users_before == 1 and links == [(made, 1)],
+      f"{users_after - users_before} users, links {links}")
+
+
+async def on_the_loop() -> tuple[bool, float]:
+    ready = threading.Event()
+    holder = threading.Thread(target=hold_for, args=(4.0, ready))
+    holder.start()
+    ready.wait(5)
+    started = time.monotonic()
+    try:
+        store.save_oauth_client("on-loop", "{}")  # called on the loop's own thread, as provider code once did
+        raised = False
+    except sqlite3.OperationalError:
+        raised = True
+    took = time.monotonic() - started
+    await asyncio.get_running_loop().run_in_executor(None, holder.join)
+    return raised, took
+
+
+raised, took = asyncio.run(on_the_loop())
+check("a store call made on the event loop's thread waits one busy wait at most, never retried",
+      raised and took < 2.4, f"{took:.1f} s")
 check("a credential write leaves the connection at synchronous=NORMAL",
       store._connect().execute("PRAGMA synchronous").fetchone()[0] == 1)
 seen: list[int] = []

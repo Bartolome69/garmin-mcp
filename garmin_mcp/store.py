@@ -676,8 +676,26 @@ def _file_id(path: str) -> tuple[int, int] | None:
     return (st.st_dev, st.st_ino)
 
 
+class _Counted(sqlite3.Connection):
+    """A connection that counts, per thread, the transactions `with conn:` commits.
+
+    _retry_locked reads the count: a function that already committed part of
+    its work is never run again after "database is locked" (Dec 13).
+    """
+
+    def __exit__(self, kind: Any, value: Any, tb: Any) -> Any:
+        committing = kind is None and self.in_transaction
+        result = super().__exit__(kind, value, tb)
+        if committing:
+            _commits.n = getattr(_commits, "n", 0) + 1
+        return result
+
+
+_commits = threading.local()
+
+
 def _open_db(path: str) -> sqlite3.Connection:
-    conn = sqlite3.connect(path, timeout=_busy_ms / 1000)
+    conn = sqlite3.connect(path, timeout=_busy_ms / 1000, factory=_Counted)
     conn.execute(f"PRAGMA busy_timeout={int(_busy_ms)}")
     # WAL is a property of the file, set once by init_db; NORMAL is safe with
     # WAL (a power cut can lose the last commits, never corrupt) and skips an
@@ -1971,20 +1989,26 @@ def save_official_link(user_token: str, garmin_user_id: str, tokens: dict, permi
     A Garmin account can be linked to one person here at a time, so a second
     person linking the same account takes it over.
     """
+    with _durable_connect() as conn:
+        _link_official(conn, user_token, garmin_user_id, tokens, permissions)
+
+
+def _link_official(conn: sqlite3.Connection, user_token: str, garmin_user_id: str, tokens: dict,
+                   permissions: list[str] | None) -> None:
+    """save_official_link's writes, inside the caller's transaction."""
     now = int(time.time())
     encrypted = _cipher().encrypt(json.dumps(tokens).encode())
-    with _durable_connect() as conn:
-        conn.execute(
-            "DELETE FROM official_links WHERE garmin_user_id = ? AND user_token != ?",
-            (garmin_user_id, user_token),
-        )
-        conn.execute(
-            "INSERT INTO official_links (user_token, garmin_user_id, tokens_enc, permissions, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_token) DO UPDATE SET "
-            "garmin_user_id = excluded.garmin_user_id, tokens_enc = excluded.tokens_enc, "
-            "permissions = excluded.permissions, updated_at = excluded.updated_at",
-            (user_token, garmin_user_id, encrypted, json.dumps(permissions), now, now),
-        )
+    conn.execute(
+        "DELETE FROM official_links WHERE garmin_user_id = ? AND user_token != ?",
+        (garmin_user_id, user_token),
+    )
+    conn.execute(
+        "INSERT INTO official_links (user_token, garmin_user_id, tokens_enc, permissions, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_token) DO UPDATE SET "
+        "garmin_user_id = excluded.garmin_user_id, tokens_enc = excluded.tokens_enc, "
+        "permissions = excluded.permissions, updated_at = excluded.updated_at",
+        (user_token, garmin_user_id, encrypted, json.dumps(permissions), now, now),
+    )
 
 
 def update_official_tokens(user_token: str, tokens: dict) -> None:
@@ -2281,13 +2305,16 @@ def save_official_user(garmin_user_id: str, tokens: dict, permissions: list[str]
     from Garmin's official API. The email comes a step later, on the Allow page.
     """
     user_token = new_user_token()
+    # One transaction (Dec 13): the account, its link and its official-only mark
+    # land together or not at all, so trying again after "database is locked"
+    # can't leave an account without its link.
     with _durable_connect() as conn:
         conn.execute(
             "INSERT INTO users (user_token, email_masked, token_blob, created_at, route) VALUES (?, ?, ?, ?, 'official')",
             (user_token, NO_EMAIL_YET, _cipher().encrypt(b""), int(time.time())),
         )
-    save_official_link(user_token, garmin_user_id, tokens, permissions)
-    set_official_only(user_token, True)
+        _link_official(conn, user_token, garmin_user_id, tokens, permissions)
+        conn.execute("UPDATE official_links SET official_only = 1 WHERE user_token = ?", (user_token,))
     return user_token
 
 
@@ -2985,7 +3012,7 @@ def save_provider_connection(user_token: str, provider: str, auth: str, credenti
         raise ValueError(f"unknown auth {auth!r}")
     now = int(time.time())
     blob = _cipher().encrypt(json.dumps(credentials).encode())
-    with _connect() as conn:
+    with _durable_connect() as conn:  # credentials: synced on commit
         conn.execute(
             "INSERT INTO provider_connections (user_token, provider, auth, credentials_enc, external_id, "
             "status, last_error, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'connected', NULL, ?, ?) "
@@ -3028,7 +3055,7 @@ def provider_connections(user_token: str) -> list[ProviderConnection]:
 def update_provider_credentials(user_token: str, provider: str, credentials: dict) -> bool:
     """New tokens after a refresh, keeping everything else."""
     blob = _cipher().encrypt(json.dumps(credentials).encode())
-    with _connect() as conn:
+    with _durable_connect() as conn:  # a refreshed token may be single-use
         return conn.execute("UPDATE provider_connections SET credentials_enc = ?, updated_at = ? "
                             "WHERE user_token = ? AND provider = ?",
                             (blob, int(time.time()), user_token, provider)).rowcount > 0
@@ -3642,13 +3669,18 @@ async def store_async(fn: Callable[..., Any], /, *args: Any, **kwargs: Any) -> A
 # lock, not 30 s. A write that still finds the database locked then (the
 # worker in a long write) is tried again, up to LOCKED_TRIES times in all, so
 # a token issued, a Garmin session renewed or a counter bumped isn't lost or
-# turned into a 500 by a worker job that runs a few seconds long. Every store
-# function call is one transaction (rolled back when it fails), so trying it
-# again is the same as trying it the first time. The worker, and the inline
-# mode, wait their 30 s once, as before. The auth middleware calls the
-# function underneath (`fn.__wrapped__`) once, and answers 503 instead.
+# turned into a 500 by a worker job that runs a few seconds long. A try that
+# fails rolls its transaction back, so trying again is the same as trying the
+# first time; a function that had already committed part of its work (two
+# transactions, one done) is not tried again. Never on the event loop's own
+# thread: a store call there waits one busy wait at most, then raises. The
+# worker, and the inline mode, wait their 30 s once, as before. The auth
+# middleware calls the function underneath (`fn.__wrapped__`) once, and
+# answers 503 instead.
 LOCKED_TRIES = 3
 _tries = threading.local()
+
+from asyncio import events as asyncio_events  # noqa: E402 - _get_running_loop: is this the event loop's thread?
 
 _log = __import__("logging").getLogger(__name__)
 
@@ -3660,15 +3692,21 @@ def is_locked(exc: BaseException) -> bool:
 def _retry_locked(fn: Callable[..., Any]) -> Callable[..., Any]:
     @functools.wraps(fn)
     def tried(*args: Any, **kwargs: Any) -> Any:
-        if getattr(_tries, "inside", False) or _busy_ms >= BUSY_WAIT * 1000:
-            return fn(*args, **kwargs)  # an outer call does the retrying; or the 30 s wait, once
+        if (getattr(_tries, "inside", False) or _busy_ms >= BUSY_WAIT * 1000
+                or asyncio_events._get_running_loop() is not None):
+            # An outer call does the retrying; or the worker's 30 s wait, once; or this is
+            # the event loop's own thread, which must not wait more than one busy wait.
+            return fn(*args, **kwargs)
         _tries.inside = True
         try:
             for attempt in range(1, LOCKED_TRIES + 1):
+                committed = getattr(_commits, "n", 0)
                 try:
                     return fn(*args, **kwargs)
                 except sqlite3.OperationalError as exc:
-                    if not is_locked(exc) or attempt == LOCKED_TRIES:
+                    # Never again once part of the work is committed: running it a second
+                    # time would do that part twice (a second account, say).
+                    if not is_locked(exc) or attempt == LOCKED_TRIES or getattr(_commits, "n", 0) != committed:
                         raise
                     _log.warning("store.%s found the database locked (try %d of %d); trying again",
                                  fn.__name__, attempt, LOCKED_TRIES)

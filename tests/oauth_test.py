@@ -376,6 +376,12 @@ async def main() -> int:
         flow = urllib.parse.parse_qs(urllib.parse.urlparse(location).query).get("flow", [""])[0]
 
         # -- 3a. each step before the sign-in page is recorded (Nov 26) ----
+        # The step is recorded just after the answer goes, so on a busy machine the
+        # client can have it first: give the server a moment to note it.
+        for _ in range(40):
+            if any(e == "connect_step" and p.get("step") == "authorize" for e, p in reported):
+                break
+            await asyncio.sleep(0.05)
         steps = [p for e, p in reported if e == "connect_step"]
         by_step = {p["step"]: p for p in steps}
         check("the steps before the sign-in page are recorded, with their answers",
