@@ -7064,6 +7064,7 @@ def heartbeat_once(figures: Mapping[str, Any] | None = None) -> dict[str, Any]:
         "garmin_calls_1m": minute.get("garmin_calls", 0),
         "garmin_timeouts_1m": minute.get("garmin_timeouts", 0),
         "garmin_429s_1m": minute.get("garmin_429s", 0),
+        "signin_waits_1m": minute.get("signin_waits", 0),
         "tool_calls_1m": minute.get("tool_calls", 0),
         "tool_errors_1m": minute.get("tool_errors", 0),
         "p95_tool_ms_1m": round(minute["p95_tool_ms"]) if minute.get("p95_tool_ms") is not None else None,
