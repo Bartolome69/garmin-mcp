@@ -1,25 +1,100 @@
 name: Restore drill
 
-# Proves the backups can be restored, without touching what's live
-# (docs/RECOVERY.md). Run by hand, and after any change to how the server
-# stores or backs up its data.
+# Proves the off-site backup can be restored (docs/RECOVERY.md).
 #
-# 1. On the server: copies the live database aside, and restores the latest
-#    off-site copy from Litestream when that's set up. Each copy is checked as
-#    a database, counted, and its stored sessions opened with the server's
-#    key, all read-only. Only counts are printed, and the copies are deleted.
-#    Nothing talks to Garmin, so no stored session is used or refreshed.
-# 2. On Fly: makes a new volume from the latest daily snapshot, checks it
-#    comes up, then deletes it. It is never attached to anything.
+# offsite (weekly, and by hand): on this runner, never on the server, restores
+#   the newest copy from the Litestream bucket into a temp dir, runs
+#   PRAGMA integrity_check, counts users and oauth_tokens, and fails if the
+#   newest change in the bucket is over an hour old, or no bucket is set.
+#   Reads the GitHub secrets LITESTREAM_BUCKET, LITESTREAM_ENDPOINT,
+#   LITESTREAM_ACCESS_KEY_ID, LITESTREAM_SECRET_ACCESS_KEY (and optional
+#   LITESTREAM_REGION). Prints counts and ages only.
+# selftest (pull requests that touch the backup, and by hand): the same drill
+#   against a throwaway MinIO on the runner, with a seeded database of made-up
+#   rows. No real data, no real bucket.
+# on_fly (by hand, when asked): the older checks that need Fly: copies the live
+#   database aside on the server and opens its sessions with the key, and makes
+#   a volume from the newest snapshot, then deletes it.
 
 on:
+  schedule:
+    - cron: "23 6 * * 1"   # Mondays 06:23 UTC
   workflow_dispatch:
+    inputs:
+      on_fly:
+        description: "Also run the on-Fly checks (key opens sessions, snapshot to volume)"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - litestream.yml
+      - scripts/start.sh
+      - scripts/restore_drill.py
+      - scripts/restore_drill_selftest.sh
+      - .github/workflows/restore-drill.yml
+      - Dockerfile
 
 env:
   FLY_APP: garmin-mcp-1b4387
+  # The same Litestream the image runs, checked against the same checksum.
+  LITESTREAM_VERSION: v0.3.13
+  LITESTREAM_SHA256: eb75a3de5cab03875cdae9f5f539e6aedadd66607003d9b1e7a9077948818ba0
 
 jobs:
-  drill:
+  offsite:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Litestream
+        run: |
+          curl -fsSL -o /tmp/litestream.tar.gz \
+            "https://github.com/benbjohnson/litestream/releases/download/${LITESTREAM_VERSION}/litestream-${LITESTREAM_VERSION}-linux-amd64.tar.gz"
+          echo "${LITESTREAM_SHA256}  /tmp/litestream.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/litestream.tar.gz -C /usr/local/bin litestream
+      - name: Restore the newest off-site copy and check it
+        env:
+          LITESTREAM_BUCKET: ${{ secrets.LITESTREAM_BUCKET }}
+          LITESTREAM_ENDPOINT: ${{ secrets.LITESTREAM_ENDPOINT }}
+          LITESTREAM_ACCESS_KEY_ID: ${{ secrets.LITESTREAM_ACCESS_KEY_ID }}
+          LITESTREAM_SECRET_ACCESS_KEY: ${{ secrets.LITESTREAM_SECRET_ACCESS_KEY }}
+          LITESTREAM_REGION: ${{ secrets.LITESTREAM_REGION }}
+          DRILL_MAX_AGE_S: "3600"
+        run: python3 scripts/restore_drill.py
+
+  selftest:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Litestream
+        run: |
+          curl -fsSL -o /tmp/litestream.tar.gz \
+            "https://github.com/benbjohnson/litestream/releases/download/${LITESTREAM_VERSION}/litestream-${LITESTREAM_VERSION}-linux-amd64.tar.gz"
+          echo "${LITESTREAM_SHA256}  /tmp/litestream.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/litestream.tar.gz -C /usr/local/bin litestream
+      - name: Start a throwaway MinIO and make an empty bucket
+        run: |
+          # A step, not a service container: services can't pass MinIO its
+          # `server` argument.
+          user="drill$RANDOM$RANDOM"; pass="$(openssl rand -hex 20)"; bucket="selftest-$RANDOM-bkt"
+          echo "::add-mask::$pass"
+          docker run -d --name minio -p 9000:9000 -e MINIO_ROOT_USER="$user" -e MINIO_ROOT_PASSWORD="$pass" \
+            minio/minio:latest server /data
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null 2>&1 && break; sleep 1; done
+          curl -fsS -X PUT --aws-sigv4 "aws:amz:us-east-1:s3" --user "$user:$pass" "http://127.0.0.1:9000/$bucket"
+          {
+            echo "LITESTREAM_BUCKET=$bucket"
+            echo "LITESTREAM_ENDPOINT=http://127.0.0.1:9000"
+            echo "LITESTREAM_ACCESS_KEY_ID=$user"
+            echo "LITESTREAM_SECRET_ACCESS_KEY=$pass"
+            echo "LITESTREAM_REGION=us-east-1"
+          } >> "$GITHUB_ENV"
+      - name: Seed, replicate, restore, check
+        run: sh scripts/restore_drill_selftest.sh
+
+  on_fly:
+    if: github.event_name == 'workflow_dispatch' && inputs.on_fly
     runs-on: ubuntu-latest
     steps:
       - uses: superfly/flyctl-actions/setup-flyctl@master

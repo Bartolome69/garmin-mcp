@@ -41,4 +41,6 @@ if [ -n "${LITESTREAM_BUCKET:-}" ]; then
   exec litestream replicate -config "$CONFIG" -exec "$SERVER"
 fi
 
+# Said loudly: without a bucket every copy of the database is on Fly (docs/RECOVERY.md).
+echo "BACKUP OFF: no Litestream bucket set (LITESTREAM_BUCKET, or a Tigris bucket from fly storage create); nothing is copied off Fly. See docs/RECOVERY.md." >&2
 exec $SERVER

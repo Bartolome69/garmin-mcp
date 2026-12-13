@@ -42,7 +42,7 @@ from starlette.background import BackgroundTask
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
 from . import analytics, clock, backfill, crews, geo, hooks, i18n, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly, welcome
-from . import gate as _gate_mod, memwatch, providers, stackwatch, uptime
+from . import backupwatch, gate as _gate_mod, memwatch, providers, stackwatch, uptime
 from . import heard as heard_mod
 from . import day_ranges, support, tools_v2
 from . import app as app_routes
@@ -7053,6 +7053,8 @@ def heartbeat_once(figures: Mapping[str, Any] | None = None) -> dict[str, Any]:
         "db_write_ok": figures.get("db_write_ok"),
         "disk_used_pct": figures.get("disk_used_pct"),
         "disk_free_mb": figures.get("disk_free_mb"),
+        "backup": figures.get("backup"),  # off / ok / behind (backupwatch.py)
+        "backup_lag_s": figures.get("backup_lag_s"),
         "cpu_pct_1m": cpu,
         "cpu_steal_pct_1m": steal,
         "loop_lag_ms_1m": stackwatch.LOOP_LAG.take(),
@@ -7114,6 +7116,11 @@ def vitals_once(now: float | None = None, figures: Mapping[str, Any] | None = No
         with contextlib.suppress(Exception):
             support_mail.send_alert(*write_alert(now))
     figures["db_write_ok"] = wrote
+    with contextlib.suppress(Exception):  # off-site backup: loud while it's off or behind (Dec 13)
+        backup, send = backupwatch.WATCH.step(now, store.get_setting, store.set_setting)
+        figures.update(backup)
+        if send:
+            support_mail.send_alert(*backupwatch.alert(now, backup))
     if wrote:
         uptime.ping("web")  # only when the server is well: silence is what the outside monitor alerts on
     with contextlib.suppress(Exception):
@@ -7233,6 +7240,7 @@ def _watchdog_forever(probe: Callable[[], bool] = _probe_health, sleep: Callable
             with contextlib.suppress(Exception):
                 analytics.capture("server_health", "daash-server", {
                     "uptime_min": round((now - started) / 60), **figures,
+                    **backupwatch.WATCH.last,
                     # What memory goes on: live sessions and what they remember.
                     "sessions": len(_SESSIONS),
                     "remembered": sum(len(getattr(x, "_memo", ())) for x in list(_SESSIONS.values())),

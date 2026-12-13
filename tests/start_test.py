@@ -25,7 +25,7 @@ def check(name: str, ok: bool, detail: str = "") -> None:
         failures.append(name)
 
 
-def run(env_extra: dict[str, str]) -> list[str]:
+def run(env_extra: dict[str, str], stderr: list[str] | None = None) -> list[str]:
     with tempfile.TemporaryDirectory() as tmp:
         bin_dir = Path(tmp) / "bin"
         bin_dir.mkdir()
@@ -35,14 +35,21 @@ def run(env_extra: dict[str, str]) -> list[str]:
             stub.write_text(f'#!/bin/sh\necho "{name} $*" >> "{log}"\n')
             stub.chmod(0o755)
         env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "LITESTREAM_CONFIG": "/cfg.yml", **env_extra}
-        subprocess.run(["sh", str(START)], env=env, check=True, timeout=20)
+        done = subprocess.run(["sh", str(START)], env=env, check=True, timeout=20, capture_output=True, text=True)
+        if stderr is not None:
+            stderr.append(done.stderr)
         return log.read_text().splitlines() if log.exists() else []
 
 
 print("without backup set up")
-calls = run({})
+err: list[str] = []
+calls = run({}, err)
 check("the server (web and worker, under the supervisor) starts, and Litestream is never called",
       calls == ["python -m garmin_mcp.supervise"], str(calls))
+check("and says BACKUP OFF loudly in the log", "BACKUP OFF" in err[0], err[0])
+err = []
+run({"LITESTREAM_BUCKET": "daash-backup"}, err)
+check("with a bucket set it doesn't", "BACKUP OFF" not in err[0], err[0])
 
 print("\nwith a bucket set")
 calls = run({"LITESTREAM_BUCKET": "daash-backup", "GARMIN_MCP_DB": "/data/db.sqlite3"})
@@ -80,6 +87,131 @@ check("names no bucket, endpoint or key itself: they come from Fly secrets",
 docker = (ROOT / "Dockerfile").read_text()
 check("the image starts through this script", 'CMD ["sh", "/app/scripts/start.sh"]' in docker)
 check("and pins Litestream to a checksum", "LITESTREAM_SHA256=" in docker and "sha256sum -c" in docker)
+
+
+# ---------------------------------------------------------------- the server's side
+# backup / backup_lag_s on the heartbeat, the email, and no secret anywhere.
+import io  # noqa: E402
+import logging  # noqa: E402
+import sys  # noqa: E402
+
+sys.path.insert(0, str(ROOT))
+_tmp = tempfile.mkdtemp()
+for _name in ("LITESTREAM_BUCKET", "BUCKET_NAME", "AWS_ENDPOINT_URL_S3"):
+    os.environ.pop(_name, None)
+os.environ["GARMIN_MCP_DB"] = str(Path(_tmp) / "start-test.sqlite3")
+from cryptography.fernet import Fernet  # noqa: E402
+
+os.environ.setdefault("GARMIN_MCP_SECRET", Fernet.generate_key().decode())
+from garmin_mcp import store  # noqa: E402
+
+store.DB_PATH = Path(os.environ["GARMIN_MCP_DB"])
+from garmin_mcp import analytics, backupwatch, hosted, support_mail  # noqa: E402
+
+captured: list[tuple[str, dict]] = []
+alerts: list[tuple[str, str]] = []
+analytics.enabled = lambda: True
+analytics.capture = lambda event, subject=None, properties=None, **_: captured.append((event, dict(properties or {})))
+support_mail.send_alert = lambda subject, text: alerts.append((subject, text)) or True
+log_buffer = io.StringIO()
+_handler = logging.StreamHandler(log_buffer)
+logging.getLogger().addHandler(_handler)
+logging.getLogger().setLevel(logging.INFO)
+
+print("\nthe server with LITESTREAM_BUCKET unset")
+hosted.backupwatch.WATCH = backupwatch.BackupWatch()
+t0 = 1_800_000_000.0
+beats = [hosted.vitals_once(now=t0 + 60 * i) for i in range(4)]
+check("every heartbeat says backup off", all(b.get("backup") == "off" for b in beats), str([b.get("backup") for b in beats]))
+check("and backup_lag_s is null", all("backup_lag_s" in b and b["backup_lag_s"] is None for b in beats))
+check("the alert fires once over four heartbeats (on the second)", len(alerts) == 1, str([a[0] for a in alerts]))
+check("its subject says backup is OFF", bool(alerts) and "backup is OFF" in alerts[0][0], alerts[0][0] if alerts else "")
+check("the log says BACKUP OFF", "BACKUP OFF" in log_buffer.getvalue())
+hosted.backupwatch.WATCH = backupwatch.BackupWatch()  # a restart: the 6 h is kept in the database
+for i in range(3):
+    hosted.vitals_once(now=t0 + 3600 + 60 * i)
+check("a restart within 6 hours doesn't send it again", len(alerts) == 1, str(len(alerts)))
+hosted.vitals_once(now=t0 + 6 * 3600 + 120)
+check("6 hours on, it goes again", len(alerts) == 2, str(len(alerts)))
+health = dict(backupwatch.WATCH.last)
+check("server_health gets the same fields", health == {"backup": "off", "backup_lag_s": None}, str(health))
+
+print("\nwith a bucket set: the lag")
+metrics = {"text": None}
+env_on = {"LITESTREAM_BUCKET": "drill-bucket-name-xyz"}
+clock = {"t": t0}
+watch = backupwatch.BackupWatch(env=env_on, read=lambda: metrics["text"], clock=lambda: clock["t"])
+notes: dict[str, str] = {}
+get, put = (lambda k: notes.get(k, "")), (lambda k, v: notes.__setitem__(k, v))
+def at(minutes: float, wal_bytes: int | None) -> tuple[dict, bool]:
+    clock["t"] = t0 + minutes * 60
+    metrics["text"] = (None if wal_bytes is None else
+                       f'# HELP x\nlitestream_replica_wal_bytes{{db="/data/x",name="s3"}} {wal_bytes}\n'
+                       f'litestream_replica_wal_offset{{db="/data/x",name="s3"}} {wal_bytes}\n')
+    return watch.step(get_note=get, set_note=put)
+st, send = at(0, 100)
+check("a replica that moved: backup ok, lag 0", st == {"backup": "ok", "backup_lag_s": 0} and not send, str(st))
+st, send = at(1, 200)
+check("moving every minute stays at 0", st["backup_lag_s"] == 0 and not send, str(st))
+st, send = at(10, 200)
+check("no move for 9 minutes: lag 540 s, still ok", st == {"backup": "ok", "backup_lag_s": 540} and not send, str(st))
+st, send = at(17, 200)
+check("past 15 minutes: behind, but one heartbeat isn't enough", st["backup"] == "behind" and not send, str(st))
+st, send = at(18, None)
+check("Litestream not answering counts as not moving; the second heartbeat sends it",
+      st == {"backup": "behind", "backup_lag_s": 17 * 60} and send, str(st))
+subject, text = backupwatch.alert(clock["t"], st)
+check("its subject says how far behind", "17 minutes behind" in subject, subject)
+st, send = at(19, None)
+check("and not again the next minute", not send)
+st, send = at(20, 300)
+check("moving again: back to ok", st == {"backup": "ok", "backup_lag_s": 0} and not send, str(st))
+tigris = {"BUCKET_NAME": "b", "AWS_ENDPOINT_URL_S3": "https://e"}
+check("a Tigris bucket counts as set, as in start.sh",
+      backupwatch.enabled(tigris) and not backupwatch.enabled({"BUCKET_NAME": "b"}))
+
+print("\nno secret values in logs or PostHog")
+secrets = {"LITESTREAM_BUCKET": "bucket-SEKRIT-name-4471", "LITESTREAM_ENDPOINT": "https://SEKRIT-endpoint.example",
+           "LITESTREAM_ACCESS_KEY_ID": "AKID-SEKRIT-9931", "LITESTREAM_SECRET_ACCESS_KEY": "sk-SEKRIT-value-0042"}
+os.environ.update(secrets)
+hosted.backupwatch.WATCH = backupwatch.BackupWatch(read=lambda: None, clock=lambda: t0 + 99_999)
+captured.clear()
+notes.clear()
+store.set_setting(backupwatch.ALERT_NOTE, "0")
+for i in range(3):
+    hosted.vitals_once(now=t0 + 99_999 + 60 * i)
+hosted.backupwatch.WATCH.started = t0  # long behind, so the email text is made too
+alerts.clear()
+hosted.backupwatch.WATCH.bad_in_a_row = 1
+hosted.vitals_once(now=t0 + 200_000)
+dump = repr(captured) + log_buffer.getvalue() + repr(alerts) + repr(hosted.backupwatch.WATCH.last)
+check("the heartbeats were sent with the backup fields",
+      any(e == "server_heartbeat" and "backup_lag_s" in p for e, p in captured), str([e for e, _ in captured]))
+check("an email went (behind)", bool(alerts) and "behind" in alerts[0][0], str(alerts[:1]))
+check("no bucket, endpoint or key value in any event, log line or email",
+      not any(v in dump for v in secrets.values()), [k for k, v in secrets.items() if v in dump])
+
+print("\nthe drill script")
+drill = ROOT / "scripts" / "restore_drill.py"
+clean = {k: v for k, v in os.environ.items() if k not in secrets and k not in ("BUCKET_NAME", "AWS_ENDPOINT_URL_S3")}
+done = subprocess.run([sys.executable, str(drill)], env=clean, capture_output=True, text=True, timeout=60)
+check("with no bucket it fails, saying BACKUP OFF", done.returncode == 1 and "BACKUP OFF" in done.stdout, done.stdout)
+with tempfile.TemporaryDirectory() as tmp:
+    stub = Path(tmp) / "litestream"
+    # A litestream that fails and puts every secret it was given in its error.
+    stub.write_text('#!/bin/sh\necho "error: s3://$LITESTREAM_BUCKET at $LITESTREAM_ENDPOINT '
+                    'key=$LITESTREAM_ACCESS_KEY_ID secret=$LITESTREAM_SECRET_ACCESS_KEY: denied" >&2\nexit 1\n')
+    stub.chmod(0o755)
+    done = subprocess.run([sys.executable, str(drill)], env={**clean, **secrets, "PATH": f"{tmp}:/usr/bin:/bin"},
+                          capture_output=True, text=True, timeout=60)
+    out = done.stdout + done.stderr
+    check("a failed restore fails the drill", done.returncode == 1 and "restore from the bucket failed" in out, out)
+    check("and its error line has every secret value blanked", not any(v in out for v in secrets.values()), out)
+for k in secrets:
+    os.environ.pop(k, None)
+
+text = (ROOT / "litestream.yml").read_text()
+check("litestream.yml serves its metrics on this machine only", 'addr: "127.0.0.1:9090"' in text)
 
 print()
 if failures:
