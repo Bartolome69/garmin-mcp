@@ -33,8 +33,8 @@ image "Threshold reps, pace and heart rate: 9 Dec 4:03 at 166, 16 Dec 4:02 at 16
 text "Reps only, warm-up and recoveries left out. Sessions are grouped by type from the plan, or by pace and structure for imported runs."
 button "Weekly volume" [expanded]
 header "You average 39 km a week. This week is planned at 70 km, 43% up on last week."
-image "Weekly kilometres, 12 weeks: 2 Nov 33; 9 Nov 35.1; 16 Nov 37.1; 23 Nov 30; 30 Nov 39, more than 10% up; 7 Dec 41.1 of 48 planned; 14 Dec 43 of 53 planned; 21 Dec 34 of 58 planned; 28 Dec 45.1 of 44 planned, more than 10% up; 4 Jan 46 of 58 planned; 11 Jan 49 of 64 planned; 18 Jan 28.4 so far of 70 planned, more than 10% up. Average 39 km. 3 of 6 finished weeks reached 80% of their planned km."
-text "3 of 6 finished weeks reached 80% of their planned km."
+image "Weekly kilometres, 12 weeks: 2 Nov 33; 9 Nov 35.1; 16 Nov 37.1; 23 Nov 30; 30 Nov 39, more than 10% up; 7 Dec 41.1 of 48 planned; 14 Dec 43 of 53 planned; 21 Dec 34 of 58 planned; 28 Dec 45.1 of 44 planned, more than 10% up; 4 Jan 46 of 58 planned; 11 Jan 49 of 64 planned; 18 Jan 28.4 so far of 70 planned, more than 10% up. Average 39 km. 3 of the 6 weeks you had a plan for reached 80% of their planned km."
+text "3 of the 6 weeks you had a plan for reached 80% of their planned km."
 text "Last 4 weeks: +33%, +2%, +7%, +43% planned. Against your 4-week average of 44 km, this week is +59%."
 text "Bars marked ↑ rose more than 10% on the week before. An observation to watch, not a rule. Weeks before your plan started have no planned outline."
 header "Training load"

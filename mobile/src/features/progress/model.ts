@@ -506,12 +506,33 @@ function volumeOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: read
   const warning = load?.warning && (over || !load.weeks.some((w) => w.over)) ? load.warning : null;
   const planned = finished.filter((w) => w.target != null);
   const hit = planned.filter((w) => w.done >= (w.target as number)).length;
-  const consistency = planned.length ? `${hit} of ${plural(planned.length, 'finished week')} reached ${Math.round(CONSISTENCY * 100)}% of ${planned.length === 1 ? 'its' : 'their'} planned km.` : null;
+  const consistency = consistencyLine(hit, planned.length);
   return { headline, weeks, average, changes, warning, trim: warning ? over?.trim ?? null : null, consistency };
 }
 
 /** A week counts as consistent at this share of its planned km (the dashed "80% target" mark). */
 export const CONSISTENCY = 0.8;
+
+/**
+ * The consistency line. It counts only the finished weeks that had a plan (the ones with a dashed target), so it
+ * says so: "3 of 3 finished weeks" under a 12-week chart read as if the other 9 had been left out.
+ */
+export function consistencyLine(hit: number, of: number): string | null {
+  if (of <= 0) return null;
+  const share = `${Math.round(CONSISTENCY * 100)}%`;
+  if (of === 1) return hit ? `The one week you had a plan for reached ${share} of its planned km.` : `The one week you had a plan for came in under ${share} of its planned km.`;
+  if (hit === of) return `All ${of} weeks you had a plan for reached ${share} of their planned km.`;
+  return `${hit} of the ${of} weeks you had a plan for reached ${share} of their planned km.`;
+}
+
+/** The tapped bar's readout: "Week of 16 Nov · 35.2 of 41 km planned", "This week · 44.5 km so far of 49 planned". */
+export function volumeWeekText(w: VolumeWeek): string {
+  const u = (n: number) => km1(distance(n));
+  const unit = unitWord() === 'km' ? 'km' : 'mi';
+  const when = w.current ? 'This week' : `Week of ${shortDate(w.start)}`;
+  const done = `${u(w.done)} ${unit}${w.current ? ' so far' : ''}`;
+  return `${when} · ${done}${w.planned != null ? ` of ${u(w.planned)} planned` : ''}`;
+}
 
 export function volumeSpoken(v: VolumeVM): string {
   const u = (n: number) => km1(distance(n));  // bare figures: in the runner's unit, with the unit said in words
