@@ -13,7 +13,11 @@ for a lock the worker held. This checks the fix end to end:
 - store._connect() runs no schema script, and opens no new connection, once
   init_db() has run (100 calls);
 - an access token is read from SQLite once in its 60 s cache, and revoking it
-  makes it unknown at once.
+  makes it unknown at once; one deleted by another process is refused once
+  its entry is TOKEN_CACHE_TTL old or the cache is cleared;
+- a write that finds the database locked past the web process's wait is
+  tried again and lands, with the WAL synced for credentials;
+- store calls stuck on their own threads don't delay /health/deep.
 
     .venv/bin/python tests/loop_block_test.py
 """
@@ -183,6 +187,72 @@ store.load_oauth_token(bearer, "access")
 check("past its time it is read again", store.token_reads[0] - before == 1)
 store.TOKEN_CACHE_TTL = TTL
 
+# The worker process deletes tokens too (garmin_lapsed, account_gone): this
+# process's cache can't see that, so such a token works here until its entry
+# is TOKEN_CACHE_TTL old, or the cache is cleared.
+for how in ("ttl", "clear"):
+    elsewhere = hosted.OAUTH_PROVIDER.issue_for_app(person).access_token
+    store.load_oauth_token(elsewhere, "access")
+    with sqlite3.connect(DB) as raw:  # another process's connection
+        raw.execute("DELETE FROM oauth_tokens WHERE token_hash = ?", (store.token_hash(elsewhere),))
+    if how == "ttl":
+        store.TOKEN_CACHE_TTL = 0.0
+        try:
+            gone_now = store.load_oauth_token(elsewhere, "access") is None
+        finally:
+            store.TOKEN_CACHE_TTL = TTL
+        check("a token another process deleted is refused once its cache entry is TOKEN_CACHE_TTL old", gone_now)
+    else:
+        store.clear_token_cache()
+        check("and at once after clear_token_cache()", store.load_oauth_token(elsewhere, "access") is None)
+
+print("writes that find the database locked")
+
+
+def hold_for(seconds: float, ready: threading.Event) -> None:
+    other = sqlite3.connect(DB, isolation_level=None)
+    other.execute("BEGIN IMMEDIATE")
+    ready.set()
+    time.sleep(seconds)
+    other.execute("COMMIT")
+    other.close()
+
+
+ready = threading.Event()
+holder = threading.Thread(target=hold_for, args=(2.5, ready))
+holder.start()
+ready.wait(5)
+started = time.monotonic()
+try:
+    store.save_oauth_client("locked-client", '{"client_id": "locked-client"}')
+    landed = store.load_oauth_client("locked-client") is not None
+except sqlite3.OperationalError as exc:
+    landed = False
+    print("   ", exc)
+took = time.monotonic() - started
+holder.join()
+check("a write that outlasts the web process's 1.5 s wait is tried again and lands",
+      landed and took >= 1.4, f"{took:.1f} s")
+ready = threading.Event()
+holder = threading.Thread(target=hold_for, args=(2.5, ready))
+holder.start()
+ready.wait(5)
+started = time.monotonic()
+try:
+    store.save_oauth_client.__wrapped__("locked-once", "{}")
+    raised = False
+except sqlite3.OperationalError:
+    raised = True
+took = time.monotonic() - started
+holder.join()
+check("the middleware's own call (__wrapped__) tries once, then gives up", raised and took < 2.4, f"{took:.1f} s")
+check("a credential write leaves the connection at synchronous=NORMAL",
+      store._connect().execute("PRAGMA synchronous").fetchone()[0] == 1)
+seen: list[int] = []
+with store._durable_connect() as conn:
+    seen.append(conn.execute("PRAGMA synchronous").fetchone()[0])
+check("and syncs the WAL on commit (synchronous=FULL) while it writes", seen == [2], str(seen))
+
 
 # -- the server, with the database locked --------------------------------------------------------
 
@@ -191,7 +261,7 @@ async def main() -> int:
 
     app = hosted.build_app()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=PORT, log_level="error"))
-    threading.Thread(target=server.run, daemon=True).start()
+    serving = asyncio.create_task(server.serve())  # on this loop, so store calls can be put on it too
     for _ in range(200):
         if server.started:
             break
@@ -267,8 +337,29 @@ async def main() -> int:
     status, _, _ = await loop.run_in_executor(None, mcp_call, bearer)
     check("and once the lock goes, requests are answered as before", status not in (401, 503) and status < 500,
           f"status {status}")
+
+    # Store calls have threads of their own (store.STORE_THREADS), apart from anyio's
+    # default 40: more of them stuck than that 40 doesn't hold up /health/deep, whose
+    # write probe runs on the default ones.
+    stuck = threading.Event()
+    blocked = [asyncio.create_task(store.store_async(stuck.wait, 8)) for _ in range(45)]
+    await asyncio.sleep(0.3)
+    started = time.monotonic()
+    def deep() -> int:
+        try:
+            return http("GET", "/health/deep", timeout=5)[0]
+        except Exception:  # noqa: BLE001 - a timeout is the failure being checked for
+            return 0
+
+    status = await loop.run_in_executor(None, deep)
+    took = time.monotonic() - started
+    check("45 store calls stuck on their threads don't delay /health/deep",
+          status == 200 and took < HEALTH_BUDGET_S, f"status {status}, {took * 1000:.0f} ms")
+    stuck.set()
+    await asyncio.gather(*blocked)
+
     server.should_exit = True
-    await asyncio.sleep(0.2)
+    await serving
     return 0
 
 

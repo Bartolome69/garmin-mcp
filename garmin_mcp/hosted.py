@@ -6527,7 +6527,9 @@ class _StoreBusy(Exception):
 
 async def _db(fn: Any, *args: Any, **kwargs: Any) -> Any:
     try:
-        return await store.store_async(fn, *args, **kwargs)
+        # Once, without store's retries on a locked database: here a request waits at most the
+        # busy wait, then is told to try again.
+        return await store.store_async(getattr(fn, "__wrapped__", fn), *args, **kwargs)
     except sqlite3.OperationalError as exc:
         if "locked" in str(exc) or "busy" in str(exc):
             raise _StoreBusy(str(exc)) from exc

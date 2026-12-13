@@ -5509,11 +5509,21 @@ def _chunked(fetch: Callable[[Any, str, str], Any], start: date_cls, end: date_c
     return _spans_read(fetch, spans)
 
 
+# Dec 13: one pool for every long range's pieces, kept, rather than a new
+# pool (and threads) per read. Each new thread opened its own SQLite
+# connection for the Garmin cache, used it once, and dropped it.
+SPAN_THREADS = 24
+_SPAN_POOL = ThreadPoolExecutor(max_workers=SPAN_THREADS, thread_name_prefix="garmin-spans")
+
+
 def _spans_read(fetch: Callable[[Any, str, str], Any], spans: list[tuple[str, str]]) -> Callable[[Any], list[Any]]:
     """Read each (from, to) span side by side and put the rows together."""
     def run(c: Any) -> list[Any]:
-        with ThreadPoolExecutor(max_workers=min(READS_AT_ONCE, len(spans) or 1)) as pool:
-            pieces = list(pool.map(tracing.carried(lambda span: fetch(c, *span)), spans))
+        read = tracing.carried(lambda span: fetch(c, *span))
+        pieces: list[Any] = []
+        # At most READS_AT_ONCE of one read's pieces at a time, as before.
+        for at in range(0, len(spans), READS_AT_ONCE):
+            pieces.extend(_SPAN_POOL.map(read, spans[at:at + READS_AT_ONCE]))
         rows: list[Any] = []
         for got in pieces:
             if isinstance(got, dict):
