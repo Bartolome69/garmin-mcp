@@ -5026,9 +5026,14 @@ function drawChat() {
       <textarea id="chat-input" class="field" rows="1" maxlength="2000" placeholder="Move a session, add a one-off, or check your data" aria-label="Message to Coach"></textarea>
       <button type="submit" class="pill light" id="chat-send" ${CS.busy ? "disabled" : ""}>${CS.busy ? "…" : "Send"}</button></div></form></div>`;
   const input = $("chat-input");
+  // Empty, the box is as tall as its placeholder: one row cut its second line off on narrow phones.
   const grow = () => {
     input.style.height = "auto";
-    input.style.height = Math.min(input.scrollHeight, parseFloat(getComputedStyle(input).maxHeight) || 140) + "px";
+    const empty = !input.value;
+    if (empty) input.value = input.placeholder;
+    const h = input.scrollHeight + input.offsetHeight - input.clientHeight; // plus the borders
+    if (empty) input.value = "";
+    input.style.height = Math.min(h, parseFloat(getComputedStyle(input).maxHeight) || 140) + "px";
   };
   input.addEventListener("input", () => {
     CS.draft = input.value;
@@ -5051,7 +5056,8 @@ function drawChat() {
   $("chat-log").oninput = chatReasonInput;
   $("chat-log").onsubmit = chatReasonSubmit;
   // What was in the box, or Ask the coach's question: there to edit, not sent.
-  if (CS.draft) { input.value = CS.draft; grow(); }
+  if (CS.draft) input.value = CS.draft;
+  grow();
   if (CS.loaded && (CS.focus || typing)) {
     CS.focus = false;
     input.focus({ preventScroll: true });
