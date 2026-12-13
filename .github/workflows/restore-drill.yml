@@ -76,11 +76,12 @@ jobs:
       - name: Start a throwaway MinIO and make an empty bucket
         run: |
           # A step, not a service container: services can't pass MinIO its
-          # `server` argument.
+          # `server` argument. Docker Hub no longer serves minio/minio; MinIO's own
+          # registry is quay.io.
           user="drill$RANDOM$RANDOM"; pass="$(openssl rand -hex 20)"; bucket="selftest-$RANDOM-bkt"
           echo "::add-mask::$pass"
           docker run -d --name minio -p 9000:9000 -e MINIO_ROOT_USER="$user" -e MINIO_ROOT_PASSWORD="$pass" \
-            minio/minio:latest server /data
+            quay.io/minio/minio:latest server /data
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null 2>&1 && break; sleep 1; done
           curl -fsS -X PUT --aws-sigv4 "aws:amz:us-east-1:s3" --user "$user:$pass" "http://127.0.0.1:9000/$bucket"
           {
