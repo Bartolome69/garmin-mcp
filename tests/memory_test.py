@@ -148,7 +148,7 @@ check("back down, then up for two readings: at once (a new episode)",
       not w.should_warn(800, 7400) and not w.should_warn(1250, 7460) and w.should_warn(1250, 7520))
 
 print("\nthe latency email")
-lw = memwatch.LatencyWatch(limit_ms=15000, min_calls=30, every=7200)
+lw = memwatch.LatencyWatch(limit_ms=15000, min_calls=30, every=7200, min_people=3)
 for i in range(40):
     lw.note(2000, now=1000 + i)
 check("a normal hour: nothing", lw.should_warn(1100)[0] is False)
@@ -182,6 +182,72 @@ check("a third person slow too: the email (Garmin is the likelier cause)", lw3.s
       and lw3.slow_people == 3)
 check("the guard is at 1,400", not w.should_restart(1399) and w.should_restart(1400))
 
+# Dec 13: at night a ten-minute Garmin blip tripped the alert and it came back every ~40 minutes,
+# because the p95 dipping under the line reset the 2-hour wait. An episode now ends only after
+# 30 minutes in a row under the line; the line is 25 s and it takes 5 people.
+check("the defaults: a 25 s line, 5 people, 30 minutes to clear",
+      (memwatch.LATENCY_P95_MS == 25000 or "GARMIN_MCP_LATENCY_ALERT_MS" in os.environ)
+      and (memwatch.LATENCY_MIN_PEOPLE == 5 or "GARMIN_MCP_LATENCY_ALERT_PEOPLE" in os.environ)
+      and memwatch.LATENCY_CLEAR_S == 1800)
+ld = memwatch.LatencyWatch()
+check("a new watch takes them", ld.limit_ms == memwatch.LATENCY_P95_MS and ld.min_people == memwatch.LATENCY_MIN_PEOPLE
+      and ld.clear_after == 1800)
+
+
+def lat_watch() -> memwatch.LatencyWatch:
+    return memwatch.LatencyWatch(limit_ms=25000, window=600, min_calls=30, every=7200, min_people=5,
+                                 clear_after=1800, timeout_ms=30000)
+
+
+def calm(lw_: memwatch.LatencyWatch, start: float, end: float) -> None:
+    for t in range(int(start), int(end), 10):
+        lw_.note(2000, now=t, who=f"p{t % 7}")
+
+
+def blip(lw_: memwatch.LatencyWatch, at: float) -> None:
+    calm(lw_, at - 400, at)
+    for i in range(10):
+        lw_.note(40000, now=at - 10 + i, who=f"slow{i % 5}")
+
+
+t0 = 10000
+lh = lat_watch()
+blip(lh, t0)
+check("a Garmin blip across five people: an email", lh.should_warn(t0)[0] is True and lh.slow_people == 5)
+calm(lh, t0 + 100, t0 + 700)
+check("a dip under the line 12 minutes later: nothing", lh.should_warn(t0 + 700)[0] is False)
+check("and the episode is still open (warned_at kept)", lh.warned_at == t0)
+blip(lh, t0 + 1300)
+check("slow again after a 10 minute dip: no new email within the 2 hours",
+      lh.should_warn(t0 + 1300)[0] is False and lh.warned_at == t0)
+calm(lh, t0 + 1400, t0 + 1900)
+check("another dip: still nothing", lh.should_warn(t0 + 1900)[0] is False)
+blip(lh, t0 + 7250)
+check("still slow 2 hours on: the repeat", lh.should_warn(t0 + 7250)[0] is True)
+
+lc = lat_watch()
+blip(lc, t0)
+check("a second watch: first email", lc.should_warn(t0)[0] is True)
+calm(lc, t0 + 100, t0 + 700)
+check("under the line: the clock starts", lc.should_warn(t0 + 700)[0] is False and lc.warned_at == t0)
+calm(lc, t0 + 700, t0 + 2500)
+check("29 minutes under the line: the episode is still open", lc.should_warn(t0 + 2499)[0] is False and lc.warned_at == t0)
+check("30 minutes under the line: the episode ends", lc.should_warn(t0 + 2500)[0] is False and lc.warned_at is None)
+blip(lc, t0 + 2700)
+check("slow after that: a new email, well inside the old 2 hours", lc.should_warn(t0 + 2700)[0] is True)
+
+lt = lat_watch()
+calm(lt, t0 - 400, t0)
+for i in range(3):
+    lt.note(30000, now=t0 - 20 + i, who=f"p{i}")
+lt.note(29999, now=t0 - 10, who="p9")
+lt.note_timeouts(2, now=t0 - 15)
+lt.note_timeouts(5, now=t0 - 5)   # the running count: 3 new
+check("calls at the timeout, and Garmin timeouts, in the last hour", lt.timeout_counts(t0) == (3, 5), str(lt.timeout_counts(t0)))
+lt.note_timeouts(1, now=t0)       # the count restarted (a heartbeat): 1 new
+check("a restarted count adds what's new", lt.timeout_counts(t0)[1] == 6, str(lt.timeout_counts(t0)))
+check("they fall out with the hour", lt.timeout_counts(t0 + 700) == (0, 0), str(lt.timeout_counts(t0 + 700)))
+
 print("\nthe profile")
 p = memwatch.Watch(profile_mb=600, profile_every=1800)
 was_tracing = tracemalloc.is_tracing()
@@ -209,6 +275,22 @@ check("the heartbeat carries free memory, live Garmin clients and the cache's si
       beat.get("free_mb") == 500 and "garmin_clients_live" in beat and "cache_entries" in beat, str(beat))
 hosted.vitals_once(now=1060, figures={"rss_mb": 1260})
 check("a minute later: no second email", len(emails) == 1)
+
+emails.clear()
+from garmin_mcp import telemetry  # noqa: E402
+hosted._LATENCY = memwatch.LatencyWatch(limit_ms=25000, min_calls=30, min_people=5, timeout_ms=30000)
+for i in range(40):
+    hosted._LATENCY.note(2000, now=20000 + i, who=f"p{i % 9}")
+for i in range(10):
+    hosted._LATENCY.note(31000, now=20050 + i, who=f"slow{i % 5}")
+telemetry.count("garmin_timeouts", 7)
+hosted.vitals_once(now=20100, figures={"rss_mb": 300})
+slow_mail = [e for e in emails if "is slow" in e[0]]
+check("the slow email says how many calls hit the timeout and how many were Garmin timeouts",
+      len(slow_mail) == 1 and "10 calls took 30 s or longer" in slow_mail[0][1] and "7 were Garmin timeouts" in slow_mail[0][1],
+      str(slow_mail))
+telemetry.take()
+emails.clear()
 
 killed: list[int] = []
 real_kill, real_timer = os.kill, hosted.threading.Timer

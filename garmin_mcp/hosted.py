@@ -42,7 +42,7 @@ from starlette.background import BackgroundTask
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
 from . import analytics, clock, backfill, crews, geo, hooks, i18n, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly, welcome
-from . import memwatch, providers, stackwatch, uptime
+from . import gate as _gate_mod, memwatch, providers, stackwatch, uptime
 from . import heard as heard_mod
 from . import day_ranges, support, tools_v2
 from . import app as app_routes
@@ -7087,7 +7087,7 @@ def next_beat_in(now: float | None = None) -> float:
 _WATCH = memwatch.Watch()
 _DISK = memwatch.DiskWatch()
 _WRITES = memwatch.WriteWatch()
-_LATENCY = memwatch.LatencyWatch()
+_LATENCY = memwatch.LatencyWatch(timeout_ms=_gate_mod.CALL_TIMEOUT_S * 1000)
 _GUARD_TRIPPED = threading.Event()
 
 
@@ -7125,10 +7125,12 @@ def vitals_once(now: float | None = None, figures: Mapping[str, Any] | None = No
             analytics.capture("memory_profile", "daash-server", {
                 "rss_mb": rss, "garmin_clients_live": live_clients(), "sessions": len(_SESSIONS),
                 "top": top, "$process_person_profile": False})
+    _LATENCY.note_timeouts(telemetry.peek("garmin_timeouts"), now)
     slow, p95_ms, calls = _LATENCY.should_warn(now)
     if slow:
         with contextlib.suppress(Exception):
             when = datetime.fromtimestamp(now, ZoneInfo("Europe/London")).strftime("%a %d %b %H:%M")
+            at_timeout, garmin_timeouts = _LATENCY.timeout_counts(now)
             support_mail.send_alert(
                 f"Daash is slow: p95 {p95_ms / 1000:.0f} s over the last hour ({when})",
                 f"In the hour to {when} (UK time) the slowest 5% of {calls} tool calls took over "
@@ -7136,7 +7138,10 @@ def vitals_once(now: float | None = None, figures: Mapping[str, Any] | None = No
                 f"{_LATENCY.slow_people} people had a call that slow; the busiest one made "
                 f"{_LATENCY.busiest_share:.0%} of the calls. Several people slow at once usually means Garmin "
                 "is slow. The System Health dashboard has the hour by hour; this repeats every 2 hours while it "
-                "stays slow. One person's long run of calls alone doesn't send this.\n")
+                "stays slow. One person's long run of calls alone doesn't send this.\n"
+                f"\nIn the last hour: {at_timeout} calls took {_gate_mod.CALL_TIMEOUT_S:.0f} s or longer, and "
+                f"{garmin_timeouts} were Garmin timeouts. Mostly timeouts means Garmin; slow with few timeouts "
+                "points at the server.\n")
     if _WATCH.should_restart(rss) and not _GUARD_TRIPPED.is_set():
         memory_guard_restart(figures)
     beat: dict[str, Any] = {}
