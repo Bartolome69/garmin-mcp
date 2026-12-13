@@ -46,7 +46,7 @@ LOAD_NOTE_FRESH_S = 30
 HEARTBEAT_EVERY = 60
 # The worker's own memory ceiling: past it the worker stops gracefully and
 # supervise.py starts a fresh one; the web process carries on. Lower than the
-# web process's 1,400 MB: both share the machine's 2 GB.
+# web process's 1,150 MB: both share the machine's 2 GB.
 WORKER_GUARD_MB = int(os.environ.get("GARMIN_MCP_WORKER_GUARD_MB", "700"))
 GUARD_EXIT = 75
 _guard_tripped = threading.Event()

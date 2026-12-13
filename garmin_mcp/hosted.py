@@ -42,7 +42,7 @@ from starlette.background import BackgroundTask
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
 from . import analytics, clock, backfill, crews, geo, hooks, i18n, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly, welcome
-from . import gate as _gate_mod, memwatch, providers, stackwatch, uptime
+from . import drain, gate as _gate_mod, memwatch, providers, stackwatch, uptime
 from . import heard as heard_mod
 from . import day_ranges, support, tools_v2
 from . import app as app_routes
@@ -5905,7 +5905,9 @@ async def official_push(request: Request) -> Response:
 
 @mcp.custom_route("/health", methods=["GET"])
 async def health(request: Request) -> Response:
-    return HTMLResponse("ok")
+    # The deployed commit, for the daily "Live is behind main" check (live-behind-main.yml).
+    # main is public, so the commit says nothing that isn't already there.
+    return HTMLResponse("ok", headers={"X-Daash-Version": version(), "Cache-Control": "no-store"})
 
 
 @mcp.custom_route("/health/deep", methods=["GET"])
@@ -7218,6 +7220,8 @@ def _watchdog_forever(probe: Callable[[], bool] = _probe_health, sleep: Callable
     sleep(WATCHDOG_GRACE)
     misses, reported = 0, 0.0
     while True:
+        if drain.state.draining:
+            return  # stopping on purpose: /health answers 503 now, and that isn't a freeze
         misses, frozen = watchdog_step(probe(), misses)
         if frozen:
             restart(misses, started)
@@ -7241,8 +7245,6 @@ def _watchdog_forever(probe: Callable[[], bool] = _probe_health, sleep: Callable
 
 
 def main() -> None:
-    import uvicorn
-
     logging.basicConfig(level=logging.INFO)
     for handler in logging.getLogger().handlers:
         handler.addFilter(RedactUserTokens())
@@ -7272,7 +7274,9 @@ def main() -> None:
     for sig in (signal.SIGTERM, signal.SIGINT):
         with contextlib.suppress(ValueError):  # only from the main thread
             signal.signal(sig, _after_stop)
-    uvicorn.run(
+    # uvicorn behind drain.py: on SIGTERM/SIGINT new requests get 503 while
+    # those in flight finish (up to 20 s), then held writes are flushed.
+    drain.serve(
         build_app(),
         host=os.environ.get("GARMIN_MCP_HOST", "0.0.0.0"),
         port=int(os.environ.get("PORT", "8000")),

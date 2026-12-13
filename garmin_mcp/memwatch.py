@@ -5,7 +5,7 @@ grew memory 40-60 MB every 15 minutes until the machine ran out and froze.
 It's fixed; this is so the next one can't freeze the server, and says where
 the memory goes:
 
-- an email once two heartbeats in a row are at MEMORY_WARN_MB (1,200), then
+- an email once two heartbeats in a row are at MEMORY_WARN_MB (1,000), then
   every 2 hours while it stays high;
 - an email when the slowest 5% of the last hour's tool calls took over 25 s and at
   least 5 people had a call that slow (LatencyWatch), then every 2 hours while it stays
@@ -18,8 +18,10 @@ the memory goes:
   then every 12 hours while it stays full;
 - an email when the database can't take a write for two minutes running (WriteWatch,
   Dec 4: /health said ok all through the disk-full outage);
-- at GUARD_MB (1,400) a graceful restart, before the machine runs out
-  (server_started then says memory_guard).
+- at GUARD_MB (1,150) a graceful restart, before the machine runs out
+  (server_started then says memory_guard). Dec 13: down from 1,400 (and the
+  email from 1,200) to keep the web process under a 1,200 MB ceiling; the
+  worker's own guard (700) sits beside it in the machine's 2 GB.
 """
 
 from __future__ import annotations
@@ -29,9 +31,9 @@ import time
 import tracemalloc
 from typing import Callable
 
-WARN_MB = int(os.environ.get("GARMIN_MCP_MEMORY_WARN_MB", "1200"))
+WARN_MB = int(os.environ.get("GARMIN_MCP_MEMORY_WARN_MB", "1000"))
 WARN_EVERY_S = 2 * 3600
-GUARD_MB = int(os.environ.get("GARMIN_MCP_MEMORY_GUARD_MB", "1400"))
+GUARD_MB = int(os.environ.get("GARMIN_MCP_MEMORY_GUARD_MB", "1150"))
 PROFILE_FROM_MB = int(os.environ.get("GARMIN_MCP_PROFILE_FROM_MB", "600"))
 PROFILE_EVERY_S = 30 * 60
 PROFILE_TOP = 20

@@ -379,6 +379,60 @@ for p in people:
 check("calls after the sign-in don't touch the cap", most_signing[0] == 0 and telemetry.peek("signin_waits") == 0)
 session_mod.build_client = real_build
 
+print("\ntoken refreshes during calls share the cap (Dec 13)")
+session_mod.signins = SignInCap(limit=2, wait=5)
+telemetry.take()
+refreshing = [0]
+most_refreshing = [0]
+
+
+class Inner:
+    def _refresh_session(self):
+        with lock:
+            refreshing[0] += 1
+            most_refreshing[0] = max(most_refreshing[0], refreshing[0])
+        time.sleep(0.1)
+        with lock:
+            refreshing[0] -= 1
+
+
+class RefreshingLogin:
+    """Like garminconnect: login() may refresh, and so may any request (_run_request)."""
+
+    def __init__(self, **_):
+        self.client = Inner()
+
+    def login(self, tokenstore=None):
+        self.client._refresh_session()  # the proactive refresh inside a sign-in
+
+    def profile(self):
+        self.client._refresh_session()  # the token neared expiry during a call
+        return "hello"
+
+
+session_mod.build_client = lambda **kw: RefreshingLogin(**kw)
+answers.clear()
+people = [GarminSession(tokenstore=f"blob-r{i}", owner=f"refresher-{i}") for i in range(6)]
+crowd = [threading.Thread(target=first_call, args=(p,)) for p in people]
+started = time.monotonic()
+for t in crowd:
+    t.start()
+for t in crowd:
+    t.join()
+took = time.monotonic() - started
+check("six first calls that each refresh twice all answer", answers == ["hello"] * 6, str(answers))
+check("never more than two token requests to Garmin at once", most_refreshing[0] == 2, str(most_refreshing[0]))
+check("the refresh inside a sign-in doesn't wait for a second place (no 10 s stall)", took < 3, f"{took:.2f}s")
+check("every place is given back", session_mod.signins.active() == 0, str(session_mod.signins.active()))
+c = RefreshingLogin()
+session_mod.cap_refreshes(c)
+first = c.client._refresh_session
+session_mod.cap_refreshes(c)
+check("wrapping twice wraps once", c.client._refresh_session is first)
+session_mod.cap_refreshes(object())
+check("a client without _refresh_session is left alone (no error)", True)
+session_mod.build_client = real_build
+
 print()
 if failures:
     print(f"{len(failures)} check(s) failed: {', '.join(failures)}")

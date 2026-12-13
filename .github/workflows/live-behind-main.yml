@@ -1,0 +1,67 @@
+name: Live is behind main
+
+# Deploying is a deliberate, hand-started step (deploy-hosted.yml), so a merged
+# server change can sit on main for days without reaching anyone, and a change
+# that never shipped looks exactly like one that didn't work. Once a day this
+# compares the commit the live server reports (the X-Daash-Version header on
+# /health, set from GARMIN_MCP_VERSION at deploy) with main, and goes red when
+# main has commits that change what the server runs. It opens nothing and
+# deploys nothing: a red run in the Actions tab is the whole signal.
+
+on:
+  schedule:
+    - cron: "0 7 * * *"  # 07:00 UTC, before the UK day's deploy window
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0  # the live commit can be weeks back
+
+      - name: Compare the live commit with main
+        run: |
+          url="https://mcp.garmin.daash.run/health"
+          live=""
+          for attempt in 1 2 3; do
+            live="$(curl -fsS -D - -o /dev/null --max-time 20 "$url" | tr -d '\r' \
+              | awk -F': ' 'tolower($1) == "x-daash-version" {print $2}')" && [ -n "$live" ] && break
+            sleep 10
+          done
+          main="$(git rev-parse HEAD)"
+          echo "live: ${live:-none}"
+          echo "main: $main"
+          if [ -z "$live" ] || [ "$live" = "unknown" ]; then
+            echo "FAIL: $url didn't say which commit it runs (no X-Daash-Version header)."
+            echo "The header arrives with the deploy of the 'safer restarts' change; until then this stays red."
+            exit 1
+          fi
+          if ! git cat-file -e "$live^{commit}" 2>/dev/null; then
+            echo "FAIL: live runs $live, which isn't a commit on main's history here (deployed from a branch?)."
+            exit 1
+          fi
+          # The same paths whose change makes deploy-hosted.yml run: what the server runs.
+          paths=(garmin_mcp docs/share Dockerfile litestream.yml scripts/start.sh fly.toml requirements-hosted.txt)
+          behind="$(git log --oneline "$live..$main" -- "${paths[@]}")"
+          if [ -z "$behind" ]; then
+            echo "ok: live has every server change on main."
+            exit 0
+          fi
+          count="$(printf '%s\n' "$behind" | wc -l | tr -d ' ')"
+          oldest="$(git log --reverse --format='%cI' "$live..$main" -- "${paths[@]}" | head -1)"
+          echo "FAIL: live is behind main by $count server-changing commit(s), the oldest from $oldest:"
+          printf '%s\n' "$behind" | sed 's/^/  /'
+          echo
+          echo "Deploy with Actions -> Deploy hosted server -> Run workflow (main), or ignore this if it's on purpose."
+          {
+            echo "### Live is behind main by $count server change(s)"
+            echo
+            printf '%s\n' "$behind" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1

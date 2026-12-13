@@ -319,6 +319,12 @@ class SignInCap:
     a sign-in later but never fails one, and can't hold a pool worker for
     longer than `wait`. Every wait counts as signin_waits (server_heartbeat's
     signin_waits_1m). A limit of 0 turns the cap off.
+
+    Dec 13: Garmin token refreshes during a call (garminconnect renews the
+    access token when it nears expiry, or after a 401) take a place too
+    (session.cap_refreshes), so a restart's reconnect burst can't send more
+    than `limit` token requests to Garmin at once either way. A thread that
+    already holds a place (the refresh inside a sign-in) doesn't take a second.
     """
 
     def __init__(self, limit: int = SIGNIN_CONCURRENCY, wait: float = SIGNIN_WAIT_S,
@@ -327,6 +333,7 @@ class SignInCap:
         self._clock = clock
         self._cond = threading.Condition()
         self._active = 0
+        self._mine = threading.local()
 
     def active(self) -> int:
         with self._cond:
@@ -335,7 +342,8 @@ class SignInCap:
     @contextlib.contextmanager
     def slot(self) -> Iterator[bool]:
         """Yields whether a place was had (False: waited the most, went ahead anyway)."""
-        if self.limit <= 0:
+        if self.limit <= 0 or getattr(self._mine, "depth", 0):
+            # Off, or this thread already holds a place (a refresh inside a sign-in).
             yield True
             return
         held = False
@@ -355,9 +363,11 @@ class SignInCap:
                 self._active += 1
         if not held:
             log.info("Waited %.0f s for a Garmin sign-in place; going ahead anyway", self.wait_s)
+        self._mine.depth = 1
         try:
             yield held
         finally:
+            self._mine.depth = 0
             if held:
                 with self._cond:
                     self._active -= 1

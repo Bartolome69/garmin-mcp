@@ -158,6 +158,30 @@ def _auth_error_types() -> tuple[type[BaseException], ...]:
     return (GarminConnectAuthenticationError, GarminConnectConnectionError)
 
 
+def cap_refreshes(client: Any) -> None:
+    """Token refreshes during calls take a sign-in place too (gate.SignInCap, Dec 13).
+
+    garminconnect renews an access token that is about to expire, or one Garmin
+    refused with a 401, from inside any request (Client._refresh_session).
+    After a restart many people's first calls can do that at once, beside the
+    sign-ins the cap already spaces out. Only this one client's method is
+    wrapped; a client without it (an older garminconnect, a test double) is
+    left as it is.
+    """
+    inner = getattr(client, "client", None)
+    refresh = getattr(inner, "_refresh_session", None)
+    if not callable(refresh) or getattr(refresh, "_capped", False):
+        return
+
+    def capped(*args: Any, **kwargs: Any) -> Any:
+        with signins.slot():
+            return refresh(*args, **kwargs)
+
+    capped._capped = True  # type: ignore[attr-defined]
+    with contextlib.suppress(Exception):
+        inner._refresh_session = capped
+
+
 def build_client(
     *,
     prompt_mfa: Callable[[], str],
@@ -293,6 +317,7 @@ class GarminSession:
             )
 
         client = build_client(prompt_mfa=_mfa_unavailable)
+        cap_refreshes(client)
         before = _token_mtime()
 
         try:
