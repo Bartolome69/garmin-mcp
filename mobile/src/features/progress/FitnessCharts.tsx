@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import { G, Line, Polyline, Rect } from 'react-native-svg';
 
 import { mmss } from '../../domain/format';
-import { paceSeconds, perUnit } from '../../domain/units';
+import { paceSeconds, paceUnit, perUnit, unitText } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AxisText, Bar, ChartFrame, chartTop, Dot, Gridlines, gridSteps } from '../../ui/chart';
@@ -80,6 +80,7 @@ export function EasyShareChart({ share }: { share: number }) {
 }
 
 export function QualityChart({ k }: { k: QualityKind }) {
+  useUnits();
   const paces = k.points.map((p) => p.paceSeconds);
   const hrs = k.points.map((p) => p.hr);
   const [plo, phi] = paceGrid(paces);
@@ -93,7 +94,7 @@ export function QualityChart({ k }: { k: QualityKind }) {
         const hy = (b: number) => 96 + ((hhi - b) / (hhi - hlo)) * 36;          // higher HR higher
         return (
           <>
-            <AxisText x={LEFT} y={10} anchor="start">Rep pace /km</AxisText>
+            <AxisText x={LEFT} y={10} anchor="start">{`Rep pace ${paceUnit()}`}</AxisText>
             <Gridlines ys={[py(plo), py(phi)]} x0={LEFT} x1={w} />
             <AxisText x={0} y={py(plo) + 4} anchor="start">{mmss(paceSeconds(plo))}</AxisText>
             <AxisText x={0} y={py(phi) + 4} anchor="start">{mmss(paceSeconds(phi))}</AxisText>
@@ -133,7 +134,7 @@ export function LongChart({ l }: { l: LongFitness }) {
             {l.peak ? (
               <>
                 <Bar x={cx(l.peak.from) - slot / 2} y={y(l.peak.high)} width={(l.peak.to - l.peak.from + 1) * slot} height={y(l.peak.low) - y(l.peak.high)} kind="band" />
-                <AxisText x={w} y={10} anchor="end">{`peak ${peakKmWords(l.peak)}`}</AxisText>
+                <AxisText x={w} y={10} anchor="end">{unitText(`peak ${peakKmWords(l.peak)}`)}</AxisText>
               </>
             ) : null}
             <Gridlines ys={gridSteps(max).map(yu)} x0={24} x1={w} />

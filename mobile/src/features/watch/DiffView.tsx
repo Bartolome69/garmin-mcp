@@ -9,6 +9,8 @@
 import { ScrollView, View } from 'react-native';
 import { G } from 'react-native-svg';
 
+import { distance, distanceText, unitName } from '../../domain/units';
+import { useUnits } from '../../ui/useUnits';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
@@ -52,15 +54,19 @@ function Row({ d, first }: { d: DiffDay; first: boolean }) {
 }
 
 export function loadWords(load: LoadPair[]): string {
-  return 'Kilometres a week. ' + load.map((l) => (l.changed
-    ? `${l.label}: ${l.before} before, ${l.after} after.`
-    : `${l.label}: unchanged at ${l.after}.`)).join(' ');
+  // The numbers are kilometres. A miles runner hears the same miles the bars are labelled with.
+  const miles = unitName() === 'mi';
+  const n = (v: number) => (miles ? String(distance(v)) : String(v));
+  return (miles ? 'Miles a week. ' : 'Kilometres a week. ') + load.map((l) => (l.changed
+    ? `${l.label}: ${n(l.before)} before, ${n(l.after)} after.`
+    : `${l.label}: unchanged at ${n(l.after)}.`)).join(' ');
 }
 
 const CHART_H = 130, BASE = 100, TOP = 18, BAR = 22;
 
 /** Before as a planned outline, after as a done bar, per week; the target band shaded behind (shared chart primitives). */
 function LoadChart({ load }: { load: LoadPair[] }) {
+  const miles = useUnits() === 'mi';
   const max = Math.max(...load.flatMap((l) => [l.before, l.after, l.high ?? 0]), 1) * 1.05;
   const y = (v: number) => BASE - (v / max) * (BASE - TOP);
   const band = load.find((l) => l.low != null && l.high != null) ?? null;
@@ -79,8 +85,8 @@ function LoadChart({ load }: { load: LoadPair[] }) {
                   <Bar testID={`diff-after-${i}`} kind="done" x={cx + 3} y={y(l.after)} width={BAR} height={BASE - y(l.after)} radius={3} />
                   {l.changed ? (
                     <>
-                      <AxisText x={cx - BAR / 2 - 3} y={y(l.before) - 4}>{`${l.before}`}</AxisText>
-                      <AxisText x={cx + BAR / 2 + 3} y={y(l.after) - 4} tone="text">{`${l.after} km`}</AxisText>
+                      <AxisText x={cx - BAR / 2 - 3} y={y(l.before) - 4}>{miles ? `${distance(l.before)}` : `${l.before}`}</AxisText>
+                      <AxisText x={cx + BAR / 2 + 3} y={y(l.after) - 4} tone="text">{miles ? distanceText(l.after) : `${l.after} km`}</AxisText>
                     </>
                   ) : null}
                   <AxisText x={cx} y={BASE + 16}>
@@ -119,6 +125,7 @@ export function DiffView({ p, coach, brand = true, onReview, onBack, onAsk }: {
   onAsk: () => void;
 }) {
   const { colors } = useTheme();
+  const miles = useUnits() === 'mi';
   const nothing = !p.ops.length;
   const coachNote = coach ? coachText(p.coachNote) : null;
   return (
@@ -143,7 +150,7 @@ export function DiffView({ p, coach, brand = true, onReview, onBack, onAsk }: {
 
       {p.load ? (
         <Card>
-          <SectionLabel>Kilometres</SectionLabel>
+          <SectionLabel>{miles ? 'Miles' : 'Kilometres'}</SectionLabel>
           <LoadChart load={p.load} />
           <Legend />
         </Card>
