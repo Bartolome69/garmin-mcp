@@ -2,6 +2,10 @@
 # storage you own (Cloudflare R2, Backblaze B2, AWS S3). Used only when
 # LITESTREAM_BUCKET is set (scripts/start.sh); the values come from Fly
 # secrets, never from this file. See docs/RECOVERY.md.
+# Metrics on this machine only: the server reads them each minute for
+# backup_lag_s (garmin_mcp/backupwatch.py). Never exposed outside the machine.
+addr: "127.0.0.1:9090"
+
 dbs:
   - path: ${GARMIN_MCP_DB}
     replicas:

@@ -9,24 +9,10 @@ public.
 
 ## 0. Switch continuous backup on (once)
 
-Litestream is in the image and copies every change to object storage within
-seconds, once it has a bucket. The simplest bucket is Tigris, on Fly itself:
-
-```sh
-fly storage create -a garmin-mcp-1b4387 -n daash-backup
-```
-
-That makes a private bucket and sets four secrets on the app (`BUCKET_NAME`,
-`AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`), which
-restarts the server. `scripts/start.sh` picks them up and starts the server
-under `litestream replicate`. Copy the four values into the password manager
-(`fly ssh console -a garmin-mcp-1b4387 -C 'printenv BUCKET_NAME AWS_ENDPOINT_URL_S3 AWS_ACCESS_KEY_ID'`).
-
-A bucket elsewhere (Cloudflare R2, Backblaze B2, AWS S3) works too: set
-`LITESTREAM_BUCKET`, `LITESTREAM_ENDPOINT`, `LITESTREAM_ACCESS_KEY_ID` and
-`LITESTREAM_SECRET_ACCESS_KEY` instead (RECOVERY.md).
-
-Then run the **Restore drill** workflow (step 1 below does the same by hand).
+The exact commands (Tigris or Cloudflare R2), how to confirm it's replicating,
+and the GitHub secrets for the weekly drill are in
+[RECOVERY.md](RECOVERY.md#setting-up-off-site-backup-litestream). Until it's on,
+`server_heartbeat` says `backup: "off"` and support gets an email once a day.
 
 ## 1. Prove a restore works (read-only, any time)
 
@@ -58,10 +44,16 @@ never touched.
 APP=garmin-mcp-1b4387
 fly machine list -a $APP                                  # note the machine id
 fly machine stop <machine-id> -a $APP                     # nothing takes sign-ins during the swap
-fly volumes create garmin_data -a $APP --region lhr --size 1   # empty
+fly volumes create garmin_data -a $APP --region lhr --size 3   # empty
 fly machine clone <machine-id> -a $APP --attach-volume <new-volume-id>:/data
 fly logs -a $APP                                          # "restoring snapshot", then the server starting
 ```
+
+The new volume is 3 GB like the live one: the database is about 1 GB and a
+restore needs room for it. If the log says `RESTORE FAILED (try N)`, the
+bucket can't be read; the server stays down and tries again every 30 s, and
+starts by itself once it can. Wrong keys: set the right ones with
+`fly secrets set` (RECOVERY.md).
 
 Check `https://garmin-mcp-1b4387.fly.dev/` answers and a question in Claude
 works, then `fly machine destroy <old-machine-id> -a $APP`. Keep the old
