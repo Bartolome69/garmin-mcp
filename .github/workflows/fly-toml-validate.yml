@@ -1,0 +1,65 @@
+name: Validate fly.toml
+
+# fly.toml decides how every deploy and restart goes (health check, kill timeout,
+# deploy wait), and a typo in it only shows up when `flyctl deploy` runs. This
+# checks it on every pull request and push that changes it.
+#
+# `flyctl config validate` wants a signed-in session even though it checks the
+# file locally (flyctl's validate command requires one), so it runs with the
+# repository's FLY_API_TOKEN, the deploy token scoped to this app. It reads
+# nothing and changes nothing on Fly. Without the token (a pull request from a
+# fork) only the token-free check below runs, and the log says so.
+
+on:
+  pull_request:
+    paths:
+      - "fly.toml"
+      - ".github/workflows/fly-toml-validate.yml"
+  push:
+    branches: [main]
+    paths:
+      - "fly.toml"
+      - ".github/workflows/fly-toml-validate.yml"
+  workflow_dispatch:
+
+env:
+  # fly.toml carries a placeholder app name on purpose (deploy-hosted.yml says why).
+  FLY_APP: garmin-mcp-1b4387
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Token-free: the file parses, and what restarts and deploys rely on is there.
+      - name: The settings restarts depend on
+        run: |
+          python3 - <<'PY'
+          import tomllib
+          cfg = tomllib.load(open("fly.toml", "rb"))
+          problems = []
+          if int(str(cfg.get("kill_timeout", 0)).rstrip("s") or 0) < 30:
+              problems.append("kill_timeout is under 30 s (garmin_mcp/drain.py needs 20 s + 5 s)")
+          checks = cfg.get("http_service", {}).get("checks") or []
+          if not any(c.get("path") == "/health" and c.get("method", "GET").upper() == "GET" for c in checks):
+              problems.append("no [[http_service.checks]] for GET /health")
+          if not cfg.get("deploy", {}).get("wait_timeout"):
+              problems.append("no [deploy] wait_timeout")
+          for p in problems:
+              print("FAIL:", p)
+          raise SystemExit(1 if problems else 0)
+          PY
+          echo "ok: kill_timeout, the /health check and the deploy wait are set"
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: flyctl config validate
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "FLY_API_TOKEN isn't available to this run (a fork's pull request?); skipped flyctl's own check."
+            exit 0
+          fi
+          flyctl config validate --config fly.toml --app "$FLY_APP"

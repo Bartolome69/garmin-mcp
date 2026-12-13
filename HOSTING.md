@@ -150,3 +150,50 @@ somebody starts it: Actions -> Deploy hosted server -> Run workflow, on
 `main`. That run tests again, deploys to Fly only if the tests pass, and then
 checks the live sign-in pages and the public address.
 
+
+## Deploys and restarts
+
+The hosted server is one Fly machine with one volume, and that volume holds
+the SQLite database every account lives in. That shapes what a deploy can do.
+
+**Every deploy has a gap of about 45 seconds.** A Fly volume attaches to one
+machine at a time, so the old machine has to stop and let go of the volume
+before the new one can start on it: there is no moment when both are serving.
+The gap is the stop, the new machine booting, Python importing the server and
+the health check passing. On 13 Dec the server was unreachable from 19:34:42
+to 19:35:26 UK time, 44 seconds, for exactly that. `strategy = "rolling"` in
+`fly.toml` doesn't change it, because there is only one machine to roll.
+
+**Bluegreen (zero-downtime) deploys need two things this setup doesn't have:**
+a second machine to start beside the first, and a database both machines can
+use at once. SQLite on a Fly volume is one file on one machine, so a second
+machine would need the database moved off the volume first (Postgres, or a
+replicated SQLite such as LiteFS) and the web and worker processes made safe to
+run twice. Until then, 45 seconds per deploy is the price, which is why
+deploys are hand-started and timed for quiet hours.
+
+What `fly.toml` does make safe (Dec 13):
+
+- `[[http_service.checks]]`: Fly asks `GET /health` every 15 s (5 s timeout,
+  30 s grace after start) and only routes to a machine that answers 200.
+- `[deploy] wait_timeout = "5m"`: how long a deploy waits for the new machine
+  to pass that check before it's called failed.
+- `kill_signal = "SIGTERM"`, `kill_timeout = 30`: on a stop the server drains
+  (`garmin_mcp/drain.py`). New requests, `/health` included, get `503` with
+  `Retry-After: 5`; calls already running finish, for up to 20 s; writes held
+  in memory are flushed; then uvicorn closes anything left within 5 s. Fly's
+  default 5 s kill timeout used to cut that short. The watchdog stands down
+  during a drain, since a `503` then is on purpose, not a freeze.
+- After a restart nobody has a Garmin client in memory, so everyone's first
+  call signs in again from their stored token. At most
+  `GARMIN_SIGNIN_CONCURRENCY` (4) of those sign-ins, and of the token
+  refreshes garminconnect makes during calls, go to Garmin at once
+  (`gate.SignInCap`); the rest wait their turn for up to 10 s.
+- Memory: an email at `GARMIN_MCP_MEMORY_WARN_MB` (1,000 MB) and a graceful
+  restart at `GARMIN_MCP_MEMORY_GUARD_MB` (1,150 MB), under a 1,200 MB ceiling
+  for the web process; the worker restarts itself at 700 MB.
+
+`/health` also carries the deployed commit in an `X-Daash-Version` header. The
+**Live is behind main** workflow reads it every morning and goes red in the
+Actions tab when main has server changes that aren't deployed. It never
+deploys anything.

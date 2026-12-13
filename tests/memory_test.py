@@ -182,6 +182,15 @@ check("a third person slow too: the email (Garmin is the likelier cause)", lw3.s
       and lw3.slow_people == 3)
 check("the guard is at 1,400", not w.should_restart(1399) and w.should_restart(1400))
 
+# Dec 13: the web process stays under a 1,200 MB ceiling: the email at 1,000, the restart at 1,150.
+if "GARMIN_MCP_MEMORY_WARN_MB" not in os.environ and "GARMIN_MCP_MEMORY_GUARD_MB" not in os.environ:
+    check("the defaults: the email at 1,000 MB, the guard at 1,150 MB",
+          memwatch.WARN_MB == 1000 and memwatch.GUARD_MB == 1150, f"{memwatch.WARN_MB} {memwatch.GUARD_MB}")
+    check("the server reads the same numbers", hosted.MEMORY_WARN_MB == 1000 and hosted.MEMORY_GUARD_MB == 1150)
+    d = memwatch.Watch()
+    check("a default watch restarts at 1,150, not below", not d.should_restart(1149) and d.should_restart(1150))
+    check("both under the 1,200 MB ceiling, the email first", memwatch.WARN_MB < memwatch.GUARD_MB < 1200)
+
 # Dec 13: at night a ten-minute Garmin blip tripped the alert and it came back every ~40 minutes,
 # because the p95 dipping under the line reset the 2-hour wait. An episode now ends only after
 # 30 minutes in a row under the line; the line is 25 s and it takes 5 people.

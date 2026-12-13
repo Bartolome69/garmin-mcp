@@ -201,6 +201,18 @@ hosted._start_background_threads = lambda: started.append("threads")
 hosted.refuse_wrong_key = lambda: None
 fake_uvicorn = type(sys)("uvicorn")
 fake_uvicorn.run = lambda *a, **k: started.append("serving")
+
+
+class FakeServer:  # hosted.main serves through drain.serve, a uvicorn.Server underneath (Dec 13)
+    def __init__(self, config):
+        self.config, self._captured_signals = config, []
+
+    def run(self):
+        started.append("serving")
+
+
+fake_uvicorn.Config = lambda app, **k: (app, k)
+fake_uvicorn.Server = FakeServer
 sys.modules["uvicorn"] = fake_uvicorn
 os.environ["GARMIN_MCP_WATCHDOG"] = "off"
 try:
