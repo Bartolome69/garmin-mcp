@@ -232,6 +232,176 @@ def test_you_page_web_label_uses_user_timezone() -> None:
         clock.reset(token)
 
 
+def test_sleep_clock_ignores_the_server_zone() -> None:
+    """Garmin stores a watch-local clock as a UTC epoch. Reading it in the server's zone shifts it."""
+    import os
+    import time
+
+    from garmin_mcp import formatting
+
+    ms = int(datetime(2026, 12, 8, 22, 15, tzinfo=timezone.utc).timestamp() * 1000)
+    previous = os.environ.get("TZ")
+    os.environ["TZ"] = "America/Los_Angeles"
+    time.tzset()
+    try:
+        said = formatting.local_timestamp(ms)
+        check("a watch-local sleep clock stays 22:15 when the server is in Los Angeles",
+              said == "2026-12-08T22:15:00", f"got {said!r}")
+    finally:
+        if previous is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = previous
+        time.tzset()
+
+
+def test_miles_text_converts_both_ends_of_a_range() -> None:
+    from garmin_mcp.share import miles_text
+
+    said = miles_text("Most running shoes last 500 to 800 km")
+    check("'500 to 800 km' converts both figures, and km/h is left alone",
+          said == "Most running shoes last 310.7 to 497.1 mi" and miles_text("32 km/h") == "32 km/h", said)
+
+
+def test_ride_reads_in_miles() -> None:
+    from garmin_mcp import app
+
+    summary = {"distance_km": 37.9, "avg_speed_kmh": 28, "max_speed_kmh": 45.2,
+               "elevation_gain_m": 250, "duration_seconds": 4884, "heart_rate": {"average_bpm": 140}}
+    laps = [{"distance_km": 1.0, "avg_speed_kmh": 27.7, "avg_hr": 138},
+            {"distance_km": 1.0, "avg_speed_kmh": 28.3, "avg_hr": 142}]
+    labels = [s["l"] for s in app._ride_stats(summary)]
+    check("a km ride still says km, km/h and metres",
+          "km" in labels and "km/h avg" in labels and "m climbed" in labels and "km/h max" in labels, str(labels))
+    _chart, rows, title = app._ride_chart(laps)
+    check("and its 1 km laps are still Km by km, in km/h",
+          title == "Km by km" and rows is not None and all(r["pace"].endswith("km/h") for r in rows), str((title, rows)))
+    token = app.use_app_miles(True)
+    try:
+        text = " ".join(f"{s['v']} {s['l']}" for s in app._ride_stats(summary))
+        check("a miles ride says mi, mph and feet, with the converted figures",
+              "23.5 mi" in text and "17.4 mph avg" in text and "820 ft climbed" in text and "28.1 mph max" in text
+              and "km" not in text, text)
+        _chart, rows, title = app._ride_chart(laps)
+        joined = " ".join(f"{r['km']} {r['pace']}" for r in (rows or []))
+        check("1 km laps stay laps, labelled in miles and mph",
+              title == "Lap by lap" and rows is not None and all(r["pace"].endswith("mph") for r in rows)
+              and rows[0]["km"] == "0.6" and rows[1]["km"] == "1.2" and "km" not in joined, str((title, rows)))
+    finally:
+        app.reset_app_miles(token)
+
+
+def test_phase_line_rounds_after_converting() -> None:
+    from garmin_mcp import app
+
+    phases = [{"label": "Build", "from": 1, "to": 2}]
+    bars = [{"n": 1, "starts": "2026-11-02", "planned": 48.3, "current": True},
+            {"n": 2, "starts": "2026-11-09", "planned": 50.7, "current": False}]
+    weeks = {"2026-11-02": {"sessions": [{"type": "long", "planned_km": 18}]},
+             "2026-11-09": {"sessions": [{"type": "long", "planned_km": 21.1}]}}
+    km = app._phase_lines(phases, bars, weeks)[0]["line"]
+    check("a km phase still rounds to whole kilometres",
+          km is not None and "48\u201351 km a week" in km and "long runs 18\u201321 km" in km, km)
+    token = app.use_app_miles(True)
+    try:
+        line = app._phase_lines(phases, bars, weeks)[0]["line"]
+        check("a miles phase converts first, then rounds once, and says mi",
+              line is not None and "30\u201332 mi a week" in line and "long runs 11\u201313 mi" in line and "km" not in line, line)
+        stats = app._block_stats(
+            [{"n": 1, "past": True, "current": False, "run": 48.3, "planned": 48.3, "starts": "2026-11-02"}],
+            {"2026-11-02": {"sessions": []}}, {}, datetime(2026, 11, 20).date())
+        said = next(s for s in stats if s["l"] == "Run so far")
+        check("run so far is the same whole miles, not a converted pre-rounded kilometre",
+              said["v"] == "30 mi" and "km" not in said["v"] and "km" not in said["sub"], str(said))
+    finally:
+        app.reset_app_miles(token)
+
+
+def test_easy_run_says_miles() -> None:
+    from garmin_mcp import easy_check as ec
+    from garmin_mcp import units
+
+    late = [118, 122, 124, 124, 121, 126, 123, 125, 128, 146, 148, 149, 150, 151, 152, 153]
+    laps = [{"distance": 1000.0, "movingDuration": 302.0, "averageHR": b} for b in late]
+    easy = {"n": "16 km easy", "ty": "easy", "tg": "120\u2013140 bpm"}
+    found = ec.check(easy, laps)
+    check("without miles the easy line still says from km 10",
+          found is not None and found["detail"] == "44% of it ran above 140 bpm, from km 10 on", str(found))
+    token = units.use(True)
+    try:
+        found = ec.check(easy, laps)
+        check("with miles the same run says from mile 6",
+              found is not None and found["detail"] == "44% of it ran above 140 bpm, from mile 6 on"
+              and "km" not in (found["detail"] or ""), str(found))
+        paced = {"n": "10 km easy", "ty": "easy", "tg": "5:20\u20135:50 /km"}
+        quick = [{"distance": 1000.0, "movingDuration": 290.0, "averageHR": 130} for _ in range(10)]
+        found = ec.check(paced, quick)
+        check("a pace target is per mile, both clocks converted",
+              found is not None and found["detail"] == "100% of it ran quicker than 8:35 /mi"
+              and found["against"] == "its 8:35\u20139:23 /mi target"
+              and "km" not in (found["detail"] or "") and "km" not in found["against"], str(found))
+    finally:
+        units.reset(token)
+
+
+def test_effort_line_names_the_mile() -> None:
+    from garmin_mcp.run_view import effort_verdict
+
+    whole = [{"km": i, "seconds": 300, "pace": "5:00", "hr": 130 if i < 6 else 160} for i in range(1, 9)]
+    aim = {"kind": "hr", "lo": 120, "hi": 145}
+    said = effort_verdict(whole, aim)
+    check("the effort line still says km when that is the unit", said is not None and "from km 6" in said, str(said))
+    said = effort_verdict(whole, aim, word="mile")
+    check("and mile when the splits are miles", said is not None and "from mile 6" in said and "km" not in said, str(said))
+
+
+def test_plan_image_labels() -> None:
+    from garmin_mcp import chart, units
+
+    km = chart._headlines(32, "4h", 4, 40)
+    check("a km plan image still says KILOMETRES and km",
+          km[0] == ("KILOMETRES", "32") and km[3] == ("TARGET", "40 km")
+          and chart._week_distance(12.5, "1h 2m") == "12.5 km \u00b7 1h 2m", str(km))
+    token = units.use(True)
+    try:
+        mi = chart._headlines(32, "4h", 4, 40)
+        week = chart._week_distance(12.5, "1h 2m")
+        check("a miles plan image says MILES and mi",
+              mi[0] == ("MILES", "19.9") and mi[3] == ("TARGET", "24.9 mi") and week == "7.8 mi \u00b7 1h 2m",
+              str((mi, week)))
+    finally:
+        units.reset(token)
+
+
+def test_until_names_the_split() -> None:
+    """A run past its plan says which split left the target: km, or the mile the chart shows."""
+    from garmin_mcp.run_view import on_target_until
+
+    rows = [{"km": str(i), "seconds": 300, "pace": "5:00", "hr": 140} for i in range(1, 10)]
+    aim = {"kind": "hr", "lo": 120, "hi": 150}
+    held = on_target_until(rows, aim, 8)
+    check("held to the target, the line still says the planned kilometres",
+          held == "Heart rate on target for the planned 8 km.", str(held))
+    rows[4]["hr"] = 170
+    left = on_target_until(rows, aim, 8)
+    check("leaving the target names the kilometre", left == "Heart rate on target until km 5.", str(left))
+    mile = on_target_until(rows, aim, 5, word="mile")
+    check("the same splits in miles name the mile, and say nothing of km",
+          mile == "Heart rate on target until mile 5." and mile is not None and "km" not in mile, str(mile))
+
+
+def test_shoe_life_is_in_miles() -> None:
+    from garmin_mcp import gear
+
+    check("the shoe note stays in km unless the person reads miles",
+          gear.life_note(False) == "Most running shoes last 500 to 800 km; lighter racing shoes less."
+          and gear.typical_limit(False) == "typical (650 km), none set in Garmin")
+    note, limit = gear.life_note(True), gear.typical_limit(True)
+    check("a miles shoe note converts both ends, and the typical limit is in miles",
+          note == "Most running shoes last 311 to 497 mi; lighter racing shoes less."
+          and limit == "typical (403.9 mi), none set in Garmin", f"{note} | {limit}")
+
+
 if __name__ == "__main__":
     test_synced_at_uses_user_timezone()
     test_synced_at_with_null_or_invalid()
@@ -240,7 +410,16 @@ if __name__ == "__main__":
     test_format_sync_time_with_null_or_invalid()
     test_device_rows_formats_sync_in_user_timezone()
     test_you_page_web_label_uses_user_timezone()
-    
+    test_sleep_clock_ignores_the_server_zone()
+    test_miles_text_converts_both_ends_of_a_range()
+    test_ride_reads_in_miles()
+    test_phase_line_rounds_after_converting()
+    test_easy_run_says_miles()
+    test_effort_line_names_the_mile()
+    test_plan_image_labels()
+    test_until_names_the_split()
+    test_shoe_life_is_in_miles()
+
     if failures:
         print(f"\n{len(failures)} check(s) failed")
         sys.exit(1)

@@ -75,8 +75,36 @@ function racePlan(mi) {
   };
 }
 
-async function open(browser, units, remembered, hash, planBody) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+// A ride as the server sends it: miles and mph for a miles person, kilometres and km/h otherwise.
+function RIDE(mi) {
+  return {
+    activity_id: 2222, ride: true, kicker: "MON 23 NOV · 07:12 · RIDE", name: "Morning ride", colour: "other",
+    verdict: mi ? "23.5 mi in 1:21:24, at 17.4 mph, heart rate averaging 140 and 820 ft climbed."
+      : "37.9 km in 1:21:24, at 28 km/h, heart rate averaging 140 and 250 m climbed.",
+    stats: mi
+      ? [{ v: "23.5", l: "mi" }, { v: "1:21:24", l: "time" }, { v: "17.4", l: "mph avg" }, { v: "820", l: "ft climbed" }]
+      : [{ v: "37.9", l: "km" }, { v: "1:21:24", l: "time" }, { v: "28", l: "km/h avg" }, { v: "250", l: "m climbed" }],
+    chart: { mode: "km", unit: "kmh", bar_label: "Speed", parts: [
+      { k: "km", p: 130, h: 0.6, pace: mi ? "17.2" : "27.7", hr: 138, label: mi ? "0.6" : "1" },
+      { k: "km", p: 127, h: 0.8, pace: mi ? "17.6" : "28.3", hr: 142, label: mi ? "1.2" : "2" }] },
+    chart_title: "Lap by lap",
+    splits: mi
+      ? [{ km: "0.6", pace: "17.2 mph", hr: 138 }, { km: "1.2", pace: "17.6 mph", hr: 142 }]
+      : [{ km: "1", pace: "27.7 km/h", hr: 138 }, { km: "2", pace: "28.3 km/h", hr: 142 }],
+    km: mi ? 23.5 : 37.9,
+    split_cols: mi ? ["MI", "SPEED", "HR"] : ["KM", "SPEED", "HR"],
+    effect: { head: "Not on the plan", sub: mi
+      ? "Rides don't count toward your running miles. Nothing on the plan changes."
+      : "Rides don't count toward your running km. Nothing on the plan changes." },
+    assistant: "Claude", ask: { claude: "https://claude.ai/new?q=x", chatgpt: "https://chatgpt.com/?q=x" },
+  };
+}
+
+async function open(browser, units, remembered, hash, planBody, opts = {}) {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 }, serviceWorkers: "block",
+    ...(opts.timezoneId ? { timezoneId: opts.timezoneId } : {}),
+  });
   await ctx.addInitScript((m) => {
     localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y");
     if (m) localStorage.setItem("daash-miles", m);
@@ -91,6 +119,8 @@ async function open(browser, units, remembered, hash, planBody) {
       if (key === `GET session/${TODAY}`) return r.fulfill({ json: SESSION, headers });
       if (key === "GET today") return r.fulfill({ json: TODAY_SCREEN(units === "mi"), headers });
       if (key === "GET plan") return r.fulfill({ json: planBody || WEEK_SCREEN(units === "mi"), headers });
+      if (key === "GET plan-choice/form") return r.fulfill({ json: {}, headers });
+      if (key === "GET run/2222") return r.fulfill({ json: RIDE(units === "mi"), headers });
       if (key === "GET build") {
         const buildData = {
           avg_km: 42, longest_km: 15, longest_on: "12 Nov", level: "regular", level_line: "Most weeks, for over a year",
@@ -111,7 +141,7 @@ async function open(browser, units, remembered, hash, planBody) {
     return r.fulfill({ status: 404, body: "" });
   });
   const page = await ctx.newPage();
-  await page.clock.install({ time: new Date(`${TODAY}T08:30:00Z`) });
+  await page.clock.install({ time: opts.time || new Date(`${TODAY}T08:30:00Z`) });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`http://localhost/app/#${hash || `/session/${TODAY}?from=today`}`);
@@ -305,6 +335,42 @@ function helpers(miles) {
     check("km: bar values stay as km", JSON.stringify(barValues) === JSON.stringify(["38", "42", "45", "40"]),
       `got ${JSON.stringify(barValues)}, expected ["38", "42", "45", "40"]`);
     check("km: weekly distance stays in km", /42 km/.test(weeklyDistance), weeklyDistance);
+    await p.ctx.close();
+
+    console.log("a ride, in miles: speed, climbing and the laps");
+    p = await open(browser, "mi", "", "/run/2222");
+    await p.page.click("#splits-toggle").catch(() => {});
+    let ride = await p.page.evaluate(() => document.querySelector("#screen").innerText.replace(/\s+/g, " "));
+    check("a miles ride says miles, mph and feet, and never km or km/h",
+      /23\.5 mi/.test(ride) && /17\.4 mph/.test(ride) && /820 ft climbed/.test(ride)
+      && /running miles/.test(ride) && /MI SPEED HR/.test(ride) && !/\bkm\b|km\/h/.test(ride), ride.slice(0, 400));
+    check("the speed chart's axis is in miles", /Mile 0\.6/.test(ride) && /Mile 1\.2/.test(ride), ride.slice(0, 400));
+    check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
+    await p.ctx.close();
+    p = await open(browser, "km", "", "/run/2222");
+    ride = await p.page.evaluate(() => document.querySelector("#screen").innerText.replace(/\s+/g, " "));
+    check("a km ride is unchanged: km, km/h and metres climbed",
+      /37\.9 km/.test(ride) && /28 km\/h/.test(ride) && /250 m climbed/.test(ride) && /running km/.test(ride), ride.slice(0, 400));
+    await p.ctx.close();
+
+    // 2026-11-24 07:30 UTC is 23:30 on the 23rd in Los Angeles. The UTC date is already tomorrow.
+    console.log("a Pacific evening still has today's date");
+    p = await open(browser, "mi", "", "/plan-chat", null, {
+      timezoneId: "America/Los_Angeles", time: new Date("2026-11-24T07:30:00Z"),
+    });
+    await p.page.click('[data-pc-race="5k"]');
+    await p.page.waitForSelector("#pc-date", { timeout: 4000 });
+    let min = await p.page.$eval("#pc-date", (x) => x.min);
+    check("the race date can be today in Los Angeles, not tomorrow UTC", min === "2026-11-23", min);
+    check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
+    await p.ctx.close();
+    p = await open(browser, "km", "", "/plan-chat", null, {
+      timezoneId: "Europe/London", time: new Date(`${TODAY}T12:00:00Z`),
+    });
+    await p.page.click('[data-pc-race="5k"]');
+    await p.page.waitForSelector("#pc-date", { timeout: 4000 });
+    min = await p.page.$eval("#pc-date", (x) => x.min);
+    check("a London daytime is the same day it always was", min === TODAY, min);
     await p.ctx.close();
 
     console.log("a Garmin set to km");

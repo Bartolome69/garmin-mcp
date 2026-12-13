@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from typing import Any, Mapping, Sequence
 
+from . import units
 from .share import _range as pace_range
 
 EASY_TYPES = ("easy", "recovery")
@@ -52,21 +53,36 @@ def _laps(raw: Sequence[Mapping[str, Any]]) -> list[tuple[float, float, float | 
     return out
 
 
-def _from_km(laps: list[tuple[float, float, float | None]], over: list[bool]) -> int | None:
-    """The kilometre the run went over and stayed over to the end, if it did."""
+def _mark(seconds: int) -> str:
+    """A pace clock in the person's unit. Kilometres keep the seconds as given."""
+    if units.miles():
+        seconds = round(seconds * units.KM_PER_MI)
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def _per() -> str:
+    return "/mi" if units.miles() else "/km"
+
+
+def _from_km(laps: list[tuple[float, float, float | None]], over: list[bool]) -> tuple[int | None, str]:
+    """Where the run went over and stayed over to the end: a mile, or a kilometre."""
+    word = "mile" if units.miles() else "km"
     if not over or not over[-1]:
-        return None
+        return None, word
     i = len(over)
     while i > 0 and over[i - 1]:
         i -= 1
     if i == 0:
-        return None
-    return int(sum(m for _s, m, _b in laps[:i]) / 1000) + 1
+        return None, word
+    metres = sum(m for _s, m, _b in laps[:i])
+    size = units.MILE_M if units.miles() else 1000
+    return int(metres / size) + 1, word
 
 
-def _result(verdict: str, against: str, share: float, where: str, start: int | None) -> dict[str, Any]:
+def _result(verdict: str, against: str, share: float, where: str,
+            start: int | None, word: str = "km") -> dict[str, Any]:
     pct = round(share * 100)
-    detail = f"{pct}% of it ran {where}" + (f", from km {start} on" if start else "")
+    detail = f"{pct}% of it ran {where}" + (f", from {word} {start} on" if start else "")
     return {"verdict": verdict, "against": against, "over_share_pct": pct,
             "from_km": start, "detail": detail if pct else None, "note": NOTE}
 
@@ -92,18 +108,20 @@ def check(planned: Mapping[str, Any] | None, laps: Sequence[Mapping[str, Any]] |
         over = [b > top + HR_SLACK for _s, _m, b in rows]
         share = sum(s for (s, _m, _b), o in zip(rows, over) if o) / total
         said = f"its {low}–{top} bpm target" if bpm else f"its {top} bpm cap"
+        start, word = _from_km(rows, over)
         return _result("too_hard" if share >= TOO_HARD_SHARE else "easy",
-                       said, share, f"above {top} bpm", _from_km(rows, over))
+                       said, share, f"above {top} bpm", start, word)
 
     window = pace_range(target)
     if window and rows:
         fast, slow = window
         over = [s / (m / 1000) < fast - PACE_SLACK for s, m, _b in rows]
         share = sum(s for (s, _m, _b), o in zip(rows, over) if o) / total
-        quick = f"{fast // 60}:{fast % 60:02d}"
+        quick, slow_clock = _mark(fast), _mark(slow)
+        start, word = _from_km(rows, over)
         return _result("too_hard" if share >= TOO_HARD_SHARE else "easy",
-                       f"its {quick}–{slow // 60}:{slow % 60:02d} /km target", share,
-                       f"quicker than {quick} /km", _from_km(rows, over))
+                       f"its {quick}–{slow_clock} {_per()} target", share,
+                       f"quicker than {quick} {_per()}", start, word)
 
     label = str((activity or {}).get("trainingEffectLabel") or "").upper()
     if label in HARD_LABELS:

@@ -18,7 +18,29 @@ from typing import Any
 from PIL import Image, ImageDraw, ImageFont
 
 from .formatting import duration
-from . import clock
+from . import clock, units
+
+
+def _headlines(summary_km: Any, summary_time: str, summary_runs: Any, target: float) -> list[tuple[str, str]]:
+    """The four figures along the top of the plan image, in the person's unit.
+
+    Kilometres keep the text they had: the summary's own spelling, and the
+    target with its trailing zeros dropped.
+    """
+    if units.miles():
+        shown = f"{float(summary_km) / units.KM_PER_MI:.1f}".rstrip("0").rstrip(".")
+        goal = f"{float(target) / units.KM_PER_MI:.1f}".rstrip("0").rstrip(".")
+        return [("MILES", shown), ("TIME", summary_time), ("RUNS", str(summary_runs)), ("TARGET", f"{goal} mi")]
+    return [("KILOMETRES", str(summary_km)), ("TIME", summary_time), ("RUNS", str(summary_runs)),
+            ("TARGET", f"{target:g} km")]
+
+
+def _week_distance(actual_km: Any, actual_time: str) -> str:
+    """A week's distance on the plan image. Kilometres keep the figure as given."""
+    if units.miles():
+        shown = f"{float(actual_km) / units.KM_PER_MI:.1f}".rstrip("0").rstrip(".")
+        return f"{shown} mi · {actual_time}"
+    return f"{actual_km} km · {actual_time}"
 
 W = 900
 PAD = 28
@@ -69,12 +91,7 @@ def render(model: dict[str, Any], weeks: list[dict[str, Any]], target: float) ->
 
     # Headline numbers, spaced along the top.
     x = PAD
-    for label, value in (
-        ("KILOMETRES", str(summary["km"])),
-        ("TIME", summary["time"]),
-        ("RUNS", str(summary["runs"])),
-        ("TARGET", f"{target:g} km"),
-    ):
+    for label, value in _headlines(summary["km"], summary["time"], summary["runs"], target):
         draw.text((x, PAD + 34), label, font=font(11), fill=MUTED)
         draw.text((x, PAD + 48), value, font=font(22, True), fill=INK)
         x += 168
@@ -99,7 +116,7 @@ def render(model: dict[str, Any], weeks: list[dict[str, Any]], target: float) ->
         did_something = any(d["actual_secs"] for d in week["days"])
         planned_secs = sum(d["planned_secs"] for d in week["days"])
         if did_something:
-            totals = f"{week['actual_km']} km · {week['actual_time']}"
+            totals = _week_distance(week["actual_km"], week["actual_time"])
         elif week["future"]:
             totals = "to come"
         else:

@@ -386,6 +386,9 @@ _SECS_TEXT = re.compile(rf"(?<![\w/])({_NUM}) s/km\b")
 # Figures that carry their unit once, on the second: "49 of 66 km", "20\u201332 km", "on course for 69".
 _OF_TEXT = re.compile(rf"(?<![\w/])({_NUM}) of ({_NUM}) km(?![\w/])")
 _RANGE_TEXT = re.compile(rf"(?<![\w/])({_NUM})([\u2013-])({_NUM}) km(?![\w/])")
+# "500 to 800 km" carries the unit once, on the second figure. Replacing only
+# "800 km" left the first number in kilometres ("500 to 497 mi").
+_TO_TEXT = re.compile(rf"(?<![\w/])({_NUM}) to ({_NUM}) km(?![\w/])")
 _COURSE_TEXT = re.compile(rf"(on course for )({_NUM})(?![\d.]| ?(?:km|mi)\b)")
 
 
@@ -414,6 +417,7 @@ def miles_text(text: Any) -> Any:
         text = _COURSE_TEXT.sub(lambda m: m.group(1) + _mi(m.group(2)), text)
     text = _OF_TEXT.sub(lambda m: f"{_mi(m.group(1))} of {_mi(m.group(2))} mi", text)
     text = _RANGE_TEXT.sub(lambda m: f"{_mi(m.group(1))}{m.group(2)}{_mi(m.group(3))} mi", text)
+    text = _TO_TEXT.sub(lambda m: f"{_mi(m.group(1))} to {_mi(m.group(2))} mi", text)
     text = _KM_TEXT.sub(lambda m: f"{_mi(m.group(1))} mi", text)
     text = _SECS_TEXT.sub(lambda m: f"{round(float(m.group(1)) * KM_PER_MI)} s/mi", text)
     text = _PACE_RANGE_TEXT.sub(

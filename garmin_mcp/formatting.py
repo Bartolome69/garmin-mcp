@@ -7,7 +7,7 @@ so a response stays small enough to reason about.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable, Mapping
 from . import clock
 
@@ -192,14 +192,20 @@ def first_present(data: Mapping[str, Any], *keys: str) -> Any:
 
 
 def local_timestamp(value: Any) -> str | None:
-    """Garmin mixes epoch-millis and ISO strings for the same concept."""
+    """Garmin mixes epoch-millis and ISO strings for the same concept.
+
+    Sleep's ``*TimestampLocal`` values are the watch's own clock stored as a
+    UTC epoch (the offset is already added). Read that clock back as UTC.
+    Applying the person's zone, or the server's zone, would shift it again:
+    a London server used to show a California bedtime an hour off.
+    """
     if value in (None, ""):
         return None
     if isinstance(value, (int, float)):
         try:
-            return datetime.fromtimestamp(float(value) / 1000.0).isoformat(
-                timespec="seconds"
-            )
+            return datetime.fromtimestamp(float(value) / 1000.0, tz=timezone.utc).replace(
+                tzinfo=None
+            ).isoformat(timespec="seconds")
         except (OverflowError, OSError, ValueError):
             return None
     return str(value)

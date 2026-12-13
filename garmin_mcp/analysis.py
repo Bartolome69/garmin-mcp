@@ -1028,7 +1028,7 @@ def analyse(workout: Mapping[str, Any] | None, raw_laps: Any, kind: str | None =
         verdict = effort
     short = _short(rows, total_m, total_s)
     # What is drawn, for a person on miles (Nov 30): the splits, the chart's bars and where the plan ended, by
-    # the mile. Everything above that decided something (the verdict, the targets) was worked out in km.
+    # the mile. The effort line is said again from those mile splits, so it names the same mile the chart does.
     shown_splits, shown_whole, shown_plan = split_rows, whole, (extra or {}).get("planned_km")
     if units.miles():
         columns = stream.parse_stream(recording) if recording else None
@@ -1044,7 +1044,20 @@ def analyse(workout: Mapping[str, Any] | None, raw_laps: Any, kind: str | None =
         # From the metres, not from the km tile's rounded figure (8.8 km is 5.4 mi, not 5.5).
         if stats and stats[0]["l"] == "mi":
             stats[0]["v"] = f"{total_m / units.MILE_M:.1f}"
+        # "until km 8" names a kilometre. Said again from the mile splits, it names that mile.
+        # "Ran N km longer" stays in km: the app's miles pass turns that figure, and does not turn "mi".
+        aim_for_extra = _one_target(steps, reps=False) if steps else None
+        if extra and not effort and aim_for_extra and not any(r.get("rep") for r in rows) and shown_plan:
+            from .run_view import on_target_until
+
+            until = on_target_until(shown_splits, aim_for_extra, shown_plan, word="mile")
+            if until:
+                verdict = f"Ran {extra['extra_km']:g} km longer than planned. {until}"
         rows = [_mi_row(r) for r in rows]
+        if effort:
+            shown_effort = effort_verdict(shown_whole, easy_aim, word="mile")
+            if shown_effort:
+                verdict = shown_effort
     told: dict[str, Any] = {}
     if story:
         from . import run_view
