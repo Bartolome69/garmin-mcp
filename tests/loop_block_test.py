@@ -17,7 +17,9 @@ for a lock the worker held. This checks the fix end to end:
   its entry is TOKEN_CACHE_TTL old or the cache is cleared;
 - a write that finds the database locked past the web process's wait is
   tried again and lands, with the WAL synced for credentials;
-- store calls stuck on their own threads don't delay /health/deep.
+- store calls stuck on their own threads don't delay /health/deep;
+- GET /health stays under 500 ms while a worker process reads 5 big FIT
+  files that Garmin pushed (the web process only queues them).
 
     .venv/bin/python tests/loop_block_test.py
 """
@@ -50,6 +52,8 @@ os.environ["GARMIN_MCP_BASE_URL"] = f"http://127.0.0.1:{PORT}"
 # The web process's wait for a lock (store.init_db(web=True)); shorter than the
 # 5 s default so the 503 case doesn't make the test slow.
 os.environ["GARMIN_MCP_WEB_BUSY_MS"] = "1500"
+os.environ["GARMIN_OFFICIAL_CLIENT_ID"] = "client-loop"
+os.environ["GARMIN_OFFICIAL_CLIENT_SECRET"] = "loop-secret"
 os.environ.setdefault("GARMIN_EMAIL", "test@example.com")
 os.environ.setdefault("GARMIN_PASSWORD", "hunter2")
 
@@ -424,9 +428,93 @@ async def main() -> int:
     stuck.set()
     await asyncio.gather(*blocked)
 
+    # Dec 13: at 19:11 a thread here was in fitdecode, reading a file Garmin had
+    # pushed, and every request slowed with it (threads share one lock). Now the
+    # push is only queued here, and the worker process reads the files.
+    print("reading Garmin's files in the worker")
+    await loop.run_in_executor(None, fit_files_in_worker)
+
     server.should_exit = True
     await serving
     return 0
+
+
+# The worker, as its own process: claims the queued pushes and reads each file,
+# a big one (official.fetch_file stubbed), in a child process as in production.
+WORKER_SCRIPT = r"""
+import struct, sys, time, warnings
+warnings.simplefilter("ignore")
+sys.path.insert(0, sys.argv[1])
+from garmin_mcp import jobs, official, official_fit, store, worker
+
+def fit_file(n):
+    body = bytes([0x40, 0, 0]) + struct.pack("<HB", 20, 2) + bytes([253, 4, 0x86, 3, 1, 0x02])
+    body += b"".join(b"\x00" + struct.pack("<IB", 1_000_000_000 + i, 100 + i % 80) for i in range(n))
+    body += bytes([0x41, 0, 0]) + struct.pack("<HB", 18, 1) + bytes([24, 1, 0x02]) + bytes([0x01, 25])
+    head = struct.pack("<BBHI4s", 14, 0x20, 2140, len(body), b".FIT")
+    return head + b"\0\0" + body + b"\0\0"
+
+big = fit_file(int(sys.argv[2]))
+official.fetch_file = lambda token, url: big
+official_fit.isolate()
+store.init_db(web=False)
+done = 0
+started = time.monotonic()
+while time.monotonic() - started < 120:
+    job = jobs.claim(skip={"activities_arrived"})
+    if job is None:
+        if done and not jobs.pending("official_push"):
+            break
+        time.sleep(0.1)
+        continue
+    worker.run_job(job, {})
+    done += 1
+official_fit.shutdown()
+print(done, round(time.monotonic() - started, 1))
+"""
+FIT_RECORDS = 60_000
+
+
+def fit_files_in_worker() -> None:
+    import subprocess
+
+    from garmin_mcp import official
+
+    person = store.save_user("f***@example.com", json.dumps({"di_token": "fit"}),
+                             email_hash=store.email_fingerprint("fit@example.com"))
+    store.save_official_link(person, "garmin-loop-1", {"access_token": "a", "refresh_token": "r",
+                                                         "expires_in": 86400, "refresh_token_expires_in": 86400 * 90}, [])
+    files = [{"userId": "garmin-loop-1", "summaryId": f"{n}-file", "activityId": 900 + n, "fileType": "FIT",
+              "startTimeInSeconds": 1_000_000_000 + n, "callbackURL": f"https://apis.garmin.com/wellness-api/rest/activityFile?id={n}"}
+             for n in range(5)]
+    os.environ["DAASH_WORKER"] = "separate"
+    try:
+        started = time.monotonic()
+        status, _, _ = http("POST", f"/official/push/{official.push_key()}", {"activityFiles": files})
+        took = time.monotonic() - started
+    finally:
+        os.environ.pop("DAASH_WORKER", None)
+    check("Garmin's push of 5 files is answered at once", status == 200 and took < HEALTH_BUDGET_S, f"{status} in {took * 1000:.0f} ms")
+    deadline = time.monotonic() + 5
+    from garmin_mcp import jobs
+    while time.monotonic() < deadline and jobs.pending("official_push") < 5:
+        time.sleep(0.05)
+
+    reader = subprocess.Popen([sys.executable, "-c", WORKER_SCRIPT, str(ROOT), str(FIT_RECORDS)],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=os.environ.copy())
+    health: list[float] = []
+    while reader.poll() is None:
+        started = time.monotonic()
+        status, _, _ = http("GET", "/health", timeout=5)
+        health.append(time.monotonic() - started if status == 200 else 99.0)
+        time.sleep(0.05)
+    out, err = reader.communicate()
+    kept = [x for x in store.official_summaries("garmin-loop-1", "activityFit", limit=50)]
+    check("the worker read all 5 files", reader.returncode == 0 and len(kept) == 5,
+          f"exit {reader.returncode}, {len(kept)} kept, {out.strip()} {err.strip()[-300:]}")
+    worst = max(health, default=99.0)
+    check(f"GET /health answers in under {HEALTH_BUDGET_S * 1000:.0f} ms while 5 FIT files are read",
+          len(health) > 10 and worst < HEALTH_BUDGET_S, f"{len(health)} checks over {out.strip()} (jobs, s), worst {worst * 1000:.0f} ms")
 
 
 asyncio.run(main())

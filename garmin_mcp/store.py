@@ -2138,6 +2138,25 @@ def save_official_summaries(garmin_user_id: str, kind: str, summaries: list[tupl
     return len(rows)
 
 
+def save_official_rows(rows: list[tuple[str, str, str, int | None, dict]]) -> int:
+    """save_official_summaries for rows of any account and kind, in one transaction:
+    (garmin user, kind, summary id, start time, summary) each. Encrypted before the
+    transaction starts, so the write lock is held only for the writes."""
+    if not rows:
+        return 0
+    cipher, now = _cipher(), int(time.time())
+    sealed = [(user, kind, summary_id, start, cipher.encrypt(json.dumps(data).encode()), now)
+              for user, kind, summary_id, start, data in rows]
+    with _connect() as conn:
+        conn.executemany(
+            "INSERT INTO official_summaries (garmin_user_id, kind, summary_id, start_time, data_enc, received_at) "
+            "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(garmin_user_id, kind, summary_id) DO UPDATE SET "
+            "start_time = excluded.start_time, data_enc = excluded.data_enc, received_at = excluded.received_at",
+            sealed,
+        )
+    return len(sealed)
+
+
 def official_summary_counts(garmin_user_id: str) -> dict[str, dict]:
     """How many of each kind Garmin has sent, and when the latest one starts and arrived."""
     with _connect() as conn:

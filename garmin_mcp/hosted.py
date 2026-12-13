@@ -5897,11 +5897,34 @@ async def official_callback(request: Request) -> Response:
 async def official_push(request: Request) -> Response:
     if not official.configured() or not hmac.compare_digest(request.path_params["key"], official.push_key()):
         return Response("not found", status_code=404)
-    body = await request.body()
+    body = await _body_up_to(request, official.MAX_PUSH_BYTES)
+    if body is None:
+        return Response("too large", status_code=413, media_type="text/plain")
     # Garmin wants the 200 before any processing, within 30 seconds, so the
-    # data is kept after the answer has gone.
-    return Response("ok", media_type="text/plain",
-                    background=BackgroundTask(anyio.to_thread.run_sync, official.handle_push, body))
+    # data is kept after the answer has gone. With the worker beside this
+    # process (production), the push only becomes jobs here and the worker
+    # reads it, FIT files included (Dec 13: a file decoded on a thread here
+    # slowed every request). Without one, nothing would run the jobs, so it's
+    # read on a thread as before.
+    if separate_worker():
+        later = BackgroundTask(store.store_async, official.queue_push, body)
+    else:
+        later = BackgroundTask(anyio.to_thread.run_sync, official.handle_push, body)
+    return Response("ok", media_type="text/plain", background=later)
+
+
+async def _body_up_to(request: Request, limit: int) -> bytes | None:
+    """The request's body, or None once it's past `limit` bytes (read no further)."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > limit:
+        return None
+    parts, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > limit:
+            return None
+        parts.append(chunk)
+    return b"".join(parts)
 
 
 @mcp.custom_route("/health", methods=["GET"])

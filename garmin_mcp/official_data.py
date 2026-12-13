@@ -270,7 +270,12 @@ def keep(kind: str, item: dict) -> dict | None:
 
 
 # What the last tidy() looked at and wrote, for the worker's official_tidy event.
-last_tidy = {"seen": 0, "rewritten": 0}
+last_tidy = {"seen": 0, "rewritten": 0, "batches": 0}
+# Dec 13: rewrites go in transactions of this many rows, with a pause between,
+# so the tidy never holds the database's write lock for more than about a
+# second, and the web process's writes get their turn between batches.
+TIDY_BATCH = 200
+TIDY_PAUSE_S = 0.05
 
 
 def tidy() -> int:
@@ -281,7 +286,17 @@ def tidy() -> int:
     slower as history grew and the worker ran no jobs until it finished.
     """
     dropped = store.drop_official_kinds(KEPT | OWN)
-    seen = rewritten = 0
+    seen = rewritten = batches = 0
+    batch: list[tuple[str, str, str, int | None, dict]] = []
+
+    def flush() -> None:
+        nonlocal batches
+        if batch:
+            store.save_official_rows(batch)
+            batch.clear()
+            batches += 1
+            time.sleep(TIDY_PAUSE_S)
+
     for garmin_user_id, kind, summary_id, start, data in store.all_official_summaries(("activityDetails", "dailies",
                                                                                          "sleeps", "hrv", "stressDetails")):
         seen += 1
@@ -291,9 +306,12 @@ def tidy() -> int:
         if start is None and isinstance(data.get("summary"), dict):
             found = data["summary"].get("startTimeInSeconds")
         if trimmed is not None and (trimmed != data or found is not None):
-            store.save_official_summaries(garmin_user_id, kind, [(summary_id, start if found is None else found, trimmed)])
+            batch.append((garmin_user_id, kind, summary_id, start if found is None else found, trimmed))
             rewritten += 1
-    last_tidy.update(seen=seen, rewritten=rewritten)
+            if len(batch) >= TIDY_BATCH:
+                flush()
+    flush()
+    last_tidy.update(seen=seen, rewritten=rewritten, batches=batches)
     return dropped
 
 

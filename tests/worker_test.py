@@ -192,7 +192,7 @@ check("the worker takes jobs while the tidy-up is still going", seen_while_tidyi
       and seen_while_tidying.get("dispatching") is True, str(seen_while_tidying))
 tidied = [p for e, p in sent if e == "official_tidy"]
 check("and says how long the tidy-up took, with no one's data", len(tidied) == 1 and tidied[0]["ok"] is True
-      and set(tidied[0]) <= {"ok", "dropped", "seen", "rewritten", "seconds", "$process_person_profile"}, str(tidied))
+      and set(tidied[0]) <= {"ok", "dropped", "seen", "rewritten", "batches", "seconds", "$process_person_profile"}, str(tidied))
 
 print("\nthe web process with a worker beside it")
 started: list[str] = []
