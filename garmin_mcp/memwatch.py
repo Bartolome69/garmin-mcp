@@ -7,8 +7,9 @@ the memory goes:
 
 - an email once two heartbeats in a row are at MEMORY_WARN_MB (1,200), then
   every 2 hours while it stays high;
-- an email when the slowest 5% of the last hour's tool calls took over 15 s
-  (LatencyWatch), then every 2 hours while it stays slow;
+- an email when the slowest 5% of the last hour's tool calls took over 25 s and at
+  least 5 people had a call that slow (LatencyWatch), then every 2 hours while it stays
+  slow; a brief dip doesn't start a new episode, it takes 30 quiet minutes;
 - above PROFILE_FROM_MB (600), tracemalloc on, and every 30 minutes the 20
   places that grew most since the last look, logged and sent to PostHog as
   memory_profile (file and line numbers only, nothing about anyone);
@@ -165,7 +166,7 @@ class Watch:
             (tracemalloc.Filter(False, tracemalloc.__file__), tracemalloc.Filter(False, "<frozen importlib._bootstrap>")))
 
 
-LATENCY_P95_MS = float(os.environ.get("GARMIN_MCP_LATENCY_ALERT_MS", "15000"))
+LATENCY_P95_MS = float(os.environ.get("GARMIN_MCP_LATENCY_ALERT_MS", "25000"))
 LATENCY_WINDOW_S = 3600
 LATENCY_MIN_CALLS = 30
 # Slow for Daash, not for one chat (Nov 27): the alert also needs this many
@@ -173,20 +174,33 @@ LATENCY_MIN_CALLS = 30
 # read 248 runs in 27 minutes; its own calls queued behind the two Garmin
 # requests a person may have in flight, the hour's p95 went to 16 s, and
 # the alert fired while everyone else's calls took 2-3 s.
-LATENCY_MIN_PEOPLE = int(os.environ.get("GARMIN_MCP_LATENCY_ALERT_PEOPLE", "3"))
+# Dec 13: at night (~240 calls an hour) a ten-minute Garmin blip tripped the alert, and it came
+# back every ~40 minutes: the p95 dipped under the line for a minute and the next slow call
+# started a new episode. The p95 is also capped by the Garmin call timeout (gate.CALL_TIMEOUT_S,
+# 30 s), so over the line it mostly counts timeouts. An episode ends after this long under the
+# line, and the email says how many calls hit the timeout.
+LATENCY_CLEAR_S = 1800
+LATENCY_MIN_PEOPLE = int(os.environ.get("GARMIN_MCP_LATENCY_ALERT_PEOPLE", "5"))
 
 
 class LatencyWatch:
-    """The last hour's tool call times; an alert when their p95 passes 15 s
-    and at least three people had a call that slow."""
+    """The last hour's tool call times; an alert when their p95 passes the line (25 s)
+    and at least five people had a call that slow, then every `every` seconds while
+    it stays slow. The alert's episode ends only after the p95 has been at or under
+    the line for `clear_after` (30 minutes) in a row."""
 
     def __init__(self, limit_ms: float = LATENCY_P95_MS, window: float = LATENCY_WINDOW_S,
                  min_calls: int = LATENCY_MIN_CALLS, every: float = WARN_EVERY_S,
-                 min_people: int = LATENCY_MIN_PEOPLE) -> None:
+                 min_people: int = LATENCY_MIN_PEOPLE, clear_after: float = LATENCY_CLEAR_S,
+                 timeout_ms: float = 30000.0) -> None:
         from collections import deque
         import threading
         self.limit_ms, self.window, self.min_calls, self.every = limit_ms, window, min_calls, every
-        self.min_people = min_people
+        self.min_people, self.clear_after, self.timeout_ms = min_people, clear_after, timeout_ms
+        # Since when the hour has been fine (None while it is slow), and the Garmin timeouts seen, by minute.
+        self._clear_since: float | None = None
+        self._timeouts: "deque[tuple[float, int]]" = deque(maxlen=2_000)
+        self._timeouts_total = 0
         self._calls: "deque[tuple[float, float, str | None]]" = deque(maxlen=50_000)
         self._lock = threading.Lock()
         self.warned_at: float | None = None
@@ -197,6 +211,26 @@ class LatencyWatch:
     def note(self, ms: float, now: float | None = None, who: str | None = None) -> None:
         with self._lock:
             self._calls.append((time.time() if now is None else now, ms, who))
+
+    def note_timeouts(self, total: int, now: float | None = None) -> None:
+        """The running count of Garmin call timeouts (telemetry's garmin_timeouts, which restarts
+        from zero each heartbeat): what's new since the last look goes into the hour's count."""
+        now = time.time() if now is None else now
+        new = total - self._timeouts_total if total >= self._timeouts_total else total
+        self._timeouts_total = total
+        if new > 0:
+            with self._lock:
+                self._timeouts.append((now, new))
+
+    def timeout_counts(self, now: float | None = None) -> tuple[int, int]:
+        """In the last hour: calls that took the timeout or longer, and Garmin timeouts."""
+        now = time.time() if now is None else now
+        with self._lock:
+            while self._timeouts and now - self._timeouts[0][0] > self.window:
+                self._timeouts.popleft()
+            garmin = sum(n for _, n in self._timeouts)
+            slow = sum(1 for t, ms, _ in self._calls if now - t <= self.window and ms >= self.timeout_ms)
+        return slow, garmin
 
     def p95(self, now: float | None = None) -> tuple[float | None, int]:
         now = time.time() if now is None else now
@@ -223,8 +257,14 @@ class LatencyWatch:
         p95, n = self.p95(now)
         self.slow_people, self.busiest_share = self._people() if p95 is not None else (0, 0.0)
         if p95 is None or n < self.min_calls or p95 <= self.limit_ms or self.slow_people < self.min_people:
-            self.warned_at = None
+            # Fine now; the episode only ends after a long enough run of fine readings, so one dip
+            # under the line doesn't make the next slow call a new episode.
+            if self._clear_since is None:
+                self._clear_since = now
+            if self.warned_at is not None and now - self._clear_since >= self.clear_after:
+                self.warned_at = None
             return False, p95, n
+        self._clear_since = None
         if self.warned_at is None or now - self.warned_at >= self.every:
             self.warned_at = now
             return True, p95, n
