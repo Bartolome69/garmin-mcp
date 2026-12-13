@@ -27,8 +27,9 @@ def check(name: str, ok: bool, detail: str = "") -> None:
 
 def run(env_extra: dict[str, str], stderr: list[str] | None = None, restore: str = "ok",
         exit_codes: list[int] | None = None) -> list[str]:
-    """restore: "ok"; "fail" (the bucket can't be read, nothing written); or
-    "partial" (fails after writing part of the database file)."""
+    """restore: "ok"; "fail" (the bucket can't be read, nothing written);
+    "fail2" (fails twice, then works); or "partial" (fails after writing part
+    of the database file)."""
     with tempfile.TemporaryDirectory() as tmp:
         bin_dir = Path(tmp) / "bin"
         bin_dir.mkdir()
@@ -38,12 +39,16 @@ def run(env_extra: dict[str, str], stderr: list[str] | None = None, restore: str
             body = f'#!/bin/sh\necho "{name} $*" >> "{log}"\n'
             if name == "litestream" and restore != "ok":
                 body += 'if [ "$1" = restore ]; then\n'
+                if restore == "fail2":
+                    count = Path(tmp) / "restores"
+                    body += f'  echo x >> "{count}"; [ "$(wc -l < "{count}")" -gt 2 ] && exit 0\n'
                 if restore == "partial":
                     body += '  for last; do :; done; echo half > "$last"\n'
                 body += '  echo "cannot read bucket" >&2; exit 1\nfi\n'
             stub.write_text(body)
             stub.chmod(0o755)
-        env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "LITESTREAM_CONFIG": "/cfg.yml", **env_extra}
+        env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "LITESTREAM_CONFIG": "/cfg.yml", "RESTORE_RETRY_S": "0",
+               **env_extra}
         if "GARMIN_MCP_DB" in env and env["GARMIN_MCP_DB"].startswith("TMP/"):
             env["GARMIN_MCP_DB"] = str(Path(tmp) / env["GARMIN_MCP_DB"][4:])
         done = subprocess.run(["sh", str(START)], env=env, check=exit_codes is None, timeout=20,
@@ -52,6 +57,8 @@ def run(env_extra: dict[str, str], stderr: list[str] | None = None, restore: str
             exit_codes.append(done.returncode)
         if stderr is not None:
             stderr.append(done.stderr)
+        if "GARMIN_MCP_DB" in env and stderr is not None:
+            stderr.append("db file exists" if Path(env["GARMIN_MCP_DB"]).exists() else "no db file")
         return log.read_text().splitlines() if log.exists() else []
 
 print("without backup set up")
@@ -74,15 +81,25 @@ check("then it replicates, with the server as its child",
 
 print("\nwith a bucket set, but it can't be read and the volume is empty")
 err, codes = [], []
-calls = run({"LITESTREAM_BUCKET": "daash-backup", "GARMIN_MCP_DB": "TMP/db.sqlite3"}, err, restore="fail", exit_codes=codes)
-check("the server still starts (no crash loop)", codes == [0] and calls[-1:] == ["python -m garmin_mcp.supervise"], f"{codes} {calls}")
-check("without Litestream replicating, so the empty database never becomes the newest copy",
-      not any(c.startswith("litestream replicate") for c in calls), str(calls))
-check("and the log says RESTORE FAILED loudly", "RESTORE FAILED" in err[0] and "EMPTY" in err[0], err[0])
+calls = run({"LITESTREAM_BUCKET": "daash-backup", "GARMIN_MCP_DB": "TMP/db.sqlite3", "RESTORE_MAX_TRIES": "3"},
+            err, restore="fail", exit_codes=codes)
+check("it keeps retrying the restore (3 tries here; on the server, for ever)",
+      [c.split()[1] for c in calls] == ["restore"] * 3, str(calls))
+check("and never starts the server, so no empty database is made",
+      not any(c.startswith(("python", "litestream replicate")) for c in calls) and err[1] == "no db file",
+      f"{calls} {err[1:]}")
+check("the log says RESTORE FAILED, that the server isn't running, and what recovers it",
+      err[0].count("RESTORE FAILED (try") == 3 and "NOT running" in err[0] and "by itself once the bucket answers" in err[0]
+      and "fly secrets set" in err[0], err[0][:400])
+err, codes = [], []
+calls = run({"LITESTREAM_BUCKET": "daash-backup", "GARMIN_MCP_DB": "TMP/db.sqlite3"}, err, restore="fail2", exit_codes=codes)
+check("once the bucket answers, it restores and starts under Litestream by itself",
+      codes == [0] and [c.split()[1] for c in calls] == ["restore", "restore", "restore", "replicate"]
+      and calls[-1] == "litestream replicate -config /cfg.yml -exec python -m garmin_mcp.supervise", str(calls))
 err, codes = [], []
 calls = run({"LITESTREAM_BUCKET": "daash-backup", "GARMIN_MCP_DB": "TMP/db.sqlite3"}, err, restore="partial", exit_codes=codes)
-check("a failed restore that left a file behind: refuses to start on it",
-      codes == [1] and not any(c.startswith("python") for c in calls), f"{codes} {calls}")
+check("a failed restore that left a file behind: refuses to start on it, without retrying",
+      codes == [1] and calls == [c for c in calls if c.startswith("litestream restore")] and len(calls) == 1, f"{codes} {calls}")
 check("and says why", "possibly partial" in err[0], err[0])
 
 print("\na Tigris bucket from `fly storage create`")

@@ -163,12 +163,15 @@ below.
 **The volume is lost or the database is damaged.** With Litestream set up:
 make an empty volume and swap it in (below); the server restores itself from
 the bucket as it starts. If that restore can't read the bucket (bad keys,
-storage down), the log says `RESTORE FAILED` and the server starts on an
-empty database without Litestream, so the good copy in the bucket isn't
-overwritten; `backup_lag_s` climbs and the "behind" email follows. Fix the
-secrets, stop the machine, delete the empty database, and start it again. If
-a failed restore left a file behind, the server refuses to start on it:
-move it aside and restart. Without it: swap in a volume made from the newest
+storage down), the log says `RESTORE FAILED (try N)` every 30 seconds and the
+server does **not** start, so no empty database is ever made (one would stop
+the next restore and be copied to the bucket as the newest copy). Daash is
+down meanwhile and Fly's health check fails. It recovers by itself: once the
+bucket answers, the next try restores and the server starts. If the keys are
+wrong, set the right ones with `fly secrets set -a garmin-mcp-1b4387 ...`
+(that restarts the machine, which tries again at once). If a failed restore
+left a file behind (possibly half a database), it stops instead of retrying:
+move that file aside, keep it, and restart the machine. Without it: swap in a volume made from the newest
 snapshot.
 
 **The Fly account or app is lost.** Make a new app with a `garmin_data`
