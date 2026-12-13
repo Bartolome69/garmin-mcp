@@ -13,6 +13,11 @@ from __future__ import annotations
 
 import io
 import logging
+import multiprocessing
+import threading
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
+from concurrent.futures.process import BrokenProcessPool
 from typing import Any
 
 try:  # Only the hosted server has it; a local install never reads FIT files.
@@ -26,8 +31,85 @@ log = logging.getLogger(__name__)
 MAX_FILE_BYTES = 25 * 1024 * 1024
 
 
+# Dec 13: decoding a FIT file is pure CPU, and threads share one interpreter
+# lock, so a big file read on a thread slowed every request on a 1 vCPU
+# machine. The worker reads files in one child process instead, with a time
+# limit per file: a huge or hostile file is stopped, logged, and skipped.
+PARSE_TIMEOUT_S = 20
+# A fresh child now and then, so nothing a decoder leaks lasts.
+PARSES_PER_CHILD = 200
+
+_pool: ProcessPoolExecutor | None = None
+_pool_lock = threading.Lock()
+_isolated = [False]
+
+
 def available() -> bool:
     return fitdecode is not None
+
+
+def isolate(on: bool = True) -> None:
+    """Read files in a child process from now on (the worker turns this on)."""
+    _isolated[0] = on
+
+
+def _get_pool() -> ProcessPoolExecutor:
+    global _pool
+    with _pool_lock:
+        if _pool is None:
+            # spawn, not fork: the child starts as a small interpreter that imports
+            # only this module and fitdecode (about 30 MB), not a copy of the worker.
+            _pool = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"),
+                                        max_tasks_per_child=PARSES_PER_CHILD)
+        return _pool
+
+
+def _kill_pool() -> None:
+    """Stop the child, whatever it's doing, so the next file gets a fresh one."""
+    global _pool
+    with _pool_lock:
+        pool, _pool = _pool, None
+    if pool is None:
+        return
+    for proc in list((getattr(pool, "_processes", None) or {}).values()):
+        try:
+            proc.kill()
+        except Exception:  # noqa: BLE001 - already gone
+            pass
+    pool.shutdown(wait=False, cancel_futures=True)
+
+
+def shutdown() -> None:
+    _kill_pool()
+
+
+def read(data: bytes, timeout: float | None = None, parse: Any = None) -> dict[str, Any]:
+    """summary(), in the child process when isolated, given at most `timeout` seconds.
+
+    A file that takes longer is given up on (logged, empty figures) and the child
+    is killed, so the next file starts on a fresh one. `parse` is for tests.
+    """
+    parse = parse or summary
+    if not _isolated[0]:
+        return parse(data)
+    if fitdecode is None or not data:
+        return {}
+    limit = PARSE_TIMEOUT_S if timeout is None else timeout
+    for attempt in (1, 2):
+        future = _get_pool().submit(parse, data)
+        try:
+            return future.result(timeout=limit)
+        except FutureTimeout:
+            log.warning("FIT file not read: still going after %ss, stopped (%d bytes)", limit, len(data))
+            _kill_pool()
+            return {}
+        except BrokenProcessPool:
+            # The child died (killed for memory, say): once more on a fresh one, then give up.
+            _kill_pool()
+            if attempt == 2:
+                log.warning("FIT file not read: the reader stopped (%d bytes)", len(data))
+                return {}
+    return {}
 
 
 def _number(value: Any) -> float | None:

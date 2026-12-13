@@ -92,6 +92,12 @@ async def _async(fn, *args):
     return fn(*args)
 
 
+def slow_parse(data: bytes) -> dict:
+    """A FIT read that takes 30 s, in the reader's child process (module level, so it can be sent there)."""
+    time.sleep(30)
+    return {"never": 1}
+
+
 def main() -> int:
     print("\nsigning in")
     bart = store.save_user("b***@example.com", "{}", email_hash="hash-bart")
@@ -236,6 +242,22 @@ def main() -> int:
           first_pass["rewritten"] >= 1 and official_data.last_tidy["rewritten"] == 0
           and official_data.last_tidy["seen"] == first_pass["seen"] and before == after,
           f"{first_pass} {official_data.last_tidy}")
+    # Dec 13: rewrites go 200 rows a transaction, so the tidy never holds the write lock for long.
+    untrimmed = store._cipher().encrypt(json.dumps(detail).encode())
+    with sqlite3.connect(DB) as conn:
+        conn.executemany("INSERT INTO official_summaries (garmin_user_id, kind, summary_id, start_time, data_enc, received_at) "
+                         "VALUES ('garmin-tidy', 'activityDetails', ?, NULL, ?, 0)", [(f"t-{n}", untrimmed) for n in range(450)])
+    writes: list[int] = []
+    real_rows = store.save_official_rows
+    store.save_official_rows = lambda rows: (writes.append(len(rows)), real_rows(rows))[1]
+    try:
+        official_data.tidy()
+    finally:
+        store.save_official_rows = real_rows
+    check("a tidy writes in batches of 200 rows", writes == [200, 200, 50] and official_data.last_tidy["batches"] == 3,
+          f"{writes} {official_data.last_tidy}")
+    with sqlite3.connect(DB) as conn:
+        conn.execute("DELETE FROM official_summaries WHERE garmin_user_id = 'garmin-tidy'")
 
     print("\nthe figures in the activity file, and the richer day and night")
     import struct
@@ -800,6 +822,72 @@ def main() -> int:
     answer = client.post(f"/official/push/{official.push_key()}", content=json.dumps({"dailies": [day]}).encode())
     check("the right key gets a 200 and the data is kept",
           answer.status_code == 200 and len(store.official_summaries("garmin-user-1", "dailies")) == 1)
+
+    # Dec 13: with the worker beside it, the web process only queues what Garmin pushed;
+    # the worker reads the FIT files, in a child process with a time limit per file.
+    print("\npushes go to the worker")
+    from garmin_mcp import jobs, worker
+    os.environ["DAASH_WORKER"] = "separate"
+    try:
+        jobs_before = jobs.pending("official_push")
+        files = [{"userId": "garmin-user-1", "summaryId": f"{n}-file", "activityId": 500 + n, "fileType": "FIT",
+                  "startTimeInSeconds": run_start + n, "callbackURL": f"https://apis.garmin.com/wellness-api/rest/activityFile?id={n}"}
+                 for n in range(3)]
+        started = time.perf_counter()
+        answer = client.post(f"/official/push/{official.push_key()}", content=json.dumps({"activityFiles": files}).encode())
+        took = time.perf_counter() - started
+        check("a push of 3 activity files gets its 200 in under 100 ms", answer.status_code == 200 and took < 0.1,
+              f"{answer.status_code} in {took * 1000:.0f} ms")
+        check("and becomes 3 jobs", jobs.pending("official_push") - jobs_before == 3, str(jobs.pending("official_push")))
+        raw = [r[0] for r in sqlite3.connect(DB).execute("SELECT payload FROM jobs WHERE type = 'official_push'")]
+        check("whose payloads are encrypted", raw and all("garmin-user-1" not in (p or "") for p in raw))
+        check("nothing was read in the web process", not any(x.get("activityId", 0) >= 500 for x in store.official_summaries("garmin-user-1", "activityFit", limit=50)))
+
+        official_fit.isolate()
+        real_fetch = official.fetch_file
+        official.fetch_file = lambda token, url: fit_bytes
+        try:
+            statuses = []
+            while (job := jobs.claim(skip={"activities_arrived"})) is not None:
+                statuses.append(worker.run_job(job, {}))
+        finally:
+            official.fetch_file = real_fetch
+        saved = [x for x in store.official_summaries("garmin-user-1", "activityFit", limit=50) if x.get("activityId", 0) >= 500]
+        check("the worker then saves 3 activityFit summaries", statuses == ["done"] * 3 and len(saved) == 3
+              and all(x.get("aerobicTrainingEffect") == 2.5 for x in saved), f"{statuses}, {len(saved)} saved")
+        left = [r[0] for r in sqlite3.connect(DB).execute("SELECT payload FROM jobs WHERE type = 'official_push'")]
+        check("and forgets the jobs' payloads", left and all(p is None for p in left), str(left))
+        beat = worker.heartbeat_once()
+        check("the worker heartbeat counts push jobs, numbers only",
+              beat.get("push_jobs_queued") == 0 and isinstance(beat.get("push_job_seconds"), float)
+              and beat["push_job_seconds"] > 0, str({k: beat.get(k) for k in ("push_jobs_queued", "push_job_seconds")}))
+
+        big = b'{"dailies": [' + b'"x",' * (6 * 1024 * 1024 // 4) + b'"x"]}'
+        queued = jobs.pending("official_push")
+        answer = client.post(f"/official/push/{official.push_key()}", content=big)
+        check("a 6 MB push gets 413 and queues nothing", answer.status_code == 413 and jobs.pending("official_push") == queued,
+              str(answer.status_code))
+        chunks = iter([b'{"dailies": [', b'"x",' * (6 * 1024 * 1024 // 4), b'"x"]}'])
+        answer = client.post(f"/official/push/{official.push_key()}", content=chunks)
+        check("and so does one sent without a length", answer.status_code == 413, str(answer.status_code))
+
+        import logging
+        logged: list[str] = []
+        catcher = logging.Handler()
+        catcher.emit = lambda record: logged.append(record.getMessage())
+        logging.getLogger("garmin_mcp.official_fit").addHandler(catcher)
+        started = time.monotonic()
+        stuck = official_fit.read(fit_bytes, parse=slow_parse)
+        took = time.monotonic() - started
+        logging.getLogger("garmin_mcp.official_fit").removeHandler(catcher)
+        check("a FIT read that would take 30 s is stopped at 20 s", stuck == {} and 19 < took < 25, f"{took:.1f} s")
+        check("and logged", any("after 20s, stopped" in m for m in logged), str(logged))
+        check("and the next file is still read, on a fresh child",
+              official_fit.read(fit_bytes).get("aerobicTrainingEffect") == 2.5)
+    finally:
+        os.environ.pop("DAASH_WORKER", None)
+        official_fit.isolate(False)
+        official_fit.shutdown()
     started = client.get("/official/start?t=" + urllib.parse.quote(sealed), follow_redirects=False)
     check("a good link sends the person straight to Garmin's sign-in",
           started.status_code == 302 and started.headers["location"].startswith(official.AUTHORIZE_URL))
