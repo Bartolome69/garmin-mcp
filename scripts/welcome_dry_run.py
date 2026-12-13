@@ -39,7 +39,7 @@ def main() -> int:
     due = hosted.welcome_due(now)
     why = {e.key: e.why for e in welcome.SERIES}
     for key, person, _token, connected in sorted(due, key=lambda d: (welcome.KEYS.index(d[0]), d[3])):
-        print(f"{key:8} {person[:8]}  connected {(now - connected) / 3600:6.1f} h ago  ({why[key]})")
+        print(f"{key:10} {person[:8]}  connected {(now - connected) / 3600:6.1f} h ago  ({why[key]})")
     tally = Counter(key for key, *_ in due)
     print("\n" + (", ".join(f"{tally[k]} {k}" for k in welcome.KEYS if tally[k]) or "nothing is due")
           + f"  (since {int(store.welcome_since())}; the flag is {'on' if hosted.welcome_enabled() else 'off'})")

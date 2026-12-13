@@ -3485,9 +3485,17 @@ async def sign_in_handoff(request: Request) -> Response:
         # The app was signed in already: the link is spent, nothing changes.
         _track("app_magic_link_opened", {"result": "already_signed_in", **came}, subject)
         return _json({"ok": True})
+    method = "magic_link" if source in EMAIL_SOURCES else method  # BAR-69: the welcome series' links too
     _track("app_magic_link_opened", {"result": result, **came}, subject if result != "invalid" else None)
     if result != "success":
         _track("app_sign_in_failed", {"method": method, "reason": result})
+        if source == "welcome_email":
+            # BAR-69: a spent or expired welcome link offers to email a fresh one, never a dead end.
+            # "invalid" (unknown, or long gone) falls back to signing in by email code or Garmin.
+            said = {"expired": "That link has expired: links in our emails work for 24 hours.",
+                    "used": "That link has already been used: each one works once."}.get(
+                result, "That link doesn't work any more.")
+            return _json({"error": said, "result": result, "fresh": result in ("used", "expired")}, 401)
         if source == "weekly_email":
             # Email links are often opened hours later, after the code has gone.
             said = ("That link from your email has expired: it signs you in until midnight (UK time) on the day it's sent."
@@ -3499,6 +3507,37 @@ async def sign_in_handoff(request: Request) -> Response:
         return _json({"error": said, "result": result}, 401)
     _track("app_signed_in", {"method": method, **came}, subject)
     return _json(_tokens(subject))
+
+
+# Links from an email, as opposed to a chat's card (BAR-69 adds the welcome series).
+EMAIL_SOURCES = ("weekly_email", "welcome_email")
+
+
+@mcp.custom_route(SIGN_IN_PREFIX + "fresh", methods=["POST"])
+async def sign_in_fresh(request: Request) -> Response:
+    """Email a fresh sign-in link in place of a spent or expired welcome link (BAR-69).
+
+    The fresh link goes to the address the account is under, never to anyone typed here, so this
+    signs nobody in; paced per address so it can't be a way to flood someone's inbox. The store
+    and Resend run off the event loop.
+    """
+    from . import analytics, hosted
+
+    if hosted._too_many_attempts(hosted._client_address(request)):
+        return _json({"error": "Too many tries from here. Wait a few minutes."}, 429)
+    try:
+        asked = await request.json() or {}
+    except ValueError:
+        asked = {}
+    code = str(asked.get("code") or "")
+    result = await asyncio.to_thread(hosted.send_fresh_link, code) if re.fullmatch(r"[\w-]{16,64}", code) else "unknown"
+    if result == "sent":
+        analytics.capture("welcome_fresh_link_sent", None, {"$process_person_profile": False})
+        return _json({"ok": True, "said": "Done. A fresh link is on its way to your email. It works for 24 hours."})
+    said = {"limited": "A fresh link has already been sent for this one. Check your email, or sign in below.",
+            "failed": "That didn't send. Try again in a minute, or sign in below."}.get(
+        result, "We couldn't find who that link was for. Sign in below instead.")
+    return _json({"error": said, "result": result}, 400)
 
 
 @mcp.custom_route(API_PREFIX + "you/pair", methods=["POST"])

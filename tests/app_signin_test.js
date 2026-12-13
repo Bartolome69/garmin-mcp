@@ -211,6 +211,54 @@ async function layout(page) {
     check("the page threw nothing", errors.length === 0, errors.join("; "));
     if (SHOT) await page.screenshot({ path: path.join(SHOT, "signin-after-empty-plan.png"), fullPage: true });
     await ctx.close();
+
+    console.log("a welcome email's link that was used offers a fresh one (BAR-69)");
+    {
+      const fctx = await browser.newContext({
+        viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: "dark", serviceWorkers: "block",
+      });
+      const asked = [];
+      await fctx.route("**/*", async (r) => {
+        const u = new URL(r.request().url());
+        if (u.hostname !== "localhost") return r.fulfill({ status: 200, body: "" });
+        if (u.pathname === "/app/api/sign-in/handoff") {
+          asked.push(["handoff", JSON.parse(r.request().postData() || "{}")]);
+          return r.fulfill({ status: 401, json: { error: "That link has already been used: each one works once.", result: "used", fresh: true } });
+        }
+        if (u.pathname === "/app/api/sign-in/fresh") {
+          asked.push(["fresh", JSON.parse(r.request().postData() || "{}")]);
+          return r.fulfill({ json: { ok: true, said: "Done. A fresh link is on its way to your email. It works for 24 hours." } });
+        }
+        if (u.pathname.startsWith("/app/api/")) return r.fulfill({ json: { ok: true } });
+        const fp = path.join(DIR, u.pathname.replace(/^\/app\/?/, "") || "index.html");
+        if (fs.existsSync(fp) && fs.statSync(fp).isFile()) {
+          return r.fulfill({ body: fs.readFileSync(fp), contentType: TYPES[path.extname(fp)] || "application/octet-stream" });
+        }
+        return r.fulfill({ status: 404, body: "" });
+      });
+      const fpage = await fctx.newPage();
+      const ferrors = [];
+      fpage.on("pageerror", (e) => ferrors.push(e.message));
+      const code = "a".repeat(32);
+      await fpage.goto(`http://localhost/app/#/today?login=${code}&source=welcome_email&link=open`, { waitUntil: "load" });
+      await fpage.waitForSelector("#fresh", { timeout: 5000 });
+      const shown = await fpage.locator(".signin").innerText();
+      check("it says the link was used and offers to email a fresh one, with another way to sign in",
+        /already been used/.test(shown) && /Email me a fresh link/.test(shown) && /Sign in another way/.test(shown), shown);
+      check("the code is gone from the address bar", !fpage.url().includes(code), fpage.url());
+      if (SHOT) await fpage.screenshot({ path: path.join(SHOT, "fresh-link-offer.png"), fullPage: true });
+      await fpage.click("#fresh");
+      await fpage.waitForSelector("text=Check your email", { timeout: 5000 });
+      const done = await fpage.locator(".signin").innerText();
+      check("one tap asks for a fresh link with the old code, and says it is on its way",
+        asked.some(([k, b]) => k === "fresh" && b.code === code) && /on its way to your email/.test(done), JSON.stringify(asked));
+      if (SHOT) await fpage.screenshot({ path: path.join(SHOT, "fresh-link-sent.png"), fullPage: true });
+      await fpage.click("#other");
+      await fpage.waitForSelector("#garmin", { timeout: 5000 });
+      check("Sign in another way opens the usual sign-in", true);
+      check("the page threw nothing", ferrors.length === 0, ferrors.join("; "));
+      await fctx.close();
+    }
   } finally {
     await browser.close();
   }

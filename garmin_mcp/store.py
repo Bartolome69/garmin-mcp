@@ -121,6 +121,8 @@ MIGRATIONS = (
 # goes at most once however often the job runs; `user_id` is the email fingerprint, or the token
 # without one (as watch_sends keys people). plans_made notes the first time a plan was put on
 # someone's watch through create_plan, for the day-7 email's "no plan yet".
+# Dec 13 (BAR-69): fresh_links notes each fresh sign-in link emailed from a spent or expired
+# one, by the old link's hash: one fresh link per old link, and a few a day per person.
 WELCOME_SCHEMA = """
 CREATE TABLE IF NOT EXISTS welcome_emails (
     user_id    TEXT NOT NULL,
@@ -132,6 +134,12 @@ CREATE TABLE IF NOT EXISTS plans_made (
     person    TEXT PRIMARY KEY,
     first_at  INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS fresh_links (
+    code_hash  TEXT PRIMARY KEY,
+    subject    TEXT NOT NULL,
+    sent_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS fresh_links_subject ON fresh_links (subject, sent_at);
 """
 
 # What people tell us from the app (Dec 5): the Send feedback form (type, text, whether we may
@@ -1715,7 +1723,9 @@ def load_oauth_token(token: str, kind: str) -> dict | None:
 # the app's own sign-in, with the screen it was opening kept.
 HANDOFF_LIFETIME = 15 * 60
 # How long a used or expired code is remembered, to say which it was.
-HANDOFF_KEPT = 24 * 3600
+# Dec 13 (BAR-69): kept two weeks past expiry, not one day, so a welcome email's link opened
+# days late still knows whose it was and can offer a fresh one instead of "invalid".
+HANDOFF_KEPT = 14 * 86400
 
 
 def new_handoff(subject: str, lifetime: int = HANDOFF_LIFETIME) -> str:
@@ -1780,6 +1790,43 @@ def redeem_handoff(code: str) -> tuple[str | None, str]:
         spent = conn.execute("UPDATE app_handoffs SET used_at = ? WHERE code_hash = ? AND used_at IS NULL",
                              (now, token_hash(code))).rowcount
     return (subject, "success") if spent == 1 else (subject, "used")
+
+
+def peek_handoff(code: str) -> tuple[str | None, str]:
+    """What redeem_handoff would say, without spending it: for offering a fresh link."""
+    if not code:
+        return None, "invalid"
+    with _connect() as conn:
+        row = conn.execute("SELECT subject, expires_at, used_at FROM app_handoffs WHERE code_hash = ?",
+                           (token_hash(code),)).fetchone()
+    if not row:
+        return None, "invalid"
+    subject, expires_at, used_at = row
+    if used_at:
+        return subject, "used"
+    return subject, ("expired" if expires_at < int(time.time()) else "unused")
+
+
+FRESH_LINKS_PER_DAY = 3
+
+
+def claim_fresh_link(code: str, subject: str, now: int | None = None, per_day: int = FRESH_LINKS_PER_DAY) -> bool:
+    """True when a fresh link may go for this spent or expired one: once per old link, and at most
+    `per_day` a day per person, so a stale link can't be used to fill someone's inbox."""
+    now = int(now or time.time())
+    with _connect() as conn:
+        today = conn.execute("SELECT COUNT(*) FROM fresh_links WHERE subject = ? AND sent_at > ?",
+                             (subject, now - 86400)).fetchone()[0]
+        if today >= per_day:
+            return False
+        return conn.execute("INSERT OR IGNORE INTO fresh_links (code_hash, subject, sent_at) VALUES (?, ?, ?)",
+                            (token_hash(code), subject, now)).rowcount > 0
+
+
+def release_fresh_link(code: str) -> None:
+    """Give a claim back when the email didn't go, so a second tap can try again."""
+    with _connect() as conn:
+        conn.execute("DELETE FROM fresh_links WHERE code_hash = ?", (token_hash(code),))
 
 
 def clients_for(subject: str) -> list[str]:
@@ -2659,6 +2706,7 @@ def forget_usage(user_token: str, email_hash: str | None) -> None:
         conn.execute("DELETE FROM weekly_skips WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM heard_from WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM welcome_emails WHERE user_id IN (?, ?)", (user_token, email_hash or user_token))
+        conn.execute("DELETE FROM fresh_links WHERE subject = ?", (user_token,))
         conn.execute("DELETE FROM plans_made WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM support_prompts WHERE person IN (?, ?)", (user_token, email_hash or user_token))
 
@@ -2728,17 +2776,29 @@ def latest_usage_week(person: str) -> str | None:
     return row[0] if row and row[0] else None
 
 
+# Dec 13 (BAR-69): the second series starts its own clock, so nobody part-way through the
+# Dec 3 series is given the new one on top.
+WELCOME_SINCE = "welcome_v2_since"
+
+
 def welcome_since() -> int:
-    """When the welcome series first existed here: nobody who connected before is written to.
+    """When this welcome series first existed here: nobody who connected before is written to.
     Set once, the first time this is read after the feature ships."""
-    seen = get_setting("welcome_since")
+    seen = get_setting(WELCOME_SINCE)
     if seen.isdigit():
         return int(seen)
     now = int(time.time())
     with _connect() as conn:
-        conn.execute("INSERT OR IGNORE INTO settings (name, value) VALUES ('welcome_since', ?)", (str(now).encode(),))
-    seen = get_setting("welcome_since")
+        conn.execute("INSERT OR IGNORE INTO settings (name, value) VALUES (?, ?)", (WELCOME_SINCE, str(now).encode()))
+    seen = get_setting(WELCOME_SINCE)
     return int(seen) if seen.isdigit() else now
+
+
+def welcome_last_sent(person: str) -> int | None:
+    """When this person was last sent an email of the welcome series, or None."""
+    with _connect() as conn:
+        row = conn.execute("SELECT MAX(sent_at) FROM welcome_emails WHERE user_id = ?", (person,)).fetchone()
+    return int(row[0]) if row and row[0] is not None else None
 
 
 def welcome_candidates(key: str, oldest: float, newest: float, limit: int = 200) -> list[tuple[str, str, int, int | None]]:

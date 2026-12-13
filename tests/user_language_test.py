@@ -116,18 +116,21 @@ check("a run named in Korean is still read as a long run, a tempo or intervals",
       and native._run_type({"activityName": "Morning run"}) == "easy")
 
 print("\nthe welcome emails")
+LINK = "https://u.example/app/#/today?login=abc"
 for key in welcome.KEYS:
-    en = welcome.compose(key, "Claude", "https://u.example/x")
-    ko = welcome.compose(key, "Claude", "https://u.example/x", lang="ko")
-    check(f"{key}: English is unchanged and has no Korean", not any(HANGUL(p) for p in en) and en == welcome.compose(key, "Claude", "https://u.example/x", lang="en"))
-    check(f"{key}: Korean subject, text and html, with the link, the unsubscribe and the not-Garmin line",
-          HANGUL(ko[0]) and HANGUL(ko[1]) and HANGUL(ko[2]) and "https://u.example/x" in ko[1] and "https://u.example/x" in ko[2]
-          and "Garmin이 만들거나 보증한" in ko[1] and 'lang="ko"' in ko[2])
-    check(f"{key}: no password route is mentioned", "password" not in ko[1].lower() and "비밀번호" not in ko[1])
-ko_welcome = welcome.compose("welcome", "ChatGPT", "https://u.example/x", lang="ko")[1]
-check("it names the app they connected, and the prompt is in Korean",
-      "ChatGPT에" in ko_welcome and welcome.KO_PROMPT in ko_welcome)
-check("with no app known it says 'the AI app you connected'", "연결해 둔 AI 앱에" in welcome.compose("welcome", None, "https://u.example/x", lang="ko")[1])
+    for app in ("Claude", None):
+        link = LINK if welcome.needs_link(key, app) else None
+        en = welcome.compose(key, app, "https://u.example/x", link)
+        ko = welcome.compose(key, app, "https://u.example/x", link, lang="ko")
+        check(f"{key}/{app}: English has no Korean, and lang='en' is the default",
+              not any(HANGUL(p) for p in en) and en == welcome.compose(key, app, "https://u.example/x", link, lang="en"))
+        check(f"{key}/{app}: Korean subject, text and html, with the unsubscribe and the not-Garmin line",
+              HANGUL(ko[0]) and HANGUL(ko[1]) and HANGUL(ko[2]) and "https://u.example/x" in ko[1] and "https://u.example/x" in ko[2]
+              and "Garmin이 만들거나 보증한" in ko[1] and 'lang="ko"' in ko[2] and (link is None or link in ko[1]))
+        check(f"{key}/{app}: no password route is mentioned", "password" not in ko[1].lower() and "비밀번호" not in ko[1])
+ko_watch = welcome.compose("d1_watch", "ChatGPT", "https://u.example/x", lang="ko")[1]
+check("day 1 names the app they connected, and the prompt is in Korean", "ChatGPT에" in ko_watch and welcome.KO_PROMPT in ko_watch)
+check("day 3's prompts are Korean", all(p in welcome.compose("d3_prompts", "Claude", "u", lang="ko")[1] for p in welcome.KO_PROMPTS))
 
 print("\nthe Coach")
 check("English has no language line", chat_pilot.language_line("en") == "" and chat_pilot.language_line("xx") == "")

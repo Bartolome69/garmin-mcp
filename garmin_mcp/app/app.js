@@ -3333,7 +3333,12 @@ async function showYou() {
 async function signInPost(path, body) {
   const res = await fetch(API + "sign-in/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const out = await res.json().catch(() => ({ error: "Daash didn't answer. Try again in a moment." }));
-  if (!res.ok || out.error) throw new Error(out.error || "Something went wrong.");
+  if (!res.ok || out.error) {
+    const err = new Error(out.error || "Something went wrong.");
+    // A spent or expired welcome link (BAR-69) can be swapped for a fresh one by email.
+    err.fresh = out.fresh === true;
+    throw err;
+  }
   return out;
 }
 
@@ -3867,7 +3872,7 @@ function postSignIn(name, visit, method) {
   }).catch(() => {});
 }
 
-function signInView(message, step = "start", email = "") {
+function signInView(message, step = "start", email = "", spent = "") {
   signInSeen = true;
   $("tabs").hidden = true;
   $("topbar").hidden = true;
@@ -3893,6 +3898,26 @@ function signInView(message, step = "start", email = "") {
         if (!/^#\/\w/.test(location.hash)) history.replaceState(null, "", "/app/#/today");
         route();
       } catch (err) { signInView(err.message, "pair"); }
+    };
+    $("other").onclick = () => signInView(null, "start");
+    return;
+  }
+  if (step === "fresh") {
+    // BAR-69: a welcome email's link that was used or has expired. One tap emails a fresh one to the
+    // address the account is under; signing in another way is right there too. No dead end.
+    $("screen").innerHTML = `<div class="signin">${head}<h1 class="headline">Get a fresh link</h1>${note}
+      <p class="why">We'll email a new link to the address your Daash account is under. It works once, for 24 hours.</p>
+      <div class="stack"><button class="pill red tall" id="fresh">Email me a fresh link</button></div>
+      <div class="pills"><button class="pill" id="other">Sign in another way</button></div>${foot}</div>`;
+    $("fresh").onclick = async () => {
+      $("fresh").disabled = true;
+      try {
+        const out = await signInPost("fresh", { code: spent });
+        $("screen").innerHTML = `<div class="signin">${head}<h1 class="headline">Check your email</h1>
+          <div class="card pad meta" role="status">${esc(out.said)}</div>
+          <div class="pills"><button class="pill" id="other">Sign in another way</button></div>${foot}</div>`;
+        $("other").onclick = () => signInView(null, "start");
+      } catch (err) { signInView(err.message, "start"); }
     };
     $("other").onclick = () => signInView(null, "start");
     return;
@@ -4001,6 +4026,7 @@ async function handOff() {
     token.save(await signInPost("handoff", { code: m[1], source, link }));
     return null;
   } catch (err) {
+    if (err.fresh) return { message: err.message, fresh: m[1] };
     return `${err.message} Sign in once here and the app remembers you, then it opens where the link was going.`;
   }
 }
@@ -5649,6 +5675,7 @@ async function route(stay) {
     history.replaceState(null, "", "/app/#/today");
   }
   const handed = await handOff();
+  if (handed && handed.fresh) return signInView(handed.message, "fresh", "", handed.fresh);
   if (handed) return signInView(handed);
   if (!token.access) return signInView();
   pwaOpen();
