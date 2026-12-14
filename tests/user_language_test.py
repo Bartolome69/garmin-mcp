@@ -131,6 +131,15 @@ for key in welcome.KEYS:
 ko_watch = welcome.compose("d1_watch", "ChatGPT", "https://u.example/x", lang="ko")[1]
 check("day 1 names the app they connected, and the prompts are in Korean",
       "ChatGPT에" in ko_watch and all(p in ko_watch for p in welcome.KO_WATCH_PROMPTS))
+for key in welcome.KEYS:
+    for app in ("Claude", None):
+        subject, pre, _lines, label = welcome._lines(key, app, True)
+        page = welcome.compose(key, app, "https://u.example/x", LINK, lang="ko")[2]
+        check(f"{key}/{app}: Korean button says Daash 앱, Korean preheader hidden in the HTML",
+              "Daash 앱" in label and HANGUL(pre) and f">{label}</a>" in page and 'display:none' in page and pre in page)
+check("day 3's Korean subject names their AI app, or Claude나 ChatGPT", welcome.compose("d3_prompts", "Gemini", "u", LINK, lang="ko")[0]
+      == "Gemini에게 물어볼 세 가지" and welcome.compose("d3_prompts", None, "u", LINK, lang="ko")[0] == "Claude나 ChatGPT에게 물어볼 세 가지")
+check("the Korean fresh-link email opens the Daash 앱", "Daash 앱 열기" in welcome.fresh_link_email(LINK, lang="ko")[2])
 check("day 3's prompts are Korean", all(p in welcome.compose("d3_prompts", "Claude", "u", lang="ko")[1] for p in welcome.KO_PROMPTS))
 
 print("\nthe Coach")

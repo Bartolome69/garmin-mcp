@@ -9,6 +9,7 @@ Run: .venv/bin/python tests/welcome_test.py
 from __future__ import annotations
 
 import asyncio
+import html
 import importlib
 import io
 import json
@@ -117,7 +118,7 @@ def keyed(key: str) -> dict:
 
 
 # ------------------------------------------------------------------------------------------- the schedule
-print("\n== 1. day 0: on sign-up, welcome and an Open Daash button, nothing else")
+print("\n== 1. day 0: on sign-up, a note from Bart and a button into the Daash app")
 reset()
 just = person(1 * MIN)
 hours = person(20 * HOUR)
@@ -128,12 +129,13 @@ check("goes to someone who signed up 20 hours ago (the job was down)", got(hours
 check("not once its day has gone", got(gone) == [], got(gone))
 d0 = keyed("d0_open")
 check("subject and one button that signs them in", d0["subject"] == "Welcome to Daash"
-      and "Open Daash: http://127.0.0.1:8999/app/#/today?login=" in d0["text"] and ">Open Daash</a>" in d0["html"], d0["text"])
+      and "Open the Daash app: http://127.0.0.1:8999/app/#/today?login=" in d0["text"] and ">Open the Daash app</a>" in d0["html"], d0["text"])
 check("no prompt to paste, no second link",
       "    " not in d0["text"].split("—")[0] and d0["text"].split("—")[0].count("http") == 1, d0["text"])
 check("its link says where it came from, with no digits", "source=welcome_email&link=open" in d0["text"])
 check("a personal note from Bart: thanks for joining, and reply with feedback",
-      "I'm Bart, and I built Daash. Thanks for joining." in d0["text"] and "just reply to this email" in d0["text"], d0["text"])
+      "I'm Bart. I built Daash on my own, so thanks for joining" in d0["text"] and "Just reply to this email" in d0["text"]
+      and "home screen" in d0["text"], d0["text"])
 
 print("\n== 2. day 1: a first workout on the watch, skipped if they have sent one")
 reset()
@@ -148,7 +150,10 @@ check("someone 23 hours in still gets day 0, not day 1", got(early) == ["d0_open
 d1 = keyed("d1_watch")
 check("with Claude connected: a few short prompts to paste into Claude, and no sign-in link",
       "Paste one of these into Claude:" in d1["text"] and all(p in d1["text"] for p in welcome.WATCH_PROMPTS)
-      and len(welcome.WATCH_PROMPTS) >= 2 and "login=" not in d1["text"], d1["text"])
+      and len(welcome.WATCH_PROMPTS) >= 2, d1["text"])
+check("and a button into the Daash app's Plan, saying how chat and the app fit together",
+      "See it in the Daash app: http://127.0.0.1:8999/app/#/plan?login=" in d1["text"] and "link=watch" in d1["text"]
+      and "Planning and questions happen in Claude" in d1["text"] and "It's all one plan" in d1["text"], d1["text"])
 check("each of them a short one-liner", all(len(p) <= 60 for p in welcome.WATCH_PROMPTS))
 for named in ("ChatGPT", "Gemini", "Grok"):
     check(f"it names the AI app they connected: {named}", f"Paste one of these into {named}:"
@@ -170,9 +175,13 @@ d3 = keyed("d3_prompts")
 check("goes three days in", got(three) == ["d3_prompts"], got(three))
 check("three prompts, each one pasteable", all(p in d3["text"] for p in welcome.PROMPTS) and len(welcome.PROMPTS) == 3)
 check("with no AI app known, it says how to connect one", welcome.CONNECT_URL in d3["text"])
+check("its subject names Claude or ChatGPT when no AI app is known", d3["subject"] == "Three things to ask Claude or ChatGPT", d3["subject"])
+check("and a button into the Daash app's Today", "Open the Daash app: http://127.0.0.1:8999/app/#/today?login=" in d3["text"]
+      and "link=prompts" in d3["text"] and "shows up in the Daash app too" in d3["text"], d3["text"])
+check("with an AI app known, the subject names it", welcome.compose("d3_prompts", "Grok", "u", "L")[0] == "Three things to ask Grok")
 APP["value"] = "ChatGPT"
 check("with one connected it doesn't", welcome.CONNECT_URL not in welcome.compose("d3_prompts", "ChatGPT", "u")[1])
-check("with one connected it names only that one", "work really well in Gemini with" in welcome.compose("d3_prompts", "Gemini", "u")[1]
+check("with one connected it names only that one", "questions I'd try in Gemini with" in welcome.compose("d3_prompts", "Gemini", "u")[1]
       and "ChatGPT" not in welcome.compose("d3_prompts", "Gemini", "u")[1])
 APP["value"] = None
 
@@ -187,7 +196,7 @@ check("skipped for someone with a plan", got(has_plan) == [], got(has_plan))
 check("nothing at all after 14 days", got(stopped) == [], got(stopped))
 d7 = keyed("d7_plan")
 check("one button into the plan builder, Coach named as the other way",
-      "Build my plan: " in d7["text"] and "/#/build?login=" in d7["text"] and "Coach" in d7["text"], d7["text"])
+      "Build my plan in the Daash app: " in d7["text"] and "Claude or ChatGPT to build it" in d7["text"] and "/#/build?login=" in d7["text"] and "Coach" in d7["text"], d7["text"])
 check("a plan built in the app counts as a plan too",
       not welcome.due("d7_plan", welcome.Person(NOW - 8 * DAY, False, True), NOW))
 
@@ -464,10 +473,27 @@ for lang in ("en", "ko"):
                   "Bart" in body and unsub in text and unsub in page and body.count(link) <= 1
                   and ("Garmin이 만들거나" in text if lang == "ko" else "not made or endorsed by Garmin" in text), text)
             check(f"{lang}/{app}/{key}: no password route", "password" not in text.lower() and "비밀번호" not in text)
+PRE = re.compile(r'<div style="display:none[^"]*">([^<]+)</div>')
+for lang in ("en", "ko"):
+    for app in ("Claude", None):
+        for key in welcome.KEYS:
+            subject, pre, lines, label = welcome._lines(key, app, lang == "ko")
+            _s, text, page = welcome.compose(key, app, unsub, link, lang=lang)
+            check(f"{lang}/{app}/{key}: the button says it opens the Daash app", ("Daash 앱" if lang == "ko" else "Daash app") in label
+                  and f">{label}</a>" in page and "Claude" not in label and "ChatGPT" not in label, label)
+            found = PRE.search(page)
+            check(f"{lang}/{app}/{key}: a preheader in the HTML, not in the plain text",
+                  found is not None and found.group(1) == html.escape(pre) and pre and pre not in text, (pre, text[:80]))
+fresh_s, fresh_t, fresh_h = welcome.fresh_link_email(link)
+check("the fresh-link email's button opens the Daash app and says so",
+      ">Open the Daash app</a>" in fresh_h and "This opens the Daash app and signs you in." in fresh_t and PRE.search(fresh_h))
+check("no App Store or Google Play links, no Garmin password line",
+      not any(w in " ".join(welcome.compose(k, a, unsub, link, lang=l)[1] for k in welcome.KEYS for a in ("Claude", None) for l in ("en", "ko")).lower()
+              for w in ("app store", "google play", "play.google", "apps.apple", "password", "비밀번호")))
 check("English is signed off the Kiwi way", "Kia ora," in welcome.compose("d0_open", None, unsub, link)[1]
       and "Cheers,\nBart" in welcome.compose("d0_open", None, unsub, link)[1])
 check("without a link the button is left out, never pointing nowhere",
-      "Open Daash" not in welcome.compose("d0_open", None, unsub, None)[1] and 'href=""' not in welcome.compose("d0_open", None, unsub, None)[2])
+      "Open the Daash app" not in welcome.compose("d0_open", None, unsub, None)[1] and 'href=""' not in welcome.compose("d0_open", None, unsub, None)[2])
 check("the html escapes what it shows", "<script>" not in welcome.compose("d0_open", None, unsub, "x\"><script>")[2])
 
 # ---------------------------------------------------------------------------------------- the mailer
