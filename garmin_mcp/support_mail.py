@@ -224,6 +224,18 @@ def send_code(to: str, code: str) -> None:
     _counted("code")
 
 
+def send_link(to: str, subject: str, text: str, page: str) -> None:
+    """A fresh sign-in link someone asked for (BAR-69): transactional, like a code, so it goes
+    whatever their email settings. Raises OSError if Resend couldn't take it."""
+    try:
+        _request("POST", "/emails", {"from": CODE_FROM, "to": [to], "subject": subject, "text": text, "html": page,
+                                     "tags": [{"name": "kind", "value": "code"}]})
+    except urllib.error.URLError as exc:
+        log.warning("link email not sent: %s", type(exc).__name__)
+        raise OSError("link email not sent") from None
+    _counted("code")
+
+
 def send_account_notice(to: str, subject: str, text: str) -> None:
     """A one-off note about someone's account (change_email.py), from support so a reply reaches us.
     Raises OSError if Resend couldn't take it."""

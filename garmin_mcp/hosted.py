@@ -2396,6 +2396,17 @@ def _plan_checks_forever() -> None:
 
 # How long someone has had Daash before the weekly email starts.
 WEEKLY_FIRST_WEEK_SECONDS = 7 * 86400
+# BAR-69: the welcome series' two weeks, when it is on.
+WEEKLY_QUIET_SECONDS = welcome.QUIET_DAYS * 86400
+
+
+def weekly_has_active_plan(said: dict[str, Any] | None) -> bool:
+    """Whether a week's summary is about a plan on the go: sessions planned, not only runs logged.
+    With the welcome series on, only these people get the Monday email after their first 14 days
+    (no "nothing planned" note, no runs-only recap)."""
+    return bool(said) and not said.get("no_plan") and bool(said.get("this_week") or said.get("next_week") or said.get("block"))
+
+
 # Resend's free plan (Nov 16): 100 emails a day and 3,000 a month, sign-in
 # codes, alerts and first-run emails included. Codes are never held back; the
 # weekly email spends only what's left after EMAIL_RESERVE a day for them.
@@ -2462,12 +2473,16 @@ def weekly_email_once(today: date | None = None, send: Callable[..., None] | Non
     send = send or support_mail.send_weekly
     base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
     counts = {"sent": 0, "nothing_to_say": 0, "failed": 0, "held": 0}
+    # BAR-69: with the welcome series on, it has someone's first 14 days (not just the first 7),
+    # and after that the Monday email goes only to people with a plan on the go.
+    series = welcome_enabled()
+    first_weeks = WEEKLY_QUIET_SECONDS if series else WEEKLY_FIRST_WEEK_SECONDS
     room = weekly_room(now) if room is None else room
     standing = store.weekly_standing()
     nothing = _WEEKLY_NOTHING.setdefault(monday, set())
     told = _WEEKLY_SKIPPED.setdefault(today.isoformat(), set())
     waiting = []
-    for user_token, email, fingerprint in store.weekly_recipients(now - WEEKLY_FIRST_WEEK_SECONDS):
+    for user_token, email, fingerprint in store.weekly_recipients(now - first_weeks):
         mine = standing.get(fingerprint, (0, "", "", 0))
         if mine[1] >= monday or fingerprint in nothing:
             continue
@@ -2486,6 +2501,10 @@ def weekly_email_once(today: date | None = None, send: Callable[..., None] | Non
             log.info("weekly email: no plan for one person (%s)", type(exc).__name__)
             answer, said = None, None
         time.sleep(spacing)
+        if series and not weekly_has_active_plan(said):
+            nothing.add(fingerprint)
+            counts["nothing_to_say"] += 1
+            continue
         # Dec 2: connected with no plan and no runs, they get one note, once, not silence.
         empty = not said and weekly.is_empty(answer) and not store.has_notice(WEEKLY_EMPTY_NOTICE, fingerprint)
         if not said and not empty:
@@ -2601,14 +2620,19 @@ def _weekly_email_forever() -> None:
         time.sleep(WEEKLY_EVERY)
 
 
-# ------------------------------------------------- welcome series (Dec 3)
-# Four short emails from Bart after someone connects (garmin_mcp/welcome.py): a first workout on
-# the watch, a nudge a day later if there still isn't one, a plan a week in, a check-in at three
-# weeks. Off until WELCOME_EMAILS_ENABLED=on. WELCOME_EMAILS_DRY_RUN=on logs who would get what
-# and sends nothing. Everything the conditions read is Daash's own database.
-WELCOME_EVERY = 15 * 60
+# ------------------------------------------------- welcome series (BAR-69, Dec 13)
+# Four short emails from Bart in someone's first two weeks (garmin_mcp/welcome.py), in place of
+# the Monday plan email: day 0 an Open Daash button that signs them in, day 1 a first workout on
+# the watch, day 3 three prompts, day 7 a plan or Coach. Off until WELCOME_EMAILS_ENABLED=on.
+# WELCOME_EMAILS_DRY_RUN=on logs which step would go and sends nothing. Everything the skip rules
+# read is Daash's own database. Runs in its own thread (or the worker), never on the event loop.
+# Every 5 minutes, so "on sign-up" is within 5 minutes; a pass with nothing due is a few queries.
+WELCOME_EVERY = 5 * 60
 # At most this many people per email per pass, so a pass never holds everyone in memory.
 WELCOME_BATCH = 100
+# The sign-in link in a welcome email: random, single use, kept only as a hash, bound to the
+# person, good for 24 hours (store.new_handoff / redeem_handoff).
+WELCOME_LINK_SECONDS = 24 * 3600
 
 
 def _flag(name: str) -> bool:
@@ -2623,30 +2647,54 @@ def welcome_dry_run() -> bool:
     return _flag("WELCOME_EMAILS_DRY_RUN")
 
 
+def welcome_app_url() -> str:
+    """Where a welcome email's button opens: WELCOME_APP_URL, so it can point at the native app
+    later; by default the web app on this server. "" when neither is set (no button then)."""
+    url = os.environ.get("WELCOME_APP_URL", "").strip()
+    if not url:
+        base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
+        url = f"{base}/app/" if base else ""
+    return url.rstrip("/")
+
+
+def welcome_link(user_token: str, route: str, name: str) -> str | None:
+    """A single-use sign-in link into the app at `route`, for this person, good for 24 hours.
+    The code rides in the address's #fragment, which browsers never send to a server, so it is
+    in no access log; the app spends it with a POST. Nothing here logs it."""
+    target = welcome_app_url()
+    if not target:
+        return None
+    code = store.new_handoff(user_token, WELCOME_LINK_SECONDS)
+    return f"{target}/#/{route}?login={code}&source=welcome_email&link={name}"
+
+
 def welcome_due(now: float | None = None, limit: int = WELCOME_BATCH) -> list[tuple[str, str, str, int]]:
     """(email_key, person, user_token, connected_at) for every email that is due now: inside its
-    window, its condition true, not sent before, not opted out. Reads in batches of `limit`."""
+    window, its skip rule passed, not sent before, not opted out, and no other step of the series
+    sent to them in the last 12 hours. At most one email a person a pass. Reads in batches."""
     now = now if now is not None else time.time()
     out: list[tuple[str, str, str, int]] = []
+    seen: set[str] = set()
     for email in welcome.SERIES:
-        for person, token, connected_at, last_used in store.welcome_candidates(
+        for person, token, connected_at, _last_used in store.welcome_candidates(
                 email.key, now - email.before, now - email.after, limit):
-            if last_used is None:
-                # A new sign-in starts a fresh row, so fall back on the weekly counts kept for the person:
-                # the end of the latest week they used it, which can only make them look more recent.
-                week = store.latest_usage_week(person)
-                if week:
-                    last_used = min(now, datetime.fromisoformat(week).replace(tzinfo=timezone.utc).timestamp() + 7 * 86400)
-            mine = welcome.Person(connected_at, last_used, store.has_sent_to_watch(person), store.has_plan(person))
+            if person in seen:
+                continue
+            last = store.welcome_last_sent(person)
+            if last is not None and now - last < welcome.MIN_GAP:
+                continue
+            mine = welcome.Person(connected_at, store.has_sent_to_watch(person), store.has_plan(person))
             if welcome.due(email.key, mine, now):
                 out.append((email.key, person, token, connected_at))
+                seen.add(person)
     return out
 
 
 def welcome_email_once(now: float | None = None, send: Callable[..., None] | None = None,
                        dry_run: bool | None = None, spacing: float = 0.6) -> dict[str, int]:
     """Send whatever of the welcome series is due. Idempotent: each email is claimed in welcome_emails
-    before it goes, so a re-run, a restart or two passes at once send it once. Returns counts."""
+    before it goes, so a re-run, a restart, a deploy or two passes at once send it once. Returns counts.
+    Never logs an address or a link: only the step, and an 8-character prefix of the fingerprint."""
     now = now if now is not None else time.time()
     dry = welcome_dry_run() if dry_run is None else dry_run
     send = send or functools.partial(support_mail.send_weekly, kind="lifecycle", sender=support_mail.WELCOME_FROM)
@@ -2657,12 +2705,13 @@ def welcome_email_once(now: float | None = None, send: Callable[..., None] | Non
     room = max(0, EMAIL_DAILY_CAP - EMAIL_RESERVE - store.emails_sent(day))
     failures = 0
     for key, person, token, _connected in welcome_due(now):
+        step = welcome.BY_KEY[key].step
         recipient = store.email_recipient(token)
         if recipient is None:  # no address kept, or they have since stopped the emails
             continue
         email, fingerprint = recipient
         if dry:
-            log.info("welcome series (dry run): %s would get %s", fingerprint[:8], key)
+            log.info("welcome series (dry run): %s would get step %d", fingerprint[:8], step)
             counts["would_send"] += 1
             continue
         if counts["sent"] >= room:
@@ -2670,7 +2719,9 @@ def welcome_email_once(now: float | None = None, send: Callable[..., None] | Non
             continue
         if failures >= 3 or not store.claim_welcome(person, key, int(now)):
             continue
-        subject, text, page_html = welcome.compose(key, oauth.app_for_user(token), unsubscribe_url(base, fingerprint),
+        app = oauth.assistant_for_user(token)  # whichever AI app they connected, Gemini and Grok too
+        link = welcome_link(token, welcome.ROUTES[key], welcome.LINK_NAMES[key]) if welcome.needs_link(key, app) else None
+        subject, text, page_html = welcome.compose(key, app, unsubscribe_url(base, fingerprint), link,
                                                    lang=store.language_of(token))
         try:
             send(email, subject, text, page_html, unsubscribe_url(base, fingerprint), email_key=key)
@@ -2681,7 +2732,8 @@ def welcome_email_once(now: float | None = None, send: Callable[..., None] | Non
             continue
         failures = 0
         counts["sent"] += 1
-        analytics.capture("lifecycle_email_sent", fingerprint, {"email_key": key, "$process_person_profile": False})
+        # The event name and the step, nothing else (BAR-69).
+        analytics.capture("lifecycle_email_sent", fingerprint, {"step": step, "$process_person_profile": False})
         time.sleep(spacing)
     return counts
 
@@ -2700,6 +2752,35 @@ def welcome_email_pass() -> None:
                      "%(held)d held for the day's cap", counts)
     except Exception:  # noqa: BLE001
         log.exception("Welcome series pass failed")
+
+
+def send_fresh_link(code: str) -> str:
+    """Email a fresh sign-in link to whoever a spent or expired welcome link belonged to.
+
+    Blocking (store and Resend): called with asyncio.to_thread. Returns "sent", "unknown" (no
+    such link, or one still unused), "limited" (one fresh link per old link, a few a day per
+    person) or "failed". The fresh link goes only to the address the account is under, so a
+    stale link in the wrong hands can't sign anyone in; it can only send the owner an email.
+    """
+    subject, state = store.peek_handoff(code)
+    if subject is None or state not in ("used", "expired") or store.get_user(subject) is None:
+        return "unknown"
+    email = store.email_for(subject)
+    if not email or not support_mail.can_send():
+        return "unknown"
+    if not store.claim_fresh_link(code, subject):
+        return "limited"
+    link = welcome_link(subject, "today", "fresh")
+    if not link:
+        store.release_fresh_link(code)
+        return "unknown"
+    title, text, page_html = welcome.fresh_link_email(link, lang=store.language_of(subject))
+    try:
+        support_mail.send_link(email, title, text, page_html)
+    except OSError:
+        store.release_fresh_link(code)
+        return "failed"
+    return "sent"
 
 
 def _welcome_email_forever() -> None:
