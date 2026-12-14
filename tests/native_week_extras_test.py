@@ -109,6 +109,19 @@ async def main() -> int:
     # Done sessions 8.1 + 12.4 + 4.8 (strength has none) plus the extra run's 5.3; the ride isn't running km.
     check("the week's done km counts the extra run but not the ride", week["doneKm"] == 30.6, str(week.get("doneKm")))
     check("and the summary says the same total", " · 31 of " in week["summary"], week["summary"])
+    # BAR-132: 30.6 km is 19.0 mi. Rounding the summary to 31 km first draws 19.3 mi, which is not
+    # the sum of the runs the week already shows (8.1, 12.4, 4.8 and the extra 5.3).
+    from garmin_mcp import share, units
+    miles = units.use(True)
+    try:
+        miles_week = await native._week_view(plan, MONDAY, TODAY, None, None, ran)
+    finally:
+        units.reset(miles)
+    shown = share.miles_text(miles_week["summary"])
+    check("a miles week's summary keeps the tenth, so it converts to the runs' own miles",
+          "30.6 of " in miles_week["summary"] and "31 of " not in miles_week["summary"]
+          and "19 of " in shown and "19.3" not in shown,
+          f"{miles_week['summary']} → {shown}")
 
     quiet = await native._week_view(native.Plan({"weeks": [{**GARMIN["weeks"][0], "extra": None}]}, None, "extras-test", TODAY),
                                     MONDAY, TODAY, None, None)

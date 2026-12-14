@@ -1417,6 +1417,48 @@ def extra_checks() -> None:
     check("and a past week reads against its plan, no note", shown.get("planned") == 66 and "heading" not in shown,
           str(shown.get("planned")))
 
+    # BAR-132: one run of 11.4 km is 7.1 mi on the activity (the tenth, converted once).
+    # Rounding the week to a whole kilometre first made it 11 km, which the app draws as 6.8 mi,
+    # on Today ("This week") and on the Plan week header ("6.8 of 31.7 · on course for 31.1").
+    def drawn_mi(km: float) -> float:
+        """The web app's D() and the native app's distance(): one decimal mile."""
+        return round(float(km) / 1.609344, 1)
+
+    easy = {"starts": day, "current": True, "run_km": 11.4, "planned_km": 51.0, "sessions": [
+        {"date": day, "sport": "run", "status": "done", "planned_km": 11.3, "actual_km": 11.43},
+        {"date": (monday + _td(days=3)).isoformat(), "sport": "run", "status": "ahead", "planned_km": 39.2}]}
+    km_week = app_routes._week_view({"weeks": [easy]}, {day: easy}, None, monday, _d.today())
+    km_card = tp.this_week({"weeks": [easy]})
+    check("a kilometre week stays whole numbers, and the card's two still add up",
+          (km_week.get("done"), km_week.get("planned"), km_week.get("heading")) == (11, 51, 50)
+          and km_card == {"unit": "km", "done": 11, "to_go": 39, "projected": 50, "planned": 51},
+          str((km_week.get("done"), km_week.get("planned"), km_week.get("heading"), km_card)))
+    from garmin_mcp import share as _share
+    miles_token = app_routes.use_app_miles(True)
+    try:
+        mi_week = app_routes._week_view({"weeks": [easy]}, {day: easy}, None, monday, _d.today())
+        mi_card = tp.this_week({"weeks": [easy]})
+        cal = app_routes._calendar({"weeks": [easy]}, monday, {})
+        # Today's card sums the activity metres, then keeps this tenth. 7.1 mi is 11.426 km.
+        activity_km = tp.shown_km(7.1 * 1609.344 / 1000)
+    finally:
+        app_routes.reset_app_miles(miles_token)
+    # The calendar's label is a sentence; the answer's miles pass turns it, as the page does.
+    this_label = _share.miles_text(next(w.get("km") for w in cal if w.get("current")))
+    check("a miles week keeps the tenth, so Today and the Plan header draw 7.1 mi, not 6.8",
+          mi_week.get("done") == 11.4 and mi_week.get("planned") == 51
+          and drawn_mi(mi_week["done"]) == 7.1 and drawn_mi(round(11.4)) == 6.8
+          and drawn_mi(mi_week["planned"]) == 31.7
+          and mi_card.get("done") == 11.4 and mi_card.get("planned") == 51 and mi_card.get("to_go") == 39.2
+          and drawn_mi(mi_card["done"]) == 7.1
+          and mi_card.get("projected") == 50.6 and drawn_mi(mi_card["projected"]) == 31.4
+          and activity_km == 11.4,
+          str((mi_week.get("done"), mi_week.get("planned"), mi_card)))
+    check("on course uses that tenth, not the kilometre the run was rounded down to",
+          mi_week.get("heading") == 50.6 and drawn_mi(mi_week["heading"]) == 31.4 and drawn_mi(50) == 31.1
+          and this_label == "7.1 of 31.7 mi · on course for 31.4",
+          str((mi_week.get("heading"), this_label)))
+
     # Nov 13: each row says what was planned, how it went, its target, and whether it's on the watch.
     today = _d.today()
     mon = today - _td(days=today.weekday())

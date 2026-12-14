@@ -583,11 +583,12 @@ def _calendar(plan: Mapping[str, Any], today: date, crew_days: Mapping[str, str]
         monday = this_monday + timedelta(weeks=shift)
         week = by_monday.get(monday.isoformat()) or {}
         n = _season_week(season, monday)
-        run, planned = round(week.get("run_km") or 0), round(week.get("planned_km") or 0)
-        heading = _week_heading(week, run, planned) if shift == 0 else None
-        km = (f"{planned} km planned" if shift > 0 else f"{run} of {planned} km") if planned else (f"{run} km" if run else "")
+        raw_run, raw_planned = float(week.get("run_km") or 0), float(week.get("planned_km") or 0)
+        run, planned = training_plan.shown_km(raw_run), training_plan.shown_km(raw_planned)
+        heading = _week_heading(week, raw_run, raw_planned) if shift == 0 else None
+        km = (f"{planned:g} km planned" if shift > 0 else f"{run:g} of {planned:g} km") if planned else (f"{run:g} km" if run else "")
         if km and heading:
-            km += f" · on course for {heading}"
+            km += f" · on course for {heading:g}"
         days = []
         for i in range(7):
             d = monday + timedelta(days=i)
@@ -1330,7 +1331,7 @@ def _week_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]], 
             + [_extra_row(x, today) for x in extra],
         })
     run, planned = week.get("run_km"), week.get("planned_km")
-    heading = (_week_heading(week, round(run or 0), round(planned))
+    heading = (_week_heading(week, float(run or 0), float(planned or 0))
                if planned and monday == today - timedelta(days=today.weekday()) else None)
     earlier, later = monday - timedelta(weeks=1), monday + timedelta(weeks=1)
     within = lambda m: m.isoformat() in weeks or _season_week(season, m) is not None  # noqa: E731
@@ -1341,7 +1342,8 @@ def _week_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]], 
         "hard": {"done": sum(1 for s in hard if str(s.get("status") or "").startswith("done")), "planned": len(hard)}
         if hard else None,
         "title": f"Week {n}" + (f" · {phase}" if phase else "") if n else f"Week of {monday.day} {MONTHS[monday.month - 1]}",
-        "done": round(run) if run is not None else None, "planned": round(planned) if planned else None,
+        "done": training_plan.shown_km(run) if run is not None else None,
+        "planned": training_plan.shown_km(planned) if planned else None,
         "heading": heading,
         "range": _range(monday), "current": monday == today - timedelta(days=today.weekday()) or None,
         "days": days,
@@ -1362,7 +1364,7 @@ def _week_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]], 
     })
 
 
-def _week_heading(week: Mapping[str, Any], done: int, planned: int) -> int | None:
+def _week_heading(week: Mapping[str, Any], done: float, planned: float) -> int | float | None:
     """Where this week is heading, beside the plan's figure, never in its place.
 
     The target is the plan's figure, fixed for the week, and what's done can
@@ -1371,14 +1373,24 @@ def _week_heading(week: Mapping[str, Any], done: int, planned: int) -> int | Non
     71", saying nothing. Done plus what's still to come (optional sessions
     aside) is shown as its own note while sessions remain, and only when it
     differs from the plan: "49 of 66 km · on course for 69".
+
+    `done` and `planned` are the week's kilometres, not yet rounded. A kilometre
+    week adds the whole numbers. A miles week adds the tenths and keeps that
+    tenth (11.4 km done plus what's left), so the note is not a kilometre the
+    run was rounded down to.
     """
     sport = "ride" if "ride_km" in week else "run"
     to_go = sum(s.get("planned_km") or 0 for s in week.get("sessions") or []
                 if s.get("status") in ("today", "ahead") and not s.get("optional") and s.get("sport") == sport)
     if not planned or round(to_go) <= 0:
         return None
-    heading = done + round(to_go)
-    return heading if heading != planned else None
+    if units.miles():
+        heading = training_plan.shown_km(float(done) + float(to_go))
+        aim = training_plan.shown_km(planned)
+    else:
+        heading = int(round(done)) + int(round(to_go))
+        aim = int(round(planned))
+    return heading if heading != aim else None
 
 
 def _rest_note(r: Mapping[str, Any]) -> str | None:
