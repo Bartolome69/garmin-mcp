@@ -15,7 +15,7 @@ import asyncio
 import os
 import sys
 import tempfile
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -164,6 +164,64 @@ from garmin_mcp import server  # noqa: E402
 view = app._question(q[0], THU)
 check("the card asks it in words, days by name and date", view["text"] == "Was this Thu 26 Easy 12 km or Fri 27 Tempo 9 km?",
       view["text"])
+
+print("\nstrength counts for its own week, never the next (Dec 14)")
+# Bart's weeks: "Full body (runner) v4" on Monday 7 and Monday 14 Dec. Monday 7
+# missed, the gym done on Sunday 13 after the long run. It was ticked as
+# Monday 14's, done early, and Monday 7 stayed missed.
+D7, D13, D14 = date(2026, 12, 7), date(2026, 12, 13), date(2026, 12, 14)
+G7 = Planned(D7, "g-7", "strength", seconds=1620, title="Full body (runner) v4")
+G14 = Planned(D14, "g-14", "strength", seconds=1620, title="Full body (runner) v4")
+R13 = Planned(D13, "r-13", "run", metres=16000, title="16km easy")
+gym = Actual(D13, "Strength", "strength", seconds=2105, activity_id=313)
+long_run = Actual(D13, "Long run", "run", metres=13600, seconds=4150, activity_id=312)
+r = match_v2([G7, R13, G14], [long_run, gym], D14)
+done = {d["name"]: d for d in r.done}
+check("Sunday's gym is Monday 7's, caught up in its own week",
+      "g-7" in done and done["g-7"]["done_on"] == "2026-12-13" and done["g-7"]["reason"] == "missed_catchup",
+      str(r.done))
+check("and next Monday's is left alone", "g-14" not in done and not r.questions
+      and [u["name"] for u in r.missed + r.upcoming if u["name"] == "g-14"] == ["g-14"], str((r.missed, r.upcoming)))
+r = match_v2([Planned(D7 - timedelta(days=0), "g-7", "strength", seconds=1620, title="Full body (runner) v4"), G14],
+             [Actual(D7, "Strength", "strength", seconds=1700, activity_id=307), gym], D14)
+done = {d["name"]: d for d in r.done}
+check("the week's one session already done: Sunday's gym is an extra, nothing pulled from next week",
+      set(done) == {"g-7"} and any(x["activity_id"] == 313 and x["reason"] == "no_session" for x in r.extra),
+      str((r.done, r.extra)))
+G9 = Planned(D7 + timedelta(days=2), "g-9", "strength", seconds=1620, title="Upper body")
+r = match_v2([G7, G9, G14], [gym], D14)
+check("two missed gym sessions in the week: the nearest takes it, no question",
+      [d["name"] for d in r.done] == ["g-9"] and not r.questions, str((r.done, r.questions)))
+G11 = Planned(D7 + timedelta(days=4), "g-11", "strength", seconds=1620, title="Full body (runner) v4")
+r = match_v2([G11, G14], [Actual(D7 + timedelta(days=1), "Strength", "strength", seconds=1700, activity_id=308)],
+             D7 + timedelta(days=1))
+check("done early in the same week still counts (Tuesday's gym for Friday's)",
+      [(d["name"], d["reason"]) for d in r.done] == [("g-11", "forward_pull")], str(r.done))
+
+# Through the whole plan view, as the app and the web week read it: a gym
+# session at 19:40 on Sunday stays Sunday (local start time, not UTC).
+gym_items = [{**item(701, D7, "Full body (runner) v4", 71, "strength_training")},
+             item(702, D13, "16km easy", 72),
+             {**item(703, D14, "Full body (runner) v4", 71, "strength_training")}]
+gym_acts = [{**run(712, D13, 13.6, name="Long run"), "startTimeLocal": "2026-12-13 09:00:00"},
+            {"activityId": 713, "startTimeLocal": "2026-12-13 19:40:00", "startTimeGMT": "2026-12-13 19:40:00",
+             "activityName": "Strength", "activityType": {"typeKey": "strength_training"}, "duration": 2105.0}]
+result = training_plan.summarise_calendar(
+    gym_items, gym_acts, D14, planned_metres={72: 16000}, planned_seconds={71: 1620, 72: 5280},
+    weekly_km=True, efforts={}, matching={"choices": {}})
+check("plan view: Monday 7 done on Sunday 13", row(result, 701)["status"] == "done, moved"
+      and row(result, 701).get("done_on") == "2026-12-13", str(row(result, 701)))
+check("plan view: Monday 14 is today's, not done", row(result, 703)["status"] == "today"
+      and not row(result, 703).get("activity_id"), str(row(result, 703)))
+
+print("\nruns: unchanged")
+E14 = Planned(D14, "e-14", "run", metres=10000, title="10km easy")
+E7 = Planned(D7, "e-7", "run", metres=10000, title="10km easy")
+r = match_v2([E7, E14], [Actual(D13, "Run", "run", metres=10000, seconds=3300, activity_id=320)], D14)
+check("a Sunday run with nothing that day still pulls Monday's like-for-like run a day ahead",
+      [(d["name"], d["reason"]) for d in r.done] == [("e-14", "forward_pull")], str(r.done))
+r = match_v2([E7], [Actual(D13, "Run", "run", metres=10000, seconds=3300, activity_id=320)], D14)
+check("and a run never catches up a session 6 days back", not r.done and len(r.extra) == 1, str(r.done))
 
 print("\nthe person's choice comes first")
 result = plan(items, [run(1, THU, 7.8)], THU, metres=metres, matching_ctx={"choices": {"1": "102"}})

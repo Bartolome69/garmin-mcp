@@ -390,6 +390,7 @@ def from_collected(data: dict[str, Any]) -> tuple[list[Planned], list[Actual]]:
 # 2. Only a day with nothing of its sport looks elsewhere: a session missed in
 #    the last 2 days first, then at most the next day, and only within 20% of
 #    its length. A fixed-day session (run club, group run, race) never moves.
+#    Strength looks across its own Monday-to-Sunday week instead, never past it.
 # 3. Where two sessions fit about as well, it doesn't guess: the activity is
 #    left unmatched with a question, and the plan stays as it was.
 # 4. What the person chose for an activity comes before all of it.
@@ -539,16 +540,32 @@ def match_v2(
                 return p.sport == "strength"
             return abs(1 - r) <= MOVE_WITHIN
 
-        tiers = (
-            ("missed_catchup", [p for p in sessions if 0 < (a.day - p.day).days <= CATCH_UP_DAYS and movable(p)]),
-            ("forward_pull", [p for p in sessions if 0 < (p.day - a.day).days <= PULL_DAYS and movable(p)]),
-        )
+        if a.sport == "strength":
+            # Strength counts for its own week (Mon to Sun), wherever in it the
+            # gym session landed: one done Sunday after the long run is that
+            # week's, caught up from Monday, never next Monday's pulled
+            # forward (Dec 14). Earlier this week first, then later this week
+            # (done early is done); nothing in the week, it's an extra.
+            def in_week(p: Planned) -> bool:
+                return monday_of(p.day) == monday_of(a.day) and movable(p)
+            tiers = (
+                ("missed_catchup", [p for p in sessions if p.day < a.day and in_week(p)]),
+                ("forward_pull", [p for p in sessions if p.day > a.day and in_week(p)]),
+            )
+        else:
+            tiers = (
+                ("missed_catchup", [p for p in sessions if 0 < (a.day - p.day).days <= CATCH_UP_DAYS and movable(p)]),
+                ("forward_pull", [p for p in sessions if 0 < (p.day - a.day).days <= PULL_DAYS and movable(p)]),
+            )
         for reason, found in tiers:
             if not found:
                 continue
             ranked = sorted(((_fit(ratio_of(p, a)) + 0.01 * abs((p.day - a.day).days), p) for p in found),
                             key=lambda t: (t[0], t[1].name))
-            if toss_up(ranked):
+            # Two gym sessions open in the week are the same thing to a
+            # strength activity (only existence counts): the nearest takes
+            # it, rather than a question nobody can answer better.
+            if a.sport != "strength" and toss_up(ranked):
                 ask(a, [ranked[0][1], ranked[1][1]])
             else:
                 take(ranked[0][1], a, reason, len(found))
