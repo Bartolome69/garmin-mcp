@@ -10,9 +10,12 @@ the memory goes:
 - an email when the slowest 5% of the last hour's tool calls took over 25 s and at
   least 5 people had a call that slow (LatencyWatch), then every 2 hours while it stays
   slow; a brief dip doesn't start a new episode, it takes 30 quiet minutes;
-- above PROFILE_FROM_MB (600), tracemalloc on, and every 30 minutes the 20
-  places that grew most since the last look, logged and sent to PostHog as
-  memory_profile (file and line numbers only, nothing about anyone);
+- only with GARMIN_MCP_MEMORY_PROFILE=1: above PROFILE_FROM_MB (600), tracemalloc
+  on, and every 30 minutes the 20 places that grew most since the last look, logged
+  and sent to PostHog as memory_profile (file and line numbers only, nothing about
+  anyone). Off by default since Dec 14: on a 627-728 MB server the snapshot and
+  compare_to took minutes, starved the server and stopped the heartbeat, and the
+  watchdog restarted it (server_frozen, at least 5 times);
 - an email once the data volume is DISK_WARN_PCT (70%) full (DiskWatch, Dec 4: the
   1 GB volume filled on 4 Dec and every write failed for over an hour, unseen),
   then every 12 hours while it stays full;
@@ -38,6 +41,11 @@ PROFILE_FROM_MB = int(os.environ.get("GARMIN_MCP_PROFILE_FROM_MB", "600"))
 PROFILE_EVERY_S = 30 * 60
 PROFILE_TOP = 20
 PROFILE_FRAMES = 15
+
+
+def profiling_enabled() -> bool:
+    """tracemalloc profiling only when GARMIN_MCP_MEMORY_PROFILE=1 (Dec 14: off by default)."""
+    return os.environ.get("GARMIN_MCP_MEMORY_PROFILE", "").strip() == "1"
 
 
 DISK_WARN_PCT = float(os.environ.get("GARMIN_MCP_DISK_WARN_PCT", "70"))
@@ -106,9 +114,10 @@ def _short(path: str) -> str:
 class Watch:
     def __init__(self, warn_mb: int = WARN_MB, warn_every: float = WARN_EVERY_S, guard_mb: int = GUARD_MB,
                  profile_mb: int = PROFILE_FROM_MB, profile_every: float = PROFILE_EVERY_S,
-                 clock: Callable[[], float] = time.time) -> None:
+                 clock: Callable[[], float] = time.time, profile_on: bool | None = None) -> None:
         self.warn_mb, self.warn_every, self.guard_mb = warn_mb, warn_every, guard_mb
         self.profile_mb, self.profile_every = profile_mb, profile_every
+        self.profile_on = profiling_enabled() if profile_on is None else profile_on
         self.clock = clock
         self.warned_at: float | None = None
         self.high_in_a_row = 0
@@ -136,7 +145,10 @@ class Watch:
         return rss_mb >= self.guard_mb
 
     def profile(self, rss_mb: float, now: float | None = None) -> list[str] | None:
-        """Above the line, the 20 places memory grew most in the last 30 minutes (None between looks)."""
+        """Above the line, the 20 places memory grew most in the last 30 minutes (None between looks).
+        Off (always None, tracemalloc never touched) unless GARMIN_MCP_MEMORY_PROFILE=1."""
+        if not self.profile_on:
+            return None
         now = self.clock() if now is None else now
         if rss_mb < self.profile_mb * 0.8:
             if self._we_started and tracemalloc.is_tracing():

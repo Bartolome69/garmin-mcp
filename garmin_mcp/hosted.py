@@ -7156,6 +7156,28 @@ _LATENCY = memwatch.LatencyWatch(timeout_ms=_gate_mod.CALL_TIMEOUT_S * 1000)
 _GUARD_TRIPPED = threading.Event()
 
 
+_PROFILING = threading.Lock()
+
+
+def memory_profile_once(rss: float, now: float) -> None:
+    """Only with GARMIN_MCP_MEMORY_PROFILE=1: tracemalloc's 20 places that grew most, logged and
+    sent as memory_profile. Runs off the vitals thread so the heartbeat never waits for it."""
+    if not _PROFILING.acquire(blocking=False):
+        return
+    try:
+        with contextlib.suppress(Exception):
+            top = _WATCH.profile(rss, now)
+            if top:
+                from .session import live_clients
+                log.warning("Memory profile at %s MB, %d Garmin clients alive; most growth in 30 min:\n  %s",
+                            rss, live_clients(), "\n  ".join(top))
+                analytics.capture("memory_profile", "daash-server", {
+                    "rss_mb": rss, "garmin_clients_live": live_clients(), "sessions": len(_SESSIONS),
+                    "top": top, "$process_person_profile": False})
+    finally:
+        _PROFILING.release()
+
+
 def vitals_once(now: float | None = None, figures: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Every minute: memory checked (email, profile, guard), then the heartbeat."""
     now = time.time() if now is None else now
@@ -7186,15 +7208,10 @@ def vitals_once(now: float | None = None, figures: Mapping[str, Any] | None = No
             support_mail.send_alert(*backupwatch.alert(now, backup))
     if wrote:
         uptime.ping("web")  # only when the server is well: silence is what the outside monitor alerts on
-    with contextlib.suppress(Exception):
-        top = _WATCH.profile(rss, now)
-        if top:
-            from .session import live_clients
-            log.warning("Memory profile at %s MB, %d Garmin clients alive; most growth in 30 min:\n  %s",
-                        rss, live_clients(), "\n  ".join(top))
-            analytics.capture("memory_profile", "daash-server", {
-                "rss_mb": rss, "garmin_clients_live": live_clients(), "sessions": len(_SESSIONS),
-                "top": top, "$process_person_profile": False})
+    if _WATCH.profile_on and not _PROFILING.locked():
+        # Its own thread (Dec 14): a tracemalloc snapshot and compare can take minutes, and the
+        # heartbeat below must never wait for it. One at a time; a minute with one running skips.
+        threading.Thread(target=memory_profile_once, args=(rss, now), name="memory-profile", daemon=True).start()
     _LATENCY.note_timeouts(telemetry.peek("garmin_timeouts"), now)
     slow, p95_ms, calls = _LATENCY.should_warn(now)
     if slow:
