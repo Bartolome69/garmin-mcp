@@ -2716,7 +2716,7 @@ def welcome_email_once(now: float | None = None, send: Callable[..., None] | Non
             continue
         if failures >= 3 or not store.claim_welcome(person, key, int(now)):
             continue
-        app = oauth.app_for_user(token)
+        app = oauth.assistant_for_user(token)  # whichever AI app they connected, Gemini and Grok too
         link = welcome_link(token, welcome.ROUTES[key], welcome.LINK_NAMES[key]) if welcome.needs_link(key, app) else None
         subject, text, page_html = welcome.compose(key, app, unsubscribe_url(base, fingerprint), link,
                                                    lang=store.language_of(token))

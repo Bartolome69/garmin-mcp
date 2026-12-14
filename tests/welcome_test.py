@@ -108,7 +108,7 @@ def reset() -> None:
 
 
 APP = {"value": None}  # what oauth.app_for_user answers, per test
-hosted.oauth.app_for_user = lambda token: APP["value"]
+hosted.oauth.assistant_for_user = lambda token: APP["value"]
 LOGIN = re.compile(r"login=([\w-]+)")
 
 
@@ -129,9 +129,11 @@ check("not once its day has gone", got(gone) == [], got(gone))
 d0 = keyed("d0_open")
 check("subject and one button that signs them in", d0["subject"] == "Welcome to Daash"
       and "Open Daash: http://127.0.0.1:8999/app/#/today?login=" in d0["text"] and ">Open Daash</a>" in d0["html"], d0["text"])
-check("nothing else: no prompt to paste, no second link",
+check("no prompt to paste, no second link",
       "    " not in d0["text"].split("—")[0] and d0["text"].split("—")[0].count("http") == 1, d0["text"])
 check("its link says where it came from, with no digits", "source=welcome_email&link=open" in d0["text"])
+check("a personal note from Bart: thanks for joining, and reply with feedback",
+      "I'm Bart, and I built Daash. Thanks for joining." in d0["text"] and "just reply to this email" in d0["text"], d0["text"])
 
 print("\n== 2. day 1: a first workout on the watch, skipped if they have sent one")
 reset()
@@ -144,8 +146,13 @@ check("goes to someone a day in with nothing on the watch", got(idle) == ["d1_wa
 check("skipped for someone who has sent a workout already", got(done) == [], got(done))
 check("someone 23 hours in still gets day 0, not day 1", got(early) == ["d0_open"], got(early))
 d1 = keyed("d1_watch")
-check("with Claude connected: the prompt to paste into Claude, and no sign-in link",
-      "Paste this into Claude:" in d1["text"] and welcome.PROMPT in d1["text"] and "login=" not in d1["text"], d1["text"])
+check("with Claude connected: a few short prompts to paste into Claude, and no sign-in link",
+      "Paste one of these into Claude:" in d1["text"] and all(p in d1["text"] for p in welcome.WATCH_PROMPTS)
+      and len(welcome.WATCH_PROMPTS) >= 2 and "login=" not in d1["text"], d1["text"])
+check("each of them a short one-liner", all(len(p) <= 60 for p in welcome.WATCH_PROMPTS))
+for named in ("ChatGPT", "Gemini", "Grok"):
+    check(f"it names the AI app they connected: {named}", f"Paste one of these into {named}:"
+          in welcome.compose("d1_watch", named, "u")[1] and "Claude" not in welcome.compose("d1_watch", named, "u")[1])
 APP["value"] = None
 reset()
 appless = person(25 * HOUR)
@@ -165,6 +172,8 @@ check("three prompts, each one pasteable", all(p in d3["text"] for p in welcome.
 check("with no AI app known, it says how to connect one", welcome.CONNECT_URL in d3["text"])
 APP["value"] = "ChatGPT"
 check("with one connected it doesn't", welcome.CONNECT_URL not in welcome.compose("d3_prompts", "ChatGPT", "u")[1])
+check("with one connected it names only that one", "work really well in Gemini with" in welcome.compose("d3_prompts", "Gemini", "u")[1]
+      and "ChatGPT" not in welcome.compose("d3_prompts", "Gemini", "u")[1])
 APP["value"] = None
 
 print("\n== 4. day 7: a race plan or Coach, skipped if they have a plan")

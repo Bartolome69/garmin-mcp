@@ -129,7 +129,8 @@ for key in welcome.KEYS:
               and "Garmin이 만들거나 보증한" in ko[1] and 'lang="ko"' in ko[2] and (link is None or link in ko[1]))
         check(f"{key}/{app}: no password route is mentioned", "password" not in ko[1].lower() and "비밀번호" not in ko[1])
 ko_watch = welcome.compose("d1_watch", "ChatGPT", "https://u.example/x", lang="ko")[1]
-check("day 1 names the app they connected, and the prompt is in Korean", "ChatGPT에" in ko_watch and welcome.KO_PROMPT in ko_watch)
+check("day 1 names the app they connected, and the prompts are in Korean",
+      "ChatGPT에" in ko_watch and all(p in ko_watch for p in welcome.KO_WATCH_PROMPTS))
 check("day 3's prompts are Korean", all(p in welcome.compose("d3_prompts", "Claude", "u", lang="ko")[1] for p in welcome.KO_PROMPTS))
 
 print("\nthe Coach")

@@ -260,6 +260,18 @@ def app_for_user(user_token: str) -> str | None:
     return None
 
 
+def assistant_for_user(user_token: str) -> str | None:
+    """The AI app (Claude, ChatGPT, Gemini or Grok) the account used Daash from last, for an
+    email that names it (BAR-69). None when they only use the Daash app."""
+    from .welcome import ASSISTANTS
+
+    for client in store.clients_by_use(user_token):
+        app = app_for_client(client)
+        if app in ASSISTANTS:
+            return app
+    return None
+
+
 def recognised_redirect(uri: str) -> bool:
     """Whether a code going here is business as usual.
 

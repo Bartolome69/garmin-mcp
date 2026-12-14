@@ -28,8 +28,15 @@ MIN_GAP = 12 * HOUR
 # Where someone without Claude or ChatGPT connected learns how (step 3).
 CONNECT_URL = "https://daash.run"
 
-# The prompt step 2 suggests pasting into the AI app the person connected Daash to.
-PROMPT = "Plan my next 3 runs and send them to my Garmin"
+# The AI apps Daash connects to, named in the emails as whichever one the person used last
+# (Dec 14, Bart on #130: "use the correct LLM they've connected").
+ASSISTANTS = ("Claude", "ChatGPT", "Gemini", "Grok")
+# Step 2's short one-liners, each one a workout on the watch (Dec 14: a few to pick from, not one).
+WATCH_PROMPTS = (
+    "Send a 30-minute easy run to my watch for tomorrow",
+    "Plan my next 3 runs and send them to my Garmin",
+    "Put a 6 x 400 m interval session on my watch for Thursday",
+)
 # Step 3's three. Each maps to what Daash does best: the week, workouts to the watch, one run.
 PROMPTS = (
     "How did my running go this week, and what should I change next week?",
@@ -39,7 +46,11 @@ PROMPTS = (
 
 # Korean (polite 해요체), as the Dec 4 series had: the prompts are Korean too, so the AI app
 # answers in Korean and names the workouts in Korean.
-KO_PROMPT = "내 다음 러닝 3개를 계획해서 Garmin으로 보내줘"
+KO_WATCH_PROMPTS = (
+    "내일 30분 이지런을 워치로 보내줘",
+    "내 다음 러닝 3개를 계획해서 Garmin으로 보내줘",
+    "목요일에 400m x 6 인터벌 세션을 워치에 넣어줘",
+)
 KO_PROMPTS = (
     "이번 주 러닝은 어땠는지, 다음 주엔 뭘 바꾸면 좋을지 알려줘",
     "내 회복 상태에 맞춰 다음 러닝 3개를 계획해서 Garmin으로 보내줘",
@@ -105,24 +116,26 @@ def needs_link(key: str, app: str | None) -> bool:
     """Whether this email carries a sign-in link: the first and last always; the second only for
     someone with no AI app to paste a prompt into, who sends a workout from the app instead."""
     if key == "d1_watch":
-        return app not in ("Claude", "ChatGPT")
+        return app not in ASSISTANTS
     return key in ROUTES
 
 
 def _lines(key: str, app: str | None, ko: bool) -> tuple[str, list[str], str | None]:
     """(subject, lines, button label or None). A line starting with four spaces is a prompt to paste."""
-    known = app in ("Claude", "ChatGPT")
+    known = app in ASSISTANTS
     if ko:
         where = app if known else KO_WHERE
         hi, bye = "안녕하세요,", f"{SIGNED} 드림"
         if key == "d0_open":
             return ("Daash에 오신 걸 환영해요",
-                    [hi, "Daash에 가입해 주셔서 고마워요. Garmin이 연결됐고, 훈련을 바로 볼 수 있어요.",
-                     "[button]", "버튼을 누르면 바로 로그인돼요. 24시간 안에 한 번 쓸 수 있어요.", bye], "Daash 열기")
+                    [hi, "저는 Daash를 만든 Bart예요. 함께해 주셔서 고마워요. Garmin이 연결됐고, 훈련을 바로 볼 수 있어요.",
+                     "[button]", "버튼을 누르면 바로 로그인돼요. 24시간 안에 한 번 쓸 수 있어요.",
+                     "의견이 있으면 좋은 점이든 아쉬운 점이든 이 이메일에 그냥 답장해 주세요. 저에게 바로 오고, "
+                     "모두에게 잘 맞는 앱을 만드는 데 큰 도움이 돼요.", bye], "Daash 열기")
         if key == "d1_watch" and known:
             return ("워치로 워크아웃을 보내 보세요",
                     [hi, "Daash로 가장 먼저 해 볼 일은 워크아웃 하나를 워치로 보내는 거예요. 2분쯤 걸려요.",
-                     f"{where}에 이렇게 붙여넣어 보세요:", f"    {KO_PROMPT}",
+                     f"{where}에 이 중 하나를 붙여넣어 보세요:", *(f"    {p}" for p in KO_WATCH_PROMPTS),
                      "워치가 다음에 동기화되면 러닝이 나타나요.", bye], None)
         if key == "d1_watch":
             return ("워치로 워크아웃을 보내 보세요",
@@ -130,7 +143,8 @@ def _lines(key: str, app: str | None, ko: bool) -> tuple[str, list[str], str | N
                      "Plan에서 New workout을 누르고, 세션을 고른 다음 Send to watch를 누르세요.",
                      "[button]", bye], "내 계획 열기")
         if key == "d3_prompts":
-            lines = [hi, "Daash를 연결한 ChatGPT나 Claude에서 특히 잘 되는 질문 세 가지예요. 이번 주에 하나 해 보세요:",
+            lines = [hi, (f"Daash를 연결한 {app}에서" if known else "Daash를 연결한 ChatGPT나 Claude에서")
+                     + " 특히 잘 되는 질문 세 가지예요. 이번 주에 하나 해 보세요:",
                      *(f"    {p}" for p in KO_PROMPTS)]
             if not known:
                 lines.append(f"아직 ChatGPT나 Claude에 Daash를 연결하지 않으셨나요? 1분이면 돼요: {CONNECT_URL}")
@@ -143,22 +157,25 @@ def _lines(key: str, app: str | None, ko: bool) -> tuple[str, list[str], str | N
     hi, bye = "Kia ora,", f"Cheers,\n{SIGNED}"
     if key == "d0_open":
         return ("Welcome to Daash",
-                [hi, "Thanks for signing up. Your Garmin's connected and your training is ready to look at.",
-                 "[button]", "The button signs you straight in. It works once, any time in the next 24 hours.", bye],
+                [hi, "I'm Bart, and I built Daash. Thanks for joining. Your Garmin's connected and your training "
+                     "is ready to look at.",
+                 "[button]", "The button signs you straight in. It works once, any time in the next 24 hours.",
+                 "If you've got any feedback, good or bad, just reply to this email. It comes straight to me, "
+                 "and it helps me build something that works for everyone.", bye],
                 "Open Daash")
     if key == "d1_watch" and known:
         return ("Get a workout on your watch",
                 [hi, "The best first thing to do with Daash is get a workout onto your watch. It takes about two minutes.",
-                 f"Paste this into {app}:", f"    {PROMPT}",
-                 "The runs show up on your watch next time it syncs.", bye], None)
+                 f"Paste one of these into {app}:", *(f"    {p}" for p in WATCH_PROMPTS),
+                 "Workouts show up on your watch next time it syncs.", bye], None)
     if key == "d1_watch":
         return ("Get a workout on your watch",
                 [hi, "The best first thing to do with Daash is get a workout onto your watch. It takes about two minutes.",
                  "On Plan, tap New workout, pick your session and hit Send to watch.", "[button]", bye],
                 "Open my plan")
     if key == "d3_prompts":
-        lines = [hi, "Here are three questions that work really well in ChatGPT or Claude with Daash connected. "
-                     "Give one a go this week:", *(f"    {p}" for p in PROMPTS)]
+        lines = [hi, f"Here are three questions that work really well in {app if known else 'ChatGPT or Claude'} "
+                     "with Daash connected. Give one a go this week:", *(f"    {p}" for p in PROMPTS)]
         if not known:
             lines.append(f"Haven't connected Daash to ChatGPT or Claude yet? It takes a minute: {CONNECT_URL}")
         return "Three things to ask Daash", lines + [bye], None
