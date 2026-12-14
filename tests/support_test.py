@@ -98,6 +98,19 @@ def test_links() -> None:
     check("the two links are the ones given",
           support.LINKS == {"beer": "https://buy.stripe.com/9B628k5Unb900J46UV24000",
                             "monthly": "https://buy.stripe.com/00wdR21E74KC63o0wx24002"})
+    ref = analytics.distinct_id("someone-fingerprint")
+    with_ref = support.link("beer", "app", "you", ref)
+    check("signed in, the Stripe link adds client_reference_id: the person's opaque PostHog id (Dec 14)",
+          utms(with_ref) == {"utm_source": "app", "utm_medium": "you", "client_reference_id": ref}
+          and len(ref) == 32, with_ref)
+    check("the reference is the same id their events are sent under", support.ref_for("someone-fingerprint") == ref)
+    check("anything not of that shape is never put on a link",
+          "client_reference_id" not in support.link("beer", "app", "you", "a@b.com")
+          and "&r=" not in support.counted_link("beer", "about", "../../x"))
+    check("a chat's counted link carries it as r",
+          support.counted_link("monthly", "race_result", ref) == f"https://daash.test/back/monthly?p=race_result&r={ref}")
+    check("signed out, nothing is added", support.ref_for(None) is None
+          and support.app_options("you", None)["options"][0]["url"] == support.link("beer", "app", "you"))
     options = support.app_options("you")
     check("the app's options are both, labelled as asked, with the app's line",
           [o["label"] for o in options["options"]] == ["🍺 Buy me a beer · £6", "Back Daash · £4/month, cancel any time"]
@@ -131,6 +144,22 @@ def test_redirect(client: TestClient) -> None:
     odd = client.get("/back/beer?p=<script>", headers=browser, follow_redirects=False)
     check("an unknown placement is counted as 'about', never echoed",
           utms(odd.headers["location"]) == {"utm_source": "chat", "utm_medium": "about"}, odd.headers.get("location"))
+    ref = analytics.distinct_id("chat-person")
+    before = len(SENT)
+    r = client.get(f"/back/beer?p=race_result&r={ref}", headers=browser, follow_redirects=False)
+    check("a signed-in chat link goes on to Stripe with client_reference_id (Dec 14)",
+          utms(r.headers.get("location", "")) == {"utm_source": "chat", "utm_medium": "race_result",
+                                                   "client_reference_id": ref}, r.headers.get("location"))
+    time.sleep(0.15)
+    tap = [e for e in SENT[before:] if e.get("event") == "support_link_clicked"]
+    check("and its click is sent under that id, with type, surface and placement kept",
+          len(tap) == 1 and tap[0]["distinct_id"] == ref
+          and {k: tap[0]["properties"].get(k) for k in ("type", "surface", "placement")}
+          == {"type": "beer", "surface": "chat", "placement": "race_result"}, tap)
+    check("and is kept as their last tap", (store.last_support_click(ref, 3600) or {}).get("surface") == "chat")
+    bad = client.get("/back/beer?p=about&r=someone%40example.com", headers=browser, follow_redirects=False)
+    check("an r that isn't an opaque id is dropped, never passed to Stripe",
+          "client_reference_id" not in bad.headers.get("location", "") and "example" not in bad.headers.get("location", ""))
     other = client.get("/back/yacht", headers=browser, follow_redirects=False)
     check("an unknown link goes to daash.run", other.status_code == 302 and other.headers["location"] == "https://daash.run")
 
@@ -158,7 +187,10 @@ def test_chat_caps() -> None:
     first = hook("schedule_workout", dict(SENT_OK))
     line = (first.get("support") or {}).get("say", "")
     check("eight days in, the answer that put a workout on the watch carries the line",
-          line == support.chat_prompt("watch_send")["say"] and "error" not in first, first)
+          line == support.chat_prompt("watch_send", support.ref_for(user.email_hash))["say"] and "error" not in first, first)
+    check("and its links carry the person's opaque id to /back, never their email (Dec 14)",
+          f"/back/beer?p=watch_send&r={analytics.distinct_id(user.email_hash)}" in line
+          and "old@example.com" not in line and user.email_hash not in line, line)
     check("with what to do with it: once, word for word, never beside a health matter",
           all(w in first["support"]["note"] for w in ("once", "word for word", "injury", "health")), first.get("support"))
     check("and the answer itself is untouched: no app line beside it (Dec 12)",
@@ -242,6 +274,12 @@ def test_about() -> None:
     status = asyncio.run(server.get_connection_status())
     check("get_connection_status carries it, so 'how do I support Daash?' always works",
           (status.get("support_daash") or {}).get("beer") == about["beer"], list(status))
+    token, user = person("asks-about@example.com", 3)
+    said = hook_for(token, user)("get_connection_status", {"logged_in": True, "support_daash": support.about()})
+    ref = analytics.distinct_id(user.email_hash)
+    check("in a signed-in chat, its links carry the person's opaque id (Dec 14)",
+          (said.get("support_daash") or {}).get("beer") == f"https://daash.test/back/beer?p=about&r={ref}"
+          and said["support_daash"]["monthly"].endswith(f"&r={ref}"), said.get("support_daash"))
     check("and the server's instructions say where to look", "support_daash" in server._INSTRUCTIONS
           and "support_daash" in server._OFFICIAL_INSTRUCTIONS)
 
@@ -266,7 +304,9 @@ def test_app(client: TestClient) -> None:
     check("nine days in, the card after a send has both options with the app's UTMs",
           card.get("show") is True and card.get("line") == support.APP_LINE
           and [o["type"] for o in card["options"]] == ["beer", "monthly"]
-          and all(utms(o["url"]) == {"utm_source": "app", "utm_medium": "watch_send"} for o in card["options"]), card)
+          and all(utms(o["url"]) == {"utm_source": "app", "utm_medium": "watch_send",
+                                     "client_reference_id": analytics.distinct_id(user.email_hash)}
+                  for o in card["options"]), card)
     shown = events("support_prompt_shown", before)
     check("support_prompt_shown says app and watch_send",
           [(e.get("surface"), e.get("placement")) for e in shown] == [("app", "watch_send")], shown)
@@ -296,13 +336,22 @@ def test_app(client: TestClient) -> None:
     you = client.get("/app/api/you", headers=auth).json()
     check("the You screen carries the Back Daash row's options",
           (you.get("support") or {}).get("line") == support.APP_LINE
-          and all(utms(o["url"]) == {"utm_source": "app", "utm_medium": "you"} for o in you["support"]["options"]), you.get("support"))
+          and all(utms(o["url"]) == {"utm_source": "app", "utm_medium": "you",
+                                     "client_reference_id": analytics.distinct_id(user.email_hash)}
+                  for o in you["support"]["options"]), you.get("support"))
+    ref = analytics.distinct_id(user.email_hash)
+    check("the app's taps are kept as their last tap, under the opaque id (Dec 14)",
+          (store.last_support_click(ref, 3600) or {}).get("placement") == "watch_send"
+          and store.last_support_click(ref, 3600)["surface"] == "app", store.last_support_click(ref, 3600))
+    check("and the app's support_link_clicked has their id as distinct_id, so it joins to the person",
+          {e["distinct_id"] for e in SENT[before:] if e.get("event") == "support_link_clicked"} == {ref})
 
     # Deleting the account forgets it.
     store.forget_usage(user.user_token, user.email_hash)
     with store._connect() as conn:
         left = conn.execute("SELECT COUNT(*) FROM support_prompts WHERE person = ?", (user.email_hash,)).fetchone()[0]
     check("disconnecting deletes what was kept about the ask", left == 0)
+    check("and their last tap", store.last_support_click(ref, 3600) is None)
 
 
 def test_eval_checks() -> None:

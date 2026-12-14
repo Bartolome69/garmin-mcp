@@ -2023,7 +2023,7 @@ async def you_payload() -> dict[str, Any]:
         "privacy": PRIVACY,
         "heads_up": (await store.store_async(store.heads_up_for, user_token)) if user_token else None,
         # Dec 7: the Back Daash row and its sheet.
-        "support": support.app_options("you"),
+        "support": support.app_options("you", support.ref_for((user.email_hash or user_token) if user else None)),
     })
 
 
@@ -2676,6 +2676,13 @@ def _track(event: str, properties: Mapping[str, Any] | None = None, user_token: 
         "account": user.email_masked, **dict(properties or {})})
 
 
+def _note_support_click(token: str | None, kind: str, placement: str) -> None:
+    """Keep this person's last tap on a Back Daash link (Dec 14), under their opaque id."""
+    user = store.get_user(token) if token else None
+    if user is not None:
+        store.note_support_click(support.ref_for(user.email_hash or token), kind, "app", placement)
+
+
 def _layout(request: Request) -> str | None:
     found = request.headers.get("x-daash-layout", "")
     # "native": the iOS and Android app (native.py), which sends it on every request.
@@ -2965,6 +2972,11 @@ async def api_event(request: Request) -> Response:
         extra = ({"platform": _platform(request), "lang": _lang_of_request()} if name in PLATFORM_EVENTS
                  else {"surface": "app"} if name in SUPPORT_EVENTS else {})
         _track(name, drop_empty({**keep, "layout": _layout(request), "home_screen": _home(request), **extra}))
+        if name == "support_link_clicked" and keep.get("type") and keep.get("placement"):
+            # Dec 14: the last tap, so a payment that follows can say what led to it.
+            from . import official
+
+            await store.store_async(_note_support_click, official.current(), keep["type"], keep["placement"])
         return _json({"ok": True})
     if name == "ready":
         # Numbers and a few known words only: what the wait was, and why.
@@ -3012,7 +3024,7 @@ async def api_support(request: Request) -> Response:
     if not support.claim(person, user.created_at, int(time.time())):
         return _json({"show": False})
     _track("support_prompt_shown", {"surface": "app", "placement": "watch_send"})
-    return _json({"show": True, **support.app_options("watch_send")})
+    return _json({"show": True, **support.app_options("watch_send", support.ref_for(person))})
 
 
 # -- Send feedback (Dec 5) ----------------------------------------------------------------
