@@ -1,0 +1,187 @@
+"""Supporter payments from Stripe (Dec 14): who backed Daash, and what led to it.
+
+The two Back Daash links (support.py) carry client_reference_id, the person's
+opaque PostHog id, when they are signed in. Stripe gives it back on the
+checkout, and POST /stripe/webhook (hosted.py) hands each event here once its
+signature checks out:
+
+- checkout.session.completed (and .async_payment_succeeded, for a payment
+  that clears later): a beer (mode payment) or the monthly (mode
+  subscription). One supporter_payment_completed event: kind, amount,
+  currency, and the surface and placement of their last tap on a Back Daash
+  link in the 24 hours before, where there was one.
+- customer.subscription.updated and .deleted: the monthly changed. Stripe's
+  subscription doesn't carry the reference, so the person is found by the
+  subscription id kept from their checkout. One supporter_status_changed
+  event, only when their status actually changed (Stripe sends updates on
+  every renewal too).
+
+Both set supporter_status (active or cancelled), supporter_kind (beer or
+monthly) and supporter_since (the date of their first payment) on the
+person. Nothing from Stripe's customer details goes anywhere: no email, name,
+address or message. Only the fields read below are ever looked at.
+
+A checkout without a reference (a signed-out tap) is still counted, under
+the anonymous id, with nothing set on anyone.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import logging
+import time
+from datetime import datetime, timezone
+from typing import Any, Mapping
+
+from . import analytics, store, support
+
+log = logging.getLogger(__name__)
+
+SECRET_ENV = "STRIPE_WEBHOOK_SECRET"
+# Stripe's own default: a signature older (or newer) than this is refused, so a captured
+# delivery can't be replayed later.
+TOLERANCE = 300
+# A Stripe event is a few kilobytes; anything far bigger is not one.
+MAX_BODY = 256 * 1024
+# How far back a tap on a Back Daash link still counts as what led to a payment.
+TOUCH_WINDOW = 24 * 3600
+
+PAID_EVENTS = ("checkout.session.completed", "checkout.session.async_payment_succeeded")
+SUBSCRIPTION_EVENTS = ("customer.subscription.updated", "customer.subscription.deleted")
+HANDLED = PAID_EVENTS + SUBSCRIPTION_EVENTS
+
+# Stripe's subscription statuses, as the two words PostHog gets. Anything else (incomplete) changes nothing.
+_ACTIVE = {"active", "trialing", "past_due"}
+_CANCELLED = {"canceled", "unpaid", "incomplete_expired", "paused"}
+# Currencies Stripe counts in whole units rather than hundredths.
+_ZERO_DECIMAL = {"bif", "clp", "djf", "gnf", "jpy", "kmf", "krw", "mga", "pyg", "rwf", "ugx", "vnd", "vuv",
+                 "xaf", "xof", "xpf"}
+
+
+def verify(payload: bytes, header: str | None, secret: str, now: float | None = None) -> bool:
+    """Whether `payload` is what Stripe signed with this endpoint's secret, within the tolerance.
+
+    Stripe-Signature is "t=<unix time>,v1=<hex HMAC-SHA256 of '<t>.<body>'>", with possibly several v1
+    (while a secret is being rolled). Any one matching is enough.
+    """
+    if not secret or not header:
+        return False
+    stamp, signatures = None, []
+    for part in header.split(","):
+        key, _, value = part.strip().partition("=")
+        if key == "t":
+            stamp = value
+        elif key == "v1" and value:
+            signatures.append(value)
+    try:
+        when = int(stamp or "")
+    except ValueError:
+        return False
+    if not signatures or abs((time.time() if now is None else now) - when) > TOLERANCE:
+        return False
+    expected = hmac.new(secret.encode(), f"{when}.".encode() + payload, hashlib.sha256).hexdigest()
+    return any(hmac.compare_digest(expected, given) for given in signatures)
+
+
+def _day(at: int) -> str:
+    return datetime.fromtimestamp(at, tz=timezone.utc).strftime("%Y-%m-%d")
+
+
+def _amount(minor: Any, currency: str) -> float | int | None:
+    if not isinstance(minor, int):
+        return None
+    return minor if currency in _ZERO_DECIMAL else round(minor / 100, 2)
+
+
+def _person_props(state: Mapping[str, Any]) -> dict[str, Any]:
+    return {"supporter_status": state["status"], "supporter_kind": state["kind"],
+            "supporter_since": _day(state["since"])}
+
+
+def handle(event: Mapping[str, Any], now: int | None = None) -> str:
+    """Act on one verified Stripe event. Returns one word saying what happened (for the response and tests).
+
+    Idempotent by event id: a delivery Stripe repeats is "duplicate" and does nothing.
+    """
+    kind_of = event.get("type")
+    event_id = event.get("id")
+    if kind_of not in HANDLED:
+        return "ignored"
+    if not isinstance(event_id, str) or not event_id:
+        return "malformed"
+    obj = ((event.get("data") or {}).get("object")) or {}
+    if not isinstance(obj, Mapping):
+        return "malformed"
+    now = int(time.time()) if now is None else now
+    if not store.claim_stripe_event(event_id, now):
+        return "duplicate"
+    try:
+        created = event.get("created") if isinstance(event.get("created"), int) else now
+        if kind_of in PAID_EVENTS:
+            return _paid(obj, created, now)
+        return _subscription(kind_of, obj, now)
+    except Exception:
+        # Let Stripe retry: forget the id, and say nothing of the payload in the log.
+        store.release_stripe_event(event_id)
+        log.warning("stripe event %s could not be handled", kind_of)
+        raise
+
+
+def _paid(session: Mapping[str, Any], created: int, now: int) -> str:
+    if session.get("payment_status") == "unpaid":
+        # A payment that clears later sends checkout.session.async_payment_succeeded then.
+        return "unpaid"
+    mode = session.get("mode")
+    kind = {"payment": "beer", "subscription": "monthly"}.get(mode)
+    if kind is None:
+        return "ignored"
+    currency = str(session.get("currency") or "").lower()[:3]
+    ref = support.clean_ref(session.get("client_reference_id"))
+    properties: dict[str, Any] = {"kind": kind, "amount": _amount(session.get("amount_total"), currency),
+                                  "currency": currency or None}
+    if not ref:
+        analytics.capture_person("supporter_payment_completed", "anonymous",
+                                 {k: v for k, v in properties.items() if v is not None})
+        return "anonymous"
+    touch = store.last_support_click(ref, TOUCH_WINDOW, now)
+    if touch:
+        properties.update({"surface": touch["surface"], "placement": touch["placement"]})
+    before = store.supporter(ref=ref)
+    subscription = session.get("subscription") if isinstance(session.get("subscription"), str) else None
+    # A beer bought while the monthly is running doesn't make them a beer supporter.
+    if kind == "beer" and before and before["kind"] == "monthly" and before["status"] == "active":
+        kind_kept = "monthly"
+    else:
+        kind_kept = kind
+    since = min(before["since"], created) if before else created
+    store.save_supporter(ref, kind_kept, "active", since, subscription, now)
+    state = {"kind": kind_kept, "status": "active", "since": since}
+    analytics.capture_person("supporter_payment_completed", ref,
+                             {k: v for k, v in properties.items() if v is not None}, _person_props(state))
+    return "paid"
+
+
+def _subscription(kind_of: str, sub: Mapping[str, Any], now: int) -> str:
+    sub_id = sub.get("id") if isinstance(sub.get("id"), str) else None
+    before = store.supporter(subscription=sub_id) if sub_id else None
+    if before is None:
+        # A subscription we never saw a checkout for (no reference, or bought before this existed).
+        return "unknown"
+    if kind_of == "customer.subscription.deleted":
+        status = "cancelled"
+    else:
+        found = str(sub.get("status") or "")
+        status = "active" if found in _ACTIVE else "cancelled" if found in _CANCELLED else None
+        if status is None:
+            return "unchanged"
+    if before["kind"] != "monthly" and status == "cancelled":
+        # They've since bought a beer: an old monthly ending doesn't undo that.
+        return "unchanged"
+    if status == before["status"] and before["kind"] == "monthly":
+        return "unchanged"
+    store.save_supporter(before["ref"], "monthly", status, before["since"], sub_id, now)
+    state = {"kind": "monthly", "status": status, "since": before["since"]}
+    analytics.capture_person("supporter_status_changed", before["ref"],
+                             {"kind": "monthly", "status": status}, _person_props(state))
+    return status

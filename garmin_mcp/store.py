@@ -261,6 +261,35 @@ CREATE TABLE IF NOT EXISTS support_prompts (
 );
 """
 
+# Supporter payments (Dec 14), all keyed by `ref`: the opaque PostHog id the Stripe links carry as
+# client_reference_id (support.ref_for), never an email or a name. support_clicks keeps only each
+# person's last tap on a Back Daash link, so a payment can say what led to it. supporters keeps their
+# state as /stripe/webhook last heard it, and the Stripe subscription id, because Stripe's subscription
+# events don't carry the reference. stripe_events is the webhook's event ids, kept 30 days, so a
+# delivery Stripe repeats is handled once.
+SUPPORTER_SCHEMA = """
+CREATE TABLE IF NOT EXISTS support_clicks (
+    ref           TEXT PRIMARY KEY,
+    at            INTEGER NOT NULL,
+    kind          TEXT NOT NULL,
+    surface       TEXT NOT NULL,
+    placement     TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS supporters (
+    ref           TEXT PRIMARY KEY,
+    kind          TEXT NOT NULL,
+    status        TEXT NOT NULL,
+    since         INTEGER NOT NULL,
+    updated_at    INTEGER NOT NULL,
+    subscription  TEXT
+);
+CREATE INDEX IF NOT EXISTS supporters_subscription ON supporters (subscription);
+CREATE TABLE IF NOT EXISTS stripe_events (
+    id            TEXT PRIMARY KEY,
+    at            INTEGER NOT NULL
+);
+"""
+
 # The Daash app offered on a workout push (Nov 23): the first push, and once
 # more a week or more later for someone who hasn't opened the app. Keyed like
 # watch_sends, so it's once per person, however many sign-ins they've had.
@@ -712,7 +741,7 @@ def _open_db(path: str) -> sqlite3.Connection:
 def _make_schema(conn: sqlite3.Connection) -> None:
     conn.execute("PRAGMA journal_mode=WAL")
     for script in (SCHEMA, OAUTH_SCHEMA, OFFICIAL_SCHEMA, FRIENDS_SCHEMA, NOTICES_SCHEMA, APP_SCHEMA,
-                   RACE_PROMPT_SCHEMA, PUSH_SCHEMA, WATCH_SCHEMA, APP_PUSH_SCHEMA, SUPPORT_SCHEMA,
+                   RACE_PROMPT_SCHEMA, PUSH_SCHEMA, WATCH_SCHEMA, APP_PUSH_SCHEMA, SUPPORT_SCHEMA, SUPPORTER_SCHEMA,
                    PLAN_CHOICE_SCHEMA, EMAIL_SENDS_SCHEMA, USAGE_WEEKS_SCHEMA, WEEKLY_SKIPS_SCHEMA,
                    OAUTH_RETIRED_SCHEMA, CUT_OFF_SCHEMA, PROVIDER_SCHEMA, CHAT_SCHEMA, NATIVE_SCHEMA,
                    HEARD_SCHEMA, WELCOME_SCHEMA, FEEDBACK_SCHEMA, COACH_NOTES_SCHEMA):
@@ -2565,6 +2594,73 @@ def dismiss_support_prompt(person: str, now: int | None = None) -> None:
                      "ON CONFLICT(person) DO UPDATE SET dismissed_at = excluded.dismissed_at", (person, now))
 
 
+def note_support_click(ref: str | None, kind: str, surface: str, placement: str, now: int | None = None) -> None:
+    """Keep a person's last tap on a Back Daash link (Dec 14): which link, where, when. One row a person."""
+    if not ref:
+        return
+    now = int(time.time()) if now is None else now
+    with _connect() as conn:
+        conn.execute("INSERT INTO support_clicks (ref, at, kind, surface, placement) VALUES (?, ?, ?, ?, ?) "
+                     "ON CONFLICT(ref) DO UPDATE SET at = excluded.at, kind = excluded.kind, "
+                     "surface = excluded.surface, placement = excluded.placement",
+                     (ref, now, kind, surface, placement))
+
+
+def last_support_click(ref: str | None, within: int, now: int | None = None) -> dict[str, Any] | None:
+    """Their last tap on a Back Daash link, if it was within `within` seconds of now."""
+    if not ref:
+        return None
+    now = int(time.time()) if now is None else now
+    with _connect() as conn:
+        row = conn.execute("SELECT at, kind, surface, placement FROM support_clicks WHERE ref = ? AND at >= ?",
+                           (ref, now - within)).fetchone()
+    return {"at": row[0], "kind": row[1], "surface": row[2], "placement": row[3]} if row else None
+
+
+STRIPE_EVENTS_KEPT = 30 * 86400
+
+
+def claim_stripe_event(event_id: str, now: int | None = None) -> bool:
+    """True the first time a Stripe event id is seen (in 30 days); False for a repeat delivery."""
+    now = int(time.time()) if now is None else now
+    with _connect() as conn:
+        conn.execute("DELETE FROM stripe_events WHERE at < ?", (now - STRIPE_EVENTS_KEPT,))
+        return conn.execute("INSERT OR IGNORE INTO stripe_events (id, at) VALUES (?, ?)",
+                            (event_id, now)).rowcount > 0
+
+
+def release_stripe_event(event_id: str) -> None:
+    """Forget an event id whose handling failed, so Stripe's retry is handled."""
+    with _connect() as conn:
+        conn.execute("DELETE FROM stripe_events WHERE id = ?", (event_id,))
+
+
+def supporter(ref: str | None = None, subscription: str | None = None) -> dict[str, Any] | None:
+    """A supporter's state, by their reference or by their Stripe subscription id."""
+    if not ref and not subscription:
+        return None
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT ref, kind, status, since, updated_at, subscription FROM supporters WHERE "
+            + ("ref = ?" if ref else "subscription = ?"), (ref or subscription,)).fetchone()
+    keys = ("ref", "kind", "status", "since", "updated_at", "subscription")
+    return dict(zip(keys, row)) if row else None
+
+
+def save_supporter(ref: str, kind: str, status: str, since: int, subscription: str | None,
+                   now: int | None = None) -> None:
+    """Write a supporter's state. `since` is only ever kept at its earliest; a subscription id, once known, stays
+    unless a new one replaces it."""
+    now = int(time.time()) if now is None else now
+    with _connect() as conn:
+        conn.execute(
+            "INSERT INTO supporters (ref, kind, status, since, updated_at, subscription) VALUES (?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(ref) DO UPDATE SET kind = excluded.kind, status = excluded.status, "
+            "since = MIN(supporters.since, excluded.since), updated_at = excluded.updated_at, "
+            "subscription = COALESCE(excluded.subscription, supporters.subscription)",
+            (ref, kind, status, since, now, subscription))
+
+
 PLAN_CHOICES = ("chat", "app")
 
 
@@ -2680,6 +2776,11 @@ def forget_usage(user_token: str, email_hash: str | None) -> None:
         conn.execute("DELETE FROM welcome_emails WHERE user_id IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM plans_made WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM support_prompts WHERE person IN (?, ?)", (user_token, email_hash or user_token))
+        from . import analytics
+
+        refs = (analytics.distinct_id(user_token), analytics.distinct_id(email_hash or user_token))
+        conn.execute("DELETE FROM support_clicks WHERE ref IN (?, ?)", refs)
+        conn.execute("DELETE FROM supporters WHERE ref IN (?, ?)", refs)
 
 
 def save_heard_from(person: str, answer: str, assistant: str | None = None, where: str = "",

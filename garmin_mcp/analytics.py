@@ -218,6 +218,24 @@ def capture_as(event: str, who: str | None, properties: dict[str, Any] | None = 
     threading.Thread(target=_post, args=(_payload(event, None, distinct, properties),), daemon=True).start()
 
 
+def capture_person(event: str, who: str, properties: dict[str, Any] | None = None,
+                   person: dict[str, Any] | None = None) -> None:
+    """One event for a distinct id already made by distinct_id(), setting properties on that person (Dec 14).
+
+    For the Stripe webhook, which knows the person only by the opaque id their
+    link carried. Unlike capture(), the person profile is processed, so the
+    `person` properties ($set) land on them. Never put an email or a name in
+    either: the event goes through the same scrub as every other.
+    """
+    if not KEY:
+        return
+    payload = _payload(event, None, who, properties)
+    payload["properties"]["$process_person_profile"] = who != "anonymous"
+    if person and who != "anonymous":
+        payload["properties"]["$set"] = _scrub(person)
+    threading.Thread(target=_post, args=(payload,), daemon=True).start()
+
+
 def capture_now(event: str, subject: str | None = None, properties: dict[str, Any] | None = None) -> None:
     """Record one event and wait for it to go: for a process about to exit
     (the watchdog, Nov 24), where a thread of its own would die with it."""

@@ -1827,7 +1827,7 @@ def _with_support(name: str, result: Any, sent: int, person: str, user: store.Us
     if not support.claim(person, user.created_at, int(now or time.time())):
         return result
     analytics.capture("support_prompt_shown", person, {"surface": "chat", "placement": placement, "tool": name})
-    return {**result, "support": support.chat_prompt(placement)}
+    return {**result, "support": support.chat_prompt(placement, support.ref_for(person))}
 
 
 # The apps that show only what the model writes (Nov 13): no cards for them.
@@ -1976,6 +1976,9 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
                  },
             )
         _plan_card_event(name, result, user.email_hash or user_token, user)
+        if name == "get_connection_status" and isinstance(result, dict) and "support_daash" in result:
+            # Dec 14: the support links say who is asking, so a payment can be joined to them.
+            result = {**result, "support_daash": support.about(support.ref_for(person))}
         if alone:
             _app_link_event(name, result, user.email_hash or user_token, user)
             return result
@@ -4975,11 +4978,54 @@ async def back_daash(request: Request) -> Response:
         return RedirectResponse("https://daash.run", status_code=302)
     placement = request.query_params.get("p")
     placement = placement if placement in support.PLACEMENTS else "about"
+    # Dec 14: a signed-in person's link carries their opaque id (support.ref_for), which goes on to
+    # Stripe as client_reference_id and is this click's distinct id. Anything not of that shape is dropped.
+    ref = support.clean_ref(request.query_params.get("r"))
     if request.method == "GET" and not _PREVIEWERS.search(request.headers.get("user-agent", "") or "bot"):
-        analytics.capture_as("support_link_clicked", None, {
+        analytics.capture_as("support_link_clicked", ref, {
             "type": kind, "surface": "chat", "placement": placement, "$process_person_profile": False})
-    return RedirectResponse(support.link(kind, "chat", placement), status_code=302,
+        if ref:
+            await store.store_async(store.note_support_click, ref, kind, "chat", placement)
+    return RedirectResponse(support.link(kind, "chat", placement, ref), status_code=302,
                             headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
+
+
+@mcp.custom_route("/stripe/webhook", methods=["POST"])
+async def stripe_webhook(request: Request) -> Response:
+    """Stripe's events for the Back Daash links (Dec 14): see stripe_hook.py.
+
+    Refused unless signed with STRIPE_WEBHOOK_SECRET (which is never logged or
+    echoed). With no secret set the endpoint is off. Answers 200 for every
+    verified event, handled or not, so Stripe doesn't retry what we ignore;
+    5xx only when handling failed and a retry should come.
+    """
+    from . import stripe_hook
+
+    secret = os.environ.get(stripe_hook.SECRET_ENV, "").strip()
+    if not secret:
+        return JSONResponse({"error": "Not set up."}, status_code=503)
+    try:
+        length = int(request.headers.get("content-length") or 0)
+    except ValueError:
+        length = 0
+    if length > stripe_hook.MAX_BODY:
+        return JSONResponse({"error": "Too large."}, status_code=413)
+    body = await request.body()
+    if len(body) > stripe_hook.MAX_BODY:
+        return JSONResponse({"error": "Too large."}, status_code=413)
+    if not stripe_hook.verify(body, request.headers.get("stripe-signature"), secret):
+        return JSONResponse({"error": "Bad signature."}, status_code=400)
+    try:
+        event = json.loads(body)
+    except ValueError:
+        return JSONResponse({"error": "Not JSON."}, status_code=400)
+    if not isinstance(event, dict):
+        return JSONResponse({"error": "Not an event."}, status_code=400)
+    try:
+        outcome = await store.store_async(stripe_hook.handle, event)
+    except Exception:  # noqa: BLE001 - stripe_hook has logged the event type; Stripe retries a 500
+        return JSONResponse({"error": "Not handled."}, status_code=500)
+    return JSONResponse({"ok": True, "outcome": outcome}, headers={"Cache-Control": "no-store"})
 
 
 @mcp.custom_route("/email/open", methods=["GET"])
