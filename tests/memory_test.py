@@ -257,8 +257,30 @@ lt.note_timeouts(1, now=t0)       # the count restarted (a heartbeat): 1 new
 check("a restarted count adds what's new", lt.timeout_counts(t0)[1] == 6, str(lt.timeout_counts(t0)))
 check("they fall out with the hour", lt.timeout_counts(t0 + 700) == (0, 0), str(lt.timeout_counts(t0 + 700)))
 
-print("\nthe profile")
+print("\nthe profile: off unless GARMIN_MCP_MEMORY_PROFILE=1 (Dec 14)")
+os.environ.pop("GARMIN_MCP_MEMORY_PROFILE", None)
+touched: list[str] = []
+real_start, real_take, real_compare = tracemalloc.start, tracemalloc.take_snapshot, tracemalloc.Snapshot.compare_to
+tracemalloc.start = lambda *a, **k: touched.append("start")
+tracemalloc.take_snapshot = lambda *a, **k: touched.append("take_snapshot")
+tracemalloc.Snapshot.compare_to = lambda *a, **k: touched.append("compare_to") or []
+try:
+    off = memwatch.Watch(profile_mb=600, profile_every=1800)
+    seen = [off.profile(rss, at) for rss, at in ((700, 0), (720, 10), (900, 1900), (1100, 4000))]
+finally:
+    tracemalloc.start, tracemalloc.take_snapshot, tracemalloc.Snapshot.compare_to = real_start, real_take, real_compare
+check("off by default: never a profile, however high memory goes", not off.profile_on and seen == [None] * 4, str(seen))
+check("off by default: tracemalloc never started, snapshotted or compared",
+      touched == [] and not tracemalloc.is_tracing(), str(touched))
+for value, on in (("1", True), ("0", False), ("", False), ("yes", False)):
+    os.environ["GARMIN_MCP_MEMORY_PROFILE"] = value
+    check(f"GARMIN_MCP_MEMORY_PROFILE={value!r}: {'on' if on else 'off'}", memwatch.Watch().profile_on is on)
+os.environ.pop("GARMIN_MCP_MEMORY_PROFILE", None)
+
+print("\nthe profile, switched on")
+os.environ["GARMIN_MCP_MEMORY_PROFILE"] = "1"
 p = memwatch.Watch(profile_mb=600, profile_every=1800)
+os.environ.pop("GARMIN_MCP_MEMORY_PROFILE", None)
 was_tracing = tracemalloc.is_tracing()
 check("below 600 MB: off", p.profile(400, 0) is None and not tracemalloc.is_tracing())
 check("above it: tracing starts, first look taken", p.profile(700, 10) is None and tracemalloc.is_tracing())
@@ -270,6 +292,48 @@ check("30 minutes on: the 20 places that grew most, with file and line",
 p.profile(300, 2000)
 check("well back down: tracing stops again", not tracemalloc.is_tracing())
 del hoard
+
+print("\nthe heartbeat doesn't wait for a running profile")
+import threading  # noqa: E402
+
+release, entered = threading.Event(), threading.Event()
+profile_calls: list[float] = []
+
+
+class SlowProfile(memwatch.Watch):
+    def profile(self, rss_mb, now=None):
+        profile_calls.append(rss_mb)
+        entered.set()
+        release.wait(30)  # a snapshot and compare that takes minutes
+        return None
+
+
+real_watch, real_enabled, real_beat = hosted._WATCH, analytics.enabled, hosted.heartbeat_once
+beats: list[dict] = []
+hosted._WATCH = SlowProfile(warn_mb=10**6, guard_mb=10**6, profile_mb=600, profile_on=True)
+analytics.enabled = lambda: True
+hosted.heartbeat_once = lambda figures: beats.append(dict(figures)) or {"rss_mb": figures.get("rss_mb")}
+try:
+    started = time.monotonic()
+    first = hosted.vitals_once(now=500, figures={"rss_mb": 700})
+    entered.wait(5)
+    second = hosted.vitals_once(now=560, figures={"rss_mb": 710})
+    took = time.monotonic() - started
+    check("the profile runs in its own thread", entered.is_set() and any(
+        t.name == "memory-profile" for t in threading.enumerate()))
+    check("two heartbeats sent while the profile is still running",
+          len(beats) == 2 and first.get("rss_mb") == 700 and second.get("rss_mb") == 710 and took < 5,
+          f"{len(beats)} beats in {took:.1f} s")
+    check("a minute with a profile running doesn't start another", profile_calls == [700], str(profile_calls))
+finally:
+    release.set()
+    for t in threading.enumerate():
+        if t.name == "memory-profile":
+            t.join(5)
+    hosted._WATCH, analytics.enabled, hosted.heartbeat_once = real_watch, real_enabled, real_beat
+hosted.vitals_once(now=620, figures={"rss_mb": 300})
+check("off: vitals starts no profile thread",
+      not hosted._WATCH.profile_on and not any(t.name == "memory-profile" for t in threading.enumerate()))
 
 print("\nthe minute's check in the server")
 emails.clear()
