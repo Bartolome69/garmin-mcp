@@ -387,19 +387,19 @@ def from_collected(data: dict[str, Any]) -> tuple[list[Planned], list[Actual]]:
 # 1. A day with a planned session of the same sport takes that day's activity,
 #    whatever its length: done at 85% or more, partial from 40% ("7.8 of
 #    12 km"), and under 40% the activity is an extra run and the session stays.
-# 2. Only a day with nothing of its sport looks elsewhere: a session missed in
-#    the last 2 days first, then at most the next day, and only within 20% of
-#    its length. A fixed-day session (run club, group run, race) never moves.
-#    Strength looks across its own Monday-to-Sunday week instead, never past it.
-# 3. Where two sessions fit about as well, it doesn't guess: the activity is
-#    left unmatched with a question, and the plan stays as it was.
+# 2. Only a day with nothing of its sport looks elsewhere, and only within the
+#    activity's own Monday-to-Sunday week (Dec 14): the nearest-fitting missed
+#    session earlier in the week first, then one later in the week (done
+#    early), within 20% of its length (strength by existence). Never another
+#    week. A fixed-day session (run club, group run, race) never moves.
+# 3. Where two of the day's own sessions fit about as well, it doesn't guess:
+#    the activity is left unmatched with a question, and the plan stays as it
+#    was. A session moved from another day is picked by a fixed tie-break.
 # 4. What the person chose for an activity comes before all of it.
 
 DONE_FROM = 0.85
 PARTIAL_FROM = 0.40
 MOVE_WITHIN = 0.20
-CATCH_UP_DAYS = 2
-PULL_DAYS = 1
 # Two candidates whose fit differs by less than this are a toss-up: ask.
 ASK_MARGIN = 0.10
 
@@ -531,44 +531,40 @@ def match_v2(
             continue
 
         def movable(p: Planned) -> bool:
+            # Only this activity's own Monday-to-Sunday week (Dec 14): a
+            # Sunday run never ticks off next Monday's, a Monday run never
+            # last Sunday's. The week is the only limit on days.
+            if monday_of(p.day) != monday_of(a.day) or p.day == a.day:
+                return False
             if not open_(p) or not compatible(p, a) or p.fixed_day:
                 return False
             if p.hard and a.easy:
                 return False
             r = ratio_of(p, a)
             if r is None:
-                return p.sport == "strength"
+                # Nothing to measure against: strength and other unsized
+                # cross-training count by existence. A run with no size can't
+                # tell a top-up from the real thing, so it stays on its day.
+                return p.sport != "run"
             return abs(1 - r) <= MOVE_WITHIN
 
-        if a.sport == "strength":
-            # Strength counts for its own week (Mon to Sun), wherever in it the
-            # gym session landed: one done Sunday after the long run is that
-            # week's, caught up from Monday, never next Monday's pulled
-            # forward (Dec 14). Earlier this week first, then later this week
-            # (done early is done); nothing in the week, it's an extra.
-            def in_week(p: Planned) -> bool:
-                return monday_of(p.day) == monday_of(a.day) and movable(p)
-            tiers = (
-                ("missed_catchup", [p for p in sessions if p.day < a.day and in_week(p)]),
-                ("forward_pull", [p for p in sessions if p.day > a.day and in_week(p)]),
-            )
-        else:
-            tiers = (
-                ("missed_catchup", [p for p in sessions if 0 < (a.day - p.day).days <= CATCH_UP_DAYS and movable(p)]),
-                ("forward_pull", [p for p in sessions if 0 < (p.day - a.day).days <= PULL_DAYS and movable(p)]),
-            )
+        def rank(p: Planned) -> tuple[float, int, str, str]:
+            # The tie-break, in order: the session the activity fits best by
+            # size (distance when both have one, else time, so a 25 km run
+            # is the long run rather than the easy 10), then the nearest day,
+            # then the earlier day, then the schedule id. Always one answer.
+            return (round(_fit(ratio_of(p, a)), 2), abs((p.day - a.day).days), p.day.isoformat(), p.name)
+
+        tiers = (
+            # A missed session earlier in the week first (catching up), then
+            # one later in the week (done early).
+            ("missed_catchup", [p for p in sessions if p.day < a.day and movable(p)]),
+            ("forward_pull", [p for p in sessions if p.day > a.day and movable(p)]),
+        )
         for reason, found in tiers:
             if not found:
                 continue
-            ranked = sorted(((_fit(ratio_of(p, a)) + 0.01 * abs((p.day - a.day).days), p) for p in found),
-                            key=lambda t: (t[0], t[1].name))
-            # Two gym sessions open in the week are the same thing to a
-            # strength activity (only existence counts): the nearest takes
-            # it, rather than a question nobody can answer better.
-            if a.sport != "strength" and toss_up(ranked):
-                ask(a, [ranked[0][1], ranked[1][1]])
-            else:
-                take(ranked[0][1], a, reason, len(found))
+            take(min(found, key=rank), a, reason, len(found))
             break
         else:
             extra.append((a, "no_session"))

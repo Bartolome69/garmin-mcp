@@ -109,7 +109,8 @@ result = plan(items2, [run(2, THU, 6.0)], THU, metres={21: 10000})
 check("but not when it's more than 20% off: then it's an extra run",
       row(result, 201)["status"] == "missed" and any(x.get("matched") == "no_session" for x in extras(result)))
 result = plan([item(203, MON, "Easy 10 km", 23)], [run(3, THU, 10)], THU, metres={23: 10000})
-check("and not from 3 days back", row(result, 203)["status"] == "missed")
+check("from 3 days back in the same week too (Dec 14: the week is the only limit)",
+      row(result, 203)["status"] == "done, moved" and row(result, 203)["match"]["reason"] == "missed_catchup")
 
 print("\nnever pulled forward past today's own session")
 items3 = [item(301, THU, "Easy 12 km", 31), item(302, FRI, "Easy 8 km", 32)]
@@ -214,14 +215,46 @@ check("plan view: Monday 7 done on Sunday 13", row(result, 701)["status"] == "do
 check("plan view: Monday 14 is today's, not done", row(result, 703)["status"] == "today"
       and not row(result, 703).get("activity_id"), str(row(result, 703)))
 
-print("\nruns: unchanged")
-E14 = Planned(D14, "e-14", "run", metres=10000, title="10km easy")
+print("\nruns: the same week rule (Dec 14)")
 E7 = Planned(D7, "e-7", "run", metres=10000, title="10km easy")
-r = match_v2([E7, E14], [Actual(D13, "Run", "run", metres=10000, seconds=3300, activity_id=320)], D14)
-check("a Sunday run with nothing that day still pulls Monday's like-for-like run a day ahead",
-      [(d["name"], d["reason"]) for d in r.done] == [("e-14", "forward_pull")], str(r.done))
-r = match_v2([E7], [Actual(D13, "Run", "run", metres=10000, seconds=3300, activity_id=320)], D14)
-check("and a run never catches up a session 6 days back", not r.done and len(r.extra) == 1, str(r.done))
+E14 = Planned(D14, "e-14", "run", metres=10000, title="10km easy")
+sun_run = Actual(D13, "Run", "run", metres=10000, seconds=3300, activity_id=320)
+r = match_v2([E7, E14], [sun_run], D14)
+check("Sunday 13's run catches up Monday 7's missed run",
+      [(d["name"], d["reason"], d["done_on"]) for d in r.done] == [("e-7", "missed_catchup", "2026-12-13")], str(r.done))
+check("and Monday 14's stays open", [m["name"] for m in r.missed + r.upcoming] == ["e-14"], str((r.missed, r.upcoming)))
+r = match_v2([Planned(D7, "e-7", "run", metres=10000, title="10km easy"), E14],
+             [Actual(D7, "Run", "run", metres=10000, seconds=3300, activity_id=307), sun_run], D14)
+check("no run left open that week: Sunday's run is an extra, next week untouched",
+      [d["name"] for d in r.done] == ["e-7"] and any(x["activity_id"] == 320 and x["reason"] == "no_session" for x in r.extra),
+      str((r.done, r.extra)))
+S13 = Planned(D13, "s-13", "run", metres=10000, title="10km easy")
+r = match_v2([S13], [Actual(D14, "Run", "run", metres=10000, seconds=3300, activity_id=321)], D14)
+check("a Monday run never ticks off last Sunday's session", not r.done and len(r.extra) == 1
+      and [m["name"] for m in r.missed] == ["s-13"], str((r.done, r.missed)))
+W9, T10 = D7 + timedelta(days=2), D7 + timedelta(days=3)
+r = match_v2([Planned(T10, "t-10", "run", metres=10000, title="10km easy")],
+             [Actual(W9, "Run", "run", metres=10000, seconds=3300, activity_id=322)], W9)
+check("a run done early on Wednesday counts for Thursday's",
+      [(d["name"], d["reason"]) for d in r.done] == [("t-10", "forward_pull")], str(r.done))
+r = match_v2([Planned(D7 + timedelta(days=1), "easy-8", "run", metres=10000, seconds=3300, title="10km easy"),
+              Planned(D7 + timedelta(days=5), "long-12", "run", metres=24000, seconds=8400, title="24km long run")],
+             [Actual(D13, "Long run", "run", metres=25000, seconds=8600, activity_id=323)], D13)
+check("two runs open in the week: 25 km takes the long run, not the easy one",
+      [d["name"] for d in r.done] == ["long-12"] and not r.questions, str((r.done, r.questions)))
+r = match_v2([Planned(D7 + timedelta(days=1), "a-8", "run", metres=10000, title="10km easy"),
+              Planned(D7 + timedelta(days=3), "b-10", "run", metres=10000, title="10km easy")],
+             [Actual(D13, "Run", "run", metres=10000, seconds=3300, activity_id=324)], D13)
+check("equal fit: the nearest day wins, no question", [d["name"] for d in r.done] == ["b-10"] and not r.questions,
+      str((r.done, r.questions)))
+# Late on Sunday in the runner's own timezone, already Monday in UTC: Garmin's
+# startTimeLocal is the local time, and the day comes from it.
+late = [{**run(330, D13, 10.0), "startTimeLocal": "2026-12-13 23:50:00", "startTimeGMT": "2026-12-14 07:50:00"}]
+result = plan([item(801, D7, "Easy 10 km", 81), item(802, D14, "Easy 10 km", 82)], late, D14,
+              metres={81: 10000, 82: 10000})
+check("a run at 23:50 on Sunday (Monday in UTC) is Sunday's: Monday 7's catch-up",
+      row(result, 801)["status"] == "done, moved" and row(result, 801).get("done_on") == "2026-12-13", str(row(result, 801)))
+check("and Monday 14's run is today's, not done", row(result, 802)["status"] == "today", str(row(result, 802)))
 
 print("\nthe person's choice comes first")
 result = plan(items, [run(1, THU, 7.8)], THU, metres=metres, matching_ctx={"choices": {"1": "102"}})
