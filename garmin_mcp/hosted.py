@@ -7273,7 +7273,7 @@ def memory_guard_restart(figures: Mapping[str, Any]) -> None:
             f"Daash restarted itself: memory reached {figures.get('rss_mb')} MB ({when})",
             f"At {when} (UK time) the server was using {figures.get('rss_mb')} MB, past the "
             f"{MEMORY_GUARD_MB} MB guard, so it restarted itself gracefully before the machine ran out. "
-            "It is back in about a minute. memory_profile events in PostHog name where the memory went.\n")
+            "It is back in about a minute. Set GARMIN_MCP_MEMORY_PROFILE=1 to log where the memory goes (it can stall the server; leave it off normally).\n")
     os.kill(os.getpid(), signal.SIGTERM)
     # If the graceful stop hangs, go anyway; Fly starts it again.
     threading.Timer(90, lambda: os._exit(MEMORY_GUARD_EXIT)).start()
