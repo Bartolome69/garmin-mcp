@@ -16,7 +16,7 @@ export function DoneTodayCard({ done, onOpen }: { done: DoneToday; onOpen: () =>
   const off = done.status === 'slightly_off';
   return (
     <Card variant="row" testID="done-today" onPress={onOpen} label={doneLabel(done)} hint="Opens the run"
-      icon={<Mark mark={off ? 'up' : 'check'} tone={off ? 'warn' : 'good'} size={28} testID={`done-mark-${off ? 'off' : 'on'}`} />}>
+      icon={<Mark mark={off ? 'up' : 'check'} tone={off ? 'over' : 'good'} size={28} testID={`done-mark-${off ? 'off' : 'on'}`} />}>
       <Text variant="label" numeric>{`Done today · ${done.time}`}</Text>
       <Text variant="t15" weight="semibold" numeric>{`${done.title} · ${done.summary}`}</Text>
       {off ? (

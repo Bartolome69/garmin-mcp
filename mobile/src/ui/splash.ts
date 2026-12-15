@@ -6,7 +6,7 @@
 // connection shows the phone's last copy instead of holding the splash.
 export const SPLASH_MIN_MS = 1000;
 export const SPLASH_MAX_MS = 3000;
-export const SPLASH_FADE_MS = 300;
+export const SPLASH_FADE_MS = 200;
 
 // What's left of the minimum, in milliseconds, at `now` for a launch that started at `startedAt`.
 export function splashWait(startedAt: number, now: number, min = SPLASH_MIN_MS): number {
