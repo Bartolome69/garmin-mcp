@@ -41,8 +41,8 @@ export async function getJson<T>(path: string, init?: { timeoutMs?: number; fres
   return request<T>(path, { timeoutMs: init?.timeoutMs, tries: init?.tries, headers: init?.fresh ? { 'X-Daash-Fresh': '1' } : undefined });
 }
 
-export async function postJson<T>(path: string, body: unknown, init?: { timeoutMs?: number }): Promise<T> {
-  return request<T>(path, { method: 'POST', body, timeoutMs: init?.timeoutMs });
+export async function postJson<T>(path: string, body: unknown, init?: { timeoutMs?: number; headers?: Record<string, string> }): Promise<T> {
+  return request<T>(path, { method: 'POST', body, timeoutMs: init?.timeoutMs, headers: init?.headers });
 }
 
 /** A delete: like a write, never retried here. */

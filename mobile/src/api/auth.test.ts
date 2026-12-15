@@ -34,6 +34,7 @@ jest.mock('expo-web-browser', () => ({
   },
 }));
 
+import { setAnalyticsSink } from '../analytics/analytics';
 import { authorizeUrl, base64url, challengeFor, finishSignIn, PKCE_KEY, signIn, signInPending, SIGN_IN_WORDS } from './auth';
 import { API_BASE, CLIENT_ID, queryOf, REDIRECT_URI } from './base';
 import { ACCESS_KEY, clientConfig, getJson, NotSignedIn, Offline, postJson } from './client';
@@ -158,6 +159,25 @@ describe('signIn', () => {
     replies['/token'] = ['network'];
     await expect(signIn()).resolves.toBe('error');
     expect(mockStore.has(ACCESS_KEY)).toBe(false);
+  });
+  it('the launch funnel: native_signin_started and native_signin_result once per sign-in, with signIn()\'s own answer', async () => {
+    const seen: [string, Record<string, unknown>][] = [];
+    setAnalyticsSink((e, p) => { seen.push([e, p]); });
+    try {
+      replies['/token'] = [{ body: TOKENS }];
+      await Promise.all([signIn(), signIn()]); // two taps, one sign-in
+      mockBrowser = 'cancel';
+      await signIn();
+      mockBrowser = 'throw';
+      await signIn();
+    } finally {
+      setAnalyticsSink(null);
+    }
+    expect(seen).toEqual([
+      ['native_signin_started', {}], ['native_signin_result', { result: 'ok' }],
+      ['native_signin_started', {}], ['native_signin_result', { result: 'cancel' }],
+      ['native_signin_started', {}], ['native_signin_result', { result: 'error' }],
+    ]);
   });
   it('the words for each ending', () => {
     expect(SIGN_IN_WORDS).toEqual({ cancel: 'Sign-in cancelled.', error: 'That sign-in didn’t complete. Try again.' });

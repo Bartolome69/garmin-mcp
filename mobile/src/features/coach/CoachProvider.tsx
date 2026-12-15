@@ -5,6 +5,7 @@
 // Does nothing while coach_enabled is off: no request, nothing drawn.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { track } from '../../analytics/analytics';
 import { Offline, TimedOut } from '../../api/client';
 import { useDb } from '../../db/DbContext';
 import { guardKinds } from '../../domain/replyGuard';
@@ -145,6 +146,8 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
   const send = useCallback(async (text: string, opts?: { starter?: boolean; context?: ContextTag | null }) => {
     const words = text.trim();
     if (!words || streaming || failure === 'offline') return;
+    // The launch funnel (Dec 15): a message went to the Coach. No properties, never the words.
+    track('native_coach_message_sent');
     const tag = opts && 'context' in opts ? opts.context ?? null : context;
     const now = clock();
     const n = local.current++;

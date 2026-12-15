@@ -728,6 +728,14 @@ describe('14. Measuring and feedback (Dec 4)', () => {
     expect(seen.filter(([e]) => e === 'coach_opened')).toEqual([['coach_opened', { entry: 'tab' }]]);
     setAnalyticsSink(null);
   });
+  it('native_coach_message_sent once per message, with no properties and never the words', async () => {
+    record();
+    await openCoach(new FakeCoach());
+    await ask('My left knee hurts after the long run');
+    expect(seen.filter(([e]) => e === 'native_coach_message_sent')).toEqual([['native_coach_message_sent', {}]]);
+    expect(JSON.stringify(seen)).not.toMatch(/knee/);
+    setAnalyticsSink(null);
+  });
   it('coach_opened from Today’s Ask the coach says today; the question is never in it', async () => {
     record();
     await renderRouter(app(new FakeCoach()), { initialUrl: '/today' });

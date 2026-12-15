@@ -14,6 +14,7 @@ import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 
+import { track } from '../analytics/analytics';
 import { API_BASE, CLIENT_ID, form, queryOf, REDIRECT_URI } from './base';
 import { ApiError, SERVER_TROUBLE } from './errors';
 import { postToken, setTokens, type TokenAnswer } from './tokens';
@@ -91,7 +92,9 @@ export async function pendingSignIn(now = Date.now()): Promise<Pending | null> {
  */
 export function signIn(opts: { back?: string } = {}): Promise<SignInResult> {
   if (!current) {
-    const p = run(opts.back);
+    // The launch funnel (Dec 15): a sign-in started, and its answer, once each. A second tap joins this one and says nothing.
+    track('native_signin_started');
+    const p = run(opts.back).then((r) => { track('native_signin_result', { result: r }); return r; });
     current = p;
     p.finally(() => { if (current === p) current = null; });
   }

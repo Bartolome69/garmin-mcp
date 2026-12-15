@@ -5,6 +5,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import { track } from '../../analytics/analytics';
+import { sendPlace, type SendPlace } from '../../analytics/screens';
 import { announce } from '../../ui/motion';
 
 import { useDb } from '../../db/DbContext';
@@ -81,6 +83,11 @@ export function WatchProvider({ children, transport: given, store: givenStore, c
   const said = useRef(new Map<string, string>());
   // Bumped by reset: work begun before it (a pump waiting on Garmin) writes nothing after it.
   const generation = useRef(0);
+  // The launch funnel (Dec 15): where each staged change was started, and each batch confirmed in this
+  // process that hasn't said how its send went. native_watch_send goes once per batch, at its first
+  // outcome: every operation through (ok) or one failed (failed). Nothing about the workout.
+  const placeOf = useRef(new Map<string, SendPlace>());
+  const reporting = useRef(new Map<string, SendPlace>());
 
   useEffect(() => { store.load().then((loaded) => { opsRef.current = loaded; setOps(loaded); }).catch(() => {}); }, [store]);
 
@@ -93,6 +100,11 @@ export function WatchProvider({ children, transport: given, store: givenStore, c
     setOps(opsRef.current);
     for (const batch of new Set(changed.map((o) => o.batch))) {
       const all = opsRef.current.filter((o) => o.batch === batch);
+      const where = reporting.current.get(batch);
+      if (where && (all.some((o) => o.state === 'failed') || all.every(isSettled))) {
+        reporting.current.delete(batch);
+        track('native_watch_send', { result: all.some((o) => o.state === 'failed') ? 'failed' : 'ok', where });
+      }
       // A batch that put something on the watch, all through: offer the way back once. Not new
       // targets (Easier / Harder): the server put a new version in the old one's place, so
       // removing "it" wouldn't take the old targets back. Send the targets you want instead.
@@ -153,15 +165,23 @@ export function WatchProvider({ children, transport: given, store: givenStore, c
     ops,
     connection: transport.connection(),
     applied,
-    stage: (p) => { drafts.current.set(p.id, p); bump((n) => n + 1); },
+    stage: (p) => { drafts.current.set(p.id, p); placeOf.current.set(p.id, sendPlace()); bump((n) => n + 1); },
     draft: (id) => drafts.current.get(id) ?? null,
-    propose: async (req) => { const p = await fetchProposal(req); drafts.current.set(p.id, p); bump((n) => n + 1); return p; },
+    propose: async (req) => {
+      const where = sendPlace();
+      const p = await fetchProposal(req);
+      drafts.current.set(p.id, p); placeOf.current.set(p.id, where); bump((n) => n + 1);
+      return p;
+    },
     confirm: (id) => {
       const p = drafts.current.get(id);
       if (!p || !p.ops.length) return null;
       // A workout with a problem is never sent, and no part of the proposal is: all or nothing.
       if (confirmProblem(p)) return null;
       const batch = `${id}@${clock()}`;
+      // A removal isn't a send.
+      if (p.ops.some((o) => o.kind !== 'remove')) reporting.current.set(batch, placeOf.current.get(id) ?? sendPlace());
+      placeOf.current.delete(id);
       update(confirmOps(p.ops, batch, clock())).then(() => { if (auto) pump(); });
       if (changesPlan(p)) setApplied((a) => [...a, p]);
       drafts.current.delete(id);
@@ -182,6 +202,8 @@ export function WatchProvider({ children, transport: given, store: givenStore, c
       setOps([]);
       setApplied([]);
       drafts.current.clear();
+      placeOf.current.clear();
+      reporting.current.clear();
       toasted.current.clear();
       said.current.clear();
       setToast(null);

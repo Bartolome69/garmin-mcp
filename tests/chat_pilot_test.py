@@ -1724,6 +1724,8 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
     check("a value that is not a boolean is dropped, a false one is kept", "beat_goal" not in rv and rv.get("has_goal") is False
           and rv.get("platform") == "pwa", str(rv))
 
+    native_launch_checks(client, ios)
+
     # -- Send feedback ---------------------------------------------------------------------------
     from garmin_mcp import support_mail
 
@@ -2075,6 +2077,68 @@ def memory_checks(client: TestClient, bart: dict, bart_token: str) -> None:
 
 def SENT_KINDS(event: str) -> list[dict]:  # noqa: N802 - read as a constant-ish helper in checks
     return [e for e in SENT if e["event"] == event]
+
+
+def native_launch_checks(client, ios: dict) -> None:
+    """BAR-75 (Dec 15): the native app's launch funnel events, in known words only."""
+    install = "a1b2c3d4-e5f6-4711-8899-aabbccddeeff"
+    asks = [
+        ("native_first_open", {"platform": "ios"}),
+        ("native_signin_started", {}),
+        ("native_signin_result", {"result": "cancel"}),
+        ("native_onboarding_step", {"step": "paces"}),
+        ("native_screen_viewed", {"screen": "session"}),
+        ("native_watch_send", {"result": "ok", "where": "today"}),
+        ("native_coach_message_sent", {}),
+    ]
+    for name, props in asks:
+        before = len(posted(name))
+        r = client.post("/app/api/event", headers={**ios, "X-Daash-Install": install},
+                        json={"name": name, "properties": {**props, "text": "my knee hurts", "pace": "5:10", "name": "Jo"}})
+        got = posted(name)
+        p = got[-1]["properties"] if got else {}
+        check(f"{name} is sent once with its known words, source native and the platform",
+              r.status_code == 200 and len(got) == before + 1 and all(p.get(k) == v for k, v in props.items())
+              and p.get("source") == "native" and p.get("platform") == "ios" and p.get("app_version") == "1.4.0", f"{r.status_code} {p}")
+        check(f"{name} drops whatever else came with it", not ({"text", "pace", "name"} & set(p))
+              and "knee" not in json.dumps(got[-1]) and "5:10" not in json.dumps(got[-1]), str(p))
+    before = len(SENT)
+    for body in ({"name": "native_paywall_shown", "properties": {}},
+                 {"name": "native_screen_viewed", "properties": {"screen": "settings"}},
+                 {"name": "native_screen_viewed", "properties": {"screen": "How did my long run go?"}},
+                 {"name": "native_screen_viewed", "properties": {}},
+                 {"name": "native_signin_result", "properties": {"result": True}},
+                 {"name": "native_watch_send", "properties": {"result": "ok", "where": "coach"}},
+                 {"name": "native_onboarding_step", "properties": {"step": "reveal"}},
+                 {"name": "native_first_open", "properties": {"platform": "windows"}}):
+        r = client.post("/app/api/event", headers=ios, json=body)
+        check(f"refused: {body['name']} {body['properties']}", r.status_code == 400, f"{r.status_code} {r.text}")
+    check("and nothing refused reached PostHog", len(posted("native_paywall_shown")) == 0 and len(SENT) == before)
+    # Before sign-in: only the four pre-sign-in events, at /app/api/sign-in/native-event, under a well-formed install id.
+    anon = {"X-Daash-Platform": "android", "X-Daash-Layout": "native"}
+    out = "/app/api/sign-in/native-event"
+    r = client.post("/app/api/event", headers=anon, json={"name": "native_first_open", "properties": {"platform": "android"}})
+    check("the signed-in endpoint still needs a token", r.status_code == 401, str(r.status_code))
+    r = client.post(out, headers={**anon, "X-Daash-Install": install}, json={"name": "native_first_open", "properties": {"platform": "android", "email": "jo@example.com"}})
+    e = posted("native_first_open")[-1]
+    check("signed out, first open goes under the install id, with the platform and nothing else", r.status_code == 200
+          and e["distinct_id"] == install and e["properties"].get("platform") == "android" and "example.com" not in json.dumps(e), f"{r.status_code} {e}")
+    r = client.post(out, headers={**anon, "X-Daash-Install": install}, json={"name": "native_onboarding_step", "properties": {"step": "welcome"}})
+    check("signed out, an onboarding step goes too", r.status_code == 200 and posted("native_onboarding_step")[-1]["distinct_id"] == install)
+    r = client.post(out, headers={**anon, "X-Daash-Install": "not an id!"}, json={"name": "native_signin_started", "properties": {}})
+    check("signed out with no usable install id is refused", r.status_code == 400, str(r.status_code))
+    for body in ({"name": "native_screen_viewed", "properties": {"screen": "today"}},
+                 {"name": "native_coach_message_sent", "properties": {}},
+                 {"name": "app_opened", "properties": {"source": "native"}},
+                 {"name": "native_signin_result", "properties": {"result": "maybe"}}):
+        r = client.post(out, headers={**anon, "X-Daash-Install": install}, json=body)
+        check(f"signed out, refused: {body['name']} {body['properties']}", r.status_code == 400, str(r.status_code))
+    SENT.clear()
+    r = client.post("/app/api/event", headers={**ios, "X-Daash-Install": install}, json={"name": "native_signin_result", "properties": {"result": "ok"}})
+    links = posted("$identify")
+    check("a sign-in that worked joins the install's earlier events to the person",
+          r.status_code == 200 and any(x["properties"].get("$anon_distinct_id") == install for x in links)
+          and posted("native_signin_result")[-1]["properties"].get("result") == "ok", str(links))
 
 
 if __name__ == "__main__":

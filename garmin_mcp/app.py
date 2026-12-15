@@ -2656,6 +2656,21 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
     # and whether anything was changed in it. Nothing about the workout itself.
     "workout_built": {"source": ("plan", "coach"), "edited": bool},
 }
+# Dec 15 (BAR-75): the native app's launch funnel. Every property is required and must be one of
+# its known words; an unknown event, a missing word or an unknown one is refused (400), never
+# trimmed into something sendable. Nothing a runner typed or picked, no workout, no health value.
+NATIVE_EVENTS: dict[str, dict[str, tuple[str, ...]]] = {
+    "native_first_open": {"platform": ("ios", "android")},
+    "native_signin_started": {},
+    "native_signin_result": {"result": ("ok", "cancel", "error")},
+    "native_onboarding_step": {"step": ("welcome", "goal", "questions", "paces", "result", "landed")},
+    "native_screen_viewed": {"screen": ("today", "plan", "progress", "coach", "you", "session", "run")},
+    "native_watch_send": {"result": ("ok", "failed"), "where": ("session", "plan", "today")},
+    "native_coach_message_sent": {},
+}
+# These happen before a new runner has signed in: they may come without a token, under the app's
+# random install id (X-Daash-Install), which a successful sign-in joins to the person.
+NATIVE_BEFORE_SIGNIN = ("native_first_open", "native_signin_started", "native_signin_result", "native_onboarding_step")
 # These two say they came from the app, as the chat's say "chat".
 SUPPORT_EVENTS = ("support_prompt_shown", "support_link_clicked")
 # These two also carry where it came from and the person's language (never anything they wrote).
@@ -2918,6 +2933,69 @@ async def api_delete(request: Request) -> Response:
     return _json(await delete_account())
 
 
+def _native_props(request: Request, name: str, said: Any) -> dict[str, Any] | None:
+    """A native launch event's properties (Dec 15, BAR-75), or None when it isn't one or says an unknown word."""
+    rules = NATIVE_EVENTS.get(name)
+    if rules is None:
+        return None
+    said = said if isinstance(said, dict) else {}
+    keep: dict[str, str] = {}
+    for key, allowed in rules.items():
+        value = said.get(key)
+        if not isinstance(value, str) or value not in allowed:
+            return None
+        keep[key] = value
+    # Anything else sent with it is dropped. The platform is the app's header where it says one.
+    return drop_empty({**keep, "source": "native", "platform": _platform(request) or keep.get("platform"),
+                       "app_version": _app_version(request)})
+
+
+def _native_event(request: Request, name: str, said: Any) -> Response:
+    """A native launch event from a signed-in phone (the middleware has checked the token)."""
+    from . import analytics, official
+
+    props = _native_props(request, name, said)
+    if props is None:
+        return _json({"error": "Unknown event." if name not in NATIVE_EVENTS else "Unknown value."}, 400)
+    props["lang"] = _lang_of_request()
+    install = analytics.visitor_id(request.headers.get("x-daash-install"))
+    token = official.current()
+    user = store.get_user(token) if token else None
+    if user is not None and name == "native_signin_result" and props.get("result") == "ok" and install:
+        # The sign-in that just worked joins this phone's earlier events (first open, onboarding) to the person.
+        analytics.capture(name, user.email_hash or token, drop_empty({"account": user.email_masked, **props}), visitor=install)
+    else:
+        _track(name, drop_empty(props), token)
+    return _json({"ok": True})
+
+
+@mcp.custom_route(SIGN_IN_PREFIX + "native-event", methods=["POST"])
+async def native_event_signed_out(request: Request) -> Response:
+    """The native launch events that happen before a new runner has a token (Dec 15, BAR-75): first open,
+    sign-in started and its answer, and the onboarding steps. Under the app's random install id
+    (X-Daash-Install), which the sign-in that works joins to the person. Nothing else goes this way."""
+    from . import analytics
+
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    body = body if isinstance(body, dict) else {}
+    name = str(body.get("name") or "")
+    if name not in NATIVE_BEFORE_SIGNIN:
+        return _json({"error": "Unknown event."}, 400)
+    props = _native_props(request, name, body.get("properties"))
+    if props is None:
+        return _json({"error": "Unknown value."}, 400)
+    install = analytics.visitor_id(request.headers.get("x-daash-install"))
+    if install is None:
+        return _json({"error": "Unknown install."}, 400)
+    if not _signin_room(request):
+        return _json({"error": "Too many."}, 429)
+    analytics.capture_as(name, install, props)
+    return _json({"ok": True})
+
+
 @mcp.custom_route(API_PREFIX + "event", methods=["POST"])
 @_safe
 async def api_event(request: Request) -> Response:
@@ -2927,6 +3005,8 @@ async def api_event(request: Request) -> Response:
     except ValueError:
         body = {}
     name = str((body or {}).get("name") or "")
+    if name.startswith("native_"):
+        return _native_event(request, name, (body or {}).get("properties"))
     if name not in APP_EVENTS and name not in PWA_EVENTS:
         return _json({"error": "Unknown event."}, 400)
     said = (body or {}).get("properties") or {}
