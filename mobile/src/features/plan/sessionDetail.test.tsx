@@ -64,11 +64,11 @@ describe('Session detail, restyled', () => {
     expect(StyleSheet.flatten(screen.getByTestId('button-Send to watch').props.style).backgroundColor).toBe(colors.accent);
   });
 
-  it('Coach on: the note in a plain card (no border) and "Ask the coach" as a secondary; still one accent', async () => {
+  it('Coach on: the note in a plain card (the hairline border) and "Ask the coach" as a secondary; still one accent', async () => {
     const { toJSON, ask } = await draw('2026-12-02-intervals', { coach: true, vm: PERSONA_PLAN_COACH });
     const card = StyleSheet.flatten(screen.getByTestId('coach-note').props.style);
     expect(card.backgroundColor).toBe(colors.surface);
-    expect(card.borderWidth ?? 0).toBe(0);
+    expect([card.borderWidth, card.borderColor]).toEqual([1, colors.line]);
     expect(screen.queryByText('Ask about this session')).toBeNull();
     const button = screen.getByTestId('button-Ask the coach');
     expect(StyleSheet.flatten(button.props.style).backgroundColor).toBe('transparent');

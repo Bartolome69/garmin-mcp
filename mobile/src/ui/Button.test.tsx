@@ -5,7 +5,7 @@
 // Remove from watch). Secondary is a 1 px muted outline, radius 12.
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { colors } from '../theme/calm';
@@ -26,15 +26,15 @@ const draw = (el: React.ReactNode, _scheme?: 'dark') => render(<ThemeProvider>{e
 describe.each(['dark'] as const)('Button kind="primary", %s', (scheme) => {
   const c = colors;
 
-  it('is the accent token, not the brand red, with the accent\'s label and icon, 48 high with radius 12', async () => {
+  it('is the red pill (the one main action): white label and icon, a 44 pill', async () => {
     await draw(<Button label="New workout" kind="primary" icon="add" full onPress={jest.fn()} />, scheme);
     const button = screen.getByTestId('button-New workout');
     expect(flat(button)).toMatchObject({ backgroundColor: c.accent, borderColor: c.accent, borderRadius: BUTTON_RADIUS, minHeight: BUTTON_HEIGHT });
     expect(flat(button).backgroundColor).not.toBe(c.dangerFill);
     expect(flat(button).backgroundColor).not.toBe(c.danger);
-    expect(BUTTON_HEIGHT).toBe(48);
-    expect(BUTTON_RADIUS).toBe(12);
-    expect(flat(within(button).getByText('New workout'))).toMatchObject({ color: c.onAccent, fontWeight: '600' });
+    expect(BUTTON_HEIGHT).toBe(Platform.OS === 'android' ? 48 : 44);
+    expect(BUTTON_RADIUS).toBe(999);
+    expect(flat(within(button).getByText('New workout'))).toMatchObject({ color: c.onAccent, fontFamily: 'Geist-SemiBold' });
     expect(button.props.accessibilityRole).toBe('button');
   });
 
@@ -47,10 +47,10 @@ describe.each(['dark'] as const)('Button kind="primary", %s', (scheme) => {
     expect(pressed.opacity).toBe(1);
     expect(pressed.transform).toEqual([{ scale: PRESSED_SCALE }]);
     expect(rest.transform).toBeUndefined();
-    // The real number: 7.73 (#161614 on #FF8A3D).
+    // The real number: 4.71 (#FFFFFF on #DD2C25).
     const label = ratio(hex(c.onAccent), hex(c.accent));
     expect(label).toBeGreaterThanOrEqual(4.5);
-    expect(Math.abs(label - 7.73)).toBeLessThan(0.01);
+    expect(Math.abs(label - 4.71)).toBeLessThan(0.01);
     for (const back of [c.bg, c.surface]) {
       // Drawn at the opacity it is pressed at, over what is behind it.
       const fill = over(hex(c.accent), hex(back), pressed.opacity), label = over(hex(c.onAccent), hex(back), pressed.opacity);
@@ -61,7 +61,7 @@ describe.each(['dark'] as const)('Button kind="primary", %s', (scheme) => {
 
   it('has no fill behind a sheet or while a move waits (brand={false}), and a disabled one is dimmed with no fill', async () => {
     await draw(<Button label="New workout" kind="primary" brand={false} onPress={jest.fn()} />, scheme);
-    expect(flat(screen.getByTestId('button-New workout'))).toMatchObject({ backgroundColor: 'transparent', borderColor: c.muted });
+    expect(flat(screen.getByTestId('button-New workout'))).toMatchObject({ backgroundColor: 'transparent', borderColor: c.button });
     expect(flat(within(screen.getByTestId('button-New workout')).getByText('New workout')).color).toBe(c.text);
     await screen.unmount();
     await draw(<Button label="New workout" kind="primary" disabled onPress={jest.fn()} />, scheme);
@@ -70,7 +70,7 @@ describe.each(['dark'] as const)('Button kind="primary", %s', (scheme) => {
 
   it('a danger button has no fill behind a sheet and is dimmed when disabled, like the accent; the accent is never red', async () => {
     await draw(<><Button label="Behind" kind="danger" brand={false} /><Button label="Off" kind="danger" disabled /><Button label="Go" kind="primary" /></>, scheme);
-    expect(flat(screen.getByTestId('button-Behind'))).toMatchObject({ backgroundColor: 'transparent', borderColor: c.muted });
+    expect(flat(screen.getByTestId('button-Behind'))).toMatchObject({ backgroundColor: 'transparent', borderColor: c.button });
     expect(flat(screen.getByTestId('button-Off'))).toMatchObject({ backgroundColor: 'transparent', opacity: 0.4 });
     for (const bad of [c.dangerFill, c.danger]) expect(flat(screen.getByTestId('button-Go')).backgroundColor).not.toBe(bad);
   });
@@ -82,12 +82,19 @@ describe.each(['dark'] as const)('Button kind="primary", %s', (scheme) => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('danger is the one red fill: the only red a button has; secondary is a 1 px muted outline; every button has radius 12 and is 48 high', async () => {
+  it('danger is the destructive fill; secondary is a 1 px outline in the button grey; every button is the 44 pill', async () => {
     await draw(<><Button label="One" kind="danger" /><Button label="Two" /><Button label="Three" /></>, scheme);
     expect(flat(screen.getByTestId('button-One'))).toMatchObject({ backgroundColor: c.dangerFill, borderRadius: BUTTON_RADIUS, minHeight: BUTTON_HEIGHT });
     expect(flat(within(screen.getByTestId('button-One')).getByText('One'))).toMatchObject({ color: c.onDanger });
-    expect(flat(screen.getByTestId('button-Two'))).toMatchObject({ backgroundColor: 'transparent', borderColor: c.muted, borderWidth: 1, borderRadius: BUTTON_RADIUS });
+    expect(flat(screen.getByTestId('button-Two'))).toMatchObject({ backgroundColor: 'transparent', borderColor: c.button, borderWidth: 1, borderRadius: BUTTON_RADIUS });
     expect(flat(screen.getByTestId('button-Three'))).toMatchObject({ backgroundColor: 'transparent', borderRadius: BUTTON_RADIUS });
   });
-});
 
+  it('inverse is the ink pill with ground words ("See the session", "Send"), and gives up its fill behind a sheet', async () => {
+    await draw(<><Button label="See the session" kind="inverse" /><Button label="Behind" kind="inverse" brand={false} /></>, scheme);
+    expect(flat(screen.getByTestId('button-See the session'))).toMatchObject({ backgroundColor: c.text, borderRadius: BUTTON_RADIUS, minHeight: BUTTON_HEIGHT });
+    expect(flat(within(screen.getByTestId('button-See the session')).getByText('See the session'))).toMatchObject({ color: c.bg });
+    expect(ratio(hex(c.bg), hex(c.text))).toBeGreaterThanOrEqual(4.5);
+    expect(flat(screen.getByTestId('button-Behind'))).toMatchObject({ backgroundColor: 'transparent', borderColor: c.button });
+  });
+});

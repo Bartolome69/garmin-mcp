@@ -62,7 +62,7 @@ describe('Sign out', () => {
     const confirm = within(sheet).getByTestId('button-Sign out');
     // Secondary (an outline on the background), not the accent and not red: signing out is not the main action.
     const look = StyleSheet.flatten(confirm.props.style);
-    expect([look.backgroundColor, look.borderColor]).toEqual(['transparent', colors.muted]);
+    expect([look.backgroundColor, look.borderColor]).toEqual(['transparent', colors.button]);
     await fireEvent.press(confirm);
     expect(await screen.findByTestId('welcome', {}, { timeout: 5000 })).toBeTruthy();
   });

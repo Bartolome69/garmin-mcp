@@ -95,9 +95,9 @@ describe(`The share icon on the next-run card on ${os}`, () => {
       expect(redMarks(toJSON(), scheme)).toEqual([]);
       // It doesn't compete: the one primary is still "See the session".
       expect(accentButtons(toJSON(), scheme)).toBe(1);
-      // A finger on it: the glyph turns to the accent on the quiet pressed tile, and nothing is red.
+      // A finger on it: the glyph turns to the text colour on the quiet pressed tile, and nothing is red.
       await grab(icon());
-      expect(drawn()).toContain(colors.accent);
+      expect(drawn()).toContain(colors.text);
       expect(drawn()).not.toContain(colors.muted);
       expect(drawn()).not.toContain(colors.dangerFill);
       expect(rest().backgroundColor).toBe(derived.pressed);

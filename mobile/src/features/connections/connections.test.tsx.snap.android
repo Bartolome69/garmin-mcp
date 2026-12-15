@@ -7,7 +7,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
       "alignSelf": "center",
       "gap": 16,
       "maxWidth": 680,
-      "paddingHorizontal": 20,
+      "paddingHorizontal": 16,
       "paddingVertical": 16,
       "width": "100%",
     }
@@ -26,9 +26,9 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
       style={
         {
           "backgroundColor": "#222220",
-          "borderRadius": 16,
+          "borderRadius": 12,
           "gap": 12,
-          "padding": 16,
+          "padding": 14,
         }
       }
       testID="provider-garmin"
@@ -72,7 +72,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#C4C2BB",
+                  "color": "#E2E1DB",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -107,21 +107,13 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  {
-                    "fontWeight": "600",
-                  },
-                  false,
-                  undefined,
-                ]
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 15,
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                }
               }
             >
               Garmin
@@ -187,29 +179,18 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 12,
-                      "fontWeight": "500",
-                      "letterSpacing": 0.24,
-                      "lineHeight": 16,
-                    },
-                    {
-                      "color": "#8CC08F",
-                    },
-                    {
-                      "fontWeight": "600",
-                    },
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    {
-                      "flexShrink": 1,
-                      "fontWeight": "600",
-                    },
-                  ]
+                  {
+                    "color": "#8CC08F",
+                    "flexShrink": 1,
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 12,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  }
                 }
               >
                 Live
@@ -219,24 +200,17 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                undefined,
-              ]
+              {
+                "color": "#A6A59F",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
             }
             testID="status-garmin"
           >
@@ -296,20 +270,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
             }
           >
             Activities
@@ -357,20 +325,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
             }
           >
             Sleep and HRV
@@ -418,20 +380,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
             }
           >
             Send workouts
@@ -443,9 +399,9 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
       style={
         {
           "backgroundColor": "#222220",
-          "borderRadius": 16,
+          "borderRadius": 12,
           "gap": 12,
-          "padding": 16,
+          "padding": 14,
         }
       }
       testID="provider-intervals"
@@ -489,7 +445,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#C4C2BB",
+                  "color": "#E2E1DB",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -524,21 +480,13 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  {
-                    "fontWeight": "600",
-                  },
-                  false,
-                  undefined,
-                ]
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 15,
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                }
               }
             >
               COROS
@@ -546,22 +494,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#C4C2BB",
-                  },
-                  {
-                    "fontWeight": "600",
-                  },
-                  false,
-                  undefined,
-                ]
+                {
+                  "color": "#E2E1DB",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
               }
             >
               Via Intervals.icu
@@ -607,22 +547,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#E8C35F",
-                  },
-                  false,
-                  false,
-                  {
-                    "flexShrink": 1,
-                  },
-                ]
+                {
+                  "color": "#E8C35F",
+                  "flexShrink": 1,
+                  "fontFamily": "Geist-Medium",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
               }
               testID="status-intervals"
             >
@@ -666,8 +599,8 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#9A9892",
-                "borderRadius": 12,
+                "borderColor": "#4A4844",
+                "borderRadius": 999,
                 "borderWidth": 1,
                 "flexBasis": "auto",
                 "flexDirection": "row",
@@ -686,23 +619,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 15,
-                  "fontWeight": "400",
-                  "lineHeight": 22,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                {
-                  "fontWeight": "600",
-                },
-                false,
-                {
-                  "textAlign": "center",
-                },
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "textAlign": "center",
+              }
             }
           >
             Reconnect
@@ -761,20 +685,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
             }
           >
             Activities
@@ -809,7 +727,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#9A9892",
+                  "color": "#A6A59F",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -822,22 +740,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                {
-                  "textDecorationLine": "line-through",
-                },
-              ]
+              {
+                "color": "#A6A59F",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+                "textDecorationLine": "line-through",
+              }
             }
           >
             Sleep
@@ -872,7 +783,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#9A9892",
+                  "color": "#A6A59F",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -885,22 +796,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                {
-                  "textDecorationLine": "line-through",
-                },
-              ]
+              {
+                "color": "#A6A59F",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+                "textDecorationLine": "line-through",
+              }
             }
           >
             Send workouts
@@ -912,9 +816,9 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
       style={
         {
           "backgroundColor": "#222220",
-          "borderRadius": 16,
+          "borderRadius": 12,
           "gap": 12,
-          "padding": 16,
+          "padding": 14,
         }
       }
       testID="provider-health"
@@ -958,7 +862,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#C4C2BB",
+                  "color": "#E2E1DB",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -993,21 +897,13 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  {
-                    "fontWeight": "600",
-                  },
-                  false,
-                  undefined,
-                ]
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 15,
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                }
               }
             >
               Pixel Watch
@@ -1015,22 +911,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#C4C2BB",
-                  },
-                  {
-                    "fontWeight": "600",
-                  },
-                  false,
-                  undefined,
-                ]
+                {
+                  "color": "#E2E1DB",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
               }
             >
               Via Health Connect
@@ -1039,24 +927,17 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                undefined,
-              ]
+              {
+                "color": "#A6A59F",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
             }
             testID="status-health"
           >
@@ -1116,20 +997,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
             }
           >
             Activities
@@ -1177,20 +1052,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
             }
           >
             Sleep
@@ -1225,7 +1094,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#9A9892",
+                  "color": "#A6A59F",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -1238,22 +1107,15 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                {
-                  "textDecorationLine": "line-through",
-                },
-              ]
+              {
+                "color": "#A6A59F",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+                "textDecorationLine": "line-through",
+              }
             }
           >
             Send workouts
@@ -1265,7 +1127,9 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
       style={
         {
           "backgroundColor": "#222220",
-          "borderRadius": 16,
+          "borderColor": "#3A3936",
+          "borderRadius": 12,
+          "borderWidth": 1,
           "overflow": "hidden",
         }
       }
@@ -1341,19 +1205,13 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    false,
-                    false,
-                    undefined,
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-Regular",
+                    "fontSize": 15,
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                  }
                 }
               >
                 Source priority
@@ -1361,20 +1219,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 12,
-                      "fontWeight": "500",
-                      "letterSpacing": 0.24,
-                      "lineHeight": 16,
-                    },
-                    {
-                      "color": "#9A9892",
-                    },
-                    false,
-                    false,
-                    undefined,
-                  ]
+                  {
+                    "color": "#A6A59F",
+                    "fontFamily": "Geist-Medium",
+                    "fontSize": 12,
+                    "fontWeight": "normal",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  }
                 }
               >
                 Garmin first · 2 duplicate runs merged
@@ -1398,7 +1250,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                 aria-hidden={true}
                 style={
                   {
-                    "color": "#9A9892",
+                    "color": "#A6A59F",
                     "fontFamily": "MaterialSymbols_400Regular",
                     "fontSize": 16,
                     "lineHeight": 16,
@@ -1446,19 +1298,13 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    false,
-                    false,
-                    undefined,
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-Regular",
+                    "fontSize": 15,
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                  }
                 }
               >
                 Polar, Suunto
@@ -1466,20 +1312,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 12,
-                      "fontWeight": "500",
-                      "letterSpacing": 0.24,
-                      "lineHeight": 16,
-                    },
-                    {
-                      "color": "#9A9892",
-                    },
-                    false,
-                    false,
-                    undefined,
-                  ]
+                  {
+                    "color": "#A6A59F",
+                    "fontFamily": "Geist-Medium",
+                    "fontSize": 12,
+                    "fontWeight": "normal",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  }
                 }
               >
                 Coming soon
@@ -1521,8 +1361,8 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                   {
                     "alignItems": "center",
                     "backgroundColor": "transparent",
-                    "borderColor": "#9A9892",
-                    "borderRadius": 12,
+                    "borderColor": "#4A4844",
+                    "borderRadius": 999,
                     "borderWidth": 1,
                     "flexBasis": "auto",
                     "flexDirection": "row",
@@ -1541,23 +1381,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    {
-                      "fontWeight": "600",
-                    },
-                    false,
-                    {
-                      "textAlign": "center",
-                    },
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 15,
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                    "textAlign": "center",
+                  }
                 }
               >
                 Tell me when
@@ -1601,19 +1432,13 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    false,
-                    false,
-                    undefined,
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-Regular",
+                    "fontSize": 15,
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                  }
                 }
               >
                 Don’t see your device?
@@ -1655,8 +1480,8 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
                   {
                     "alignItems": "center",
                     "backgroundColor": "transparent",
-                    "borderColor": "#9A9892",
-                    "borderRadius": 12,
+                    "borderColor": "#4A4844",
+                    "borderRadius": 999,
                     "borderWidth": 1,
                     "flexBasis": "auto",
                     "flexDirection": "row",
@@ -1675,23 +1500,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    {
-                      "fontWeight": "600",
-                    },
-                    false,
-                    {
-                      "textAlign": "center",
-                    },
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 15,
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                    "textAlign": "center",
+                  }
                 }
               >
                 Request it
@@ -1752,28 +1568,17 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 15,
-                "fontWeight": "400",
-                "lineHeight": 22,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              {
-                "fontWeight": "600",
-              },
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              {
-                "flexShrink": 1,
-                "fontWeight": "600",
-              },
-            ]
+            {
+              "color": "#F4F3EE",
+              "flexShrink": 1,
+              "fontFamily": "Geist-SemiBold",
+              "fontSize": 15,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "lineHeight": 21,
+            }
           }
         >
           What Daash can and can’t see
@@ -1796,7 +1601,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             aria-hidden={true}
             style={
               {
-                "color": "#9A9892",
+                "color": "#A6A59F",
                 "fontFamily": "MaterialSymbols_400Regular",
                 "fontSize": 16,
                 "lineHeight": 16,
@@ -1857,28 +1662,17 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 15,
-                "fontWeight": "400",
-                "lineHeight": 22,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              {
-                "fontWeight": "600",
-              },
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              {
-                "flexShrink": 1,
-                "fontWeight": "600",
-              },
-            ]
+            {
+              "color": "#F4F3EE",
+              "flexShrink": 1,
+              "fontFamily": "Geist-SemiBold",
+              "fontSize": 15,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "lineHeight": 21,
+            }
           }
         >
           Trouble connecting?
@@ -1901,7 +1695,7 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
             aria-hidden={true}
             style={
               {
-                "color": "#9A9892",
+                "color": "#A6A59F",
                 "fontFamily": "MaterialSymbols_400Regular",
                 "fontSize": 16,
                 "lineHeight": 16,
@@ -1916,20 +1710,14 @@ exports[`snapshot: Connections on android: connections-android 1`] = `
     <Text
       maxFontSizeMultiplier={2}
       style={
-        [
-          {
-            "fontSize": 12,
-            "fontWeight": "500",
-            "letterSpacing": 0.24,
-            "lineHeight": 16,
-          },
-          {
-            "color": "#9A9892",
-          },
-          false,
-          false,
-          undefined,
-        ]
+        {
+          "color": "#A6A59F",
+          "fontFamily": "Geist-Medium",
+          "fontSize": 12,
+          "fontWeight": "normal",
+          "letterSpacing": 0.24,
+          "lineHeight": 16,
+        }
       }
     >
       “Connected to” means you linked your own account. Daash is independent and not endorsed by any watch maker.
@@ -1945,7 +1733,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
       "alignSelf": "center",
       "gap": 16,
       "maxWidth": 680,
-      "paddingHorizontal": 20,
+      "paddingHorizontal": 16,
       "paddingVertical": 16,
       "width": "100%",
     }
@@ -1963,20 +1751,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
     <Text
       maxFontSizeMultiplier={2}
       style={
-        [
-          {
-            "fontSize": 12,
-            "fontWeight": "500",
-            "letterSpacing": 0.24,
-            "lineHeight": 16,
-          },
-          {
-            "color": "#9A9892",
-          },
-          false,
-          false,
-          undefined,
-        ]
+        {
+          "color": "#A6A59F",
+          "fontFamily": "Geist-Medium",
+          "fontSize": 12,
+          "fontWeight": "normal",
+          "letterSpacing": 0.24,
+          "lineHeight": 16,
+        }
       }
     >
       When two sources send the same run, Daash keeps the one higher on this list and hides the other. Drag to reorder.
@@ -1984,7 +1766,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
     <View
       style={
         {
-          "borderRadius": 16,
+          "borderRadius": 12,
           "overflow": "hidden",
         }
       }
@@ -2026,28 +1808,19 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 1,
-                "lineHeight": 16,
-                "textTransform": "uppercase",
-              },
-              {
-                "color": "#9A9892",
-              },
-              false,
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              {
-                "textTransform": "none",
-                "width": 16,
-              },
-            ]
+            {
+              "color": "#A6A59F",
+              "fontFamily": "GeistMono-Regular",
+              "fontSize": 12,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "letterSpacing": 0.72,
+              "lineHeight": 16,
+              "textTransform": "none",
+              "width": 16,
+            }
           }
         >
           1
@@ -2063,19 +1836,13 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 15,
-                  "fontWeight": "400",
-                  "lineHeight": 22,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Regular",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+              }
             }
           >
             Garmin
@@ -2083,20 +1850,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#A6A59F",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
             }
           >
             Activities, sleep, HRV
@@ -2143,7 +1904,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#9A9892",
+                  "color": "#A6A59F",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -2195,28 +1956,19 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 1,
-                "lineHeight": 16,
-                "textTransform": "uppercase",
-              },
-              {
-                "color": "#9A9892",
-              },
-              false,
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              {
-                "textTransform": "none",
-                "width": 16,
-              },
-            ]
+            {
+              "color": "#A6A59F",
+              "fontFamily": "GeistMono-Regular",
+              "fontSize": 12,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "letterSpacing": 0.72,
+              "lineHeight": 16,
+              "textTransform": "none",
+              "width": 16,
+            }
           }
         >
           2
@@ -2232,19 +1984,13 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 15,
-                  "fontWeight": "400",
-                  "lineHeight": 22,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Regular",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+              }
             }
           >
             Health Connect
@@ -2252,20 +1998,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#A6A59F",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
             }
           >
             Activities, sleep
@@ -2312,7 +2052,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#9A9892",
+                  "color": "#A6A59F",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -2360,28 +2100,19 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 1,
-                "lineHeight": 16,
-                "textTransform": "uppercase",
-              },
-              {
-                "color": "#9A9892",
-              },
-              false,
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              {
-                "textTransform": "none",
-                "width": 16,
-              },
-            ]
+            {
+              "color": "#A6A59F",
+              "fontFamily": "GeistMono-Regular",
+              "fontSize": 12,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "letterSpacing": 0.72,
+              "lineHeight": 16,
+              "textTransform": "none",
+              "width": 16,
+            }
           }
         >
           3
@@ -2397,19 +2128,13 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 15,
-                  "fontWeight": "400",
-                  "lineHeight": 22,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Regular",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+              }
             }
           >
             COROS via Intervals.icu
@@ -2417,20 +2142,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#A6A59F",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
             }
           >
             Activities
@@ -2477,7 +2196,7 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
               aria-hidden={true}
               style={
                 {
-                  "color": "#9A9892",
+                  "color": "#A6A59F",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -2494,23 +2213,16 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
       accessibilityRole="header"
       maxFontSizeMultiplier={2}
       style={
-        [
-          {
-            "fontSize": 12,
-            "fontWeight": "500",
-            "letterSpacing": 1,
-            "lineHeight": 16,
-            "textTransform": "uppercase",
-          },
-          {
-            "color": "#9A9892",
-          },
-          false,
-          false,
-          {
-            "flexShrink": 1,
-          },
-        ]
+        {
+          "color": "#A6A59F",
+          "flexShrink": 1,
+          "fontFamily": "GeistMono-Regular",
+          "fontSize": 12,
+          "fontWeight": "normal",
+          "letterSpacing": 0.72,
+          "lineHeight": 16,
+          "textTransform": "uppercase",
+        }
       }
     >
       Merged this month
@@ -2520,9 +2232,11 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         [
           {
             "backgroundColor": "#222220",
-            "borderRadius": 16,
+            "borderColor": "#3A3936",
+            "borderRadius": 12,
+            "borderWidth": 1,
             "gap": 12,
-            "padding": 16,
+            "padding": 14,
           },
           {
             "gap": 8,
@@ -2545,25 +2259,16 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 15,
-                "fontWeight": "400",
-                "lineHeight": 22,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              {
-                "fontWeight": "600",
-              },
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              undefined,
-            ]
+            {
+              "color": "#F4F3EE",
+              "fontFamily": "Geist-SemiBold",
+              "fontSize": 15,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "lineHeight": 21,
+            }
           }
         >
           Thu 26 · 9.2 km
@@ -2571,22 +2276,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
-              },
-              {
-                "color": "#C4C2BB",
-              },
-              {
-                "fontWeight": "600",
-              },
-              false,
-              undefined,
-            ]
+            {
+              "color": "#E2E1DB",
+              "fontFamily": "Geist-SemiBold",
+              "fontSize": 12,
+              "fontWeight": "normal",
+              "letterSpacing": 0.24,
+              "lineHeight": 16,
+            }
           }
         >
           Kept Garmin
@@ -2595,24 +2292,17 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
       <Text
         maxFontSizeMultiplier={2}
         style={
-          [
-            {
-              "fontSize": 12,
-              "fontWeight": "500",
-              "letterSpacing": 0.24,
-              "lineHeight": 16,
-            },
-            {
-              "color": "#9A9892",
-            },
-            false,
-            {
-              "fontVariant": [
-                "tabular-nums",
-              ],
-            },
-            undefined,
-          ]
+          {
+            "color": "#A6A59F",
+            "fontFamily": "Geist-Medium",
+            "fontSize": 12,
+            "fontVariant": [
+              "tabular-nums",
+            ],
+            "fontWeight": "normal",
+            "letterSpacing": 0.24,
+            "lineHeight": 16,
+          }
         }
       >
         Also came from Health Connect. Started 12 s apart, distances 0.3% apart. Hidden, not deleted.
@@ -2660,8 +2350,8 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#9A9892",
-                "borderRadius": 12,
+                "borderColor": "#4A4844",
+                "borderRadius": 999,
                 "borderWidth": 1,
                 "flexBasis": "auto",
                 "flexDirection": "row",
@@ -2680,23 +2370,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 15,
-                  "fontWeight": "400",
-                  "lineHeight": 22,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                {
-                  "fontWeight": "600",
-                },
-                false,
-                {
-                  "textAlign": "center",
-                },
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "textAlign": "center",
+              }
             }
           >
             These are different runs
@@ -2709,9 +2390,11 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         [
           {
             "backgroundColor": "#222220",
-            "borderRadius": 16,
+            "borderColor": "#3A3936",
+            "borderRadius": 12,
+            "borderWidth": 1,
             "gap": 12,
-            "padding": 16,
+            "padding": 14,
           },
           {
             "gap": 8,
@@ -2734,25 +2417,16 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 15,
-                "fontWeight": "400",
-                "lineHeight": 22,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              {
-                "fontWeight": "600",
-              },
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              undefined,
-            ]
+            {
+              "color": "#F4F3EE",
+              "fontFamily": "Geist-SemiBold",
+              "fontSize": 15,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "lineHeight": 21,
+            }
           }
         >
           Sun 22 · 16.0 km
@@ -2760,22 +2434,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
-              },
-              {
-                "color": "#C4C2BB",
-              },
-              {
-                "fontWeight": "600",
-              },
-              false,
-              undefined,
-            ]
+            {
+              "color": "#E2E1DB",
+              "fontFamily": "Geist-SemiBold",
+              "fontSize": 12,
+              "fontWeight": "normal",
+              "letterSpacing": 0.24,
+              "lineHeight": 16,
+            }
           }
         >
           Kept Garmin
@@ -2784,24 +2450,17 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
       <Text
         maxFontSizeMultiplier={2}
         style={
-          [
-            {
-              "fontSize": 12,
-              "fontWeight": "500",
-              "letterSpacing": 0.24,
-              "lineHeight": 16,
-            },
-            {
-              "color": "#9A9892",
-            },
-            false,
-            {
-              "fontVariant": [
-                "tabular-nums",
-              ],
-            },
-            undefined,
-          ]
+          {
+            "color": "#A6A59F",
+            "fontFamily": "Geist-Medium",
+            "fontSize": 12,
+            "fontVariant": [
+              "tabular-nums",
+            ],
+            "fontWeight": "normal",
+            "letterSpacing": 0.24,
+            "lineHeight": 16,
+          }
         }
       >
         Also came from COROS via Intervals.icu. Started 20 s apart, distances 0.3% apart. Hidden, not deleted.
@@ -2849,8 +2508,8 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#9A9892",
-                "borderRadius": 12,
+                "borderColor": "#4A4844",
+                "borderRadius": 999,
                 "borderWidth": 1,
                 "flexBasis": "auto",
                 "flexDirection": "row",
@@ -2869,23 +2528,14 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 15,
-                  "fontWeight": "400",
-                  "lineHeight": 22,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                {
-                  "fontWeight": "600",
-                },
-                false,
-                {
-                  "textAlign": "center",
-                },
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "textAlign": "center",
+              }
             }
           >
             These are different runs
@@ -2896,24 +2546,17 @@ exports[`snapshot: Source priority on android: priority-android 1`] = `
     <Text
       maxFontSizeMultiplier={2}
       style={
-        [
-          {
-            "fontSize": 12,
-            "fontWeight": "500",
-            "letterSpacing": 0.24,
-            "lineHeight": 16,
-          },
-          {
-            "color": "#9A9892",
-          },
-          false,
-          {
-            "fontVariant": [
-              "tabular-nums",
-            ],
-          },
-          undefined,
-        ]
+        {
+          "color": "#A6A59F",
+          "fontFamily": "Geist-Medium",
+          "fontSize": 12,
+          "fontVariant": [
+            "tabular-nums",
+          ],
+          "fontWeight": "normal",
+          "letterSpacing": 0.24,
+          "lineHeight": 16,
+        }
       }
       testID="match-window"
     >

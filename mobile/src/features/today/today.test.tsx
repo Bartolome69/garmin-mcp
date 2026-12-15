@@ -51,7 +51,8 @@ const nodes = (tree: unknown): Node[] => {
 /** Every element filled with the danger colour: none on Today (red is for destructive actions only). */
 const dangerFills = (tree: unknown) => nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors.dangerFill).length;
 /** Every element filled with the accent colour: at most one per screen. */
-const accentFills = (tree: unknown) => nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors.accent).length;
+// Today's main action is the inverse pill (ink fill); no red pill on Today.
+const accentFills = (tree: unknown) => nodes(tree).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors.text && n.props.accessibilityRole === 'button').length;
 
 // A day with nothing below usual: the server recommends {kind: 'as_planned'}. The persona's own day is a back-off day.
 const PUSH_DAY: TodayVM = { ...PERSONA_TODAY, readiness: { ...PERSONA_TODAY.readiness, decision: 'push', word: 'Push',
@@ -86,14 +87,14 @@ describe(`Today on ${os}`, () => {
     expect(screen.queryByTestId('watch-name')).toBeNull();
   });
 
-  it('"See the session" is the one primary (the accent, never red), and gives up its fill behind an open sheet', async () => {
+  it('"See the session" is the one main action (the inverse pill, never red), and gives up its fill behind an open sheet', async () => {
     for (const vm of [PERSONA_TODAY, PUSH_DAY, PERSONA_TODAY_FULL]) {
       const { toJSON } = await draw(vm);
       expect(accentButtons(toJSON())).toBe(1);
       expect(accentFills(toJSON())).toBe(1);
       expect(dangerFills(toJSON())).toBe(0);
       expect(redMarks(toJSON())).toEqual([]);
-      expect(StyleSheet.flatten(screen.getByTestId('button-See the session').props.style).backgroundColor).toBe(colors.accent);
+      expect(StyleSheet.flatten(screen.getByTestId('button-See the session').props.style).backgroundColor).toBe(colors.text);
       // "Go as planned" and "Make it easier" moved to the Not feeling 100% sheet.
       expect(screen.queryByTestId('button-Go as planned')).toBeNull();
       expect(screen.queryByTestId('button-Make it easier')).toBeNull();
@@ -109,7 +110,7 @@ describe(`Today on ${os}`, () => {
     for (const label of ['Not feeling 100%', 'Move']) {
       const s = StyleSheet.flatten(screen.getByTestId(`button-${label}`).props.style);
       expect(s.backgroundColor).toBe('transparent');
-      expect(s.borderColor).toBe(colors.muted);
+      expect(s.borderColor).toBe(colors.button);
     }
   });
 
@@ -157,12 +158,12 @@ describe(`Today on ${os}`, () => {
     expect(smallTargets(toJSON()).filter((s) => /session-open|See the session|Not feeling|Move/.test(s))).toEqual([]);
   });
 
-  it("today's date is underlined 2 pt in the accent (the design brief), not red, not a ring and not a fill", async () => {
+  it("today's date is in red-text (the design system), not a ring, not an underline and not a fill", async () => {
     await draw(PERSONA_TODAY);
     const today = within(screen.getByTestId('day-2026-11-27'));
-    expect(StyleSheet.flatten(today.getByText('27').props.style).color).toBe(colors.text);
+    expect(StyleSheet.flatten(today.getByText('27').props.style).color).toBe(colors.redText);
     const line = StyleSheet.flatten(today.getByTestId('today-date').props.style);
-    expect(line).toMatchObject({ borderBottomWidth: 2, borderBottomColor: colors.accent });
+    expect(line.borderBottomWidth).toBeUndefined();
     expect(line.borderWidth).toBeUndefined();
     expect(line.backgroundColor).toBeUndefined();
     expect(screen.getByTestId('day-2026-11-27').props.accessibilityLabel).toMatch(/, today$/);
@@ -205,13 +206,13 @@ describe(`Done today on ${os}`, () => {
     await fireEvent.press(card);
     expect(a.openRun).toHaveBeenCalledWith('2026-11-28-easy');
   });
-  it('slightly off: an amber up arrow and an amber line that starts with its word', async () => {
+  it('slightly off (over): a hard-orange up arrow and an orange line that starts with its word', async () => {
     const { toJSON } = await draw(PERSONA_TODAY_OFF);
     const card = screen.getByTestId('done-today');
-    expect(StyleSheet.flatten(within(card).getByTestId('done-mark-off', { includeHiddenElements: true }).props.style).backgroundColor).toBe(colors.warn);
+    expect(StyleSheet.flatten(within(card).getByTestId('done-mark-off', { includeHiddenElements: true }).props.style).backgroundColor).toBe(colors.over);
     const note = within(card).getByTestId('done-note');
     expect(note).toHaveTextContent('Slightly off · quicker than easy, HR above the easy range');
-    expect(StyleSheet.flatten(note.props.style).color).toBe(colors.warn);
+    expect(StyleSheet.flatten(note.props.style).color).toBe(colors.over);
     expect(card.props.accessibilityLabel).toMatch(/slightly off, quicker than easy, HR above the easy range$/);
     expect(smallTargets(toJSON()).filter((s) => s.startsWith('done-today'))).toEqual([]);
   });

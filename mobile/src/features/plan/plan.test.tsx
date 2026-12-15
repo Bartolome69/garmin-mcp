@@ -8,6 +8,7 @@ import { DEFAULT_FLAGS } from '../../flags/flags';
 import { FlagsProvider } from '../../flags/FlagsProvider';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors, todayMark } from '../../theme/calm';
+import { BUTTON_HEIGHT } from '../../ui/Button';
 import { PERSONA_PLAN, PERSONA_PLAN_COACH } from '../../testing/persona/plan';
 import { findSession, numbersOf, weekIndexOf, type PlanVM } from './model';
 import { PlanProvider, usePlan } from './PlanProvider';
@@ -108,7 +109,7 @@ describe.each(['dark'] as const)(`Plan · Week on ${os}, %s`, (scheme) => {
   it("today's row has a red outline, as on the PWA, with its date and TODAY in red, and no fill (Dec 10)", async () => {
     const { toJSON } = await draw(PERSONA_PLAN, {});
     const row = screen.getByTestId('row-2026-11-27-tempo');
-    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ borderWidth: 1.5, borderColor: todayMark, borderRadius: 16 });
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ borderWidth: 1.5, borderColor: todayMark, borderRadius: 12 });
     expect(StyleSheet.flatten(row.props.style).backgroundColor).toBeUndefined();
     expect(StyleSheet.flatten(within(row).getByText('Today').props.style)).toMatchObject({ color: todayMark });
     expect(StyleSheet.flatten(within(row).getByText('27').props.style)).toMatchObject({ color: todayMark });
@@ -146,11 +147,11 @@ describe(`Plan on ${os}: the controls`, () => {
     expect(a.newWorkout).toHaveBeenCalled();
   });
 
-  it('"New workout" is the accent, not the brand red, in dark and light, with the accent\'s label on it; behind a sheet or a waiting move it has no fill', async () => {
+  it('"New workout" is the red pill (the one main action) with its white label; behind a sheet or a waiting move it has no fill', async () => {
     for (const _scheme of ['dark'] as const) {
       await draw(PERSONA_PLAN, {});
       const button = StyleSheet.flatten(screen.getByTestId('button-New workout').props.style as object) as Record<string, unknown>;
-      expect(button).toMatchObject({ backgroundColor: colors.accent, borderColor: colors.accent, minHeight: 48, borderRadius: 12 });
+      expect(button).toMatchObject({ backgroundColor: colors.accent, borderColor: colors.accent, minHeight: BUTTON_HEIGHT, borderRadius: 999 });
       expect(button.backgroundColor).not.toBe(colors.dangerFill);
       expect(StyleSheet.flatten(within(screen.getByTestId('button-New workout')).getByText('New workout').props.style)).toMatchObject({ color: colors.onAccent });
       expect(screen.getByTestId('button-Life happened')).toBeTruthy();

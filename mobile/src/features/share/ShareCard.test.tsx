@@ -123,9 +123,9 @@ describe('the card\'s shape', () => {
     const m = shareCardOf(intervals(), { today: TODAY, targets: true });
     await render(<ThemeProvider><ShareCardPreview model={m} /></ThemeProvider>);
     const box = StyleSheet.flatten(screen.getByTestId('share-preview').props.style);
-    // 390 wide window, less the 20 pt screen margin a side and the hairline: (390 - 42) / 360
-    expect(box.width).toBeCloseTo(348);
-    expect(box.height).toBeCloseTo(348 * 1.25);
+    // 390 wide window, less the 16 pt screen margin a side and the hairline: (390 - 34) / 360
+    expect(box.width).toBeCloseTo(356);
+    expect(box.height).toBeCloseTo(356 * 1.25);
     const inner = StyleSheet.flatten(screen.getByTestId('share-card').parent!.props.style);
     expect(inner.width).toBe(CARD.width);
   });

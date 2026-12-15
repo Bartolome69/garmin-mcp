@@ -20,7 +20,7 @@ export function DoneTodayCard({ done, onOpen }: { done: DoneToday; onOpen: () =>
       <Text variant="label" numeric>{`Done today · ${done.time}`}</Text>
       <Text variant="t15" weight="semibold" numeric>{`${done.title} · ${done.summary}`}</Text>
       {off ? (
-        <Text variant="t12" tone="warn" numeric testID="done-note" style={{ fontWeight: '600' }}>
+        <Text variant="t12" tone="over" numeric testID="done-note" style={{ fontWeight: '600' }}>
           {done.note ? `Slightly off · ${done.note}` : 'Slightly off'}
         </Text>
       ) : null}

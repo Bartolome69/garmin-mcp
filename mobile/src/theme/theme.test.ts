@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { colors } from './calm';
 import { derived, withAlpha, ZONE_OPACITY } from './derived';
-import { MAX_FONT_SCALE, TABULAR, typeStyle, type TypeVariant } from './typography';
+import { FONT_FILES, fontFace, MAX_FONT_SCALE, TABULAR, typeStyle, withFace, type TypeVariant } from './typography';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const fs = require('fs') as typeof import('fs');
@@ -32,32 +32,42 @@ describe('derived values', () => {
     expect(derived().zones).toEqual(ZONE_OPACITY.map((a) => withAlpha(colors.text, a)));
   });
   it('badge tints are a token at 18%, for colours and session types alike', () => {
-    expect(derived().tint('quality')).toBe(withAlpha('#F2A35E', 0.18));
+    expect(derived().tint('quality')).toBe(withAlpha('#E8A15F', 0.18));
     expect(derived().tint('good')).toBe(withAlpha(colors.good, 0.18));
   });
 });
 
 describe('type', () => {
-  const VARIANTS: TypeVariant[] = ['t28', 't20', 't15', 't12', 'label'];
+  const VARIANTS: TypeVariant[] = ['t34', 't28', 't20', 't15', 't12', 'label'];
 
-  it('is four sizes and the caps label', () => {
-    expect(VARIANTS.map((v) => typeStyle(v).fontSize)).toEqual([28, 20, 15, 12, 12]);
+  it('is the scale and the kicker label', () => {
+    expect(VARIANTS.map((v) => typeStyle(v).fontSize)).toEqual([34, 28, 20, 15, 12, 12]);
   });
 
-  it('every variant is the system sans: no font family is set but by the chart labels', () => {
-    for (const v of VARIANTS) expect(typeStyle(v).fontFamily).toBeUndefined();
+  it('is Geist: the face follows the weight, and the weight is reset so Android draws no fake bold', () => {
+    expect(fontFace('sans', '400')).toBe('Geist-Regular');
+    expect(fontFace('sans', '600')).toBe('Geist-SemiBold');
+    expect(fontFace('sans', '700')).toBe('Geist-Bold');
+    expect(fontFace('sans', 'bold')).toBe('Geist-Bold');
+    expect(fontFace('mono')).toBe('GeistMono-Regular');
+    expect(withFace({ fontSize: 15, fontWeight: '600' })).toEqual({ fontSize: 15, fontFamily: 'Geist-SemiBold', fontWeight: 'normal' });
+    // Only the theme names a family, the inputs (BODY_FONT) and the chart labels.
     const setters = sources().filter((f) => /fontFamily/.test(fs.readFileSync(f, 'utf8'))).map(rel);
-    expect(setters).toEqual(['ui/SvgText.tsx']);
+    for (const f of setters) {
+      const text = fs.readFileSync(path.join(SRC, f), 'utf8');
+      expect([f, f.startsWith('theme/') || f === 'ui/SvgText.tsx' || /fontFamily: BODY_FONT/.test(text)]).toEqual([f, true]);
+    }
   });
 
-  it('the label is 12 pt caps with tracking; a number is set in tabular figures', () => {
-    expect(typeStyle('label')).toMatchObject({ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1 });
+  it('the label is the kicker: 12 pt Geist Mono caps, tracked 0.06em; a number is set in tabular figures', () => {
+    expect(typeStyle('label')).toMatchObject({ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.72 });
     expect(TABULAR.fontVariant).toEqual(['tabular-nums']);
   });
 
-  it('the app loads no font file (no serif, no extra face)', () => {
+  it('loads Geist and Geist Mono from the app’s own assets, nothing else (no serif, no Google Fonts)', () => {
     const layout = fs.readFileSync(path.join(SRC, 'app', '_layout.tsx'), 'utf8');
-    expect(/useFonts|expo-google-fonts/.test(layout)).toBe(false);
+    expect(/useFonts\(FONT_FILES\)/.test(layout)).toBe(true);
+    expect(Object.keys(FONT_FILES).every((k) => /^Geist(Mono)?-/.test(k))).toBe(true);
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const deps = Object.keys((require('../../package.json') as { dependencies: Record<string, string> }).dependencies);
     expect(deps.filter((d) => d.startsWith('@expo-google-fonts/'))).toEqual([]);

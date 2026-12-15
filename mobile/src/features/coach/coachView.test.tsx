@@ -59,7 +59,8 @@ const nodes = (t: unknown): Node[] => {
   walk(t);
   return out;
 };
-const primaryFills = (t: unknown, _scheme: 'dark' | 'light') => nodes(t).filter((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === colors.accent).length;
+// Send is the inverse pill (ink fill): the Coach's main action.
+const primaryFills = (t: unknown, _scheme: 'dark' | 'light') => nodes(t).filter((n) => n.props.accessibilityRole === 'button' && [colors.accent, colors.text].includes(StyleSheet.flatten(n.props.style)?.backgroundColor)).length;
 
 describe.each(['dark'] as const)(`The Coach on ${os}, %s`, (scheme) => {
   it('one thread: older days collapsed, today with its tags, a reply in words, a proposal as words and links', async () => {
@@ -70,11 +71,11 @@ describe.each(['dark'] as const)(`The Coach on ${os}, %s`, (scheme) => {
     expect(within(screen.getByTestId('proposal-6')).getByLabelText('FRI 27: 3 × 2 km at threshold, becomes Easy 6 km')).toBeTruthy();
     expect(toJSON()).toMatchSnapshot(`coach-${scheme}-${os}`);
   });
-  it('one accent fill, Send (a pill), even with nothing typed; none behind a sheet; Review is a text link, never a fill', async () => {
+  it('one main action, Send (the inverse pill), even with nothing typed; none behind a sheet; Review is a text link, never a fill', async () => {
     const { toJSON } = await draw({});
     expect(primaryFills(toJSON(), scheme)).toBe(1);
     const send = StyleSheet.flatten(screen.getByTestId('coach-send').props.style);
-    expect([send.backgroundColor, send.borderRadius]).toEqual([colors.accent, 999]);
+    expect([send.backgroundColor, send.borderRadius]).toEqual([colors.text, 999]);
     expect(StyleSheet.flatten(screen.getByTestId('button-Review 1 watch change').props.style).backgroundColor).toBeUndefined();
     const behind = await draw({ brand: false });
     expect(primaryFills(behind.toJSON(), scheme)).toBe(0);
@@ -299,12 +300,12 @@ describe(`The Coach's states on ${os}`, () => {
     await fireEvent(screen.getByTestId('composer'), 'contentSizeChange', { nativeEvent: { contentSize: { width: 240, height: 44 } } });
     expect(box().height).toBe(min);
   });
-  it('streaming: the reply so far, what the coach is reading, no links or thumbs yet, Stop (the accent) in place of Send', async () => {
+  it('streaming: the reply so far, what the coach is reading, no links or thumbs yet, Stop (the inverse pill) in place of Send', async () => {
     const { actions } = await draw({ streaming: true, messages: [...THREAD, { id: 'local:0:reply', role: 'assistant', text: 'HRV has been under your range', status: 'streaming', at: NOW, working: 'Checking readiness' }] });
     expect(screen.getByTestId('streaming').props.accessibilityLabel).toBe('Checking readiness');
     expect(screen.queryByTestId('reply-links-local:0:reply')).toBeNull();
     expect(screen.queryByTestId('coach-send')).toBeNull();
-    expect(StyleSheet.flatten(screen.getByTestId('coach-stop').props.style).backgroundColor).toBe(colors.accent);
+    expect(StyleSheet.flatten(screen.getByTestId('coach-stop').props.style).backgroundColor).toBe(colors.text);
     await fireEvent.press(screen.getByTestId('coach-stop'));
     expect(actions.stop).toHaveBeenCalled();
   });

@@ -91,10 +91,12 @@ export const brandFills = (tree: unknown, _scheme?: 'dark') =>
 /**
  * The accent buttons: pressables with the accent fill, the one primary action of a screen or sheet (the design reference's
  * one primary). The Block timeline's current week is the accent too, but it is a chart mark and not a button, so it never
- * counts. A screen has at most one filled primary, accent or danger (brandFills + accentButtons).
+ * counts. A screen has at most one filled primary, accent or danger (brandFills + accentButtons). The main action is the red
+ * pill (kind primary) or, where the design system gives it the inverse pill ("See the session", "Send"), the ink fill.
  */
 export const accentButtons = (tree: unknown, _scheme?: 'dark') =>
-  all(tree).filter((n) => n.props?.accessibilityRole === 'button' && StyleSheet.flatten(n.props?.style)?.backgroundColor === colors.accent).length;
+  all(tree).filter((n) => n.props?.accessibilityRole === 'button'
+    && [colors.accent, colors.text].includes(StyleSheet.flatten(n.props?.style)?.backgroundColor)).length;
 
 /**
  * Red that isn't a destructive action's fill (red is for destructive actions only: the accent is every primary action). Found by colour value: words or an icon in brand or brand-text, a spinner in

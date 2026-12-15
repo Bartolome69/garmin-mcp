@@ -36,7 +36,7 @@ function Stat({ value, unit, caption, testID }: { value: string; unit: string; c
 /** A km figure in the runner's unit (3.7 for 6 km on miles), without its unit. */
 const kmText = (km: number) => { const d = distance(km); return Number.isInteger(d) ? String(d) : d.toFixed(1); };
 
-export function SessionCard({ session, today, stack = false, prominent = false, failed = null, onOpen, onShare, onOptions, onMove, onRetry, onDismissFailed }: {
+export function SessionCard({ session, today, brand = true, stack = false, prominent = false, failed = null, onOpen, onShare, onOptions, onMove, onRetry, onDismissFailed }: {
   session: TodaySession;
   /** The device's date (ISO): the label says Today, Tomorrow or the weekday from it. */
   today: string;
@@ -97,7 +97,7 @@ export function SessionCard({ session, today, stack = false, prominent = false, 
       <WorkoutBar segments={structureSegments(session.structure, session.type)} label={session.legend.join(', ')}
         caption={hasKm ? `${kmText(session.km!)} ${unitName()}` : undefined} />
       <View style={{ gap: 8 }}>
-        <Button label="See the session" kind="inverse" onPress={onOpen} />
+        <Button label="See the session" kind="inverse" brand={brand} onPress={onOpen} />
         {onOptions || onMove ? (
           <View style={{ flexDirection: stack ? 'column' : 'row', gap: 8 }}>
             {onOptions ? (

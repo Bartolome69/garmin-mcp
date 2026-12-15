@@ -31,7 +31,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           "flexDirection": "row",
           "flexWrap": "wrap",
           "maxWidth": 680,
-          "paddingHorizontal": 20,
+          "paddingHorizontal": 16,
           "rowGap": 8,
           "width": "100%",
         }
@@ -51,20 +51,14 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           accessibilityRole="header"
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 28,
-                "fontWeight": "700",
-                "letterSpacing": -0.56,
-                "lineHeight": 32,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              false,
-              false,
-              undefined,
-            ]
+            {
+              "color": "#F4F3EE",
+              "fontFamily": "Geist-Bold",
+              "fontSize": 34,
+              "fontWeight": "normal",
+              "letterSpacing": -1.19,
+              "lineHeight": 36,
+            }
           }
         >
           Coach
@@ -117,8 +111,8 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
               {
                 "alignItems": "center",
                 "backgroundColor": "transparent",
-                "borderColor": "#9A9892",
-                "borderRadius": 12,
+                "borderColor": "#4A4844",
+                "borderRadius": 999,
                 "borderWidth": 1,
                 "flexBasis": "auto",
                 "flexDirection": "row",
@@ -140,23 +134,14 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 15,
-                  "fontWeight": "400",
-                  "lineHeight": 22,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                {
-                  "fontWeight": "600",
-                },
-                false,
-                {
-                  "textAlign": "center",
-                },
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "textAlign": "center",
+              }
             }
           >
             New conversation
@@ -230,7 +215,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
               aria-hidden={true}
               style={
                 {
-                  "color": "#C4C2BB",
+                  "color": "#E2E1DB",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 24,
                   "lineHeight": 24,
@@ -250,7 +235,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
         "alignSelf": "center",
         "gap": 16,
         "maxWidth": 680,
-        "paddingHorizontal": 20,
+        "paddingHorizontal": 16,
         "paddingVertical": 16,
         "width": "100%",
       }
@@ -407,20 +392,14 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#A6A59F",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
             }
           >
             Earlier · 2 messages since Wed
@@ -428,24 +407,14 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                {
-                  "fontWeight": "600",
-                },
-                false,
-                {
-                  "fontWeight": "600",
-                },
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
             }
           >
             Show
@@ -461,28 +430,20 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           accessibilityRole="header"
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 1,
-                "lineHeight": 16,
-                "textTransform": "uppercase",
-              },
-              {
-                "color": "#9A9892",
-              },
-              false,
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              {
-                "alignSelf": "center",
-                "paddingVertical": 4,
-              },
-            ]
+            {
+              "alignSelf": "center",
+              "color": "#A6A59F",
+              "fontFamily": "GeistMono-Regular",
+              "fontSize": 12,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "letterSpacing": 0.72,
+              "lineHeight": 16,
+              "paddingVertical": 4,
+              "textTransform": "uppercase",
+            }
           }
           testID="coach-day"
         >
@@ -539,7 +500,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
                 aria-hidden={true}
                 style={
                   {
-                    "color": "#9A9892",
+                    "color": "#A6A59F",
                     "fontFamily": "MaterialSymbols_400Regular",
                     "fontSize": 24,
                     "lineHeight": 24,
@@ -552,26 +513,18 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#9A9892",
-                  },
-                  false,
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
-                  {
-                    "flexShrink": 1,
-                  },
-                ]
+                {
+                  "color": "#A6A59F",
+                  "flexShrink": 1,
+                  "fontFamily": "Geist-Medium",
+                  "fontSize": 12,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
               }
             >
               From Today · Back off
@@ -596,21 +549,13 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  false,
-                  false,
-                  {
-                    "lineHeight": 22,
-                  },
-                ]
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-Regular",
+                  "fontSize": 15,
+                  "fontWeight": "normal",
+                  "lineHeight": 22,
+                }
               }
             >
               Should I still do the tempo? I feel fine.
@@ -635,21 +580,13 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 15,
-                  "fontWeight": "400",
-                  "lineHeight": 22,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                false,
-                false,
-                {
-                  "lineHeight": 22,
-                },
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Regular",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 22,
+              }
             }
             testID="reply-text-4"
           >
@@ -799,7 +736,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
                   aria-hidden={true}
                   style={
                     {
-                      "color": "#C4C2BB",
+                      "color": "#E2E1DB",
                       "fontFamily": "MaterialSymbols_400Regular",
                       "fontSize": 24,
                       "lineHeight": 24,
@@ -845,21 +782,13 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  false,
-                  false,
-                  {
-                    "lineHeight": 22,
-                  },
-                ]
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-Regular",
+                  "fontSize": 15,
+                  "fontWeight": "normal",
+                  "lineHeight": 22,
+                }
               }
             >
               Make it easier then.
@@ -885,21 +814,15 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
             accessibilityRole="header"
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 1,
-                  "lineHeight": 16,
-                  "textTransform": "uppercase",
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#A6A59F",
+                "fontFamily": "GeistMono-Regular",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.72,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              }
             }
           >
             Proposed change
@@ -927,23 +850,16 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
               <Text
                 maxFontSizeMultiplier={1.5}
                 style={
-                  [
-                    {
-                      "fontSize": 12,
-                      "fontWeight": "500",
-                      "letterSpacing": 1,
-                      "lineHeight": 16,
-                      "textTransform": "uppercase",
-                    },
-                    {
-                      "color": "#9A9892",
-                    },
-                    false,
-                    false,
-                    {
-                      "width": 52,
-                    },
-                  ]
+                  {
+                    "color": "#A6A59F",
+                    "fontFamily": "GeistMono-Regular",
+                    "fontSize": 12,
+                    "fontWeight": "normal",
+                    "letterSpacing": 0.72,
+                    "lineHeight": 16,
+                    "textTransform": "uppercase",
+                    "width": 52,
+                  }
                 }
               >
                 FRI 27
@@ -951,22 +867,15 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#9A9892",
-                    },
-                    false,
-                    false,
-                    {
-                      "flex": 1,
-                      "textDecorationLine": "line-through",
-                    },
-                  ]
+                  {
+                    "color": "#A6A59F",
+                    "flex": 1,
+                    "fontFamily": "Geist-Regular",
+                    "fontSize": 15,
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                    "textDecorationLine": "line-through",
+                  }
                 }
               >
                 3 × 2 km at threshold
@@ -975,7 +884,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
                 style={
                   {
                     "backgroundColor": "#8CC08F",
-                    "borderColor": "#9A9892",
+                    "borderColor": "#A6A59F",
                     "borderRadius": 2,
                     "borderStyle": "dashed",
                     "borderWidth": 0,
@@ -987,23 +896,14 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    {
-                      "fontWeight": "600",
-                    },
-                    false,
-                    {
-                      "flex": 1,
-                    },
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "flex": 1,
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 15,
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                  }
                 }
               >
                 Easy 6 km
@@ -1069,28 +969,17 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    {
-                      "fontWeight": "600",
-                    },
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    {
-                      "flexShrink": 1,
-                      "fontWeight": "600",
-                    },
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "flexShrink": 1,
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 15,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                  }
                 }
               >
                 Review 1 watch change
@@ -1113,7 +1002,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
                   aria-hidden={true}
                   style={
                     {
-                      "color": "#9A9892",
+                      "color": "#A6A59F",
                       "fontFamily": "MaterialSymbols_400Regular",
                       "fontSize": 16,
                       "lineHeight": 16,
@@ -1174,28 +1063,17 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    {
-                      "fontWeight": "600",
-                    },
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    {
-                      "flexShrink": 1,
-                      "fontWeight": "600",
-                    },
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "flexShrink": 1,
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 15,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                  }
                 }
               >
                 Not now
@@ -1218,7 +1096,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
                   aria-hidden={true}
                   style={
                     {
-                      "color": "#9A9892",
+                      "color": "#A6A59F",
                       "fontFamily": "MaterialSymbols_400Regular",
                       "fontSize": 16,
                       "lineHeight": 16,
@@ -1255,7 +1133,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           "flexDirection": "row",
           "gap": 8,
           "maxWidth": 680,
-          "paddingHorizontal": 20,
+          "paddingHorizontal": 16,
           "width": "100%",
         }
       }
@@ -1274,6 +1152,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           pointerEvents="none"
           style={
             {
+              "fontFamily": "Geist-Regular",
               "fontSize": 15,
               "left": 0,
               "opacity": 0,
@@ -1295,7 +1174,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           onChangeText={[Function]}
           onContentSizeChange={[Function]}
           placeholder="Move a session, add a one-off, or check your data"
-          placeholderTextColor="#9A9892"
+          placeholderTextColor="#A6A59F"
           scrollEnabled={false}
           style={
             {
@@ -1304,6 +1183,7 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
               "borderRadius": 16,
               "borderWidth": 1,
               "color": "#F4F3EE",
+              "fontFamily": "Geist-Regular",
               "fontSize": 15,
               "height": 52,
               "paddingBottom": 12,
@@ -1352,9 +1232,9 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           [
             {
               "alignItems": "center",
-              "backgroundColor": "#FF8A3D",
-              "borderColor": "#FF8A3D",
-              "borderRadius": 12,
+              "backgroundColor": "#F4F3EE",
+              "borderColor": "#F4F3EE",
+              "borderRadius": 999,
               "borderWidth": 1,
               "flexBasis": "auto",
               "flexDirection": "row",
@@ -1375,23 +1255,14 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 15,
-                "fontWeight": "400",
-                "lineHeight": 22,
-              },
-              {
-                "color": "#161614",
-              },
-              {
-                "fontWeight": "600",
-              },
-              false,
-              {
-                "textAlign": "center",
-              },
-            ]
+            {
+              "color": "#161614",
+              "fontFamily": "Geist-SemiBold",
+              "fontSize": 15,
+              "fontWeight": "normal",
+              "lineHeight": 21,
+              "textAlign": "center",
+            }
           }
         >
           Send

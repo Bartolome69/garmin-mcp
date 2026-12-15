@@ -371,7 +371,7 @@ function Header({ actions, top }: { actions: CoachActions; top: number }) {
 }
 
 export function CoachView({ rows, empty, starters, offline, streaming, context, searching, query, onQuery, filter, cards,
-  actions: given, loadFailed, authFailure = null, authProvider = null, draft = null }: {
+  brand, actions: given, loadFailed, authFailure = null, authProvider = null, draft = null }: {
   rows: ThreadRow[];
   /** No conversation yet (not a search with no results). */
   empty: boolean;
@@ -385,7 +385,7 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
   filter: ContextTag | null;
   cards: Record<string, CardState>;
   /** false while a sheet is open over the Coach: Send loses its fill. */
-  brand?: boolean;
+  brand: boolean;
   actions: CoachActions;
   /** The thread couldn't load and nothing is cached. */
   loadFailed: string | null;
@@ -554,10 +554,10 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
           {/* Send is the screen's main action (the inverse pill), filled at rest; with nothing to send it says so and does nothing.
               Stop takes its place while a reply streams. Offline or signed out, nothing can be sent: no fill. */}
           {streaming ? (
-            <Button label="Stop" testID="coach-stop" accessibilityLabel="Stop" kind="inverse" small onPress={actions.stop}
+            <Button label="Stop" testID="coach-stop" accessibilityLabel="Stop" kind="inverse" brand={brand} small onPress={actions.stop}
               style={{ borderRadius: 999 }} />
           ) : (
-            <Button label="Send" testID="coach-send" accessibilityLabel="Send" kind="inverse" small disabled={blocked || undefined}
+            <Button label="Send" testID="coach-send" accessibilityLabel="Send" kind="inverse" brand={brand} small disabled={blocked || undefined}
               accessibilityState={{ disabled: !canSend }} onPress={() => submit(text)} style={{ borderRadius: 999 }} />
           )}
         </View>

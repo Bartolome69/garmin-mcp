@@ -22,37 +22,39 @@ const ratio = (a: string, b: string) => {
 };
 
 describe('the tokens', () => {
-  it('are the design sheet’s colours, exactly', () => {
+  it('are the design system’s app colours (dark), exactly', () => {
     expect(colors).toEqual({
-      bg: '#161614', surface: '#222220', line: '#3A3936', text: '#F4F3EE', text2: '#C4C2BB', muted: '#9A9892',
-      accent: '#FF8A3D', onAccent: '#161614', good: '#8CC08F', warn: '#E8C35F', danger: '#FF6B66', dangerFill: '#D93A35', onDanger: '#FFFFFF',
+      bg: '#161614', surface: '#222220', sunken: '#2C2B28', line: '#3A3936', button: '#4A4844', text: '#F4F3EE', text2: '#E2E1DB', muted: '#A6A59F',
+      accent: '#DD2C25', onAccent: '#FFFFFF', redText: '#FF6A61', redSoft: '#2E2422', redSoftLine: '#6B3530',
+      good: '#8CC08F', warn: '#E8C35F', over: '#E8A15F', danger: '#FF6B66', dangerFill: '#D93A35', onDanger: '#FFFFFF',
     });
-    expect(sessionType).toEqual({ easy: '#8CC08F', quality: '#F2A35E', race: '#F4F3EE', long: '#7FA8E0', strength: '#B6A1E0' });
+    expect(sessionType).toEqual({ easy: '#8CC08F', quality: '#E8A15F', race: '#FF6A61', long: '#74A3DB', strength: '#B39DDB' });
   });
 
   it('are dark only: no light palette, no scheme, no old names', () => {
-    expect(Object.keys(colors)).toEqual(['bg', 'surface', 'line', 'text', 'text2', 'muted', 'accent', 'onAccent', 'good', 'warn', 'danger', 'dangerFill', 'onDanger']);
-    for (const old of ['light', 'dark', 'hairline', 'sunken', 'button', 'brand', 'brandText', 'onBrand', 'success', 'warning', 'warningTint', 'raceTint', 'band', 'cEasy', 'cTempo', 'cInt', 'cLong', 'cStr', 'cRest']) {
+    for (const old of ['light', 'dark', 'hairline', 'brand', 'brandText', 'onBrand', 'success', 'warning', 'warningTint', 'raceTint', 'band', 'cEasy', 'cTempo', 'cInt', 'cLong', 'cStr', 'cRest']) {
       expect(Object.keys(tones)).not.toContain(old);
     }
-    // The race colour is the goal flag's: white, not red.
-    expect(sessionType.race).toBe(colors.text);
+    // The race colour is red-text (the design system), the same red as today's marks.
+    expect(sessionType.race).toBe(colors.redText);
   });
 
-  it('has the four type sizes, 28 / 20 / 15 / 12', () => {
-    expect(Object.keys(scale)).toEqual(['t28', 't20', 't15', 't12']);
-    expect(Object.values(scale).map((t) => t.fontSize)).toEqual([28, 20, 15, 12]);
+  it('has the type scale, 34 / 28 / 20 / 15 / 12', () => {
+    expect(Object.keys(scale)).toEqual(['t34', 't28', 't20', 't15', 't12']);
+    expect(Object.values(scale).map((t) => t.fontSize)).toEqual([34, 28, 20, 15, 12]);
+    expect(scale.t34).toMatchObject({ lineHeight: 36, fontWeight: '700' });
     expect(scale.t28).toMatchObject({ lineHeight: 32, fontWeight: '700' });
     expect(scale.t20).toMatchObject({ lineHeight: 26, fontWeight: '600' });
-    expect(scale.t15).toMatchObject({ lineHeight: 22, fontWeight: '400' });
+    expect(scale.t15).toMatchObject({ lineHeight: 21, fontWeight: '400' });
     expect(scale.t12).toMatchObject({ lineHeight: 16, fontWeight: '500' });
   });
 
-  it('has the 4-point spacing grid, the card and the control radii, and the touch target', () => {
+  it('has the 4-point spacing grid, the card, the pill and the touch target', () => {
     expect(space).toEqual({ s1: 4, s2: 8, s3: 12, s4: 16, s5: 24, s6: 32 });
     for (const v of Object.values(space)) expect(v % 4).toBe(0);
     expect(layout).toEqual({
-      screenMargin: 20, cardGap: 16, cardPadding: 16, cardRadius: 16, controlRadius: 12, pillRadius: 999, minTouch: 44, buttonHeight: 48,
+      screenMargin: 16, cardGap: 16, sectionGap: 20, cardPadding: 14, cardRadius: 12, cardBorder: 1, controlRadius: 999, nestedRadius: 10,
+      pillRadius: 999, minTouch: 44, buttonHeight: 44, buttonHeightTall: 48,
     });
   });
 });
@@ -62,8 +64,8 @@ describe('contrast (WCAG 2.1)', () => {
   it.each(['text', 'text2', 'muted'] as const)('%s reads at 4.5:1 on the screen and on a card', (t) => {
     for (const s of SURFACES) expect(ratio(colors[t], colors[s])).toBeGreaterThanOrEqual(4.5);
   });
-  it('the status colours and the accent read at 4.5:1 on the screen and on a card', () => {
-    for (const t of ['accent', 'good', 'warn', 'danger'] as const) {
+  it('the status colours and red-text (red as words) read at 4.5:1 on the screen and on a card', () => {
+    for (const t of ['redText', 'good', 'warn', 'over', 'danger'] as const) {
       for (const s of SURFACES) expect([t, s, ratio(colors[t], colors[s]) >= 4.5]).toEqual([t, s, true]);
     }
   });
@@ -72,8 +74,9 @@ describe('contrast (WCAG 2.1)', () => {
       for (const s of SURFACES) expect([t, s, ratio(sessionType[t], colors[s]) >= 4.5]).toEqual([t, s, true]);
     }
   });
-  it('the label on the accent fill and on the danger fill reads at 4.5:1 (7.73 and 4.56)', () => {
-    expect(ratio(colors.onAccent, colors.accent)).toBeCloseTo(7.73, 1);
+  it('the label on the red pill, the inverse pill and the danger fill reads at 4.5:1 (4.71, 16.3 and 4.56)', () => {
+    expect(ratio(colors.onAccent, colors.accent)).toBeCloseTo(4.71, 1);
+    expect(ratio(colors.bg, colors.text)).toBeGreaterThanOrEqual(4.5);
     expect(ratio(colors.onDanger, colors.dangerFill)).toBeCloseTo(4.56, 1);
     expect(ratio(colors.onAccent, colors.accent)).toBeGreaterThanOrEqual(4.5);
     expect(ratio(colors.onDanger, colors.dangerFill)).toBeGreaterThanOrEqual(4.5);
