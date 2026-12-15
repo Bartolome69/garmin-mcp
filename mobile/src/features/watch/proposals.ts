@@ -87,7 +87,7 @@ const op = (kind: OpDraft['kind'], s: SessionLike, date: string, after: DiffSess
 });
 
 /** Moving a session from one day to another: off its old day, onto the new one. */
-export function moveProposal(vm: PlanVM, s: PlanSession, to: string, warned = false): Proposal {
+export function moveProposal(vm: PlanVM, s: SessionLike, to: string, warned = false): Proposal {
   const from = s.date;
   const moved = diffSession(s, to);
   const days = [from, to].sort().map((d) => ({
@@ -105,6 +105,17 @@ export function moveProposal(vm: PlanVM, s: PlanSession, to: string, warned = fa
     disclaimer: null,
     ops: [op('remove', s, from), op('add', s, to, moved)],
   };
+}
+
+/**
+ * Undo on a move's toast: the same session back to the day it came from, sent at once like the move.
+ * It names the session by the id the move did; the server knows which session that became (Dec 15).
+ */
+export function moveBackProposal(ops: Pick<OpDraft, 'kind' | 'date' | 'after'>[]): Proposal | null {
+  const off = ops.find((o) => o.kind === 'remove');
+  const on = ops.find((o) => o.kind === 'add');
+  if (!off || !on?.after) return null;
+  return moveProposal({ weeks: [] } as unknown as PlanVM, { ...on.after, date: on.date }, off.date);
 }
 
 /** Skipping a session: it comes off the plan and the watch. */

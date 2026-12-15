@@ -17,20 +17,20 @@ import { SessionDetailView } from './SessionDetailView';
 import type { Pending } from './PlanProvider';
 import { memoryStore } from '../watch/store';
 import { FakeGarmin } from '../watch/transport';
-import { WatchProvider } from '../watch/WatchProvider';
+import { useWatch, WatchProvider } from '../watch/WatchProvider';
 import { setUnits } from '../../domain/units';
 
 const os = Platform.OS;
 const actions = (): PlanActions => ({
-  open: jest.fn(), move: jest.fn(), moveAnyway: jest.fn(), keep: jest.fn(), undo: jest.fn(), review: jest.fn(),
+  open: jest.fn(), move: jest.fn(), moveAnyway: jest.fn(), keep: jest.fn(),
   life: jest.fn(), newWorkout: jest.fn(), refresh: jest.fn(), change: jest.fn(),
 });
 
 async function draw(vm: PlanVM, { tab = 'Week' as PlanTab, brand = true, coach = false,
-  pending = null as Pending | null, proposalText = null as string | null, a = actions(), index = weekIndexOf(vm, vm.currentWeek) } = {}) {
+  pending = null as Pending | null, a = actions(), index = weekIndexOf(vm, vm.currentWeek) } = {}) {
   const utils = await render(
     <ThemeProvider>
-      <PlanView vm={vm} tab={tab} onTab={jest.fn()} shown={vm.weeks[index].start} onShown={jest.fn()} pending={pending} proposalText={proposalText} brand={brand} coach={coach} fresh={{ stale: false, label: '07:02' }} width={390} actions={a} />
+      <PlanView vm={vm} tab={tab} onTab={jest.fn()} shown={vm.weeks[index].start} onShown={jest.fn()} pending={pending} brand={brand} coach={coach} fresh={{ stale: false, label: '07:02' }} width={390} actions={a} />
     </ThemeProvider>,
   );
   return { ...utils, a };
@@ -159,12 +159,13 @@ describe(`Plan on ${os}: the controls`, () => {
     const behind = await draw(PERSONA_PLAN, { brand: false });
     expect(accentFills(behind.toJSON(), 'dark')).toBe(0);
     await screen.unmount();
-    const waiting = await draw(PERSONA_PLAN, { proposalText: 'Moving tempo from Fri to Thu.' });
-    // The waiting move's banner button ("Review and send") is the screen's one accent; New workout steps aside, so never two.
+    const warn: Pending = { kind: 'warn', proposal: { id: '2026-11-27-tempo', from: '2026-11-27', to: '2026-11-26' },
+      title: 'Back-to-back hard days.', words: 'Intervals on Wed and tempo on Thu leave no easy day between.', keepLabel: 'Keep it on Fri' };
+    const waiting = await draw(PERSONA_PLAN, { pending: warn });
+    // The warning's "Keep it on Fri" is the screen's one accent; New workout steps aside, so never two.
     expect(StyleSheet.flatten(screen.getByTestId('button-New workout').props.style)).toMatchObject({ backgroundColor: 'transparent' });
     expect(accentFills(waiting.toJSON(), 'dark')).toBe(1);
-    expect(StyleSheet.flatten(screen.getByTestId('button-Review and send').props.style)).toMatchObject({ backgroundColor: colors.accent });
-    expect(brandFills(waiting.toJSON(), 'dark')).toBe(0);
+    expect(StyleSheet.flatten(screen.getByTestId('button-Keep it on Fri').props.style)).toMatchObject({ backgroundColor: colors.accent });
   });
   it('with the coach on, "Ask the coach" is the one accent fill and "New workout" is secondary; it loses its fill behind a waiting move', async () => {
     const askCoach = jest.fn();
@@ -175,7 +176,8 @@ describe(`Plan on ${os}: the controls`, () => {
     expect(screen.getByText('Change anything here and the watch follows.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('button-Ask the coach'));
     expect(askCoach).toHaveBeenCalled();
-    const waiting = await draw(PERSONA_PLAN, { coach: true, a: { ...actions(), askCoach }, proposalText: 'Moving tempo from Fri to Thu.' });
+    const waiting = await draw(PERSONA_PLAN, { coach: true, a: { ...actions(), askCoach }, pending: { kind: 'warn', proposal: { id: '2026-11-27-tempo', from: '2026-11-27', to: '2026-11-26' },
+      title: 'Back-to-back hard days.', words: 'Intervals on Wed and tempo on Thu leave no easy day between.', keepLabel: 'Keep it on Fri' } });
     expect(accentFills(waiting.toJSON(), 'dark')).toBe(1);
     expect(StyleSheet.flatten(screen.getByTestId('button-Ask the coach').props.style)).toMatchObject({ backgroundColor: 'transparent' });
   });
@@ -196,7 +198,7 @@ describe(`Plan on ${os}: the controls`, () => {
     const onIndex = jest.fn();
     await render(
       <ThemeProvider>
-        <PlanView vm={PERSONA_PLAN} tab="Week" onTab={jest.fn()} shown={PERSONA_PLAN.weeks[2].start} onShown={onIndex} pending={null} proposalText={null} brand fresh={null} width={390} actions={actions()} />
+        <PlanView vm={PERSONA_PLAN} tab="Week" onTab={jest.fn()} shown={PERSONA_PLAN.weeks[2].start} onShown={onIndex} pending={null} brand fresh={null} width={390} actions={actions()} />
       </ThemeProvider>,
     );
     await fireEvent.press(screen.getByTestId('week-next'));
@@ -283,39 +285,111 @@ describe(`Moving a session on ${os}`, () => {
     expect(a.keep).toHaveBeenCalled();
   });
 
-  it('a proposed move says the watch waits for the confirm', async () => {
-    const { a } = await draw(PERSONA_PLAN, { proposalText: 'Moving tempo from Fri to Sat.' });
-    expect(screen.getByText('Moving tempo from Fri to Sat. Nothing changes on your watch until you confirm.')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('button-Review and send'));
-    expect(a.review).toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('button-Undo'));
-    expect(a.undo).toHaveBeenCalled();
+  it('the warning and a refusal sit above the week, where the drag ended, not under it', async () => {
+    const pending: Pending = { kind: 'refused', message: 'Sessions can’t move into the past.' };
+    await draw(PERSONA_PLAN, { pending });
+    const ids = nodes(screen.toJSON()).map((n) => n.props?.testID);
+    expect(ids.indexOf('drag-refused')).toBeGreaterThan(-1);
+    expect(ids.indexOf('drag-refused')).toBeLessThan(ids.indexOf('week-pager'));
+    expect(screen.queryByText(/Nothing changes on your watch until you confirm/)).toBeNull();
   });
 
-  it('the provider runs the check, proposes, warns and undoes', async () => {
+  it('the provider moves on the drop: drawn on its new day and sent at once, no ghost after the next fetch, warned first when it clashes', async () => {
     let plan: ReturnType<typeof usePlan> | null = null;
-    function Probe() { plan = usePlan(); return <RNText>{plan.proposal ? `${plan.proposal.id}>${plan.proposal.to}` : plan.pending?.kind ?? 'idle'}</RNText>; }
+    let watch: ReturnType<typeof useWatch> | null = null;
+    function Probe() { plan = usePlan(); watch = useWatch(); return <RNText>{plan.pending?.kind ?? 'idle'}</RNText>; }
+    const garmin = new FakeGarmin();
+    // The server after the move: the tempo on Sat under the new id Garmin gave it (a move schedules it again).
+    let served = PERSONA_PLAN;
+    const fetcher = jest.fn(async () => served);
     await render(
       <FlagsProvider initial={DEFAULT_FLAGS}>
-        <WatchProvider transport={new FakeGarmin()} store={memoryStore()} auto={false}>
+        <WatchProvider transport={garmin} store={memoryStore()} auto={false}>
+          <PlanProvider fetcher={fetcher}><Probe /></PlanProvider>
+        </WatchProvider>
+      </FlagsProvider>,
+    );
+    await screen.findByText('idle');
+    await act(async () => { plan!.move('2026-11-27-tempo', '2026-12-03'); });
+    expect(screen.getByText('warn')).toBeTruthy();
+    expect(findSession(plan!.shown!, '2026-11-27-tempo')!.date).toBe('2026-11-27'); // nothing changed yet
+    await act(async () => { plan!.clearPending(); });
+    await act(async () => { plan!.move('2026-11-27-tempo', '2026-11-28'); });
+    // At once: on Sat, sending, nothing to review.
+    expect(screen.getByText('idle')).toBeTruthy();
+    const moved = findSession(plan!.shown!, '2026-11-27-tempo')!;
+    expect(moved.date).toBe('2026-11-28');
+    expect(moved.watch!.state).toBe('sending');
+    expect(watch!.toast).not.toBeNull();
+    served = renamed(PERSONA_PLAN, '2026-11-27-tempo', 'g-new', '2026-11-28');
+    await act(async () => { await watch!.pump(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    expect(garmin.sent.map((o) => [o.kind, o.date])).toEqual([['remove', '2026-11-27'], ['add', '2026-11-28']]);
+    // Through: Plan asked the server again, and draws its session only, once.
+    expect(fetcher.mock.calls.length).toBeGreaterThan(1);
+    const sat = plan!.shown!.weeks.flatMap((w) => w.days).find((d) => d.date === '2026-11-28')!;
+    expect(sat.sessions.filter((s) => s.title === moved.title).map((s) => s.id)).toEqual(['g-new']);
+    expect(findSession(plan!.shown!, '2026-11-27-tempo')).toBeNull();
+  });
+
+  it('a move Garmin refuses before anything changed snaps back to its day and says why; the add is never sent', async () => {
+    let plan: ReturnType<typeof usePlan> | null = null;
+    let watch: ReturnType<typeof useWatch> | null = null;
+    function Probe() { plan = usePlan(); watch = useWatch(); return <RNText>{plan.pending?.kind ?? 'idle'}</RNText>; }
+    const garmin = new FakeGarmin(['refused']);
+    await render(
+      <FlagsProvider initial={DEFAULT_FLAGS}>
+        <WatchProvider transport={garmin} store={memoryStore()} auto={false}>
           <PlanProvider fetcher={async () => PERSONA_PLAN}><Probe /></PlanProvider>
         </WatchProvider>
       </FlagsProvider>,
     );
     await screen.findByText('idle');
-    expect(plan!.data).toBe(PERSONA_PLAN);
-    await act(async () => { plan!.move('2026-11-27-tempo', '2026-12-03'); });
-    expect(screen.getByText('warn')).toBeTruthy();
-    expect(findSession(plan!.shown!, '2026-11-27-tempo')!.date).toBe('2026-11-27'); // nothing changed yet
-    await act(async () => { plan!.confirmPending(); });
-    expect(screen.getByText('2026-11-27-tempo>2026-12-03')).toBeTruthy();
-    expect(findSession(plan!.shown!, '2026-11-27-tempo')!.watch!.state).toBe('confirming');
-    await act(async () => { plan!.clearProposal(); });
-    expect(screen.getByText('idle')).toBeTruthy();
     await act(async () => { plan!.move('2026-11-27-tempo', '2026-11-28'); });
-    expect(screen.getByText('2026-11-27-tempo>2026-11-28')).toBeTruthy();
+    expect(findSession(plan!.shown!, '2026-11-27-tempo')!.date).toBe('2026-11-28');
+    await act(async () => { await watch!.pump(); });
+    expect(garmin.sent).toEqual([]);
+    const back = findSession(plan!.shown!, '2026-11-27-tempo')!;
+    expect(back.date).toBe('2026-11-27');
+    expect(back.watch).toEqual(findSession(PERSONA_PLAN, '2026-11-27-tempo')!.watch);
+    expect(screen.getByText('refused')).toBeTruthy();
+    expect(plan!.pending).toMatchObject({ kind: 'refused', message: expect.stringMatching(/^Couldn’t move it, so it stays on its day\. Not sent\. Garmin said no/) });
+  });
+
+  it('a move whose remove fails for now waits: the add is held, the row says not sent, and Resend sends both in order', async () => {
+    let plan: ReturnType<typeof usePlan> | null = null;
+    let watch: ReturnType<typeof useWatch> | null = null;
+    function Probe() { plan = usePlan(); watch = useWatch(); return <RNText>{plan.pending?.kind ?? 'idle'}</RNText>; }
+    const garmin = new FakeGarmin(['offline']);
+    // Garmin answers after the confirm, as on a phone: each moment a second on.
+    let now = Date.now();
+    await render(
+      <FlagsProvider initial={DEFAULT_FLAGS}>
+        <WatchProvider transport={garmin} store={memoryStore()} auto={false} clock={() => (now += 1000)}>
+          <PlanProvider fetcher={async () => PERSONA_PLAN}><Probe /></PlanProvider>
+        </WatchProvider>
+      </FlagsProvider>,
+    );
+    await screen.findByText('idle');
+    await act(async () => { plan!.move('2026-11-27-tempo', '2026-11-28'); });
+    await act(async () => { await watch!.pump(); });
+    expect(garmin.sent).toEqual([]);
+    const row = findSession(plan!.shown!, '2026-11-27-tempo')!;
+    expect(row.date).toBe('2026-11-28');
+    expect(row.watch!.state).toBe('failed');
+    const remove = watch!.ops.find((o) => o.kind === 'remove')!;
+    await act(async () => { watch!.resend(remove.id); });
+    await act(async () => { await watch!.pump(); });
+    expect(garmin.sent.map((o) => o.kind)).toEqual(['remove', 'add']);
   });
 });
+
+/** The plan as the server has it after a move: the session on its new day under the id Garmin gave it there. */
+function renamed(vm: PlanVM, id: string, to: string, day: string): PlanVM {
+  const s = findSession(vm, id)!;
+  return { ...vm, weeks: vm.weeks.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d,
+    sessions: [...d.sessions.filter((x) => x.id !== id), ...(d.date === day ? [{ ...s, id: to, date: day, watch: { state: 'on_watch' as const, at: null } }] : [])] })) })) };
+}
 
 describe(`Plan · Block on ${os}`, () => {
   it('Block: the title, the weekly km chart of every week, and the phases', async () => {

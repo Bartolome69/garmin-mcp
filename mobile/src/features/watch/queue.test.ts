@@ -8,10 +8,10 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { migratedNodeDb } from '../../db/testing/nodeDb';
 import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { findSession, type PlanSession } from '../plan/model';
-import { replacedBy } from './apply';
+import { applyToPlan, liveApplied, replacedBy } from './apply';
 import { opWords, type OpDraft } from './model';
-import { fixtureProposal, moveProposal, sendProposal, skipProposal, unwatchProposal } from './proposals';
-import { accepted, backoff, BACKOFF_MS, confirmOps, failed, failureWords, isDue, onWatch, resend, watchFor, type WatchOp } from './queue';
+import { fixtureProposal, moveBackProposal, moveProposal, sendProposal, skipProposal, unwatchProposal } from './proposals';
+import { accepted, backoff, BACKOFF_MS, confirmOps, failed, failureWords, isDue, onWatch, resend, rolledBack, settledAt, waitsOnEarlier, watchFor, type WatchOp } from './queue';
 import { sqlStore } from './store';
 import { FakeGarmin, SendFailure, withTimeout } from './transport';
 import { setSampleDataForTests } from '../../data/sample';
@@ -176,5 +176,54 @@ describe('the Garmin send contract (mocked)', () => {
     const sent = accepted(op, false, 1);
     expect(await g.synced([sent])).toEqual([]);
     expect(await g.synced([sent])).toEqual([sent.id]);
+  });
+});
+
+// Dec 15: a moved session showed on both days (on Garmin, and twice in the app). A move is a remove then an add.
+describe('a move goes in order, snaps back if refused, and stops being drawn once the server has it', () => {
+  const move = moveProposal(PERSONA_PLAN, TEMPO, '2026-11-28');
+  const ops = () => confirmOps(move.ops, `${move.id}@1`, 1000);
+
+  it('the add waits until the remove went through; a batch of adds alone does not wait', () => {
+    const [off, on] = ops();
+    expect(waitsOnEarlier(off, [off, on])).toBe(false);
+    expect(waitsOnEarlier(on, [off, on])).toBe(true);
+    expect(waitsOnEarlier(on, [accepted(off, false, 2000), on])).toBe(false);
+    expect(waitsOnEarlier(on, [failed(off, 'offline', 2000), on])).toBe(true);
+    const adds = confirmOps([draft, draft], 'send@1', 1000);
+    expect(waitsOnEarlier(adds[1], adds)).toBe(false);
+  });
+
+  it('refused before anything went through is rolled back; a failure that will retry, or a half-done move, is not', () => {
+    const [off, on] = ops();
+    expect(rolledBack([failed(off, 'refused', 2000), on], off.batch)).toBe(true);
+    expect(rolledBack([failed(off, 'offline', 2000), on], off.batch)).toBe(false);
+    expect(rolledBack([accepted(off, false, 2000), failed(on, 'refused', 3000)], off.batch)).toBe(false);
+  });
+
+  it('settled once every operation went through, at the latest of them', () => {
+    const [off, on] = ops();
+    expect(settledAt([accepted(off, false, 2000), on], off.batch)).toBeNull();
+    expect(settledAt([accepted(off, false, 2000), accepted(on, true, 3000)], off.batch)).toBe(3000);
+  });
+
+  it('drawn until a fetch after it went through; a rolled-back move is not drawn, and its session keeps its status', () => {
+    const applied = [{ ...move, batch: `${move.id}@1` }];
+    const [off, on] = ops();
+    const through = [accepted(off, false, 2000), accepted(on, true, 3000)];
+    expect(liveApplied(applied, [off, on], 5000)).toHaveLength(1);
+    expect(liveApplied(applied, through, 2500)).toHaveLength(1);
+    expect(liveApplied(applied, through, 3000)).toHaveLength(0);
+    const refused = [failed(off, 'refused', 2000), failed(on, 'refused', 2000)];
+    expect(liveApplied(applied, refused, null)).toHaveLength(0);
+    const drawn = applyToPlan(PERSONA_PLAN, applied, refused);
+    expect(findSession(drawn, TEMPO.id)).toMatchObject({ date: TEMPO.date, watch: TEMPO.watch });
+    expect(findSession(applyToPlan(PERSONA_PLAN, applied, [off, on]), TEMPO.id)).toMatchObject({ date: '2026-11-28', watch: { state: 'sending' } });
+  });
+
+  it('Undo is the same session back to the day it came from, by the id the move used', () => {
+    const back = moveBackProposal(ops())!;
+    expect(back.id).toBe(`move:${TEMPO.id}:${TEMPO.date}`);
+    expect(back.ops.map((o) => [o.kind, o.sessionId, o.date])).toEqual([['remove', TEMPO.id, '2026-11-28'], ['add', TEMPO.id, TEMPO.date]]);
   });
 });

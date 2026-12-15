@@ -157,22 +157,25 @@ describe('2. Life happened → new week → confirm', () => {
     expect(week().getAllByLabelText('Changed · arrives at next sync')).toHaveLength(2);
   });
 
-  it('dragging a move, then "Review and send", goes through the same new week and confirm', async () => {
+  it('dragging a move sends it at once: on its new day straight away, Undo on the toast moves it straight back', async () => {
     const g = garmin();
     await renderRouter(app(g), { initialUrl: '/plan' });
     const row = await screen.findByTestId('open-2026-11-27-tempo');
     await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'later' } });
-    await press('button-Review and send');
-    expect(await screen.findByTestId('diff-subtitle')).toHaveTextContent('Tempo moves from Fri to Sat. This week’s kilometres stay the same.');
-    await press('button-Review watch changes');
-    const sheet = within(await screen.findByTestId('confirm-sheet'));
-    expect(sheet.getByLabelText('Remove, Fri 27, 3 × 2 km at threshold')).toBeTruthy();
-    expect(sheet.getByLabelText('Add, Sat 28, 3 × 2 km at threshold')).toBeTruthy();
-    await fireEvent.press(sheet.getByTestId('button-Confirm and send 2 changes'));
+    // No diff, no confirm sheet: the row is on Saturday now, and the toast offers the way back.
+    expect(screen.queryByTestId('confirm-sheet')).toBeNull();
+    const day = (d: string) => within(within(screen.getByTestId('week-2026-11-23')).getByTestId(`day-${d}`));
+    expect(day('2026-11-28').getByTestId('row-2026-11-27-tempo')).toBeTruthy();
+    const toast = within(await screen.findByTestId('send-toast'));
+    expect(toast.getByText('Moved to Sat.')).toBeTruthy();
     await pump();
     expect(g.sent.map((o) => [o.kind, o.date])).toEqual([['remove', '2026-11-27'], ['add', '2026-11-28']]);
-    expect(await screen.findByTestId('row-2026-11-27-tempo')).toBeTruthy();
-    expect(screen.queryByTestId('proposal')).toBeNull(); // the queue has it now
+    await press('toast-undo');
+    expect(day('2026-11-27').getByTestId('row-2026-11-27-tempo')).toBeTruthy();
+    await pump();
+    expect(g.sent.map((o) => [o.kind, o.date]).slice(2)).toEqual([['remove', '2026-11-28'], ['add', '2026-11-27']]);
+    // Only ever one copy on the week.
+    expect(within(screen.getByTestId('week-2026-11-23')).getAllByTestId('row-2026-11-27-tempo')).toHaveLength(1);
   });
 });
 
