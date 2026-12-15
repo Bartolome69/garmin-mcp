@@ -1017,6 +1017,12 @@ async def _readiness_inputs(today: date, fresh: bool) -> dict[str, Any]:
     if not fresh and held and time.time() - held["at"] < READINESS_TTL:
         return held
     sleep_from, hrv_from, load_from = today - timedelta(days=29), today - timedelta(days=61), today - timedelta(days=29)
+    if (suunto_user := server_mod._on_suunto()):
+        # A Suunto-only account (phase 2): every input is Suunto's, and Garmin isn't asked.
+        sleep, hrv, daily = await suunto_readiness_inputs(suunto_user, today)
+        found = {"sleep": sleep, "hrv": hrv, "load": daily, "at": time.time()}
+        _READINESS[key] = found
+        return found
     (sleep_raw, hrv_raw, acts), _ = await server_mod._gather([
         ("sleep", lambda c: c.get_sleep_daily(sleep_from.isoformat(), today.isoformat())),
         ("hrv", server_mod._chunked(lambda c, a, b: c.get_hrv_data_range(a, b), hrv_from, today)),
@@ -1043,8 +1049,22 @@ async def _readiness_inputs(today: date, fresh: bool) -> dict[str, Any]:
     return found
 
 
+async def suunto_readiness_inputs(user_token: str, today: date) -> tuple[dict[date, float], dict[date, float], dict[date, float]]:
+    """Sleep minutes and HRV by night, and load by day, from Suunto alone (a Suunto-only account).
+
+    _with_suunto with nothing from Garmin: every night and every workout is Suunto's,
+    and each day of the load window counts, as 0 when nothing was recorded."""
+    hrv_from, load_from = today - timedelta(days=61), today - timedelta(days=29)
+    sleep: dict[date, float] = {}
+    hrv: dict[date, float] = {}
+    daily = {load_from + timedelta(days=i): 0.0 for i in range((today - load_from).days + 1)}
+    await _with_suunto(sleep, hrv, daily, [], today, hrv_from, load_from, user_token=user_token)
+    return sleep, hrv, daily
+
+
 async def _with_suunto(sleep: dict[date, float], hrv: dict[date, float], daily: dict[date, float],
-                       garmin_acts: Any, today: date, hrv_from: date, load_from: date) -> None:
+                       garmin_acts: Any, today: date, hrv_from: date, load_from: date,
+                       user_token: str | None = None) -> None:
     """Fill readiness from a connected Suunto account (providers/suunto.py), in place.
 
     A night Garmin has stays Garmin's; Suunto fills only the nights Garmin
@@ -1055,7 +1075,7 @@ async def _with_suunto(sleep: dict[date, float], hrv: dict[date, float], daily: 
     """
     from . import official
 
-    user_token = official.current()
+    user_token = user_token or official.current()
     if not user_token or server_mod.SUUNTO.connected(user_token) is None:
         return
     nights = await asyncio.to_thread(server_mod.SUUNTO.nights, user_token, hrv_from, today)

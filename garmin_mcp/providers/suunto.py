@@ -63,7 +63,7 @@ try:  # mcp >= 2.2 ships httpx2; older installs have httpx
 except ImportError:  # pragma: no cover
     import httpx
 
-from .base import Capability, Provider
+from .base import Capability, NotSupported, Provider
 from .catalog import ConnectError
 
 log = logging.getLogger(__name__)
@@ -141,6 +141,27 @@ class Misconfigured(SuuntoError):
     """Suunto refused Daash's own subscription key: nothing the person can fix."""
 
     kind = "misconfigured"
+
+
+# What a Suunto-only account (phase 2) hears when a tool needs something only Garmin
+# gives Daash: neutral, and naming what does work, so the assistant can carry on.
+NOT_ON_SUUNTO = ("Daash can't do that on a Suunto account yet. With Suunto, Daash reads your workouts, "
+                 "sleep, overnight HRV and Suunto's Resources (get_activities, get_sleep_data, get_readiness); "
+                 "it can't read a training calendar or the day's steps and stress, and can't put workouts "
+                 "on a Suunto watch.")
+
+
+class NotOnSuunto(NotSupported):
+    """A tool asked a Suunto-only account for something Suunto doesn't give Daash.
+
+    A NotSupported, so tool_errors answers with the sentence rather than a
+    failed call, and _gather treats it as one missing piece of an answer.
+    """
+
+    def __init__(self) -> None:
+        Exception.__init__(self, NOT_ON_SUUNTO)
+        self.provider = NAME
+        self.capability = None
 
 
 # -- settings ----------------------------------------------------------------------------------
@@ -436,6 +457,7 @@ class SuuntoConnector:
         self._now = now
         self._lock = threading.Lock()
         self._pending: dict[str, tuple[str, float]] = {}
+        self._signups: dict[str, tuple[str, float]] = {}
 
     def verify(self, auth: str, credentials: dict[str, Any]) -> str | None:
         raise ConnectError("Suunto connects through its own sign-in page: tap Connect.")
@@ -466,8 +488,49 @@ class SuuntoConnector:
         if entry is None or self._now() - entry[1] > PENDING_SECONDS:
             raise ConnectError("That sign-in took too long or didn't start here. Tap Connect to try again.")
         user_token = entry[0]
+        creds = self._exchange(code, "Tap Connect to try again.")
+        return user_token, creds, creds["username"]
+
+    # -- signing up with Suunto alone (phase 2, suunto_signup.py) --------------------------------
+    # A sign-up has no Daash account yet: its state carries the waiting sign-in request
+    # from Claude, ChatGPT or the Daash app (the OAuth "flow") instead of a person. Kept
+    # apart from the Connect states, so neither can be taken for the other. Suunto has
+    # one redirect for the app, so both come back to /app/connect/suunto/callback.
+
+    def start_signup(self, flow: str) -> str:
+        """Suunto's sign-in page for someone signing up (or back in) with Suunto alone."""
+        if not configured():
+            raise ConnectError("Signing in with Suunto isn't ready yet.")
+        state = secrets.token_urlsafe(24)
+        with self._lock:
+            now = self._now()
+            for k in [k for k, (_, at) in self._signups.items() if now - at > PENDING_SECONDS]:
+                del self._signups[k]
+            while len(self._signups) >= MAX_PENDING:
+                self._signups.pop(next(iter(self._signups)))
+            self._signups[state] = (flow, now)
+        return oauth_url() + "/oauth/authorize?" + urlencode({
+            "response_type": "code", "client_id": _client_id(), "redirect_uri": redirect_uri(), "state": state})
+
+    def signup_flow(self, state: str | None) -> str | None:
+        """The sign-in request a sign-up's state carries, or None when it isn't a (live) sign-up."""
+        with self._lock:
+            entry = self._signups.get(state or "")
+        return entry[0] if entry and self._now() - entry[1] <= PENDING_SECONDS else None
+
+    def finish_signup(self, state: str | None, code: str | None) -> tuple[str, dict[str, Any], str]:
+        """(the waiting sign-in request, credentials to store, Suunto username) for a returning sign-up."""
+        with self._lock:
+            entry = self._signups.pop(state or "", None)
+        if entry is None or self._now() - entry[1] > PENDING_SECONDS:
+            raise ConnectError("That sign-in took too long. Start again from where you connected Daash.")
+        creds = self._exchange(code, "Start again from where you connected Daash.")
+        return entry[0], creds, creds["username"]
+
+    def _exchange(self, code: str | None, again: str) -> dict[str, Any]:
+        """Swap Suunto's code for tokens: the credentials to store, with the username always set."""
         if not code:
-            raise ConnectError("Suunto didn't send Daash a sign-in code. Tap Connect to try again.")
+            raise ConnectError(f"Suunto didn't send Daash a sign-in code. {again}")
         try:
             with httpx.Client(timeout=TIMEOUT, transport=self._transport) as http:
                 r = http.post(oauth_url() + "/oauth/token", headers=_headers(), auth=(_client_id(), _client_secret()),
@@ -475,18 +538,18 @@ class SuuntoConnector:
         except httpx.HTTPError as exc:
             raise Unreachable("Suunto didn't answer.") from exc
         if r.status_code >= 400:
-            raise ConnectError("Suunto didn't accept the sign-in. Tap Connect to try again.")
+            raise ConnectError(f"Suunto didn't accept the sign-in. {again}")
         try:
             body = r.json()
         except ValueError:
-            raise ConnectError("Suunto answered oddly. Tap Connect to try again.") from None
+            raise ConnectError(f"Suunto answered oddly. {again}") from None
         if not isinstance(body, dict) or not body.get("access_token"):
-            raise ConnectError("Suunto didn't give Daash access. Tap Connect to try again.")
+            raise ConnectError(f"Suunto didn't give Daash access. {again}")
         creds = _credentials(body, self._now())
         if not creds["username"]:
-            # Webhooks name the person by it: without it nothing could reach them.
-            raise ConnectError("Suunto didn't say which account signed in. Tap Connect to try again.")
-        return user_token, creds, creds["username"]
+            # Webhooks name the person by it (and a sign-up is keyed on it): without it nothing could reach them.
+            raise ConnectError(f"Suunto didn't say which account signed in. {again}")
+        return creds
 
     def after_connect(self, user_token: str) -> None:
         """Fill the last four weeks (3 calls), so runs and the readiness baseline are there from day one."""
@@ -710,8 +773,10 @@ class SuuntoProvider(Provider):
     """Read-only, from what Suunto pushed (and the first four weeks, fetched once on connecting).
 
     Reads never call Suunto: they come from store.provider_items, so a person's
-    runs and nights cost the app's small call budget nothing. run(fn) hands fn
-    a SuuntoClient for the rare live call (the backfill).
+    runs and nights cost the app's small call budget nothing. client() is for
+    the rare live call (the backfill). run(fn) is the provider interface's way
+    in for a tool written against Garmin's client: for a Suunto-only account it
+    answers NotOnSuunto (see run).
 
     store_ is the store module (or a stand-in) with provider_connection,
     provider_users, save_provider_items, provider_items,
@@ -753,7 +818,10 @@ class SuuntoProvider(Provider):
         return SuuntoClient(user_token, self.tokens, self.budget, self._transport)
 
     def run(self, fn: Callable[[Any], Any]) -> Any:
-        return fn(self.client())
+        """Never: the tools' calls are Garmin's. Only a Suunto-only account (users.default_provider
+        'suunto', phase 2) reaches this, through a tool with no Suunto answer of its own; it hears
+        plainly what does work. The tools Suunto does answer read store.provider_items directly."""
+        raise NotOnSuunto()
 
     def remembered(self, key: Any, ttl: float, fn: Callable[[Any], Any]) -> Any:
         return self.run(fn)  # reads come from the database; nothing to remember

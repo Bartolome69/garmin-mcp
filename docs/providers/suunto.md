@@ -7,7 +7,8 @@ sleep where Garmin has none. Behind the provider layer (`garmin_mcp/providers/`,
 see README.md) and the `provider_suunto_enabled` flag. Garmin stays the default
 and behaves exactly as before; nothing is written to Suunto.
 
-Suunto-only sign-up (no Garmin account) is phase 2 and not built.
+Phase 2, Suunto-only sign-up (no Garmin account), is in `garmin_mcp/suunto_signup.py`
+and described under "Phase 2" below. It is off unless `SUUNTO_SIGNUP` is set.
 
 ## Where the API facts come from
 
@@ -77,10 +78,61 @@ undocumented or unverified and are to be confirmed on the first real sign-in.
 
 ## Not in phase 1
 
-- Suunto-only accounts (sign up with Suunto, Suunto as `default_provider`).
 - Laps, streams and FIT for a Suunto run's detail page.
 - Suunto runs on the native app's Plan and Today screens (they read Garmin directly).
 - Sending planned sessions to the watch (Suunto's Guides API, SuuntoPlus guides).
+
+## Phase 2: Suunto-only accounts
+
+Someone with only a Suunto watch signs up and back in with Suunto. It hangs off
+the sign-in every door already uses (Claude, ChatGPT, the web app and the native
+app all open `/authorize`, then Daash's Connect page):
+
+1. The Connect page shows "Have a Suunto watch? Continue with Suunto" under the
+   Garmin sign-in, to browsers that may see it (below).
+2. `/suunto/signup?flow=...` sends the person to Suunto's page. Suunto sends them
+   back to the same redirect as phase 1, `/app/connect/suunto/callback`, which
+   hands a sign-up's state to `suunto_signup.callback`. No API Zone change.
+3. The account is keyed on the Suunto username (`provider_connections.external_id`,
+   as webhooks name people). Signing in again with the same Suunto account finds
+   the same Daash account. A new one gets `users.route = 'suunto'` and
+   `default_provider = 'suunto'`, and the four weeks before are filled once.
+4. The email is asked last, on the Allow page (as after Garmin's official page).
+   An email that already belongs to a Daash account is refused rather than
+   joining the two; the Daash app's own client skips the Allow page once an
+   email is on file.
+
+What a Suunto account gets:
+
+- Tools: `get_activities`, `get_activity_details` (summary, no laps),
+  `get_sleep_data`, `get_readiness` (Daash's own call from Suunto's nights, HRV
+  and load) and `get_connection_status`. Only those are listed for it, with
+  instructions that say so. Any other tool answers one plain sentence
+  (`NOT_ON_SUUNTO`) instead of a failed Garmin call. Answers are credited to Suunto.
+- App: Today shows readiness from Suunto with no plan, Plan is empty (nothing
+  can go to a Suunto watch yet), You shows "Your Suunto watch" and Suunto as
+  connected. Suunto can't be disconnected on its own (it is how they sign in);
+  deleting the account deauthorizes Daash at Suunto first.
+- Keep-alive and the Garmin token checks skip these accounts.
+
+Not built: plans or workouts to the watch, laps/streams, joining a Suunto
+account to an existing Garmin one by email, translated sign-up pages.
+
+Who sees it (Fly secrets):
+
+- `SUUNTO_SIGNUP`: `off` (default), `invite` or `open`.
+- `SUUNTO_SIGNUP_INVITE`: with `invite`, a word. Opening
+  `https://daash.run/connect?suunto=<word>` sets a signed cookie (a year) that
+  shows the button in that browser. Changing the word turns old browsers off.
+  New accounts are only made for an invited browser (or with `open`);
+  someone who already has a Suunto-only account can always sign back in.
+- `provider_suunto_enabled` (phase 1's flag) is not needed for this.
+
+API cost: each new account costs 3 calls (workouts, sleep, recovery for the last
+28 days). Reading answers costs none (everything comes from webhooks). The
+weekly budget (`SUUNTO_WEEKLY_CALLS`, 180) is shared with phase 1, so with the
+Developer API that is a few dozen sign-ups a week at most: keep it to `invite`
+until Production access is granted.
 
 ## Settings (Fly secrets)
 
@@ -101,3 +153,6 @@ Connect stays off; without the webhook secret, every notification is refused.
 `tests/suunto_test.py`, against a stand-in Suunto that answers in the
 documented shapes: sign-in, backfill, webhooks and their signature, reads,
 sleep and readiness, refresh, limits, Disconnect and account deletion.
+`tests/suunto_signup_test.py` reuses that stand-in for phase 2: the gate
+(off/invite/open), sign-up from Claude and from the Daash app, signing in again,
+tool answers and listing, app screens, refused disconnect and deletion.

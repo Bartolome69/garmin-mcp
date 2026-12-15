@@ -66,9 +66,15 @@ def _flag_on(flag: str, subject: str | None) -> bool:
 
 def visible_to(user_token: str | None) -> list[catalog.Listing]:
     """The providers this person may see. None outside a signed-in request, or for the local server."""
-    if not user_token or user_token == "local" or store.get_user(user_token) is None:
+    user = store.get_user(user_token) if user_token and user_token != "local" else None
+    if user is None:
         return []
-    return catalog.visible(_subject(user_token), _flag_on)
+    shown = catalog.visible(_subject(user_token), _flag_on)  # type: ignore[arg-type]
+    # The provider a Suunto-only account signed up with is theirs, flag or not (phase 2).
+    own = catalog.listing(user.default_provider) if user.default_provider else None
+    if own is not None and own not in shown:
+        shown = [l for l in catalog.CATALOG.values() if l in shown or l is own]
+    return shown
 
 
 def card(user_token: str, l: catalog.Listing) -> dict[str, Any]:
@@ -180,6 +186,11 @@ async def api_disconnect(request: Request) -> Response:
         return _not_found()
     user_token, l = gate
     assert l is not None
+    if await store.store_async(store.route_of, user_token) == l.name:
+        # A Suunto-only account signs in with Suunto: unlinking it would leave an account with no
+        # way in and no data. Deleting the account (You, Delete) deauthorizes and forgets it all.
+        return app_routes._json({"error": f"{l.label} is how you sign in to Daash, so it can't be disconnected "
+                                          "on its own. To stop, delete your Daash account under You."}, 409)
     conn = store.provider_connection(user_token, l.name)
     connector = catalog.connector(l.name)
     if conn is not None and connector is not None:
@@ -239,6 +250,13 @@ async def oauth_callback(request: Request) -> Response:
         return _back_to_you("That connection isn't available.")
     q = request.query_params
     state = q.get("state")
+    signup = getattr(connector, "signup_flow", None)
+    if signup is not None and signup(state) is not None:
+        # Signing up (or back in) with Suunto alone (phase 2): there is no Daash account to
+        # go back to yet, so the sign-in pages take it from here (suunto_signup.py).
+        from . import suunto_signup
+
+        return await suunto_signup.callback(request, connector, state, q.get("code"), q.get("error"))
     user_token = connector.claim(state)
     # The flag can have been turned off between leaving and coming back.
     if user_token is None or l not in visible_to(user_token):
@@ -292,3 +310,7 @@ async def _take_notification(name: str, connector: Any, body: bytes) -> None:
         await anyio.to_thread.run_sync(connector.notified, body)
     except Exception:  # noqa: BLE001 - the answer has gone; a bad body mustn't take the server down
         log.exception("keeping a %s notification failed", name)
+
+
+# Signing up with Suunto alone (phase 2): its routes, and the callback above hands sign-ups to it.
+from . import suunto_signup  # noqa: E402,F401

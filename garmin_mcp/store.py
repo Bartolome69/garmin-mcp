@@ -1124,14 +1124,15 @@ def idle_users(idle_for: int) -> list[str]:
     """Connections neither used nor kept alive in the last `idle_for` seconds.
 
     Only those with a Garmin Connect session to keep alive: someone who signed
-    up through Garmin's own page has none, and Garmin's tokens renew on use.
+    up through Garmin's own page, or with Suunto alone, has none, and Garmin's
+    tokens renew on use.
     """
     cutoff = int(time.time()) - idle_for
     with _connect() as conn:
         rows = conn.execute(
             "SELECT user_token FROM users "
             "WHERE COALESCE(last_seen_at, created_at) < ? AND COALESCE(kept_alive_at, 0) < ? "
-            "AND COALESCE(route, '') != 'official' "
+            "AND COALESCE(route, '') NOT IN ('official', 'suunto') "
             "ORDER BY COALESCE(kept_alive_at, 0)",
             (cutoff, cutoff),
         ).fetchall()
@@ -2417,7 +2418,47 @@ def has_connect(user_token: str) -> bool:
     """Whether a Garmin Connect session stands behind this account."""
     with _connect() as conn:
         row = conn.execute("SELECT route FROM users WHERE user_token = ?", (user_token,)).fetchone()
-    return bool(row) and row[0] != "official"
+    return bool(row) and row[0] not in NO_CONNECT_ROUTES
+
+
+# --------------------------------------------------------------------------
+# Signing up with Suunto alone (Dec 15, phase 2: suunto_signup.py)
+# --------------------------------------------------------------------------
+
+# Accounts with no Garmin Connect session behind them: Garmin's own page, or Suunto.
+NO_CONNECT_ROUTES = ("official", "suunto")
+# Shown where an address would be, until a Suunto sign-up gives one.
+NO_EMAIL_YET_SUUNTO = "Suunto account"
+
+
+def save_suunto_user(username: str, credentials: dict) -> str:
+    """A new Daash account from a Suunto sign-in alone. Returns its token.
+
+    No Garmin session stands behind it: the row's session is empty, its route is
+    'suunto' and its provider is Suunto, so every read comes from what Suunto has
+    sent (store.provider_items). The account, its Suunto link and its provider
+    land in one transaction. The email comes a step later, on the Allow page.
+    """
+    user_token = new_user_token()
+    now = int(time.time())
+    with _durable_connect() as conn:
+        conn.execute(
+            "INSERT INTO users (user_token, email_masked, token_blob, created_at, route, default_provider) "
+            "VALUES (?, ?, ?, ?, 'suunto', 'suunto')",
+            (user_token, NO_EMAIL_YET_SUUNTO, _cipher().encrypt(b""), now),
+        )
+        conn.execute(
+            "INSERT INTO provider_connections (user_token, provider, auth, credentials_enc, external_id, "
+            "status, last_error, created_at, updated_at) VALUES (?, 'suunto', 'oauth', ?, ?, 'connected', NULL, ?, ?)",
+            (user_token, _cipher().encrypt(json.dumps(credentials).encode()), username, now, now))
+    return user_token
+
+
+def route_of(user_token: str) -> str | None:
+    """How this account signs in: None (a Garmin password), 'official' (Garmin's page) or 'suunto'."""
+    with _connect() as conn:
+        row = conn.execute("SELECT route FROM users WHERE user_token = ?", (user_token,)).fetchone()
+    return row[0] if row else None
 
 
 def set_user_email(user_token: str, email: str, email_masked: str) -> str:

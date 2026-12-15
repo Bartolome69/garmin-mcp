@@ -872,6 +872,10 @@ def _lapsed_in_use(user_token: str) -> None:
     the same identity. The keep-alive never does this: an idle failure might
     be Garmin having a bad hour, and nobody is waiting on it.
     """
+    if store.route_of(user_token) == "suunto":
+        # Dec 15: a Suunto-only account has no Garmin session to lapse. Something that asked
+        # Garmin directly found the empty one; that must never sign the person out.
+        return
     report_lapsed(user_token, source="in_use")
     if OAUTH_ENABLED:
         store.delete_tokens_for_subject(user_token, reason="garmin_lapsed")
@@ -4120,6 +4124,13 @@ async def connect_form(request: Request) -> Response:
     # Set when Claude sent them here from /authorize; it ties this sign-in back
     # to the waiting authorization request.
     flow = request.query_params.get("flow", "")
+    from . import suunto_signup
+
+    invite = suunto_signup.invite_asked(request)
+    if invite is not None and not flow:
+        # Dec 15: /connect?suunto=<word>, opened by hand, turns "Continue with Suunto" on in this browser.
+        return suunto_signup.invite_page(request, invite)
+    suunto_offer = suunto_signup.offer(request, flow)
     if flow and OAUTH_ENABLED and oauth.expired(flow):
         # Said before a password is typed, not after (Nov 14: the sign-in went
         # through and then said "expired", and the person started again anyway).
@@ -4136,11 +4147,12 @@ async def connect_form(request: Request) -> Response:
         # Garmin's cap is on new connections: a Garmin account already linked
         # to Daash still gets through, which is how a directory reviewer with
         # an already-connected test account signs in.
-        return page("Back in a few days", f"""<h1>New connections are paused for a few days</h1>
+        return suunto_signup.with_offer(page("Back in a few days", f"""<h1>New connections are paused for a few days</h1>
             <p>Garmin is reviewing Daash, and has paused new connections to it until the review is done.
             Accounts already connected keep working. Try again in a few days.</p>
             <p class=fine>Already connected to Daash through Garmin?</p>
-            <a class=button href="/official/signup?flow={quote(flow, safe='')}&amp;again=1">Continue with Garmin Connect™</a>""")
+            <a class=button href="/official/signup?flow={quote(flow, safe='')}&amp;again=1">Continue with Garmin Connect™</a>"""),
+            suunto_offer)
     listed = from_directory and _official_open()
     official_route = bool(flow) and OAUTH_ENABLED and (listed or route == "official")
     # Counted, not attributed: there is no one to attribute it to until they
@@ -4164,7 +4176,9 @@ async def connect_form(request: Request) -> Response:
     if asked in ROUTES or (drawn and flow and not listed):
         response.set_cookie(ROUTE_COOKIE, asked if asked in ROUTES else route, max_age=30 * 86400,
                             secure=True, httponly=True, samesite="lax")
-    return response
+    if suunto_offer:
+        analytics.capture("suunto_offer_shown", None, _with_source(request, {}))
+    return suunto_signup.with_offer(response, suunto_offer)
 
 
 def _signup_route(request: Request) -> tuple[str, bool]:
@@ -5486,6 +5500,19 @@ async def forget_person(token: str, via: str = "disconnect_page") -> bool:
     if gone is not None and official.configured():
         # Garmin's official link goes too, told to Garmin as well as deleted here.
         await anyio.to_thread.run_sync(official.disconnect, token)
+    if gone is not None:
+        # Dec 15: and every other provider is told to forget the grant (Suunto: deauthorize, so its
+        # app stops listing Daash), as Disconnect on its card does. Best effort: the account goes anyway.
+        from .providers import catalog as provider_catalog
+
+        for conn in await store.store_async(store.provider_connections, token):
+            connector = provider_catalog.connector(conn.provider)
+            if connector is None:
+                continue
+            try:
+                await anyio.to_thread.run_sync(connector.revoke, conn.credentials)
+            except Exception:  # noqa: BLE001
+                log.warning("revoking %s on account deletion failed", conn.provider, exc_info=True)
     removed = await store.store_async(store.delete_user, token)
     if removed and gone is not None:
         # Disconnect deletes everything, crews included.
