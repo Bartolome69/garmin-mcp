@@ -153,7 +153,8 @@ check("server.NOT_ON_OFFICIAL is still there, with the same words",
 
 
 print("\nthe registry")
-check("Garmin is registered, and is the default", providers.names() == ["garmin"] and providers.DEFAULT == "garmin")
+# Dec 15: Suunto is registered too, for Suunto-only accounts (suunto_signup.py); Garmin stays the default.
+check("Garmin is registered, and is the default", providers.names() == ["garmin", "suunto"] and providers.DEFAULT == "garmin")
 check("outside a request the current provider is Garmin", providers.current() is server.GARMIN)
 check("Garmin says it can do everything Daash does", server.GARMIN.capabilities == frozenset(Capability))
 for name in (None, "", "intervals", "nonsense"):

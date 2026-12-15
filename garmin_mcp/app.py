@@ -666,8 +666,38 @@ async def _done_today(plan: Mapping[str, Any], today: date) -> dict[str, Any] | 
                        "colour": _type(s.get("type"))["colour"]})
 
 
+SUUNTO_ASK = ("Use Daash to look at my recent Suunto runs and last night's sleep. How is my training going, "
+              "and what should I run this week?")
+
+
+async def _suunto_today(today: date) -> dict[str, Any]:
+    """Today for a Suunto-only account (phase 2): no calendar to read or write, so the empty
+    state, with Daash's own readiness from Suunto's sleep, HRV and load, and the way to ask."""
+    r = await server_mod.get_readiness()
+    dr = (r.get("daash_readiness") or {}) if isinstance(r, Mapping) else {}
+    night = (r.get("last_night") or {}) if isinstance(r, Mapping) else {}
+    ready = None
+    if dr.get("word"):
+        by = {sig["signal"]: sig for sig in dr.get("signals") or []}
+        tiles = [
+            {"l": "Readiness", "v": dr["word"], "note": dr.get("summary"), "low": dr.get("call") == "back_off" or None},
+            {"l": "Sleep", "v": _hours(night.get("total_sleep")) or "–",
+             "note": (by.get("sleep") or {}).get("said"), "low": (by.get("sleep") or {}).get("status") == "low" or None},
+            {"l": "HRV", "v": f"{round(night['average_hrv_ms'])} ms" if night.get("average_hrv_ms") else "–",
+             "note": (by.get("hrv") or {}).get("said"), "low": (by.get("hrv") or {}).get("status") == "low" or None},
+        ]
+        ready = {"score": None, "low": dr.get("call") == "back_off", "head": {
+            "push": "Good to go", "hold": "Steady today", "back_off": "Take it easier today"}.get(dr.get("call"), dr["word"]),
+            "sub": dr.get("summary"), "tiles": tiles, "source": "From Suunto"}
+    return drop_empty({"today": today.isoformat(), "kicker": _short_date(today).upper(),
+                       "headline": "No plan on the calendar", "empty": True, "readiness": ready,
+                       "assistant": assistant(), "ask": _ask_links(SUUNTO_ASK)})
+
+
 async def today_payload() -> dict[str, Any]:
     today = clock.today()
+    if server_mod._on_suunto():
+        return await _suunto_today(today)
     plan, readiness, full_name = await asyncio.gather(
         server_mod.get_plan(), server_mod.get_readiness(),
         server_mod._call(lambda c: getattr(c, "full_name", None)), return_exceptions=True)
@@ -1690,6 +1720,9 @@ def _next_week_line(bars: list[dict[str, Any]], now: Mapping[str, Any] | None) -
 
 async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
     today = clock.today()
+    if server_mod._on_suunto():
+        # A Suunto-only account: nothing on a calendar Daash can read or write yet (phase 2).
+        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(SUUNTO_ASK)})
     plan = await server_mod.get_plan()
     # Nothing scheduled and nothing run lately, or just connected through the
     # official API and waiting for Garmin's first runs: no plan yet, not a failure.
@@ -2015,7 +2048,10 @@ async def you_payload() -> dict[str, Any]:
         "since": f"On Daash since {MONTHS[since.month - 1]}" + (f" {since.year}" if since.year != today.year else "") if since else None,
         "watch": {"name": device.get("lastUsedDeviceName") or "Your watch",
                   "synced": _synced(device.get("lastUsedDeviceUploadTime"), today),
-                  "line": "Workouts go to your watch. Runs, sleep and readiness come back from Garmin."},
+                  "line": "Workouts go to your watch. Runs, sleep and readiness come back from Garmin."}
+        if not server_mod._on_suunto() else
+        {"name": "Your Suunto watch",
+         "line": "Runs and sleep come from Suunto after each sync. Workouts can't go to a Suunto watch yet."},
         "groups": [{"title": t, "rows": rows} for t, rows in groups if rows],
         "times": {"options": [{"code": c, "label": l} for c, l in USUAL_TIMES],
                   "chosen": [c for c, said in crews._TIME_WORDS.items() if said in str((member or {}).get("times") or "")]} if member else None,
@@ -2845,6 +2881,8 @@ async def _credited(body: Any, crew: bool = False) -> Any:
     """A screen's answer with Garmin's credit, "Garmin [device model]", for its
     title: the watch last used, or "Garmin" alone for a crew's runs, which come
     from several people's watches (Garmin's API brand guidelines, Nov 10)."""
+    if isinstance(body, dict) and "error" not in body and "credit" not in body and server_mod._on_suunto():
+        body["credit"] = "Suunto"
     if isinstance(body, dict) and "error" not in body and "credit" not in body:
         try:
             device = None if crew else await server_mod._last_device()

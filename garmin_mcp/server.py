@@ -16,6 +16,7 @@ import json
 import hashlib
 import logging
 import os
+import re
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -242,6 +243,19 @@ _OFFICIAL_INSTRUCTIONS = (
     "figures or advice drawn from them (\"from your Garmin Forerunner 265\")."
 )
 _OFFICIAL_INSTRUCTIONS += _APP_GUIDE + _PLAN_GUIDE + _HEALTH_GUIDE
+# Dec 15 (phase 2): a Suunto-only account (signed up with Suunto, no Garmin). Only the
+# tools Suunto can answer are listed for it (SUUNTO_TOOLS); the rest would only say they can't.
+_SUUNTO_INSTRUCTIONS = (
+    "The user's own Suunto account. Suunto sends Daash each workout, night and its Resources figure "
+    "after the watch syncs with the Suunto app; the four weeks before they signed up were filled once. "
+    "Reads: workouts as summaries (get_activities; get_activity_details gives one workout's summary, "
+    "Suunto shares no laps or splits), sleep with stages and overnight HRV (get_sleep_data), and "
+    "whether to go hard today (get_readiness: Daash's own Push, Hold or Back off from their sleep, "
+    "HRV and training load against their own range). Daash can't put workouts or plans on a Suunto "
+    "watch or read a training calendar yet: for a plan, write it out in the chat. Credit Suunto for "
+    "the figures, never Garmin. Reply in the language the user writes in."
+)
+SUUNTO_TOOLS = {"get_activities", "get_activity_details", "get_sleep_data", "get_readiness", "get_connection_status"}
 # Set per request by the hosted server: whether the person asking has only
 # Garmin's official API behind them.
 _ALONE: ContextVar[bool] = ContextVar("daash_official_alone", default=False)
@@ -315,6 +329,8 @@ class _Instructions:
     def __get__(self, obj: Any, objtype: Any = None) -> Any:
         if obj is None:
             return self
+        if providers.current_name() == "suunto":
+            return _SUUNTO_INSTRUCTIONS
         return _OFFICIAL_INSTRUCTIONS if _ALONE.get() else obj.__dict__.get("_daash_instructions")
 
     def __set__(self, obj: Any, value: Any) -> None:
@@ -334,6 +350,8 @@ class _Server(MCPServer):
         crew_on = crews.available()
         alone = _ALONE.get()
         cards = _CARDS.get()
+        if providers.current_name() == "suunto":
+            return [tool for tool in tools if tool.name in SUUNTO_TOOLS]
         return [
             _with_description(tool, preview_on=on, alone=alone, cards=cards)
             for tool in tools
@@ -1586,10 +1604,24 @@ INTERVALS = intervals_mod.IntervalsProvider(official.current, store.provider_con
 # data arrives by webhook and is kept, so reads never call Suunto.
 SUUNTO = suunto_mod.SuuntoProvider(official.current, store)
 PROVIDER_READERS = {"intervals": INTERVALS, "suunto": SUUNTO}
+# Dec 15 (phase 2): registered, so a Suunto-only account (users.default_provider
+# 'suunto', made only by suunto_signup.py) reads through it. The tools Suunto can
+# answer (get_activities, get_sleep_data, get_readiness, get_activity_details for
+# a Suunto workout, get_connection_status) check _on_suunto() and read what Suunto
+# sent; every other tool's Garmin call reaches SUUNTO.run, which answers a plain
+# sentence (NotOnSuunto). Garmin accounts never name 'suunto', so nothing changes for them.
+providers.register(SUUNTO)
 if intervals_mod.configured():
     provider_catalog.register_connector("intervals", intervals_mod.IntervalsConnector())
 if suunto_mod.configured():
     provider_catalog.register_connector("suunto", suunto_mod.SuuntoConnector(SUUNTO))
+
+
+def _on_suunto() -> str | None:
+    """The person's token when this request is a Suunto-only account's (phase 2), else None."""
+    if providers.current_name() != suunto_mod.NAME:
+        return None
+    return official.current() or None
 
 
 def _run(fn: Callable[[Any], Any]) -> Any:
@@ -1666,6 +1698,10 @@ async def _credit(name: str, result: dict[str, Any]) -> str:
     from several people's devices, and whenever the model isn't known."""
     if name == "get_crew":
         return share.attribution(None)
+    if _on_suunto():
+        # A Suunto-only account's figures are Suunto's: never credited to Garmin.
+        device = result.get("device") if name == "get_activity_details" else None
+        return f"Suunto {device}" if device and not str(device).lower().startswith("suunto") else (device or "Suunto")
     device = (result.get("summary") or {}).get("device") if name == "get_activity_details" else None
     return share.attribution(device or await _last_device())
 
@@ -2090,6 +2126,9 @@ async def get_sleep_data(
 
 async def _sleep_day(date: str | None = None) -> dict[str, Any]:
     day = parse_date(date)
+    if _on_suunto():
+        return await _suunto_night(day) or {"date": day, "provider": "suunto", "source": "Suunto",
+                                            "note": SUUNTO_NO_NIGHT}
     garmin_user = _official_only()
     if garmin_user:
         raw = await anyio.to_thread.run_sync(official_data.connect_sleep, garmin_user, day)
@@ -2109,6 +2148,12 @@ async def _sleep_day(date: str | None = None) -> dict[str, Any]:
     if not raw:
         return {"date": day, "note": "Garmin returned no sleep data for this night."}
     return shaped
+
+
+SUUNTO_NO_NIGHT = ("Suunto hasn't sent a night ending on this day. Nights arrive after the watch syncs with the "
+                   "Suunto app in the morning; a night without the watch worn has none.")
+SUUNTO_ARRIVAL = ("Suunto sends each workout and night to Daash a few minutes after the watch syncs with the Suunto "
+                  "app. The four weeks before signing up were filled once, when the account was made.")
 
 
 async def _suunto_night(day: str) -> dict[str, Any] | None:
@@ -2376,6 +2421,9 @@ async def get_activities(
     """
     limit = max(1, min(int(limit or 10), MAX_ACTIVITIES))
 
+    if (suunto_user := _on_suunto()):
+        return await _suunto_activities(suunto_user, limit, start_date, end_date)
+
     garmin_user = _official_only()
     if garmin_user:
         start = parse_date(start_date) if start_date else None
@@ -2473,6 +2521,24 @@ async def _suunto_rows(user_token: str, start: str | None, end: str | None, limi
     last = date_cls.fromisoformat(end) if end else today
     rows = await anyio.to_thread.run_sync(SUUNTO.workouts, user_token, first, last)
     return {"keys": [suunto_mod.merge_key(r) for r in rows], "summaries": [suunto_mod.summarise_workout(r) for r in rows]}
+
+
+async def _suunto_activities(user_token: str, limit: int, start_date: str | None,
+                             end_date: str | None) -> dict[str, Any]:
+    """get_activities for a Suunto-only account: Suunto's kept workouts alone, newest first."""
+    start = parse_date(start_date) if start_date else None
+    end = (parse_date(end_date) if end_date else parse_date("today")) if start_date else None
+    got = await _suunto_rows(user_token, start, end, limit)
+    if got is None:
+        return {"error": "Suunto isn't connected to this account any more. Sign in with Suunto again to reconnect."}
+    rows = got["summaries"]
+    shown = rows[:limit]
+    return drop_empty({
+        "count": len(shown), "window": {"from": start, "to": end} if start else None,
+        "truncated": len(rows) > len(shown) or None, "activities": shown, "source": "Suunto",
+        "note": ("Summaries only: Suunto shares no laps or splits with Daash yet." if shown else
+                 "No Suunto workouts in this window yet. " + SUUNTO_ARRIVAL),
+    })
 
 
 PROVIDER_NAMES = {"intervals": "Intervals.icu", "suunto": "Suunto"}
@@ -2677,6 +2743,25 @@ def _summarise_lap(lap: dict[str, Any], index: int, ride: bool = False) -> dict[
     )
 
 
+async def _suunto_workout(activity_id: str) -> dict[str, Any] | None:
+    """A Suunto workout's summary for get_activity_details, from what Suunto sent; None when the id
+    isn't one of this person's Suunto workouts (a Garmin id, or no Suunto connected).
+
+    On a Suunto-only account a Garmin-style id can't be read, so it says so rather than asking Garmin."""
+    user_token = official.current()
+    on_suunto = _on_suunto()
+    if not user_token or (not on_suunto and (activity_id.isdigit() or not re.fullmatch(r"[0-9a-f]{16,40}", activity_id))):
+        return None
+    if SUUNTO.connected(user_token) is None:
+        return None
+    rows = await anyio.to_thread.run_sync(lambda: store.provider_items(user_token, suunto_mod.NAME, suunto_mod.WORKOUT))
+    row = next((r for r in rows if suunto_mod.workout_id(r) == activity_id), None)
+    if row is None:
+        return {"error": f"No Suunto workout {activity_id!r}: use an activity_id from get_activities."} if on_suunto else None
+    return {**suunto_mod.summarise_workout(row), "source": "Suunto",
+            "note": "Suunto shares this workout's summary with Daash, not its laps, splits or heart-rate zones yet."}
+
+
 @_app_tool(RUN_VIEW, RUN_NOTE)
 @tool_errors
 async def get_activity_details(activity_id: int | str) -> dict[str, Any]:
@@ -2685,6 +2770,9 @@ async def get_activity_details(activity_id: int | str) -> dict[str, Any]:
     Args:
         activity_id: The activityId from get_activities.
     """
+    suunto_run = await _suunto_workout(str(activity_id).strip())
+    if suunto_run is not None:
+        return suunto_run
     try:
         activity_id = int(str(activity_id).strip())
     except ValueError:
@@ -4076,8 +4164,8 @@ async def _calendar_months(start: date_cls, end: date_cls) -> list[Any]:
     payloads = []
     missed: Exception | None = None
     for (year, month), answer in zip(months, answers):
-        if isinstance(answer, GarminError):
-            raise answer
+        if isinstance(answer, (GarminError, providers.NotSupported)):
+            raise answer  # NotSupported: a Suunto-only account has no calendar Daash can read
         if isinstance(answer, Exception):
             # One missing month should not hide the plan.
             log.debug("calendar %s-%s unavailable (%s)", year, month, type(answer).__name__)
@@ -5252,6 +5340,29 @@ async def _over_days(tool: str, one: Callable[..., Any], start_date: Any, end_da
     return day_ranges.answer(tool, span, answers, source=OFFICIAL_SOURCE if OFFICIAL_SOURCE in sources else None)
 
 
+async def _suunto_readiness(user_token: str, day: str) -> dict[str, Any]:
+    """Daash's own Push / Hold / Back off for a Suunto-only account, from Suunto's nights, overnight HRV
+    and workouts (the same engine and inputs as the app's readiness: native.suunto_readiness_inputs)."""
+    from . import native
+    from .domain import readiness as readiness_domain
+
+    today = date_cls.fromisoformat(day)
+    sleep, hrv, load = await native.suunto_readiness_inputs(user_token, today)
+    r = readiness_domain.decide(today=today, sleep=sleep, hrv=hrv, load=load)
+    nights = await anyio.to_thread.run_sync(SUUNTO.nights, user_token, today, today)
+    return drop_empty({
+        "date": day, "provider": "suunto", "source": "Suunto",
+        "daash_readiness": {"call": r.decision, "word": r.word, "summary": r.summary,
+                            "signals": [{"signal": sig.key, "status": sig.status, "said": sig.words}
+                                        for sig in r.signals]},
+        "last_night": suunto_mod.sleep_shape(nights[today]) if today in nights else None,
+        "note": ("Daash's own read, each signal against this person's own range: sleep against their usual, "
+                 "Suunto's overnight average HRV against their usual, and the last 7 days' training against "
+                 "the last 28. Suunto shares no readiness score or training status with Daash; Suunto's "
+                 "Resources, where sent, is in last_night." + ("" if r.decision else " " + SUUNTO_ARRIVAL)),
+    })
+
+
 @mcp.tool()
 @tool_errors
 async def get_readiness(
@@ -5280,6 +5391,8 @@ async def get_readiness(
 
 async def _readiness_day(date: str | None = None, *, in_range: bool = False) -> dict[str, Any]:
     day = parse_date(date)
+    if (suunto_user := _on_suunto()):
+        return await _suunto_readiness(suunto_user, day)
     client = _official_client()
     if client is not None and client.alone:
         # Garmin's readiness score isn't shared through the official API; its
@@ -6357,6 +6470,15 @@ async def get_connection_status() -> dict[str, Any]:
     usable. Never returns the password or the cached token itself. Also
     where Daash's app is (https://daash.run/app) and how to back Daash.
     """
+    if (suunto_user := _on_suunto()):
+        conn = SUUNTO.connected(suunto_user)
+        status = {"logged_in": conn is not None, "via": "Suunto",
+                  "since": time.strftime("%Y-%m-%d", time.gmtime(conn.created_at)) if conn else None,
+                  "what_to_expect": ("Connected to Suunto. " + SUUNTO_ARRIVAL + " Daash reads workouts, sleep, "
+                                     "overnight HRV and Suunto's Resources; it can't put workouts on a Suunto "
+                                     "watch or read a training calendar yet.") if conn else
+                                    "Suunto no longer accepts Daash's access. Sign in with Suunto again to reconnect."}
+        return {**drop_empty(status), "daash_app": app_info("get_connection_status"), "support_daash": support.about()}
     client = _official_client()
     if client is not None and client.alone:
         status = await anyio.to_thread.run_sync(official.status, client.user_token)
