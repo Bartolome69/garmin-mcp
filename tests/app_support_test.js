@@ -83,9 +83,11 @@ async function listening(url) {
     check("the sheet has both options, as worded, each at least 44 px tall",
       JSON.stringify(sheet.map((o) => [o.type, o.text])) === JSON.stringify([["beer", "🍺 Buy me a beer · £6"], ["monthly", "Back Daash · £4/month, cancel any time"]])
       && sheet.every((o) => o.h >= 44), JSON.stringify(sheet));
-    check("its links are the Stripe links with utm_source=app and utm_medium=you",
-      sheet[0].href === "https://buy.stripe.com/9B628k5Unb900J46UV24000?utm_source=app&utm_medium=you"
-      && sheet[1].href === "https://buy.stripe.com/00wdR21E74KC63o0wx24002?utm_source=app&utm_medium=you", JSON.stringify(sheet.map((o) => o.href)));
+    // Signed in, the server adds the person's opaque id as client_reference_id (Dec 14).
+    const youLink = (base) => new RegExp("^" + base.replace(/[.?]/g, "\\$&") + "\\?utm_source=app&utm_medium=you&client_reference_id=[0-9a-f]{32}$");
+    check("its links are the Stripe links with utm_source=app, utm_medium=you and the opaque client_reference_id",
+      youLink("https://buy.stripe.com/9B628k5Unb900J46UV24000").test(sheet[0].href)
+      && youLink("https://buy.stripe.com/00wdR21E74KC63o0wx24002").test(sheet[1].href), JSON.stringify(sheet.map((o) => o.href)));
     check("and the line", /Daash is free and I build it on my own\./.test(await page.textContent("#sheet")));
     check("nothing scrolls sideways with the sheet open", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const [popup] = await Promise.all([ctx.waitForEvent("page"), page.click('#sheet [data-back="monthly"]')]);
