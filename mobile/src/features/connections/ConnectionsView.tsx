@@ -46,7 +46,7 @@ export function ProviderCard({ p, os, onReconnect, connected = true }: {
   const { colors } = useTheme();
   const reconnect = p.state === 'reconnect' && connected;
   return (
-    <View testID={`provider-${p.key}`} style={{ gap: 12, padding: layout.cardPadding, borderRadius: layout.cardRadius, backgroundColor: colors.surface }}>
+    <View testID={`provider-${p.key}`} style={{ gap: 12, padding: layout.cardPadding, borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Tile />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }} accessible accessibilityLabel={`${p.name}, ${badgeWords(p, os)}, ${p.status}`}>

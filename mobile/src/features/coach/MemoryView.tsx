@@ -22,7 +22,7 @@ export const KNOWS_FAILED = 'Couldn’t load this just now. Open it again to ret
 
 function List({ children, testID }: { children: React.ReactNode; testID?: string }) {
   const { colors } = useTheme();
-  return <View testID={testID} style={{ borderRadius: layout.cardRadius, backgroundColor: colors.surface, overflow: 'hidden' }}>{children}</View>;
+  return <View testID={testID} style={{ borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface, overflow: 'hidden' }}>{children}</View>;
 }
 
 /** One line with its Forget: the words take the width and wrap, never cut. */

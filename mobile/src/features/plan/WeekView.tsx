@@ -453,7 +453,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
 
       <View style={{ paddingHorizontal: layout.screenMargin, gap: 16 }}>
         {pending?.kind === 'warn' ? (
-          <View testID="drag-warning" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 12, padding: 16, borderRadius: layout.cardRadius, backgroundColor: colors.surface }}>
+          <View testID="drag-warning" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 12, padding: 16, borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface }}>
             <Mark mark="bang" tone="warn" />
             <View style={{ flex: 1, gap: 12 }}>
               <Text variant="t15"><Text variant="t15" weight="semibold">{pending.title}</Text> {pending.words}</Text>
@@ -471,7 +471,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
             <Text variant="t15" weight="semibold">OK</Text>
           </Pressable>
         ) : proposalText ? (
-          <View testID="proposal" accessibilityLiveRegion="polite" style={{ gap: 12, padding: 16, borderRadius: layout.cardRadius, backgroundColor: colors.surface }}>
+          <View testID="proposal" accessibilityLiveRegion="polite" style={{ gap: 12, padding: 16, borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface }}>
             <Text variant="t15">{proposalText} Nothing changes on your watch until you confirm.</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button label="Undo" small full onPress={actions.undo} />

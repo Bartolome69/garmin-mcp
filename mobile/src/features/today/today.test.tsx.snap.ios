@@ -1085,7 +1085,9 @@ exports[`Today at 200% text on ios stacks the readiness columns and the session'
         style={
           {
             "backgroundColor": "#222220",
+            "borderColor": "#3A3936",
             "borderRadius": 12,
+            "borderWidth": 1,
             "overflow": "hidden",
           }
         }

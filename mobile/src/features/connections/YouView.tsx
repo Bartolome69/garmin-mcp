@@ -33,7 +33,7 @@ export function RowsCard({ children, testID }: { children: ReactNode; testID?: s
   const { colors } = useTheme();
   const items = Children.toArray(children).filter((c) => isValidElement(c));
   return (
-    <View testID={testID} style={{ backgroundColor: colors.surface, borderRadius: layout.cardRadius, paddingHorizontal: layout.cardPadding, paddingVertical: 4 }}>
+    <View testID={testID} style={{ borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface, borderRadius: layout.cardRadius, paddingHorizontal: layout.cardPadding, paddingVertical: 4 }}>
       {items.map((c, i) => <View key={i} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>{c}</View>)}
     </View>
   );

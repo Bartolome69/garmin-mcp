@@ -89,7 +89,7 @@ export function ReadinessCard({ readiness, stacked, onReadiness, onSignal }: {
         <Text variant="t20" accessibilityRole="header" testID="readiness-heading">Readiness</Text>
         <Text variant="t12" tone="muted">from Garmin</Text>
       </View>
-      <View testID="readiness" style={{ backgroundColor: colors.surface, borderRadius: layout.cardRadius, overflow: 'hidden' }}>
+      <View testID="readiness" style={{ borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface, borderRadius: layout.cardRadius, overflow: 'hidden' }}>
         <View testID="signals" style={{ flexDirection: stacked ? 'column' : 'row' }}>{cols}</View>
       </View>
     </View>
