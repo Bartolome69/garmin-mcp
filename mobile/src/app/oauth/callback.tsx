@@ -9,6 +9,7 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { track } from '../../analytics/analytics';
 import { finishSignIn, pendingSignIn, signInPending, SIGN_IN_WORDS, type SignInResult } from '../../api/auth';
 import { form, REDIRECT_URI } from '../../api/base';
 import { useDb } from '../../db/DbContext';
@@ -58,6 +59,8 @@ export default function OAuthCallback() {
           done: (async () => {
             const pending = await pendingSignIn();
             const answer = await finishSignIn(`${REDIRECT_URI}?${form(fields)}`);
+            // Android restarted the app to finish: the sign-in's answer, which the process that started it never saw.
+            track('native_signin_result', { result: answer });
             return { answer, back: backTo(pending?.back) };
           })(),
         };

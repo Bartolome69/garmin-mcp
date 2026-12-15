@@ -7,15 +7,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { getJson } from '../api/client';
+import { accessToken, getJson } from '../api/client';
 import { firstScreenLoaded } from '../data/launch';
 import { applyLaunchUpdate } from '../data/launchUpdate';
 import { setAnalyticsSink } from '../analytics/analytics';
 import { useAppOpened } from '../analytics/appOpened';
+import { startInstall } from '../analytics/install';
+import { ScreenViews } from '../analytics/screens';
 import { serverSink } from '../analytics/serverSink';
-import { resolveSampleData, sampleData, useSampleData } from '../data/sample';
+import { fixtureEnv, resolveSampleData, sampleData, useSampleData } from '../data/sample';
 import { openDb } from '../db/expo';
-import { DbContext } from '../db/DbContext';
+import { DbContext, useDb } from '../db/DbContext';
+import { ONBOARDED_KEY } from '../features/onboarding/OnboardingProvider';
 import { kv } from '../db/kv';
 import type { Db } from '../db/types';
 import { FlagsProvider, type CoachChoiceStore, type FlagsFetcher, type FlagsStore } from '../flags/FlagsProvider';
@@ -108,13 +111,25 @@ function Root() {
   const { colors } = useTheme();
   // Opens and Coach visits go to Daash's server (analytics/serverSink.ts), for the real app only:
   // sample data is nobody's use. Both stop with this screen; nothing runs in the background.
+  // A sample-data build (EXPO_PUBLIC_DAASH_FIXTURE) sends nothing, even once someone signs in on it.
   const sample = useSampleData();
+  const counting = !sample && !fixtureEnv();
+  const db = useDb();
+  // Screens are counted once the sink is in place (this effect runs after the children's).
+  const [live, setLive] = useState(false);
   useEffect(() => {
-    if (sample) return undefined;
+    if (!counting) return undefined;
     setAnalyticsSink(serverSink());
-    return () => setAnalyticsSink(null);
-  }, [sample]);
-  useAppOpened(!sample);
+    // The install id first, and on a new install its first open (analytics/install.ts), so the welcome
+    // step that follows can go before sign-in too.
+    let on = true;
+    const ready = db
+      ? startInstall(kv(db), async () => !!(await kv(db).get<boolean>(ONBOARDED_KEY)) || !!(await accessToken()))
+      : Promise.resolve();
+    void ready.then(() => { if (on) setLive(true); });
+    return () => { on = false; setAnalyticsSink(null); setLive(false); };
+  }, [counting, db]);
+  useAppOpened(counting);
   return (
     <AppFrame>
       <StatusBar style="light" />
@@ -129,6 +144,7 @@ function Root() {
       </Stack>
       {/* Android is edge to edge: whatever scrolls up goes under the status bar's colour, not under its clock. */}
       <StatusBarScrim />
+      <ScreenViews enabled={live && counting} />
       <WatchToast />
       <Not100Toast />
     </AppFrame>

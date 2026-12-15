@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 
 import { track } from './analytics';
+import { newAppSession } from './screens';
 
 export const AWAY_MS = 30 * 60 * 1000;
 
@@ -16,8 +17,9 @@ const listenToAppState: Listen = (onChange) => {
 };
 
 /** Counts opens until stopped. Returns the stop function. `fire` and `clock` are swapped in tests. */
-export function watchAppOpens({ fire = () => track('app_opened', { source: 'native' }), clock = Date.now, listen = listenToAppState }: {
-  fire?: () => void; clock?: () => number; listen?: Listen;
+/** `renew` starts a new session for screen views (screens.ts): on a return, not the cold start, whose module state is new anyway. */
+export function watchAppOpens({ fire = () => track('app_opened', { source: 'native' }), clock = Date.now, listen = listenToAppState, renew = newAppSession }: {
+  fire?: () => void; clock?: () => number; listen?: Listen; renew?: () => void;
 } = {}): () => void {
   let leftAt: number | null = null;
   fire(); // this cold start
@@ -27,7 +29,7 @@ export function watchAppOpens({ fire = () => track('app_opened', { source: 'nati
       return;
     }
     if (state === 'active') {
-      if (leftAt !== null && clock() - leftAt >= AWAY_MS) fire();
+      if (leftAt !== null && clock() - leftAt >= AWAY_MS) { fire(); renew(); }
       leftAt = null;
     }
   });
