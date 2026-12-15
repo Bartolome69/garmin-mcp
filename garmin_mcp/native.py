@@ -1317,7 +1317,8 @@ async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[s
                     "sub": f"Move the {SESSION_WORDS.get(session['type'], 'session')}, see the new week first"},
                    {"kind": "rest", "title": "Rest and recover", "sub": "Counts toward your active week"}]
     payload = {"date": today.isoformat(), "kicker": kicker, "title": title, "readiness": ready, "session": session,
-               "week": {"doneKm": round(done_km), "plannedKm": round(planned_km), "activeWeeks": _active_weeks(runs, today),
+               "week": {"doneKm": training_plan.shown_km(done_km), "plannedKm": training_plan.shown_km(planned_km),
+                        "activeWeeks": _active_weeks(runs, today),
                         "days": days},
                # The one plan object: the same on Plan and on the onboarding reveal.
                "options": options, "plan": summary}
@@ -1711,7 +1712,8 @@ async def _week_view(plan: Plan, monday: date, today: date, zones: Any, synced: 
             done_km += sum(x["km"] or 0 for x in here_extra if x["sport"] == "run")
         days.append(day)
     view = {"start": monday.isoformat(), "number": n or 0, "title": _week_title(plan, monday, today),
-            "summary": f"{_range_words(monday)} · {round(done_km)} of {round(planned_km)} km · {done_n} of {planned_n} done",
+            "summary": (f"{_range_words(monday)} · {training_plan.shown_km(done_km):g} of "
+                        f"{training_plan.shown_km(planned_km):g} km · {done_n} of {planned_n} done"),
             "days": days, "status": "ok"}
     if extras:
         # The bar's done km with the extras in it; without extras the app adds up the done sessions as before.

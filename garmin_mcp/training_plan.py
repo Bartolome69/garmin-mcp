@@ -1388,13 +1388,29 @@ def races(result: Mapping[str, Any], milestones: Sequence[Mapping[str, Any]] | N
     return sorted(out, key=lambda r: r["date"])
 
 
+def shown_km(km: float) -> int | float:
+    """A week's distance as kilometres the app will convert.
+
+    A kilometre week is a whole number. A miles week keeps the tenth: the app
+    converts that tenth once, so 11.4 km is 7.1 mi. Rounding to a whole
+    kilometre first made the same run 11 km, which is 6.8 mi (BAR-132).
+    """
+    value = float(km or 0)
+    if units.miles():
+        tenth = round(value, 1)
+        return int(tenth) if tenth == int(tenth) else tenth
+    return int(round(value))
+
+
 def this_week(result: Mapping[str, Any]) -> dict[str, Any] | None:
     """This week's done, extra, to go and projected, in the plan's measure.
 
     Done is everything done in the plan's sport, unplanned runs included and
     said apart as extra; to go is what's still planned, optional sessions
-    aside; projected is the two together. Totals are whole numbers, and
-    projected is the sum of the rounded two, so the card's sum adds up.
+    aside; projected is the two together. A kilometre week is whole kilometres,
+    and projected is the sum of those two, so the card adds up. A miles week
+    keeps each tenth (shown_km) and projects their sum, so the app's conversion
+    rounds once.
     """
     week = next((w for w in result.get("weeks") or [] if w.get("current")), None)
     if week is None:
@@ -1409,16 +1425,23 @@ def this_week(result: Mapping[str, Any]) -> dict[str, Any] | None:
         done = (week.get("done_min") or 0) + extra
         to_go = sum(s.get("planned_min") or 0 for s in ahead)
         planned = week.get("planned_min") or 0
+        done_s, extra_s, to_go_s, planned_s = round(done), round(extra), round(to_go), round(planned)
+        projected = done_s + to_go_s
     else:
         unit = "km"
         extra = sum(x.get("actual_km") or 0 for x in extras if x.get("kind", x.get("sport")) == sport)
         done = week.get("ride_km" if sport == "ride" else "run_km") or 0
         to_go = sum(s.get("planned_km") or 0 for s in ahead if s.get("sport") == sport)
         planned = week.get("planned_km") or 0
+        done_s, extra_s = shown_km(done), shown_km(extra)
+        to_go_s, planned_s = shown_km(to_go), shown_km(planned)
+        # Miles: the sum of the tenths, cleaned once. Kilometres: the sum of the
+        # whole numbers, which is what the card adds up to.
+        projected = shown_km(float(done_s) + float(to_go_s)) if units.miles() else done_s + to_go_s
     return drop_empty({
         "week": week.get("week"), "unit": unit,
-        "done": round(done), "extra": round(extra) or None, "to_go": round(to_go),
-        "projected": round(done) + round(to_go), "planned": round(planned),
+        "done": done_s, "extra": extra_s or None, "to_go": to_go_s,
+        "projected": projected, "planned": planned_s,
         "still_adding_up": bool(week.get("unread")) or None,
     })
 
