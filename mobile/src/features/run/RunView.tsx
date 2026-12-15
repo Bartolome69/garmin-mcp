@@ -32,8 +32,8 @@ import { StepTable } from './StepTable';
 import { distance, unitName } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
 
-export const ASK_ABOUT_RUN = 'Ask the coach about this run';
-export const ASK_ABOUT_RACE = 'Ask the coach about the race';
+export const ASK_ABOUT_RUN = 'Ask the coach';
+export const ASK_ABOUT_RACE = 'Ask the coach';
 
 // From here the four stat tiles go two by two: a pace and its planned range need the room.
 const WRAP_AT = 1.5;

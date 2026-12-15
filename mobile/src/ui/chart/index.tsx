@@ -63,7 +63,7 @@ export function Gridlines({ ys, x0 = 0, x1, dashed = false }: { ys: number[]; x0
 
 /** Axis text: 12, weight 500, muted, the system sans (SvgText), tabular figures. */
 export function AxisText({ x, y, children, anchor = 'middle', tone = 'muted' }: {
-  x: number; y: number; children: string; anchor?: 'start' | 'middle' | 'end'; tone?: 'muted' | 'text' | 'text2';
+  x: number; y: number; children: string; anchor?: 'start' | 'middle' | 'end'; tone?: 'muted' | 'text' | 'text2' | 'warn';
 }) {
   const { colors } = useTheme();
   return (

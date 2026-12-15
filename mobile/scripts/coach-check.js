@@ -85,11 +85,11 @@ function problemsIn() {
     const b = el.getBoundingClientRect();
     if (b.height < 43.5) problems.push(`${el.getAttribute('data-testid') || el.getAttribute('aria-label') || el.textContent.trim().slice(0, 30)} is ${Math.round(b.height)} pt tall`);
   }
-  // Send: the one accent fill, a pill, while nothing is typed.
+  // Send: the one main-action fill (the inverse pill, ink), while nothing is typed.
   const send = box('coach-send');
-  const fills = Array.from(root.querySelectorAll('*')).filter((el) => visible(el) && getComputedStyle(el).backgroundColor === 'rgb(255, 138, 61)');
+  const fills = Array.from(root.querySelectorAll('*')).filter((el) => visible(el) && el.getAttribute('role') === 'button' && ['rgb(244, 243, 238)', 'rgb(221, 44, 37)'].includes(getComputedStyle(el).backgroundColor));
   if (!send) problems.push('no Send');
-  if (fills.length !== 1) problems.push(`${fills.length} accent fills, expected 1 (Send)`);
+  if (fills.length !== 1) problems.push(`${fills.length} main-action fills, expected 1 (Send)`);
   return { missing: false, problems: Array.from(new Set(problems)) };
 }
 

@@ -106,13 +106,13 @@ describe(`Race result on Run Detail`, () => {
     expect(ids(toJSON())).toContain('race-recovery');
   });
 
-  it('the button says Ask the coach about the race, and asks; any other run keeps its own words', async () => {
+  it('the button says Ask the coach, and asks the race question; any other run has the same words', async () => {
     const { onAsk } = await draw(half, true);
-    const button = within(screen.getByTestId('coach-ask')).getByTestId('button-Ask the coach about the race');
+    const button = within(screen.getByTestId('coach-ask')).getByTestId('button-Ask the coach');
     await fireEvent.press(button);
     expect(onAsk).toHaveBeenCalledTimes(1);
     const other = await draw(CASES.sharpener_4x1km, true);
-    expect(screen.getAllByTestId('button-Ask the coach about this run').length).toBe(1);
+    expect(screen.getAllByTestId('button-Ask the coach').length).toBe(1);
     expect(other.toJSON()).toBeTruthy();
   });
 

@@ -10,7 +10,7 @@ import { Platform, processColor, StyleSheet } from 'react-native';
 import { a11yElements, all, accentButtons, plainNumbers, redMarks, sharedNames, smallTargets, unnamed, type Node } from '../../testing/a11y';
 import { usePersonaWeek } from '../../testing/persona/mocks';
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors } from '../../theme/calm';
+import { colors, sessionType } from '../../theme/calm';
 import { analysedRuns, sampleRunDetail } from '../sample/runs';
 import { compareSentence, numbersOf, paceOf, runQuestion, runStatus, type Row, type RunDetail, type RunResponse } from './model';
 import { CHART_HEIGHT, chartWords, paceScale } from './PlannedChart';
@@ -111,7 +111,7 @@ describe.each(['dark'] as const)(`Run Detail on ${os}, %s`, (scheme) => {
     expect(screen.queryByTestId('mark-Cool down')).toBeNull();
     // The key names the marks, so colour is never the only signal.
     expect(within(screen.getByTestId('steps-legend')).getByText('in target')).toBeTruthy();
-    expect(within(screen.getByTestId('steps-legend')).getByText('off target')).toBeTruthy();
+    expect(within(screen.getByTestId('steps-legend')).getByText('short of target')).toBeTruthy();
     // Never red: the table has nothing in the brand colours.
     expect(redMarks(toJSON(), scheme)).toEqual([]);
   });
@@ -123,14 +123,16 @@ describe.each(['dark'] as const)(`Run Detail on ${os}, %s`, (scheme) => {
     expect(screen.getByTestId('run-status')).toHaveTextContent('On target');
   });
 
-  it('an off-target rep: amber pace, an arrow mark, "Slightly off" over the verdict, the miss in its spoken words, never red', async () => {
+  it('an off-target rep: amber pace, a "!" mark named short of target, "Slightly off" over the verdict, the miss in its spoken words, never red', async () => {
     const { toJSON } = await draw(of(slowRep()), {});
     const pace = all(toJSON()).filter((n) => n.type === 'Text' && (n.children ?? []).includes('4:09'));
     expect(pace.length).toBeGreaterThan(0);
     for (const n of pace) expect(style(n).color).toBe(colors.warn);
     expect(screen.getByTestId('mark-Rep 3')).toBeTruthy();
+    expect(screen.getByLabelText('Rep 3, short of target')).toBeTruthy();
+    expect(screen.getByTestId('rep-mark-2', { includeHiddenElements: true }).props.accessibilityLabel).toBe('Rep 3, short of target');
     expect(screen.getByTestId('run-status')).toHaveTextContent('Slightly off');
-    expect(screen.getByLabelText('Rep 3, 3 km, target 3:48–3:58, pace 4:09 per km, 168 bpm, off target: 11 s/km slower than range')).toBeTruthy();
+    expect(screen.getByLabelText('Rep 3, 3 km, target 3:48–3:58, pace 4:09 per km, 168 bpm, short of target: 11 s/km slower than range')).toBeTruthy();
     // The other reps keep the ordinary text colour.
     expect(style(textNode(toJSON(), '3:52')!).color).not.toBe(colors.warn);
     expect(redMarks(toJSON(), scheme)).toEqual([]);
@@ -138,13 +140,14 @@ describe.each(['dark'] as const)(`Run Detail on ${os}, %s`, (scheme) => {
     expect(accentButtons(toJSON(), scheme)).toBe(0);
   });
 
-  it('a heart rate over its range is the amber cell, the pace is not, with the "!" mark in the key', async () => {
+  it('a heart rate over its range is the amber cell, the pace is not, with the "!" mark and the two-mark key', async () => {
     const { toJSON } = await draw(of(highRep()), {});
-    expect(screen.getByLabelText(/^Rep 2, .*off target: HR 6 over range$/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Rep 2, .*short of target: HR 6 over range$/)).toBeTruthy();
     const cells = all(toJSON()).filter((n) => n.type === 'Text' && style(n).color === colors.warn).flatMap((n) => n.children ?? []);
     expect(cells).toContain(String(CASES.threshold_3x3km.planned_and_run!.find((r) => r.label === 'Rep 2')!.hr));
     expect(cells).not.toContain(CASES.threshold_3x3km.planned_and_run!.find((r) => r.label === 'Rep 2')!.pace);
-    expect(within(screen.getByTestId('steps-legend')).getByText('heart rate high')).toBeTruthy();
+    expect(within(screen.getByTestId('steps-legend')).getByText('short of target')).toBeTruthy();
+    expect(within(screen.getByTestId('steps-legend')).queryByText('heart rate high')).toBeNull();
   });
 
   it('Ask the coach is the screen\'s only accent fill with the Coach on, there is none with it off, and nothing is red', async () => {
@@ -337,13 +340,13 @@ describe(`Run Detail on ${os}: the Coach`, () => {
   it('off: no Ask the coach, nothing of the Coach\'s, even when the server sent the question', async () => {
     const { toJSON } = await draw(res('sharpener_4x1km', true), { coach: false });
     expect(screen.queryByTestId('coach-ask')).toBeNull();
-    expect(screen.queryByText('Ask the coach about this run')).toBeNull();
+    expect(screen.queryByText('Ask the coach')).toBeNull();
     expect(texts(toJSON()).join(' ')).not.toMatch(/coach/i);
   });
 
   it('on: Ask the coach is the screen\'s one primary, the accent fill, at the bottom; no Share button in the body', async () => {
     const { toJSON, onAsk } = await draw(res('sharpener_4x1km', true), { coach: true });
-    const ask = within(screen.getByTestId('coach-ask')).getByTestId('button-Ask the coach about this run');
+    const ask = within(screen.getByTestId('coach-ask')).getByTestId('button-Ask the coach');
     expect(style(ask as unknown as Node).backgroundColor).toBe(colors.accent);
     expect(accentButtons(toJSON(), 'dark')).toBe(1);
     expect(ids(toJSON()).slice(-3)).toContain('coach-ask');
@@ -369,7 +372,7 @@ describe(`Run Detail on ${os}: the Coach`, () => {
       await off.unmount();
       const on = await draw(res(name, true), { coach: true });
       expect([name, plainNumbers(on.toJSON())]).toEqual([name, offNumbers]);
-      expect([name, texts(on.toJSON()).filter((t) => t !== 'Ask the coach about this run')]).toEqual([name, offTexts]);
+      expect([name, texts(on.toJSON()).filter((t) => t !== 'Ask the coach')]).toEqual([name, offTexts]);
       await on.unmount();
     }
   });
@@ -380,13 +383,13 @@ describe(`Run Detail on ${os}: the chart`, () => {
     const { toJSON } = await draw(res('sharpener_4x1km'));
     const chart = screen.getByTestId('planned-chart');
     expect(chart.props.accessibilityRole).toBe('image');
-    expect(chart.props.accessibilityLabel).toBe('All four reps inside the target: 3:52, 3:50, 3:49 and 3:48.');
+    expect(chart.props.accessibilityLabel).toBe('All four reps inside the target: 3:52, 3:50, 3:49 and 3:48. Rep 1, in target. Rep 2, in target. Rep 3, in target. Rep 4, in target.');
     const parts = CASES.sharpener_4x1km.chart!.parts!;
     expect(parts).toHaveLength(10);
     const rects = all(toJSON()).filter((n) => /^RNSVGRect$/.test(n.type));
     // The band, then the four rep bars: no bars for warm-up, recoveries or cool-down.
     expect(rects).toHaveLength(1 + 4);
-    expect(rects.slice(1).every((n) => n.props.fill?.payload === processColor(colors.good))).toBe(true);
+    expect(rects.slice(1).every((n) => n.props.fill?.payload === processColor(sessionType.quality))).toBe(true);
     const dashed = all(toJSON()).filter((n) => /^RNSVGLine$/.test(n.type) && n.props.strokeDasharray);
     expect(dashed).toHaveLength(2);
     // The band's edges (from Band lo/hi), each rep's pace over its bar and its name under it.
@@ -407,24 +410,27 @@ describe(`Run Detail on ${os}: the chart`, () => {
     expect(chartWords(c)).toBe('Rep paces, target 3:45 to 3:55: 3:52, 3:50, 3:49, 3:48.');
   });
 
-  it('a rep that missed its target is drawn in amber, not green', async () => {
+  it('every bar is the session colour whatever its status; a missed rep gets an amber "!" mark and an amber pace, never an amber bar', async () => {
     const { toJSON } = await draw(of(slowRep()), {});
     const fills = all(toJSON()).filter((n) => /^RNSVGRect$/.test(n.type)).map((n) => n.props.fill?.payload);
-    expect(fills.filter((f) => f === processColor(colors.warn))).toHaveLength(1);
+    expect(fills.filter((f) => f === processColor(colors.warn))).toHaveLength(0);
+    expect(fills.filter((f) => f === processColor(sessionType.quality))).toHaveLength(3);
+    expect(screen.getByTestId('rep-mark-2', { includeHiddenElements: true }).props.accessibilityLabel).toBe('Rep 3, short of target');
+    expect(screen.getByTestId('rep-mark-0', { includeHiddenElements: true }).props.accessibilityLabel).toBe('Rep 1, in target');
     await draw(res('threshold_3x3km'), {});
     expect(all(screen.toJSON()).filter((n) => /^RNSVGRect$/.test(n.type)).filter((n) => n.props.fill?.payload === processColor(colors.warn))).toHaveLength(0);
   });
 
-  it('the row marks and the key: check for a rep in target, arrows for slow and quick, "!" for a high heart rate', () => {
+  it('the row marks and the key: check for a rep in target, "!" for any miss (slow, quick or heart rate high)', () => {
     const rep = CASES.sharpener_4x1km.planned_and_run!.find((r) => r.label === 'Rep 1')!;
     const warm = CASES.sharpener_4x1km.planned_and_run!.find((r) => r.label === 'Warm up')!;
     expect(rowMark(rep)).toBe('check');
     expect(rowMark(warm)).toBeNull();
-    expect(rowMark({ ...rep, soft: true, miss: 'slow' })).toBe('up');
-    expect(rowMark({ ...rep, soft: true, miss: 'quick' })).toBe('down');
+    expect(rowMark({ ...rep, soft: true, miss: 'slow' })).toBe('bang');
+    expect(rowMark({ ...rep, soft: true, miss: 'quick' })).toBe('bang');
     expect(rowMark({ ...rep, soft: true, miss: 'high' })).toBe('bang');
     expect(rowMark({ ...rep, pace: undefined })).toBeNull();
-    expect(legendMarks(CASES.sharpener_4x1km.planned_and_run!)).toEqual(['check', 'up']);
+    expect(legendMarks(CASES.sharpener_4x1km.planned_and_run!)).toEqual(['check', 'bang']);
     expect(legendMarks(highRep().planned_and_run!)).toEqual(['check', 'bang']);
     expect(legendMarks([warm])).toEqual([]);
   });

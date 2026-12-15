@@ -899,7 +899,7 @@ exports[`snapshot: Run Detail easy_run on android dark: run-easy_run-dark-androi
             undefined,
           ]
         }
-        testID="button-Ask the coach about this run"
+        testID="button-Ask the coach"
       >
         <Text
           maxFontSizeMultiplier={2}
@@ -914,7 +914,7 @@ exports[`snapshot: Run Detail easy_run on android dark: run-easy_run-dark-androi
             }
           }
         >
-          Ask the coach about this run
+          Ask the coach
         </Text>
       </View>
     </View>
@@ -1388,13 +1388,13 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
         </Text>
       </View>
       <View
-        accessibilityLabel="All three reps inside the target, give or take 2 s/km: 3:51, 3:53 and 3:56."
+        accessibilityLabel="All three reps inside the target, give or take 2 s/km: 3:51, 3:53 and 3:56. Rep 1, in target. Rep 2, in target. Rep 3, in target."
         accessibilityRole="image"
         accessible={true}
         onLayout={[Function]}
         style={
           {
-            "height": 150,
+            "height": 174,
             "width": "100%",
           }
         }
@@ -1402,10 +1402,10 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
       >
         <RNSVGSvgViewAndroid
           accessibilityElementsHidden={true}
-          bbHeight={150}
+          bbHeight={174}
           bbWidth={318}
           focusable={false}
-          height={150}
+          height={174}
           importantForAccessibility="no-hide-descendants"
           style={
             [
@@ -1415,7 +1415,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
               },
               {
                 "flex": 0,
-                "height": 150,
+                "height": 174,
                 "width": 318,
               },
             ]
@@ -1453,7 +1453,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                 }
                 width={284}
                 x={34}
-                y={44}
+                y={68}
               />
               <RNSVGLine
                 fill={
@@ -1482,8 +1482,8 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                 }
                 x1={34}
                 x2={318}
-                y1={44}
-                y2={44}
+                y1={68}
+                y2={68}
               />
               <RNSVGLine
                 fill={
@@ -1512,8 +1512,8 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                 }
                 x1={34}
                 x2={318}
-                y1={88}
-                y2={88}
+                y1={112}
+                y2={112}
               />
               <RNSVGText
                 content={null}
@@ -1547,7 +1547,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                 }
                 y={
                   [
-                    48,
+                    72,
                   ]
                 }
               >
@@ -1599,7 +1599,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                 }
                 y={
                   [
-                    92,
+                    116,
                   ]
                 }
               >
@@ -1631,7 +1631,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
               <RNSVGRect
                 fill={
                   {
-                    "payload": -7552881,
+                    "payload": -1531553,
                     "type": 0,
                   }
                 }
@@ -1642,9 +1642,10 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                   ]
                 }
                 rx={4}
+                testID="rep-bar-0"
                 width={36}
                 x={63.33333333333334}
-                y={70.4}
+                y={94.4}
               />
               <RNSVGText
                 content={null}
@@ -1678,7 +1679,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                 }
                 y={
                   [
-                    65.4,
+                    89.4,
                   ]
                 }
               >
@@ -1698,6 +1699,55 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                   y={[]}
                 />
               </RNSVGText>
+              <RNSVGGroup
+                accessibilityLabel="Rep 1, in target"
+                fill={
+                  {
+                    "payload": -16777216,
+                    "type": 0,
+                  }
+                }
+                testID="rep-mark-0"
+              >
+                <RNSVGCircle
+                  cx={81.33333333333334}
+                  cy={65.4}
+                  fill={
+                    {
+                      "payload": -7552881,
+                      "type": 0,
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  r={8}
+                />
+                <RNSVGPath
+                  d="M77.83333333333334 65.60000000000001 L80.33333333333334 68.10000000000001 L85.03333333333335 63.00000000000001"
+                  fill={null}
+                  propList={
+                    [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin",
+                    ]
+                  }
+                  stroke={
+                    {
+                      "payload": -15329772,
+                      "type": 0,
+                    }
+                  }
+                  strokeLinecap={1}
+                  strokeLinejoin={1}
+                  strokeWidth={1.8}
+                />
+              </RNSVGGroup>
               <RNSVGText
                 content={null}
                 dx={[]}
@@ -1730,7 +1780,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                 }
                 y={
                   [
-                    145,
+                    169,
                   ]
                 }
               >
@@ -1762,7 +1812,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
               <RNSVGRect
                 fill={
                   {
-                    "payload": -7552881,
+                    "payload": -1531553,
                     "type": 0,
                   }
                 }
@@ -1773,9 +1823,10 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                   ]
                 }
                 rx={4}
+                testID="rep-bar-1"
                 width={36}
                 x={158}
-                y={79.2}
+                y={103.2}
               />
               <RNSVGText
                 content={null}
@@ -1809,7 +1860,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                 }
                 y={
                   [
-                    74.2,
+                    98.2,
                   ]
                 }
               >
@@ -1829,6 +1880,55 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                   y={[]}
                 />
               </RNSVGText>
+              <RNSVGGroup
+                accessibilityLabel="Rep 2, in target"
+                fill={
+                  {
+                    "payload": -16777216,
+                    "type": 0,
+                  }
+                }
+                testID="rep-mark-1"
+              >
+                <RNSVGCircle
+                  cx={176}
+                  cy={74.2}
+                  fill={
+                    {
+                      "payload": -7552881,
+                      "type": 0,
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  r={8}
+                />
+                <RNSVGPath
+                  d="M172.5 74.4 L175 76.9 L179.7 71.8"
+                  fill={null}
+                  propList={
+                    [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin",
+                    ]
+                  }
+                  stroke={
+                    {
+                      "payload": -15329772,
+                      "type": 0,
+                    }
+                  }
+                  strokeLinecap={1}
+                  strokeLinejoin={1}
+                  strokeWidth={1.8}
+                />
+              </RNSVGGroup>
               <RNSVGText
                 content={null}
                 dx={[]}
@@ -1861,7 +1961,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                 }
                 y={
                   [
-                    145,
+                    169,
                   ]
                 }
               >
@@ -1893,7 +1993,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
               <RNSVGRect
                 fill={
                   {
-                    "payload": -7552881,
+                    "payload": -1531553,
                     "type": 0,
                   }
                 }
@@ -1904,9 +2004,10 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                   ]
                 }
                 rx={4}
+                testID="rep-bar-2"
                 width={36}
                 x={252.66666666666669}
-                y={92.4}
+                y={116.4}
               />
               <RNSVGText
                 content={null}
@@ -1940,7 +2041,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                 }
                 y={
                   [
-                    87.4,
+                    111.4,
                   ]
                 }
               >
@@ -1960,6 +2061,55 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                   y={[]}
                 />
               </RNSVGText>
+              <RNSVGGroup
+                accessibilityLabel="Rep 3, in target"
+                fill={
+                  {
+                    "payload": -16777216,
+                    "type": 0,
+                  }
+                }
+                testID="rep-mark-2"
+              >
+                <RNSVGCircle
+                  cx={270.6666666666667}
+                  cy={87.4}
+                  fill={
+                    {
+                      "payload": -7552881,
+                      "type": 0,
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  r={8}
+                />
+                <RNSVGPath
+                  d="M267.1666666666667 87.60000000000001 L269.6666666666667 90.10000000000001 L274.3666666666667 85"
+                  fill={null}
+                  propList={
+                    [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin",
+                    ]
+                  }
+                  stroke={
+                    {
+                      "payload": -15329772,
+                      "type": 0,
+                    }
+                  }
+                  strokeLinecap={1}
+                  strokeLinejoin={1}
+                  strokeWidth={1.8}
+                />
+              </RNSVGGroup>
               <RNSVGText
                 content={null}
                 dx={[]}
@@ -1992,7 +2142,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                 }
                 y={
                   [
-                    145,
+                    169,
                   ]
                 }
               >
@@ -2271,9 +2421,11 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
               testID="mark-Rep 1"
             >
               <View
-                accessibilityElementsHidden={true}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden={false}
+                accessibilityLabel="Rep 1, in target"
+                accessibilityRole="image"
+                accessible={true}
+                importantForAccessibility="yes"
                 style={
                   {
                     "alignItems": "center",
@@ -2504,9 +2656,11 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
               testID="mark-Rep 2"
             >
               <View
-                accessibilityElementsHidden={true}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden={false}
+                accessibilityLabel="Rep 2, in target"
+                accessibilityRole="image"
+                accessible={true}
+                importantForAccessibility="yes"
                 style={
                   {
                     "alignItems": "center",
@@ -2737,9 +2891,11 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
               testID="mark-Rep 3"
             >
               <View
-                accessibilityElementsHidden={true}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden={false}
+                accessibilityLabel="Rep 3, in target"
+                accessibilityRole="image"
+                accessible={true}
+                importantForAccessibility="yes"
                 style={
                   {
                     "alignItems": "center",
@@ -3151,7 +3307,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
           </Text>
         </View>
         <View
-          accessibilityLabel="Key: in target, off target"
+          accessibilityLabel="Key: in target, short of target"
           accessible={true}
           style={
             {
@@ -3282,7 +3438,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                     }
                   }
                 >
-                  
+                  
                 </Text>
               </View>
             </View>
@@ -3299,7 +3455,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
                 }
               }
             >
-              off target
+              short of target
             </Text>
           </View>
         </View>
@@ -3735,7 +3891,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
             undefined,
           ]
         }
-        testID="button-Ask the coach about this run"
+        testID="button-Ask the coach"
       >
         <Text
           maxFontSizeMultiplier={2}
@@ -3750,7 +3906,7 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
             }
           }
         >
-          Ask the coach about this run
+          Ask the coach
         </Text>
       </View>
     </View>
@@ -4224,13 +4380,13 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
         </Text>
       </View>
       <View
-        accessibilityLabel="All four reps inside the target: 3:52, 3:50, 3:49 and 3:48."
+        accessibilityLabel="All four reps inside the target: 3:52, 3:50, 3:49 and 3:48. Rep 1, in target. Rep 2, in target. Rep 3, in target. Rep 4, in target."
         accessibilityRole="image"
         accessible={true}
         onLayout={[Function]}
         style={
           {
-            "height": 150,
+            "height": 174,
             "width": "100%",
           }
         }
@@ -4238,10 +4394,10 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
       >
         <RNSVGSvgViewAndroid
           accessibilityElementsHidden={true}
-          bbHeight={150}
+          bbHeight={174}
           bbWidth={318}
           focusable={false}
-          height={150}
+          height={174}
           importantForAccessibility="no-hide-descendants"
           style={
             [
@@ -4251,7 +4407,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
               },
               {
                 "flex": 0,
-                "height": 150,
+                "height": 174,
                 "width": 318,
               },
             ]
@@ -4289,7 +4445,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 }
                 width={284}
                 x={34}
-                y={44}
+                y={68}
               />
               <RNSVGLine
                 fill={
@@ -4318,8 +4474,8 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 }
                 x1={34}
                 x2={318}
-                y1={44}
-                y2={44}
+                y1={68}
+                y2={68}
               />
               <RNSVGLine
                 fill={
@@ -4348,8 +4504,8 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 }
                 x1={34}
                 x2={318}
-                y1={88}
-                y2={88}
+                y1={112}
+                y2={112}
               />
               <RNSVGText
                 content={null}
@@ -4383,7 +4539,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 }
                 y={
                   [
-                    48,
+                    72,
                   ]
                 }
               >
@@ -4435,7 +4591,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 }
                 y={
                   [
-                    92,
+                    116,
                   ]
                 }
               >
@@ -4467,7 +4623,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
               <RNSVGRect
                 fill={
                   {
-                    "payload": -7552881,
+                    "payload": -1531553,
                     "type": 0,
                   }
                 }
@@ -4478,9 +4634,10 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                   ]
                 }
                 rx={4}
+                testID="rep-bar-0"
                 width={35.5}
                 x={51.75}
-                y={74.80000000000001}
+                y={98.80000000000001}
               />
               <RNSVGText
                 content={null}
@@ -4514,7 +4671,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 }
                 y={
                   [
-                    69.80000000000001,
+                    93.80000000000001,
                   ]
                 }
               >
@@ -4534,6 +4691,55 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                   y={[]}
                 />
               </RNSVGText>
+              <RNSVGGroup
+                accessibilityLabel="Rep 1, in target"
+                fill={
+                  {
+                    "payload": -16777216,
+                    "type": 0,
+                  }
+                }
+                testID="rep-mark-0"
+              >
+                <RNSVGCircle
+                  cx={69.5}
+                  cy={69.80000000000001}
+                  fill={
+                    {
+                      "payload": -7552881,
+                      "type": 0,
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  r={8}
+                />
+                <RNSVGPath
+                  d="M66 70.00000000000001 L68.5 72.50000000000001 L73.2 67.4"
+                  fill={null}
+                  propList={
+                    [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin",
+                    ]
+                  }
+                  stroke={
+                    {
+                      "payload": -15329772,
+                      "type": 0,
+                    }
+                  }
+                  strokeLinecap={1}
+                  strokeLinejoin={1}
+                  strokeWidth={1.8}
+                />
+              </RNSVGGroup>
               <RNSVGText
                 content={null}
                 dx={[]}
@@ -4566,7 +4772,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 }
                 y={
                   [
-                    145,
+                    169,
                   ]
                 }
               >
@@ -4598,7 +4804,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
               <RNSVGRect
                 fill={
                   {
-                    "payload": -7552881,
+                    "payload": -1531553,
                     "type": 0,
                   }
                 }
@@ -4609,9 +4815,10 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                   ]
                 }
                 rx={4}
+                testID="rep-bar-1"
                 width={35.5}
                 x={122.75}
-                y={66}
+                y={90}
               />
               <RNSVGText
                 content={null}
@@ -4645,7 +4852,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 }
                 y={
                   [
-                    61,
+                    85,
                   ]
                 }
               >
@@ -4665,6 +4872,55 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                   y={[]}
                 />
               </RNSVGText>
+              <RNSVGGroup
+                accessibilityLabel="Rep 2, in target"
+                fill={
+                  {
+                    "payload": -16777216,
+                    "type": 0,
+                  }
+                }
+                testID="rep-mark-1"
+              >
+                <RNSVGCircle
+                  cx={140.5}
+                  cy={61}
+                  fill={
+                    {
+                      "payload": -7552881,
+                      "type": 0,
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  r={8}
+                />
+                <RNSVGPath
+                  d="M137 61.2 L139.5 63.7 L144.2 58.6"
+                  fill={null}
+                  propList={
+                    [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin",
+                    ]
+                  }
+                  stroke={
+                    {
+                      "payload": -15329772,
+                      "type": 0,
+                    }
+                  }
+                  strokeLinecap={1}
+                  strokeLinejoin={1}
+                  strokeWidth={1.8}
+                />
+              </RNSVGGroup>
               <RNSVGText
                 content={null}
                 dx={[]}
@@ -4697,7 +4953,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 }
                 y={
                   [
-                    145,
+                    169,
                   ]
                 }
               >
@@ -4729,7 +4985,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
               <RNSVGRect
                 fill={
                   {
-                    "payload": -7552881,
+                    "payload": -1531553,
                     "type": 0,
                   }
                 }
@@ -4740,9 +4996,10 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                   ]
                 }
                 rx={4}
+                testID="rep-bar-2"
                 width={35.5}
                 x={193.75}
-                y={61.6}
+                y={85.6}
               />
               <RNSVGText
                 content={null}
@@ -4776,7 +5033,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 }
                 y={
                   [
-                    56.6,
+                    80.6,
                   ]
                 }
               >
@@ -4796,6 +5053,55 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                   y={[]}
                 />
               </RNSVGText>
+              <RNSVGGroup
+                accessibilityLabel="Rep 3, in target"
+                fill={
+                  {
+                    "payload": -16777216,
+                    "type": 0,
+                  }
+                }
+                testID="rep-mark-2"
+              >
+                <RNSVGCircle
+                  cx={211.5}
+                  cy={56.599999999999994}
+                  fill={
+                    {
+                      "payload": -7552881,
+                      "type": 0,
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  r={8}
+                />
+                <RNSVGPath
+                  d="M208 56.8 L210.5 59.3 L215.2 54.199999999999996"
+                  fill={null}
+                  propList={
+                    [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin",
+                    ]
+                  }
+                  stroke={
+                    {
+                      "payload": -15329772,
+                      "type": 0,
+                    }
+                  }
+                  strokeLinecap={1}
+                  strokeLinejoin={1}
+                  strokeWidth={1.8}
+                />
+              </RNSVGGroup>
               <RNSVGText
                 content={null}
                 dx={[]}
@@ -4828,7 +5134,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 }
                 y={
                   [
-                    145,
+                    169,
                   ]
                 }
               >
@@ -4860,7 +5166,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
               <RNSVGRect
                 fill={
                   {
-                    "payload": -7552881,
+                    "payload": -1531553,
                     "type": 0,
                   }
                 }
@@ -4871,9 +5177,10 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                   ]
                 }
                 rx={4}
+                testID="rep-bar-3"
                 width={35.5}
                 x={264.75}
-                y={57.2}
+                y={81.2}
               />
               <RNSVGText
                 content={null}
@@ -4907,7 +5214,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 }
                 y={
                   [
-                    52.2,
+                    76.2,
                   ]
                 }
               >
@@ -4927,6 +5234,55 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                   y={[]}
                 />
               </RNSVGText>
+              <RNSVGGroup
+                accessibilityLabel="Rep 4, in target"
+                fill={
+                  {
+                    "payload": -16777216,
+                    "type": 0,
+                  }
+                }
+                testID="rep-mark-3"
+              >
+                <RNSVGCircle
+                  cx={282.5}
+                  cy={52.2}
+                  fill={
+                    {
+                      "payload": -7552881,
+                      "type": 0,
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  r={8}
+                />
+                <RNSVGPath
+                  d="M279 52.400000000000006 L281.5 54.900000000000006 L286.2 49.800000000000004"
+                  fill={null}
+                  propList={
+                    [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin",
+                    ]
+                  }
+                  stroke={
+                    {
+                      "payload": -15329772,
+                      "type": 0,
+                    }
+                  }
+                  strokeLinecap={1}
+                  strokeLinejoin={1}
+                  strokeWidth={1.8}
+                />
+              </RNSVGGroup>
               <RNSVGText
                 content={null}
                 dx={[]}
@@ -4959,7 +5315,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 }
                 y={
                   [
-                    145,
+                    169,
                   ]
                 }
               >
@@ -5201,9 +5557,11 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
               testID="mark-Rep 1"
             >
               <View
-                accessibilityElementsHidden={true}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden={false}
+                accessibilityLabel="Rep 1, in target"
+                accessibilityRole="image"
+                accessible={true}
+                importantForAccessibility="yes"
                 style={
                   {
                     "alignItems": "center",
@@ -5414,9 +5772,11 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
               testID="mark-Rep 2"
             >
               <View
-                accessibilityElementsHidden={true}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden={false}
+                accessibilityLabel="Rep 2, in target"
+                accessibilityRole="image"
+                accessible={true}
+                importantForAccessibility="yes"
                 style={
                   {
                     "alignItems": "center",
@@ -5627,9 +5987,11 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
               testID="mark-Rep 3"
             >
               <View
-                accessibilityElementsHidden={true}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden={false}
+                accessibilityLabel="Rep 3, in target"
+                accessibilityRole="image"
+                accessible={true}
+                importantForAccessibility="yes"
                 style={
                   {
                     "alignItems": "center",
@@ -5840,9 +6202,11 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
               testID="mark-Rep 4"
             >
               <View
-                accessibilityElementsHidden={true}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden={false}
+                accessibilityLabel="Rep 4, in target"
+                accessibilityRole="image"
+                accessible={true}
+                importantForAccessibility="yes"
                 style={
                   {
                     "alignItems": "center",
@@ -6133,7 +6497,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
           </Text>
         </View>
         <View
-          accessibilityLabel="Key: in target, off target"
+          accessibilityLabel="Key: in target, short of target"
           accessible={true}
           style={
             {
@@ -6264,7 +6628,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                     }
                   }
                 >
-                  
+                  
                 </Text>
               </View>
             </View>
@@ -6281,7 +6645,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
                 }
               }
             >
-              off target
+              short of target
             </Text>
           </View>
         </View>
@@ -6921,7 +7285,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
             undefined,
           ]
         }
-        testID="button-Ask the coach about this run"
+        testID="button-Ask the coach"
       >
         <Text
           maxFontSizeMultiplier={2}
@@ -6936,7 +7300,7 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
             }
           }
         >
-          Ask the coach about this run
+          Ask the coach
         </Text>
       </View>
     </View>
@@ -7456,13 +7820,13 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
         </Text>
       </View>
       <View
-        accessibilityLabel="All four reps inside the target: 3:52, 3:50, 3:49 and 3:48."
+        accessibilityLabel="All four reps inside the target: 3:52, 3:50, 3:49 and 3:48. Rep 1, in target. Rep 2, in target. Rep 3, in target. Rep 4, in target."
         accessibilityRole="image"
         accessible={true}
         onLayout={[Function]}
         style={
           {
-            "height": 150,
+            "height": 174,
             "width": "100%",
           }
         }
@@ -7470,10 +7834,10 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
       >
         <RNSVGSvgViewAndroid
           accessibilityElementsHidden={true}
-          bbHeight={150}
+          bbHeight={174}
           bbWidth={318}
           focusable={false}
-          height={150}
+          height={174}
           importantForAccessibility="no-hide-descendants"
           style={
             [
@@ -7483,7 +7847,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
               },
               {
                 "flex": 0,
-                "height": 150,
+                "height": 174,
                 "width": 318,
               },
             ]
@@ -7521,7 +7885,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 }
                 width={284}
                 x={34}
-                y={44}
+                y={68}
               />
               <RNSVGLine
                 fill={
@@ -7550,8 +7914,8 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 }
                 x1={34}
                 x2={318}
-                y1={44}
-                y2={44}
+                y1={68}
+                y2={68}
               />
               <RNSVGLine
                 fill={
@@ -7580,8 +7944,8 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 }
                 x1={34}
                 x2={318}
-                y1={88}
-                y2={88}
+                y1={112}
+                y2={112}
               />
               <RNSVGText
                 content={null}
@@ -7615,7 +7979,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 }
                 y={
                   [
-                    48,
+                    72,
                   ]
                 }
               >
@@ -7667,7 +8031,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 }
                 y={
                   [
-                    92,
+                    116,
                   ]
                 }
               >
@@ -7699,7 +8063,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
               <RNSVGRect
                 fill={
                   {
-                    "payload": -7552881,
+                    "payload": -1531553,
                     "type": 0,
                   }
                 }
@@ -7710,9 +8074,10 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                   ]
                 }
                 rx={4}
+                testID="rep-bar-0"
                 width={35.5}
                 x={51.75}
-                y={74.80000000000001}
+                y={98.80000000000001}
               />
               <RNSVGText
                 content={null}
@@ -7746,7 +8111,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 }
                 y={
                   [
-                    69.80000000000001,
+                    93.80000000000001,
                   ]
                 }
               >
@@ -7766,6 +8131,55 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                   y={[]}
                 />
               </RNSVGText>
+              <RNSVGGroup
+                accessibilityLabel="Rep 1, in target"
+                fill={
+                  {
+                    "payload": -16777216,
+                    "type": 0,
+                  }
+                }
+                testID="rep-mark-0"
+              >
+                <RNSVGCircle
+                  cx={69.5}
+                  cy={69.80000000000001}
+                  fill={
+                    {
+                      "payload": -7552881,
+                      "type": 0,
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  r={8}
+                />
+                <RNSVGPath
+                  d="M66 70.00000000000001 L68.5 72.50000000000001 L73.2 67.4"
+                  fill={null}
+                  propList={
+                    [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin",
+                    ]
+                  }
+                  stroke={
+                    {
+                      "payload": -15329772,
+                      "type": 0,
+                    }
+                  }
+                  strokeLinecap={1}
+                  strokeLinejoin={1}
+                  strokeWidth={1.8}
+                />
+              </RNSVGGroup>
               <RNSVGText
                 content={null}
                 dx={[]}
@@ -7798,7 +8212,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 }
                 y={
                   [
-                    145,
+                    169,
                   ]
                 }
               >
@@ -7830,7 +8244,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
               <RNSVGRect
                 fill={
                   {
-                    "payload": -7552881,
+                    "payload": -1531553,
                     "type": 0,
                   }
                 }
@@ -7841,9 +8255,10 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                   ]
                 }
                 rx={4}
+                testID="rep-bar-1"
                 width={35.5}
                 x={122.75}
-                y={66}
+                y={90}
               />
               <RNSVGText
                 content={null}
@@ -7877,7 +8292,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 }
                 y={
                   [
-                    61,
+                    85,
                   ]
                 }
               >
@@ -7897,6 +8312,55 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                   y={[]}
                 />
               </RNSVGText>
+              <RNSVGGroup
+                accessibilityLabel="Rep 2, in target"
+                fill={
+                  {
+                    "payload": -16777216,
+                    "type": 0,
+                  }
+                }
+                testID="rep-mark-1"
+              >
+                <RNSVGCircle
+                  cx={140.5}
+                  cy={61}
+                  fill={
+                    {
+                      "payload": -7552881,
+                      "type": 0,
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  r={8}
+                />
+                <RNSVGPath
+                  d="M137 61.2 L139.5 63.7 L144.2 58.6"
+                  fill={null}
+                  propList={
+                    [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin",
+                    ]
+                  }
+                  stroke={
+                    {
+                      "payload": -15329772,
+                      "type": 0,
+                    }
+                  }
+                  strokeLinecap={1}
+                  strokeLinejoin={1}
+                  strokeWidth={1.8}
+                />
+              </RNSVGGroup>
               <RNSVGText
                 content={null}
                 dx={[]}
@@ -7929,7 +8393,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 }
                 y={
                   [
-                    145,
+                    169,
                   ]
                 }
               >
@@ -7961,7 +8425,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
               <RNSVGRect
                 fill={
                   {
-                    "payload": -7552881,
+                    "payload": -1531553,
                     "type": 0,
                   }
                 }
@@ -7972,9 +8436,10 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                   ]
                 }
                 rx={4}
+                testID="rep-bar-2"
                 width={35.5}
                 x={193.75}
-                y={61.6}
+                y={85.6}
               />
               <RNSVGText
                 content={null}
@@ -8008,7 +8473,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 }
                 y={
                   [
-                    56.6,
+                    80.6,
                   ]
                 }
               >
@@ -8028,6 +8493,55 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                   y={[]}
                 />
               </RNSVGText>
+              <RNSVGGroup
+                accessibilityLabel="Rep 3, in target"
+                fill={
+                  {
+                    "payload": -16777216,
+                    "type": 0,
+                  }
+                }
+                testID="rep-mark-2"
+              >
+                <RNSVGCircle
+                  cx={211.5}
+                  cy={56.599999999999994}
+                  fill={
+                    {
+                      "payload": -7552881,
+                      "type": 0,
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  r={8}
+                />
+                <RNSVGPath
+                  d="M208 56.8 L210.5 59.3 L215.2 54.199999999999996"
+                  fill={null}
+                  propList={
+                    [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin",
+                    ]
+                  }
+                  stroke={
+                    {
+                      "payload": -15329772,
+                      "type": 0,
+                    }
+                  }
+                  strokeLinecap={1}
+                  strokeLinejoin={1}
+                  strokeWidth={1.8}
+                />
+              </RNSVGGroup>
               <RNSVGText
                 content={null}
                 dx={[]}
@@ -8060,7 +8574,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 }
                 y={
                   [
-                    145,
+                    169,
                   ]
                 }
               >
@@ -8092,7 +8606,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
               <RNSVGRect
                 fill={
                   {
-                    "payload": -7552881,
+                    "payload": -1531553,
                     "type": 0,
                   }
                 }
@@ -8103,9 +8617,10 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                   ]
                 }
                 rx={4}
+                testID="rep-bar-3"
                 width={35.5}
                 x={264.75}
-                y={57.2}
+                y={81.2}
               />
               <RNSVGText
                 content={null}
@@ -8139,7 +8654,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 }
                 y={
                   [
-                    52.2,
+                    76.2,
                   ]
                 }
               >
@@ -8159,6 +8674,55 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                   y={[]}
                 />
               </RNSVGText>
+              <RNSVGGroup
+                accessibilityLabel="Rep 4, in target"
+                fill={
+                  {
+                    "payload": -16777216,
+                    "type": 0,
+                  }
+                }
+                testID="rep-mark-3"
+              >
+                <RNSVGCircle
+                  cx={282.5}
+                  cy={52.2}
+                  fill={
+                    {
+                      "payload": -7552881,
+                      "type": 0,
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  r={8}
+                />
+                <RNSVGPath
+                  d="M279 52.400000000000006 L281.5 54.900000000000006 L286.2 49.800000000000004"
+                  fill={null}
+                  propList={
+                    [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin",
+                    ]
+                  }
+                  stroke={
+                    {
+                      "payload": -15329772,
+                      "type": 0,
+                    }
+                  }
+                  strokeLinecap={1}
+                  strokeLinejoin={1}
+                  strokeWidth={1.8}
+                />
+              </RNSVGGroup>
               <RNSVGText
                 content={null}
                 dx={[]}
@@ -8191,7 +8755,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 }
                 y={
                   [
-                    145,
+                    169,
                   ]
                 }
               >
@@ -8470,9 +9034,11 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
               testID="mark-Rep 1"
             >
               <View
-                accessibilityElementsHidden={true}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden={false}
+                accessibilityLabel="Rep 1, in target"
+                accessibilityRole="image"
+                accessible={true}
+                importantForAccessibility="yes"
                 style={
                   {
                     "alignItems": "center",
@@ -8703,9 +9269,11 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
               testID="mark-Rep 2"
             >
               <View
-                accessibilityElementsHidden={true}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden={false}
+                accessibilityLabel="Rep 2, in target"
+                accessibilityRole="image"
+                accessible={true}
+                importantForAccessibility="yes"
                 style={
                   {
                     "alignItems": "center",
@@ -8936,9 +9504,11 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
               testID="mark-Rep 3"
             >
               <View
-                accessibilityElementsHidden={true}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden={false}
+                accessibilityLabel="Rep 3, in target"
+                accessibilityRole="image"
+                accessible={true}
+                importantForAccessibility="yes"
                 style={
                   {
                     "alignItems": "center",
@@ -9169,9 +9739,11 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
               testID="mark-Rep 4"
             >
               <View
-                accessibilityElementsHidden={true}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden={false}
+                accessibilityLabel="Rep 4, in target"
+                accessibilityRole="image"
+                accessible={true}
+                importantForAccessibility="yes"
                 style={
                   {
                     "alignItems": "center",
@@ -9502,7 +10074,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
           </Text>
         </View>
         <View
-          accessibilityLabel="Key: in target, off target"
+          accessibilityLabel="Key: in target, short of target"
           accessible={true}
           style={
             {
@@ -9633,7 +10205,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                     }
                   }
                 >
-                  
+                  
                 </Text>
               </View>
             </View>
@@ -9650,7 +10222,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
                 }
               }
             >
-              off target
+              short of target
             </Text>
           </View>
         </View>
@@ -10419,7 +10991,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
             undefined,
           ]
         }
-        testID="button-Ask the coach about this run"
+        testID="button-Ask the coach"
       >
         <Text
           maxFontSizeMultiplier={2}
@@ -10434,7 +11006,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
             }
           }
         >
-          Ask the coach about this run
+          Ask the coach
         </Text>
       </View>
     </View>
@@ -10954,13 +11526,13 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
         </Text>
       </View>
       <View
-        accessibilityLabel="All three reps inside the target: 3:53, 3:52 and 3:52."
+        accessibilityLabel="All three reps inside the target: 3:53, 3:52 and 3:52. Rep 1, in target. Rep 2, in target. Rep 3, in target."
         accessibilityRole="image"
         accessible={true}
         onLayout={[Function]}
         style={
           {
-            "height": 150,
+            "height": 174,
             "width": "100%",
           }
         }
@@ -10968,10 +11540,10 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
       >
         <RNSVGSvgViewAndroid
           accessibilityElementsHidden={true}
-          bbHeight={150}
+          bbHeight={174}
           bbWidth={318}
           focusable={false}
-          height={150}
+          height={174}
           importantForAccessibility="no-hide-descendants"
           style={
             [
@@ -10981,7 +11553,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
               },
               {
                 "flex": 0,
-                "height": 150,
+                "height": 174,
                 "width": 318,
               },
             ]
@@ -11019,7 +11591,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                 }
                 width={284}
                 x={34}
-                y={44}
+                y={68}
               />
               <RNSVGLine
                 fill={
@@ -11048,8 +11620,8 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                 }
                 x1={34}
                 x2={318}
-                y1={44}
-                y2={44}
+                y1={68}
+                y2={68}
               />
               <RNSVGLine
                 fill={
@@ -11078,8 +11650,8 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                 }
                 x1={34}
                 x2={318}
-                y1={88}
-                y2={88}
+                y1={112}
+                y2={112}
               />
               <RNSVGText
                 content={null}
@@ -11113,7 +11685,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                 }
                 y={
                   [
-                    48,
+                    72,
                   ]
                 }
               >
@@ -11165,7 +11737,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                 }
                 y={
                   [
-                    92,
+                    116,
                   ]
                 }
               >
@@ -11197,7 +11769,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
               <RNSVGRect
                 fill={
                   {
-                    "payload": -7552881,
+                    "payload": -1531553,
                     "type": 0,
                   }
                 }
@@ -11208,9 +11780,10 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                   ]
                 }
                 rx={4}
+                testID="rep-bar-0"
                 width={36}
                 x={63.33333333333334}
-                y={66}
+                y={90}
               />
               <RNSVGText
                 content={null}
@@ -11244,7 +11817,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                 }
                 y={
                   [
-                    61,
+                    85,
                   ]
                 }
               >
@@ -11264,6 +11837,55 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                   y={[]}
                 />
               </RNSVGText>
+              <RNSVGGroup
+                accessibilityLabel="Rep 1, in target"
+                fill={
+                  {
+                    "payload": -16777216,
+                    "type": 0,
+                  }
+                }
+                testID="rep-mark-0"
+              >
+                <RNSVGCircle
+                  cx={81.33333333333334}
+                  cy={61}
+                  fill={
+                    {
+                      "payload": -7552881,
+                      "type": 0,
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  r={8}
+                />
+                <RNSVGPath
+                  d="M77.83333333333334 61.2 L80.33333333333334 63.7 L85.03333333333335 58.6"
+                  fill={null}
+                  propList={
+                    [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin",
+                    ]
+                  }
+                  stroke={
+                    {
+                      "payload": -15329772,
+                      "type": 0,
+                    }
+                  }
+                  strokeLinecap={1}
+                  strokeLinejoin={1}
+                  strokeWidth={1.8}
+                />
+              </RNSVGGroup>
               <RNSVGText
                 content={null}
                 dx={[]}
@@ -11296,7 +11918,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                 }
                 y={
                   [
-                    145,
+                    169,
                   ]
                 }
               >
@@ -11328,7 +11950,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
               <RNSVGRect
                 fill={
                   {
-                    "payload": -7552881,
+                    "payload": -1531553,
                     "type": 0,
                   }
                 }
@@ -11339,9 +11961,10 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                   ]
                 }
                 rx={4}
+                testID="rep-bar-1"
                 width={36}
                 x={158}
-                y={61.6}
+                y={85.6}
               />
               <RNSVGText
                 content={null}
@@ -11375,7 +11998,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                 }
                 y={
                   [
-                    56.6,
+                    80.6,
                   ]
                 }
               >
@@ -11395,6 +12018,55 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                   y={[]}
                 />
               </RNSVGText>
+              <RNSVGGroup
+                accessibilityLabel="Rep 2, in target"
+                fill={
+                  {
+                    "payload": -16777216,
+                    "type": 0,
+                  }
+                }
+                testID="rep-mark-1"
+              >
+                <RNSVGCircle
+                  cx={176}
+                  cy={56.599999999999994}
+                  fill={
+                    {
+                      "payload": -7552881,
+                      "type": 0,
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  r={8}
+                />
+                <RNSVGPath
+                  d="M172.5 56.8 L175 59.3 L179.7 54.199999999999996"
+                  fill={null}
+                  propList={
+                    [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin",
+                    ]
+                  }
+                  stroke={
+                    {
+                      "payload": -15329772,
+                      "type": 0,
+                    }
+                  }
+                  strokeLinecap={1}
+                  strokeLinejoin={1}
+                  strokeWidth={1.8}
+                />
+              </RNSVGGroup>
               <RNSVGText
                 content={null}
                 dx={[]}
@@ -11427,7 +12099,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                 }
                 y={
                   [
-                    145,
+                    169,
                   ]
                 }
               >
@@ -11459,7 +12131,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
               <RNSVGRect
                 fill={
                   {
-                    "payload": -7552881,
+                    "payload": -1531553,
                     "type": 0,
                   }
                 }
@@ -11470,9 +12142,10 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                   ]
                 }
                 rx={4}
+                testID="rep-bar-2"
                 width={36}
                 x={252.66666666666669}
-                y={61.6}
+                y={85.6}
               />
               <RNSVGText
                 content={null}
@@ -11506,7 +12179,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                 }
                 y={
                   [
-                    56.6,
+                    80.6,
                   ]
                 }
               >
@@ -11526,6 +12199,55 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                   y={[]}
                 />
               </RNSVGText>
+              <RNSVGGroup
+                accessibilityLabel="Rep 3, in target"
+                fill={
+                  {
+                    "payload": -16777216,
+                    "type": 0,
+                  }
+                }
+                testID="rep-mark-2"
+              >
+                <RNSVGCircle
+                  cx={270.6666666666667}
+                  cy={56.599999999999994}
+                  fill={
+                    {
+                      "payload": -7552881,
+                      "type": 0,
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  r={8}
+                />
+                <RNSVGPath
+                  d="M267.1666666666667 56.8 L269.6666666666667 59.3 L274.3666666666667 54.199999999999996"
+                  fill={null}
+                  propList={
+                    [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin",
+                    ]
+                  }
+                  stroke={
+                    {
+                      "payload": -15329772,
+                      "type": 0,
+                    }
+                  }
+                  strokeLinecap={1}
+                  strokeLinejoin={1}
+                  strokeWidth={1.8}
+                />
+              </RNSVGGroup>
               <RNSVGText
                 content={null}
                 dx={[]}
@@ -11558,7 +12280,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                 }
                 y={
                   [
-                    145,
+                    169,
                   ]
                 }
               >
@@ -11837,9 +12559,11 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
               testID="mark-Rep 1"
             >
               <View
-                accessibilityElementsHidden={true}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden={false}
+                accessibilityLabel="Rep 1, in target"
+                accessibilityRole="image"
+                accessible={true}
+                importantForAccessibility="yes"
                 style={
                   {
                     "alignItems": "center",
@@ -12070,9 +12794,11 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
               testID="mark-Rep 2"
             >
               <View
-                accessibilityElementsHidden={true}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden={false}
+                accessibilityLabel="Rep 2, in target"
+                accessibilityRole="image"
+                accessible={true}
+                importantForAccessibility="yes"
                 style={
                   {
                     "alignItems": "center",
@@ -12303,9 +13029,11 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
               testID="mark-Rep 3"
             >
               <View
-                accessibilityElementsHidden={true}
-                accessible={false}
-                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden={false}
+                accessibilityLabel="Rep 3, in target"
+                accessibilityRole="image"
+                accessible={true}
+                importantForAccessibility="yes"
                 style={
                   {
                     "alignItems": "center",
@@ -12636,7 +13364,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
           </Text>
         </View>
         <View
-          accessibilityLabel="Key: in target, off target"
+          accessibilityLabel="Key: in target, short of target"
           accessible={true}
           style={
             {
@@ -12767,7 +13495,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                     }
                   }
                 >
-                  
+                  
                 </Text>
               </View>
             </View>
@@ -12784,7 +13512,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
                 }
               }
             >
-              off target
+              short of target
             </Text>
           </View>
         </View>
@@ -13252,7 +13980,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
             undefined,
           ]
         }
-        testID="button-Ask the coach about this run"
+        testID="button-Ask the coach"
       >
         <Text
           maxFontSizeMultiplier={2}
@@ -13267,7 +13995,7 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
             }
           }
         >
-          Ask the coach about this run
+          Ask the coach
         </Text>
       </View>
     </View>

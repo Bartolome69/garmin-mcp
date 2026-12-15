@@ -91,7 +91,7 @@ const check = (ok, words) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${words}`
     check(await coach.count() === 1, `${scheme}: "Ask the coach" is there (sample data, Coach on)`);
     if (await coach.count()) {
       const fill = await coach.evaluate((el) => getComputedStyle(el).backgroundColor);
-      check(fill === 'rgb(255, 138, 61)', `${scheme}: "Ask the coach" is the accent (${fill})`);
+      check(fill === 'rgb(221, 44, 37)', `${scheme}: "Ask the coach" is the red pill (${fill})`);
     }
     const tabNames = await page.locator('[data-testid="plan-tabs"] [role="tab"]').allTextContents();
     check(JSON.stringify(tabNames) === JSON.stringify(['Week', 'Block']), `${scheme}: tabs Week / Block (${tabNames.join(', ')})`);
