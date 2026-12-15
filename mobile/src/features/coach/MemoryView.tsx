@@ -15,6 +15,7 @@ import { Text } from '../../ui/Text';
 import { MEDICAL } from '../watch/proposals';
 import type { KnownLine } from './api';
 import { groupLines, kindLabel, kindsFor, LEFT_HEADINGS, MAX_CHARS, MAX_LINES, type LeftItem, type LeftReason, type MemoryKind } from './memory';
+import { BODY_FONT } from '../../theme/typography';
 
 export const KNOWS_EMPTY = 'Nothing yet. When you tell the coach something worth keeping, like a goal time or a pace you trust, it asks before saving it here.';
 export const KNOWS_FAILED = 'Couldn’t load this just now. Open it again to retry.';
@@ -117,7 +118,7 @@ export function MemoryEditSheet({ coach, defaultKind, onSave, onCancel }: {
   onSave: (kind: MemoryKind, text: string) => Promise<string | null>;
   onCancel: () => void;
 }) {
-  const { colors, derived } = useTheme();
+  const { colors } = useTheme();
   const [kind, setKind] = useState<MemoryKind>(defaultKind && kindLabel(defaultKind, coach) ? defaultKind : 'note');
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -150,7 +151,7 @@ export function MemoryEditSheet({ coach, defaultKind, onSave, onCancel }: {
         maxLength={MAX_CHARS}
         placeholder={kind === 'travel' ? '1 to 3 Dec · treadmill only' : kind === 'injury' ? 'Left achilles · 12 Nov' : 'In your words, in one line'}
         placeholderTextColor={colors.muted}
-        style={{ minHeight: 88, padding: 16, borderRadius: layout.controlRadius, backgroundColor: derived.band, color: colors.text, fontSize: 15, textAlignVertical: 'top' }} />
+        style={{ minHeight: 88, padding: 16, borderRadius: layout.nestedRadius, backgroundColor: colors.sunken, color: colors.text, fontSize: 15, fontFamily: BODY_FONT, textAlignVertical: 'top' }} />
       <Text variant="t12" tone="muted" numeric>{`${text.trim().length} of ${MAX_CHARS} characters`}</Text>
       {problem ? <Text variant="t12" tone="warn" testID="memory-problem">{problem}</Text> : null}
       {kind === 'injury' ? <Text variant="t12" tone="muted">{MEDICAL}</Text> : null}

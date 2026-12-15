@@ -45,7 +45,7 @@ export default function TabsLayout() {
       tintColor={colors.text}
       iconColor={{ default: colors.muted, selected: colors.text }}
       labelStyle={{ default: { color: colors.muted, ...LABEL }, selected: { color: colors.text, ...LABEL } }}
-      indicatorColor={colors.line}
+      indicatorColor={colors.button}
       rippleColor={colors.line}
     >
       {ALL_TABS.map((name) => {

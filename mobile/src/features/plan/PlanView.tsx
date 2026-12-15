@@ -65,7 +65,7 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
         refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.muted} colors={[colors.text]} progressViewOffset={top} />}
       >
         <View style={{ paddingHorizontal: layout.screenMargin, gap: 2 }}>
-          <Text testID="plan-title" variant="t28" accessibilityRole="header">Plan</Text>
+          <Text testID="plan-title" variant="t34" accessibilityRole="header">Plan</Text>
           {fresh?.stale ? <Text testID="plan-stale" variant="t12" tone="muted">{fresh.label}</Text> : null}
         </View>
         {tabs}

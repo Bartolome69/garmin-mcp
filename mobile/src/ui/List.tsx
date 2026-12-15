@@ -1,4 +1,4 @@
-// Grouped rows, as in You and Connections: the one card (surface, radius 16, no border) with
+// Grouped rows, as in You and Connections: the one card (surface, radius 12, 1 px line border) with
 // line dividers between rows, a section label above it marked as a header. A row that opens another screen has a chevron
 // (build prompt, section 3: chevrons only on rows that open another screen).
 import type { ReactNode } from 'react';
@@ -18,7 +18,7 @@ export function ListGroup({ children, testID }: { children: ReactNode; testID?: 
   const { colors } = useTheme();
   const items = (Array.isArray(children) ? children.flat() : [children]).filter(Boolean);
   return (
-    <View testID={testID} style={{ borderRadius: layout.cardRadius, backgroundColor: colors.surface, overflow: 'hidden' }}>
+    <View testID={testID} style={{ borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface, overflow: 'hidden' }}>
       {items.map((c, i) => <View key={i} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>{c}</View>)}
     </View>
   );

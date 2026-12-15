@@ -102,7 +102,7 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
           <Text variant="label" testID="kicker" numeric style={{ flexShrink: 1 }}>{kickerText(kickerFor(vm))}</Text>
           {fresh ? <Text variant="t12" tone="muted" numeric testID="freshness">{fresh.label}</Text> : null}
         </View>
-        <Text variant="t28" accessibilityRole="header" numeric>{vm.title}</Text>
+        <Text variant="t34" accessibilityRole="header" numeric>{vm.title}</Text>
         {vm.watch?.name ? <Text variant="t15" tone="text2" testID="watch-name">{vm.watch.name}</Text> : null}
       </View>
       {error ? (

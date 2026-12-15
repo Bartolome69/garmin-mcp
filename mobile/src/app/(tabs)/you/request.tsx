@@ -9,9 +9,11 @@ import { useConnections } from '../../../features/connections/ConnectionsProvide
 import { useTheme } from '../../../theme/ThemeProvider';
 import { Button } from '../../../ui/Button';
 import { Text } from '../../../ui/Text';
+import { layout } from '../../../theme/calm';
+import { BODY_FONT } from '../../../theme/typography';
 
 export default function Request() {
-  const { colors, derived } = useTheme();
+  const { colors } = useTheme();
   const { ask } = useConnections();
   const router = useRouter();
   const [device, setDevice] = useState('');
@@ -36,7 +38,7 @@ export default function Request() {
           <Text variant="t12" tone="muted">Which watch or app should Daash connect to?</Text>
           <TextInput testID="request-input" accessibilityLabel="Watch or app" value={device} onChangeText={setDevice}
             placeholder="Polar Vantage, Wahoo, Strava…" placeholderTextColor={colors.muted} autoFocus returnKeyType="send" onSubmitEditing={send}
-            style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: derived.band, color: colors.text, fontSize: 15 }} />
+            style={{ minHeight: 48, paddingHorizontal: 14, borderRadius: layout.nestedRadius, backgroundColor: colors.sunken, color: colors.text, fontSize: 15, fontFamily: BODY_FONT }} />
           <Button label="Send request" kind="primary" disabled={!device.trim()} onPress={send} />
         </>
       )}

@@ -38,6 +38,7 @@ import { MEDICAL } from '../watch/proposals';
 import { inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type DiffDays, type HandoffTarget, type ThreadRow } from './model';
 import { composerHeight, composerMaxHeight } from './composer';
 import { replyRuns, replyWords } from './words';
+import { BODY_FONT } from '../../theme/typography';
 
 /** Where a proposal stands: still to review, or following its watch operations. */
 export type CardState = {
@@ -337,7 +338,7 @@ function Chip({ label, onPress, disabled }: { label: string; onPress: () => void
 function Banner({ testID, children, onPress, label }: { testID: string; children: React.ReactNode; onPress?: () => void; label: string }) {
   const { colors } = useTheme();
   const body = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: colors.surface, minHeight: MIN_TOUCH }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface, minHeight: MIN_TOUCH }}>
       <Icon name="warning" tone="warn" />
       <View style={{ flex: 1 }}>{children}</View>
     </View>
@@ -358,7 +359,7 @@ function Header({ actions, top }: { actions: CoachActions; top: number }) {
     <View testID="coach-header" style={{ paddingTop: top + 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.line }}>
       <View style={{ ...READABLE, paddingHorizontal: layout.screenMargin, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 8 }}>
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 96, gap: 2 }}>
-          <Text variant="t28" accessibilityRole="header">Coach</Text>
+          <Text variant="t34" accessibilityRole="header">Coach</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1, marginLeft: 'auto' }}>
           <Button label="New conversation" testID="coach-new" small onPress={actions.newConversation} style={{ borderRadius: 999, flexShrink: 1 }} />
@@ -370,7 +371,7 @@ function Header({ actions, top }: { actions: CoachActions; top: number }) {
 }
 
 export function CoachView({ rows, empty, starters, offline, streaming, context, searching, query, onQuery, filter, cards,
-  brand, actions: given, loadFailed, authFailure = null, authProvider = null, draft = null }: {
+  actions: given, loadFailed, authFailure = null, authProvider = null, draft = null }: {
   rows: ThreadRow[];
   /** No conversation yet (not a search with no results). */
   empty: boolean;
@@ -384,7 +385,7 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
   filter: ContextTag | null;
   cards: Record<string, CardState>;
   /** false while a sheet is open over the Coach: Send loses its fill. */
-  brand: boolean;
+  brand?: boolean;
   actions: CoachActions;
   /** The thread couldn't load and nothing is cached. */
   loadFailed: string | null;
@@ -494,7 +495,7 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
             borderWidth: 1, borderColor: colors.line, minHeight: MIN_TOUCH }}>
             <Icon name="search" tone="muted" />
             <TextInput testID="coach-search-input" value={query} onChangeText={onQuery} placeholder="Search the conversation" placeholderTextColor={colors.muted}
-              autoFocus accessibilityLabel="Search the conversation" style={{ flex: 1, color: colors.text, fontSize: 15, minHeight: MIN_TOUCH }} />
+              autoFocus accessibilityLabel="Search the conversation" style={{ flex: 1, color: colors.text, fontSize: 15, fontFamily: BODY_FONT, minHeight: MIN_TOUCH }} />
           </View>
           <Button label="Done" small onPress={actions.endSearch} />
         </View>
@@ -540,23 +541,23 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
             {/* The placeholder laid out unseen at the box's width, only to measure how tall it wraps. */}
             <RNText testID="composer-placeholder-measure" accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none"
               onLayout={(e) => setPlaceholderH(e.nativeEvent.layout.height)}
-              style={{ position: 'absolute', left: 0, right: 0, top: 0, opacity: 0, fontSize: 15, paddingHorizontal: 15, paddingTop: 13, paddingBottom: 13 }}>
+              style={{ position: 'absolute', left: 0, right: 0, top: 0, opacity: 0, fontSize: 15, fontFamily: BODY_FONT, paddingHorizontal: 15, paddingTop: 13, paddingBottom: 13 }}>
               {placeholder}
             </RNText>
             <TextInput testID="composer" value={text} onChangeText={setText} multiline autoFocus={draft ? true : undefined}
               onContentSizeChange={(e) => setContentH(e.nativeEvent.contentSize.height)} scrollEnabled={composerH >= composerMax}
               placeholder={placeholder} placeholderTextColor={colors.muted}
               accessibilityLabel="Message the coach"
-              style={{ color: colors.text, fontSize: 15, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, height: composerH, textAlignVertical: 'top',
+              style={{ color: colors.text, fontSize: 15, fontFamily: BODY_FONT, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, height: composerH, textAlignVertical: 'top',
                 borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }} />
           </View>
-          {/* Send is the screen's one primary (the accent pill), filled at rest; with nothing to send it says so and does nothing.
+          {/* Send is the screen's main action (the inverse pill), filled at rest; with nothing to send it says so and does nothing.
               Stop takes its place while a reply streams. Offline or signed out, nothing can be sent: no fill. */}
           {streaming ? (
-            <Button label="Stop" testID="coach-stop" accessibilityLabel="Stop" kind="primary" brand={brand} small onPress={actions.stop}
+            <Button label="Stop" testID="coach-stop" accessibilityLabel="Stop" kind="inverse" small onPress={actions.stop}
               style={{ borderRadius: 999 }} />
           ) : (
-            <Button label="Send" testID="coach-send" accessibilityLabel="Send" kind="primary" brand={brand} small disabled={blocked || undefined}
+            <Button label="Send" testID="coach-send" accessibilityLabel="Send" kind="inverse" small disabled={blocked || undefined}
               accessibilityState={{ disabled: !canSend }} onPress={() => submit(text)} style={{ borderRadius: 999 }} />
           )}
         </View>

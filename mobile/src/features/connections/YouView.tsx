@@ -224,7 +224,7 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
     <ScrollView testID="you" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: (os === 'ios' ? 8 : 16) + topInset, paddingBottom: 24 + bottomInset, gap: layout.cardGap }}>
       {profile ? <Header name={profile.name.trim()} since={sinceWords(profile.since, today)} />
-        : <Text variant="t28" accessibilityRole="header" style={{ paddingTop: 8 }}>You</Text>}
+        : <Text variant="t34" accessibilityRole="header" style={{ paddingTop: 8 }}>You</Text>}
       {watch ? (
         <WatchCard p={watch} today={today} primary={watch.key === first} brand={brand}
           onRefresh={actions.refresh} onReconnect={actions.reconnect} refreshing={refreshing} />

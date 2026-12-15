@@ -1,4 +1,4 @@
-// The segmented control (design brief): a pill track in surface (bg when it sits inside a card), the
+// The segmented control (design system): a pill track in sunken, the
 // selected segment filled with the text colour and its word in bg; the others muted. Plain Pressables
 // (no native control, so Expo Go needs nothing), a tablist of tabs. The track is 48 tall (the mockups):
 // a 40 pt segment in 4 pt of padding, and each segment's touch area takes that padding (hit slop), so
@@ -17,18 +17,18 @@ export const SEGMENT_HEIGHT = 40;
 /** The height a finger can hit: the segment and the track's padding above and below it. */
 export const SEGMENT_TARGET = SEGMENT_HEIGHT + 2 * PAD;
 
-export function Segmented<K extends string>({ options, value, onChange, tone = 'surface', testID }: {
+export function Segmented<K extends string>({ options, value, onChange, testID }: {
   options: readonly SegmentOption<K>[];
   value: K;
   onChange: (key: K) => void;
-  /** The track's colour: surface on the screen, bg inside a card. */
-  tone?: 'surface' | 'bg';
+  /** Kept for callers; the track is sunken everywhere now. */
+  tone?: 'surface' | 'bg' | 'sunken';
   testID?: string;
 }) {
   const { colors } = useTheme();
   return (
     <View testID={testID} accessibilityRole="tablist"
-      style={{ flexDirection: 'row', padding: PAD, borderRadius: layout.pillRadius, backgroundColor: colors[tone] }}>
+      style={{ flexDirection: 'row', padding: PAD, borderRadius: layout.pillRadius, backgroundColor: colors.sunken }}>
       {options.map((o) => {
         const on = o.key === value;
         return (

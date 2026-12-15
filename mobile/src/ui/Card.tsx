@@ -1,4 +1,4 @@
-// The one card (design brief): surface, radius 16, padding 16, no border, no shadow, 12 between the
+// The one card (design system): surface, a 1 px line (hairline) border, radius 12, padding 14, no shadow, 12 between the
 // things inside it; the screen puts 16 between cards. Three variants:
 //   - plain: a box for what it holds;
 //   - row: icon, words, chevron; the whole card is one button (at least 44 tall) that opens something;
@@ -16,8 +16,9 @@ import { Text } from './Text';
 
 export const CARD_GAP = 12;
 
-const box = (surface: string): ViewStyle => ({
-  backgroundColor: surface, borderRadius: layout.cardRadius, padding: layout.cardPadding, gap: CARD_GAP,
+const box = (surface: string, line: string): ViewStyle => ({
+  backgroundColor: surface, borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: line,
+  padding: layout.cardPadding, gap: CARD_GAP,
 });
 
 type Common = { children?: ReactNode; style?: ViewStyle; testID?: string };
@@ -51,7 +52,7 @@ export function Card(props: Common & {
     const { onPress, label, icon, hint, children, style, testID } = props;
     return (
       <Pressable testID={testID} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint}
-        style={[box(colors.surface), { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TOUCH }, style]}>
+        style={[box(colors.surface, colors.line), { flexDirection: 'row', alignItems: 'center', minHeight: MIN_TOUCH }, style]}>
         {({ pressed }) => (
           <>
             {/* Pressed: the card takes text at 8% over its surface. */}
@@ -70,7 +71,7 @@ export function Card(props: Common & {
     const open = props.expanded ?? own;
     const toggle = () => { const next = !open; if (props.expanded === undefined) setOwn(next); onToggle?.(next); };
     return (
-      <View testID={testID} style={[box(colors.surface), style]}>
+      <View testID={testID} style={[box(colors.surface, colors.line), style]}>
         <Pressable testID={testID ? `${testID}-toggle` : undefined} onPress={toggle}
           accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }}
           accessibilityHint={open ? 'Shows less' : 'Shows more'}
@@ -85,5 +86,5 @@ export function Card(props: Common & {
   }
 
   const { children, style, testID } = props;
-  return <View testID={testID} style={[box(colors.surface), style]}>{children}</View>;
+  return <View testID={testID} style={[box(colors.surface, colors.line), style]}>{children}</View>;
 }

@@ -59,7 +59,7 @@ export function ProgressView({ vm, open = null, actions = {} }: { vm: ProgressVM
     <Screen testID="progress-screen">
       <View style={{ gap: 4 }}>
         {vm.label ? <Text testID="progress-label" variant="label" numeric>{vm.label}</Text> : null}
-        <Text variant="t28" accessibilityRole="header">Progress</Text>
+        <Text variant="t34" accessibilityRole="header">Progress</Text>
         {vm.sync ? (
           <View testID="progress-sync" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Icon name="check" size={14} tone="muted" />

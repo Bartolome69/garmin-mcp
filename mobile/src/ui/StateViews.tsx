@@ -84,7 +84,7 @@ export function FailureBanner({ failure, style, onSignedIn, provider = null }: {
   return (
     <View testID="failure-banner" accessibilityLiveRegion="polite"
       style={[{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginHorizontal: layout.screenMargin, marginTop: 8,
-        padding: layout.cardPadding, borderRadius: layout.cardRadius, backgroundColor: colors.surface }, style]}>
+        padding: layout.cardPadding, borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface }, style]}>
       <Icon name="warning" tone="warn" />
       <View style={{ flex: 1, minWidth: 160 }}>
         <Text variant="t15" weight="semibold">{w.title('', provider)}</Text>

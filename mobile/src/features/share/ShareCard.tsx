@@ -17,6 +17,7 @@
 import type { ComponentRef, Ref } from 'react';
 import { Text as RNText, useWindowDimensions, View, type TextProps } from 'react-native';
 
+import { faced } from '../../theme/typography';
 import { unitText } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -78,7 +79,7 @@ export function lineSize(text: string): number {
 }
 
 function T({ style, ...rest }: TextProps) {
-  return <RNText allowFontScaling={false} maxFontSizeMultiplier={1} style={style} {...rest} />;
+  return <RNText allowFontScaling={false} maxFontSizeMultiplier={1} style={faced(style)} {...rest} />;
 }
 
 /** The card is plain text, so it does not go through the unit-aware Text. Convert Daash's own lines here. The title stays as written. */

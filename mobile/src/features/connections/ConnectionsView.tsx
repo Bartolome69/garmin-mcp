@@ -99,7 +99,7 @@ function List({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
   const items = (Array.isArray(children) ? children : [children]).filter(Boolean);
   return (
-    <View style={{ borderRadius: layout.cardRadius, backgroundColor: colors.surface, overflow: 'hidden' }}>
+    <View style={{ borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface, overflow: 'hidden' }}>
       {items.map((c, i) => <View key={i} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>{c}</View>)}
     </View>
   );

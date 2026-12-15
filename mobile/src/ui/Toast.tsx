@@ -20,7 +20,7 @@ export function Toast({ testID, children, bottom = TOAST_BOTTOM, padded = false 
   return (
     <View testID={testID} style={{ position: 'absolute', left: 16, right: 16, bottom,
       flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, paddingLeft: 16, borderRadius: layout.cardRadius,
-      backgroundColor: colors.surface, ...(padded ? { paddingRight: 16, paddingVertical: 14 } : {}) }}>
+      borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface, ...(padded ? { paddingRight: 16, paddingVertical: 14 } : {}) }}>
       {children}
     </View>
   );

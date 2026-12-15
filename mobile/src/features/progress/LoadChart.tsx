@@ -69,7 +69,7 @@ export function LoadLegend({ l }: { l: LoadVM }) {
   return (
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 }}>
       <Item mark={<View style={[box, { backgroundColor: colors.text }]} />} word="Run" />
-      {current ? <Item mark={<View style={[box, { backgroundColor: colors.accent }]} />} word="This week" /> : null}
+      {current ? <Item mark={<View style={[box, { backgroundColor: colors.redText }]} />} word="This week" /> : null}
       {planned ? <Item mark={<View style={[box, { borderWidth: 1.5, borderColor: colors.muted }]} />} word="Planned" /> : null}
       <Item mark={<View style={[box, { backgroundColor: derived.band, borderRadius: 0 }]} />} word="Band" />
     </View>
