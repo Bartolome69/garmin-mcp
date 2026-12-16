@@ -14,6 +14,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
+    "backgroundColor": "#161614",
     "ios": {
       "bundleIdentifier": "run.daash.app",
       "supportsTablet": false
@@ -38,10 +39,14 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#161614",
-          "image": "./assets/splash-wordmark.png",
+          "image": "./assets/splash/splash-wordmark.png",
           "imageWidth": 200,
-          "dark": {
-            "backgroundColor": "#161614"
+          "resizeMode": "contain",
+          "android": {
+            "dark": {
+              "backgroundColor": "#161614",
+              "image": "./assets/splash/splash-wordmark.png"
+            }
           }
         }
       ]
