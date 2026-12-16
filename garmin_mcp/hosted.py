@@ -367,6 +367,7 @@ FAILURE_CATEGORY = {
     "bad_credentials": "wrong_credentials",
     "account_locked": "account_locked",
     "account_paused": "account_locked",
+    "password_change_required": "password_change_required",
     "rate_limited": "garmin_rate_limited",
     "blocked_by_garmin": "garmin_rate_limited",
     "paused": "garmin_rate_limited",
@@ -564,6 +565,22 @@ class _Refused(Exception):
         super().__init__(f"Garmin refused this sign-in address (HTTP {status})")
 
 
+# Dec 16: answers from Garmin's web sign-in about the account itself, not the address. When the
+# portal said PASSWORD_CHANGE_REQUIRED or ACCOUNT_LOCKED, the library went on to its next method,
+# the address was refused, and the page said "Garmin is busy, try again", which can't help either.
+# Each now ends the attempt with no retry from another address, and the page says what to do on
+# Garmin's side.
+ACCOUNT_ANSWERS = ("PASSWORD_CHANGE_REQUIRED", "ACCOUNT_LOCKED")
+
+
+class _AccountAnswer(Exception):
+    """Garmin answered about the account (one of ACCOUNT_ANSWERS): another address won't change it."""
+
+    def __init__(self, answer: str) -> None:
+        self.answer = answer
+        super().__init__(f"Garmin answered {answer} for this account")
+
+
 # Once Garmin's sign-in server answers a proxied attempt with 403 or 429, that
 # address is spent. garminconnect would carry on through its other sign-in
 # methods regardless, some with 10 to 20 seconds of deliberate waiting, which
@@ -592,7 +609,9 @@ def _note_refusal(url: str, status: int, response: Any = None) -> None:
         trace = getattr(_EGRESS, "trace", None)
         if trace is not None:
             trace["answer"] = f"{answer}@{status}"
-        if status not in (403, 429) and answer in ("429", "CAPTCHA_REQUIRED", "not_json"):
+            if answer in ACCOUNT_ANSWERS:
+                trace["account_answer"] = answer
+        if status not in (403, 429) and answer in ("429", "CAPTCHA_REQUIRED", "not_json", *ACCOUNT_ANSWERS):
             status = 429 if answer == "429" else 403
     if status in (403, 429) and _egress_proxy() and "//sso." in url and "/mobile/" not in url:
         if not getattr(_EGRESS, "refused", None):
@@ -4022,7 +4041,7 @@ SOCIAL_NOTE_AFTER_WRONG = os.environ.get("GARMIN_SOCIAL_NOTE_AFTER_WRONG", "1") 
 
 
 # Where a reset link sits, as password_reset_link_clicked records it (Nov 16).
-RESET_PLACEMENTS = ("under_field", "after_failure", "locked", "turned_away")
+RESET_PLACEMENTS = ("under_field", "after_failure", "locked", "turned_away", "password_change")
 
 
 def _reset_link(text: str | None = None, placement: str = "under_field",
@@ -4228,6 +4247,14 @@ def _garmin_intro(flow: str, usual: bool = True) -> Response:
     )
 
 
+# Dec 16: sign-ins from Korean pages fail about twice as often as others, nearly all on a wrong
+# password, many with Naver or Daum addresses. Said before the first try, on Korean pages only:
+# it's the Garmin Connect app's password, which may not be the email account's.
+def _ko_account_hint() -> str:
+    return (f'<p class="note ko-account" id=ko-account-hint>'
+            f'{T("Use the email and password you sign in to the Garmin Connect app with. The password may not be the same as your Naver or Daum one.")}</p>')
+
+
 def _password_form(flow: str, *, email: str = "", notice: str = "", status: int = 200,
                    failures: int = 0, reveal: bool = False) -> Response:
     """The sign-in form. After a wrong password it comes back with what went
@@ -4250,6 +4277,7 @@ def _password_form(flow: str, *, email: str = "", notice: str = "", status: int 
           <label for=email>{T('Garmin email')}</label>
           <input id=email name=email type=email required autocomplete=username{value}>
           <p class="note hint" id=email-hint role=status hidden data-prefix="{T('Did you mean ')}" data-suffix="{T('?')}"></p>
+          {_ko_account_hint() if i18n.current() == "ko" else ""}
           <label for=password>{T('Garmin password')}</label>
           <div class=pw>
             <input id=password name=password type={"text" if reveal else "password"} required
@@ -4315,6 +4343,8 @@ def _failure_reason(exc: BaseException) -> str:
     The analytics event carries this word, so the count of people Garmin
     turned away can be told from the count who mistyped a password.
     """
+    if isinstance(exc, _AccountAnswer):
+        return "password_change_required" if exc.answer == "PASSWORD_CHANGE_REQUIRED" else "account_locked"
     name = type(exc).__name__
     text = str(exc).lower()
     status = _http_status(exc)
@@ -4395,6 +4425,16 @@ def _signin_error(
             + f"<li>{T('Come back and sign in here with your Garmin Connect password.')}</li>"
             + "</ol>"
             + _garmin_instead(flow, "paused")
+            + _try_again(flow)
+        )
+    if reason == "password_change_required":
+        # Dec 16: Garmin wants a new password before it lets this account sign in anywhere.
+        return (
+            f"<div class=err><strong>{T('Garmin is asking you to change your Garmin password.')}</strong> "
+            + T("Garmin won&rsquo;t sign this account in until the password is changed. It&rsquo;s Garmin&rsquo;s request, not Daash&rsquo;s. Change it on Garmin&rsquo;s page, then come back and sign in here with the new password.")
+            + "</div>"
+            + typed
+            + f'<p class=reset-cta>{_reset_link(T("Change your Garmin password"), "password_change", failures, button=True)}</p>'
             + _try_again(flow)
         )
     if wrong_before and reason in ("blocked_by_garmin", "rate_limited"):
@@ -5748,6 +5788,9 @@ async def _connect_attempt(request: Request, form: Any, email: str, password: st
             try:
                 return _try(egress)
             except Exception as exc:  # noqa: BLE001
+                said = traces[-1].get("account_answer") if traces else None
+                if said:
+                    raise _AccountAnswer(said) from exc
                 reason = _failure_reason(exc)
                 if not egress or reason in ("bad_credentials", "account_locked"):
                     raise

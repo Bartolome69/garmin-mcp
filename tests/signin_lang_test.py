@@ -142,6 +142,8 @@ check("the button labels the script uses are in Korean too", 'data-show="비밀�
       and 'data-prefix="혹시 "' in ko and 'data-wait="Garmin에 연결하는 중&hellip;"' in ko, ko[ko.find("data-wait"):][:200])
 check("and in English they are the English words", 'data-show="Show password"' in en and 'data-prefix="Did you mean "' in en)
 check("the privacy and guide links are kept", "target=_blank" in ko and hosted.PRIVACY_URL in ko)
+check("Korean pages say before the first try which password it is; English pages don't (Dec 16)",
+      "id=ko-account-hint" in ko and "네이버나 다음 계정의" in ko and "ko-account-hint" not in en)
 
 print("\n== the language switch")
 
