@@ -3761,6 +3761,13 @@ async def main() -> int:
 
         check("the model is told to keep crew cards to crew questions, one card per answer",
               "One card per answer" in hosted.mcp.instructions and "never alongside get_plan" in hosted.mcp.instructions)
+        # Dec 16: a reply drew a session card, then the week card. The instructions
+        # had sent the model to get_session for ids before a move, then to get_plan.
+        check("the model isn't sent to get_session for ids, and never pairs it with get_plan",
+              "get_session gives" not in hosted.mcp.instructions
+              and "never get_session and get_plan in the same answer" in hosted.mcp.instructions)
+        check("the session card's note keeps get_plan for a later message",
+              "don't call get_plan or any other card tool now" in hosted.server_mod.SESSION_NOTE)
         async def notices(user_token: str, tool: str) -> list[str]:
             seen: list[str] = []
 
