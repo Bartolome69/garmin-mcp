@@ -23,7 +23,7 @@ export type PlanActions = WeekActions & { refresh: () => void; change: () => voi
   /** Opens the Coach about the plan (Block's coach line); absent with the coach off. */
   askCoach?: () => void };
 
-export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, proposalText, brand, fresh, width, os = Platform.OS, coach = false, actions }: {
+export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, brand, fresh, width, os = Platform.OS, coach = false, actions }: {
   vm: PlanVM;
   tab: PlanTab;
   onTab: (t: PlanTab) => void;
@@ -33,7 +33,6 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
   /** The weeks outside the window, fetched on demand (PlanProvider). */
   slots?: WeekSlots;
   pending: Pending | null;
-  proposalText: string | null;
   /** false while a sheet is open over Plan: the FAB (and iOS's New workout) lose their fill, and the banner's button its fill. */
   brand: boolean;
   fresh: Freshness | null;
@@ -50,7 +49,7 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
   const top = insets?.top ?? 0;
   const bottom = os === 'ios' ? 0 : insets?.bottom ?? 0;
   const [dragging, setDragging] = useState(false);
-  const deciding = pending?.kind === 'warn' || !!proposalText;
+  const deciding = pending?.kind === 'warn';
   // The plan in one object, when the payload has it (an older server's doesn't).
   const plan = hasSummary(vm.plan) ? vm.plan : null;
   const tabs = <PlanTabs value={tab} onChange={onTab} />;
@@ -71,7 +70,7 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, propo
         {tabs}
         <View style={{ paddingTop: 16 }}>
           {tab === 'Week' ? (
-            <WeekView vm={vm} plan={plan} shown={shown} onShown={onShown} slots={slots} pending={pending} proposalText={proposalText} width={width} os={os} brand={brand}
+            <WeekView vm={vm} plan={plan} shown={shown} onShown={onShown} slots={slots} pending={pending} width={width} os={os} brand={brand}
               accent={brand && !deciding} coach={coach} actions={actions} onDragging={setDragging} />
           ) : (
             <BlockView block={vm.block} plan={plan} today={vm.today} weeks={vm.weeks} slots={slots} onAsk={actions.askCoach}

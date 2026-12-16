@@ -74,6 +74,8 @@ export type Proposal = {
   coachNote?: string | null;
   /** false for watch-only changes (send, new targets, Remove from watch): the plan itself stays. */
   changesPlan?: boolean;
+  /** Once confirmed: the batch its operations went out as (WatchProvider's applied list). */
+  batch?: string;
 };
 
 export const VERB: Record<OpKind, string> = { add: 'Add', replace: 'Replace', remove: 'Remove' };

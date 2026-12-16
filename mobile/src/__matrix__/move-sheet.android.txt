@@ -8,7 +8,7 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 header "Move Tempo 3 × 10 min"
-text "Any change to the watch is confirmed first."
+text "Your watch follows. You can undo it."
 button "Mon 1"
 button "Tue 2" [disabled]
 button "Wed 3"

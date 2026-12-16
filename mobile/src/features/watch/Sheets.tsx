@@ -302,12 +302,15 @@ function RemovePlanRow({ onPress, removing }: { onPress: () => void; removing: b
  * The only toast after a send (build prompt, section 5.8). Said with the send's status by the queue.
  * It wraps: at large text sizes "Remove from watch" drops under the question instead of running off the screen.
  */
-export function SendToast({ onRemove, onDismiss }: { onRemove: () => void; onDismiss: () => void }) {
+/** After a send: "Changed your mind? · Remove from watch". After a move: "Moved to Tue. · Undo" (`words`, `action`). */
+export function SendToast({ onRemove, onDismiss, words = 'Changed your mind?', action = 'Remove from watch', actionID = 'toast-remove' }: {
+  onRemove: () => void; onDismiss: () => void; words?: string; action?: string; actionID?: string;
+}) {
   return (
     <Toast testID="send-toast">
-      <Text variant="t15" tone="text2" style={{ flexGrow: 1, flexShrink: 1, minWidth: 120 }}>Changed your mind?</Text>
-      <Pressable testID="toast-remove" accessibilityRole="button" onPress={onRemove} style={{ flexShrink: 1, minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 }}>
-        <Text variant="t15" weight="semibold">Remove from watch</Text>
+      <Text variant="t15" tone="text2" style={{ flexGrow: 1, flexShrink: 1, minWidth: 120 }}>{words}</Text>
+      <Pressable testID={actionID} accessibilityRole="button" onPress={onRemove} style={{ flexShrink: 1, minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 }}>
+        <Text variant="t15" weight="semibold">{action}</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" onPress={onDismiss} style={{ minHeight: 48, minWidth: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="close" tone="muted" />

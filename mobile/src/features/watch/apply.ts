@@ -3,7 +3,7 @@
 import type { PlanSession, PlanVM } from '../plan/model';
 import type { TodayVM } from '../today/model';
 import { changesPlan, type DiffSession, type Proposal } from './model';
-import { watchFor, type WatchOp } from './queue';
+import { rolledBack, settledAt, watchFor, type WatchOp } from './queue';
 
 function toSession(d: DiffSession, was: PlanSession | undefined): PlanSession {
   const same = was && was.type === d.type && was.title === d.title;
@@ -15,8 +15,32 @@ function toSession(d: DiffSession, was: PlanSession | undefined): PlanSession {
   };
 }
 
+/**
+ * The confirmed changes still to draw over the server's answer. One goes once the server has it: all its
+ * operations went through and the plan was fetched after (`fetchedAt`). Until 15 Dec they were drawn for
+ * good, so a moved session showed twice after the next fetch: the server's, under the new id Garmin gave it,
+ * and this copy under the old one. One that was refused before anything changed is dropped at once: the
+ * session snaps back to its day (`rolledBack`).
+ */
+export function liveApplied(applied: Proposal[], ops: WatchOp[], fetchedAt: number | null = null): Proposal[] {
+  return applied.filter((p) => {
+    if (!p.batch) return true;
+    if (rolledBack(ops, p.batch)) return false;
+    const done = settledAt(ops, p.batch);
+    return !(done != null && fetchedAt != null && fetchedAt >= done);
+  });
+}
+
+/** The queue without the batches that changed nothing: a session's status is what it was before them. */
+export function liveOps(ops: WatchOp[]): WatchOp[] {
+  const back = new Set([...new Set(ops.map((o) => o.batch))].filter((b) => rolledBack(ops, b)));
+  return back.size ? ops.filter((o) => !back.has(o.batch)) : ops;
+}
+
 /** The plan with confirmed changes applied, and every planned session's watch status from the queue. */
-export function applyToPlan(vm: PlanVM, applied: Proposal[], ops: WatchOp[]): PlanVM {
+export function applyToPlan(vm: PlanVM, appliedAll: Proposal[], opsAll: WatchOp[], fetchedAt: number | null = null): PlanVM {
+  const ops = liveOps(opsAll);
+  const applied = liveApplied(appliedAll, opsAll, fetchedAt);
   const all = new Map(vm.weeks.flatMap((w) => w.days.flatMap((d) => d.sessions)).map((s) => [s.id, s]));
   let days = new Map(vm.weeks.flatMap((w) => w.days).map((d) => [d.date, [...d.sessions]]));
   for (const p of applied.filter(changesPlan)) {
@@ -60,7 +84,9 @@ export function replacedBy(vm: PlanVM, ops: WatchOp[], id: string): PlanSession 
 }
 
 /** Today with confirmed changes to today's session, and its watch status from the queue. */
-export function applyToToday(vm: TodayVM, applied: Proposal[], ops: WatchOp[]): TodayVM {
+export function applyToToday(vm: TodayVM, appliedAll: Proposal[], opsAll: WatchOp[], fetchedAt: number | null = null): TodayVM {
+  const ops = liveOps(opsAll);
+  const applied = liveApplied(appliedAll, opsAll, fetchedAt);
   let session = vm.session;
   for (const p of applied.filter(changesPlan)) {
     for (const o of p.ops.filter((x) => x.date === vm.date)) {

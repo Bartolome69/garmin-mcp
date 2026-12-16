@@ -380,6 +380,62 @@ def propose_checks(client: TestClient, auth: dict) -> dict:
     return out
 
 
+def hosted_session_forget(auth: dict) -> None:
+    from garmin_mcp import garmin_cache
+    garmin_cache.forget(store.load_oauth_token(auth["Authorization"][7:], "access")["subject"])
+    for held in list(hosted._SESSIONS.values()):
+        held.forget()
+
+
+def move_checks(client: TestClient, auth: dict) -> None:
+    """A move is a remove on the old day, then an add on the new one. Garmin gives the moved session a new
+    schedule id, so the app's old id and a remove that never got through must not leave it on two days (Dec 15)."""
+    d1, d2 = ((TODAY + timedelta(days=n)).isoformat() for n in (2, 3))
+    first = DEMO.schedule_workout(555001, d1)["workoutScheduleId"]
+    sid = f"g{first}"
+    hosted_session_forget(auth)
+
+    def on_calendar() -> list[tuple[str, int]]:
+        return sorted((s["date"], s["id"]) for s in DEMO.scheduled if s["workoutId"] == 555001 and s["date"] in (d1, d2))
+
+    plan = client.get("/app/api/v1/plan", headers=auth).json()
+    ids = [s["id"] for w in plan["weeks"] for d in w["days"] for s in d["sessions"]]
+    check("move: the session to move is on the plan under its Garmin id", sid in ids, str(ids)[:200])
+
+    # The move's remove never reached Garmin (it failed, or an older app sent the add anyway): the add moves it whole.
+    r = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": f"move:{sid}:{d2}@9:1", "kind": "add",
+                                                                 "session_id": sid, "date": d2})
+    now = on_calendar()
+    check("move: an add with the session still on its old day takes the old one off, so it's on one day",
+          r.status_code == 200 and [d for d, _ in now] == [d2] and first in DEMO.unscheduled, f"{r.text[:120]} {now}")
+    moved_to = now[0][1] if now else None
+
+    # That move's own remove, tried again late: its old day is empty now, and the moved session stays.
+    r = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": f"move:{sid}:{d2}@9:0", "kind": "remove",
+                                                                 "session_id": sid, "date": d1})
+    check("move: a late retry of the first move's remove leaves the moved session alone",
+          r.status_code == 200 and on_calendar() == now, f"{r.text[:120]} {on_calendar()}")
+
+    # Moved back by the id the app still knows it by (before it read the plan again, or Undo): the new one comes off.
+    r1 = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": f"move:{sid}:{d1}@10:0", "kind": "remove",
+                                                                  "session_id": sid, "date": d2})
+    r2 = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": f"move:{sid}:{d1}@10:1", "kind": "add",
+                                                                  "session_id": sid, "date": d1})
+    back = on_calendar()
+    check("move: moving it back by its old id takes the moved one off and puts it on the old day, once",
+          r1.status_code == 200 and r2.status_code == 200 and [d for d, _ in back] == [d1] and moved_to in DEMO.unscheduled,
+          f"{r1.text[:80]} {r2.text[:80]} {back}")
+
+    # And again with the remove lost: still only ever on one day.
+    r = client.post("/app/api/v1/watch/ops", headers=auth, json={"id": f"move:{sid}:{d2}@11:1", "kind": "add",
+                                                                 "session_id": sid, "date": d2})
+    check("move: a second move whose remove was lost still leaves it on one day",
+          r.status_code == 200 and [d for d, _ in on_calendar()] == [d2], f"{r.text[:120]} {on_calendar()}")
+    for _, s in on_calendar():
+        DEMO.unschedule_workout(s)
+    hosted_session_forget(auth)
+
+
 def watch_checks(client: TestClient, auth: dict, rest: dict) -> None:
     op = rest["ops"][0]
     schedule_id = int(op["sessionId"][1:])
@@ -2022,6 +2078,7 @@ def main() -> int:
     plus_removed_checks(client, auth)
     proposals = propose_checks(client, auth)
     watch_checks(client, auth, proposals["rest"])
+    move_checks(client, auth)
     onboarding_checks(client, auth)
     week_route_checks(client, auth)
     adjust_checks(client, auth)

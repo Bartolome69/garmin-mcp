@@ -258,6 +258,8 @@ describe('nothing reaches the watch without the confirm sheet, retries included'
     // itself, past the confirm sheet and the queue); a Coach proposal opens the shared diff.
     expect(where(/\/action/)).toEqual(['features/coach/api.ts']);
     expect(where(/decision:\s*['"]confirm['"]|['"]confirm['"]\s*\)|Decision = [^;]*confirm/)).toEqual([]);
-    expect(where(/watch\.confirm\(/)).toEqual(['app/watch/confirm.tsx']);
+    // The one exception (Bart, Dec 15): a drag on Plan moves the session at once, Undo on the toast (and Undo itself).
+    // A move takes nothing away and puts nothing new on the watch, and the toast puts it straight back.
+    expect(where(/watch\.confirm\(/)).toEqual(['app/watch/confirm.tsx', 'features/plan/PlanProvider.tsx', 'features/watch/WatchToast.tsx']);
   });
 });

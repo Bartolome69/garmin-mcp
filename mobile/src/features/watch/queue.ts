@@ -79,6 +79,40 @@ export function resend(op: WatchOp, now: number): WatchOp {
 
 export const isSettled = (op: WatchOp) => op.state === 'on_watch' || op.state === 'changed_pending_sync';
 
+const position = (op: WatchOp) => Number(op.id.slice(op.id.lastIndexOf(':') + 1));
+
+/**
+ * A move (a remove on the old day, then an add on the new one; a swap is two) goes in order: an
+ * operation waits until every earlier one of its batch went through. If the remove fails, the add
+ * isn't sent, so a failed move never leaves the session on both days (Dec 15: it had, Tue and Wed).
+ * Batches that only add, or only remove, go as before: one failing doesn't hold up the rest.
+ */
+const moveShaped = (batch: WatchOp[]) => batch.some((o) => o.kind === 'remove') && batch.some((o) => o.kind !== 'remove');
+
+export function waitsOnEarlier(op: WatchOp, ops: WatchOp[]): boolean {
+  const batch = ops.filter((o) => o.batch === op.batch);
+  if (!moveShaped(batch)) return false;
+  return batch.some((o) => position(o) < position(op) && !isSettled(o));
+}
+
+/**
+ * A move (or swap) that changed nothing and won't try again on its own: its first operation was refused
+ * (or ran out of retries) before any went through. The plan draws it as if it never happened. A send or a
+ * removal that failed is not this: it stays, saying "Not sent", with Resend.
+ */
+export function rolledBack(ops: WatchOp[], batch: string): boolean {
+  const mine = ops.filter((o) => o.batch === batch);
+  return moveShaped(mine) && mine.every((o) => o.sentAt == null)
+    && mine.some((o) => o.state === 'failed' && o.nextAttemptAt == null);
+}
+
+/** Every operation of the batch went through: when, the latest of them; null while any hasn't. */
+export function settledAt(ops: WatchOp[], batch: string): number | null {
+  const mine = ops.filter((o) => o.batch === batch);
+  if (!mine.length || !mine.every(isSettled)) return null;
+  return Math.max(...mine.map((o) => o.sentAt ?? o.updatedAt));
+}
+
 /**
  * What a screen reader says about a confirmed batch where it stands, the same words the
  * screens show: "Sending to Forerunner 965", "Not sent. Garmin didn't answer.", "Changed ·

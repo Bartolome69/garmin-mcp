@@ -48,8 +48,6 @@ export type WeekActions = {
   move: (id: string, to: string) => void;
   moveAnyway: () => void;
   keep: () => void;
-  undo: () => void;
-  review: () => void;
   life: () => void;
   newWorkout: () => void;
   /** "Ask the coach" (the Coach tab with a draft); absent, or with the coach off, "New workout" is the primary. */
@@ -252,7 +250,7 @@ function StatePage({ view, width, onRetry, offscreen, past }: {
   );
 }
 
-export function WeekView({ vm, plan = null, shown, onShown, slots, pending, proposalText, width, brand = true, accent = true, coach = false, actions, onDragging }: {
+export function WeekView({ vm, plan = null, shown, onShown, slots, pending, width, brand = true, accent = true, coach = false, actions, onDragging }: {
   vm: PlanVM;
   /** The plan in one object, when the payload has it: the header's title comes from it (the server's per-week title is the fallback for an older server). */
   plan?: PlanSummary | null;
@@ -263,7 +261,6 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
   slots?: WeekSlots;
   pending: Pending | null;
   /** "Moving tempo from Fri to Thu.", while a move waits for its confirm. */
-  proposalText: string | null;
   width: number;
   os?: string;
   /** The banner's main button is the screen's one accent fill while a move waits (false while a sheet is open). */
@@ -350,7 +347,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
   const nextHeld = nextMonday ? byStart.get(nextMonday) ?? (nextView?.kind === 'week' ? nextView.week : null) : null;
   const nextState = nextMonday && !nextHeld ? (nextView && nextView.kind !== 'week' ? nextView.kind : 'loading') : null;
   const primaryCoach = coach && !!actions.askCoach;
-  const deciding = pending?.kind === 'warn' || !!proposalText;
+  const deciding = pending?.kind === 'warn';
   // A swipe changes what the header means (the week, "Next week", the way back), so it is said when it changes, once, on both
   // platforms: the title carries no live region of its own (TalkBack would say it twice). The week shown settling (loaded, failed,
   // offline, not on this server, looked at again) is said with it, as one announcement, for the week on screen only; loading says
@@ -417,6 +414,31 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
         </View>
       ) : null}
 
+      {/* A drop's warning or refusal sits above the week, where the drag ended: below it, a long week hid it and the move looked stuck. */}
+      {pending?.kind === 'warn' ? (
+        <View style={{ paddingHorizontal: layout.screenMargin }}>
+          <View testID="drag-warning" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 12, padding: 16, borderRadius: layout.cardRadius, backgroundColor: colors.surface }}>
+            <Mark mark="bang" tone="warn" />
+            <View style={{ flex: 1, gap: 12 }}>
+              <Text variant="t15"><Text variant="t15" weight="semibold">{pending.title}</Text> {pending.words}</Text>
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                <Button label="Move anyway" small full onPress={actions.moveAnyway} />
+                <Button label={pending.keepLabel} kind="primary" brand={brand} small full onPress={actions.keep} />
+              </View>
+            </View>
+          </View>
+        </View>
+      ) : pending?.kind === 'refused' ? (
+        <View style={{ paddingHorizontal: layout.screenMargin }}>
+          <Pressable testID="drag-refused" accessibilityRole="button" accessibilityLiveRegion="polite" onPress={actions.keep}
+            style={{ flexDirection: 'row', gap: 12, padding: 16, minHeight: MIN_TOUCH, borderRadius: layout.cardRadius, backgroundColor: colors.surface, alignItems: 'center' }}>
+            <Mark mark="bang" tone="warn" />
+            <Text variant="t15" style={{ flex: 1 }}>{pending.message}</Text>
+            <Text variant="t15" weight="semibold">OK</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       {/* As tall as the week shown, animating to the next week's height on a swipe: a short week leaves no gap under it. */}
       <Animated.View testID="week-pager" style={pagerHeight != null ? { height: pagerHeight } : undefined}>
       <FlatList
@@ -452,35 +474,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, prop
       </Animated.View>
 
       <View style={{ paddingHorizontal: layout.screenMargin, gap: 16 }}>
-        {pending?.kind === 'warn' ? (
-          <View testID="drag-warning" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 12, padding: 16, borderRadius: layout.cardRadius, backgroundColor: colors.surface }}>
-            <Mark mark="bang" tone="warn" />
-            <View style={{ flex: 1, gap: 12 }}>
-              <Text variant="t15"><Text variant="t15" weight="semibold">{pending.title}</Text> {pending.words}</Text>
-              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                <Button label="Move anyway" small full onPress={actions.moveAnyway} />
-                <Button label={pending.keepLabel} kind="primary" brand={brand} small full onPress={actions.keep} />
-              </View>
-            </View>
-          </View>
-        ) : pending?.kind === 'refused' ? (
-          <Pressable testID="drag-refused" accessibilityRole="button" accessibilityLiveRegion="polite" onPress={actions.keep}
-            style={{ flexDirection: 'row', gap: 12, padding: 16, minHeight: MIN_TOUCH, borderRadius: layout.cardRadius, backgroundColor: colors.surface, alignItems: 'center' }}>
-            <Mark mark="bang" tone="warn" />
-            <Text variant="t15" style={{ flex: 1 }}>{pending.message}</Text>
-            <Text variant="t15" weight="semibold">OK</Text>
-          </Pressable>
-        ) : proposalText ? (
-          <View testID="proposal" accessibilityLiveRegion="polite" style={{ gap: 12, padding: 16, borderRadius: layout.cardRadius, backgroundColor: colors.surface }}>
-            <Text variant="t15">{proposalText} Nothing changes on your watch until you confirm.</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Button label="Undo" small full onPress={actions.undo} />
-              <Button label="Review and send" kind="primary" brand={brand} small full onPress={actions.review} />
-            </View>
-          </View>
-        ) : (
-          <Text testID="swipe-hint" variant="t12" tone="muted" style={{ textAlign: 'center' }}>Swipe for other weeks.</Text>
-        )}
+        <Text testID="swipe-hint" variant="t12" tone="muted" style={{ textAlign: 'center' }}>Swipe for other weeks.</Text>
         <View style={{ gap: 12 }}>
           <Text variant="t15" tone="text2">Change anything here and the watch follows.</Text>
           {/* The screen's one fill: "Ask the coach" (coach on) or "New workout"; it loses its fill while a move waits for its decision or a sheet is open. */}

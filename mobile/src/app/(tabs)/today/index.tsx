@@ -29,7 +29,7 @@ export default function TodayScreen() {
   const { fetchedAt, error, refresh } = today;
   // Confirmed changes and the watch queue's state, over the server's last answer.
   // Kept the same object while what it draws is the same (a queue tick for another day doesn't redraw Today).
-  const applied = useStable(today.data ? applyToToday(today.data, watch.applied, watch.ops) : null);
+  const applied = useStable(today.data ? applyToToday(today.data, watch.applied, watch.ops, fetchedAt) : null);
   const { flags } = useFlags();
   // Today's run once it's recorded (the server's match): read back, it fills Done today with its own numbers.
   const runId = applied ? todayRunId(applied) : null;

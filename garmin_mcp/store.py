@@ -3816,6 +3816,19 @@ def native_last_removed(person: str, session_id: str) -> dict[str, Any] | None:
     return {"workout_id": row[0], "schedule_id": row[1]} if row else None
 
 
+def native_last_added(person: str, session_id: str) -> dict[str, Any] | None:
+    """Where the app last put a Garmin session it moved: the schedule its latest add made.
+
+    A move takes the session off its day and schedules its workout again on the new one, so
+    Garmin gives it a new schedule id. The app may still name it by the old one (until it reads
+    the plan again, or for Undo): this is how the old id finds the session it became."""
+    with _connect() as conn:
+        row = conn.execute("SELECT workout_id, schedule_id, day FROM native_watch_ops WHERE person = ? AND session_id = ? "
+                           "AND kind = 'add' AND schedule_id IS NOT NULL AND accepted_at IS NOT NULL "
+                           "ORDER BY accepted_at DESC, rowid DESC LIMIT 1", (person, session_id)).fetchone()
+    return {"workout_id": row[0], "schedule_id": row[1], "day": row[2]} if row else None
+
+
 def native_prefs(person: str) -> dict[str, Any]:
     with _connect() as conn:
         row = conn.execute("SELECT data FROM native_prefs WHERE person = ?", (person,)).fetchone()

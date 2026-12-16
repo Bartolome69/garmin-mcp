@@ -15,7 +15,7 @@ import { weekIndexOf, type PlanVM } from './model';
 import { PlanView, type PlanActions } from './PlanView';
 
 const actions = (): PlanActions => ({
-  open: jest.fn(), move: jest.fn(), moveAnyway: jest.fn(), keep: jest.fn(), undo: jest.fn(), review: jest.fn(),
+  open: jest.fn(), move: jest.fn(), moveAnyway: jest.fn(), keep: jest.fn(),
   life: jest.fn(), newWorkout: jest.fn(), refresh: jest.fn(), change: jest.fn(),
 });
 const flat = (el: { props: { style?: unknown } }) => (StyleSheet.flatten(el.props.style as never) ?? {}) as Record<string, unknown>;
@@ -25,7 +25,7 @@ function draw(vm: PlanVM = PERSONA_PLAN, onShown: (m: string) => void = jest.fn(
   return (shown: string) => (
     <ThemeProvider>
       <PlanView vm={vm} tab="Week" onTab={jest.fn()} shown={shown} onShown={onShown} pending={null}
-        proposalText={null} brand fresh={{ stale: false, label: '07:02' }} width={390} actions={actions()} />
+        brand fresh={{ stale: false, label: '07:02' }} width={390} actions={actions()} />
     </ThemeProvider>
   );
 }

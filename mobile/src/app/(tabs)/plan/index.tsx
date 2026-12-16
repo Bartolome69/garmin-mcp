@@ -6,16 +6,13 @@ import { freshness } from '../../../data/freshness';
 import { sampleData } from '../../../data/sample';
 import { sampleShownWeek } from '../../../features/sample/planVM';
 import { EmptyPlan } from '../../../features/plan/EmptyPlan';
-import { findSession, noPlanAhead } from '../../../features/plan/model';
+import { noPlanAhead } from '../../../features/plan/model';
 import { openTarget } from '../../../features/plan/open';
-import { proposalWords } from '../../../features/plan/moves';
 import { changeLinkLabel } from '../../../features/plan/removePlan';
 import { usePlan } from '../../../features/plan/PlanProvider';
 import type { PlanTab } from '../../../features/plan/PlanTabs';
 import { PlanView } from '../../../features/plan/PlanView';
 import { TodayEmpty } from '../../../features/today/TodayView';
-import { moveProposal } from '../../../features/watch/proposals';
-import { useWatch } from '../../../features/watch/WatchProvider';
 import { useFlags } from '../../../flags/FlagsProvider';
 import { FailureBanner } from '../../../ui/StateViews';
 
@@ -28,7 +25,6 @@ function useNow(everyMs = 60000) {
 export default function PlanScreen() {
   const plan = usePlan();
   const { flags } = useFlags();
-  const watch = useWatch();
   const router = useRouter();
   // A screen behind an open sheet loses its accent fill (build prompt, section 2).
   const focused = useIsFocused();
@@ -54,7 +50,6 @@ export default function PlanScreen() {
       onShown={setShown}
       slots={plan.weekSlots}
       pending={plan.pending}
-      proposalText={plan.proposal ? proposalWords(vm, plan.proposal) : null}
       brand={focused}
       fresh={fresh}
       width={width}
@@ -69,15 +64,6 @@ export default function PlanScreen() {
         move: (id, to) => { plan.move(id, to); },
         moveAnyway: plan.confirmPending,
         keep: plan.clearPending,
-        undo: plan.clearProposal,
-        review: () => {
-          const p = plan.proposal;
-          const s = p ? findSession(vm, p.id) : null;
-          if (!p || !s) return;
-          const staged = moveProposal(vm, { ...s, date: p.from }, p.to, plan.warned);
-          watch.stage(staged);
-          router.push({ pathname: '/plan/new-week', params: { id: staged.id } });
-        },
         life: () => router.push('/plan/life'),
         newWorkout: () => router.push('/plan/builder'),
         // Week's primary and Block's coach line; only with the coach on.
