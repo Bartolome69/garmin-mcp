@@ -994,6 +994,10 @@ function previewView(d, from, panel = false) {
     ${ask.html}</div>
     <span class="footnote">${ask.coach ? "Ask the coach opens Coach with a question ready to send."
       : `Ask ${esc(ask.name)} opens ${esc(ask.name)} with this session filled in.`}</span>`);
+  // Dec 16: a way to take a session off without Garmin Connect (a duplicate, a day that's gone). Undo on the toast.
+  if (!d.rest && !d.done && !d.missed && d.schedule_id && d.date >= isoToday()) {
+    parts.push(`<button type="button" class="skip-link" data-act="skip" data-day="${d.date}" data-sid="${d.schedule_id}" data-back="${backHref(from)}">Skip this session</button>`);
+  }
   if (d.also) {
     parts.push(`<div class="also"><span class="meta">Also this day:</span>${d.also.map((a) => `<a class="pill" href="#/session/${d.date}?sid=${a.schedule_id}&from=${from || "today"}"><span class="c-${esc(a.colour)}">●</span>${esc(a.name)}</a>`).join("")}</div>`);
   }
@@ -1864,12 +1868,29 @@ function wireHint(root) {
 async function act(action, day, sid, button) {
   if (action === "move" || action === "easier") store.set(EDIT_HINT, "used");
   if (action === "move") return moveSheet(day, sid, button.dataset.name);
+  if (action === "skip") return skipSession(day, sid, button);
   button.disabled = true;
   try {
     const r = await api(`session/${day}/${action}`, { method: "POST", body: JSON.stringify({ schedule_id: sid ? Number(sid) : null }) });
     toast(r.message);
     refreshUnderPanel();
     route(true);
+  } catch (e) {
+    if (e instanceof SignedOut) return route();
+    toast(e.message);
+    button.disabled = false;
+  }
+}
+
+// Skip: off the Garmin calendar and the watch, the workout kept in the library. Back to where it was opened
+// from, the week without it, and Undo puts it back on its day (the same steps Not feeling 100%'s Undo runs).
+async function skipSession(day, sid, button) {
+  button.disabled = true;
+  try {
+    const r = await api(`session/${day}/skip`, { method: "POST", body: JSON.stringify({ schedule_id: sid ? Number(sid) : null }) });
+    toast(`${r.message} ${r.watch_said || ""}`.trim(), r.undo && r.undo.length ? { label: "Undo", run: () => notUndo(r.undo, []) } : null);
+    refreshUnderPanel();
+    location.hash = button.dataset.back || "#/plan";
   } catch (e) {
     if (e instanceof SignedOut) return route();
     toast(e.message);
@@ -2168,6 +2189,7 @@ function planRow(r, day, first, week) {
       ${planDetail({ ...r, watch: r.watch || !!(r.state !== "done" && watchFor(day.date, r.name)), watch_changed: r.state !== "done" && !!watchFor(day.date, r.name),
         watch_failed: r.state !== "done" && !!failedOn(day.date) && failedOn(day.date).name === r.name })}
       ${matchInline(r)}
+      ${r.twin ? `<span class="meta twin-line">Also on ${esc(r.twin)}. Open one to skip it.</span>` : ""}
       ${r.segments ? `<span class="mini-shape">${r.segments.map((g) => `<i class="bg-${esc(g.colour)}" style="flex-grow:${g.w};height:${Math.max(3, Math.round(g.h * 0.45))}px"></i>`).join("")}</span>` : ""}</span>
     <span class="grip">${planShare(r, day)}<span aria-hidden="true">${r.movable ? ICON.grip() : ""}</span></span></a>`;
 }

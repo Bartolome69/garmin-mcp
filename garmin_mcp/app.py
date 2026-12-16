@@ -1350,13 +1350,16 @@ def _week_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]], 
             return s["done_on"]
         return s.get("date")
 
+    twins = _twins(sessions, today)
+
     for i in range(7):
         d = monday + timedelta(days=i)
         here = sorted((s for s in sessions if shown_on(s) == d.isoformat()), key=training_plan._rank)
         extra = [x for x in week.get("extra") or [] if x.get("date") == d.isoformat()]
         days.append({
             "date": d.isoformat(), "dow": DAY_NAMES[i][:3].upper(), "n": d.day, "today": d == today,
-            "past": d < today, "sessions": [_row(s, today, (nxt or {}).get("schedule_id"), (targets or {}).get(s.get("schedule_id")))
+            "past": d < today, "sessions": [{**_row(s, today, (nxt or {}).get("schedule_id"), (targets or {}).get(s.get("schedule_id"))),
+                                              **({"twin": twins[s["schedule_id"]]} if s.get("schedule_id") in twins else {})}
                                              for s in here]
             + [_extra_row(x, today) for x in extra],
         })
@@ -1392,6 +1395,23 @@ def _week_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]], 
                          else f"Is my week of {_short_date(monday)}") + " balanced, and is anything worth changing?",
                         week=monday.isoformat()),
     })
+
+
+def _twins(sessions: list[Mapping[str, Any]], today: date) -> dict[Any, str]:
+    """A hard session's workout on the calendar twice in one week, both still to come: each copy's other day.
+
+    Dec 16: a move that went wrong left the same threshold session on Tuesday and Wednesday, and nothing
+    said so. Only hard sessions: a plan can give two easy days the same workout, never two of the same
+    threshold or long run in a week. By schedule id: "Wed 16", the day the other copy is on.
+    """
+    ahead = [s for s in sessions if s.get("workout_id") and s.get("schedule_id") and s.get("type") in (*HARD_TYPES, "long")
+             and not str(s.get("status") or "").startswith("done") and s.get("date") and s["date"] >= today.isoformat()]
+    out: dict[Any, str] = {}
+    for s in ahead:
+        others = [o for o in ahead if o is not s and o["workout_id"] == s["workout_id"]]
+        if others:
+            out[s["schedule_id"]] = _dayname(date.fromisoformat(others[0]["date"]))
+    return out
 
 
 def _week_heading(week: Mapping[str, Any], done: float, planned: float) -> int | float | None:
@@ -2243,6 +2263,23 @@ async def undo_easier(day: str, schedule_id: int | None = None) -> dict[str, Any
     server_mod.session.forget()
     return {"workout_id": original, "schedule_id": placed.get("workoutScheduleId") or placed.get("id"),
             "message": f"Back to {_display(back['workoutName'])}. Ready to sync."}
+
+
+async def skip(day: str, schedule_id: int | None = None) -> dict[str, Any]:
+    """Take the session off its day on the Garmin calendar, so off the watch. The workout stays in the library.
+
+    Dec 16: the web app had no way to take a session off (the native app's Skip), so a duplicate
+    meant a trip to Garmin Connect. It answers with the step that puts it back, for Undo.
+    """
+    chosen, _ = await _chosen(day, schedule_id)
+    if not chosen.get("workout_id"):
+        raise EditError("That session has no workout to put back, so it isn't skipped here.")
+    gone = await server_mod.unschedule_workout(schedule_id=chosen["schedule_id"])
+    if _error(gone):
+        raise EditError(_error(gone))
+    server_mod.session.forget()
+    return {"message": f"Skipped {_display(chosen.get('name'))}.", "watch_said": WATCH_REMOVED,
+            "undo": [{"put": {"workout_id": int(chosen["workout_id"]), "date": day}}]}
 
 
 async def resend(day: str, schedule_id: int | None = None) -> dict[str, Any]:
@@ -3347,7 +3384,7 @@ _EVENT_KEYS = ("to", "opens", "where", "method", "choice", "saved",
                "replace", "open", "level", "typed", "goal", "verdict", "weeks")
 
 
-_EDITS = {"move": move, "easier": make_easier, "undo": undo_easier, "resend": resend}
+_EDITS = {"move": move, "easier": make_easier, "undo": undo_easier, "resend": resend, "skip": skip}
 
 
 @mcp.custom_route(API_PREFIX + "session/{day}/{action}", methods=["POST"])
