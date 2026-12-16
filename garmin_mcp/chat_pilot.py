@@ -61,7 +61,7 @@ from . import server as server_mod
 from . import share as share_mod
 from . import store
 from .bounded import BoundedDict
-from .domain import plan_frame
+from .domain import coach_guard, plan_frame
 from .domain import workout as workout_rules
 from .formatting import drop_empty, parse_date
 from .server import mcp
@@ -411,6 +411,21 @@ def _check_args(name: str, args: Mapping[str, Any]) -> str | None:
         except crews.CrewError as exc:
             return str(exc)
     return None
+
+
+# Writes that move a planned session or take it off its day (Dec 16): never for one that's already run.
+MOVES = ("move_session", "unschedule_workout")
+
+
+def _done_problem(name: str, args: Mapping[str, Any], plan: Any) -> str | None:
+    """Why a session can't be moved or taken off: it's already done. None when it can (or isn't known)."""
+    if name not in MOVES or not isinstance(plan, Mapping):
+        return None
+    s = _plan_session(plan, args.get("date"), args.get("schedule_id") or None)
+    if not s or not str(s.get("status") or "").startswith("done"):
+        return None
+    return (f"{app_routes._display(s.get('name'))} on {str(s.get('date'))[:10]} is already done: it was run, so it "
+            "isn't moved or taken off. Say so in a line and talk about the sessions still to come.")
 
 
 CREW_OWNER_ONLY = ("crew_name", "club_run_day", "club_run_time", "club_run_km", "club_run_place", "remove_member",
@@ -1389,7 +1404,11 @@ How to answer:
 - Short: two to five sentences or a few short lines. Plain words, no exclamation marks, no emoji, no headings.
 - Plain text only. The app draws your words as written: no Markdown, no asterisks for bold, no headings, no labels like "Race:" in bold. A short list is fine when it helps: one item per line, each starting with "- ".
 - Lead with the reason: what the data shows. End with the choice the runner has. Never open with "Your call" or any verdict before the reason.
-- Use the tools for any figure, date or plan detail. Never make up numbers. Prefer one well-chosen call over many.
+- Every figure, date or plan detail you give comes from one of three places: "What Daash can see" below, a tool's answer in this reply, or an earlier reply's lookup (the app notes those in square brackets). If you don't have it, call the tool that has it first, then answer. If no tool has it, say in a line that Daash can't see it. Never estimate, recall or round a figure you weren't given, and never fill a gap with a typical value. An average you work out says what it is over ("over the 5 weeks Garmin returned"). Prefer one well-chosen call over many.
+- Before you suggest moving, swapping, shortening or skipping a session, check it isn't done: its status below says done, or a run recorded today may be today's session. A session that's done stays where it is; talk about what comes next instead.
+- Figures move through the day: readiness drops after a hard run, a run syncs, a session turns done. When what you see now differs from what you said earlier, the newer reading is an update, not your mistake. Mention it only if it changes the answer, in one plain line ("Readiness is 30 now, down from 60 this morning"). If you did get something wrong, give the right figure in one plain line and carry on. Never write "I need to correct my earlier message", never apologise for an earlier answer, and don't go back over earlier replies the runner hasn't asked about.
+- Square-bracket notes in the conversation are the app's. Never write one yourself. A figure in an earlier reply with a lookup noted under it came from that lookup: it was checked, so don't call it unverified.
+- What you can do: read their Garmin data with the tools, propose one-off sessions and changes to the plan on a Confirm card, save what they tell you as notes, and show the crew. What you can't: see anything the tools don't return (food, weight trends Garmin doesn't have, other apps, other people beyond the crew), change what a run measured, build a whole plan, send messages, or give medical advice. Asked for one of those, say so in a sentence and offer the nearest thing you can do.
 - Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
 - Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. A write tool's answer here is always "proposed": say proposed and that it waits for their Confirm. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If you are not sure whether something changed, say so once, briefly, at the end.
 - One change per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. Something that needs an id from an earlier change waits until that change is confirmed.
@@ -1405,7 +1424,7 @@ How to answer:
 - What you plan (Dec 8): one-off sessions ("40 min tempo tomorrow", "an easy 30 on my watch"), one workout at a time, and changes to the plan that's there (move, swap, skip, shorten). You don't build a whole plan, a race build or a multi-week block, and you don't regenerate the plan: that's the app's plan builder (Plan) or Claude or ChatGPT. If asked, say so in a sentence and point them to Plan; never make one session after another to stand in for a plan.
 - Daash's app is this one: a web app at https://daash.run/app (Today, Plan, Coach, each run), which adds to the home screen from the browser's Share or menu. Native iPhone and Android apps are coming.
 
-What Daash can see right now (tools have the latest):
+What Daash can see, read at {read_at} (tools have the latest):
 {context}"""
 
 
@@ -1693,10 +1712,44 @@ MILES_LINE = ("\n\nUnits: this runner's Garmin is set to miles. Say every distan
               "to one decimal.")
 
 
-def compose(held: coach_review.Held, today: date, lang: str = "en", known: str | None = None) -> str:
+def _done_today_lines(plan: Any, activities: Any, today: date) -> list[str]:
+    """Today's planned session still shown as "today" while a run is already recorded today (Dec 16).
+
+    Matching a run to its session can lag the sync, so the plan may still say "today" for a session the
+    runner has just run. Coach then offered to move a threshold session that was done. Said here, beside
+    the plan, so the model checks before it suggests moving, swapping or skipping it."""
+    if not isinstance(plan, Mapping) or not isinstance(activities, Mapping):
+        return []
+    day = today.isoformat()
+    waiting = [s for w in plan.get("weeks") or [] for s in w.get("sessions") or []
+               if str(s.get("date", ""))[:10] == day and str(s.get("status") or "") == "today"]
+    runs = [a for a in activities.get("activities") or [] if str(a.get("start_local", ""))[:10] == day]
+    if not waiting or not runs:
+        return []
+    said = []
+    for a in runs:
+        bits = [str(a.get("name") or a.get("type") or "activity")]
+        if a.get("distance_km"):
+            bits.append(f"{a['distance_km']:g} km")
+        when = str(a.get("start_local", ""))[11:16]
+        said.append(" ".join(bits) + (f" at {when}" if when else ""))
+    names = " and ".join(app_routes._display(s.get("name")) for s in waiting)
+    return [f"Already recorded today: {'; '.join(said)}. Today's {names} is not matched to it yet, so it may already "
+            "be done: ask, or take it as done. Don't suggest moving, swapping or skipping it."]
+
+
+def _read_at() -> str:
+    """The runner's local time now, for "read at" in the prompt."""
+    return datetime.now(clock.zone() or LONDON).strftime("%H:%M")
+
+
+def compose(held: coach_review.Held, today: date, lang: str = "en", known: str | None = None,
+            read_at: str | None = None) -> str:
     """The system prompt from what was read. `known`: what the runner has told the coach (coach_memory.prompt_block),
-    first, so it ranks above everything Garmin estimates."""
+    first, so it ranks above everything Garmin estimates. `read_at`: when it was read (HH:MM), so a figure that
+    moved since an earlier reply reads as an update, not a mistake (Dec 16)."""
     context = "\n".join(([known] if known else []) + _lines(_plan_lines, held.plan, today, held.frame)
+                        + _lines(_done_today_lines, held.plan, held.activities, today)
                         + _lines(_activity_lines, held.activities)
                         + _lines(_readiness_line, held.readiness) + _lines(_fitness_lines, held.fitness))
     miles = app_routes._APP_MILES.get()
@@ -1704,7 +1757,7 @@ def compose(held: coach_review.Held, today: date, lang: str = "en", known: str |
         context = share_mod.miles_text(context)
     when = f"{app_routes.DAY_NAMES[today.weekday()]} {today.day} {datetime(2000, today.month, 1).strftime('%B')} {today.year}"
     name = clock.zone_name()
-    return PROMPT.format(today=when, zone=f" ({name})" if name else "", context=context) + (MILES_LINE if miles else "") \
+    return PROMPT.format(today=when, zone=f" ({name})" if name else "", read_at=read_at or _read_at(), context=context) + (MILES_LINE if miles else "") \
         + language_line(lang)
 
 
@@ -1787,6 +1840,41 @@ def _recent(rows: list[dict[str, Any]], days: int, now: float | None = None) -> 
     return [r for r in rows if int(r.get("created_at") or 0) >= since]
 
 
+LOOKED_UP = "looked_up"
+LOOKUPS_KEPT = 8
+
+
+def _lookup_text(entry: Mapping[str, Any]) -> str:
+    args = entry.get("args") if isinstance(entry.get("args"), Mapping) else {}
+    said = ", ".join(f"{k} {v}" for k, v in args.items() if isinstance(v, (str, int, float)) and not isinstance(v, bool))
+    return str(entry.get("tool") or "a tool") + (f" ({said[:60]})" if said else "")
+
+
+def _lookup_note(row: Mapping[str, Any], today: date | None) -> str:
+    """The app's note under an earlier reply (Dec 16): when it was written and what it looked up.
+
+    The conversation the model reads is words only, so a reply's tool calls were gone by the next turn.
+    Coach then read its own figures back with no lookup under them, said "I didn't pull them with a
+    tool in this chat" and apologised for numbers that had come from get_recovery_trends. And a figure
+    that moved since (readiness after a hard run) read as its own mistake rather than an update."""
+    at = row.get("done_at") or row.get("created_at")
+    when = ""
+    if at:
+        try:
+            moment = datetime.fromtimestamp(int(at), clock.zone() or LONDON)
+        except (TypeError, ValueError, OSError, OverflowError):
+            moment = None
+        if moment:
+            when = moment.strftime("%H:%M") if today is None or moment.date() == today \
+                else f"{moment.strftime('%a')} {moment.day} {moment.strftime('%b')} {moment.strftime('%H:%M')}"
+    args = row.get("args") if isinstance(row.get("args"), Mapping) else {}
+    found = [e for e in args.get(LOOKED_UP) or [] if isinstance(e, Mapping)]
+    if found:
+        return (f"[App note: written at {when}, after looking up " if when else "[App note: written after looking up ") \
+            + "; ".join(_lookup_text(e) for e in found) + ". Its figures came from these and from what Daash showed then.]"
+    return f"[App note: written at {when}, from what Daash showed then.]" if when else ""
+
+
 def _history(rows: list[dict[str, Any]], limit: int, today: date | None = None) -> list[dict[str, str]]:
     """The last `limit` messages as plain user and assistant text; a proposed change as a short note.
 
@@ -1802,7 +1890,8 @@ def _history(rows: list[dict[str, Any]], limit: int, today: date | None = None) 
                 text = f"[Sent {day.strftime('%a')} {day.day} {day.strftime('%b')}] {text}"
             out.append({"role": "user", "text": text})
         elif row["role"] == "assistant" and text:
-            out.append({"role": "assistant", "text": text})
+            note = _lookup_note(row, today)
+            out.append({"role": "assistant", "text": f"{text}\n\n{note}" if note else text})
         elif row["role"] == "action":
             said = {"pending": "waiting for the runner to confirm", "running": "being made now",
                     "done": "confirmed and done, and read back to check",
@@ -1935,6 +2024,10 @@ class Turn:
         self.tool_calls = 0
         self.first_tool: str | None = None
         self.tools_used: list[str] = []
+        # The reads this reply ran, kept with it so the next turns know its figures were looked up (Dec 16).
+        self.looked_up: list[dict[str, Any]] = []
+        # Everything the model was given this turn, for counting the numbers it wrote that it wasn't given.
+        self.evidence: list[str] = []
         self.usage: dict[str, Any] = {}
         self.seen: set[str] = set()
         # A run review (coach_review.py): its block is in the system prompt, and the run's own read is held
@@ -1997,7 +2090,8 @@ class Turn:
         latency = int((time.monotonic() - self.started) * 1000)
         total_in = self.input_tokens + self.cache_read + self.cache_write
         cost = estimate_cost(self.cfg, self.input_tokens, self.output_tokens, self.cache_read, self.cache_write)
-        store.chat_finish(self.assistant_id, status, self.answer, model=self.cfg["model"], input_tokens=total_in,
+        store.chat_finish(self.assistant_id, status, self.answer, args={LOOKED_UP: self.looked_up[:LOOKUPS_KEPT]}
+                          if self.looked_up else None, model=self.cfg["model"], input_tokens=total_in,
                           output_tokens=self.output_tokens, est_cost_usd=cost, latency_ms=latency)
         # Sent with the last event, for the owner's own replay script (scripts/chat_replay.py).
         self.usage = {"model": self.cfg["model"], "input_tokens": total_in, "cached_input_tokens": self.cache_read,
@@ -2102,6 +2196,7 @@ class Turn:
         history = _history(_recent(earlier, cfg["context_days"]), max(0, cfg["context_messages"] - 1), _today()) \
             + [{"role": "user", "text": said}]
         provider = make_provider(cfg, system, [] if self.handoff else tool_specs(self.user_token), history)
+        self.evidence = [system] + [m["text"] for m in history]
         timeout = httpx.Timeout(cfg["provider_timeout"], connect=10.0)
         widened = False
         nudged = False
@@ -2148,6 +2243,7 @@ class Turn:
                     wrap_up = "size"
                     break
                 results = [await self._tool(thread, t, plan) for t in call.tools]
+                self.evidence.extend(r[1] for r in results)
                 provider.add_results(call, results)
                 if self.answer and not self.answer.endswith("\n"):
                     await self.on_text("\n\n")
@@ -2187,8 +2283,22 @@ class Turn:
             self._put(OUT_OF_ROOM)
             status = "failed"
         self.answer = self.answer.strip()
+        self._count_ungrounded()
         self.close(status)
         await self.emit("done", {"id": self.assistant_id, "status": status, "usage": self.usage})
+
+    def _count_ungrounded(self) -> None:
+        """How many numbers in the reply appear nowhere the model was given them (Dec 16): the system prompt,
+        the conversation, this reply's tool answers. Counted, never the words: a figure Coach made up (or an
+        average it worked out) shows here, so the grounding rules can be measured. Nothing is changed."""
+        if not self.answer:
+            return
+        try:
+            loose = coach_guard.unmatched_numbers(self.answer, self.evidence)
+        except Exception:  # noqa: BLE001 - a count, never the reply's problem
+            return
+        _track("coach_reply_numbers", {"numbers": len(coach_guard.numbers(self.answer)), "ungrounded": len(loose),
+                                       "tool_calls": self.tool_calls})
 
     async def _handoff(self, thread: int, intent: "coach_scope.Intent", plan: Any) -> bool:
         """Store and show the two buttons for a plan Coach doesn't build. Returns whether a plan is running."""
@@ -2238,11 +2348,16 @@ class Turn:
             _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "one_off"})
             return t["id"], json.dumps({"error": ONE_OFF_LIMIT}), True
         if name in WRITES:
+            done = _done_problem(name, args, plan)
+            if done:
+                _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "done"})
+                return t["id"], json.dumps({"error": done}), True
             return await self._propose(thread, t["id"], name, args, plan)
         if name == "get_activity_details" and self.held and str(args.get("activity_id")).strip() == str(self.held["id"]):
             # The run this review is about was read before the model was called: no second read.
             _track("chat_tool_called", {"tool": name, "ok": True, "held": True,
                                         **_strength_logged(name, self.held["details"])})
+            self.looked_up.append({"tool": name, "args": args})
             return t["id"], _compact(name, self.held["details"], self.cfg["tool_result_chars"], _today()), False
         await self.emit("tool", {"name": name, "label": TOOL_LABELS.get(name, "Checking Garmin")})
         try:
@@ -2250,6 +2365,8 @@ class Turn:
         except asyncio.TimeoutError:
             result = {"error": "Garmin took too long to answer that. Try a narrower question."}
         ok = not (isinstance(result, dict) and result.get("error"))
+        if ok:
+            self.looked_up.append({"tool": name, "args": args})
         _track("chat_tool_called", {"tool": name, "ok": ok, **_strength_logged(name, result)})
         return t["id"], _compact(name, result, self.cfg["tool_result_chars"], _today()), not ok
 

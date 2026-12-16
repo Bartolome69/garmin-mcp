@@ -418,6 +418,55 @@ def person(client: TestClient, email: str) -> tuple[str, dict]:
 
 
 
+def grounding_checks() -> None:
+    """Dec 16: Coach gave a readiness score, then "I need to correct my earlier message" with a lower one; offered to move a
+    threshold session the runner had already run; then said the 30-day resting HR and HRV it had fetched with
+    get_recovery_trends "weren't pulled with a tool in this chat" and apologised again. The conversation it
+    reads had lost every lookup, the context had no time on it, and nothing said today's run was the session."""
+    today = date(2026, 12, 16)
+    plan = {"weeks": [{"week": 3, "starts": "2026-12-14", "sessions": [
+        {"date": "2026-12-16", "day": "Wed", "name": "Threshold", "type": "threshold", "status": "today",
+         "planned_km": 12.5, "schedule_id": 501},
+        {"date": "2026-12-15", "day": "Tue", "name": "Easy", "type": "easy", "status": "done", "schedule_id": 500},
+        {"date": "2026-12-17", "day": "Thu", "name": "Easy", "type": "easy", "status": "ahead", "schedule_id": 502}]}]}
+    runs = {"activities": [{"start_local": "2026-12-16 07:10:00", "name": "Threshold", "distance_km": 12.3,
+                            "activity_id": 9}]}
+    said = chat_pilot._done_today_lines(plan, runs, today)
+    check("a run recorded today beside today's unmatched session is said, with its distance",
+          len(said) == 1 and "12.3 km" in said[0] and "Threshold" in said[0] and "Don't suggest moving" in said[0], said)
+    check("nothing is said with no run today, or when today's session is already done",
+          chat_pilot._done_today_lines(plan, {"activities": [{"start_local": "2026-12-15 07:00:00"}]}, today) == []
+          and chat_pilot._done_today_lines({"weeks": [{"sessions": [{**plan["weeks"][0]["sessions"][0],
+                                                                      "status": "done"}]}]}, runs, today) == [])
+    held = chat_pilot.coach_review.Held(plan, runs, {"error": "x"}, {"error": "x"}, None)
+    system = chat_pilot.compose(held, today, read_at="14:42")
+    check("the prompt says when its figures were read, and that today's session may be done",
+          "read at 14:42" in system and "Already recorded today" in system)
+    check("the prompt holds the grounding rules: every figure from somewhere, no apology-style corrections",
+          "Never estimate, recall or round" in system and "Never write \"I need to correct my earlier message\"" in system
+          and "What you can't" in system)
+    problem = chat_pilot._done_problem("move_session", {"date": "2026-12-15", "to": "2026-12-18"}, plan)
+    check("moving a session that's done is refused, by date or by id",
+          problem and "already done" in problem
+          and chat_pilot._done_problem("unschedule_workout", {"schedule_id": 500}, plan))
+    check("a session still to come can be moved, and other writes aren't checked",
+          chat_pilot._done_problem("move_session", {"date": "2026-12-17", "to": "2026-12-18"}, plan) is None
+          and chat_pilot._done_problem("create_workout", {"date": "2026-12-15"}, plan) is None)
+    at = int(datetime(2026, 12, 16, 14, 43, tzinfo=timezone.utc).timestamp())
+    rows = [{"role": "user", "content": "Resting HR this month?", "created_at": at},
+            {"role": "assistant", "content": "Weekly values ran 48 to 50 bpm.", "created_at": at, "done_at": at,
+             "args": {"looked_up": [{"tool": "get_recovery_trends", "args": {"weeks": 5}}]}},
+            {"role": "user", "content": "No keep it", "created_at": at},
+            {"role": "assistant", "content": "Fine.", "created_at": at, "done_at": at}]
+    h = chat_pilot._history(rows, 10, today)
+    check("an earlier reply carries what it looked up, so its figures read as checked",
+          "get_recovery_trends (weeks 5)" in h[1]["text"] and h[1]["text"].startswith("Weekly values")
+          and "[App note: written at" in h[1]["text"], h[1]["text"])
+    check("a reply with no lookup still says when it was written", "[App note: written at" in h[3]["text"]
+          and "looking up" not in h[3]["text"], h[3]["text"])
+    check("the runner's own words get no note", "App note" not in h[0]["text"] + h[2]["text"])
+
+
 def sent_day_checks() -> None:
     """Dec 8: "I wasn't able to run today", sent on Sunday, was read on Tuesday as about Tuesday."""
     tue = date(2026, 12, 8)
@@ -1292,6 +1341,7 @@ def miles_checks() -> None:
 def main() -> int:
     adapter_checks()
     context_checks()
+    grounding_checks()
     miles_checks()
     clock_checks()
     ask_checks()
@@ -1577,6 +1627,19 @@ def main() -> int:
 
     wrap_up_checks(client, bart)
     phantom_card_checks(client, bart)
+
+    # Dec 16: a reply's lookups are kept with it, and the next turn reads them under it.
+    use_script([{"text": "", "tools": [("get_readiness", {})]}, {"text": "Readiness looked up."}])
+    before = len(posted("coach_reply_numbers"))
+    client.post("/app/api/chat/send", headers=bart, json={"text": "How ready am I?"})
+    nums = posted("coach_reply_numbers")
+    check("a reply's numbers are counted, never its words", len(nums) == before + 1
+          and set(nums[-1]["properties"]) >= {"numbers", "ungrounded"} and "Readiness" not in json.dumps(nums[-1]),
+          str(nums[-1:]))
+    scripted = use_script([{"text": "Still the same."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "And now?"})
+    last = [m for m in scripted.history if m["role"] == "assistant"][-1]["text"]
+    check("the next turn sees the earlier reply's lookup under it", "after looking up get_readiness" in last, last)
 
     use_script([{"text": "Your week was ", "raise": True}])
     r = client.post("/app/api/chat/send", headers=bart, json={"text": "Tell me"})
