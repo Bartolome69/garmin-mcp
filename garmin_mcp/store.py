@@ -3424,12 +3424,16 @@ def chat_add(thread_id: int, person: str, role: str, status: str, content: str |
              None if starter is None else int(starter), model, now)).lastrowid)
 
 
-def chat_finish(message_id: int, status: str, content: str | None = None, **usage: Any) -> None:
-    """Close a message: its text, how it ended, and for an answer the tokens, cost and time it took."""
+def chat_finish(message_id: int, status: str, content: str | None = None, args: Any = None, **usage: Any) -> None:
+    """Close a message: its text, how it ended, and for an answer the tokens, cost and time it took.
+    `args`, for an answer: what it looked up (chat_pilot, Dec 16), sealed like the rest."""
     sets, values = ["status = ?", "done_at = ?"], [status, int(time.time())]
     if content is not None:
         sets.append("content_enc = ?")
         values.append(_seal(content))
+    if args is not None:
+        sets.append("args_enc = ?")
+        values.append(_seal(args))
     for key in ("model", "input_tokens", "output_tokens", "est_cost_usd", "latency_ms"):
         if usage.get(key) is not None:
             sets.append(f"{key} = ?")
