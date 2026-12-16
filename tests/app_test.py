@@ -561,6 +561,18 @@ def real_run_checks() -> None:
 
 
 
+def twin_checks() -> None:
+    """Dec 16: the same hard workout twice in a week, both to come, is flagged on each copy with the other's day."""
+    from datetime import date as _d
+    today = _d(2026, 12, 15)
+    s = lambda sid, day, wid, kind="threshold", status="ahead": {"schedule_id": sid, "date": day, "workout_id": wid,  # noqa: E731
+                                                                "type": kind, "status": status}
+    twins = app_routes._twins([s(1, "2026-12-15", 9), s(2, "2026-12-16", 9), s(3, "2026-12-17", 7, "easy"), s(4, "2026-12-18", 7, "easy"),
+                               s(5, "2026-12-19", 8, "long"), s(6, "2026-12-14", 8, "long", "done_on_plan")], today)
+    check("a hard workout on two days of the week: each copy names the other's day", twins == {1: "Wed 16", 2: "Tue 15"}, str(twins))
+    check("not two easy days that share a workout, nor a copy already run", twins == {1: "Wed 16", 2: "Tue 15"})
+
+
 def easier_checks() -> None:
     wid = next(w for w, up in DEMO.uploaded.items() if up["workoutName"].startswith("3 x 3 km"))
     made = app_routes.easier(DEMO.get_workout_by_id(wid))
@@ -675,6 +687,19 @@ def api_checks() -> None:
           f"{claude_reads(later)} / {claude_reads(day)}")
     r = client.post(f"/app/api/session/{day}/move", headers=auth, json={"to": "2020-01-01"})
     check("a move into the past is refused", r.status_code == 409)
+
+    # Dec 16: Skip takes it off the calendar (the web app had no way to), and Undo puts it back on its day.
+    r = client.post(f"/app/api/session/{later}/skip", headers=auth, json={})
+    skipped = r.json() if r.status_code == 200 else {}
+    check("skip answers, says it's off the watch, and carries the step that puts it back",
+          r.status_code == 200 and plain(skipped.get("message", "")) and skipped.get("watch_said") == app_routes.WATCH_REMOVED
+          and [list(x) for x in skipped.get("undo") or []] == [["put"]] and skipped["undo"][0]["put"]["date"] == later, r.text[:200])
+    check("Claude no longer reads it on that day", moved_name not in claude_reads(later), str(claude_reads(later)))
+    r = client.post("/app/api/not100-undo", headers=auth, json={"undo": skipped.get("undo")})
+    check("Undo puts it back on its day", r.status_code == 200 and moved_name in claude_reads(later), str(claude_reads(later)))
+    r = client.post(f"/app/api/session/{(__import__('datetime').date.fromisoformat(later) + __import__('datetime').timedelta(days=400)).isoformat()}/skip",
+                    headers=auth, json={})
+    check("skipping a day with nothing on it is refused, nothing changed", r.status_code == 409, r.text[:120])
 
     session = client.get(f"/app/api/session/{later}", headers=auth).json()
     check("the session screen has its steps", len(session.get("steps") or []) >= 1, str(session.get("error")))
@@ -2146,6 +2171,7 @@ def main() -> int:
     analysis_checks()
     strides_checks()
     easier_checks()
+    twin_checks()
     api_checks()
     units_checks()
     assistant_checks()

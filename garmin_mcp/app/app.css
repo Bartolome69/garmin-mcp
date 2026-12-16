@@ -249,6 +249,9 @@ button.n100-ask { width: 100%; background: transparent; font: inherit; text-alig
    page scrolled sideways by 6px. Narrower than 380px, each button takes a row of its own. */
 @media (max-width: 379px) { .actions2 { grid-template-columns: minmax(0, 1fr); } }
 .footnote { font-size: 12.5px; color: var(--muted); text-align: center; margin-top: -8px; }
+.skip-link { align-self: center; min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--muted); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.skip-link:disabled { opacity: .5; }
+.twin-line { color: var(--amber); }
 .also { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 /* analysis */
