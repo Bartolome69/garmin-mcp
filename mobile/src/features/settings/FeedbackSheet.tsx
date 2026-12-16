@@ -10,6 +10,7 @@ import { ListGroup, SwitchRow } from '../../ui/List';
 import { Segmented } from '../../ui/Segmented';
 import { Text } from '../../ui/Text';
 import { FEEDBACK_MAX, FEEDBACK_TYPES, THANKS, type FeedbackType } from './feedback';
+import { BODY_FONT } from '../../theme/typography';
 
 export type FeedbackStatus = 'editing' | 'sending' | 'sent' | 'error';
 
@@ -42,7 +43,7 @@ export function FeedbackSheet({ type, onType, text, onText, contactOk, onContact
       <TextInput testID="feedback-text" accessibilityLabel="Your feedback" value={text} onChangeText={onText} multiline maxLength={FEEDBACK_MAX}
         placeholder={type === 'bug' ? 'What happened, and what did you expect?' : 'What would you like to tell us?'} placeholderTextColor={colors.muted}
         editable={!sending}
-        style={{ color: colors.text, fontSize: 15, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: 120, maxHeight: 240,
+        style={{ color: colors.text, fontSize: 15, fontFamily: BODY_FONT, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: 120, maxHeight: 240,
           textAlignVertical: 'top', borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }} />
       <ListGroup>
         <SwitchRow testID="feedback-contact" title="OK to contact me" sub="Only if we have a question about this note" value={contactOk} onChange={onContactOk} disabled={sending} minHeight={MIN_TOUCH + 8} />

@@ -18,7 +18,7 @@ const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =
   : /\.tsx?$/.test(e.name) ? [path.join(dir, e.name)] : []));
 
 const EXPECTED = {
-  colors: ['bg', 'surface', 'line', 'text', 'text2', 'muted', 'accent', 'onAccent', 'good', 'warn', 'danger', 'dangerFill', 'onDanger'],
+  colors: ['bg', 'surface', 'sunken', 'line', 'button', 'text', 'text2', 'muted', 'accent', 'onAccent', 'redText', 'redSoft', 'redSoftLine', 'good', 'warn', 'over', 'danger', 'dangerFill', 'onDanger'],
   sessionType: ['easy', 'quality', 'race', 'long', 'strength'],
 };
 
@@ -51,7 +51,7 @@ function check() {
       if (a !== b) problems.push(`${group}.${name}: calm.ts has ${a}, widget-colors.json has ${b}`);
     }
   }
-  for (const gone of ['light', 'hairline', 'brandText', 'sunken']) {
+  for (const gone of ['light', 'hairline', 'brandText']) {
     if (new RegExp(`\\b${gone}\\b`).test(source.replace(/\/\/.*$/gm, ''))) problems.push(`calm.ts still names \`${gone}\` (dark only, no old names)`);
   }
   // The PWA-generated theme/tokens.ts and design-tokens.json no longer exist; nothing may bring them back.

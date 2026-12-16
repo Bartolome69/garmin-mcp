@@ -8,7 +8,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
       "gap": 16,
       "maxWidth": 680,
       "paddingBottom": 24,
-      "paddingHorizontal": 20,
+      "paddingHorizontal": 16,
       "paddingTop": 16,
       "width": "100%",
     }
@@ -24,7 +24,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
       onRefresh={[Function]}
       progressViewOffset={0}
       refreshing={false}
-      tintColor="#9A9892"
+      tintColor="#A6A59F"
     />
   }
   style={
@@ -59,27 +59,19 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 1,
-                "lineHeight": 16,
-                "textTransform": "uppercase",
-              },
-              {
-                "color": "#9A9892",
-              },
-              false,
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              {
-                "flexShrink": 1,
-              },
-            ]
+            {
+              "color": "#A6A59F",
+              "flexShrink": 1,
+              "fontFamily": "GeistMono-Regular",
+              "fontSize": 12,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "letterSpacing": 0.72,
+              "lineHeight": 16,
+              "textTransform": "uppercase",
+            }
           }
           testID="kicker"
         >
@@ -88,24 +80,17 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
-              },
-              {
-                "color": "#9A9892",
-              },
-              false,
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              undefined,
-            ]
+            {
+              "color": "#A6A59F",
+              "fontFamily": "Geist-Medium",
+              "fontSize": 12,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "letterSpacing": 0.24,
+              "lineHeight": 16,
+            }
           }
           testID="freshness"
         >
@@ -116,24 +101,17 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
         accessibilityRole="header"
         maxFontSizeMultiplier={2}
         style={
-          [
-            {
-              "fontSize": 28,
-              "fontWeight": "700",
-              "letterSpacing": -0.56,
-              "lineHeight": 32,
-            },
-            {
-              "color": "#F4F3EE",
-            },
-            false,
-            {
-              "fontVariant": [
-                "tabular-nums",
-              ],
-            },
-            undefined,
-          ]
+          {
+            "color": "#F4F3EE",
+            "fontFamily": "Geist-Bold",
+            "fontSize": 34,
+            "fontVariant": [
+              "tabular-nums",
+            ],
+            "fontWeight": "normal",
+            "letterSpacing": -1.19,
+            "lineHeight": 36,
+          }
         }
       >
         London in 148 days
@@ -141,19 +119,13 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
       <Text
         maxFontSizeMultiplier={2}
         style={
-          [
-            {
-              "fontSize": 15,
-              "fontWeight": "400",
-              "lineHeight": 22,
-            },
-            {
-              "color": "#C4C2BB",
-            },
-            false,
-            false,
-            undefined,
-          ]
+          {
+            "color": "#E2E1DB",
+            "fontFamily": "Geist-Regular",
+            "fontSize": 15,
+            "fontWeight": "normal",
+            "lineHeight": 21,
+          }
         }
         testID="watch-name"
       >
@@ -197,9 +169,11 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
         [
           {
             "backgroundColor": "#222220",
-            "borderRadius": 16,
+            "borderColor": "#3A3936",
+            "borderRadius": 12,
+            "borderWidth": 1,
             "gap": 12,
-            "padding": 16,
+            "padding": 14,
           },
           {
             "alignItems": "center",
@@ -268,25 +242,18 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 1,
-                "lineHeight": 16,
-                "textTransform": "uppercase",
-              },
-              {
-                "color": "#9A9892",
-              },
-              false,
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              undefined,
-            ]
+            {
+              "color": "#A6A59F",
+              "fontFamily": "GeistMono-Regular",
+              "fontSize": 12,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "letterSpacing": 0.72,
+              "lineHeight": 16,
+              "textTransform": "uppercase",
+            }
           }
         >
           Done today · 07:15
@@ -294,25 +261,16 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 15,
-                "fontWeight": "400",
-                "lineHeight": 22,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              {
-                "fontWeight": "600",
-              },
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              undefined,
-            ]
+            {
+              "color": "#F4F3EE",
+              "fontFamily": "Geist-SemiBold",
+              "fontSize": 15,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "lineHeight": 21,
+            }
           }
         >
           Easy 6 km · 6.1 km at 5:31 /km
@@ -336,7 +294,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
           aria-hidden={true}
           style={
             {
-              "color": "#9A9892",
+              "color": "#A6A59F",
               "fontFamily": "MaterialSymbols_400Regular",
               "fontSize": 16,
               "lineHeight": 16,
@@ -352,9 +310,11 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
         [
           {
             "backgroundColor": "#222220",
-            "borderRadius": 16,
+            "borderColor": "#3A3936",
+            "borderRadius": 12,
+            "borderWidth": 1,
             "gap": 12,
-            "padding": 16,
+            "padding": 14,
           },
           undefined,
         ]
@@ -389,21 +349,15 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 1,
-                  "lineHeight": 16,
-                  "textTransform": "uppercase",
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#A6A59F",
+                "fontFamily": "GeistMono-Regular",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.72,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              }
             }
             testID="next-label"
           >
@@ -414,21 +368,15 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             importantForAccessibility="no-hide-descendants"
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 1,
-                  "lineHeight": 16,
-                  "textTransform": "uppercase",
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#A6A59F",
+                "fontFamily": "GeistMono-Regular",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.72,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              }
             }
           >
             ·
@@ -471,7 +419,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
                   aria-hidden={true}
                   style={
                     {
-                      "color": "#9A9892",
+                      "color": "#A6A59F",
                       "fontFamily": "MaterialSymbols_400Regular",
                       "fontSize": 24,
                       "lineHeight": 24,
@@ -484,27 +432,18 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 12,
-                      "fontWeight": "500",
-                      "letterSpacing": 0.24,
-                      "lineHeight": 16,
-                    },
-                    {
-                      "color": "#C4C2BB",
-                    },
-                    false,
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    {
-                      "flexShrink": 1,
-                      "fontWeight": "500",
-                    },
-                  ]
+                  {
+                    "color": "#E2E1DB",
+                    "flexShrink": 1,
+                    "fontFamily": "Geist-Medium",
+                    "fontSize": 12,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  }
                 }
               >
                 On your watch · 20:14
@@ -587,7 +526,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
               aria-hidden={true}
               style={
                 {
-                  "color": "#9A9892",
+                  "color": "#A6A59F",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 20,
                   "lineHeight": 20,
@@ -624,27 +563,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 15,
-                  "fontWeight": "400",
-                  "lineHeight": 22,
-                },
-                {
-                  "color": "#7FA8E0",
-                },
-                {
-                  "fontWeight": "600",
-                },
-                false,
-                [
-                  {
-                    "flexShrink": 1,
-                    "fontWeight": "600",
-                  },
-                  false,
-                ],
-              ]
+              {
+                "color": "#74A3DB",
+                "flexShrink": 1,
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+              }
             }
           >
             Long run
@@ -696,26 +622,18 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 28,
-                  "fontWeight": "700",
-                  "letterSpacing": -0.56,
-                  "lineHeight": 32,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                false,
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                {
-                  "flex": 1,
-                },
-              ]
+              {
+                "color": "#F4F3EE",
+                "flex": 1,
+                "fontFamily": "Geist-Bold",
+                "fontSize": 28,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "letterSpacing": -0.56,
+                "lineHeight": 32,
+              }
             }
           >
             Long run 24 km
@@ -738,7 +656,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
               aria-hidden={true}
               style={
                 {
-                  "color": "#9A9892",
+                  "color": "#A6A59F",
                   "fontFamily": "MaterialSymbols_400Regular",
                   "fontSize": 20,
                   "lineHeight": 20,
@@ -776,48 +694,32 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 15,
-                  "fontWeight": "400",
-                  "lineHeight": 22,
-                },
-                {
-                  "color": "#C4C2BB",
-                },
-                false,
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                undefined,
-              ]
+              {
+                "color": "#E2E1DB",
+                "fontFamily": "Geist-Regular",
+                "fontSize": 15,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "lineHeight": 21,
+              }
             }
           >
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 20,
-                    "fontWeight": "600",
-                    "letterSpacing": -0.2,
-                    "lineHeight": 26,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  false,
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
-                  {
-                    "fontWeight": "700",
-                  },
-                ]
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-Bold",
+                  "fontSize": 20,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "normal",
+                  "letterSpacing": -0.2,
+                  "lineHeight": 26,
+                }
               }
             >
               24
@@ -827,20 +729,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#A6A59F",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
             }
           >
             Total
@@ -861,48 +757,32 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 15,
-                  "fontWeight": "400",
-                  "lineHeight": 22,
-                },
-                {
-                  "color": "#C4C2BB",
-                },
-                false,
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                undefined,
-              ]
+              {
+                "color": "#E2E1DB",
+                "fontFamily": "Geist-Regular",
+                "fontSize": 15,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "lineHeight": 21,
+              }
             }
           >
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 20,
-                    "fontWeight": "600",
-                    "letterSpacing": -0.2,
-                    "lineHeight": 26,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  false,
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
-                  {
-                    "fontWeight": "700",
-                  },
-                ]
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-Bold",
+                  "fontSize": 20,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "normal",
+                  "letterSpacing": -0.2,
+                  "lineHeight": 26,
+                }
               }
             >
               ~126
@@ -912,20 +792,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 12,
-                  "fontWeight": "500",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                },
-                {
-                  "color": "#9A9892",
-                },
-                false,
-                false,
-                undefined,
-              ]
+              {
+                "color": "#A6A59F",
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
             }
           >
             Time
@@ -946,19 +820,21 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
         <View
           style={
             {
+              "alignItems": "flex-end",
               "flexDirection": "row",
               "gap": 3,
-              "height": 8,
+              "height": 12,
             }
           }
         >
           <View
             style={
               {
-                "backgroundColor": "#7FA8E0",
-                "borderRadius": 4,
+                "backgroundColor": "#74A3DB",
+                "borderRadius": 2,
                 "flexBasis": 0,
                 "flexGrow": 1,
+                "height": 7,
               }
             }
             testID="workout-bar-0"
@@ -967,26 +843,18 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
-              },
-              {
-                "color": "#9A9892",
-              },
-              false,
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              {
-                "textAlign": "center",
-              },
-            ]
+            {
+              "color": "#A6A59F",
+              "fontFamily": "Geist-Medium",
+              "fontSize": 12,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "letterSpacing": 0.24,
+              "lineHeight": 16,
+              "textAlign": "center",
+            }
           }
         >
           24 km
@@ -1034,9 +902,9 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             [
               {
                 "alignItems": "center",
-                "backgroundColor": "#FF8A3D",
-                "borderColor": "#FF8A3D",
-                "borderRadius": 12,
+                "backgroundColor": "#F4F3EE",
+                "borderColor": "#F4F3EE",
+                "borderRadius": 999,
                 "borderWidth": 1,
                 "flexBasis": "auto",
                 "flexDirection": "row",
@@ -1055,23 +923,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 15,
-                  "fontWeight": "400",
-                  "lineHeight": 22,
-                },
-                {
-                  "color": "#161614",
-                },
-                {
-                  "fontWeight": "600",
-                },
-                false,
-                {
-                  "textAlign": "center",
-                },
-              ]
+              {
+                "color": "#161614",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "textAlign": "center",
+              }
             }
           >
             See the session
@@ -1121,8 +980,8 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
                 {
                   "alignItems": "center",
                   "backgroundColor": "transparent",
-                  "borderColor": "#9A9892",
-                  "borderRadius": 12,
+                  "borderColor": "#4A4844",
+                  "borderRadius": 999,
                   "borderWidth": 1,
                   "flexBasis": "auto",
                   "flexDirection": "row",
@@ -1141,23 +1000,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  {
-                    "fontWeight": "600",
-                  },
-                  false,
-                  {
-                    "textAlign": "center",
-                  },
-                ]
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 15,
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                  "textAlign": "center",
+                }
               }
             >
               Not feeling 100%
@@ -1199,8 +1049,8 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
                 {
                   "alignItems": "center",
                   "backgroundColor": "transparent",
-                  "borderColor": "#9A9892",
-                  "borderRadius": 12,
+                  "borderColor": "#4A4844",
+                  "borderRadius": 999,
                   "borderWidth": 1,
                   "flexBasis": "auto",
                   "flexDirection": "row",
@@ -1219,23 +1069,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#F4F3EE",
-                  },
-                  {
-                    "fontWeight": "600",
-                  },
-                  false,
-                  {
-                    "textAlign": "center",
-                  },
-                ]
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 15,
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                  "textAlign": "center",
+                }
               }
             >
               Move
@@ -1266,20 +1107,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
           accessibilityRole="header"
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 20,
-                "fontWeight": "600",
-                "letterSpacing": -0.2,
-                "lineHeight": 26,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              false,
-              false,
-              undefined,
-            ]
+            {
+              "color": "#F4F3EE",
+              "fontFamily": "Geist-SemiBold",
+              "fontSize": 20,
+              "fontWeight": "normal",
+              "letterSpacing": -0.2,
+              "lineHeight": 26,
+            }
           }
           testID="readiness-heading"
         >
@@ -1288,20 +1123,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 12,
-                "fontWeight": "500",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
-              },
-              {
-                "color": "#9A9892",
-              },
-              false,
-              false,
-              undefined,
-            ]
+            {
+              "color": "#A6A59F",
+              "fontFamily": "Geist-Medium",
+              "fontSize": 12,
+              "fontWeight": "normal",
+              "letterSpacing": 0.24,
+              "lineHeight": 16,
+            }
           }
         >
           from Garmin
@@ -1311,7 +1140,9 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
         style={
           {
             "backgroundColor": "#222220",
-            "borderRadius": 16,
+            "borderColor": "#3A3936",
+            "borderRadius": 12,
+            "borderWidth": 1,
             "overflow": "hidden",
           }
         }
@@ -1375,20 +1206,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#9A9892",
-                  },
-                  false,
-                  false,
-                  undefined,
-                ]
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "Geist-Medium",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
               }
             >
               Readiness
@@ -1396,46 +1221,32 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#C4C2BB",
-                  },
-                  false,
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
-                  undefined,
-                ]
+                {
+                  "color": "#E2E1DB",
+                  "fontFamily": "Geist-Regular",
+                  "fontSize": 15,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                }
               }
             >
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 28,
-                      "fontWeight": "700",
-                      "letterSpacing": -0.56,
-                      "lineHeight": 32,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    false,
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    undefined,
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-Bold",
+                    "fontSize": 28,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "letterSpacing": -0.56,
+                    "lineHeight": 32,
+                  }
                 }
               >
                 26
@@ -1444,23 +1255,16 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#E8C35F",
-                  },
-                  false,
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
-                  undefined,
-                ]
+                {
+                  "color": "#E8C35F",
+                  "fontFamily": "Geist-Regular",
+                  "fontSize": 15,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                }
               }
             >
               Back off
@@ -1518,20 +1322,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#9A9892",
-                  },
-                  false,
-                  false,
-                  undefined,
-                ]
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "Geist-Medium",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
               }
             >
               Sleep
@@ -1539,46 +1337,32 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#C4C2BB",
-                  },
-                  false,
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
-                  undefined,
-                ]
+                {
+                  "color": "#E2E1DB",
+                  "fontFamily": "Geist-Regular",
+                  "fontSize": 15,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                }
               }
             >
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 28,
-                      "fontWeight": "700",
-                      "letterSpacing": -0.56,
-                      "lineHeight": 32,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    false,
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    undefined,
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-Bold",
+                    "fontSize": 28,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "letterSpacing": -0.56,
+                    "lineHeight": 32,
+                  }
                 }
               >
                 4:45
@@ -1587,23 +1371,16 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#E8C35F",
-                  },
-                  false,
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
-                  undefined,
-                ]
+                {
+                  "color": "#E8C35F",
+                  "fontFamily": "Geist-Regular",
+                  "fontSize": 15,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                }
               }
             >
               Score 58
@@ -1661,20 +1438,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#9A9892",
-                  },
-                  false,
-                  false,
-                  undefined,
-                ]
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "Geist-Medium",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
               }
             >
               Resting HR
@@ -1682,46 +1453,32 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#C4C2BB",
-                  },
-                  false,
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
-                  undefined,
-                ]
+                {
+                  "color": "#E2E1DB",
+                  "fontFamily": "Geist-Regular",
+                  "fontSize": 15,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                }
               }
             >
               <Text
                 maxFontSizeMultiplier={2}
                 style={
-                  [
-                    {
-                      "fontSize": 28,
-                      "fontWeight": "700",
-                      "letterSpacing": -0.56,
-                      "lineHeight": 32,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    false,
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    undefined,
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-Bold",
+                    "fontSize": 28,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "letterSpacing": -0.56,
+                    "lineHeight": 32,
+                  }
                 }
               >
                 44
@@ -1730,23 +1487,16 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={2}
               style={
-                [
-                  {
-                    "fontSize": 15,
-                    "fontWeight": "400",
-                    "lineHeight": 22,
-                  },
-                  {
-                    "color": "#9A9892",
-                  },
-                  false,
-                  {
-                    "fontVariant": [
-                      "tabular-nums",
-                    ],
-                  },
-                  undefined,
-                ]
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "Geist-Regular",
+                  "fontSize": 15,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                }
               }
             >
               Steady this week
@@ -1778,22 +1528,15 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
           accessibilityRole="header"
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 20,
-                "fontWeight": "600",
-                "letterSpacing": -0.2,
-                "lineHeight": 26,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              false,
-              false,
-              {
-                "flexShrink": 0,
-              },
-            ]
+            {
+              "color": "#F4F3EE",
+              "flexShrink": 0,
+              "fontFamily": "Geist-SemiBold",
+              "fontSize": 20,
+              "fontWeight": "normal",
+              "letterSpacing": -0.2,
+              "lineHeight": 26,
+            }
           }
           testID="week-heading"
         >
@@ -1802,50 +1545,33 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 15,
-                "fontWeight": "400",
-                "lineHeight": 22,
-              },
-              {
-                "color": "#C4C2BB",
-              },
-              false,
-              {
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-              },
-              {
-                "flexShrink": 1,
-              },
-            ]
+            {
+              "color": "#E2E1DB",
+              "flexShrink": 1,
+              "fontFamily": "Geist-Regular",
+              "fontSize": 15,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "lineHeight": 21,
+            }
           }
           testID="week-km"
         >
           <Text
             maxFontSizeMultiplier={2}
             style={
-              [
-                {
-                  "fontSize": 15,
-                  "fontWeight": "400",
-                  "lineHeight": 22,
-                },
-                {
-                  "color": "#F4F3EE",
-                },
-                {
-                  "fontWeight": "600",
-                },
-                {
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                },
-                undefined,
-              ]
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "lineHeight": 21,
+              }
             }
           >
             34
@@ -1858,9 +1584,11 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
           [
             {
               "backgroundColor": "#222220",
-              "borderRadius": 16,
+              "borderColor": "#3A3936",
+              "borderRadius": 12,
+              "borderWidth": 1,
               "gap": 12,
-              "padding": 16,
+              "padding": 14,
             },
             undefined,
           ]
@@ -1899,20 +1627,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={1.5}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#9A9892",
-                  },
-                  false,
-                  false,
-                  undefined,
-                ]
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "GeistMono-Medium",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
               }
             >
               M
@@ -1927,26 +1649,17 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
               <Text
                 maxFontSizeMultiplier={1.5}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    false,
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    {
-                      "fontWeight": "600",
-                      "textAlign": "center",
-                    },
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 15,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                    "textAlign": "center",
+                  }
                 }
               >
                 23
@@ -1966,7 +1679,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
               <View
                 style={
                   {
-                    "backgroundColor": "#9A9892",
+                    "backgroundColor": "#A6A59F",
                     "borderRadius": 2,
                     "height": 3,
                     "width": 14,
@@ -1977,23 +1690,15 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={1.5}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#9A9892",
-                  },
-                  false,
-                  false,
-                  {
-                    "fontWeight": "600",
-                    "textAlign": "center",
-                  },
-                ]
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                  "textAlign": "center",
+                }
               }
             >
               Rest
@@ -2049,20 +1754,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={1.5}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#9A9892",
-                  },
-                  false,
-                  false,
-                  undefined,
-                ]
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "GeistMono-Medium",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
               }
             >
               T
@@ -2077,26 +1776,17 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
               <Text
                 maxFontSizeMultiplier={1.5}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    false,
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    {
-                      "fontWeight": "600",
-                      "textAlign": "center",
-                    },
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 15,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                    "textAlign": "center",
+                  }
                 }
               >
                 24
@@ -2158,23 +1848,15 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={1.5}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#8CC08F",
-                  },
-                  false,
-                  false,
-                  {
-                    "fontWeight": "600",
-                    "textAlign": "center",
-                  },
-                ]
+                {
+                  "color": "#8CC08F",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                  "textAlign": "center",
+                }
               }
             >
               Easy
@@ -2230,20 +1912,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={1.5}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#9A9892",
-                  },
-                  false,
-                  false,
-                  undefined,
-                ]
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "GeistMono-Medium",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
               }
             >
               W
@@ -2258,26 +1934,17 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
               <Text
                 maxFontSizeMultiplier={1.5}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    false,
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    {
-                      "fontWeight": "600",
-                      "textAlign": "center",
-                    },
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 15,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                    "textAlign": "center",
+                  }
                 }
               >
                 25
@@ -2298,7 +1965,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
                 style={
                   {
                     "alignItems": "center",
-                    "backgroundColor": "#F2A35E",
+                    "backgroundColor": "#E8A15F",
                     "borderRadius": 11,
                     "height": 22,
                     "justifyContent": "center",
@@ -2339,23 +2006,15 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={1.5}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#F2A35E",
-                  },
-                  false,
-                  false,
-                  {
-                    "fontWeight": "600",
-                    "textAlign": "center",
-                  },
-                ]
+                {
+                  "color": "#E8A15F",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                  "textAlign": "center",
+                }
               }
             >
               Qual.
@@ -2411,20 +2070,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={1.5}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#9A9892",
-                  },
-                  false,
-                  false,
-                  undefined,
-                ]
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "GeistMono-Medium",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
               }
             >
               T
@@ -2439,26 +2092,17 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
               <Text
                 maxFontSizeMultiplier={1.5}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    false,
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    {
-                      "fontWeight": "600",
-                      "textAlign": "center",
-                    },
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 15,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                    "textAlign": "center",
+                  }
                 }
               >
                 26
@@ -2520,23 +2164,15 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={1.5}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#8CC08F",
-                  },
-                  false,
-                  false,
-                  {
-                    "fontWeight": "600",
-                    "textAlign": "center",
-                  },
-                ]
+                {
+                  "color": "#8CC08F",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                  "textAlign": "center",
+                }
               }
             >
               Easy
@@ -2592,20 +2228,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={1.5}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#9A9892",
-                  },
-                  false,
-                  false,
-                  undefined,
-                ]
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "GeistMono-Medium",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
               }
             >
               F
@@ -2620,26 +2250,17 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
               <Text
                 maxFontSizeMultiplier={1.5}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    false,
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    {
-                      "fontWeight": "600",
-                      "textAlign": "center",
-                    },
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 15,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                    "textAlign": "center",
+                  }
                 }
               >
                 27
@@ -2660,7 +2281,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
                 style={
                   {
                     "alignItems": "center",
-                    "backgroundColor": "#F2A35E",
+                    "backgroundColor": "#E8A15F",
                     "borderRadius": 11,
                     "height": 22,
                     "justifyContent": "center",
@@ -2701,23 +2322,15 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={1.5}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#F2A35E",
-                  },
-                  false,
-                  false,
-                  {
-                    "fontWeight": "600",
-                    "textAlign": "center",
-                  },
-                ]
+                {
+                  "color": "#E8A15F",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                  "textAlign": "center",
+                }
               }
             >
               Qual.
@@ -2773,20 +2386,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={1.5}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#9A9892",
-                  },
-                  false,
-                  false,
-                  undefined,
-                ]
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "GeistMono-Medium",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
               }
             >
               S
@@ -2794,9 +2401,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <View
               style={
                 {
-                  "borderBottomColor": "#FF8A3D",
-                  "borderBottomWidth": 2,
-                  "paddingBottom": 0,
+                  "paddingBottom": 2,
                 }
               }
               testID="today-date"
@@ -2804,26 +2409,17 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
               <Text
                 maxFontSizeMultiplier={1.5}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    false,
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    {
-                      "fontWeight": "600",
-                      "textAlign": "center",
-                    },
-                  ]
+                  {
+                    "color": "#FF6A61",
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 15,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                    "textAlign": "center",
+                  }
                 }
               >
                 28
@@ -2885,23 +2481,15 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={1.5}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#8CC08F",
-                  },
-                  false,
-                  false,
-                  {
-                    "fontWeight": "600",
-                    "textAlign": "center",
-                  },
-                ]
+                {
+                  "color": "#8CC08F",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                  "textAlign": "center",
+                }
               }
             >
               Easy
@@ -2957,20 +2545,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={1.5}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#9A9892",
-                  },
-                  false,
-                  false,
-                  undefined,
-                ]
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "GeistMono-Medium",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
               }
             >
               S
@@ -2985,26 +2567,17 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
               <Text
                 maxFontSizeMultiplier={1.5}
                 style={
-                  [
-                    {
-                      "fontSize": 15,
-                      "fontWeight": "400",
-                      "lineHeight": 22,
-                    },
-                    {
-                      "color": "#F4F3EE",
-                    },
-                    false,
-                    {
-                      "fontVariant": [
-                        "tabular-nums",
-                      ],
-                    },
-                    {
-                      "fontWeight": "600",
-                      "textAlign": "center",
-                    },
-                  ]
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 15,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                    "textAlign": "center",
+                  }
                 }
               >
                 29
@@ -3036,23 +2609,15 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             <Text
               maxFontSizeMultiplier={1.5}
               style={
-                [
-                  {
-                    "fontSize": 12,
-                    "fontWeight": "500",
-                    "letterSpacing": 0.24,
-                    "lineHeight": 16,
-                  },
-                  {
-                    "color": "#7FA8E0",
-                  },
-                  false,
-                  false,
-                  {
-                    "fontWeight": "600",
-                    "textAlign": "center",
-                  },
-                ]
+                {
+                  "color": "#74A3DB",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                  "textAlign": "center",
+                }
               }
             >
               Long
@@ -3062,19 +2627,13 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
         <Text
           maxFontSizeMultiplier={2}
           style={
-            [
-              {
-                "fontSize": 15,
-                "fontWeight": "400",
-                "lineHeight": 22,
-              },
-              {
-                "color": "#F4F3EE",
-              },
-              false,
-              false,
-              undefined,
-            ]
+            {
+              "color": "#F4F3EE",
+              "fontFamily": "Geist-Regular",
+              "fontSize": 15,
+              "fontWeight": "normal",
+              "lineHeight": 21,
+            }
           }
           testID="today-week-summary"
         >

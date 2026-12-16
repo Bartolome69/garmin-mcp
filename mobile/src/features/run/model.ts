@@ -195,7 +195,7 @@ export function chipType(detail: Pick<RunDetail, 'type' | 'colour'>): SessionTyp
 }
 
 /**
- * The question "Ask the coach about this run" starts: the server's, when its Coach wrote one for the
+ * The question the Run detail "Ask the coach" button starts: the server's, when its Coach wrote one for the
  * run, else the same question in the app's words from the run's own day and name, so the way in is
  * there for everyone with the Coach on (a server that keeps the run's question for some people).
  */

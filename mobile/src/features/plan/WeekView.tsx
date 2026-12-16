@@ -222,7 +222,7 @@ function StatePage({ view, width, onRetry, offscreen, past }: {
   if (view.kind === 'loading') {
     return (
       <View testID="week-loading" accessible accessibilityLabel="Loading this week" {...hide} style={{ width, paddingHorizontal: layout.screenMargin, minHeight: PAGE_MIN }}>
-        <View style={{ borderRadius: layout.cardRadius, backgroundColor: colors.surface, paddingHorizontal: 16 }}>
+        <View style={{ borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: layout.cardPadding }}>
           {Array.from({ length: 7 }, (_, i) => (
             <View key={i} style={{ height: ROW, justifyContent: 'center', borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
               <View style={{ height: 12, width: '60%', borderRadius: 6, backgroundColor: colors.line }} />
@@ -241,7 +241,7 @@ function StatePage({ view, width, onRetry, offscreen, past }: {
   }[view.kind];
   return (
     <View testID={words.id} {...hide} style={{ width, paddingHorizontal: layout.screenMargin, minHeight: PAGE_MIN, justifyContent: 'center', gap: 12 }}>
-      <View style={{ padding: 16, gap: 12, borderRadius: layout.cardRadius, backgroundColor: colors.surface }}>
+      <View style={{ padding: layout.cardPadding, gap: 12, borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface }}>
         {/* No live region: a change of state is said by WeekView's announce (iOS has none, and TalkBack would say it twice). */}
         <Text variant="t15">{words.text}</Text>
         {words.retry ? <Button testID="week-retry" label={words.retry} onPress={onRetry} /> : null}
@@ -417,7 +417,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, widt
       {/* A drop's warning or refusal sits above the week, where the drag ended: below it, a long week hid it and the move looked stuck. */}
       {pending?.kind === 'warn' ? (
         <View style={{ paddingHorizontal: layout.screenMargin }}>
-          <View testID="drag-warning" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 12, padding: 16, borderRadius: layout.cardRadius, backgroundColor: colors.surface }}>
+          <View testID="drag-warning" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 12, padding: 16, borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface }}>
             <Mark mark="bang" tone="warn" />
             <View style={{ flex: 1, gap: 12 }}>
               <Text variant="t15"><Text variant="t15" weight="semibold">{pending.title}</Text> {pending.words}</Text>
@@ -431,7 +431,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, widt
       ) : pending?.kind === 'refused' ? (
         <View style={{ paddingHorizontal: layout.screenMargin }}>
           <Pressable testID="drag-refused" accessibilityRole="button" accessibilityLiveRegion="polite" onPress={actions.keep}
-            style={{ flexDirection: 'row', gap: 12, padding: 16, minHeight: MIN_TOUCH, borderRadius: layout.cardRadius, backgroundColor: colors.surface, alignItems: 'center' }}>
+            style={{ flexDirection: 'row', gap: 12, padding: layout.cardPadding, minHeight: MIN_TOUCH, borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center' }}>
             <Mark mark="bang" tone="warn" />
             <Text variant="t15" style={{ flex: 1 }}>{pending.message}</Text>
             <Text variant="t15" weight="semibold">OK</Text>

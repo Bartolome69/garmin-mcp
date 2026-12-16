@@ -1,5 +1,6 @@
-// The app's root: theme (dark only), flags and the local database, then the tabs.
-// No font files: everything is the system sans (theme/typography.ts).
+// The app's root: theme (dark only), fonts, flags and the local database, then the tabs.
+// The fonts are Geist and Geist Mono (theme/typography.ts), shipped as assets: they load with the JS, before the splash lifts.
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -26,6 +27,7 @@ import { Not100Provider, Not100Toast } from '../features/today/Not100Provider';
 import { WatchToast } from '../features/watch/WatchToast';
 import { WatchProvider } from '../features/watch/WatchProvider';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
+import { FONT_FILES } from '../theme/typography';
 import { StatusBarScrim } from '../ui/safeArea';
 import { SPLASH_FADE_MS, SPLASH_MAX_MS, splashWait } from '../ui/splash';
 import { AppFrame, SessionGate } from '../ui/SessionGate';
@@ -61,7 +63,9 @@ export default function RootLayout() {
       .catch(() => setDbFailed(true));
   }, []);
 
-  const ready = (db !== null || dbFailed) && sampleKnown;
+  // A font that fails to load leaves the system sans in its place: the app still opens.
+  const [fontsLoaded, fontError] = useFonts(FONT_FILES);
+  const ready = (db !== null || dbFailed) && sampleKnown && (fontsLoaded || !!fontError);
   // The splash lifts once the app is current and Today has its answer, after SPLASH_MIN_MS and no later than SPLASH_MAX_MS.
   useEffect(() => {
     if (!ready) return undefined;

@@ -8,7 +8,7 @@
 //     of the label, the watch status and the title, and there is no "Share" pill and no "Share tomorrow" button;
 //   - every day of the week strip is a whole column at least 44 wide and 44 tall, none overlapping another, all inside the
 //     card; a done day and a planned day are buttons, a rest day is not;
-//   - "See the session" is the accent (the screen's one primary), not the brand red;
+//   - "See the session" is the inverse pill (the screen's main action), not red;
 //   - nothing on Today is cut, clipped, broken mid-word, ends in an ellipsis or off the screen, and the page does not scroll sideways
 //     (at 200% the readiness columns are left out of the mid-word test: on a phone at that size the app stacks them, from the
 //     system's font scale, which the zoomed web page can't report; Jest renders them stacked at 200%);
@@ -31,7 +31,8 @@ const ROOT = path.resolve(process.argv[2] || 'dist');
 const SHOTS = process.argv[3];
 const H = 844;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.json': 'application/json' };
-const ACCENT = { dark: 'rgb(255, 138, 61)' };
+// "See the session" is the inverse pill (ink fill), the design system's other main action.
+const ACCENT = { dark: 'rgb(244, 243, 238)' };
 const BRAND = { dark: 'rgb(217, 58, 53)' };
 
 // Wed 20 Jan 2027: Mon 18 done (no recorded run: opens its session), Tue 19 done (a run), Wed 20 today (easy, run this morning: Done today, Fri's intervals next), Thu 21 rest, Fri 22 intervals, Sat 23 rest, Sun 24 long.
@@ -171,7 +172,7 @@ const pick = (id) => `[data-testid="${id}"]`;
 
       // -- "See the session" ------------------------------------------------------------------
       const go = by['button-See the session'];
-      check(!go.missing && go.bg === ACCENT[run.scheme], `${where}: "See the session" is the accent (${go.bg}), not the brand red`);
+      check(!go.missing && go.bg === ACCENT[run.scheme], `${where}: "See the session" is the inverse pill (${go.bg}), not red`);
       check(go.bg !== BRAND.dark, `${where}: "See the session" is not red`);
 
       // -- the week strip ---------------------------------------------------------------------

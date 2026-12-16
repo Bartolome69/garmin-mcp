@@ -1,24 +1,27 @@
 import { Children, type ReactNode } from 'react';
-import { Platform, Text as RNText, type TextProps } from 'react-native';
+import { Platform, StyleSheet, Text as RNText, type TextProps, type TextStyle } from 'react-native';
 
 import { milesText } from '../domain/units';
 import { useUnits } from './useUnits';
 
 import { tones, type ToneName } from '../theme/calm';
-import { MAX_FONT_SCALE, SEMIBOLD, TABULAR, typeStyle, type TypeVariant } from '../theme/typography';
+import { familyOf, MAX_FONT_SCALE, SEMIBOLD, TABULAR, typeStyle, withFace, type TypeVariant } from '../theme/typography';
 
 type Tone = ToneName;
 
 /**
- * The one text component: one of four sizes (t28, t20, t15, t12) or the caps label, a token colour,
+ * The one text component: a size from the scale (t34, t28, t20, t15, t12) or the kicker label, in Geist (the kicker in
+ * Geist Mono; a style's weight picks the face), a token colour,
  * tabular numbers on request, the 600 weight on request (t15 row titles, buttons, links). The label is
  * muted unless a tone is given.
  */
-export function Text({ variant = 't15', tone, weight, numeric = false, own = false, style, children, ...rest }: TextProps & {
+export function Text({ variant = 't15', tone, weight, numeric = false, own = false, mono = false, style, children, ...rest }: TextProps & {
   variant?: TypeVariant;
   tone?: Tone;
   weight?: 'semibold';
   numeric?: boolean;
+  /** Geist Mono (day letters, table headers): the kicker is always mono. */
+  mono?: boolean;
   /** The runner's own words (a session's or a run's title): drawn as written, whatever unit they read. */
   own?: boolean;
 }) {
@@ -31,7 +34,7 @@ export function Text({ variant = 't15', tone, weight, numeric = false, own = fal
   return (
     <RNText
       maxFontSizeMultiplier={MAX_FONT_SCALE}
-      style={[typeStyle(variant), { color: tones[tone ?? (variant === 'label' ? 'muted' : 'text')] }, weight === 'semibold' && SEMIBOLD, numeric && TABULAR, style]}
+      style={withFace(StyleSheet.flatten([typeStyle(variant), { color: tones[tone ?? (variant === 'label' ? 'muted' : 'text')] }, weight === 'semibold' && SEMIBOLD, numeric && TABULAR, style]) as TextStyle, mono ? 'mono' : familyOf(variant))}
       {...(web as object)}
       {...rest}
     >

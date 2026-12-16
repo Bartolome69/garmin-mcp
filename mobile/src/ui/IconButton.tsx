@@ -4,7 +4,7 @@
 //   - small: the share icon (design brief: share is always a small icon button): 36 pt drawn, 18 pt glyph,
 //     hit slop to MIN_TOUCH so the target is still 44 pt (48 dp on Android).
 //   - share (Dec 7): the share icon on a card or a row. A 20 pt glyph in the whole MIN_TOUCH square, the muted colour
-//     at rest and the accent while a finger is on it: the one icon button that shows the accent, and only while pressed.
+//     at rest and the text colour while a finger is on it.
 import { Pressable, type ViewStyle } from 'react-native';
 
 import { useTheme } from '../theme/ThemeProvider';
@@ -35,10 +35,10 @@ export function IconButton({ icon, label, onPress, testID, style, variant = 'gho
       style={({ pressed }) => [{
         minWidth: side, minHeight: side, borderRadius: side / 2, alignItems: 'center', justifyContent: 'center',
         backgroundColor: pressed ? derived.pressed : 'transparent',
-      }, variant !== 'ghost' && { width: side, height: side }, variant === 'round' && { borderWidth: 1, borderColor: colors.line },
+      }, variant !== 'ghost' && { width: side, height: side }, variant === 'round' && { borderWidth: 1, borderColor: colors.button },
       disabled && { opacity: 0.4 }, style]}>
       {({ pressed }) => (variant === 'share'
-        ? <Icon name={icon} context="toolbar" size={SHARE_GLYPH} tone={pressed ? 'accent' : 'muted'} />
+        ? <Icon name={icon} context="toolbar" size={SHARE_GLYPH} tone={pressed ? 'text' : 'muted'} />
         : <Icon name={icon} context="toolbar" size={variant === 'ghost' ? undefined : 18} tone={variant === 'ghost' ? 'text2' : 'text'} />)}
     </Pressable>
   );

@@ -32,7 +32,7 @@ export function ConfirmDialog({ spec, onClose }: { spec: DialogSpec; onClose: ()
   return (
     <View testID="confirm-dialog" accessibilityViewIsModal style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
       backgroundColor: colors.bg, justifyContent: 'center', paddingHorizontal: layout.screenMargin }}>
-      <View accessibilityRole="alert" style={{ backgroundColor: colors.surface, borderRadius: layout.cardRadius, padding: 16, gap: 12 }}>
+      <View accessibilityRole="alert" style={{ backgroundColor: colors.surface, borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, padding: layout.cardPadding, gap: 12 }}>
         <Text variant="t20" accessibilityRole="header">{spec.title}</Text>
         <Text variant="t15" tone="text2">{spec.message}</Text>
         <View style={{ gap: 8 }}>

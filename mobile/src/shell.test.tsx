@@ -102,10 +102,10 @@ describe('the tab bar is drawn to the design brief', () => {
   // The native bar can't be measured here, so the layout's own settings are read: 12 pt labels, the selected tab in the text colour
   // and the others muted, the Android pill and ripple in `line`, a 24 pt outline icon, five tabs.
   const layout = fs.readFileSync(path.join(__dirname, 'app', '(tabs)', '_layout.tsx'), 'utf8');
-  it('sets 12 pt labels, text when selected and muted otherwise, and the pill in line', () => {
+  it('sets 12 pt labels, text when selected and muted otherwise, and the pill in the button grey', () => {
     expect(layout).toMatch(/fontSize: 12/);
     expect(layout).toMatch(/default: \{ color: colors\.muted[^}]*\}, selected: \{ color: colors\.text/);
-    expect(layout).toMatch(/indicatorColor=\{colors\.line\}/);
+    expect(layout).toMatch(/indicatorColor=\{colors\.button\}/);
     expect(layout).toMatch(/rippleColor=\{colors\.line\}/);
     expect(layout).toMatch(/backgroundColor=\{colors\.bg\}/);
     expect(layout).not.toMatch(/iosSelected|selected: icon/);

@@ -69,7 +69,7 @@ function OutcomeRow({ s }: { s: PlanSession }) {
   if (!o) return null;
   const words = [o.word, o.detail].filter(Boolean).join(' · ');
   if (o.off) {
-    return <Status testID={`outcome-${s.id}`} tone="warn" mark={o.word === 'Over' ? 'up' : o.word === 'Short' ? 'down' : 'bang'} word={words} />;
+    return <Status testID={`outcome-${s.id}`} tone={o.word === 'Over' ? 'over' : 'warn'} mark={o.word === 'Over' ? 'up' : o.word === 'Short' ? 'down' : 'bang'} word={words} />;
   }
   return (
     <View testID={`outcome-${s.id}`} accessible accessibilityRole="text" accessibilityLabel={words}>

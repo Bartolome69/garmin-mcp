@@ -3,7 +3,7 @@
 // the selected one in the text colour and the others muted, a pill indicator on Android in `line`. Drives the web
 // build (the Android layout: Material 3 navigation bar) at 360 and 390 pt, at 100% and 200% text, dark only:
 //   - the five labels, in that order, none cut or overlapping;
-//   - the selected one in the text colour (244, 243, 238) and the others in muted (154, 152, 146);
+//   - the selected one in the text colour (244, 243, 238) and the others in muted (166, 165, 159);
 //   - opening Progress selects it, and it draws the race estimate and the weekly volume (sample data);
 //   - nothing scrolls sideways and the page throws no errors.
 //
@@ -24,7 +24,7 @@ const SHOTS = process.argv[3];
 const H = 800;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.json': 'application/json' };
 const LABELS = ['Today', 'Plan', 'Progress', 'Coach', 'You'];
-const TEXT = 'rgb(244, 243, 238)', MUTED = 'rgb(154, 152, 146)';
+const TEXT = 'rgb(244, 243, 238)', MUTED = 'rgb(166, 165, 159)';
 
 function serve() {
   return new Promise((ok) => {

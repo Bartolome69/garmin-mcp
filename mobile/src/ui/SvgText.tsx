@@ -1,7 +1,6 @@
-// Chart labels (milestone 14): the system sans, like every other word outside Coach messages.
-// react-native-svg draws native text in the platform font (SF Pro, Roboto), but on the web an
-// SVG <text> with no family falls back to the browser's serif. One wrapper names the sans stack
-// for the web, and nothing for native, so no chart label is ever a serif.
+// Chart labels: Geist Mono (the design system's chart axes), loaded with the app's fonts (theme/typography.ts). If the
+// face is missing, react-native-svg falls back to the platform font, and the web to the sans stack after it, so no
+// chart label is ever a serif.
 import { Platform } from 'react-native';
 import { Children } from 'react';
 import { Text as RNSvgText, type TextProps } from 'react-native-svg';
@@ -12,8 +11,8 @@ import { useUnits } from './useUnits';
 /** The system sans stack react-native-web uses for Text; native uses the platform default. */
 export const SANS_STACK = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
-export function chartFontFamily(os: string = Platform.OS): string | undefined {
-  return os === 'web' ? SANS_STACK : undefined;
+export function chartFontFamily(os: string = Platform.OS): string {
+  return os === 'web' ? `GeistMono-Regular, ${SANS_STACK}` : 'GeistMono-Regular';
 }
 
 export function SvgText({ children, ...props }: TextProps) {

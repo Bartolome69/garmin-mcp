@@ -112,7 +112,7 @@ function Key({ shape, word }: { shape: 'done' | 'planned' | 'now' | 'avg' | 'up'
   const box = { width: 10, height: 10, borderRadius: 2 };
   const mark = shape === 'done' ? <View style={[box, { backgroundColor: colors.text }]} />
     : shape === 'planned' ? <View style={[box, { borderWidth: 1.5, borderColor: colors.muted }]} />
-      : shape === 'now' ? <View style={[box, { backgroundColor: colors.accent }]} />
+      : shape === 'now' ? <View style={[box, { backgroundColor: colors.redText }]} />
         : shape === 'up' ? <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: colors.warn, alignItems: 'center', justifyContent: 'center' }}><Text variant="t12" tone="bg" style={{ lineHeight: 14, fontWeight: '700' }}>↑</Text></View>
           : shape === 'target' ? <View style={{ width: 14, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: colors.muted }} />
             : <View style={{ width: 14, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: colors.text }} />;

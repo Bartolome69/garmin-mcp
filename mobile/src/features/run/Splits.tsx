@@ -37,7 +37,7 @@ function SplitLine({ r, hasHr, first }: { r: SplitRow; hasHr: boolean; first: bo
           <Text variant="t15" tone={rep ? 'text' : 'muted'} weight={rep ? 'semibold' : undefined} numeric>{r.km}</Text>
           {r.sub ? <Text variant="t12" tone="muted" numeric>{r.sub}</Text> : null}
         </View>
-        {rep && r.onTarget != null ? <Mark mark={r.onTarget ? 'check' : 'up'} tone={tone} /> : null}
+        {rep && r.onTarget != null ? <Mark mark={r.onTarget ? 'check' : 'bang'} tone={tone} label={r.onTarget ? 'in target' : 'short of target'} /> : null}
       </View>
       <Text variant="t15" weight="semibold" numeric style={{ width: SPLIT_COL.pace, textAlign: 'right' }}>{shown(r.pace)}</Text>
       {hasHr ? <Text variant="t15" tone="text2" numeric style={{ width: SPLIT_COL.hr, textAlign: 'right' }}>{bpm(r.hr ?? undefined)}</Text> : null}

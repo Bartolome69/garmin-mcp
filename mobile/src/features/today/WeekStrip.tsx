@@ -76,7 +76,7 @@ function Marker({ marker, colour }: { marker: ReturnType<typeof markerOf>; colou
 function Day({ d, today, next, onRun, onPlanned, perRow }: {
   d: WeekDay; today: string; next: string | null; onRun?: (id: string) => void; onPlanned?: (date: string) => void; perRow: number;
 }) {
-  const { colors, derived } = useTheme();
+  const { derived } = useTheme();
   const token = TYPE_TOKEN[d.type];
   const marker = markerOf(d, next);
   const rest = marker === 'rest';
@@ -97,11 +97,10 @@ function Day({ d, today, next, onRun, onPlanned, perRow }: {
   });
   const inside = (
     <>
-      <Text variant="t12" tone="muted" maxFontSizeMultiplier={1.5}>{d.letter}</Text>
-      {/* Today: the date underlined 2 pt in the accent (design brief), never red and never a fill. */}
-      <View testID={d.today ? 'today-date' : undefined}
-        style={d.today ? { borderBottomWidth: 2, borderBottomColor: colors.accent, paddingBottom: 0 } : { paddingBottom: 2 }}>
-        <Text variant="t15" tone="text" numeric maxFontSizeMultiplier={1.5}
+      <Text variant="t12" tone="muted" mono maxFontSizeMultiplier={1.5}>{d.letter}</Text>
+      {/* Today: the date in red-text (design system), never a fill. */}
+      <View testID={d.today ? 'today-date' : undefined} style={{ paddingBottom: 2 }}>
+        <Text variant="t15" tone={d.today ? 'redText' : 'text'} numeric maxFontSizeMultiplier={1.5}
           style={{ fontWeight: '600', textAlign: 'center' }}>{String(d.day)}</Text>
       </View>
       <Marker marker={marker} colour={tones[token]} />

@@ -28,6 +28,7 @@ import {
   type Experience, type Goal, type Landing, type PaceResult, type Reveal, type Weekly,
 } from './model';
 import { layout, tones } from '../../theme/calm';
+import { BODY_FONT } from '../../theme/typography';
 
 function Step({ kicker, title, sub, children, footer, testID }: { kicker?: string; title: string; sub?: string; children: ReactNode; footer?: ReactNode; testID: string }) {
   const { colors } = useTheme();
@@ -58,13 +59,13 @@ function Chip({ label, on, onPress, testID }: { label: string; on: boolean; onPr
 }
 
 function Field({ label, value, onChange, placeholder, testID, hint }: { label: string; value: string; onChange: (t: string) => void; placeholder: string; testID: string; hint?: string }) {
-  const { colors, derived } = useTheme();
+  const { colors } = useTheme();
   return (
     <View style={{ gap: 4 }}>
       <Text variant="t12" tone="muted">{label}</Text>
       <TextInput testID={testID} accessibilityLabel={label} accessibilityHint={hint} value={value} onChangeText={onChange} placeholder={placeholder}
         placeholderTextColor={colors.muted} autoCorrect={false}
-        style={{ minHeight: 48, paddingHorizontal: 16, borderRadius: layout.controlRadius, backgroundColor: derived.band, color: colors.text, fontSize: 15 }} />
+        style={{ minHeight: 48, paddingHorizontal: 16, borderRadius: layout.nestedRadius, backgroundColor: colors.sunken, color: colors.text, fontSize: 15, fontFamily: BODY_FONT }} />
     </View>
   );
 }
@@ -166,8 +167,8 @@ export function GoalStep({ initial, today, brand, onContinue }: { initial: Goal 
   const choice = (k: 'race' | 'fit', title: string, sub: string) => (
     <Pressable testID={`goal-${k}`} accessibilityRole="radio" accessibilityState={{ selected: kind === k }} accessibilityLabel={`${title}. ${sub}`}
       onPress={() => setKind(k)}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: MIN_TOUCH, borderRadius: layout.cardRadius, backgroundColor: colors.surface,
-        borderWidth: 2, borderColor: kind === k ? colors.text : 'transparent' }}>
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: layout.cardPadding, minHeight: MIN_TOUCH, borderRadius: layout.cardRadius, backgroundColor: colors.surface,
+        borderWidth: 2, borderColor: kind === k ? colors.text : colors.line }}>
       <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: kind === k ? colors.text : colors.muted, backgroundColor: kind === k ? colors.text : 'transparent' }} />
       <View style={{ flex: 1 }}>
         <Text variant="t15" weight="semibold">{title}</Text>
@@ -284,7 +285,7 @@ export function ResultStep({ result, device, brand, onAdjust, onRight }: { resul
           <Button label="Looks right" kind="primary" brand={brand} full onPress={onRight} />
         </View>
       )}>
-      <View style={{ borderRadius: layout.cardRadius, backgroundColor: colors.surface, paddingHorizontal: 2 }}>
+      <View style={{ borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 2 }}>
         {/* Each row is stacked: the label, the value, then where it came from on a line of its own
             that wraps ("from your half marathon"). Sharing a line with the value cut it short. */}
         {result.rows.map((r, i) => (

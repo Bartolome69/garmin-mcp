@@ -97,7 +97,7 @@ export function SessionCard({ session, today, brand = true, stack = false, promi
       <WorkoutBar segments={structureSegments(session.structure, session.type)} label={session.legend.join(', ')}
         caption={hasKm ? `${kmText(session.km!)} ${unitName()}` : undefined} />
       <View style={{ gap: 8 }}>
-        <Button label="See the session" kind="primary" brand={brand} onPress={onOpen} />
+        <Button label="See the session" kind="inverse" brand={brand} onPress={onOpen} />
         {onOptions || onMove ? (
           <View style={{ flexDirection: stack ? 'column' : 'row', gap: 8 }}>
             {onOptions ? (

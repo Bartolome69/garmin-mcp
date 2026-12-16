@@ -129,7 +129,8 @@ describe('the race in red', () => {
     expect(style(screen.getByTestId('workout-bar-0', { includeHiddenElements: true })).backgroundColor).toBe(tones.easy);
     expect(style(screen.getByTestId('workout-bar-1', { includeHiddenElements: true })).backgroundColor).toBe(raceSegment);
     expect(style(screen.getByTestId('workout-bar-2', { includeHiddenElements: true })).backgroundColor).toBe(tones.easy);
-    expect(raceSegment).not.toBe(tones.race);
+    // The design system: the race's segment and its tag are the same red (red-text).
+    expect(raceSegment).toBe(tones.race);
   });
 
   it("draws a race that is one steady run (the server's single easy part) red, not green", () => {

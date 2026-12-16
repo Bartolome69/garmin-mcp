@@ -11,6 +11,7 @@ import { Icon, type IconName } from '../../ui/Icon';
 import { Text } from '../../ui/Text';
 import { REPLY_REASONS, type ReplyReason } from './api';
 import type { ContextTag } from './model';
+import { BODY_FONT } from '../../theme/typography';
 
 function Row({ icon, title, sub, onPress, testID, first }: {
   icon: IconName; title: string; sub: string; onPress: () => void; testID: string; first: boolean;
@@ -123,7 +124,7 @@ export function WhySheet({ onSend, onSkip }: { onSend: (reason: ReplyReason | nu
       </View>
       <TextInput testID="why-note" accessibilityLabel="Anything else about this reply? Optional" value={note} onChangeText={setNote}
         multiline maxLength={WHY_NOTE_MAX} placeholder="Anything else? Optional" placeholderTextColor={colors.muted}
-        style={{ color: colors.text, fontSize: 15, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: MIN_TOUCH + 4, maxHeight: 120,
+        style={{ color: colors.text, fontSize: 15, fontFamily: BODY_FONT, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: MIN_TOUCH + 4, maxHeight: 120,
           borderRadius: 16, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line }} />
       <Button label="Send" kind="primary" testID="why-send" disabled={!ready} onPress={() => onSend(chosen, note.trim())} />
       <Button label="Skip" testID="why-skip" onPress={onSkip} />

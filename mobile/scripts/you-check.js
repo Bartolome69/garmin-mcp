@@ -20,7 +20,7 @@ const { pinDay } = require('./pin-day');
 const ROOT = path.resolve(process.argv[2] || 'dist');
 const SHOTS = process.argv[3];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.json': 'application/json' };
-const ACCENT = 'rgb(255, 138, 61)';
+const ACCENT = 'rgb(221, 44, 37)';
 
 function serve() {
   return new Promise((ok) => {

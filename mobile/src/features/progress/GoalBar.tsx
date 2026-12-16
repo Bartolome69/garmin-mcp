@@ -38,7 +38,7 @@ export function GoalBar({ e }: { e: EstimateVM }) {
             <Rect x={x(low)} y={TRACK_Y} width={x(high) - x(low)} height={TRACK_H} rx={TRACK_H / 2} fill={derived.zones[1]} />
             {goal != null ? (
               <>
-                <Line x1={x(goal)} x2={nowX} y1={mid} y2={mid} stroke={colors.accent} strokeWidth={2} strokeDasharray="3 3" />
+                <Line x1={x(goal)} x2={nowX} y1={mid} y2={mid} stroke={colors.redText} strokeWidth={2} strokeDasharray="3 3" />
                 <Line x1={x(goal)} x2={x(goal)} y1={TRACK_Y - 10} y2={TRACK_Y + TRACK_H + 6} stroke={colors.text} strokeWidth={2} />
                 <SvgText x={x(goal)} y={TRACK_Y - 14} fill={colors.text} fontSize={12} fontWeight="600" textAnchor={anchor(x(goal))}
                   fontFeatureSettings="tnum">{`Goal ${finishTime(goal)}`}</SvgText>

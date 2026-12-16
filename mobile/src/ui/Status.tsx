@@ -8,7 +8,7 @@ import { tones, type ToneName } from '../theme/calm';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
-export type StatusTone = 'good' | 'warn';
+export type StatusTone = 'good' | 'warn' | 'over';
 export type MarkName = 'check' | 'up' | 'down' | 'bang';
 
 const GLYPH: Record<MarkName, IconName> = { check: 'check', up: 'arrowUp', down: 'arrowDown', bang: 'bang' };

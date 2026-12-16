@@ -44,11 +44,10 @@ const nodes = (n: unknown): Node[] => {
 };
 
 describe('Card', () => {
-  it('plain: surface, radius 16, padding 16, 12 inside, no border and no shadow', async () => {
+  it('plain: surface, a 1 px line border, radius 12, padding 14, 12 inside, no shadow', async () => {
     await draw(<Card testID="c"><Text>Words</Text></Card>);
     const s = flat(screen.getByTestId('c'));
-    expect(s).toMatchObject({ backgroundColor: colors.surface, borderRadius: 16, padding: 16, gap: 12 });
-    expect(s.borderWidth).toBeUndefined();
+    expect(s).toMatchObject({ backgroundColor: colors.surface, borderRadius: 12, padding: 14, gap: 12, borderWidth: 1, borderColor: colors.line });
     expect(s.shadowOpacity).toBeUndefined();
     expect(s.elevation).toBeUndefined();
   });
@@ -59,7 +58,7 @@ describe('Card', () => {
     const row = screen.getByTestId('r');
     expect(row.props.accessibilityRole).toBe('button');
     expect(row.props.accessibilityLabel).toBe('Done today. Opens the run');
-    expect(flat(row)).toMatchObject({ backgroundColor: colors.surface, borderRadius: 16, minHeight: MIN_TOUCH, flexDirection: 'row' });
+    expect(flat(row)).toMatchObject({ backgroundColor: colors.surface, borderRadius: 12, minHeight: MIN_TOUCH, flexDirection: 'row' });
     expect(smallTargets(toJSON())).toEqual([]);
     await fireEvent.press(row);
     expect(onPress).toHaveBeenCalledTimes(1);
@@ -99,7 +98,7 @@ describe('SectionLabel', () => {
     await draw(<SectionLabel testID="l" right={<TextLink label="See all 3" size={12} onPress={jest.fn()} />}>Records</SectionLabel>);
     const l = screen.getByTestId('l');
     expect(l.props.accessibilityRole).toBe('header');
-    expect(flat(l)).toMatchObject({ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1, color: colors.muted });
+    expect(flat(l)).toMatchObject({ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.72, color: colors.muted, fontFamily: 'GeistMono-Regular' });
     expect(screen.getByLabelText('See all 3')).toBeTruthy();
   });
 });
@@ -116,7 +115,7 @@ describe('Status and Mark', () => {
     const s = screen.getByTestId('s');
     expect(s.props.accessible).toBe(true);
     expect(s.props.accessibilityLabel).toBe(word);
-    expect(flat(within(s).getByText(word))).toMatchObject({ color: colors[tone], fontWeight: '600', fontSize: 12 });
+    expect(flat(within(s).getByText(word))).toMatchObject({ color: colors[tone], fontFamily: 'Geist-SemiBold', fontSize: 12 });
     if (!mark) expect(flat(screen.getByTestId('s-dot'))).toMatchObject({ width: 8, height: 8, backgroundColor: colors[tone] });
   });
 
@@ -133,7 +132,7 @@ describe('TypeTag', () => {
     await draw(<TypeTag type={type} />);
     const tag = screen.getByTestId(`type-${type}`);
     expect(tag.props.accessibilityLabel).toBe(TYPE_WORDS[type]);
-    expect(flat(within(tag).getByText(TYPE_WORDS[type]))).toMatchObject({ fontSize: 15, fontWeight: '600' });
+    expect(flat(within(tag).getByText(TYPE_WORDS[type]))).toMatchObject({ fontSize: 15, fontFamily: 'Geist-SemiBold' });
   });
 
   it('uses the owner\'s session colours: Quality covers tempo and intervals; Race is white with a 16 pt flag', async () => {
@@ -158,10 +157,10 @@ describe('WorkoutBar', () => {
       .toEqual([{ type: 'easy', share: 3 / 8 }, { type: 'tempo', share: 3 / 8 }, { type: 'easy', share: 2 / 8 }]);
     expect(barShares([])).toEqual([]);
     expect(structureSegments([{ part: 'wu', weight: 2 }, { part: 'work', weight: 4 }, { part: 'rec', weight: 1 }, { part: 'cd', weight: 2 }], 'intervals'))
-      .toEqual([{ type: 'easy', km: 2 }, { type: 'intervals', km: 4 }, { type: 'easy', km: 1 }, { type: 'easy', km: 2 }]);
+      .toEqual([{ type: 'easy', km: 2 }, { type: 'intervals', km: 4 }, { type: 'easy', km: 1, rec: true }, { type: 'easy', km: 2 }]);
   });
 
-  it('8 pt rounded segments in the type colours, 3 apart, one image with its label, a caption under it', async () => {
+  it('an effort profile: segments in the type colours, 3 apart, bottom-aligned, as tall as their effort; one image with its label, a caption under it', async () => {
     await draw(<WorkoutBar segments={[{ type: 'easy', km: 2 }, { type: 'race', km: 10 }, { type: 'easy', km: 1 }]} caption="13 km" label="Warm-up 2 km, race 10 km, cool-down 1 km" />);
     const bar = screen.getByTestId('workout-bar');
     expect(bar.props).toMatchObject({ accessible: true, accessibilityRole: 'image', accessibilityLabel: 'Warm-up 2 km, race 10 km, cool-down 1 km' });
@@ -169,7 +168,9 @@ describe('WorkoutBar', () => {
     // A race's own segment is red (theme raceSegment, the owner's call on 4 Dec 2026); warm-up and cool-down stay easy.
     expect(segs.map((s) => s.backgroundColor)).toEqual([sessionType.easy, raceSegment, sessionType.easy]);
     expect(segs.map((s) => s.flexGrow)).toEqual([2 / 13, 10 / 13, 1 / 13]);
-    expect(segs.every((s) => s.borderRadius === 4)).toBe(true);
+    expect(segs.every((s) => s.borderRadius === 2)).toBe(true);
+    // 12 pt bar: easy half height, a race 0.9.
+    expect(segs.map((s) => s.height)).toEqual([6, 11, 6]);
     expect(screen.getByText('13 km')).toBeTruthy();
   });
 
@@ -200,7 +201,7 @@ describe('Week strip', () => {
     const tue = within(screen.getByTestId('day-2027-01-19'));
     const disc = flat(tue.getByTestId('marker-done').children[0] as any);
     expect(disc).toMatchObject({ width: 22, height: 22, borderRadius: 11, backgroundColor: sessionType.quality });
-    expect(flat(tue.getByText('Qual.'))).toMatchObject({ color: sessionType.quality, fontWeight: '600' });
+    expect(flat(tue.getByText('Qual.'))).toMatchObject({ color: sessionType.quality, fontFamily: 'Geist-SemiBold' });
     const ring = within(screen.getByTestId('day-2027-01-21')).getByTestId('marker-next').children[0] as any;
     expect(flat(ring)).toMatchObject({ borderWidth: 2, borderColor: colors.text });
     const dot = within(screen.getByTestId('day-2027-01-23')).getByTestId('marker-planned').children[0] as any;
@@ -209,11 +210,13 @@ describe('Week strip', () => {
     expect(flat(dash)).toMatchObject({ width: 14, height: 3, backgroundColor: colors.muted });
   });
 
-  it("today's date is underlined 2 pt in the accent, never red and never a fill; it is said as today", async () => {
+  it("today's date is in red-text, never a fill or an underline; it is said as today", async () => {
     await draw(<WeekDays days={week} today={CATALOGUE_TODAY} />);
-    const u = flat(within(screen.getByTestId('day-2027-01-20')).getByTestId('today-date'));
-    expect(u).toMatchObject({ borderBottomWidth: 2, borderBottomColor: colors.accent });
+    const day = within(screen.getByTestId('day-2027-01-20'));
+    const u = flat(day.getByTestId('today-date'));
+    expect(u.borderBottomWidth).toBeUndefined();
     expect(u.backgroundColor).toBeUndefined();
+    expect(flat(day.getByText('20')).color).toBe(colors.redText);
     expect(screen.getByTestId('day-2027-01-20').props.accessibilityLabel).toMatch(/, today$/);
   });
 
@@ -237,7 +240,7 @@ describe('Buttons', () => {
     const { toJSON } = await draw(<TextLink label="See next week" onPress={onPress} />);
     const link = screen.getByTestId('link-See next week');
     expect(link.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: 'See next week' });
-    expect(flat(within(link).getByText('See next week'))).toMatchObject({ fontSize: 15, fontWeight: '600', color: colors.text });
+    expect(flat(within(link).getByText('See next week'))).toMatchObject({ fontSize: 15, fontFamily: 'Geist-SemiBold', color: colors.text });
     expect(smallTargets(toJSON())).toEqual([]);
     await fireEvent.press(link);
     expect(onPress).toHaveBeenCalled();
@@ -246,7 +249,7 @@ describe('Buttons', () => {
   it('round icon button: 44 circle with a 1 px line border, named, disabled at an end', async () => {
     const { toJSON } = await draw(<View><IconButton variant="round" icon="chevronLeft" label="Previous week" onPress={jest.fn()} testID="p" disabled /><IconButton variant="round" icon="chevronRight" label="Next week" onPress={jest.fn()} testID="n" /></View>);
     const n = flat(screen.getByTestId('n'));
-    expect(n).toMatchObject({ width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: MIN_TOUCH / 2, borderWidth: 1, borderColor: colors.line });
+    expect(n).toMatchObject({ width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: MIN_TOUCH / 2, borderWidth: 1, borderColor: colors.button });
     expect(screen.getByTestId('p').props.accessibilityState).toEqual({ disabled: true });
     expect(smallTargets(toJSON())).toEqual([]);
     expect(unnamed(a11yElements(toJSON()))).toEqual([]);
@@ -269,7 +272,7 @@ describe('Segmented', () => {
   it('a tablist of tabs, the selected one filled in the text colour with its word in bg, the others muted', async () => {
     await draw(<Segmented testID="seg" options={OPTIONS} value="week" onChange={jest.fn()} />);
     expect(screen.getByTestId('seg').props.accessibilityRole).toBe('tablist');
-    expect(flat(screen.getByTestId('seg'))).toMatchObject({ backgroundColor: colors.surface, borderRadius: layout.pillRadius, padding: 4 });
+    expect(flat(screen.getByTestId('seg'))).toMatchObject({ backgroundColor: colors.sunken, borderRadius: layout.pillRadius, padding: 4 });
     const on = screen.getByRole('tab', { selected: true });
     expect(on).toBe(screen.getByTestId('segment-week'));
     expect(flat(on).backgroundColor).toBe(colors.text);
@@ -277,10 +280,10 @@ describe('Segmented', () => {
     expect(flat(within(screen.getByTestId('segment-block')).getByText('Block')).color).toBe(colors.muted);
   });
 
-  it('inside a card the track is bg; a press on another segment changes it, the selected one does nothing', async () => {
+  it('inside a card the track is sunken too; a press on another segment changes it, the selected one does nothing', async () => {
     const onChange = jest.fn();
     await draw(<Segmented testID="seg" tone="bg" options={OPTIONS} value="week" onChange={onChange} />);
-    expect(flat(screen.getByTestId('seg')).backgroundColor).toBe(colors.bg);
+    expect(flat(screen.getByTestId('seg')).backgroundColor).toBe(colors.sunken);
     await fireEvent.press(screen.getByTestId('segment-week'));
     expect(onChange).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('segment-block'));
@@ -323,7 +326,7 @@ describe('Chart primitives', () => {
     spy.mockRestore();
   });
 
-  it('gridlines in line, axis text 12 muted, data in text, the now dot and the so-far bar in the accent, planned as a muted outline', async () => {
+  it('gridlines in line, axis text 12 muted, data in text, the now dot and the so-far bar in red-text, planned as a muted outline', async () => {
     const { toJSON } = await draw(
       <ChartFrame label="A chart" height={100} width={200}>
         {() => (<>
@@ -342,13 +345,13 @@ describe('Chart primitives', () => {
     const pay = (v: any) => v?.payload ?? v;
     const rects = all.filter((n) => n.type === 'RNSVGRect').map((n) => n.props);
     // done, planned, now, band
-    expect(rects.map((r) => pay(r.fill))).toEqual([processColor(colors.text), null, processColor(colors.accent), processColor(derived.band)]);
+    expect(rects.map((r) => pay(r.fill))).toEqual([processColor(colors.text), null, processColor(colors.redText), processColor(derived.band)]);
     expect(pay(rects[1].stroke)).toBe(processColor(colors.muted));
     expect(rects[1].strokeWidth).toBe(1.5);
     const line = all.find((n) => n.type === 'RNSVGLine')!.props;
     expect(pay(line.stroke)).toBe(processColor(colors.line));
     const circles = all.filter((n) => n.type === 'RNSVGCircle').map((n) => n.props);
-    expect(pay(circles[0].fill)).toBe(processColor(colors.accent));
+    expect(pay(circles[0].fill)).toBe(processColor(colors.redText));
     expect(pay(circles[1].stroke)).toBe(processColor(colors.text));
     const axis = all.find((n) => n.type === 'RNSVGText')!.props;
     expect(pay(axis.fill)).toBe(processColor(colors.muted));

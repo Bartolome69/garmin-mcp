@@ -1,6 +1,6 @@
-// "Planned and run" as a table (design brief), under the chart in the same card: a mark column (a
-// green check for a rep in its target, an amber arrow up for a slow one, down for a quick one, "!" for
-// a heart rate over its range; nothing for a step that is not a rep), the step's name with its
+// "Planned and run" as a table, under the chart in the same card: a mark column, the same marks as over the
+// chart's bars (a green check for a rep in its target, an amber "!" for a step short of it, each named
+// "Rep 4, short of target"; nothing for a step that is not a rep), the step's name with its
 // distance under it, its target, the pace (bold, amber when the pace missed) and the heart rate
 // (amber when it ran over). Never red, and never colour alone: the mark and the row's spoken words
 // say it (how far off, from the server's miss_text). Recoveries and laps the plan never asked for are
@@ -27,15 +27,18 @@ export function rowWords(r: Row, paceUnit: string | undefined, hasHr: boolean): 
   const notRun = r.note === NOT_RUN && !r.pace;
   return [r.label, notRun ? NOT_RUN : r.amount ?? r.note, r.target ? `target ${r.target}` : null,
     r.pace ? `pace ${r.pace} ${unit}` : null, hasHr && r.hr ? `${r.hr} bpm` : null,
-    r.soft ? `off target${r.miss_text ? `: ${r.miss_text}` : ''}` : null].filter(Boolean).join(', ');
+    r.soft ? `short of target${r.miss_text ? `: ${r.miss_text}` : ''}` : null].filter(Boolean).join(', ');
 }
 
-/** The row's mark: a miss for any step that missed, a check for a rep run inside its target, else none. */
+/** The row's mark, the same as over the chart's bars: "!" (amber) for any step short of its target, a check (green) for a rep run inside it, else none. */
 export function rowMark(r: Row): MarkName | null {
   if (r.compact || !r.pace) return null;
-  if (r.soft) return r.miss === 'quick' ? 'down' : r.miss === 'high' ? 'bang' : 'up';
+  if (r.soft) return 'bang';
   return IS_REP.has(r.kind) && r.target ? 'check' : null;
 }
+
+/** What a row's mark says on its own: "Rep 4, short of target". */
+export const markLabel = (r: Row, mark: MarkName) => `${r.label}, ${mark === 'check' ? 'in target' : 'short of target'}`;
 
 function CompactRow({ r, d, hasHr }: { r: Row; d: RunDetail; hasHr: boolean }) {
   const { colors } = useTheme();
@@ -64,7 +67,7 @@ function StepRow({ r, d, hasHr }: { r: Row; d: RunDetail; hasHr: boolean }) {
       style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line }}>
       <View style={{ flex: COL.step, flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
         <View testID={mark ? `mark-${r.label}` : undefined} style={{ width: MARK, paddingTop: 3 }}>
-          {mark ? <Mark mark={mark} tone={mark === 'check' ? 'good' : 'warn'} /> : null}
+          {mark ? <Mark mark={mark} tone={mark === 'check' ? 'good' : 'warn'} label={markLabel(r, mark)} /> : null}
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text variant="t15" weight={rep ? 'semibold' : undefined} tone={notRun ? 'muted' : 'text'}>{r.label}</Text>
@@ -78,15 +81,12 @@ function StepRow({ r, d, hasHr }: { r: Row; d: RunDetail; hasHr: boolean }) {
   );
 }
 
-/** The key under the table: the check, and the misses this run has (the slow arrow when it has none). */
+/** The key under the table: "✓ in target · ! short of target", whenever the table has a mark. */
 export function legendMarks(rows: Row[]): MarkName[] {
-  const marks = new Set(rows.map(rowMark).filter((m): m is MarkName => m != null));
-  if (!marks.has('check') && !marks.size) return [];
-  const misses = (['up', 'down', 'bang'] as const).filter((m) => marks.has(m));
-  return ['check', ...(misses.length ? misses : ['up' as const])];
+  return rows.some((r) => rowMark(r) != null) ? ['check', 'bang'] : [];
 }
 
-const LEGEND_WORDS: Record<MarkName, string> = { check: 'in target', up: 'off target', down: MARK_WORDS.down, bang: MARK_WORDS.bang };
+const LEGEND_WORDS: Record<MarkName, string> = { check: 'in target', up: MARK_WORDS.up, down: MARK_WORDS.down, bang: 'short of target' };
 
 export function StepTable({ d, rows }: { d: RunDetail; rows: Row[] }) {
   const hasHr = d.has_hr !== false;

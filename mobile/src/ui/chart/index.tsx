@@ -63,7 +63,7 @@ export function Gridlines({ ys, x0 = 0, x1, dashed = false }: { ys: number[]; x0
 
 /** Axis text: 12, weight 500, muted, the system sans (SvgText), tabular figures. */
 export function AxisText({ x, y, children, anchor = 'middle', tone = 'muted' }: {
-  x: number; y: number; children: string; anchor?: 'start' | 'middle' | 'end'; tone?: 'muted' | 'text' | 'text2';
+  x: number; y: number; children: string; anchor?: 'start' | 'middle' | 'end'; tone?: 'muted' | 'text' | 'text2' | 'warn';
 }) {
   const { colors } = useTheme();
   return (
@@ -76,7 +76,7 @@ export function AxisText({ x, y, children, anchor = 'middle', tone = 'muted' }: 
 export function Dot({ x, y, r = 4, kind = 'done' }: { x: number; y: number; r?: number; kind?: 'done' | 'hollow' | 'now' }) {
   const { colors } = useTheme();
   if (kind === 'hollow') return <Circle cx={x} cy={y} r={r} fill={colors.surface} stroke={colors.text} strokeWidth={1.5} />;
-  return <Circle cx={x} cy={y} r={r} fill={kind === 'now' ? colors.accent : colors.text} />;
+  return <Circle cx={x} cy={y} r={r} fill={kind === 'now' ? colors.redText : colors.text} />;
 }
 
 /**
@@ -95,7 +95,7 @@ export function Bar({ x, y, width, height, kind = 'done', radius = 2, testID }: 
     return <Rect testID={testID} x={x + s / 2} y={y + s / 2} width={Math.max(0, width - s)} height={Math.max(0, h - s)} rx={radius}
       fill="none" stroke={colors.muted} strokeWidth={s} />;
   }
-  const fill = kind === 'now' ? colors.accent : kind === 'band' ? derived.band : colors.text;
+  const fill = kind === 'now' ? colors.redText : kind === 'band' ? derived.band : colors.text;
   return <Rect testID={testID} x={x} y={y} width={Math.max(0, width)} height={h} rx={kind === 'band' ? 0 : radius} fill={fill} />;
 }
 
