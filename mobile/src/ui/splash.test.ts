@@ -60,6 +60,8 @@ describe('native splash config', () => {
   it('ships the 1024 px square wordmark and no old splash image', () => {
     const png = fs.readFileSync(path.join(ROOT, IMAGE));
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1024, 1024]);
+    // Tagged sRGB: untagged, the iOS launch screen drew the red as a brighter #F1000D, then it jumped to #DD2C25.
+    expect(png.includes(Buffer.from('iCCP'))).toBe(true);
     expect(fs.existsSync(path.join(ROOT, 'assets', 'splash-icon.png'))).toBe(false);
     expect(fs.existsSync(path.join(ROOT, 'assets', 'splash-wordmark.png'))).toBe(false);
   });
