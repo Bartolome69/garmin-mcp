@@ -4788,6 +4788,7 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     from .plan import distance_incomplete
 
     goal, seconds, metres = None, {}, {}
+    planned_end: date_cls | None = None
     open_ids: set[Any] = set()
     shapes: dict[Any, list[dict[str, Any]]] = {}
     efforts: dict[Any, str | None] = {}
@@ -4837,6 +4838,7 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
                     phase_maps[plan_code] = (found_map, found_start)
         if goal_code and f"Plan {goal_code}:" in (text or ""):
             goal = goal or training_plan.goal_from_description(text, goal_code)
+            planned_end = planned_end or training_plan.plan_end_from_description(text, goal_code)
             if not meta:
                 meta = drop_empty({
                     **training_plan.block_from_description(text),
@@ -4865,6 +4867,17 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         if found:
             phases[wid] = found
 
+    # Dec 16: a block cut short by the one after it (the app's "Change plan" replaces a plan from
+    # next Monday and leaves this week as it was) still carried its own race, phases and name in
+    # the workouts it has left, so Plan went on showing the old plan to its old race, and a runner
+    # whose change had gone through read it as not saved. Past the next block's start the old
+    # block's milestones and phase line no longer hold: the season is the new block's.
+    cut_short = _cut_short(meta.get("milestones"), following, planned_end)
+    if cut_short:
+        meta = {**meta, "milestones": [m for m in meta.get("milestones") or [] if not _after_start(m, following)] or None,
+                "cut_short": following["starts"]}
+        meta = drop_empty(meta)
+
     if code is None:
         result = _mark_unread(await _with_next_steps(training_plan.summarise_calendar(
             sessions, activities, today, planned_seconds=seconds,
@@ -4879,7 +4892,8 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
                 result["upcoming_plan"] = drop_empty({**following, **following_meta})
         # The plan's own phase line, already read from its workouts above (no new read): its phases
         # by week counted from the plan's own start. The plan frame lays it on the season's weeks.
-        shown = next((c for c in (goal_code, (following or {}).get("label")) if c in phase_maps), None)
+        order = (goal_code, (following or {}).get("label"))
+        shown = next((c for c in (order[::-1] if cut_short else order) if c in phase_maps), None)
         if shown:
             found_map, found_start = phase_maps[shown]
             result["phase_map"] = {"starts": found_start.isoformat(), "phases": found_map}
@@ -4903,6 +4917,23 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     if others:
         result["other_plans"] = others
     return training_plan.card_extras(result, meta.get("milestones"), events)
+
+
+def _after_start(milestone: Mapping[str, Any], following: Mapping[str, Any] | None) -> bool:
+    """Whether a milestone falls after the next block has started."""
+    starts = str((following or {}).get("starts") or "")[:10]
+    return bool(starts) and str(milestone.get("date") or "")[:10] > starts
+
+
+def _cut_short(milestones: Any, following: Mapping[str, Any] | None, planned_end: date_cls | None = None) -> bool:
+    """The block running now was replaced part way: it was written to run, or has a milestone, past
+    the start of the block that follows it. Two running blocks never share weeks (create_plan
+    refuses), so that only happens when the rest of it was taken off for the one after."""
+    if not following:
+        return False
+    if planned_end and _after_start({"date": planned_end.isoformat()}, following):
+        return True
+    return any(isinstance(m, Mapping) and _after_start(m, following) for m in milestones or [])
 
 
 async def _after_matching(matched: dict[str, Any] | None, result: dict[str, Any],

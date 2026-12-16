@@ -246,10 +246,14 @@ def season_of(plan: Mapping[str, Any]) -> dict[str, Any] | None:
     chart and its phases run from the first block's start to the goal race.
     """
     current = plan.get("current_plan") or plan.get("upcoming_plan")
+    following = plan.get("upcoming_plan") if plan.get("current_plan") else None
+    if following and (current or {}).get("cut_short"):
+        # Replaced part way (Dec 16): what is left of it is this week only. The plan is the
+        # new block, counted from its own first week, not week 5 of the one it replaced.
+        current, following = following, None
     first = race_day((current or {}).get("starts"))
     if not first:
         return None
-    following = plan.get("upcoming_plan") if plan.get("current_plan") else None
     goal = _goal_race(plan)
     last = max(d for d in (race_day(current.get("ends")), race_day((following or {}).get("ends")),
                            race_day((goal or {}).get("date")), first) if d)

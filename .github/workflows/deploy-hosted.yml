@@ -163,6 +163,9 @@ jobs:
           # Dec 7: from week 5 of a plan the Block chart drew the first weeks empty. Run here because
           # it needs the same clock library; its athlete is the marketing screenshots' one.
           python tests/plan_block_early_weeks_test.py
+          # Dec 16: a plan changed part way through a week shows as the new plan, and a send create_plan
+          # only asked about is an error, not done.
+          python tests/plan_replace_test.py
           python tests/support_test.py
           # Dec 14: supporter payments from Stripe's webhook (signature, idempotency, cancellation).
           python tests/stripe_webhook_test.py

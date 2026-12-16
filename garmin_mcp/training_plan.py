@@ -190,6 +190,16 @@ def plan_start_from_description(text: str | None, label: str) -> date | None:
         return None
 
 
+def plan_end_from_description(text: str | None, label: str) -> date | None:
+    """The last date the plan was written to run to ("Plan HM: ..., 2026-10-20 to 2027-02-14."),
+    whatever of it is still on the calendar."""
+    found = re.search(rf"Plan {re.escape(label)}: .+?, \d{{4}}-\d{{2}}-\d{{2}} to (\d{{4}}-\d{{2}}-\d{{2}})", text or "")
+    try:
+        return date.fromisoformat(found.group(1)) if found else None
+    except ValueError:
+        return None
+
+
 def phase_by_week(prepared: Sequence[Mapping[str, Any]], first: date) -> list[dict[str, Any]]:
     """The phases sessions were given, as runs of weeks from the plan's first.
 
