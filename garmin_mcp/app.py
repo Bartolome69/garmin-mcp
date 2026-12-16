@@ -4215,8 +4215,9 @@ async def _send(who: str, args: dict[str, Any], resume: bool) -> None:
         try:
             for label in job["replace"]["labels"]:
                 gone = await server_mod.remove_plan(label, confirm=label)
-                if isinstance(gone, dict) and (gone.get("error") or gone.get("failed")):
-                    raise RuntimeError(str(gone.get("error") or gone.get("failed")))
+                if isinstance(gone, dict) and (gone.get("error") or gone.get("failed")
+                                               or gone.get("confirmation_required")):
+                    raise RuntimeError(str(gone.get("error") or gone.get("failed") or "not confirmed"))
         except Exception as exc:  # noqa: BLE001 - shown as Garmin's answer
             log.warning("plan builder: the old plan didn't come off: %s", exc)
             job.update(state="error", said=_garmin_said(str(exc)))
@@ -4241,7 +4242,13 @@ async def _send(who: str, args: dict[str, Any], resume: bool) -> None:
     finally:
         server_mod.plan_resume.reset(resume_token)
         server_mod.plan_progress.reset(progress_token)
-    if isinstance(result, dict) and result.get("error"):
+    if isinstance(result, dict) and result.get("needs_answer"):
+        # create_plan stopped to ask (another plan on those weeks, say) and wrote nothing. It has
+        # no "error" key, and was counted as built (Dec 16): the app said done and nothing changed.
+        log.warning("plan builder: create_plan asked instead of writing: %s", result.get("question"))
+        job.update(state="error", said="ANOTHER PLAN IS ON THOSE WEEKS")
+        _track_built(who, job, resume, "needs answer")
+    elif isinstance(result, dict) and result.get("error"):
         log.warning("plan builder: the plan wasn't taken: %s", result["error"])
         job.update(state="error", said=_garmin_said(str(result["error"])))
         _track_built(who, job, resume, _fail_reason(str(result["error"])))
