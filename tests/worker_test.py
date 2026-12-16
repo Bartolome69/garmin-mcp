@@ -237,6 +237,12 @@ log = Path(tmp) / "events"
     open({str(log)!r}, "a").write(f"web {{os.environ.get('DAASH_WORKER')}}\\n")
     signal.signal(signal.SIGTERM, lambda *a: (open({str(log)!r}, "a").write("web got TERM\\n"), sys.exit(0)))
     end = float(os.environ.get("WEB_ENDS_AFTER", "60"))
+    ready = os.environ.get("WEB_READY_AFTER")  # like hosted.main: WEB_READY once start-up is done
+    if ready is not None:
+        time.sleep(float(ready))
+        open({str(log)!r}, "a").write("web ready\\n")
+        open(os.environ["DAASH_WEB_READY"], "w").write("1")
+        end -= float(ready)
     time.sleep(end)
     sys.exit(70)
 """))
@@ -256,7 +262,9 @@ runner = textwrap.dedent(f"""
     supervise.WORKER_BACKOFF = (0.2,)
     sys.exit(supervise.main(sys.argv[1], sys.argv[2], poll=0.05))
 """)
-env = {**os.environ, "WEB_ENDS_AFTER": "1.5", "PYTHONPATH": f"{fake}:{ROOT}"}
+ready_file = Path(tmp) / "web-ready"
+env = {**os.environ, "WEB_ENDS_AFTER": "1.5", "WEB_READY_AFTER": "0", "PYTHONPATH": f"{fake}:{ROOT}",
+       "DAASH_WEB_READY": str(ready_file), "DAASH_WORKER_START_WAIT_S": "30"}
 log.write_text("")
 done = subprocess.run([sys.executable, "-c", runner, "fakepkg.web", "fakepkg.crashy"], env=env, timeout=30)
 events = log.read_text().splitlines()
@@ -275,6 +283,33 @@ code = proc.wait(timeout=30)
 events = log.read_text().splitlines()
 check("a deploy's SIGTERM reaches both, and everything stops", "web got TERM" in events and "worker got TERM" in events
       and code == 0, f"{events} {code}")
+
+# Dec 16: the worker's start-up no longer races the web process's for the database.
+ready_file.write_text("stale")  # left by an earlier run: must not count
+(fake / "fakepkg" / "calm.py").write_text((fake / "fakepkg" / "calm.py").read_text().replace(
+    "import signal, sys, time", f"import signal, sys, time\nopen({str(log)!r}, 'a').write('worker started\\n')"))
+log.write_text("")
+env.update(WEB_ENDS_AFTER="3", WEB_READY_AFTER="1")
+subprocess.run([sys.executable, "-c", runner, "fakepkg.web", "fakepkg.calm"], env=env, timeout=30)
+events = log.read_text().splitlines()
+check("...and then straight away", events[:3] == ["web separate", "web ready", "worker started"], str(events))
+
+log.write_text("")
+env.pop("WEB_READY_AFTER")
+env.update(WEB_ENDS_AFTER="3", DAASH_WORKER_START_WAIT_S="1")
+subprocess.run([sys.executable, "-c", runner, "fakepkg.web", "fakepkg.calm"], env=env, timeout=30)
+events = log.read_text().splitlines()
+check("a web process that never says ready still gets its worker, after DAASH_WORKER_START_WAIT_S",
+      "worker started" in events and "web ready" not in events, str(events))
+
+log.write_text("")
+env.update(WEB_ENDS_AFTER="0.5", DAASH_WORKER_START_WAIT_S="30")
+started_at = time.monotonic()
+done = subprocess.run([sys.executable, "-c", runner, "fakepkg.web", "fakepkg.calm"], env=env, timeout=30)
+events = log.read_text().splitlines()
+check("a web process that dies in start-up ends the supervisor at once, no worker to stop",
+      done.returncode == 70 and "worker started" not in events and time.monotonic() - started_at < 5,
+      f"{done.returncode} {events}")
 
 print()
 if failures:

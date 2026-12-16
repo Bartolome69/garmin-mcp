@@ -122,6 +122,7 @@ jobs:
           python tests/cache_test.py
           python tests/restart_test.py
           python tests/worker_test.py
+          python tests/startup_wait_test.py
           python tests/heartbeat_test.py
           python tests/stackwatch_test.py
           python tests/memory_test.py
@@ -392,6 +393,25 @@ jobs:
         # WEEKLY_EMAIL=on sends the Monday email, from 2 Nov 2026.
         # GARMIN_MCP_BUILDER=1 opens the app's plan builder to everyone, from 11 Nov 2026.
         run: flyctl deploy --app "$FLY_APP" --remote-only --env GARMIN_MCP_SIGNUP=official --env GARMIN_OFFICIAL_SIGNUPS=paused --env WEEKLY_EMAIL=on --env GARMIN_MCP_BUILDER=1 --env GARMIN_MCP_VERSION=${{ github.sha }}
+
+      # Dec 16: a deploy's boots died one after another and the reason had left Fly's short log
+      # buffer before anyone looked. When the deploy step fails, keep what Fly still has: the
+      # machine's boots with their exit codes, and the server's own start-up and error lines
+      # (emails and long tokens blanked: this repository's run logs are public).
+      - name: What the failed boots said
+        if: failure()
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          for m in $(flyctl machine list --app "$FLY_APP" --json | jq -r '.[].id'); do
+            flyctl machine status "$m" --app "$FLY_APP" -d || true
+          done
+          flyctl logs --app "$FLY_APP" --no-tail 2>/dev/null \
+            | grep -vE 'could not find a good candidate|instance refused connection|wal segment' \
+            | grep -E 'start-up|START-UP|supervise:|Traceback|File "|Error|error|Exception|CRITICAL|locked|GARMIN_MCP_SECRET|exited|Starting init|reboot' \
+            | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/<email>/g' \
+            | sed -E 's/[A-Za-z0-9_=-]{28,}/<blank>/g' \
+            | tail -150 || true
 
       # `flyctl deploy` exiting 0 means the machine started, not that it serves
       # what we think it serves. These are the two pages that ask for a Garmin
