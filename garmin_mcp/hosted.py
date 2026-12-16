@@ -7488,15 +7488,17 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO)
     for handler in logging.getLogger().handlers:
         handler.addFilter(RedactUserTokens())
-    refuse_wrong_key()
+    began = time.monotonic()
+    startup_step("key check", refuse_wrong_key)
     from . import loadfake
     loadfake.install_if_asked()  # load tests only; refuses in production
 
     # The tables, once, before anything reads them (Dec 13: _connect() used to make them on every
     # call). With the worker beside this process, this process's store calls wait at most
     # GARMIN_MCP_WEB_BUSY_MS (5 s) for a lock the worker holds; the worker keeps 30 s.
-    store.init_db(web=separate_worker())
+    startup_step("tables", lambda: store.init_db(web=separate_worker()))
     note_start()
+    log.info("start-up: ready to serve after %.1f s", time.monotonic() - began)
     with contextlib.suppress(Exception):
         store.welcome_since()  # the welcome series writes to nobody who connected before this deploy
     # Memory and the heartbeat, every minute, analytics or not (the memory
@@ -7518,6 +7520,9 @@ def main() -> None:
     for sig in (signal.SIGTERM, signal.SIGINT):
         with contextlib.suppress(ValueError):  # only from the main thread
             signal.signal(sig, _after_stop)
+    # The worker (supervise.py) starts once this exists: see WEB_READY.
+    with contextlib.suppress(OSError):
+        WEB_READY.write_text(str(os.getpid()))
     # uvicorn behind drain.py: on SIGTERM/SIGINT new requests get 503 while
     # those in flight finish (up to 20 s), then held writes are flushed.
     drain.serve(
@@ -7532,6 +7537,61 @@ def main() -> None:
     if _GUARD_TRIPPED.is_set():
         os._exit(MEMORY_GUARD_EXIT)
     note_clean_exit()
+
+
+# Dec 16: a deploy booted the new image nine times; eight died about a minute in, before the port
+# opened, and everyone was cut off for 8.5 minutes. A start-up store step waits at most 30 s
+# (store.BUSY_WAIT) for a lock; when something else on the machine held one longer, sqlite3 raised
+# "database is locked", the process exited 1, and supervise.py then spent up to 20 s stopping the
+# worker before the machine rebooted into the same race. Now a locked database at start-up is
+# waited out (up to STARTUP_DB_WAIT_S), each step says how long it took, and a step that still
+# fails says which one, in the log and in PostHog (server_start_failed), before the process ends.
+STARTUP_DB_WAIT_S = float(os.environ.get("GARMIN_MCP_STARTUP_DB_WAIT_S", "180"))
+# Written once start-up is done, just before the port opens; supervise.py starts the worker then,
+# so the worker's own start-up writes never race this process's (supervise.WEB_READY).
+WEB_READY = Path(os.environ.get("DAASH_WEB_READY", "/tmp/daash-web-ready"))
+
+
+def _locked(exc: BaseException) -> bool:
+    text = str(exc).lower()
+    return isinstance(exc, sqlite3.OperationalError) and ("locked" in text or "busy" in text)
+
+
+def startup_step(name: str, step: Callable[[], Any], *, wait_s: float | None = None,
+                 pause_s: float = 2.0) -> Any:
+    """Run one start-up step, waiting out a locked database, and log how long it took."""
+    limit = STARTUP_DB_WAIT_S if wait_s is None else wait_s
+    began = time.monotonic()
+    tries = 0
+    log.info("start-up: %s ...", name)
+    while True:
+        tries += 1
+        try:
+            result = step()
+        except Exception as exc:  # noqa: BLE001
+            spent = time.monotonic() - began
+            if _locked(exc) and spent < limit:
+                log.warning("start-up: %s: database locked after %.1f s (try %d); trying again",
+                            name, spent, tries)
+                time.sleep(pause_s)
+                continue
+            _startup_failed(name, spent, tries, exc)
+            raise
+        except SystemExit as exc:
+            _startup_failed(name, time.monotonic() - began, tries, exc)
+            raise
+        spent = time.monotonic() - began
+        log.info("start-up: %s done in %.1f s%s", name, spent, f" ({tries} tries)" if tries > 1 else "")
+        return result
+
+
+def _startup_failed(name: str, spent: float, tries: int, exc: BaseException) -> None:
+    log.critical("START-UP FAILED at %s after %.1f s (%d tries): %s: %s",
+                 name, spent, tries, type(exc).__name__, exc)
+    with contextlib.suppress(Exception):  # sent before returning: the process is about to end
+        analytics.capture_now("server_start_failed", "daash-server", {
+            "step": name, "seconds": round(spent, 1), "tries": tries, "error": type(exc).__name__,
+            "locked": _locked(exc), "version": version(), "$process_person_profile": False})
 
 
 def separate_worker() -> bool:

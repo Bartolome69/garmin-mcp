@@ -5,6 +5,12 @@
 # Metrics on this machine only: the server reads them each minute for
 # backup_lag_s (garmin_mcp/backupwatch.py). Never exposed outside the machine.
 addr: "127.0.0.1:9090"
+# Warnings and errors only (Dec 16): at INFO Litestream logs two lines a second
+# ("write wal segment" / "wal segment written"), and Fly keeps only the newest
+# ~100 log lines, so the lines saying why a boot failed were gone within a
+# minute. The server's own output passes through unchanged.
+logging:
+  level: warn
 
 dbs:
   - path: ${GARMIN_MCP_DB}
