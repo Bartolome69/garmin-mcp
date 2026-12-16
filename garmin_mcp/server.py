@@ -118,9 +118,12 @@ _INSTRUCTIONS = (
     "one person (\"is anyone running Sunday\") from the crew card already in "
     "the chat, in a line, calling get_crew again only if it isn't there or a "
     "day has passed. To move, swap or ease sessions, make the changes first "
-    "(unschedule_workout and schedule_workout take a date; get_session gives a day's "
-    "ids), then call get_plan once, last, so the card shows the week as it now stands. "
-    "One card per answer, at most. Dates are YYYY-MM-DD and "
+    "(unschedule_workout and schedule_workout take a date, and unschedule_workout "
+    "answers with the workout_id to put back; ids are also in a plan card already in "
+    "the chat), then call get_plan once, last, so the card shows the week as it now "
+    "stands. Don't call get_session to look up ids: it draws a card of its own. "
+    "One card per answer, at most: never get_session and get_plan in the same answer. "
+    "Dates are YYYY-MM-DD and "
     "also accept 'today', "
     "'yesterday', or a signed day offset such as '-7'. If a tool returns an "
     "'error' key, show it to the user rather than retrying blindly. Answers "
@@ -1216,8 +1219,9 @@ SESSION_NOTE = (
     "the steps again: say in a few sentences what matters about it, such as how "
     "to run it and how it fits the week. If it shows a change, say what changed "
     "in a line. Use the ids below for any change. The card's See the week button "
-    "asks to see the week: answer it with get_plan, which draws the week as the "
-    "plan card, even though this card already read the plan."
+    "asks to see the week: when the user taps it or asks for the week, answer that "
+    "next message with get_plan, which draws the week as the plan card. This card is "
+    "this answer's one card, so don't call get_plan or any other card tool now."
 )
 
 
@@ -3287,11 +3291,13 @@ async def get_session(date: str = "today") -> dict[str, Any]:
     """One planned session as a card: its type, total distance and time, rep pace, steps, whether it's on the watch, and its week in one line.
 
     Call it for a question about one session ("what's tomorrow", "talk me
-    through Sunday", today's session in a morning check-in), and after moving,
-    easing or swapping one session, to show what changed. One card per reply:
-    not alongside get_plan, and if a week or plan card came with the last
-    reply, answer with this one instead. For a saved workout that isn't on the
-    calendar, get_workout.
+    through Sunday", today's session in a morning check-in), and after changing
+    one session's steps in place, to show what changed. One card per reply:
+    never in the same reply as get_plan (moves and swaps end with get_plan
+    instead), and if a week or plan card came with the last reply, answer with
+    this one instead. Not to look up ids for a change: the plan card in the
+    chat, or unschedule_workout's answer, has them. For a saved workout that
+    isn't on the calendar, get_workout.
 
     Args:
         date: The session's day. YYYY-MM-DD, 'today', 'tomorrow' or an offset
@@ -3783,7 +3789,8 @@ ON_WATCH_NOTE = f'Tell the user, in these words: "{ON_WATCH}"'
 AFTER_MOVE = (
     "Once every change the user asked for is made, call get_plan on its own "
     "so they see the week as it now stands: once, after the last change, "
-    "not after each one. Say which sessions you changed; anything else you "
+    "not after each one. It is this answer's one card: no get_session card in it too. "
+    "Say which sessions you changed; anything else you "
     "suggest isn't on their watch unless you change it too."
 )
 
@@ -3923,6 +3930,9 @@ async def unschedule_workout(
         "date": day,
         "unscheduled": found,
         "name": first_present(entry, "title", "workoutName"),
+        # What schedule_workout takes to put it back on another day, so a
+        # move needs no read (and no card) to find it.
+        "workout_id": entry.get("workoutId"),
         "note": "Off the calendar. The workout is kept and can be scheduled again. " + AFTER_MOVE,
     }
 
